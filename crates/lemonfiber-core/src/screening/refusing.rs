@@ -1,7 +1,7 @@
 //! The refusals the screening surface answers with, each under its code with the
 //! registry's meaning and remedy.
 
-use crate::error::codes::play::{NOBODY_NAMED, NOT_AN_ITEM, SERVER_SILENT};
+use crate::error::codes::play::{NOBODY_NAMED, NOBODY_WATCHES_NOW, NOT_AN_ITEM, SERVER_SILENT};
 use crate::error::codes::seed::SERVICE_LEFT_TO_OPERATOR;
 use crate::error::{Code, Diagnose as _, Problem, Remedy, State};
 use crate::ports::service::Failure;
@@ -19,6 +19,15 @@ pub(super) fn not_an_item() -> Box<Problem> {
 /// The refusal for nobody named.
 pub(super) fn nobody() -> Box<Problem> {
     refused(NOBODY_NAMED, "Nobody was named")
+}
+
+/// The refusal of a member while another media server takes the place of the one before it.
+#[must_use]
+pub fn changing() -> Box<Problem> {
+    refused(
+        NOBODY_WATCHES_NOW,
+        "Nobody can watch until the media server is changed",
+    )
 }
 
 /// The refusal for a server that did not answer.

@@ -120,6 +120,7 @@ pub(crate) fn restoration(report: &Restoration) -> Lines {
         None => {
             let mut lines = would(&report.would);
             lines.extend(located(report));
+            lines.extend(elsewhere(report));
             lines
         }
         Some(done) => {
@@ -136,6 +137,7 @@ pub(crate) fn restoration(report: &Restoration) -> Lines {
                 ));
             }
             lines.extend(located(report));
+            lines.extend(elsewhere(report));
             lines.extend(next_steps());
             lines
         }
@@ -156,6 +158,26 @@ fn located(report: &Restoration) -> Lines {
             )
         });
     }
+    lines
+}
+
+/// What stays at the operator's own media server, whose only list is written over: how to have it
+/// taken out while that can still be done, and that it is theirs to remove once it cannot.
+fn elsewhere(report: &Restoration) -> Lines {
+    let mut lines = Lines::default();
+    let Some(left) = &report.elsewhere else {
+        return lines;
+    };
+    if report.done.is_some() {
+        lines.spaced("At your own media server as the backup was put back:");
+        lines.put(format!("  {}", left.what));
+        lines.put("  Remove there what lemonfiber media-server no longer names.");
+        return lines;
+    }
+    lines.spaced("At your own media server, where no restore reaches:");
+    lines.put(format!("  {}", left.what));
+    lines.put(format!("    {}", left.why));
+    lines.put(format!("    {}", left.by_hand));
     lines
 }
 

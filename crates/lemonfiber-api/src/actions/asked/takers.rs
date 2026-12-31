@@ -349,6 +349,9 @@ pub const TAKES_INTERRUPTING: &[&str] = &["update"];
 /// about this machine was taken.
 pub const TAKES_TIER: &[&str] = &["uninstall"];
 
+/// The action that removes all lemonfiber keeps though nothing says whether a service runs.
+pub const TAKES_UNSEEN: &[&str] = &["forget"];
+
 /// The actions whose command carries the one service it was given.
 ///
 /// Four, and each takes one name rather than a list because what it decides is one

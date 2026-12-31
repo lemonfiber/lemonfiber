@@ -176,3 +176,60 @@ fn everything_beside_the_line_is_written_and_placed_as_beside_the_server() {
         entry(&beside_the_server, MEDIA_UPSTREAM)
     );
 }
+
+/// [`written`], nothing but its own adapter reaching what stands in the server's place.
+fn apart(line: Option<&Line>) -> Project {
+    let manifest: Manifest = carried();
+    generated(
+        &manifest,
+        &[a_contracted_media_server(None)],
+        &Chosen::read(None),
+        &Reading {
+            egress: Some(EGRESS),
+            line: line.map(|line| (MEDIA_UPSTREAM, line)),
+            apart: Some(MEDIA_UPSTREAM),
+            ..Reading::bare()
+        },
+    )
+}
+
+/// Whichever server stands there, no service of the project is on a network with it or with its
+/// adapter, whatever either is asked for by, and the two reach each other.
+#[test]
+fn nothing_in_the_project_reaches_a_server_that_is_apart() {
+    for line in [Some(here()), None] {
+        let project = apart(line.as_ref());
+
+        for (one, other) in [
+            (MEDIA_UPSTREAM, MEDIA_ADAPTER),
+            (MEDIA_ADAPTER, MEDIA_UPSTREAM),
+        ] {
+            let beside = project.topology.beside(one);
+            let beside: Vec<&str> = beside.iter().map(String::as_str).collect();
+            assert_eq!(beside, [other], "{one}");
+        }
+        if line.is_some() {
+            let line = entry(&project, MEDIA_UPSTREAM);
+            assert!(!holds(&line, "ports"));
+            assert_eq!(environment(&line, GUARD), "", "it is handed no guard");
+        }
+    }
+    let open = written(Some(&here()), Some(EGRESS));
+    assert!(open.topology.beside(MEDIA_UPSTREAM).len() > 1);
+}
+
+/// A service that owes being set up is held back from every start.
+#[test]
+fn a_service_that_owes_being_set_up_is_held_back() {
+    let manifest: Manifest = carried();
+    let project = generated(
+        &manifest,
+        &[a_contracted_media_server(None)],
+        &Chosen::read(None),
+        &Reading {
+            unset: Some(MEDIA_UPSTREAM),
+            ..Reading::bare()
+        },
+    );
+    assert!(project.owing.contains(&MEDIA_UPSTREAM.to_owned()));
+}

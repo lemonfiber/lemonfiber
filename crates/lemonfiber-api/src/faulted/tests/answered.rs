@@ -252,6 +252,22 @@ fn unchecked(ctx: &Ctx) -> Option<String> {
         .map(|condition| condition.summary.clone())
 }
 
+/// A member knocking while the media server is being changed is told that nobody can watch, and
+/// that is no fault the operator is told of.
+#[test]
+fn a_member_who_knocks_while_the_media_server_changes_raises_no_fault() {
+    let ctx = ctx_at("faulted-changing");
+    let refused = crate::router::refused(&Knocking::Changing);
+    assert_eq!(
+        refused.map(|response| response.status()),
+        Some(StatusCode::SERVICE_UNAVAILABLE)
+    );
+
+    checked(&ctx, &Knocking::Changing);
+
+    assert_eq!(unchecked(&ctx), None);
+}
+
 /// A member the media server could not be asked about is told the operator was told, so they
 /// are, until a member is known again; nobody else's knock says anything of it.
 #[test]

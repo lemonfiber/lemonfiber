@@ -25,7 +25,7 @@ mod aside;
 use aside::Aside;
 
 /// What a claim on the stack says it is held for.
-const DOING: &str = "starting the request service over";
+pub(super) const DOING: &str = "starting the request service over";
 
 /// Said where what was moved aside could not be taken away.
 const BESIDE: &str = "what it held before is still beside it and could not be taken away";
@@ -34,7 +34,7 @@ const BESIDE: &str = "what it held before is still beside it and could not be ta
 const PROOF: &str = ".proof";
 
 /// The request service here, where it knows the people of another media server than the one
-/// that comes in its place.
+/// that comes in its place. One that is emptied and not set up yet knows nobody.
 ///
 /// # Errors
 ///
@@ -51,6 +51,9 @@ pub(super) async fn used(
     let Some(filler) = targets::request_service(&fillers) else {
         return Ok(None);
     };
+    if super::unset::unset(ctx)?.is_some() {
+        return Ok(None);
+    }
     let answered = match targets::requests_as_owner(ctx, filler).await {
         Some(requests) => requests.initialized().await.ok(),
         None => None,
@@ -66,6 +69,7 @@ pub(super) async fn used(
                         name: part.name.clone(),
                         plugin: plugin.to_owned(),
                         emptied: false,
+                        kept: None,
                         going_back: false,
                     })
                 })
@@ -116,7 +120,7 @@ pub(super) fn agreed(over: Option<&StartingOver>, agree: bool) -> Result<(), Box
 /// Why it could not be, which leaves the service running as it was.
 pub(super) async fn backed_up(ctx: &Ctx, over: &StartingOver) -> Result<(), Box<Problem>> {
     let refused = |why: String| Box::new(refusing::not_started_over(&over.name, &why));
-    first_files(ctx, &installed(ctx, over)?, &over.service).map_err(refused)?;
+    first_files(ctx, &brought(ctx, over)?, &over.service).map_err(refused)?;
     let stack = stack(ctx)?;
     let claim = engine::claimed(ctx, DOING).await?;
     let taken = match engine::ran(ctx, &stack, &over.service, false).await {
@@ -205,36 +209,53 @@ async fn over_from_here(ctx: &Ctx, over: Option<StartingOver>) -> Result<(), Box
     let Some(over) = over else {
         return Ok(());
     };
+    if installed(ctx, &over)?.is_none() {
+        ctx.narrator.say(&went(&over.name)).await;
+        return noted(ctx, None);
+    }
     let claim = engine::claimed(ctx, DOING).await?;
-    let started = started_over(ctx, &claim, over).await;
+    let emptied = emptied(ctx, &claim, over).await;
     engine::released(claim).await;
-    started
+    emptied
 }
 
-/// Empty `over` where it was not yet, once a backup holds what it held until now, start it, and
-/// take away what was moved aside.
-async fn started_over(
+/// What is said of a request service, called `name`, that is no longer installed and so owes
+/// nothing.
+fn went(name: &str) -> String {
+    format!("{name} is not installed any more, so it does not start over")
+}
+
+/// Empty `over` where it was not yet, once a backup holds what it held until now and it is written
+/// down that it owes being set up, and take away what was moved aside. It stays stopped until it
+/// is set up.
+async fn emptied(
     ctx: &Ctx,
     claim: &engine::Claim,
-    over: StartingOver,
+    mut over: StartingOver,
 ) -> Result<(), Box<Problem>> {
-    let refused = |why: String| Box::new(refusing::not_started_over(&over.name, &why));
+    let name = over.name.clone();
+    let refused = |why: String| Box::new(refusing::not_started_over(&name, &why));
     let stack = stack(ctx)?;
     let aside = Aside::of(&stack, &over.service);
     if !over.emptied {
-        let installed = installed(ctx, &over)?;
+        let installed = brought(ctx, &over)?;
         engine::ran(ctx, &stack, &over.service, false)
             .await
             .map_err(refused)?;
         if !aside.holds() {
             match captured(ctx, claim, &over).await {
-                Ok(at) => ctx.narrator.say(&kept_until_now(&over.name, &at)).await,
+                Ok(at) => {
+                    ctx.narrator.say(&kept_until_now(&over.name, &at)).await;
+                    over.kept = Some(at.display().to_string());
+                    noted(ctx, Some(&over))?;
+                }
                 Err(why) => {
                     let _ = engine::ran(ctx, &stack, &over.service, true).await;
                     return Err(why);
                 }
             }
         }
+        super::unset::owed(ctx, &over)?;
         let emptied = first_files(ctx, &installed, &over.service).and_then(|files| {
             aside.taken(ctx.seams.confined.as_ref())?;
             laid(ctx, &installed, &stack, files)
@@ -248,22 +269,15 @@ async fn started_over(
                 }
             });
         }
-        noted(
-            ctx,
-            Some(&StartingOver {
-                emptied: true,
-                ..over.clone()
-            }),
-        )?;
+        over.emptied = true;
+        noted(ctx, Some(&over))?;
     }
-    read_anew(ctx, &stack, &over).await.map_err(refused)?;
-    engine::ran(ctx, &stack, &over.service, true)
-        .await
-        .map_err(refused)?;
     if aside.forgotten() {
-        noted(ctx, None)?;
+        noted(ctx, None)
+    } else {
+        let kept = over.kept.as_deref();
+        Err(Box::new(refusing::emptied_not_set_up(&name, BESIDE, kept)))
     }
-    Ok(())
 }
 
 /// What is said once everything the request service, called `name`, held is in the backup `at`.
@@ -277,8 +291,8 @@ fn kept_until_now(name: &str, at: &Path) -> String {
 
 /// Have the engine read the directory of `over` anew, so the service is not started on what
 /// it held before.
-async fn read_anew(ctx: &Ctx, stack: &Path, over: &StartingOver) -> Result<(), String> {
-    let installed = installed(ctx, over).map_err(|why| why.summary)?;
+pub(super) async fn read_anew(ctx: &Ctx, stack: &Path, over: &StartingOver) -> Result<(), String> {
+    let installed = brought(ctx, over).map_err(|why| why.summary)?;
     let placed = installed
         .services
         .iter()
@@ -303,6 +317,7 @@ async fn put_back(
     aside.put_back()?;
     read_anew(ctx, stack, over).await?;
     aside.settled()?;
+    super::unset::whole(ctx).map_err(|why| why.summary)?;
     let _ = engine::ran(ctx, stack, &over.service, true).await;
     Ok(())
 }
@@ -326,10 +341,18 @@ pub(super) async fn left(ctx: &Ctx, connected: &Connected) -> Result<(), Box<Pro
     let stack = stack(ctx)?;
     let aside = Aside::of(&stack, &over.service);
     if over.emptied || !aside.holds() {
+        if !over.emptied {
+            super::unset::whole(ctx)?;
+        }
         return if aside.forgotten() {
             Ok(())
         } else {
-            Err(Box::new(refusing::not_started_over(&over.name, BESIDE)))
+            let kept = over.kept.as_deref();
+            Err(Box::new(if over.emptied {
+                refusing::emptied_not_set_up(&over.name, BESIDE, kept)
+            } else {
+                refusing::not_started_over(&over.name, BESIDE)
+            }))
         };
     }
     let claim = engine::claimed(ctx, DOING).await?;
@@ -347,24 +370,30 @@ fn noted(ctx: &Ctx, over: Option<&StartingOver>) -> Result<(), Box<Problem>> {
 }
 
 /// The directory the stack stands in.
-fn stack(ctx: &Ctx) -> Result<PathBuf, Box<Problem>> {
+pub(super) fn stack(ctx: &Ctx) -> Result<PathBuf, Box<Problem>> {
     project::directory(ctx)
         .ok_or_else(|| Box::new(crate::config::store::Failure::Nowhere.problem()))
 }
 
+/// The plugin that brings `over`, as it is installed, where it is.
+pub(super) fn installed(ctx: &Ctx, over: &StartingOver) -> Result<Option<Installed>, Box<Problem>> {
+    let register = crate::app::plugins::read(ctx)?;
+    let mut installed = register.installed().iter();
+    Ok(installed.find(|one| one.plugin == over.plugin).cloned())
+}
+
 /// The plugin that brings `over`, as it is installed.
-fn installed(ctx: &Ctx, over: &StartingOver) -> Result<Installed, Box<Problem>> {
-    crate::app::plugins::read(ctx)?
-        .installed()
-        .iter()
-        .find(|one| one.plugin == over.plugin)
-        .cloned()
-        .ok_or_else(|| {
-            Box::new(refusing::not_started_over(
-                &over.name,
-                "the plugin that brings it is not installed",
-            ))
-        })
+///
+/// # Errors
+///
+/// Where it is not.
+fn brought(ctx: &Ctx, over: &StartingOver) -> Result<Installed, Box<Problem>> {
+    installed(ctx, over)?.ok_or_else(|| {
+        Box::new(refusing::not_started_over(
+            &over.name,
+            "the plugin that brings it is not installed",
+        ))
+    })
 }
 
 #[cfg(test)]

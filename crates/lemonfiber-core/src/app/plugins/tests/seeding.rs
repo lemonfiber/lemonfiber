@@ -199,6 +199,28 @@ async fn an_install_put_back_by_its_stamp_forgets_the_key_and_hands_the_adapter_
         .exists());
 }
 
+/// An install whose service stands for the operator's own server is not put back while that is
+/// connected.
+#[tokio::test]
+async fn an_install_standing_for_the_operators_own_server_is_not_put_back() {
+    let ctx = seeding("seeded-connected");
+    let installed = installing(&ctx, &shipped("seeded-connected")).await;
+    assert!(installed.is_ok(), "{installed:?}");
+    let stamp = journalled(&ctx)
+        .into_iter()
+        .find(|change| matches!(change.kind, crate::journal::Kind::Secret { .. }))
+        .map(|change| change.at);
+    crate::test_support::connected_as(&ctx, "komga");
+
+    let undone = crate::app::putting_back::undo(&ctx, stamp).await;
+
+    assert_eq!(
+        undone.err().map(|problem| problem.code),
+        Some(crate::error::codes::connect::ALREADY_CONNECTED)
+    );
+    assert!(minted(&ctx).is_some(), "its key was forgotten");
+}
+
 #[tokio::test]
 async fn a_rehearsal_states_the_seeded_files_and_mints_nothing() {
     let ctx = rehearsing("seeded-rehearsed");

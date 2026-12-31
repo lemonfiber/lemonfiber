@@ -455,7 +455,7 @@ async fn a_media_server_a_choice_took_out_of_its_form_is_given_no_library() {
     assert!(
         passed
             .iter()
-            .any(|one| one.id == crate::test_support::listening::ADAPTER),
+            .any(|one| one.id == crate::test_support::media::ADAPTER),
         "{passed:?}"
     );
     assert!(

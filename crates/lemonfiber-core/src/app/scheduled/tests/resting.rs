@@ -185,9 +185,9 @@ async fn forgetting_everything_waits_for_a_run_and_takes_nothing_over_one() {
     let lock = kept::locked(&directory(&ctx), "configarr")
         .unwrap_or_else(|why| unreachable!("opened: {why:?}"));
 
-    let over_a_run = forget(&ctx, true).await.err();
+    let over_a_run = forget(&ctx, true, None).await.err();
     drop(lock);
-    let over_a_service = forget(&ctx, true).await.err();
+    let over_a_service = forget(&ctx, true, None).await.err();
 
     assert_eq!(over_a_run.map(|why| why.code), Some(RUN_STILL_GOING));
     assert_eq!(over_a_service.map(|why| why.code), Some(IN_USE));

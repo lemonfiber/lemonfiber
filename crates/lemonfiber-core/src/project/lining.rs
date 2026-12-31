@@ -42,7 +42,9 @@ impl<'a> Lining<'a> {
                 image: reading.egress,
                 handed: line.handed(
                     format!("{configuration}/{INTERNAL}"),
-                    topology.guard_on_media(),
+                    topology
+                        .guard_on_media()
+                        .filter(|_| reading.apart.is_none()),
                 ),
             })
         });

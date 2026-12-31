@@ -44,15 +44,16 @@ use lemonfiber_core::app::Restarting;
 mod beside;
 mod credentials;
 mod extending;
+mod forgetting;
 mod media_server;
 mod notifying;
 mod people;
 mod settling;
 
 pub(crate) use beside::beside;
-
 pub(crate) use credentials::credentials;
 pub(crate) use extending::plugin;
+pub(crate) use forgetting::forgetting;
 pub(crate) use media_server::wired;
 pub(crate) use notifying::notifying;
 pub(crate) use people::{held, household, invitation, watching};

@@ -22,14 +22,14 @@ mod signing;
 mod tuned;
 mod tuning;
 
-use crate::app::targets::connected::opened_as;
+use crate::app::targets::connected::{opened_as, shut};
 use crate::app::targets::{media, Media};
 use crate::app::{Ctx, Outcome, Viewing, Whom};
 use crate::error::codes::play::{
-    CANNOT_APPROVE, CODE_NOT_APPROVED, NOBODY_NAMED, NOTHING_TO_PLAY_FROM, NOT_AN_ITEM,
-    NOT_A_DEVICE, NOT_A_LANGUAGE, NOT_IN_THE_HOUSEHOLD, NOT_ON_THEIR_SHELF, NOT_THEIR_PASS,
-    NOT_THEIR_STREAM, NO_LIVE_TV, NO_SUCH_PICTURE, SERVER_SILENT, SIGNS_NO_DEVICE_IN,
-    TOO_MANY_APPROVALS, UNFLAGGED,
+    CANNOT_APPROVE, CODE_NOT_APPROVED, NOBODY_NAMED, NOBODY_WATCHES_NOW, NOTHING_TO_PLAY_FROM,
+    NOT_AN_ITEM, NOT_A_DEVICE, NOT_A_LANGUAGE, NOT_IN_THE_HOUSEHOLD, NOT_ON_THEIR_SHELF,
+    NOT_THEIR_PASS, NOT_THEIR_STREAM, NO_LIVE_TV, NO_SUCH_PICTURE, SERVER_SILENT,
+    SIGNS_NO_DEVICE_IN, TOO_MANY_APPROVALS, UNFLAGGED,
 };
 use crate::error::{Code, Diagnose as _, Problem};
 use crate::model::{GrantReport, Octets, PartWayReport, TitleReport, WatchedReport};
@@ -38,11 +38,12 @@ use crate::ports::service::{Household, HowFar, Image, Member, Picture, PICTURE_M
 pub(crate) use approving::Approvals;
 use door::{placed, progressed};
 pub(crate) use lacking::{lacking, Lacking};
+pub use refusing::changing;
 use refusing::{failed, nobody, not_an_item, not_as_them, refused, unanswered};
 use signing::{signed_in, signed_in_as};
 
 /// Every refusal a member's viewing answers with, which a client names by its code.
-pub const REFUSALS: [Code; 17] = [
+pub const REFUSALS: [Code; 18] = [
     NOT_AN_ITEM,
     NOT_ON_THEIR_SHELF,
     NOT_A_DEVICE,
@@ -60,6 +61,7 @@ pub const REFUSALS: [Code; 17] = [
     CODE_NOT_APPROVED,
     CANNOT_APPROVE,
     TOO_MANY_APPROVALS,
+    NOBODY_WATCHES_NOW,
 ];
 
 /// How many titles a member's part-way list answers with.
@@ -483,6 +485,9 @@ const DEVICE_LONGEST: usize = 64;
 
 /// The stack's media server, signed in as its administrator.
 async fn server(ctx: &Ctx) -> Result<Media, Box<Problem>> {
+    if shut(ctx) {
+        return Err(changing());
+    }
     let manifest = ctx
         .stack
         .checked_manifest(ctx.today())

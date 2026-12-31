@@ -24,16 +24,19 @@ use crate::app::{Ctx, MigrateAction, Outcome};
 ///
 /// # Errors
 ///
-/// Never in practice: a survey that cannot look reports that it could not, rather than
-/// refusing. The result carries the failure so the caller stays uniform with the other
-/// reads.
+/// Where a setup is taken over or replaced on the machine a connected media server of the
+/// operator's own runs on, or as the mode asked for refuses. A survey that cannot look reports
+/// that it could not, rather than refusing.
 pub async fn migrate(ctx: &Ctx, action: MigrateAction) -> Result<Outcome, Box<Problem>> {
     match action {
         MigrateAction::Survey => Ok(Outcome::Migration(looked(ctx).await.survey)),
         MigrateAction::Act { mode, confirmed } => acting(ctx, mode, confirmed).await,
-        MigrateAction::Replace { offer } => replacing(ctx, &looked(ctx).await, offer.as_deref())
-            .await
-            .map(Outcome::Replacement),
+        MigrateAction::Replace { offer } => {
+            crate::app::targets::connected::kept_running(ctx)?;
+            replacing(ctx, &looked(ctx).await, offer.as_deref())
+                .await
+                .map(Outcome::Replacement)
+        }
     }
 }
 
@@ -43,6 +46,9 @@ pub async fn migrate(ctx: &Ctx, action: MigrateAction) -> Result<Outcome, Box<Pr
 /// looking is one answer rather than four so that two of them cannot disagree about
 /// what is on the machine.
 async fn acting(ctx: &Ctx, mode: Mode, confirmed: bool) -> Result<Outcome, Box<Problem>> {
+    if matches!(mode, Mode::Adopt | Mode::Replace) {
+        crate::app::targets::connected::kept_running(ctx)?;
+    }
     let found = looked(ctx).await;
     match mode {
         Mode::Adopt => crate::app::adopt::adopt(ctx, &found.survey, &found.mounts, confirmed)

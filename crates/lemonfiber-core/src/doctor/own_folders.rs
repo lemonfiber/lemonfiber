@@ -82,7 +82,7 @@ fn found(folder: &ConnectionFolder) -> Finding {
             note: Some(format!(
                 "it sees {}, and no library there reads it{}",
                 folder.there,
-                as_written(folder.compared_exactly)
+                folder.as_written()
             )),
         },
         FolderSight::Seen => Verdict::Pass {
@@ -114,16 +114,6 @@ fn found(folder: &ConnectionFolder) -> Finding {
         &format!("Your own media server sees {}", folder.path),
         verdict,
     )
-}
-
-/// What is added where no library was told to read a folder and paths were compared `exactly`.
-const fn as_written(exactly: bool) -> &'static str {
-    if exactly {
-        ". Your server doesn't say which system it runs on, so paths were compared exactly: capital \
-         letters and slashes count"
-    } else {
-        ""
-    }
 }
 
 /// A folder that server does not see.

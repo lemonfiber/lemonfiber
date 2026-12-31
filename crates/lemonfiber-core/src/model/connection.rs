@@ -25,6 +25,11 @@ pub enum ConnectionStanding {
     Connected,
     /// It is connected, and what lemonfiber made there is taken out once the operator says yes.
     Leaving,
+    /// Some of what lemonfiber made there is taken out and some is not yet, or was never seen
+    /// to be.
+    HalfLeft,
+    /// It is left, and the server lemonfiber runs does not stand in its place yet.
+    Returning,
     /// It was proved at another address, and is reached there once the operator says yes.
     Moving,
 }
@@ -62,8 +67,6 @@ pub enum ConnectionMaking {
     },
     /// An account for each person invited, once they are.
     People,
-    /// A library, once the operator asks for one.
-    Library,
 }
 
 /// One person lemonfiber made an account for there.
@@ -129,6 +132,20 @@ pub struct ConnectionFolder {
     pub compared_exactly: bool,
 }
 
+impl ConnectionFolder {
+    /// What is added where no library there was told to read it and paths were compared as they
+    /// are written; nothing where they were not.
+    #[must_use]
+    pub const fn as_written(&self) -> &'static str {
+        if self.compared_exactly {
+            ". Your server doesn't say which system it runs on, so paths were compared exactly: \
+             capital letters and slashes count"
+        } else {
+            ""
+        }
+    }
+}
+
 /// What connecting the operator's own media server came to.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct ConnectionReport {
@@ -149,6 +166,9 @@ pub struct ConnectionReport {
     /// place: nobody watches through the stack from the yes until the offered one lets
     /// lemonfiber in.
     pub replaces: Option<String>,
+    /// What nobody in the household can do meanwhile and what that waits for, in words: where
+    /// connecting or leaving is offered, and until it is finished.
+    pub meanwhile: Option<String>,
     /// The request service that starts over, where what is offered, connecting a server or
     /// leaving it, would have one do so: every request, everybody it knows and the settings
     /// made in it are forgotten.

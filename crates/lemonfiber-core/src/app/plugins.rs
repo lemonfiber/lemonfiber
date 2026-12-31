@@ -41,6 +41,7 @@ use super::Ctx;
 mod absent;
 mod bringing_back;
 mod reversing;
+pub(crate) use removing::placed;
 pub(crate) use reversing::{left_behind, still_running};
 use reversing::{uninstalled, unupdated};
 mod demanding;
@@ -80,6 +81,7 @@ mod cataloguing;
 mod browsing;
 // What is installed, read off the record alone or with each source asked.
 mod listing;
+mod losing;
 // The newest catalogue index this machine verified, and the refusal of any older.
 mod newest;
 // The install recipes an install or an update runs, and the values they are given.
@@ -267,10 +269,12 @@ pub(crate) async fn plugins(ctx: &Ctx, action: &Asked) -> Result<Installs, Box<P
         }
     };
     let earlier = std::mem::take(&mut installs.unsettled);
+    let watched = crate::seed::run::lost(installs.watched.take(), guards.iter());
     let mut unsettled = crate::seed::run::left(earlier, guards.iter());
     unsettled.extend(ports);
     Ok(Installs {
         unsettled,
+        watched,
         unvetted: crate::overlay::unvetted(ctx).filter(|_| starts),
         guards,
         unproxied: listing::unproxied(ctx),
@@ -291,6 +295,11 @@ pub(crate) async fn unguarded(ctx: &Ctx, action: &Asked) -> Result<Installs, Box
 
 /// What is installed, or what installing, updating or removing one came to.
 async fn asked(ctx: &Ctx, action: &Asked) -> Result<Installs, Box<Problem>> {
+    let installs = Box::pin(acted(ctx, action)).await?;
+    Ok(losing::read(ctx, installs).await)
+}
+
+async fn acted(ctx: &Ctx, action: &Asked) -> Result<Installs, Box<Problem>> {
     let held = read(ctx)?;
     match action {
         Asked::Installed => listing::installed(ctx).await,

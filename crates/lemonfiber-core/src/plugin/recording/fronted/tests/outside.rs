@@ -6,6 +6,7 @@ use lemonfiber_fixtures::proving::Proving;
 use lemonfiber_fixtures::support::FixedRandom;
 use serde_json::json;
 
+use super::listed::{listing, UPSTREAM};
 use super::{engine, failed_at, json_at, posted, recorded, source, FRONTED};
 use crate::plugin::recording::{record, Recorded, Recorder, Retaking, Took};
 use crate::ports::http::{Http, PROBLEM};
@@ -46,6 +47,7 @@ fn claiming(claims: Vec<Answer>) -> Arc<Fake> {
             "/lemonfiber/adapter/v1/ready",
             vec![Answer::reply(200, "true")],
         ),
+        listing(UPSTREAM, "10.11.11"),
         (
             "/System/Info/Public",
             vec![json("{\"ProductName\": \"Jellyfin Server\"}")],

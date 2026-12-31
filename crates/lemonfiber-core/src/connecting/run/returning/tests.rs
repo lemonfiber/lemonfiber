@@ -59,7 +59,7 @@ async fn a_way_back_that_did_not_start_hands_no_password_over_until_it_is_finish
     assert!(returning(&ctx));
     assert_eq!(handed(&ctx), json!({ "server": ID }));
     let read = told(&ctx, &Owning::Read).await.map(|one| one.standing);
-    assert_eq!(read, Ok(ConnectionStanding::None));
+    assert_eq!(read, Ok(ConnectionStanding::Returning));
 
     http.from_now(at("who"), vec![ours()]);
     assert!(resumed(&ctx).await.is_ok());
@@ -76,12 +76,12 @@ async fn no_password_is_handed_over_while_the_other_server_answers() {
     holding_ours(&ctx);
     assert!(agreed(&ctx).await.is_ok());
 
-    assert_eq!(left(&ctx).await, Err(codes::NOT_STANDING));
+    assert_eq!(left(&ctx).await, Err(codes::OURS_NOT_BACK));
 
     assert!(returning(&ctx));
     assert_eq!(handed(&ctx), json!({ "server": ID }));
     let again = super::super::tests::connecting(None);
-    assert_eq!(told(&ctx, &again).await.err(), Some(codes::NOT_STANDING));
+    assert_eq!(told(&ctx, &again).await.err(), Some(codes::OURS_NOT_BACK));
     assert!(resumed(&ctx.clone().rehearsing()).await.is_ok() && returning(&ctx));
 }
 
@@ -143,4 +143,28 @@ async fn nothing_starts_in_front_of_the_other_server_with_a_password_of_this_one
     assert!(crate::app::engine::before(&ctx, &start, &[]).is_ok());
 
     assert_eq!(handed(&ctx), json!({ "server": ID }));
+}
+
+/// A leave that waits for the server lemonfiber runs is said as that, and the same command
+/// finishes it once the operator agrees to that.
+#[tokio::test(start_paused = true)]
+async fn disconnecting_again_finishes_a_leave_that_waits_for_the_stacks_own() {
+    let http = serving(who(ID, true), &[]);
+    let ctx = machine("back-again", &http, &crate::test_support::egress::ran());
+    let of_ours = holding_ours(&ctx);
+    assert!(agreed(&ctx).await.is_ok());
+    assert_eq!(left(&ctx).await, Err(codes::OURS_NOT_BACK));
+
+    let asked = Owning::Disconnect(Leaving::default());
+    let read = told(&ctx, &asked).await;
+    let standing = read.map(|one| (one.standing, one.agreement.is_some()));
+    assert_eq!(standing, Ok((ConnectionStanding::Returning, true)));
+    assert!(returning(&ctx), "nothing is done before the yes");
+    let let_in = told(&ctx, &Owning::LetIn(None)).await.err();
+    assert_eq!(let_in, Some(codes::OURS_NOT_BACK));
+
+    http.from_now(at("who"), vec![ours()]);
+    assert_eq!(left(&ctx).await, Ok(ConnectionStanding::None));
+    assert!(!kept(&ctx));
+    assert_eq!(handed(&ctx), of_ours);
 }

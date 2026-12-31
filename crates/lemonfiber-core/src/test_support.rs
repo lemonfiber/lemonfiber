@@ -28,7 +28,7 @@ pub(crate) use unwritable::Unwritable;
 mod recording;
 pub(crate) use recording::{
     a_plugin_act, aged, env_at, env_without_password, filed, given_secret, held_secret,
-    recorded_as, settings_recorded, woke,
+    recorded_as, settings_recorded, started_whole, woke,
 };
 
 #[path = "../../lemonfiber-testing/src/adapted.rs"]
@@ -58,6 +58,7 @@ pub mod torrent;
 pub mod usenet;
 
 pub(crate) mod collecting;
+mod connected;
 mod crossing;
 pub(crate) mod every_alert;
 mod filled;
@@ -77,6 +78,7 @@ mod gating;
 pub(crate) mod plexing;
 pub(crate) mod syncing;
 pub(crate) use conforming::recordings_owed;
+pub(crate) use connected::connected_as;
 pub(crate) use contracting::{contracted_context, contracted_engine, declined, gated};
 pub(crate) use declining::{a_contracted_decline, DECLINE_TRUSTED};
 pub(crate) use gating::{
@@ -434,6 +436,15 @@ pub(crate) fn a_contracted_media_server(native: Option<&str>) -> crate::plugin::
     let mut installed = an_installed("contracted", vec![adapter, upstream]);
     installed.manifest = CONTRACTED_MANIFEST.to_owned();
     installed.tree = crate::test_support::A_TREE.to_owned();
+    installed
+}
+
+/// [`a_contracted_media_server`], serving `media`.
+pub(crate) fn a_media_server_of(media: &[&str]) -> crate::plugin::Installed {
+    let mut installed = a_contracted_media_server(None);
+    for placed in &mut installed.services {
+        placed.media_types = media.iter().map(|one| (*one).to_owned()).collect();
+    }
     installed
 }
 

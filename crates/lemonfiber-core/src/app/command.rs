@@ -1,10 +1,9 @@
 //! What a surface is asking for, as a value.
 //!
-//! Apart from the dispatcher that routes it because the two are read for different
-//! reasons: this is the whole of what any surface may ask, and a reader checking
-//! that a command line, a browser and a screen offer the same things reads it
-//! without the routing in the way. The dispatcher lives beside it and matches on
-//! every variant here, so nothing can be added without somewhere to send it.
+//! This is the whole of what any surface may ask, so whether a command line, a browser
+//! and a screen offer the same things is read here without the routing in the way. The
+//! dispatcher lives beside it and matches on every variant, so nothing can be added
+//! without somewhere to send it.
 
 use super::{authoring, plugins, repair, setup::SetupAction, update, Waiting};
 
@@ -409,9 +408,10 @@ pub enum Command {
     /// directories, and both go. What is not lemonfiber's — the library, the
     /// containers — is named in the answer and never touched.
     Forget {
-        /// Whether the operator confirmed the loss; without it, what would go is
-        /// listed and nothing is removed.
+        /// Whether the operator confirmed the loss; without it, what would go is listed.
         confirm: bool,
+        /// The name of the listing agreed to though Docker does not say whether a service runs.
+        unseen: Option<String>,
     },
     /// Say where this copy of lemonfiber stands, and what moving it would come to.
     ///

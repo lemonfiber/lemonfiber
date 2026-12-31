@@ -135,6 +135,7 @@ fn every_outcome() -> Vec<Outcome> {
         waiting: Vec::new(),
         guards: Vec::new(),
         unsettled: Vec::new(),
+        watched: None,
     }));
     every
 }
@@ -494,6 +495,7 @@ fn the_rest_of_them() -> Vec<Outcome> {
                 agreement: "5c3a1d20".to_owned(),
             },
             data_location: None,
+            elsewhere: None,
             done: None,
         }),
         // Nothing offered and nothing put back: what a machine with nothing wrong

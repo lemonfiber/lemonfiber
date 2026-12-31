@@ -9,6 +9,7 @@ use super::household::opened;
 use super::keyring::{Holding, Keyring};
 use super::sessions::{still, Opened};
 use super::Door;
+use crate::app::targets::connected::shut;
 use crate::app::Ctx;
 use crate::keys::{Record, Scope};
 use crate::ports::service::Signed;
@@ -100,6 +101,8 @@ pub enum Calling {
     Nobody,
     /// A member the media server could not be asked about.
     Unconfirmed,
+    /// A member who cannot be asked about while the media server is being changed for another.
+    Changing,
     /// A key held back by too many wrong answers.
     Held {
         /// How many whole seconds are left to wait.
@@ -141,6 +144,9 @@ async fn session_calling(ctx: &Ctx, opened: Option<Opened>) -> Calling {
 
 /// Whether the household still holds the member a session was opened for.
 async fn still_standing(ctx: &Ctx, signed: Signed) -> Calling {
+    if shut(ctx) {
+        return Calling::Changing;
+    }
     let Some(household) = opened(ctx).await else {
         return Calling::Unconfirmed;
     };
@@ -174,6 +180,7 @@ async fn keyed(ctx: &Ctx, offered: &str, arrived: Option<Arrived>, now: SystemTi
     };
     let calling = match record.scope.member() {
         None => known(&record),
+        Some(_) if shut(ctx) => Calling::Changing,
         Some(id) => match holding_member(ctx, id).await {
             Some(true) => known(&record),
             Some(false) => Calling::Nobody,

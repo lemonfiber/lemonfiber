@@ -7,24 +7,32 @@
 //! through it. One nobody let in is disconnected at once, which leaves nothing there and
 //! starts the server lemonfiber runs again.
 
+mod beside;
 mod folders;
 mod leaving;
 mod letting_in;
 mod moving;
+mod offering;
 mod returning;
 mod starting_over;
+mod staying;
+mod taking_out;
 mod taking_over;
+mod unset;
 
 pub(crate) use folders::folders;
-pub(crate) use leaving::{left_behind, resumed};
+pub(crate) use leaving::resumed;
+use offering::{guessing_said, offer, until_let_in, until_ours_answers};
 pub(crate) use starting_over::resumed as started_over;
+pub(crate) use staying::{left_behind, written_over};
+pub(crate) use unset::{closed, opened, unset, Unset};
 
 use lemonfiber_contract::capabilities::server::connect;
 
 use super::address::Address;
-use super::proving::{proved, Given, Place, Proved};
+use super::proving::{proved, Given, Proved};
 use super::refusing::{self, unusable};
-use crate::app::targets::connected::{recorded, Code, Connected, Server};
+use crate::app::targets::connected::{recorded, Code, Connected, Reach, Server};
 use crate::app::targets::{self, MediaServer, Spoken};
 use crate::app::{record, Connecting, Ctx, Owning};
 use crate::config::paths::CONNECTED;
@@ -33,7 +41,7 @@ use crate::instant::Instant;
 use crate::line::asking::is_sha256;
 use crate::line::Line;
 use crate::model::{ConnectedServer, ConnectionMaking, ConnectionReport, ConnectionStanding};
-use crate::ports::service::{Connecting as _, Guessing};
+use crate::ports::service::Connecting as _;
 use lemonfiber_manifest::container::Own;
 
 /// What the name of lemonfiber's own account there starts with, its mark after it.
@@ -61,15 +69,26 @@ pub(crate) async fn owning(ctx: &Ctx, asked: &Owning) -> Result<ConnectionReport
     }
 }
 
-/// The connection as it stands: none where the server lemonfiber runs is taking its place
-/// again.
-fn standing_now(ctx: &Ctx) -> Result<Option<Connected>, Box<Problem>> {
-    Ok(recorded(ctx)?.filter(|connected| !connected.returning))
+/// The connection as it stands.
+///
+/// # Errors
+///
+/// Where none is, where the server lemonfiber runs is taking its place again, and where the
+/// record cannot be read.
+fn standing_now(ctx: &Ctx) -> Result<Connected, Box<Problem>> {
+    match recorded(ctx)? {
+        Some(connected) if connected.returning => {
+            let candidate = Candidate::here(ctx)?;
+            Err(Box::new(refusing::not_back(candidate.server.name())))
+        }
+        Some(connected) => Ok(connected),
+        None => Err(Box::new(refusing::none_connected())),
+    }
 }
 
 /// How the one connected stands.
 fn read(ctx: &Ctx) -> Result<ConnectionReport, Box<Problem>> {
-    let Some(connected) = standing_now(ctx)? else {
+    let Some(connected) = recorded(ctx)? else {
         return Ok(none());
     };
     let now = Instant::of(ctx.seams.clock.now());
@@ -98,6 +117,7 @@ const fn none() -> ConnectionReport {
         reads: Vec::new(),
         folders: Vec::new(),
         replaces: None,
+        meanwhile: None,
         starts_over: None,
         guessing: None,
         guessing_said: None,
@@ -112,7 +132,11 @@ const fn none() -> ConnectionReport {
 /// How `connected` stands by its record alone.
 fn standing(connected: &Connected) -> ConnectionReport {
     ConnectionReport {
-        standing: if connected.account.is_some() {
+        standing: if connected.returning {
+            ConnectionStanding::Returning
+        } else if connected.leaving.is_some() {
+            ConnectionStanding::HalfLeft
+        } else if connected.account.is_some() {
             ConnectionStanding::Connected
         } else {
             ConnectionStanding::Waiting
@@ -125,7 +149,21 @@ fn standing(connected: &Connected) -> ConnectionReport {
             certificate: connected.line.certificate_sha256.clone(),
             on_this_machine: !connected.line.this_machine.is_empty(),
         }),
-        makes: makes(connected),
+        makes: if connected.returning || connected.leaving.is_some() {
+            Vec::new()
+        } else {
+            makes(connected)
+        },
+        leaving: connected
+            .leaving
+            .as_ref()
+            .filter(|_| !connected.returning)
+            .map(|going| leaving::unfinished(connected, going)),
+        meanwhile: if connected.returning {
+            Some(until_ours_answers())
+        } else {
+            (connected.account.is_none()).then(|| until_let_in(&connected.server.name))
+        },
         code: connected.code.as_ref().map(|code| code.code.clone()),
         code_ends: connected.code.as_ref().map(|code| code.ends),
         ..none()
@@ -144,7 +182,6 @@ fn makes(connected: &Connected) -> Vec<ConnectionMaking> {
             ending: connected.mark.clone(),
         },
         ConnectionMaking::People,
-        ConnectionMaking::Library,
     ]
 }
 
@@ -225,6 +262,7 @@ async fn connected(ctx: &Ctx, asked: &Connecting) -> Result<ConnectionReport, Bo
     {
         return Err(Box::new(refusing::our_own(given.address.as_str())));
     }
+    beside::holding_nothing(ctx, &candidate)?;
     let over = starting_over::used(ctx, refusing::requests_in_use).await?;
     let guessing = adapter
         .guessing(&proved.stated.version)
@@ -260,8 +298,10 @@ async fn connected(ctx: &Ctx, asked: &Connecting) -> Result<ConnectionReport, Bo
     if let Some(over) = over {
         Box::pin(starting_over::backed_up(ctx, over)).await?;
     }
+    beside::let_go(ctx, &candidate).await?;
     if let Err(why) = taking_over::taken_over(ctx, &candidate, &record) {
         let _ = returning::handed_back(ctx);
+        let _ = leaving::wired_again(ctx).await;
         return Err(why);
     }
     match stood(ctx, &candidate, &record).await {
@@ -273,7 +313,10 @@ async fn connected(ctx: &Ctx, asked: &Connecting) -> Result<ConnectionReport, Bo
         Err(why) => {
             let left = Box::pin(returning::left(ctx, &candidate)).await;
             Err(match left {
-                Ok(()) => why,
+                Ok(()) => {
+                    let _ = leaving::wired_again(ctx).await;
+                    why
+                }
                 Err(_) => Box::new(why.or_try(refusing::wired_again())),
             })
         }
@@ -292,32 +335,6 @@ fn marked(name: &str) -> Option<String> {
     let (mark, _) = name.split_once('-')?;
     let drawn = mark.len() == MARK && mark.bytes().all(|digit| digit.is_ascii_hexdigit());
     drawn.then(|| mark.to_ascii_lowercase())
-}
-
-/// The name of the offer to connect as `record` says, of a server that does `guessing` with
-/// wrong passwords: the mark, and a digest over everything the operator read.
-fn offer(record: &Connected, guessing: Guessing) -> String {
-    let certificate = record.line.certificate_sha256.as_deref();
-    crate::agreement::joined(&[
-        record.mark.clone(),
-        crate::agreement::sealed(&[
-            &record.mark,
-            &record.service,
-            &record.server.id,
-            &record.server.name,
-            &record.server.version,
-            &record.address,
-            record.household.as_deref().unwrap_or_default(),
-            certificate.unwrap_or_default(),
-            guessing_said(guessing),
-            folders::READS[0],
-            folders::READS[1],
-            record
-                .starting_over
-                .as_ref()
-                .map_or("", |over| over.service.as_str()),
-        ]),
-    ])
 }
 
 /// What `asked` gives to be proved.
@@ -385,6 +402,7 @@ async fn begun(
         leaving: None,
         own_going: false,
         returning: false,
+        reach: Reach::Apart,
         code: None,
         starting_over: None,
     })
@@ -453,10 +471,7 @@ async fn answering(
             Ok(Err(Box::new(refusing::not_set_up(&record.address))))
         }
         Ok(answer) if answer.id == record.server.id => Ok(Ok(adapter)),
-        Ok(_) => Ok(Err(Box::new(refusing::another(
-            Place::Inside,
-            &record.address,
-        )))),
+        Ok(_) => Ok(Err(Box::new(refusing::another_behind(&record.address)))),
     }
 }
 
@@ -473,7 +488,7 @@ async fn same(
     if answering.id == record.server.id {
         Ok(())
     } else {
-        Err(Box::new(refusing::another(Place::Inside, &record.address)))
+        Err(Box::new(refusing::another_behind(&record.address)))
     }
 }
 
@@ -495,25 +510,6 @@ fn changed(ctx: &Ctx, change: &mut dyn FnMut(&mut Connected)) -> Result<(), Box<
             change(connected);
         }
     })
-}
-
-/// What is said of a release that does `guessing` with somebody who keeps trying passwords.
-#[must_use]
-const fn guessing_said(guessing: Guessing) -> &'static str {
-    match guessing {
-        Guessing::LocksNone => {
-            "This version doesn't stop somebody who keeps guessing passwords. Use long passwords \
-             there."
-        }
-        Guessing::LocksWhereSet => {
-            "This version only stops somebody who keeps guessing passwords for people it was \
-             switched on for. Use long passwords there."
-        }
-        Guessing::NotKnown => {
-            "It isn't known whether this version stops somebody who keeps guessing passwords. \
-             Use long passwords there."
-        }
-    }
 }
 
 #[cfg(test)]

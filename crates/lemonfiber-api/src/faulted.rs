@@ -56,7 +56,11 @@ pub(crate) fn checked(ctx: &Ctx, knocking: &Knocking) {
     let met = match knocking {
         Knocking::Unconfirmed => Some(UNCONFIRMED),
         Knocking::Known(caller) if caller.member().is_some() => None,
-        Knocking::Known(_) | Knocking::Nobody | Knocking::Held(_) | Knocking::Exposed => return,
+        Knocking::Known(_)
+        | Knocking::Nobody
+        | Knocking::Changing
+        | Knocking::Held(_)
+        | Knocking::Exposed => return,
     };
     MemberCall {
         operation: CHECKED,

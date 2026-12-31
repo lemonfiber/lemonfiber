@@ -171,6 +171,7 @@ fn a_restore_that_has_touched_nothing_lists_what_it_would_overwrite() {
             agreement: "5c3a1d20".to_owned(),
         },
         data_location: None,
+        elsewhere: None,
         done: None,
     })
     .text();
@@ -194,6 +195,7 @@ fn a_restore_that_put_something_back_says_so_and_what_is_left_to_do() {
             agreement: "5c3a1d20".to_owned(),
         },
         data_location: None,
+        elsewhere: None,
         done: Some(Restored {
             scope: Scope::WholeStack,
             from_version: "0.6.0".to_owned(),
@@ -218,6 +220,7 @@ fn a_restore_that_moved_nothing_says_nothing_about_moving() {
             agreement: "5c3a1d20".to_owned(),
         },
         data_location: None,
+        elsewhere: None,
         done: Some(Restored {
             scope: Scope::WholeStack,
             from_version: "0.7.0".to_owned(),
@@ -254,11 +257,45 @@ fn a_restore_says_which_data_location_it_leaves_and_whether_it_is_there() {
                     path: "/srv/media".to_owned(),
                     there,
                 }),
+                elsewhere: None,
                 done: done.clone(),
             })
             .text();
             assert!(said.contains(words), "{said}");
         }
+    }
+}
+
+/// What stays at the operator's own server is named before a restore and after it, and how to have
+/// it taken out only while that can still be done.
+#[test]
+fn a_restore_names_what_stays_at_the_operators_own_server() {
+    let restored = Restored {
+        scope: Scope::WholeStack,
+        from_version: "0.7.0".to_owned(),
+        relocated: None,
+    };
+    for (done, first) in [(None, true), (Some(restored), false)] {
+        let said = restoration(&Restoration {
+            rehearsed: false,
+            would: Preview {
+                manifest: manifest(),
+                downgrade: false,
+                relocation: None,
+                agreement: "5c3a1d20".to_owned(),
+            },
+            data_location: None,
+            elsewhere: Some(lemonfiber_core::uninstall::Outside {
+                what: "what lemonfiber made at Living room: lemonfiber-a1b2c3".to_owned(),
+                why: "Its list is written over.".to_owned(),
+                by_hand: "Disconnect it first".to_owned(),
+                found: true,
+            }),
+            done,
+        })
+        .text();
+        assert!(said.contains("lemonfiber-a1b2c3"), "{said}");
+        assert_eq!(said.contains("Disconnect it first"), first, "{said}");
     }
 }
 

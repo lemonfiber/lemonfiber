@@ -84,6 +84,7 @@ pub(super) fn an_update() -> lemonfiber_core::update::run::Report {
         ],
         guards: Vec::new(),
         unsettled: what_did_not_follow(),
+        watched: None,
         pulled_into: Some(lemonfiber_core::space::Room::Unverified {
             reason: "the container engine keeps its images inside a virtual machine, and it \
                      does not say how much room is left there"
@@ -248,12 +249,14 @@ pub(super) fn a_substitution() -> SubstitutionReport {
         rehearsed: false,
         ended: Vec::new(),
         unvetted: None,
+        created_again: Vec::new(),
         unran: Vec::new(),
         substitution: Substitution {
             capability: "indexer.search".to_owned(),
             was: Some("prowlarr".to_owned()),
             now: "nzbhydra2".to_owned(),
             asked_by: vec!["bindery".to_owned()],
+            along: Vec::new(),
             leaves_unfilled: vec![Unfilled {
                 native: None,
                 files: None,
@@ -268,6 +271,8 @@ pub(super) fn a_substitution() -> SubstitutionReport {
             }],
             stops: vec!["prowlarr".to_owned()],
             starts: Vec::new(),
+            stops_called: vec!["Prowlarr".to_owned()],
+            starts_called: Vec::new(),
             setting: "indexer.search=nzbhydra2".to_owned(),
             why: Some("hydra searches the trackers prowlarr cannot".to_owned()),
         },
@@ -276,6 +281,7 @@ pub(super) fn a_substitution() -> SubstitutionReport {
         guards: Vec::new(),
         signing_in: None,
         unsettled: what_did_not_follow(),
+        watched: None,
     }
 }
 
@@ -356,6 +362,7 @@ pub(super) fn a_settings_report() -> SettingsReport {
         waiting: Vec::new(),
         guards: Vec::new(),
         unsettled: what_did_not_follow(),
+        watched: None,
     }
 }
 

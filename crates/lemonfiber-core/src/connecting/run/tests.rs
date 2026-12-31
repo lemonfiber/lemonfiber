@@ -203,6 +203,10 @@ async fn before_the_yes_everything_made_is_named_and_nothing_is_changed() {
     assert_eq!(report.reads, super::folders::READS);
     assert!(report.folders.is_empty());
     assert!(report.replaces.is_some_and(|ours| !ours.is_empty()));
+    let meanwhile = report.meanwhile.unwrap_or_default();
+    for part in ["watch or sign in", "its owner", "approves a code"] {
+        assert!(meanwhile.contains(part), "{part}: {meanwhile}");
+    }
     assert!(report.server.is_some_and(|one| one.on_this_machine));
     assert_eq!(
         report.makes,
@@ -212,7 +216,6 @@ async fn before_the_yes_everything_made_is_named_and_nothing_is_changed() {
             },
             ConnectionMaking::Keys { ending: mark },
             ConnectionMaking::People,
-            ConnectionMaking::Library,
         ]
     );
     assert!(!kept(&ctx));
@@ -495,10 +498,9 @@ async fn one_nobody_let_in_is_given_up_and_the_stacks_own_is_started_again() {
     let before = runner.seen().len();
 
     let offered = told(&ctx, &Owning::Disconnect(Leaving::default())).await;
-    assert_eq!(
-        offered.map(|one| one.standing),
-        Ok(ConnectionStanding::Leaving)
-    );
+    let offered = offered.map(|one| (one.standing, one.meanwhile));
+    let meanwhile = Some(super::until_ours_answers());
+    assert_eq!(offered, Ok((ConnectionStanding::Leaving, meanwhile)));
     assert_eq!(
         told(&ctx, &giving_up(Some("another"))).await.err(),
         Some(codes::CONNECTION_OFFER_MOVED)

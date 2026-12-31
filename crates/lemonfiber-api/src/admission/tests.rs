@@ -30,6 +30,7 @@ fn a_caller_check_answers_who_it_found_and_nobody_otherwise() {
 fn every_answer_about_a_caller_reads_as_the_guard_reads_it() {
     assert_eq!(Knocking::from(Calling::Nobody), Knocking::Nobody);
     assert_eq!(Knocking::from(Calling::Unconfirmed), Knocking::Unconfirmed);
+    assert_eq!(Knocking::from(Calling::Changing), Knocking::Changing);
     assert_eq!(
         Knocking::from(Calling::Held { retry_after: 8 }),
         Knocking::Held(8)

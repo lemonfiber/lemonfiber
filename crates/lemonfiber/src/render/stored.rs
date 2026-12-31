@@ -9,6 +9,7 @@
 //! operator about to remove everything needs to have read that the library is not
 //! in the list before they agree to it, not afterwards.
 
+use lemonfiber_core::platform::HOST_OS;
 use lemonfiber_core::stored::{Job, Removal, Stored};
 
 use super::Lines;
@@ -26,6 +27,7 @@ pub(crate) fn kept(report: &Stored) -> Lines {
         Removal::Done { gone, left } => {
             let mut lines = removed(gone, left);
             lines.extend(jobs(report));
+            lines.extend(elsewhere(report));
             return lines;
         }
         Removal::NotAsked => lines.put("What lemonfiber keeps on this machine:"),
@@ -53,10 +55,18 @@ pub(crate) fn kept(report: &Stored) -> Lines {
     lines.extend(theirs(report));
     lines.extend(jobs(report));
     lines.extend(untouched(report));
+    lines.extend(elsewhere(report));
     if matches!(report.removal, Removal::Unconfirmed) {
         lines.spaced(report.backup.clone());
         lines.extend(running(report.running.as_deref()));
-        lines.spaced("Nothing was removed. Add --confirm to remove it.");
+        lines.spaced(match &report.agreement {
+            Some(agreement) => format!(
+                "Nothing was removed. Start Docker and add --confirm to remove it. To remove it \
+                 all the same, add --unseen {}: what goes is lost for good.",
+                lemonfiber_platform::shell::typed(agreement, HOST_OS)
+            ),
+            None => "Nothing was removed. Add --confirm to remove it.".to_owned(),
+        });
     }
     lines
 }
@@ -109,6 +119,26 @@ fn jobs(report: &Stored) -> Lines {
             let why = job.kept.as_deref().unwrap_or_default();
             lines.put(format!("  {} — {why}", job.name));
         }
+    }
+    lines
+}
+
+/// What lemonfiber made at a media server it does not run, which a removal leaves there.
+fn elsewhere(report: &Stored) -> Lines {
+    let mut lines = Lines::default();
+    let Some(left) = &report.elsewhere else {
+        return lines;
+    };
+    if matches!(report.removal, Removal::Done { .. }) {
+        lines.spaced("Still at your own media server, for you to remove there:");
+        lines.put(format!("  {}", left.what));
+        return lines;
+    }
+    lines.spaced("At your own media server, where no removal here reaches:");
+    lines.put(format!("  {}", left.what));
+    if matches!(report.removal, Removal::Unconfirmed) {
+        lines.put(format!("    {}", left.why));
+        lines.put(format!("    {}", left.by_hand));
     }
     lines
 }

@@ -86,6 +86,7 @@ fn every_answer_about_a_caller_is_said_apart() {
         },
         Calling::Nobody,
         Calling::Unconfirmed,
+        Calling::Changing,
         Calling::Held { retry_after: 8 },
         Calling::Exposed,
     ];

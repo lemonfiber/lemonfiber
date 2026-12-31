@@ -216,6 +216,7 @@ fn every_action_says_what_it_is_called() {
     assert_eq!(Action::Down.name(), "down");
     assert_eq!(Action::Stop(Vec::new()).name(), "stop");
     assert_eq!(Action::Remove(Vec::new()).name(), "rm");
+    assert_eq!(Action::Create(Vec::new()).name(), "create");
     assert_eq!(Action::Restart(Vec::new()).name(), "restart");
     assert_eq!(Action::Pull(Vec::new()).name(), "pull");
     assert_eq!(Action::Config.name(), "config");
@@ -271,6 +272,11 @@ fn each_action_becomes_its_own_subcommand() {
         ending(&Action::Start(vec!["sonarr".to_owned()])).as_deref(),
         Some("up --detach --no-recreate -- sonarr"),
         "a start aimed at services keeps the detach and fences the names after it"
+    );
+    assert_eq!(
+        ending(&Action::Create(vec!["sonarr".to_owned()])).as_deref(),
+        Some("create --no-recreate -- sonarr"),
+        "a container created alone is not started"
     );
 }
 

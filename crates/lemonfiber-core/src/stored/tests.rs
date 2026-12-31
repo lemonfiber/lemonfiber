@@ -81,3 +81,18 @@ fn the_credentials_are_marked_as_such_and_not_everything_is() {
     );
     assert!(holding < disclosed.kept.len(), "everything is marked");
 }
+
+/// What a removal is agreed to over names what stays at a server lemonfiber does not run.
+#[tokio::test]
+async fn what_stays_there_is_on_the_listing_a_removal_goes_by() {
+    let dir = lemonfiber_fixtures::scratch::Scratch::named("stored-listing");
+    let vault = std::sync::Arc::new(crate::app::fixtures::FakeArchive::roomy());
+    let mut ctx = crate::app::fixtures::keeping(crate::test_support::a_context().build(), &vault);
+    ctx.settings.env_file = Some(dir.path().join(".env"));
+    crate::test_support::connected_as(&ctx, "media-upstream");
+
+    let listed = super::run::forget(&ctx, false, None).await;
+
+    let what = listed.ok().and_then(|listed| listed.elsewhere);
+    assert!(what.is_some_and(|left| left.what.contains("lemonfiber-a1b2c3")));
+}

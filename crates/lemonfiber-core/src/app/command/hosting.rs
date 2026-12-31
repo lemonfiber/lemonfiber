@@ -62,7 +62,11 @@ impl Hostable {
     #[must_use]
     pub const fn guarantees(self) -> &'static str {
         match self {
-            Self::Watch => "stops the stack if the data location disappears",
+            Self::Watch => {
+                "stops the stack if the data location disappears, passes the forwarded port of \
+                 the VPN on, clears stuck downloads where that is on, and removes the subtitles \
+                 of titles that were deleted"
+            }
             Self::Expiring => "closes requests nobody has ruled on, and tells whoever asked why",
             Self::Upkeep => {
                 "learns what the line carries and looks for a newer lemonfiber, every hour"

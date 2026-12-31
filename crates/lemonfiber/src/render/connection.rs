@@ -24,7 +24,13 @@ pub(super) fn connection(report: &ConnectionReport) -> Lines {
     lines.extend(shown(server));
     if let Some(leaving) = &report.leaving {
         lines.extend(left(leaving, report.agreement.is_some()));
+        lines.extend(meanwhile(report));
         lines.extend(starting_over(report));
+        lines.extend(next(report));
+        return lines;
+    }
+    if report.standing == ConnectionStanding::Returning {
+        lines.extend(meanwhile(report));
         lines.extend(next(report));
         return lines;
     }
@@ -50,16 +56,23 @@ pub(super) fn connection(report: &ConnectionReport) -> Lines {
         lines.put(format!("  {}", folder(one)));
     }
     if let Some(ours) = &report.replaces {
-        lines.put(format!(
-            "{ours}, which lemonfiber runs, stops being used. Nobody can watch through the stack \
-             from your yes until your server lets lemonfiber in."
-        ));
+        lines.put(format!("{ours}, which lemonfiber runs, stops being used."));
     }
+    lines.extend(meanwhile(report));
     lines.extend(starting_over(report));
     if let Some(said) = &report.guessing_said {
         lines.put(said.clone());
     }
     lines.extend(next(report));
+    lines
+}
+
+/// What nobody in the household can do meanwhile.
+fn meanwhile(report: &ConnectionReport) -> Lines {
+    let mut lines = Lines::default();
+    if let Some(said) = &report.meanwhile {
+        lines.put(said.clone());
+    }
     lines
 }
 
@@ -105,6 +118,13 @@ fn headed(standing: ConnectionStanding, server: &ConnectedServer) -> String {
         ConnectionStanding::Leaving => {
             format!("{name} is still connected.")
         }
+        ConnectionStanding::HalfLeft => {
+            format!("{name} is being disconnected, and that is not finished.")
+        }
+        ConnectionStanding::Returning => format!(
+            "{name} is disconnected, and the media server lemonfiber runs does not stand in its \
+             place yet."
+        ),
         ConnectionStanding::Waiting => format!("{name} has not let lemonfiber in yet."),
         ConnectionStanding::Lapsed => {
             format!("The code for {name} was not approved in time.")
@@ -145,17 +165,6 @@ fn made(making: &ConnectionMaking) -> String {
             format!("a key for each part that talks to it, each name ending in {ending}")
         }
         ConnectionMaking::People => "an account for each person, once you invite them".to_owned(),
-        ConnectionMaking::Library => "a library, only when you ask for one".to_owned(),
-    }
-}
-
-/// What is added where no library was told to read a folder and paths were compared `exactly`.
-const fn as_written(exactly: bool) -> &'static str {
-    if exactly {
-        ". Your server doesn't say which system it runs on, so paths were compared exactly: capital \
-         letters and slashes count"
-    } else {
-        ""
     }
 }
 
@@ -166,7 +175,7 @@ pub(super) fn folder(folder: &ConnectionFolder) -> String {
         FolderSight::Seen if folder.libraries.is_empty() => {
             format!(
                 "{path}: your server sees it, and no library there reads it{}",
-                as_written(folder.compared_exactly)
+                folder.as_written()
             )
         }
         FolderSight::Seen => format!(
@@ -180,7 +189,7 @@ pub(super) fn folder(folder: &ConnectionFolder) -> String {
         ),
         FolderSight::Empty => format!(
             "{path}: it holds no file yet, so it can't be told whether your server sees it. The \
-             first one can take up to 12 hours to show up there"
+             first one shows up there once your server looks for new files itself"
         ),
         FolderSight::NotAsked => {
             format!("{path}: your server was not asked, or did not answer")
@@ -263,6 +272,14 @@ fn next(report: &ConnectionReport) -> Lines {
     } else if letting_in(report.standing) {
         lines.put("  Once you approved the code, run: lemonfiber media-server let-in");
         lines.put("  Or sign in once: lemonfiber media-server let-in --name <your administrator>");
+    }
+    if report.agreement.is_none()
+        && matches!(
+            report.standing,
+            ConnectionStanding::HalfLeft | ConnectionStanding::Returning
+        )
+    {
+        lines.put("  Finish it with: lemonfiber media-server disconnect");
     }
     lines.extend(unwired(report));
     lines

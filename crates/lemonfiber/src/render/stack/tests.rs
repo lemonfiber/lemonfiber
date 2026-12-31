@@ -19,6 +19,7 @@ fn a_reset_names_every_change_it_would_revert() {
         confirmed: false,
         guards: Vec::new(),
         unsettled: Vec::new(),
+        watched: None,
     };
     let text = reset(&report).text();
     assert!(text.contains("would revert these 2 change(s)"));
@@ -42,6 +43,7 @@ fn a_reset_names_every_change_it_would_revert() {
         confirmed: false,
         guards: Vec::new(),
         unsettled: Vec::new(),
+        watched: None,
     };
     assert!(reset(&clean).text().contains("already lemonfiber's own"));
 }
@@ -150,6 +152,16 @@ fn a_start_says_what_the_guard_and_the_forwarded_port_came_to() {
         text.contains("gluetun restarted to take up the control credential it was handed\n\nqbittorrent now takes peers on 51413"),
         "{text}"
     );
+}
+
+#[test]
+fn what_a_start_would_take_from_the_watcher_is_said_before_it_and_nothing_where_it_takes_none() {
+    let mut report = a_lifecycle("up", a_plan("media", Vec::new()));
+    assert_eq!(unwatching(&report).text(), "");
+    report.watched = Some("The outside watcher would lose its monitor of sonarr".to_owned());
+    assert!(unwatching(&report)
+        .text()
+        .contains("would lose its monitor of sonarr"));
 }
 
 /// Told before the bind fails, and told as a fact rather than a refusal.
@@ -672,6 +684,7 @@ fn a_reset_that_could_not_claim_a_part_back_says_so_and_what_it_left_running() {
         confirmed: true,
         guards: Vec::new(),
         unsettled: Vec::new(),
+        watched: None,
     };
 
     let text = reset(&report).text();
@@ -688,6 +701,19 @@ fn a_reset_that_could_not_claim_a_part_back_says_so_and_what_it_left_running() {
 }
 
 mod watching;
+
+#[test]
+fn a_start_that_leaves_forms_out_says_what_lemonfiber_goes_by() {
+    let mut report = a_lifecycle("up", a_plan("media", Vec::new()));
+    report.narrowed = Some("lemonfiber now only looks after library".to_owned());
+
+    let text = lifecycle(&report).text();
+
+    assert!(
+        text.contains("lemonfiber now only looks after library"),
+        "{text}"
+    );
+}
 
 #[test]
 fn a_service_left_outside_its_fence_is_named_with_what_puts_it_behind() {
@@ -734,4 +760,39 @@ fn a_server_the_operator_runs_is_shown_as_theirs_with_where_it_is_and_whether_it
     let text = show(&[own(false)]).text();
     assert!(text.contains("yours, does not answer"), "{text}");
     assert!(!text.contains("running"), "{text}");
+}
+
+#[test]
+fn a_container_created_again_is_named_with_why_and_what_stays() {
+    let mut report = a_lifecycle("up", a_plan("media", Vec::new()));
+    let one = |service: &str, running| lemonfiber_core::model::CreatedAgain {
+        service: service.to_owned(),
+        running,
+    };
+    report.created_again = vec![one("gluetun", false)];
+    let stopped = lifecycle(&report).text();
+    assert!(!stopped.contains("still running"), "{stopped}");
+    report.created_again.push(one("qbittorrent", true));
+
+    let made = lifecycle(&report).text();
+    report.rehearsed = true;
+    let rehearsed = lifecycle(&report).text();
+
+    assert!(
+        made.contains(
+            "created again before starting, because a network it was on is gone or is made anew by this start: gluetun, qbittorrent"
+        ),
+        "{made}"
+    );
+    assert!(!made.contains("would be created"), "{made}");
+    assert!(made.contains("interrupted by this: qbittorrent."), "{made}");
+    assert!(
+        made.contains("it could not be asked what it is doing"),
+        "{made}"
+    );
+    assert!(
+        rehearsed.contains("would be created again before starting"),
+        "{rehearsed}"
+    );
+    assert!(rehearsed.contains("What is stored stays."), "{rehearsed}");
 }

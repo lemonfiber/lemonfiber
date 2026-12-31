@@ -145,7 +145,11 @@ pub async fn stream(
     }
     let caller = match knocking {
         Knocking::Known(caller) => Some(caller),
-        Knocking::Nobody | Knocking::Unconfirmed | Knocking::Held(_) | Knocking::Exposed => None,
+        Knocking::Nobody
+        | Knocking::Unconfirmed
+        | Knocking::Changing
+        | Knocking::Held(_)
+        | Knocking::Exposed => None,
     };
     if let Err(refusal) = admitted(caller.is_some(), &headers, &streaming.bound) {
         return refusal.answered();
@@ -257,6 +261,7 @@ impl Staying {
                 },
                 Knocking::Nobody
                 | Knocking::Unconfirmed
+                | Knocking::Changing
                 | Knocking::Held(_)
                 | Knocking::Exposed => false,
             };

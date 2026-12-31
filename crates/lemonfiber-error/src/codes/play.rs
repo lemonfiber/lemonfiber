@@ -307,4 +307,17 @@ codes! {
             remedy: "Wait a little, then try the code again.",
         },
     }
+    /// Said to a member while another media server takes the place of the one before it.
+    NOBODY_WATCHES_NOW = "PLAY-25" {
+        severity: Warning,
+        status: 503,
+        since: "0.20.0",
+        meaning: "The media server is being changed for another, so nobody can watch or sign in \
+            through lemonfiber until that is finished. Nothing was asked of either server.",
+        remedy: "See what it waits for with lemonfiber media-server.",
+        household: {
+            said: "Nobody can watch right now, because the house is being worked on.",
+            remedy: "Try again a little later.",
+        },
+    }
 }

@@ -6,7 +6,7 @@
 //! folder for it.
 
 use super::{read, standing_now, Candidate};
-use crate::app::targets::connected::Connected;
+use crate::app::targets::connected::{recorded, Connected};
 use crate::app::{targets, Ctx};
 use crate::connecting::folders::{held, is_whole, within, Held};
 use crate::connecting::refusing;
@@ -30,7 +30,8 @@ pub(super) const READS: [&str; 2] = [
 /// How the connected server stands, with each media folder of the stack.
 pub(super) async fn reading(ctx: &Ctx) -> Result<ConnectionReport, Box<Problem>> {
     let report = read(ctx)?;
-    Ok(match standing_now(ctx)? {
+    let connected = recorded(ctx)?.filter(|connected| !connected.returning);
+    Ok(match connected {
         Some(connected) => ConnectionReport {
             folders: folders(ctx, &connected).await,
             ..report
@@ -41,9 +42,7 @@ pub(super) async fn reading(ctx: &Ctx) -> Result<ConnectionReport, Box<Problem>>
 
 /// Record that the server knows the stack's media folder under `given`, and ask it there.
 pub(super) async fn known_as(ctx: &Ctx, given: &str) -> Result<ConnectionReport, Box<Problem>> {
-    let Some(connected) = standing_now(ctx)? else {
-        return Err(Box::new(refusing::none_connected()));
-    };
+    let connected = standing_now(ctx)?;
     let given = given.trim();
     if !is_whole(given) {
         return Err(Box::new(refusing::not_a_folder(given)));

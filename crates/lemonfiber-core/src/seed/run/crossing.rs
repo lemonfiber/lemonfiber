@@ -61,6 +61,29 @@ pub(super) fn unhanded(
     said
 }
 
+/// The name of each service beside the parts `of` that is handed the credential of one of them.
+pub(crate) fn handed_the_credential_of(
+    ctx: &Ctx,
+    manifest: &Manifest,
+    installed: &[Installed],
+    of: &[String],
+) -> Vec<String> {
+    let resolved = Resolved::of(ctx, Some(manifest), installed);
+    let fillers = crate::app::targets::fillers_here(ctx, manifest);
+    let mut handed: Vec<String> = read(manifest, installed, &resolved)
+        .into_iter()
+        .filter(|(reader, owner, holding)| {
+            of.contains(owner) && !of.contains(reader) && !matches!(holding, Holding::Withheld)
+        })
+        .map(|(reader, _, _)| {
+            let called = fillers.service(&reader).map(|one| one.name.clone());
+            called.unwrap_or(reader)
+        })
+        .collect();
+    handed.dedup();
+    handed
+}
+
 /// Each credential a service the project writes reads out of another's: the service
 /// reading it, the service it is of, and where it is read from.
 fn read(

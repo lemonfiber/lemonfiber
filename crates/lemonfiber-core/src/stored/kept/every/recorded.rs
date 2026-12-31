@@ -226,7 +226,8 @@ pub(super) const RECORDED: &[Entry] = &[
         what: "the stack's metrics",
         why: "What each exporter the stack declares answered, a directory a target holding a \
               file a day, why each target's last scrape failed, which declared series each \
-              exporter types as counters, the digest of each dashboard as it was last written, \
+              exporter types as counters and the labels that tell the lines of each apart, the \
+              digest of each dashboard as it was last written, \
               and the last proof. A day's file goes once it \
               is older than the days metrics are kept, and the scraper hands none of it to any \
               service.",
@@ -329,6 +330,14 @@ pub(super) const RECORDED: &[Entry] = &[
               lemonfiber changes only what it made there, and can take it away again.",
         secret: false,
         at: Paths::connected,
+    },
+    Entry {
+        accessor: "unset",
+        what: "which request service was emptied and is not set up yet",
+        why: "Until lemonfiber set it up again it answers whoever opens its page first, so it is \
+              kept stopped, and the next wiring of the stack sets it up.",
+        secret: false,
+        at: Paths::unset,
     },
     Entry {
         accessor: "unconnected",

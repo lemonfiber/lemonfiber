@@ -272,6 +272,7 @@ pub(crate) fn carried(action: &str, given: Arguments) -> Result<Command, Refused
         download,
         kept,
         tier,
+        unseen,
         ..
     } = given;
     match action {
@@ -295,7 +296,10 @@ pub(crate) fn carried(action: &str, given: Arguments) -> Result<Command, Refused
         }),
         // Unconfirmed it lists what would go, which is the same listing `/api/stored`
         // answers with — so what a browser agrees to is what it was shown.
-        "forget" => Ok(Command::Forget { confirm }),
+        "forget" => Ok(Command::Forget {
+            confirm,
+            unseen: filled(unseen),
+        }),
         // The same reading twice, over the operator's own disk: unconfirmed it is the
         // account `/api/space` answers with, and confirmed it takes only what that
         // account named as costing nothing.

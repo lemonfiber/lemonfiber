@@ -9,7 +9,10 @@
 
 use super::targets::media;
 use super::{Ctx, Outcome};
-use crate::error::codes::play::{NOTHING_TO_PLAY_FROM, NOT_IN_THE_HOUSEHOLD, SERVER_SILENT};
+use crate::app::targets::connected::shut;
+use crate::error::codes::play::{
+    NOBODY_WATCHES_NOW, NOTHING_TO_PLAY_FROM, NOT_IN_THE_HOUSEHOLD, SERVER_SILENT,
+};
 use crate::error::household::Obstacle;
 use crate::error::{Diagnose, Problem};
 use crate::model::{Playback, PlayingReport};
@@ -30,6 +33,9 @@ pub(crate) async fn playing(
         .checked_manifest(ctx.today())
         .map_err(|err| Box::new(err.problem()))?;
 
+    if shut(ctx) {
+        return Ok(unread(member, NOBODY_WATCHES_NOW, super::held::CHANGING));
+    }
     let Some(server) = media(ctx, &manifest).await else {
         return Ok(unread(
             member,

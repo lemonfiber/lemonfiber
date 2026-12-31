@@ -19,6 +19,7 @@ fn a_reset(confirmed: bool) -> ResetReport {
         offer: "00000000-00000000".to_owned(),
         guards: Vec::new(),
         unsettled: Vec::new(),
+        watched: None,
     }
 }
 
@@ -350,6 +351,7 @@ fn a_restoration(relocation: Option<Relocation>) -> Restoration {
             agreement: "what this listing named itself".to_owned(),
         },
         data_location: None,
+        elsewhere: None,
         done: None,
     }
 }

@@ -1,0 +1,23 @@
+{
+  "fields": {
+    "called": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "capability": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "was": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    }
+  },
+  "variants": []
+}
