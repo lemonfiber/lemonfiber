@@ -125,7 +125,7 @@ async fn a_replaced_key_is_written_into_the_rehearsals_starting_file_too() {
     assert!(
         rotated
             .as_ref()
-            .is_some_and(|rotation| matches!(rotation.settled, Settled::Replaced { .. })),
+            .is_some_and(|rotation| matches!(rotation.settled, Settled::Unchecked { .. })),
         "{rotated:?}"
     );
     let after = minted(&ctx).unwrap_or_default();

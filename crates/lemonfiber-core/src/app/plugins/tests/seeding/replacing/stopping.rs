@@ -67,7 +67,7 @@ pub(super) fn noted(told: &Told) -> Vec<(&'static str, String)> {
 
 /// Whether `rotation` replaced the key.
 fn is_replaced(rotation: Option<&Rotation>) -> bool {
-    rotation.is_some_and(|rotation| matches!(rotation.settled, Settled::Replaced { .. }))
+    rotation.is_some_and(|rotation| matches!(rotation.settled, Settled::Unchecked { .. }))
 }
 
 #[tokio::test(start_paused = true)]

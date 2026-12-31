@@ -31,6 +31,17 @@ pub(crate) struct Kept {
     /// neither it nor the one it replaces.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     refused: Option<u64>,
+    /// When it replaced another without its service having said yet whether it takes it, in
+    /// seconds.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    unproven: Option<u64>,
+    /// Whether it replaced another and is not written yet everywhere it is read.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    unwritten: bool,
+    /// When a replacement of it was put back since its service did not take that one, in
+    /// seconds.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    untaken: Option<u64>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -152,6 +163,29 @@ impl Secrets {
             .is_some_and(|kept| kept.refused.is_some())
     }
 
+    /// The name of every secret that replaced another and is not written everywhere yet, or
+    /// not known to be taken.
+    pub(crate) fn unsettled(&self) -> Vec<String> {
+        self.held
+            .iter()
+            .filter(|(_, kept)| kept.unproven.is_some() || kept.unwritten)
+            .map(|(name, _)| name.clone())
+            .collect()
+    }
+
+    /// Whether what is held under `name` is not written yet everywhere it is read.
+    pub(crate) fn is_unwritten(&self, name: &str) -> bool {
+        self.held.get(name).is_some_and(|kept| kept.unwritten)
+    }
+
+    /// Whether a replacement of what is held under `name` was put back since its service did
+    /// not take it.
+    pub(crate) fn was_untaken(&self, name: &str) -> bool {
+        self.held
+            .get(name)
+            .is_some_and(|kept| kept.untaken.is_some())
+    }
+
     pub(crate) fn entered_at(&self, name: &str) -> Option<u64> {
         self.held.get(name).map(|kept| kept.at)
     }
@@ -166,6 +200,9 @@ impl Secrets {
                 at,
                 previous,
                 refused: None,
+                unproven: None,
+                unwritten: false,
+                untaken: None,
             },
         );
     }
@@ -192,6 +229,8 @@ impl Secrets {
                 let earlier = kept.previous.take().unwrap_or_default();
                 kept.previous = Some(std::mem::replace(&mut kept.value, earlier));
                 kept.refused = None;
+                kept.unproven = None;
+                kept.unwritten = false;
                 Undone::Done
             }
             _ => Undone::Unkept,
@@ -256,6 +295,43 @@ pub(crate) fn kept(
     random: &dyn Random,
     journalled: &dyn Fn(&[Replacing]) -> Result<(), Failure>,
 ) -> Result<(), Failure> {
+    replaced(path, keeping, random, (Marking::default(), journalled))
+}
+
+/// [`kept`], each marked in the same write as not written yet where it is read, until
+/// [`everywhere`] says it is, and where it is `provable` as not known to be taken by its
+/// service, until [`proven`] says so.
+///
+/// # Errors
+///
+/// As [`kept`].
+pub(crate) fn kept_unsettled(
+    path: &Path,
+    keeping: &[Keeping<'_>],
+    random: &dyn Random,
+    (provable, journalled): (bool, &dyn Fn(&[Replacing]) -> Result<(), Failure>),
+) -> Result<(), Failure> {
+    let marking = Marking {
+        unwritten: true,
+        unproven: provable,
+    };
+    replaced(path, keeping, random, (marking, journalled))
+}
+
+/// What a replacement is marked with in the write that records it.
+#[derive(Clone, Copy, Default)]
+struct Marking {
+    unwritten: bool,
+    unproven: bool,
+}
+
+/// `keeping` held at `path` once `journalled` has it on record, marked as `marking` says.
+fn replaced(
+    path: &Path,
+    keeping: &[Keeping<'_>],
+    random: &dyn Random,
+    (marking, journalled): (Marking, &dyn Fn(&[Replacing]) -> Result<(), Failure>),
+) -> Result<(), Failure> {
     if let Some(spanning) = keeping.iter().find(|one| !is_one_line(one.value)) {
         return Err(spans(path, spanning.name));
     }
@@ -272,6 +348,10 @@ pub(crate) fn kept(
         journalled(&replaced)?;
         for one in keeping {
             secrets.keep(one.name, one.value, one.from, one.at);
+            if let Some(kept) = secrets.held.get_mut(one.name) {
+                kept.unwritten = marking.unwritten;
+                kept.unproven = marking.unproven.then_some(one.at);
+            }
         }
         Ok(())
     })
@@ -314,6 +394,9 @@ pub(crate) fn lapsing(path: &Path, name: &str, value: &str, at: u64) -> Result<(
                 at,
                 previous: None,
                 refused: None,
+                unproven: None,
+                unwritten: false,
+                untaken: None,
             },
         );
         Ok(())
@@ -350,6 +433,49 @@ pub(crate) fn taken(path: &Path, name: &str) -> Result<(), Failure> {
     super::kept::changed(path, &mut |secrets: &mut Secrets| {
         if let Some(kept) = secrets.held.get_mut(name) {
             kept.refused = None;
+        }
+        Ok(())
+    })
+}
+
+/// Note that what is held under `name` is written everywhere it is read.
+///
+/// # Errors
+///
+/// Where the store cannot be read or written.
+pub(crate) fn everywhere(path: &Path, name: &str) -> Result<(), Failure> {
+    super::kept::changed(path, &mut |secrets: &mut Secrets| {
+        if let Some(kept) = secrets.held.get_mut(name) {
+            kept.unwritten = false;
+        }
+        Ok(())
+    })
+}
+
+/// Note that the service what is held under `name` is for takes it, or cannot be asked.
+///
+/// # Errors
+///
+/// Where the store cannot be read or written.
+pub(crate) fn proven(path: &Path, name: &str) -> Result<(), Failure> {
+    super::kept::changed(path, &mut |secrets: &mut Secrets| {
+        if let Some(kept) = secrets.held.get_mut(name) {
+            kept.unproven = None;
+        }
+        Ok(())
+    })
+}
+
+/// Mark that a replacement of what is held under `name` was put back at `at`, since its
+/// service did not take it.
+///
+/// # Errors
+///
+/// Where the store cannot be read or written.
+pub(crate) fn untaken(path: &Path, name: &str, at: u64) -> Result<(), Failure> {
+    super::kept::changed(path, &mut |secrets: &mut Secrets| {
+        if let Some(kept) = secrets.held.get_mut(name) {
+            kept.untaken = Some(at);
         }
         Ok(())
     })

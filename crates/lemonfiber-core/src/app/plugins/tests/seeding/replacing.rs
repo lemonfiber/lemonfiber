@@ -65,7 +65,7 @@ async fn a_replaced_upstream_key_is_written_where_the_old_one_stands_and_handed_
     assert!(
         rotated
             .as_ref()
-            .is_some_and(|rotation| matches!(rotation.settled, Settled::Replaced { .. })),
+            .is_some_and(|rotation| matches!(rotation.settled, Settled::Unchecked { .. })),
         "{rotated:?}"
     );
 
@@ -94,7 +94,7 @@ async fn a_plugin_whose_key_was_replaced_is_removed_writing_none_of_its_files_ag
     assert!(
         rotated
             .as_ref()
-            .is_some_and(|rotation| matches!(rotation.settled, Settled::Replaced { .. })),
+            .is_some_and(|rotation| matches!(rotation.settled, Settled::Unchecked { .. })),
         "{rotated:?}"
     );
 

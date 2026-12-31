@@ -108,6 +108,7 @@ fn running(ctx: &Ctx, stack: &Stack) -> Vec<Box<dyn Check>> {
         Box::new(crate::doctor::outside_contract::OutsideContractCheck::new(
             ctx.clone(),
         )),
+        Box::new(crate::doctor::unproven::UnprovenCheck::new(ctx.clone())),
         Box::new(listening),
         Box::new(undelivered),
         Box::new(crate::doctor::stranded::StrandedCheck::new(ctx.clone())),

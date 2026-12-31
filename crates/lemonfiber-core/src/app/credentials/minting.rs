@@ -25,21 +25,21 @@ use super::rotating::would_rotate;
 use crate::app::Ctx;
 use crate::credential::{fingerprint, Held, Propagation, Reach, Rotation, Settled};
 use crate::error::Reason;
+use crate::instant::Instant;
 use crate::journal::{Change, Kind};
 use crate::plugin::program::Starting;
 use crate::plugin::{Holding, Installed, Placed, Secret};
 use crate::ports::filesystem::{Beneath, Readable};
-use crate::seed::State;
 use crate::wiring::{Filler, Fillers};
 
+mod copies;
 mod only_there;
+mod taken;
+pub(crate) use taken::settled;
 
 /// Where a rehearsal says a minted secret's new value is written beside the starting files
 /// that name it.
 const BESIDE: &str = "the service's secrets file and its adapter's upstream.json";
-
-/// What the egress guard's hold on its control credential is reported as.
-const GUARD_CONTROL: &str = "the egress guard's control server";
 
 /// The installed `plugin` that `held` is a secret lemonfiber minted for, and the secret.
 pub(super) fn minted<'a>(
@@ -82,7 +82,10 @@ pub(super) async fn rotate(
     if ctx.dry_run {
         return match only_there::stopped(ctx, &held.name, installed, secret) {
             Some(stopped) => stopped,
-            None => would_rotate(held, &replacing(ctx, installed, &secret.id).await),
+            None => {
+                let how = replacing(ctx, installed, &secret.id).await;
+                would_rotate(held, &taken::warned(ctx, &held.setting, how))
+            }
         };
     }
     replaced(ctx, &held.name, installed, secret, amid).await
@@ -172,6 +175,26 @@ async fn replaced(
     if let Some(stopped) = only_there::stopped(ctx, name, installed, declared) {
         return stopped;
     }
+    let value = crate::app::plugins::kept::root(ctx, &installed.plugin)
+        .map(|kept| crate::plugin::seeding::shapes(&kept))
+        .and_then(|shapes| shapes.minted(ctx.seams.random.as_ref(), &declared.id));
+    let Some(value) = value else {
+        let detail = crate::plugin::seeding::UNMINTED.into();
+        return Rotation::stopped(name, Settled::Refused { detail });
+    };
+    carried(ctx, name, (installed, declared), (&value, None), amid).await
+}
+
+/// `value` put in force as the minted `declared` of `installed`, everywhere it is written,
+/// what reads it restarted, and its service asked whether it takes it. It is held first,
+/// unless a run that did not get to its end holds it already, `on_record` under its stamp.
+async fn carried(
+    ctx: &Ctx,
+    name: &str,
+    (installed, declared): (&Installed, &Secret),
+    (value, on_record): (&str, Option<Instant>),
+    amid: &Amid<'_>,
+) -> Rotation {
     let secret = declared.id.as_str();
     let refused = |detail: Reason| Rotation::stopped(name, Settled::Refused { detail });
     let Some((stack, kept)) = crate::app::project::directory(ctx)
@@ -179,13 +202,15 @@ async fn replaced(
     else {
         return refused("there is no stack directory to find the service's settings in".into());
     };
-    let Some(value) =
-        crate::plugin::seeding::shapes(&kept).minted(ctx.seams.random.as_ref(), secret)
-    else {
-        return refused(crate::plugin::seeding::UNMINTED.into());
-    };
+    let proof = taken::proof(installed, declared);
     let kept_at = (stack.as_path(), kept.as_path());
-    let (files, stopped) = match readied(ctx, installed, kept_at, (secret, &value)).await {
+    let minted = Minted {
+        secret,
+        value,
+        provable: proof.is_some(),
+        on_record,
+    };
+    let (files, stopped, at) = match readied(ctx, installed, kept_at, &minted).await {
         Ok(readied) => readied,
         Err(detail) => return refused(detail),
     };
@@ -232,17 +257,25 @@ async fn replaced(
     let mut services = running.unwrap_or_default();
     services.retain(|service| !stopped.contains(service));
     services.extend(stopped.iter().cloned());
-    for (service, why) in crate::settings::resumed(ctx, &services, &stopped).await {
-        consumers.push(Propagation::failed(
-            &service,
-            crate::settings::unrisen(&service, why),
-        ));
-    }
-    consumers.extend(secured(ctx, installed, amid).await);
-    consumers.extend(copies(ctx, &declared.of, amid).await);
+    let fallen = crate::settings::resumed(ctx, &services, &stopped).await;
+    consumers.extend(fallen.iter().map(|(service, why)| {
+        Propagation::failed(service, crate::settings::unrisen(service, why.clone()))
+    }));
     if unreached.is_empty() {
-        return Rotation::landed(name, &fingerprint(&value), consumers);
+        if let Some(secrets) = crate::settings::secrets_at(ctx).filter(|_| fallen.is_empty()) {
+            let _ = crate::settings::everywhere(&secrets, &setting);
+        }
+        let made = taken::Made {
+            name,
+            installed,
+            secret: declared,
+            at,
+        };
+        let fingerprint = fingerprint(value);
+        return taken::concluded(ctx, &made, proof, (fallen, consumers, &fingerprint), amid).await;
     }
+    consumers.extend(copies::secured(ctx, installed, amid).await);
+    consumers.extend(copies::copies(ctx, &declared.of, amid).await);
     let detail = format!(
         "the new value is held, but what {} reads it from could not be written; \
          {} writes a fresh one everywhere it is read",
@@ -256,9 +289,20 @@ async fn replaced(
 /// its bytes.
 type Rewritten = (String, PathBuf, Vec<u8>);
 
-/// `value` held as `installed`'s `secret`, with each starting file that names it worked out
-/// for `value` and not yet written, and every running service that reads one stopped, those
-/// inside its network with it: the files, and what was stopped and is to be started again.
+/// A value minted to replace another.
+struct Minted<'a> {
+    secret: &'a str,
+    value: &'a str,
+    /// Whether its service can be asked if it takes it.
+    provable: bool,
+    /// The stamp it is held under already, where it is.
+    on_record: Option<Instant>,
+}
+
+/// `minted` held as `installed`'s, with each starting file that names it worked out for it
+/// and not yet written, and every running service that reads one stopped, those inside its
+/// network with it: the files, what was stopped and is to be started again, and the stamp
+/// it is on record under.
 ///
 /// The files are read once before anything stops, so one whose line is gone interrupts
 /// nothing, and again once their services have, which may write them as they stop.
@@ -270,14 +314,15 @@ async fn readied(
     ctx: &Ctx,
     installed: &Installed,
     (stack, kept): (&Path, &Path),
-    (secret, value): (&str, &str),
-) -> Result<(Vec<Rewritten>, Vec<String>), Reason> {
+    minted: &Minted<'_>,
+) -> Result<(Vec<Rewritten>, Vec<String>, Instant), Reason> {
+    let (secret, value) = (minted.secret, minted.value);
     let found = rewritten(ctx, installed, stack, kept, secret, value)?;
     let owners: Vec<String> = found.iter().map(|(service, ..)| service.clone()).collect();
     let stopped = crate::app::project::running_with_insiders(ctx, &owners).await?;
     if stopped.is_empty() {
-        held_anew(ctx, installed, (secret, value), &found)?;
-        return Ok((found, stopped));
+        let at = held_anew(ctx, installed, minted, &found)?;
+        return Ok((found, stopped, at));
     }
     ctx.narrator
         .say(&format!(
@@ -290,11 +335,11 @@ async fn readied(
         .await
         .and_then(|()| rewritten(ctx, installed, stack, kept, secret, value))
         .and_then(|files| {
-            held_anew(ctx, installed, (secret, value), &files)?;
-            Ok(files)
+            let at = held_anew(ctx, installed, minted, &files)?;
+            Ok((files, at))
         });
     match held {
-        Ok(files) => Ok((files, stopped)),
+        Ok((files, at)) => Ok((files, stopped, at)),
         Err(why) => {
             let down = crate::settings::resumed(ctx, &stopped, &stopped).await;
             Err(crate::settings::beside(why, down))
@@ -316,58 +361,6 @@ fn read_anew(ctx: &Ctx, installed: &Installed, setting: &str) -> (Vec<String>, O
         .collect();
     let resolved = crate::settings::Resolved::of(ctx, manifest.as_ref(), &beside);
     crate::settings::run::reread_by(ctx, &Holding::Store(setting.to_owned()), &beside, &resolved)
-}
-
-/// Every other service holding a copy of the key of the service `of`, each given the new
-/// one.
-///
-/// Only the copies this stack has: no indexer, no subtitle finder or no quality sync is a
-/// consumer that is not there rather than one left behind. The request gate holds a key of
-/// its own on the curator's adapter, and no copy of this one.
-async fn copies(ctx: &Ctx, of: &str, amid: &Amid<'_>) -> Vec<Propagation> {
-    let named = amid
-        .fillers
-        .service(of)
-        .map_or(of, |filler| filler.name.as_str());
-    let held = [
-        (
-            crate::seed::run::resync_application(ctx, amid.fillers, of).await,
-            format!("supplies {named} with indexers"),
-        ),
-        (
-            crate::seed::run::rewatch(ctx, amid.fillers, of).await,
-            format!("finds subtitles for {named}"),
-        ),
-        (
-            crate::seed::run::reprofile(ctx, amid.fillers, of).await,
-            format!("holds {named}'s quality profiles"),
-        ),
-    ];
-    let mut copies = Vec::new();
-    for (holders, what) in held {
-        for (holder, state) in holders {
-            copies.push(copy(format!("{holder}, which {what}"), state));
-        }
-    }
-    copies
-}
-
-/// What a copy says that ended neither holding the new key nor failing in words of its
-/// own.
-const UNTAKEN: &str = "it did not take the new key; lemonfiber seed says why";
-
-/// One copy, and whether it now holds the new key.
-fn copy(consumer: String, state: State) -> Propagation {
-    let reach = match state {
-        State::Failed { detail } => Reach::Failed {
-            detail: crate::config::store::withheld_text(&detail).into(),
-        },
-        settled if settled.is_settled() => Reach::Updated,
-        _ => Reach::Failed {
-            detail: UNTAKEN.into(),
-        },
-    };
-    Propagation { consumer, reach }
 }
 
 /// Each seeded starting file of `installed` kept at `kept` that names `secret`, with the
@@ -412,15 +405,20 @@ fn rewritten(
     Ok(files)
 }
 
-/// Hold `value` as `installed`'s `secret`, journalled by the fingerprints of the value it
+/// Hold `minted` as `installed`'s, marked as not known to be taken where its service can be
+/// asked, and say the stamp it is on record under; journalled by the fingerprints of the value it
 /// replaces and of itself, with each of `files` about to be written with it, by its
 /// checksum alone, so the record of every file stands before the file is written.
 fn held_anew(
     ctx: &Ctx,
     installed: &Installed,
-    (secret, value): (&str, &str),
+    minted: &Minted<'_>,
     files: &[Rewritten],
-) -> Result<(), String> {
+) -> Result<Instant, String> {
+    if let Some(at) = minted.on_record {
+        return Ok(at);
+    }
+    let secret = minted.secret;
     let at = crate::settings::secrets_at(ctx)
         .zip(crate::app::targets::layout(ctx))
         .ok_or_else(|| crate::config::store::Failure::Nowhere.to_string())?;
@@ -430,11 +428,11 @@ fn held_anew(
     let operation = crate::plugin::owner(&installed.plugin);
     let keeping = [crate::settings::Keeping {
         name: &name,
-        value,
+        value: minted.value,
         from: crate::settings::Source::Minted,
         at: ctx.seconds(),
     }];
-    crate::settings::kept(&secrets, &keeping, ctx.seams.random.as_ref(), &|replaced| {
+    let journalled = |replaced: &[crate::settings::Replacing]| {
         let seeded = files.iter().map(|(_, path, bytes)| Change {
             at: stamp,
             operation: operation.clone(),
@@ -463,8 +461,15 @@ fn held_anew(
             .chain(seeded)
             .collect();
         crate::app::recover::journalled(&paths.journal(), &changes)
-    })
-    .map_err(|failure| failure.to_string())
+    };
+    let random = ctx.seams.random.as_ref();
+    let marked = (
+        minted.provable,
+        &journalled as &dyn Fn(&[_]) -> Result<(), _>,
+    );
+    crate::settings::kept_unsettled(&secrets, &keeping, random, marked)
+        .map(|()| stamp)
+        .map_err(|failure| failure.to_string())
 }
 
 /// Each adapter of `installed` that hands its upstream `secret`, its `upstream.json`
@@ -512,22 +517,6 @@ pub(crate) fn upstream_anew(
         })
 }
 
-/// The egress guard among `installed`'s services, asked to hold its control server to
-/// the credential it now holds, where it did more than hold it at once.
-async fn secured(ctx: &Ctx, installed: &Installed, amid: &Amid<'_>) -> Option<Propagation> {
-    let now = ctx.seams.clock.now();
-    let secured = crate::seed::run::secured_by(ctx, amid.fillers, &installed.plugin, now).await?;
-    match &secured {
-        crate::seed::run::Secured::Restarted { service } => Some(Propagation::updated(&format!(
-            "{service}, restarted to take it up"
-        ))),
-        crate::seed::run::Secured::Untaken { .. } => {
-            Some(Propagation::failed(GUARD_CONTROL, secured.said()))
-        }
-        crate::seed::run::Secured::Uncontrolled { .. } => None,
-    }
-}
-
 /// Whether `placed` hands its upstream `secret` in its `upstream.json`.
 fn hands_it(placed: &Placed, secret: &str) -> bool {
     placed.upstream.values().any(|named| named == secret)
@@ -540,6 +529,3 @@ fn reached(service: &str, failed: Option<String>) -> Propagation {
         Some(why) => Propagation::failed(service, why),
     }
 }
-
-#[cfg(test)]
-mod tests;

@@ -218,7 +218,7 @@ async fn a_minted_plugin_secret_is_lemonfibers_and_rotating_it_holds_a_new_one()
     assert!(
         rotated
             .as_ref()
-            .is_some_and(|rotation| matches!(rotation.settled, Settled::Replaced { .. })),
+            .is_some_and(|rotation| matches!(rotation.settled, Settled::Unchecked { .. })),
         "{rotated:?}"
     );
     let held = std::fs::read_to_string(env.with_file_name("secrets.json"))

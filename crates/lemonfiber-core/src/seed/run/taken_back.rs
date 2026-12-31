@@ -197,7 +197,10 @@ async fn replaced(
             held.name, held.name
         )];
     };
-    if matches!(rotation.settled, Settled::Replaced { .. }) {
+    if matches!(
+        rotation.settled,
+        Settled::Replaced { .. } | Settled::Unchecked { .. }
+    ) {
         baseline.forget(owed_by, &field);
         return not_given(&rotation.consumers);
     }

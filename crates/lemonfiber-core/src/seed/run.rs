@@ -205,6 +205,10 @@ async fn pass(ctx: &Ctx, adopt: bool) -> Result<crate::seed::Report, Box<Problem
         watched,
         observed: mut wirings,
     } = acted_on(ctx, manifest, &register, project.as_deref());
+    let amid = crate::app::credentials::Amid { fillers: &fillers };
+    wirings.extend(
+        crate::app::credentials::replacements_settled(ctx, register.installed(), &amid).await,
+    );
     let held = held(ctx, &fillers);
 
     // Root folders and download clients for each curator, and the

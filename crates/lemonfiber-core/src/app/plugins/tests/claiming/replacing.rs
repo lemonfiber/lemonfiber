@@ -35,6 +35,21 @@ async fn installed(name: &str, manifest: &str, starting: Option<&str>) -> Ctx {
 /// Whether `one` is `other`, so that an assertion of it prints neither.
 fn same<T: PartialEq>(one: &T, other: &T) -> bool {
     one == other
+
+/// `ctx` with Komga and its adapter running, the adapter answering `owner` in turn to who
+/// holds the part.
+fn answering(ctx: &mut Ctx, owner: &[&str]) {
+    ctx.seams.clock = lemonfiber_fixtures::ports::Stopped::into_today(60);
+    ctx.seams.http = answering_claims(owner, "ours", 200) as Arc<dyn Http>;
+    ctx.seams.engine = Arc::new(
+        Reporting::holding(
+            &["komga", "komga-adapter"],
+            Lifecycle::Running,
+            Health::Healthy,
+        )
+        .publishing(&[("komga-adapter", "127.0.0.1", 8080)]),
+    );
+
 }
 
 /// The password the store holds.
@@ -136,10 +151,11 @@ async fn a_password_whose_starting_files_cannot_be_read_is_refused_saying_so() {
     assert!(same(&held(&ctx), &before));
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn a_password_a_starting_file_sets_on_the_claimed_service_is_replaced() {
     let starting = "komga:\n  password: {{secret:admin-password}}\n";
-    let ctx = installed("claimed-replaced-file", &administered(), Some(starting)).await;
+    let mut ctx = installed("claimed-replaced-file", &administered(), Some(starting)).await;
+    answering(&mut ctx, &["ours"]);
     let before = held(&ctx);
 
     let rotated = rotating(&ctx).await;
@@ -155,14 +171,15 @@ async fn a_password_a_starting_file_sets_on_the_claimed_service_is_replaced() {
     assert!(upstream(&ctx).contains(&after));
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn a_password_the_claimed_service_reads_from_its_environment_is_replaced() {
     let manifest = administered().replacen(
         "config_path = \"/app/data\"\n",
         "config_path = \"/app/data\"\n\n[service.env]\nKOMGA_PASSWORD = { secret = \"admin-password\" }\n",
         1,
     );
-    let ctx = installed("claimed-replaced-environment", &manifest, None).await;
+    let mut ctx = installed("claimed-replaced-environment", &manifest, None).await;
+    answering(&mut ctx, &["ours"]);
     let before = held(&ctx);
 
     let rotated = rotating(&ctx).await;
@@ -233,3 +250,5 @@ async fn a_password_an_earlier_release_replaced_comes_back_by_undoing_that_run()
     assert!(same(&held(&ctx), &before));
     assert!(same(&upstream(&ctx), &handed));
 }
+
+mod taken;

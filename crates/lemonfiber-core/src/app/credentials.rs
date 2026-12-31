@@ -38,7 +38,7 @@ use crate::app::command::Asking;
 use crate::credential::{Held, Inventory, Rotation, Settled};
 use crate::error::Diagnose;
 
-pub(crate) use minting::{reminted, Amid};
+pub(crate) use minting::{reminted, settled as replacements_settled, Amid};
 pub(crate) use rotating::{replace_admin_password, Replacing};
 
 /// What was asked about the credentials this stack holds.
@@ -189,7 +189,10 @@ async fn replacing(
     } else {
         rotating::rotate(ctx, found, services, fillers).await
     };
-    if matches!(rotated.settled, Settled::Replaced { .. }) {
+    if matches!(
+        rotated.settled,
+        Settled::Replaced { .. } | Settled::Unchecked { .. }
+    ) {
         rotated
             .consumers
             .extend(crate::settings::run::crossed(ctx, &found.setting).await);

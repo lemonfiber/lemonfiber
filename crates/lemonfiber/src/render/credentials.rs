@@ -323,7 +323,9 @@ fn rotation(rotated: &Rotation) -> Lines {
         Settled::Unproven { detail } => {
             format!("{} was not replaced: {detail}", rotated.credential)
         }
-        Settled::Elsewhere { detail } | Settled::ReplacedUnproven { detail } => {
+        Settled::Elsewhere { detail }
+        | Settled::ReplacedUnproven { detail }
+        | Settled::Unchecked { detail } => {
             format!("{}: {detail}", rotated.credential)
         }
         Settled::Unknown { known } => format!(

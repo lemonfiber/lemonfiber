@@ -4,7 +4,7 @@
 //! operation rather than an edit: a replacement is proven against the live service
 //! *before* the existing value stops being the one in force, so a mistyped key
 //! leaves the operator with a working credential rather than with neither. Every
-//! outcome here except two therefore keeps the existing value, and
+//! outcome here except three therefore keeps the existing value, and
 //! [`Rotation::kept_the_existing`] is that property written down where a test can
 //! hold it.
 //!
@@ -36,16 +36,16 @@ pub enum Settled {
         /// Why nothing could be concluded.
         detail: String,
     },
-    /// The replacement is in force, and did not reach everything that reads it: the
-    /// service replaced the credential itself and the replacement did not answer, or a
-    /// file that names it could not be written.
-    ///
-    /// The one way of not landing that keeps nothing: a service asked to replace its
-    /// own key drops the old one the moment it makes the new one, and a value already
-    /// held cannot be called replaced while a copy of it was never written. What is owed
-    /// is the command that hands the new one out.
+    /// The replacement is in force, and it is not known whether its service takes it: the
+    /// service has not answered since, or a file that names it could not be written.
     ReplacedUnproven {
         /// What did not answer, and what to run once it does.
+        detail: String,
+    },
+    /// The replacement is in force and everything that reads it started on it, and
+    /// lemonfiber has no way to ask the service whether it took it.
+    Unchecked {
+        /// What was started on it, and the command that puts the one before back.
         detail: String,
     },
     /// Nothing was attempted, because this run only said what a rotation would do.
@@ -95,6 +95,7 @@ impl Settled {
             Self::Refused { detail } => Some(detail.why()),
             Self::Unproven { detail }
             | Self::ReplacedUnproven { detail }
+            | Self::Unchecked { detail }
             | Self::Elsewhere { detail }
             | Self::Rehearsed { detail, .. } => Some(detail.clone()),
             Self::Replaced { .. } | Self::Unknown { .. } => None,
@@ -249,6 +250,20 @@ impl Rotation {
         }
     }
 
+    /// A rotation carried out whose service cannot be asked whether it took the
+    /// replacement, with what became of each consumer.
+    #[must_use]
+    pub fn unchecked(credential: &str, detail: &str, consumers: Vec<Propagation>) -> Self {
+        Self {
+            credential: credential.to_owned(),
+            settled: Settled::Unchecked {
+                detail: detail.to_owned(),
+            },
+            consumers,
+            offer: None,
+        }
+    }
+
     /// The same, answering `offer` where it is carried out.
     #[must_use]
     pub fn offering(self, offer: &str) -> Self {
@@ -261,15 +276,15 @@ impl Rotation {
     /// Whether the credential that was in force before this rotation is still the
     /// one in force.
     ///
-    /// True for every outcome but a landed replacement and a service's own replacement
-    /// that did not answer, and that is the guarantee: a replacement that was refused,
+    /// True for every outcome but a landed replacement, one its service has not answered
+    /// for, and one its service cannot be asked about, and that is the guarantee: a replacement that was refused,
     /// that could not be proven, or that named nothing leaves the operator exactly where
     /// they were rather than with nothing working.
     #[must_use]
     pub const fn kept_the_existing(&self) -> bool {
         !matches!(
             self.settled,
-            Settled::Replaced { .. } | Settled::ReplacedUnproven { .. }
+            Settled::Replaced { .. } | Settled::ReplacedUnproven { .. } | Settled::Unchecked { .. }
         )
     }
 
@@ -278,7 +293,7 @@ impl Rotation {
     pub const fn failed(&self) -> bool {
         !matches!(
             self.settled,
-            Settled::Replaced { .. } | Settled::Rehearsed { .. }
+            Settled::Replaced { .. } | Settled::Unchecked { .. } | Settled::Rehearsed { .. }
         )
     }
 
