@@ -4,11 +4,13 @@
 //! is read change for different reasons: these move when a source answers in a new
 //! shape, and the gather moves when the screen's rhythm does.
 
+use std::collections::BTreeSet;
 use std::path::Path;
 
 use lemonfiber_manifest::Manifest;
 
-use crate::app::{at_work, Ctx};
+use crate::app::at_work::Working;
+use crate::app::Ctx;
 use crate::condition::Conditions;
 use crate::dashboard::{eta, Hardlink, Panel, Queue, Reading, Snapshot, Storage, Transfer, Vpn};
 use crate::docker::{survey_beside, Service};
@@ -30,8 +32,8 @@ pub(super) struct Engine {
     pub(super) services: Vec<Service>,
     /// The containers running under the project that nothing declares.
     pub(super) undeclared: Vec<crate::docker::Undeclared>,
-    /// Whether Compose was bringing containers up or down while it was asked.
-    pub(super) at_work: bool,
+    /// The id of each service a command of lemonfiber's own was bringing up or down.
+    pub(super) on_their_way: BTreeSet<String>,
 }
 
 /// What the household has asked for, for the panel beside the door.
@@ -124,20 +126,20 @@ pub(super) fn downloading(transfers: &Panel<Vec<Transfer>>) -> Vec<(String, u8, 
 /// Read and written each refresh: the file is small, and a refresh that is not
 /// remembered is one the next one has to guess about.
 ///
-/// Where Compose is `at_work`, a service on its way up or down neither raises nor clears
-/// anything: how it stands is read once the work is done.
+/// Each service of `on_their_way` neither raises nor clears anything: how it stands is
+/// read once the command bringing it up or down is done.
 pub(super) fn summarise(
     ctx: &Ctx,
     reach: Reach,
     services: &[Service],
     egress: Egress,
-    at_work: bool,
+    on_their_way: &BTreeSet<String>,
     conditions: &mut Conditions,
 ) -> Summary {
     let now = ctx.stamp();
     let unproven: Vec<String> = services
         .iter()
-        .filter(|service| at_work && service.state.on_its_way())
+        .filter(|service| on_their_way.contains(&service.id))
         .map(check_of)
         .collect();
     let looked = observed(services, egress);
@@ -446,14 +448,14 @@ pub(super) async fn observe(
 ) -> Result<Engine, String> {
     let manifest = manifest.map_err(Clone::clone)?;
     let profiles: Vec<String> = manifest.profile_ids();
-    let before = at_work::standing(ctx);
+    let working = Working::now(ctx);
     let containers = ctx
         .seams
         .engine
         .list(&ctx.settings.project)
         .await
         .map_err(|err| err.problem().summary)?;
-    let at_work = before || at_work::standing(ctx);
+    let working = working.or_now(ctx);
     let halted = crate::app::engine::halted::load(ctx);
     let beside = crate::app::plugins::read_beside(ctx, manifest);
     let mut services = survey_beside(
@@ -464,9 +466,7 @@ pub(super) async fn observe(
         &halted,
         ctx.settings.supported(),
     );
-    if at_work {
-        at_work::starting(&mut services);
-    }
+    let on_their_way = working.on_their_way(&mut services);
     Ok(Engine {
         services,
         undeclared: crate::docker::undeclared_beside(
@@ -475,6 +475,6 @@ pub(super) async fn observe(
             &containers,
             &halted,
         ),
-        at_work,
+        on_their_way,
     })
 }

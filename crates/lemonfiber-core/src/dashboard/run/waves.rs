@@ -123,7 +123,10 @@ pub(super) async fn assembled(
     let configured = ctx.settings.data_root.is_some();
     let root = ctx.settings.data_root.as_deref();
 
-    let at_work = matches!(&answers.seen, Asked::Read(Ok(seen)) if seen.at_work);
+    let on_their_way = match &answers.seen {
+        Asked::Read(Ok(seen)) => seen.on_their_way.clone(),
+        _ => std::collections::BTreeSet::new(),
+    };
     let (services, undeclared) = engine(answers.seen, last);
     let surveyed = match &services {
         Panel::Ready(surveyed) => Some(surveyed.as_slice()),
@@ -169,7 +172,7 @@ pub(super) async fn assembled(
         reach,
         surveyed.unwrap_or_default(),
         egress(vpn.as_ref()),
-        at_work,
+        &on_their_way,
         &mut conditions,
     );
     let door = front_door(ctx, manifest, &services, &undeclared, named.as_deref());

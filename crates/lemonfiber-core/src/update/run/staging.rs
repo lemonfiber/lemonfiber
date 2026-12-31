@@ -370,7 +370,7 @@ pub(super) async fn whole(
     let invocation = engine::invocation(ctx, &[], action).await?;
     engine::before(ctx, action, &invocation.addressed)?;
     invocation.renewal.carried_out(ctx).await?;
-    let working = crate::app::at_work::begun(ctx);
+    let working = crate::app::at_work::begun(ctx, action, &invocation.addressed);
     ctx.seams
         .runner
         .run(&invocation.command)

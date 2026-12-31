@@ -441,7 +441,7 @@ async fn worked(
         super::project::created_anew(ctx, &addressed).await?;
     }
     let command = &command;
-    let working = super::at_work::begun(ctx);
+    let working = super::at_work::begun(ctx, action, &addressed);
     let ran = registry::ran(ctx.narrator.as_ref(), &|| {
         Box::pin(async move {
             if matches!(action, Action::Pull(_)) || starts(action) {

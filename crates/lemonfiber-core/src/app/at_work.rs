@@ -1,11 +1,14 @@
-//! Whether Compose is bringing containers of this machine's stack up or down now.
+//! Which containers of this machine's stack a command of lemonfiber's own is bringing up or
+//! taking down now.
 //!
-//! The engine reports a container that is created and not started yet, and one stopped to
-//! be created again, the way it reports one that fell over. Held while such a command
-//! runs, by whichever run of lemonfiber runs it, so a reading made meanwhile does not take
-//! a service on its way for one that broke. The operating system lets go of it with the
-//! process, so a run that was killed leaves nothing behind.
+//! The engine reports a container that is created and not started yet, and one a stop ended,
+//! the way it reports one that fell over. So each command that makes containers, and each
+//! that ends them, holds a lock while it runs, and a reading made meanwhile knows the two
+//! apart: a container not started yet is on its way while one is made, and one that ended
+//! is on its way only where the command names it. The operating system lets go of a lock
+//! with the process holding it, so a file left in the directory counts for nothing.
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -13,57 +16,138 @@ use async_trait::async_trait;
 use tokio::sync::mpsc::{channel, Receiver};
 
 use super::Ctx;
-use crate::config::held::Hold;
+use crate::config::held::{shared_elsewhere, Hold};
 use crate::config::paths::RUN_LOCKS;
 use crate::docker::{Service, State};
 use crate::ports::process::{Failure, Output, Progress, Runner};
 use crate::stack::compose::Action;
 
-/// What the lock is called among those of the scheduled services, each of which is named
-/// for its service and ends in `.lock`.
-const LOCK: &str = "compose.at-work";
+/// The lock of a command that makes containers and starts them.
+const MAKING: &str = "compose.making";
+
+/// The lock of a command that ends every container it reaches, naming none.
+const EVERY: &str = "compose.ending";
+
+/// What the lock of a command that ends the containers of one service ends in, after the
+/// service's id.
+const ENDS: &str = ".ends";
 
 /// How many lines of a streamed command wait to be read.
 const WAITING: usize = 64;
 
-/// Where the lock is, for the settings file `env`.
-pub(crate) fn lock(env: &Path) -> PathBuf {
-    env.with_file_name(RUN_LOCKS).join(LOCK)
+/// Where the lock of a command making containers is, for the settings file `env`.
+pub(crate) fn making(env: &Path) -> PathBuf {
+    env.with_file_name(RUN_LOCKS).join(MAKING)
 }
 
-/// Whether Compose is changing which containers of the stack run, now.
-pub(crate) fn standing(ctx: &Ctx) -> bool {
-    ctx.settings
-        .env_file
-        .as_deref()
-        .is_some_and(|env| crate::config::held::shared_elsewhere(&lock(env)))
+/// Where the lock of a command ending the containers of `service` is.
+pub(crate) fn ending(env: &Path, service: &str) -> PathBuf {
+    env.with_file_name(RUN_LOCKS)
+        .join(format!("{service}{ENDS}"))
 }
 
-/// The lock held from here, where there is a configuration to keep one beside: for a stop
-/// whose containers read as failed until it is written down that lemonfiber stopped them.
-pub(crate) fn begun(ctx: &Ctx) -> Option<Hold> {
-    taken(ctx.settings.env_file.as_deref()?)
+/// Where the lock of a command ending every container it reaches is.
+fn every(env: &Path) -> PathBuf {
+    env.with_file_name(RUN_LOCKS).join(EVERY)
 }
 
-/// The lock beside `env`, held, where the directory `env` lies in is there.
-fn taken(env: &Path) -> Option<Hold> {
-    env.parent()
-        .is_some_and(Path::is_dir)
-        .then(|| Hold::shared(&lock(env)))
-        .flatten()
+/// What the commands of lemonfiber's own that run now are doing to the stack.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct Working {
+    /// Whether containers are being made and started.
+    making: bool,
+    /// Whether every container is being ended.
+    every: bool,
+    /// The services whose containers are being ended.
+    ending: BTreeSet<String>,
 }
 
-/// Each of `services` whose container is created and not started, read as starting.
-pub(crate) fn starting(services: &mut [Service]) {
-    for service in services {
-        if service.state == State::Failed && service.exit.is_none() {
-            service.state = State::Starting;
+impl Working {
+    /// What they are doing now.
+    pub(crate) fn now(ctx: &Ctx) -> Self {
+        let Some(env) = ctx.settings.env_file.as_deref() else {
+            return Self::default();
+        };
+        Self {
+            making: shared_elsewhere(&making(env)),
+            every: shared_elsewhere(&every(env)),
+            ending: std::fs::read_dir(env.with_file_name(RUN_LOCKS))
+                .into_iter()
+                .flatten()
+                .flatten()
+                .filter_map(|entry| {
+                    let name = entry.file_name();
+                    let service = name.to_str()?.strip_suffix(ENDS)?;
+                    shared_elsewhere(&entry.path()).then(|| service.to_owned())
+                })
+                .collect(),
         }
+    }
+
+    /// What they were doing then or are doing now, for a listing made between the two.
+    pub(crate) fn or_now(mut self, ctx: &Ctx) -> Self {
+        let now = Self::now(ctx);
+        self.making |= now.making;
+        self.every |= now.every;
+        self.ending.extend(now.ending);
+        self
+    }
+
+    /// Whether how `service` stands is this work's own doing.
+    fn accounts_for(&self, service: &Service) -> bool {
+        let ended = self.every || self.ending.contains(&service.id);
+        if never_ran(service) {
+            return self.making || ended;
+        }
+        ended && (service.state == State::Failed || !service.state.settled())
+    }
+
+    /// The id of each of `services` that is on its way up or down, those whose container is
+    /// created and not started read as starting.
+    pub(crate) fn on_their_way(&self, services: &mut [Service]) -> BTreeSet<String> {
+        let mut ids = BTreeSet::new();
+        for service in services {
+            if self.accounts_for(service) {
+                if never_ran(service) {
+                    service.state = State::Starting;
+                }
+                ids.insert(service.id.clone());
+            }
+        }
+        ids
     }
 }
 
-/// `runner`, holding the lock beside `env` for as long as each Compose command runs that
-/// changes which containers run.
+/// Whether the container of `service` is created and never ran, which is the one failure
+/// the engine gives no exit code for.
+fn never_ran(service: &Service) -> bool {
+    service.state == State::Failed && service.exit.is_none()
+}
+
+/// Where `action` stops the containers of `addressed`, the lock of each, held from here
+/// until it is written down that lemonfiber stopped them.
+pub(crate) fn begun(ctx: &Ctx, action: &Action, addressed: &[String]) -> Vec<Hold> {
+    let env = ctx.settings.env_file.as_deref();
+    env.filter(|_| matches!(action, Action::Stop(_)))
+        .map(|env| taken(env, addressed.iter().map(|one| ending(env, one))))
+        .unwrap_or_default()
+}
+
+/// Each lock at `paths` beside `env`, held, where the directory `env` lies in is there.
+///
+/// Any number of commands hold one at once, so none waits for another.
+fn taken(env: &Path, paths: impl IntoIterator<Item = PathBuf>) -> Vec<Hold> {
+    if !env.parent().is_some_and(Path::is_dir) {
+        return Vec::new();
+    }
+    paths
+        .into_iter()
+        .filter_map(|path| Hold::shared(&path))
+        .collect()
+}
+
+/// `runner`, holding the locks beside `env` for as long as each Compose command runs that
+/// makes containers or ends them.
 pub(crate) fn over(runner: Arc<dyn Runner>, env: Option<&Path>) -> Arc<dyn Runner> {
     match env {
         Some(env) => Arc::new(Marking {
@@ -80,9 +164,9 @@ struct Marking {
 }
 
 impl Marking {
-    /// The lock held for `argv`, where it is such a command.
-    fn held(&self, argv: &[String]) -> Option<Hold> {
-        changes(argv).then(|| taken(&self.env)).flatten()
+    /// The locks held for `argv`.
+    fn held(&self, argv: &[String]) -> Vec<Hold> {
+        taken(&self.env, locks(&self.env, argv))
     }
 }
 
@@ -101,7 +185,7 @@ impl Runner for Marking {
     async fn stream(&self, argv: &[String]) -> Result<Receiver<Progress>, Failure> {
         let held = self.held(argv);
         let mut said = self.runner.stream(argv).await?;
-        if held.is_none() {
+        if held.is_empty() {
             return Ok(said);
         }
         let (sender, receiver) = channel(WAITING);
@@ -117,17 +201,34 @@ impl Runner for Marking {
     }
 }
 
-/// Whether `argv` is a Compose command that brings containers up or takes them down.
-fn changes(argv: &[String]) -> bool {
-    let changing = [
-        Action::Up,
+/// The locks of the Compose command `argv`: none where it neither makes a container nor
+/// ends one.
+fn locks(env: &Path, argv: &[String]) -> Vec<PathBuf> {
+    let is = |actions: &[Action]| {
+        subcommand(argv).is_some_and(|named| actions.iter().any(|one| one.name() == named))
+    };
+    if is(&[Action::Up, Action::Create(Vec::new())]) {
+        return vec![making(env)];
+    }
+    let ends = [
         Action::Down,
         Action::Stop(Vec::new()),
         Action::Remove(Vec::new()),
-        Action::Create(Vec::new()),
         Action::Restart(Vec::new()),
     ];
-    subcommand(argv).is_some_and(|named| changing.iter().any(|action| action.name() == named))
+    if !is(&ends) {
+        return Vec::new();
+    }
+    let named: Vec<PathBuf> = argv
+        .iter()
+        .skip_while(|word| *word != "--")
+        .skip(1)
+        .map(|service| ending(env, service))
+        .collect();
+    if named.is_empty() {
+        return vec![every(env)];
+    }
+    named
 }
 
 /// The Compose subcommand `argv` runs, each option before it taking one value.

@@ -139,7 +139,10 @@ fn service_fault(service: &Service, services: &[Service]) -> Option<Fault> {
         &meaning_of(service),
         &remedy_of(service),
     )
-    .or_else("read its logs for what it said before it stopped")
+    .or_else(match (service.state, service.exit) {
+        (State::Failed, None) => "check that every service it waits for is running",
+        _ => "read its logs for what it said before it stopped",
+    })
     .exited(service.exit);
 
     // A service that cannot start because something it depends on is down is one
@@ -190,7 +193,8 @@ fn summary_of(service: &Service) -> String {
         State::Unhealthy => format!("{name} is running but its own check is failing"),
         _ => match service.exit {
             Some(0) => format!("{name} stopped without an error"),
-            _ => format!("{name} stopped with an error"),
+            Some(_) => format!("{name} stopped with an error"),
+            None => format!("{name} was created and has not started"),
         },
     }
 }

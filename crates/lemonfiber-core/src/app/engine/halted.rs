@@ -78,7 +78,7 @@ pub(super) fn before(ctx: &Ctx, action: &Action, addressed: &[String]) {
 /// `working` is what [`crate::app::at_work::begun`] answered before the action ran, let go of once this
 /// is written, so no reading made meanwhile takes a container the stop addressed for one
 /// that fell over.
-pub(crate) async fn after(ctx: &Ctx, action: &Action, addressed: &[String], working: Option<Hold>) {
+pub(crate) async fn after(ctx: &Ctx, action: &Action, addressed: &[String], working: Vec<Hold>) {
     if matches!(action, Action::Stop(_) | Action::Down) {
         crate::app::plugins::marking::stopped(ctx).await;
     }

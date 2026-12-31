@@ -1,11 +1,11 @@
-//! What a refresh says of a service while Compose is bringing it up or down, and how often
+//! What a refresh says of a service while a command is bringing it up or down, and how often
 //! it says that a service is back.
 
 use std::collections::BTreeSet;
 
 use super::*;
 use crate::alert::{Alert, Moment};
-use crate::app::at_work::lock;
+use crate::app::at_work::{ending, making, over};
 use crate::config::held::Hold;
 use crate::dashboard::Snapshot;
 use crate::docker::State;
@@ -37,13 +37,23 @@ fn now(ctx: &Ctx, engine: Reporting) -> Ctx {
     ctx
 }
 
-/// Compose at work on the stack of `ctx`, until this is dropped.
-fn working(ctx: &Ctx) -> Hold {
-    ctx.settings
-        .env_file
-        .as_deref()
-        .and_then(|env| Hold::shared(&lock(env)))
-        .unwrap_or_else(|| unreachable!("the lock was not taken"))
+/// The settings file of `ctx`.
+fn env(ctx: &Ctx) -> PathBuf {
+    ctx.settings.env_file.clone().unwrap_or_default()
+}
+
+/// A command making containers beside `ctx`, until this is dropped.
+fn starting(ctx: &Ctx) -> Hold {
+    Hold::shared(&making(&env(ctx))).unwrap_or_else(|| unreachable!("the lock was not taken"))
+}
+
+/// A command ending the containers of each service of `ctx`'s library but `left`.
+fn stopping_all_but(ctx: &Ctx, left: &str) -> Vec<Hold> {
+    LIBRARY
+        .iter()
+        .filter(|service| **service != left)
+        .filter_map(|service| Hold::shared(&ending(&env(ctx), service)))
+        .collect()
 }
 
 /// Which way each alert about a stopped service went, newest first.
@@ -94,9 +104,9 @@ async fn a_service_that_is_back_is_said_to_be_back_once() {
 }
 
 #[tokio::test]
-async fn a_container_created_and_not_started_is_starting_only_while_compose_is_at_work() {
+async fn a_container_created_and_not_started_is_starting_only_while_one_is_made() {
     let ctx = machine("at-work-created", library(Lifecycle::Created));
-    let held = working(&ctx);
+    let held = starting(&ctx);
     let during = gather(&ctx, None).await;
     assert!(stopped(&during).is_empty(), "{:?}", during.alerts);
     assert_eq!(states(&during), BTreeSet::from([State::Starting]));
@@ -108,22 +118,113 @@ async fn a_container_created_and_not_started_is_starting_only_while_compose_is_a
 }
 
 #[tokio::test]
-async fn a_container_stopped_while_compose_is_at_work_is_said_once_that_work_is_done() {
-    let ctx = machine("at-work-stopped", library(Lifecycle::Exited).exiting(137));
-    let held = working(&ctx);
+async fn a_service_that_fell_over_during_a_start_is_said_at_once() {
+    let ctx = machine("at-work-fell", library(Lifecycle::Exited).exiting(1));
+    let _held = starting(&ctx);
     let during = gather(&ctx, None).await;
-    assert!(stopped(&during).is_empty(), "{:?}", during.alerts);
+    assert_eq!(stopped(&during), [Moment::Onset]);
+    assert_eq!(states(&during), BTreeSet::from([State::Failed]));
+}
+
+#[tokio::test]
+async fn only_what_a_stop_or_restart_names_is_not_said_to_have_fallen_over_until_it_is_done() {
+    let ctx = machine("at-work-stopped", library(Lifecycle::Exited).exiting(137));
+    let held = stopping_all_but(&ctx, "seerr");
+    assert_eq!(held.len(), LIBRARY.len() - 1);
+    let said = |snapshot: &Snapshot| -> BTreeSet<String> {
+        snapshot
+            .alerts
+            .iter()
+            .filter(|alert| alert.kind == "service.stopped")
+            .flat_map(|alert| alert.affected.clone())
+            .collect()
+    };
+    let during = gather(&ctx, None).await;
+    assert_eq!(said(&during), BTreeSet::from(["service.seerr".to_owned()]));
 
     drop(held);
     let after = gather(&ctx, Some(&during)).await;
+    assert!(
+        said(&after).contains("service.jellyfin"),
+        "{:?}",
+        after.alerts
+    );
+}
+
+/// Where the process that is killed is told the settings file it starts beside.
+const STARTING: &str = "LEMONFIBER_TEST_STARTING_BESIDE";
+
+/// What it says once its start runs.
+const RUNS: &str = "the start runs";
+
+/// A command that says it runs and never ends.
+struct Endless;
+
+#[async_trait::async_trait]
+impl crate::ports::process::Runner for Endless {
+    async fn run(
+        &self,
+        _argv: &[String],
+    ) -> Result<crate::ports::process::Output, crate::ports::process::Failure> {
+        println!("{RUNS}");
+        std::future::pending().await
+    }
+}
+
+#[tokio::test]
+async fn starts_and_never_ends_where_another_test_asks() {
+    let Some(env) = std::env::var_os(STARTING) else {
+        return;
+    };
+    let up = ["docker", "compose", "up"].map(str::to_owned);
+    let runner = over(Arc::new(Endless), Some(std::path::Path::new(&env)));
+    let _ = runner.run(&up).await;
+}
+
+/// A run killed in the middle of a start holds nothing back afterwards.
+#[tokio::test]
+async fn a_start_that_was_killed_silences_nothing() {
+    use std::io::BufRead as _;
+    use std::process::{Command, Stdio};
+    let ctx = machine("at-work-killed", library(Lifecycle::Created));
+    let Ok(mut killed) = std::env::current_exe().and_then(|exe| {
+        Command::new(exe)
+            .args([
+                "--exact",
+                "dashboard::run::tests::at_work::starts_and_never_ends_where_another_test_asks",
+                "--nocapture",
+            ])
+            .env(STARTING, env(&ctx))
+            .stdout(Stdio::piped())
+            .spawn()
+    }) else {
+        unreachable!("the test binary runs one of its own tests");
+    };
+    let runs = killed.stdout.take().map(|said| {
+        std::io::BufReader::new(said)
+            .lines()
+            .map_while(Result::ok)
+            .any(|line| line.contains(RUNS))
+    });
+    assert_eq!(runs, Some(true));
+    let during = gather(&ctx, None).await;
+    assert!(stopped(&during).is_empty(), "{:?}", during.alerts);
+
+    assert!(killed.kill().is_ok());
+    assert!(killed.wait().is_ok_and(|ended| !ended.success()));
+    assert!(making(&env(&ctx)).exists());
+    let after = gather(&ctx, Some(&during)).await;
     assert_eq!(stopped(&after), [Moment::Onset]);
+    let fell = now(&ctx, library(Lifecycle::Exited).exiting(1));
+    let after = gather(&fell, Some(&after)).await;
+    assert_eq!(states(&after), BTreeSet::from([State::Failed]));
 }
 
 #[tokio::test]
 async fn a_service_on_its_way_back_is_not_said_to_be_back_before_it_runs() {
     let ctx = machine("at-work-standing", library(Lifecycle::Exited).exiting(1));
     let broke = gather(&ctx, None).await;
-    let held = working(&ctx);
+    let held = starting(&ctx);
 
     let during = gather(&now(&ctx, library(Lifecycle::Created)), Some(&broke)).await;
     assert_eq!(stopped(&during), [Moment::Onset]);
@@ -134,7 +235,7 @@ async fn a_service_on_its_way_back_is_not_said_to_be_back_before_it_runs() {
 }
 
 #[tokio::test]
-async fn a_status_asked_while_compose_is_at_work_reads_a_created_container_as_starting() {
+async fn a_status_asked_during_a_start_reads_a_created_container_as_starting() {
     let ctx = machine("at-work-status", library(Lifecycle::Created));
     let read = |report: crate::model::StatusReport| -> BTreeSet<State> {
         report
@@ -144,7 +245,7 @@ async fn a_status_asked_while_compose_is_at_work_reads_a_created_container_as_st
             .map(|service| service.state)
             .collect()
     };
-    let held = working(&ctx);
+    let held = starting(&ctx);
     let during = Box::pin(crate::app::engine::status(&ctx, &[])).await;
     assert_eq!(
         during.map(read).ok(),

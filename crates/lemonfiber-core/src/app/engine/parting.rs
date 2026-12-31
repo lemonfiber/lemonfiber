@@ -59,7 +59,7 @@ pub(crate) async fn ran(
             .await
             .map_err(|refused| refused.summary.clone())?;
     }
-    let working = crate::app::at_work::begun(ctx);
+    let working = crate::app::at_work::begun(ctx, &action, &named);
     let ran = match super::registry::ran(ctx.narrator.as_ref(), &|| ctx.seams.runner.run(&command))
         .await
     {
