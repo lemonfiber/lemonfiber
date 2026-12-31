@@ -17,6 +17,7 @@ const SERVER: &str = "media-upstream";
 
 /// The record of a connection in the place of [`SERVER`].
 const RECORD: &str = r#"{"service":"media-upstream","mark":"a1b2c3",
+    "account":{"name":"lemonfiber-a1b2c3","id":"ours"},"reach":"open",
     "server":{"id":"4815162342","name":"Living room","version":"12.4"},
     "address":"http://192.168.1.20:8096",
     "line":{"address":"http://host.docker.internal:8096","port":8096,"tls_port":8920}}"#;
@@ -212,8 +213,7 @@ fn an_account_that_was_there_before_is_used_by_that_person_alone() {
 
 #[test]
 fn only_lemonfibers_own_account_there_is_asked_to_leave() {
-    let with_own = RECORD.replacen('{', r#"{"account":{"name":"lemonfiber","id":"ours"},"#, 1);
-    let (_kept, ctx) = recording("leave", Some(&with_own));
+    let (_kept, ctx) = recording("leave", Some(RECORD));
 
     assert_eq!(withheld(&ctx, MEDIA, LEAVE, r#"{"id":"ours"}"#), None);
     for other in [r#"{"id":"7"}"#, "{}"] {
@@ -295,16 +295,19 @@ async fn nothing_here_is_taken_over_or_replaced_while_their_server_on_it_is_conn
 /// while its own takes its place again nobody signs in through it.
 #[test]
 fn nothing_is_made_while_leaving_and_nobody_signs_in_before_it_is_open() {
-    let told = |tag: &str, change: &str| {
-        let written = RECORD.replacen('{', &format!("{{{change}"), 1);
-        let machine = recording(tag, Some(&written));
-        move |act: Act, asked: &str| withheld(&machine.1, (SERVER, true), act, asked)
+    let told = |tag: &str, written: String| {
+        let (kept, ctx) = recording(tag, Some(&written));
+        move |act: Act, asked: &str| {
+            assert!(kept.join(CONNECTED).exists());
+            withheld(&ctx, (SERVER, true), act, asked)
+        }
     };
-    let let_in = r#""account":{"name":"lemonfiber-a1b2c3","id":"ours"},"#;
-    let leaving = told("closed-leaving", &format!(r#"{let_in}"leaving":[],"#));
-    let returning = told("closed-back", &format!(r#"{let_in}"returning":true,"#));
-    let waiting = told("closed-waiting", "");
-    let open = told("closed-open", let_in);
+    let with = |change: &str| RECORD.replacen('{', &format!("{{{change}"), 1);
+    let own = r#""account":{"name":"lemonfiber-a1b2c3","id":"ours"},"reach":"open","#;
+    let leaving = told("closed-leaving", with(r#""leaving":[],"#));
+    let returning = told("closed-back", with(r#""returning":true,"#));
+    let waiting = told("closed-waiting", RECORD.replacen(own, "", 1));
+    let open = told("closed-open", RECORD.to_owned());
     let mint = (serve::CAPABILITY, "mint");
     let invite = (source::CAPABILITY, "invite");
     let whoever = (source::CAPABILITY, "whoever");

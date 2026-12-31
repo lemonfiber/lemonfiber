@@ -3,7 +3,7 @@ use std::sync::{Arc, Mutex};
 use lemonfiber_fixtures::gating::{Decline, Gate};
 use lemonfiber_fixtures::support::Recording;
 
-use super::super::tests::{agreed, given_up, kept, machine, serving, who, ID};
+use super::super::tests::{agreed, given_up, kept, machine, serving, unguarded, who, ID};
 use crate::app::admitting::{admitted, Answer, Asked, Calling, Carried, Offered, Opened};
 use crate::app::{Ctx, Outcome, Shelf, Viewing, Whom};
 use crate::app_keys::{DECLINE_APP, GATE_APP, MINTED_FOR};
@@ -53,7 +53,7 @@ fn beside(
             }
         }),
     );
-    let ctx = machine(name, http, &runner);
+    let ctx = unguarded(name, http, &runner);
     (with_decline(with_gate(ctx, gate), decline), seen)
 }
 

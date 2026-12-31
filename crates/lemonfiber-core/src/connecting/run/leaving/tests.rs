@@ -12,6 +12,7 @@ use crate::error::codes::connect as codes;
 use crate::model::{ConnectionReport, ConnectionStanding};
 use crate::ports::digest::sha256;
 use crate::test_support::adapted::{answered, taken, unavailable};
+use crate::test_support::guards::Serving;
 use crate::test_support::media;
 use crate::test_support::requests::intake;
 
@@ -84,6 +85,14 @@ fn connected(name: &str, http: &Arc<Fake>) -> Ctx {
     let path = crate::app::targets::beside_env(&ctx, CONNECTED).unwrap_or_default();
     assert!(std::fs::write(path, written).is_ok());
     ctx
+}
+
+/// `ctx`, its media servers and its request service answering over `http` from now on, beside a
+/// request gate and a decline service that hold nothing.
+fn answered_by(ctx: Ctx, http: &Arc<Fake>) -> Ctx {
+    let beside = Arc::clone(http) as Arc<dyn crate::ports::http::Http>;
+    let guards = Serving::beside(beside).gate(&Arc::default());
+    ctx.with_http(guards.decline(&Arc::default()).transport())
 }
 
 fn leaving(remove: &[&str], forget: bool, agreement: Option<&str>) -> Owning {
@@ -214,7 +223,7 @@ async fn what_could_not_be_taken_out_is_named_and_the_next_run_finishes_it() {
 
     let again = serving(who(ID, true), &[]);
     again.from_now(at("who"), vec![who(ID, true), ours()]);
-    let ctx = ctx.with_http(Arc::clone(&again) as Arc<dyn crate::ports::http::Http>);
+    let ctx = answered_by(ctx, &again);
     assert_eq!(resumed(&ctx).await.map_err(|why| why.code), Ok(()));
 
     assert_eq!(asked(&again, "leave").len(), 1);
@@ -232,7 +241,7 @@ async fn nothing_is_resumed_that_nobody_agreed_to_and_nothing_at_another_server(
     let ctx = connected("elsewhere", &refusing);
     assert!(agreed((&ctx, &refusing), &[], false).await.is_some());
     let another = serving(who("another", true), &[]);
-    let ctx = ctx.with_http(Arc::clone(&another) as Arc<dyn crate::ports::http::Http>);
+    let ctx = answered_by(ctx, &another);
     assert_eq!(
         resumed(&ctx).await.err().map(|why| why.code),
         Some(codes::NOT_ANSWERING_TO_LEAVE)
@@ -350,7 +359,7 @@ async fn a_leave_cut_off_after_its_own_account_went_is_finished_by_the_next_run(
     let after = serving(who(ID, true), &[]);
     after.from_now(at("leave"), vec![Answer::reply(401, "")]);
     after.from_now(at("who"), vec![who(ID, true), ours()]);
-    let ctx = ctx.with_http(Arc::clone(&after) as Arc<dyn crate::ports::http::Http>);
+    let ctx = answered_by(ctx, &after);
 
     assert_eq!(resumed(&ctx).await.map_err(|why| why.code), Ok(()));
     assert!(!kept(&ctx));
@@ -414,7 +423,7 @@ async fn a_half_finished_leave_is_said_and_disconnecting_again_finishes_it() {
     assert_eq!(keys.map(|one| one.keys.len()), Some(1));
 
     let again = serving(who(ID, true), &[]);
-    let ctx = ctx.with_http(Arc::clone(&again) as Arc<dyn crate::ports::http::Http>);
+    let ctx = answered_by(ctx, &again);
     again.from_now(at("who"), vec![who(ID, true)]);
     let asked = told(&ctx, &leaving(&[], false, None)).await.ok();
     let offer = asked.and_then(|one| one.agreement);

@@ -264,7 +264,7 @@ async fn a_place_being_taken_back_is_kept_and_said_as_that() {
     let at = crate::app::targets::beside_env(&ctx, crate::config::paths::CONNECTED);
     let written = at.as_ref().and_then(|at| std::fs::read_to_string(at).ok());
     let returning = written
-        .map(|text| text.replacen("{", "{\"returning\":true,", 1))
+        .map(|text| text.replacen('{', "{\"returning\":true,", 1))
         .unwrap_or_default();
     assert!(at.is_some_and(|at| std::fs::write(at, returning).is_ok()));
 

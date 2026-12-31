@@ -18,6 +18,7 @@ use crate::model::{ConnectionMaking, ConnectionReport, ConnectionStanding};
 use crate::ports::http::Request;
 use crate::ports::service::{Answering, ApprovalCode, Guessing, LetIn};
 use crate::test_support::adapted::{answered, path_of, unavailable};
+use crate::test_support::guards::{with_decline, with_gate};
 use crate::test_support::media;
 use crate::test_support::requests::{intake, REQUESTS};
 
@@ -82,7 +83,7 @@ pub(super) fn serving_beside(who: Answer, let_in: &[LetIn], set_up: bool) -> Arc
 
 /// A machine whose media server may be one the operator runs, holding [`HERE`], answering
 /// over `http` and running programs as `runner` does.
-pub(super) fn machine(name: &str, http: &Arc<Fake>, runner: &Arc<Recording>) -> Ctx {
+pub(super) fn unguarded(name: &str, http: &Arc<Fake>, runner: &Arc<Recording>) -> Ctx {
     let scratch = lemonfiber_fixtures::scratch::Scratch::new(&format!("connecting-{name}"));
     let (stack, env) = (scratch.join("stack"), scratch.join(".env"));
     let mut ctx = crate::test_support::a_context()
@@ -125,6 +126,12 @@ pub(super) fn machine(name: &str, http: &Arc<Fake>, runner: &Arc<Recording>) -> 
     media::MOVED.moved_in_as(&ctx, moved);
     REQUESTS.moved_in(&ctx);
     ctx
+}
+
+/// [`unguarded`], its request gate and its decline service answering, and holding nothing yet.
+pub(super) fn machine(name: &str, http: &Arc<Fake>, runner: &Arc<Recording>) -> Ctx {
+    let (gate, decline) = (Arc::default(), Arc::default());
+    with_decline(with_gate(unguarded(name, http, runner), &gate), &decline)
 }
 
 pub(super) fn connecting(agreement: Option<&str>) -> Owning {

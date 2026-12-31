@@ -327,7 +327,8 @@ pub(crate) fn kept_running(ctx: &Ctx) -> Result<(), Box<Problem>> {
     }
 }
 
-/// [`kept_in_place`], of what `substitution` stops or has another service fill.
+/// [`kept_in_place`], of what `substitution` stops or has another service fill. Where nothing is
+/// chosen to fill it yet, that is the server that is connected.
 ///
 /// # Errors
 ///
@@ -338,11 +339,17 @@ pub(crate) fn kept_filling(ctx: &Ctx, substitution: &Substitution) -> Result<(),
         .iter()
         .filter(|_| FILLED.contains(&substitution.capability.as_str()));
     let along = substitution.along.iter().filter_map(|one| one.was.as_ref());
+    let undecided = substitution.was.is_none()
+        && FILLED.contains(&substitution.capability.as_str())
+        && kept_behind(ctx, &[&substitution.now]).is_ok();
+    let connected = recorded(ctx)?.filter(|_| undecided);
+    let connected = connected.map(|connected| connected.service);
     let going: Vec<&str> = substitution
         .stops
         .iter()
         .chain(was)
         .chain(along)
+        .chain(connected.as_ref())
         .map(String::as_str)
         .collect();
     kept_behind(ctx, &going)
