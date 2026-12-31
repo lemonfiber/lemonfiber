@@ -15,7 +15,7 @@ use super::{
 /// The domain the household's names are put under, so a name the proxy answers is known
 /// before the stack is started: one a home network resolves, since the proxy publishes its
 /// own ports only under such a domain.
-const DOMAIN: &str = "arm.home.arpa";
+pub(super) const DOMAIN: &str = "arm.home.arpa";
 
 /// The states a connection the core holds is read back in once it holds it.
 const HELD: [&str; 2] = ["wired", "already-wired"];
@@ -80,7 +80,7 @@ enum Serves {
 }
 
 /// The proxy, proved through a request for the request service's status reaching it by
-/// its household name.
+/// its household name, once the one it stands in for let nobody in without a password.
 pub const FRONTED: Part = Part {
     forms: &["movies", "library", "proxy"],
     connection: Connection::Named("The proxy's routes"),
@@ -184,6 +184,13 @@ pub fn run(root: &std::path::Path, part: &Part, substitution: &Substitution) {
             followed.is_ok(),
             "{}: {followed:?}",
             substitution.stands_in_for
+        );
+    }
+    if let Serves::Routed { .. } = part.serves {
+        super::door::refused_elsewhere(
+            &core,
+            (part.forms, &household),
+            &substitution.stands_in_for,
         );
     }
     substituted(&core, std::slice::from_ref(substitution));
@@ -701,7 +708,7 @@ fn printed(program: &str, args: &[&str]) -> Result<String, String> {
 }
 
 /// The household name the bundle's `plugin` is reached at through the proxy.
-fn hostname_of(plugin: &str) -> Option<String> {
+pub(super) fn hostname_of(plugin: &str) -> Option<String> {
     super::super::read::<toml::Value>(&super::bundled(plugin).join("plugin.toml"))
         .ok()?
         .get("wiring")?
@@ -712,7 +719,7 @@ fn hostname_of(plugin: &str) -> Option<String> {
 
 /// The further port the bundle's `plugin` publishes for its service of the same name,
 /// which a proxy serves TLS on.
-fn tls_port(plugin: &str) -> Option<u16> {
+pub(super) fn tls_port(plugin: &str) -> Option<u16> {
     declared(plugin, plugin, "publish")?
         .as_array()?
         .iter()

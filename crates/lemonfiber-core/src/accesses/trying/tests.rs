@@ -8,7 +8,9 @@ use crate::accesses::{on_record, Accesses, Answered, OnRecord, Tried};
 use crate::app::{Ctx, Diagnosing};
 use crate::config::paths::{ACCESSES, INVITATIONS};
 use crate::doctor::{Category, Narrowing};
+use crate::household::run::household;
 use crate::instant::Instant;
+use crate::model::WayIn;
 use crate::ports::service::{Member, Opening, Untried};
 use crate::test_support::{a_context, blocking, media};
 
@@ -72,6 +74,13 @@ fn kept(ctx: &Ctx, id: &str) -> Option<Tried> {
     on_record(ctx)
         .of(id)
         .and_then(|access| access.tried.clone())
+}
+
+/// How the household listing says the one account there is got in to, and when that was tried.
+async fn listed(ctx: &Ctx) -> Option<(WayIn, Instant)> {
+    let report = household(ctx, None).await.ok()?;
+    let entry = report.members.into_iter().next()?.entry;
+    Some((entry.way_in?, entry.tried_at?))
 }
 
 /// A try that opens is kept with what the server said of the account's use before it, and what
@@ -245,6 +254,34 @@ async fn an_account_is_tried_again_after_an_hour() {
         kept(&ctx, "1").map(|one| one.answered),
         Some(Answered::Asks)
     );
+}
+
+/// The household listing says what the newest try came to and when that was, and tries nobody
+/// itself.
+#[tokio::test]
+async fn the_listing_says_the_newest_try_with_its_time_and_tries_nobody() {
+    let accounts = [somebody("1", 10)];
+    let answer = media::answered(&Opening::Asks);
+    let (ctx, http) = machine("listed", &accounts, &accounts, answer);
+    let mut held = Accesses::default();
+    held.accounts.entry("1".to_owned()).or_default().tried = Some(Tried {
+        at: ctx.hours_ago(2),
+        answered: Answered::Opens,
+        because: None,
+        signed_in_before: Some(at(3)),
+        active_before: Some(at(4)),
+        left: Some(at(10)),
+    });
+    crate::app::record::keep_beside(&ctx, ACCESSES, &held);
+
+    let before = listed(&ctx).await;
+    assert!(tried(&http).is_empty(), "tried by the listing");
+    asked_for(&ctx, &asked(Narrowing::Suite, true)).await;
+    let after = listed(&ctx).await;
+
+    assert_eq!(before, Some((WayIn::Open, ctx.hours_ago(2))));
+    assert_eq!(after, Some((WayIn::Password, ctx.stamp())));
+    assert_eq!(tried(&http), ["1"], "once, by the doctor");
 }
 
 /// Nobody is tried whose account a service outside the stack holds.
