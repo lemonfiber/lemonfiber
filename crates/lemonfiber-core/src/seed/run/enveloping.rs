@@ -34,6 +34,11 @@ pub(super) const UNLISTED: &str =
                         refuses each one listed and each one it was told of before, and whether \
                         that is every one is not known; run lemonfiber seed once it answers";
 
+/// Whether `state` says that a media server did not list its keys.
+pub(super) fn unlisted(state: &State) -> bool {
+    matches!(state, State::Skipped { reason } if reason == UNLISTED)
+}
+
 /// What the report calls the pass service's live-stream paths.
 pub(super) const LIVE: &str = "The pass service's live-stream paths";
 

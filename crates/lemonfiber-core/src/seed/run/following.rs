@@ -117,7 +117,8 @@ pub(crate) async fn guarded_anew(ctx: &Ctx, before: Option<&str>) -> Option<Unse
 
 /// Hand the stream guard in force what it enforces, where a restore put something back since
 /// it last was: why it did not come through, where it did not. A guard that does not run lets
-/// nobody in and is handed it by the start that starts it.
+/// nobody in and is handed it by the start that starts it. A media server that came up with
+/// it is given the time a start gives a service to list its keys.
 pub(crate) async fn guarded_after_a_restore(ctx: &Ctx) -> Option<Unsettled> {
     if ctx.dry_run || !made::kept(ctx).owed {
         return None;
@@ -128,11 +129,16 @@ pub(crate) async fn guarded_after_a_restore(ctx: &Ctx) -> Option<Unsettled> {
         }
     }
     let until = ctx.seams.clock.now() + ctx.patience;
-    let Some(state) = Box::pin(enveloping::guarding_in_force(ctx, until)).await else {
-        made::handed(ctx);
-        return None;
-    };
-    unhanded(state)
+    loop {
+        let Some(state) = Box::pin(enveloping::guarding_in_force(ctx, until)).await else {
+            made::handed(ctx);
+            return None;
+        };
+        if !enveloping::unlisted(&state) || ctx.seams.clock.now() >= until {
+            return unhanded(state);
+        }
+        tokio::time::sleep(enveloping::POLL).await;
+    }
 }
 
 /// Hand the stream guard among `installed`'s services what it enforces, asked again until

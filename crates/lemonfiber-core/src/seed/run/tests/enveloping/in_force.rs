@@ -367,6 +367,60 @@ async fn the_first_start_after_a_restore_hands_the_guard_every_key_remembered() 
     assert_eq!(handed(&http), vec![(GUARD, both)]);
 }
 
+/// A media server still coming up with the guard is asked for its keys again, and only one that
+/// does not list them for as long as a start waits is said.
+#[tokio::test(start_paused = true)]
+async fn a_media_server_coming_up_after_a_restore_is_given_time_to_list_its_keys() {
+    let enforcing = crate::ports::service::Guarded {
+        kept_out: listed(),
+        ..lemonfiber_fixtures::upstream::stream::guarded()
+    };
+    for (name, filed, said) in [
+        (
+            "in-force-listing",
+            vec![media::unavailable(), media::answered(&["one"])],
+            false,
+        ),
+        ("in-force-unlisted", vec![media::unavailable()], true),
+    ] {
+        let (mut ctx, _) = house(name, &[Answer::reply(200, "null")]);
+        let http = Fake::by_path_in_turn(vec![
+            (
+                media::serve("declared"),
+                vec![media::answered(
+                    &lemonfiber_fixtures::declaring::enforceable(),
+                )],
+            ),
+            (media::serve("filed_as"), filed),
+            (guarding(), vec![media::answered(&enforcing)]),
+            (guard(), vec![Answer::reply(204, "")]),
+        ]);
+        ctx = ctx.with_http(http);
+        ctx.seams.clock = lemonfiber_fixtures::ports::Following::started();
+        ctx.patience = std::time::Duration::from_secs(5);
+        let manifest = ctx.stack.checked_manifest(ctx.today());
+        let server = manifest.ok().and_then(|manifest| {
+            let fillers = crate::app::targets::fillers_here(&ctx, &manifest);
+            crate::app::targets::MediaServer::of(&fillers)
+        });
+        let env = ctx.settings.env_file.clone().unwrap_or_default();
+        let Some(server) = server else {
+            unreachable!("the household signs in somewhere");
+        };
+        crate::test_support::recorded_as(&env, &server.setting, "held");
+        restored(&ctx);
+
+        let left = crate::seed::run::guarded_after_a_restore(&ctx).await;
+
+        assert_eq!(left.is_some(), said, "{name}: {left:?}");
+        assert_eq!(
+            crate::app::keeping_out::made::kept(&ctx).owed,
+            said,
+            "{name}"
+        );
+    }
+}
+
 /// A guard that does not answer after a restore is said, and is owed it still at the start
 /// after that; one that does not run lets nobody in and is left for the start that starts it.
 #[tokio::test]
