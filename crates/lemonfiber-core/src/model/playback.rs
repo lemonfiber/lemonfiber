@@ -38,10 +38,9 @@ pub struct PlaybackStatsReport {
     /// When the viewing history kept per member was last deleted; absent where it never was.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub deleted: Option<Instant>,
-    /// Whether a deletion of the history was cut off: the recorder finishes it at its next
-    /// wake.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub unfinished: bool,
+    /// Whether that deletion was finished; absent where it never was deleted.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub deletion: Option<HistoryDeletion>,
     /// Whether this was a rehearsal: a backfill asked for asks nothing, and nothing is
     /// deleted.
     pub rehearsed: bool,
@@ -61,6 +60,16 @@ pub struct HistoryForgetting {
     /// at once.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cleanup_from: Option<Instant>,
+}
+
+/// Whether the last deletion of the viewing history kept per member was finished.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "kebab-case")]
+pub enum HistoryDeletion {
+    /// All of it went.
+    Finished,
+    /// It was cut off: the recorder finishes it at its next wake.
+    CutOff,
 }
 
 /// Whether the viewing history kept per member was deleted.

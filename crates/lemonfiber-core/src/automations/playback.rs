@@ -17,8 +17,8 @@ use crate::config::held::Hold;
 use crate::error::Problem;
 use crate::instant::Instant;
 use crate::model::{
-    PlaybackBackfill, PlaybackDay, PlaybackReporting, PlaybackState, PlaybackStatsReport, Proof,
-    ProofState,
+    HistoryDeletion, PlaybackBackfill, PlaybackDay, PlaybackReporting, PlaybackState,
+    PlaybackStatsReport, Proof, ProofState,
 };
 
 mod backfill;
@@ -218,7 +218,11 @@ async fn report(ctx: &Ctx, runs: bool) -> Result<PlaybackStatsReport, Box<Proble
         history_unread: crate::settings::members_history(ctx).err(),
         forgetting: None,
         deleted: deleted(ctx),
-        unfinished: recorder.forgetting,
+        deletion: if recorder.forgetting {
+            Some(HistoryDeletion::CutOff)
+        } else {
+            recorder.deleted.map(|_| HistoryDeletion::Finished)
+        },
         rehearsed: ctx.dry_run,
     })
 }

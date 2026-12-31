@@ -1,7 +1,8 @@
 //! Playback statistics, as `lemonfiber playback-stats` says them.
 
 use lemonfiber_core::model::{
-    Forgetting, HistoryForgetting, PlaybackReporting, PlaybackState, PlaybackStatsReport,
+    Forgetting, HistoryDeletion, HistoryForgetting, PlaybackReporting, PlaybackState,
+    PlaybackStatsReport,
 };
 
 use super::proved_by;
@@ -49,7 +50,7 @@ pub(super) fn playback_stats(report: &PlaybackStatsReport) -> Lines {
             at.said()
         ));
     }
-    if report.unfinished {
+    if report.deletion == Some(HistoryDeletion::CutOff) {
         lines.put("That deletion was cut off: the recorder finishes it at its next wake, and `lemonfiber playback-stats forget --confirm` does it now.");
     }
     let backfill = &report.backfill;

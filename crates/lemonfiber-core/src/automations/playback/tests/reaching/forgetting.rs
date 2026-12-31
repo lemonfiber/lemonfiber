@@ -90,8 +90,11 @@ async fn a_deletion_cut_off_is_finished_at_the_next_wake() {
     assert!(record::keep_day(&ctx, ctx.today(), &day).is_ok());
     let shown = asked(&ctx, PlaybackStatsAction::Show).await;
     assert_eq!(
-        shown.map(|shown| (shown.unfinished, shown.deleted)),
-        Some((true, Some(ctx.stamp())))
+        shown.map(|shown| (shown.deletion, shown.deleted)),
+        Some((
+            Some(crate::model::HistoryDeletion::CutOff),
+            Some(ctx.stamp())
+        ))
     );
 
     heard_at(&mut ctx, 60, &[]).await;
