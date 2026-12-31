@@ -525,7 +525,7 @@ async fn whom_a_restore_put_back_had_to_keep_out_is_owed_only_where_an_earlier_o
         let mut record: serde_json::Value = read(&recorded)
             .and_then(|text| serde_json::from_str(&text).ok())
             .unwrap_or_default();
-        record["household"] = serde_json::json!({
+        let household = serde_json::json!({
             "at": at,
             "owed": {
                 "plugin": "jellyfin",
@@ -536,6 +536,9 @@ async fn whom_a_restore_put_back_had_to_keep_out_is_owed_only_where_an_earlier_o
             },
             "stood": stood,
         });
+        if let Some(record) = record.as_object_mut() {
+            record.insert("household".to_owned(), household);
+        }
         write(&recorded, &record.to_string());
         machine.cut_off_after(1);
 

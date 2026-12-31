@@ -115,7 +115,7 @@ pub(crate) use telling::reported;
 /// error: declining is the correct answer to three of the four questions in front of
 /// it, and the report says which.
 pub(crate) async fn at_boot(ctx: &Ctx) -> Result<LifecycleReport, Box<Problem>> {
-    Box::pin(waited(ctx, LOOKS, AGAIN, TRIES, BETWEEN)).await
+    waited(ctx, LOOKS, AGAIN, TRIES, BETWEEN).await
 }
 
 /// `report` less what its start left unsettled, which the run at boot keeps with what it came
@@ -160,7 +160,7 @@ async fn waited(
     let outcome: Result<_, Box<Problem>> = async {
         let left = halfway::left(ctx, tries, between).await?;
         let services = halfway::services(&left);
-        let started = tried(ctx, (&forms, &services), tries, between).await?;
+        let started = Box::pin(tried(ctx, (&forms, &services), tries, between)).await?;
         Ok((started, halfway::said(&left)))
     }
     .await;
