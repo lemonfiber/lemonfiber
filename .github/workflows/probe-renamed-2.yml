@@ -1,0 +1,88 @@
+name: probe-renamed
+on:
+  push:
+    branches: [probe/renamed]
+concurrency:
+  group: probe-renamed-2
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  taken_out:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Each cure taken out in turn
+        run: |
+          cat > "$RUNNER_TEMP/taken_out.py" <<'TAKEN'
+          """taken_out.py: takes each cure out in turn and requires that a test named for it is red without it."""
+          import re
+          import subprocess
+          import sys
+
+          CORE = "crates/lemonfiber-core/src/"
+          CLI = "crates/lemonfiber/src/"
+          CASES = [
+              ('a container older than the project', 'lemonfiber-core', CORE + 'app/project/telling.rs',
+               '.or_else(|| written.get(&service))?;', '.filter(|_| false).or_else(|| written.get(&service))?;',
+               ['it_still_refuses_where_the_project_holds_the_name_and_its_container_is_the_old_one']),
+              ('made again since', 'lemonfiber-core', CORE + 'app/project/telling.rs',
+               'record.retain(|service, told| entries.get(service) == Some(&told.entry));', 'record.retain(|service, _| entries.contains_key(service));',
+               ['it_still_refuses_where_the_project_holds_the_name_and_its_container_is_the_old_one']),
+              ('beside a link', 'lemonfiber-core', CORE + 'app/invite.rs',
+               'Some(address.told_beside(&untold))', 'Some(address.told_beside(&untold[..0]))',
+               ['a_link_the_service_refuses_says_so_and_every_other_does_not']),
+              ('beside the way in', 'lemonfiber-core', CORE + 'door/run.rs',
+               'address.told_beside(&untold)', 'address.told_beside(&untold[..0])',
+               ['the_way_in_says_so_beside_the_service_there']),
+              ('the diagnosis', 'lemonfiber-core', CORE + 'app/engine/diagnosis/deferring.rs',
+               'RenamedCheck::new(misnamed)', 'RenamedCheck::new(misnamed.into_iter().take(0).collect())',
+               ['a_diagnosis_names_it_with_the_command']),
+              ('the seed asks the name', 'lemonfiber-core', CORE + 'seed/run/retelling.rs',
+               'named_again(ctx, &stack.unwrap_or_default(), register.installed()).await;', 'let _ = (stack, register, named_again);',
+               ['a_seed_makes_it_again_under_the_name_and_a_rehearsal_says_it_would']),
+          ]
+
+
+          def ran(crate, names):
+              target = ["--lib", "--test", "integration"] if crate == "lemonfiber-core" else ["--lib"]
+              command = ["cargo", "test", "--locked", "-p", crate, *target, "--", *names]
+              done = subprocess.run(command, capture_output=True, text=True)
+              said = done.stdout + done.stderr
+              red = set(re.findall(r"^test (\S+) \.\.\. FAILED", said, re.M))
+              green = set(re.findall(r"^test (\S+) \.\.\. ok", said, re.M))
+              if not red and not green:
+                  print(said[-4000:])
+              return red, green
+
+
+          wrong = 0
+          CRATES = sys.argv[1:] or ["lemonfiber-core"]
+          CASES = [case for case in CASES if case[1] in CRATES]
+          for crate in CRATES:
+              names = sorted({name for case in CASES if case[1] == crate for name in case[5]})
+              red, green = ran(crate, names)
+              held = all(any(name in one for one in green) for name in names) and not red
+              print(f"== {crate} as it is: {len(green)} green, {len(red)} red: {sorted(red)} {'ok' if held else 'WRONG'}", flush=True)
+              wrong += not held
+          for title, crate, path, whole, without, names in CASES:
+              text = open(path).read()
+              if text.count(whole) != 1:
+                  print(f"== {title}: found {text.count(whole)} times WRONG", flush=True)
+                  wrong += 1
+                  continue
+              open(path, "w").write(text.replace(whole, without))
+              red, green = ran(crate, names)
+              open(path, "w").write(text)
+              seen = all(any(name in one for one in red) for name in names)
+              print(f"== {title}: red without it: {sorted(red)} {'ok' if seen else 'WRONG'}", flush=True)
+              wrong += not seen
+          sys.exit(wrong != 0)
+          TAKEN
+          python3 -I "$RUNNER_TEMP/taken_out.py" lemonfiber-core
