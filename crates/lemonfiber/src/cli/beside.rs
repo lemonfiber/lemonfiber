@@ -84,7 +84,9 @@ pub enum PlaybackStatsCommand {
     /// Delete the viewing history kept of every member, for good.
     ///
     /// Each day's totals stay, and whether history is kept from here on is not changed. It
-    /// only says how many plays would go until `--confirm`.
+    /// only says how many plays would go until `--confirm`. What the media server keeps of its
+    /// own is not touched, nor is a backup made before. A title playing meanwhile, and the next
+    /// one in its session where that runs exactly as long, count as one play.
     Forget {
         /// Go ahead and delete it, having seen how many plays would go.
         #[arg(long)]

@@ -671,3 +671,42 @@ async fn somebody_removed_has_the_sessions_the_core_opened_for_them_ended_and_fo
         Some(&serde_json::json!(["0c"]))
     );
 }
+
+/// Taken out, Ana is taken out of the plays lemonfiber keeps itself, and where that cannot be
+/// done the answer says so.
+#[tokio::test]
+async fn confirmed_it_takes_her_out_of_the_plays_kept_here() {
+    for (scratch, unread) in [("plays-kept", false), ("plays-unread", true)] {
+        let env = recorded_admin(scratch);
+        let home = env
+            .parent()
+            .unwrap_or(std::path::Path::new("/"))
+            .to_path_buf();
+        let mut ctx = context(&env, answering());
+        ctx.settings.stack_dir = Some(home.join("data").join("stack"));
+        let days = home.join("data").join("playback").join("days");
+        assert!(std::fs::create_dir_all(&days).is_ok());
+        let kept = r#"{"plays":{"1:0":{"started":1,"heard":1,"account":"9","item":
+            {"id":"m1","title":"Sintel","medium":"film"},"seconds":60}},
+            "totals":{"plays":1,"seconds":60}}"#;
+        let day = days.join("1970-01-01.json");
+        assert!(std::fs::write(&day, if unread { "Sintel" } else { kept }).is_ok());
+
+        let said = confirmed(&ctx, "ana").await;
+
+        let left = std::fs::read_to_string(&day).unwrap_or_default();
+        let _ = std::fs::remove_dir_all(&home);
+        let Ok(Outcome::Removal(report)) = said else {
+            unreachable!("a confirmed removal answers")
+        };
+        let warned = report
+            .findings
+            .iter()
+            .any(|one| one.contains("could not be taken out of every play"));
+        assert_eq!(
+            (warned, left.contains("Sintel")),
+            (unread, unread),
+            "{left}"
+        );
+    }
+}

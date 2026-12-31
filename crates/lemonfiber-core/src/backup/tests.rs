@@ -709,3 +709,22 @@ fn a_reading_carries_what_it_was_judged_against() {
 }
 
 mod grounds;
+
+/// Where lemonfiber's configuration and data lie in one directory, as they do on Windows, a
+/// copy of the configuration leaves out who watched what: the record of plays and cleanup's
+/// plans are no part of it.
+#[test]
+fn a_capture_holds_no_record_of_plays_wherever_it_lies() {
+    let roaming = Path::new("/users/op/roaming");
+    let paths = Paths::rooted(roaming, roaming);
+    let made = plan(&Grounds::carried(&paths), &Scope::WholeStack, &[]);
+    let config = made
+        .items
+        .iter()
+        .find(|item| item.archive_path == area::CONFIG);
+    for kept in [paths.playback(), paths.cleanup()] {
+        assert!(kept.starts_with(paths.config_dir()));
+        let within = kept.strip_prefix(paths.config_dir()).unwrap_or(&kept);
+        assert!(config.is_some_and(|item| item.left_out.iter().any(|left| left == within)));
+    }
+}
