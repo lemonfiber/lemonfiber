@@ -136,9 +136,7 @@ pub(crate) async fn remove(
 
     // Carried out through the one call the rehearsal asked, so what goes back is the
     // same machinery reporting rather than a second description of it.
-    let mut went_back = super::super::putting_back::everything(ctx, &at, &whose)
-        .await
-        .map_err(|why| halted(&going.plugin, *why))?;
+    let mut went_back = returned(ctx, &going.plugin, (&at, &whose)).await?;
     if stayed {
         went_back.left.push(super::still_running(&going.plugin));
     }
@@ -200,6 +198,21 @@ pub(crate) async fn remove(
         },
         (offer, followed),
     ))
+}
+
+/// Every change of `plugin`'s that `whose` claims put back, called `at` in what is said of it.
+///
+/// # Errors
+///
+/// As [`everything`](crate::app::putting_back::everything), with how the removal goes on.
+async fn returned(
+    ctx: &Ctx,
+    plugin: &str,
+    (at, whose): (&str, &(dyn Fn(&crate::journal::Change) -> bool + Sync)),
+) -> Result<crate::app::putting_back::Reversal, Box<Problem>> {
+    crate::app::putting_back::everything(ctx, at, whose)
+        .await
+        .map_err(|why| halted(plugin, *why))
 }
 
 /// `why` a removal of `plugin` ended part-way, saying as well that another goes on from there:

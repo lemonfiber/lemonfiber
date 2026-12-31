@@ -525,8 +525,9 @@ async fn a_plugin_left_recorded_without_its_key_and_its_files_is_removed_and_ins
     let removal = removal(removed);
     assert_eq!(removal.as_ref().map(|one| one.removed), Some(true));
     let stays = config.join("komga").display().to_string();
-    let is_said =
-        removal.is_some_and(|one| one.went_back.left.iter().any(|left| left.target == stays));
+    let is_said = removal.is_some_and(|one| {
+        one.went_back.left.is_empty() && one.went_back.noted.iter().any(|one| one.target == stays)
+    });
     assert!(is_said, "the directory that stays is named");
     assert_eq!(read(&own), "accounts");
     assert_eq!(counted(reading(&ctx).await), Some(0));
