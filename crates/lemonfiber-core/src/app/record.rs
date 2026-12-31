@@ -61,10 +61,9 @@ pub(crate) fn read<T: Default + DeserializeOwned>(path: Option<&Path>) -> Result
             .problem(),
         )
     };
-    match lemonfiber_platform::fs::text(path) {
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(T::default()),
-        Err(error) => Err(unreadable(error.to_string())),
-        Ok(text) => serde_json::from_str(&text).map_err(|why| unreadable(why.to_string())),
+    match store::text(path).map_err(|failure| Box::new(failure.problem()))? {
+        None => Ok(T::default()),
+        Some(text) => serde_json::from_str(&text).map_err(|why| unreadable(why.to_string())),
     }
 }
 
@@ -98,15 +97,7 @@ pub(crate) fn keep<T: Serialize + DeserializeOwned>(
     value: &T,
 ) -> Result<(), Box<Problem>> {
     let path = path.ok_or_else(|| Box::new(store::Failure::Nowhere.problem()))?;
-    if let Some(reason) = unreplaceable::<T>(path) {
-        return Err(Box::new(
-            store::Failure::Unreadable {
-                path: path.to_path_buf(),
-                reason,
-            }
-            .problem(),
-        ));
-    }
+    unreplaceable::<T>(path).map_err(|failure| Box::new(failure.problem()))?;
     // A value that will not serialise writes as an empty record rather than
     // refusing: the types here are plain data with derived implementations, so it
     // cannot happen, and inventing an error path for it would be a branch no test
@@ -147,24 +138,28 @@ where
     keep(Some(&path), &value)
 }
 
-/// Why the record at `path` may not be written over, where it may not.
+/// Hold the record at `path` to being one that may be written over.
 ///
-/// Nothing where there is no file, or where the file reads as the record being
-/// written: that is a record this build can read, and replacing it is the write
-/// the caller asked for. Something where the file is there and cannot be read, or
-/// reads as something else, because the value about to replace it was worked out
-/// from the default a damaged record reads as.
-fn unreplaceable<T: DeserializeOwned>(path: &Path) -> Option<String> {
-    match lemonfiber_platform::fs::text(path) {
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
-        Err(error) => Some(error.to_string()),
-        Ok(text) => serde_json::from_str::<T>(&text).err().map(|why| {
-            format!(
+/// It is where there is no file, or where the file reads as the record being written: that is a
+/// record this build can read, and replacing it is the write the caller asked for.
+///
+/// # Errors
+///
+/// Where the file is there and cannot be read, or reads as something else, because the value
+/// about to replace it was worked out from the default a damaged record reads as.
+fn unreplaceable<T: DeserializeOwned>(path: &Path) -> Result<(), store::Failure> {
+    let Some(text) = store::text(path)? else {
+        return Ok(());
+    };
+    serde_json::from_str::<T>(&text)
+        .map(drop)
+        .map_err(|why| store::Failure::Unreadable {
+            path: path.to_path_buf(),
+            reason: format!(
                 "it does not read as the record lemonfiber keeps there ({why}), so it is left as \
                  it is rather than written over"
-            )
-        }),
-    }
+            ),
+        })
 }
 
 #[cfg(test)]

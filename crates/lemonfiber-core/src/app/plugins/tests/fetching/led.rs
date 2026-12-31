@@ -52,6 +52,19 @@ fn committed(at: &Path) {
     ]));
 }
 
+/// The directories of lemonfiber's own that `ctx` keeps, made, and the operator's where root runs
+/// this.
+fn operators(ctx: &Ctx) {
+    if let Some(paths) = crate::app::targets::layout(ctx) {
+        assert!(std::fs::create_dir_all(paths.data_dir()).is_ok());
+        if as_root() {
+            for theirs in [paths.config_dir(), paths.data_dir()] {
+                assert!(chown(theirs, Some(OPERATOR.0), Some(OPERATOR.1)).is_ok());
+            }
+        }
+    }
+}
+
 /// Where root installs, the operator cannot put a repository of their own in the checkout's
 /// place between the fetch and the checkout, and nothing one of theirs names is run by root.
 #[tokio::test]
@@ -77,19 +90,12 @@ async fn root_runs_nothing_the_operator_puts_in_a_checkout_while_it_is_fetched()
     let branch = named.trim().trim_start_matches("ref: ");
     assert!(std::fs::copy(planted.join(branch), planted.join("FETCH_HEAD")).is_ok());
 
-    let raced = Arc::new(Raced::from(from, OPERATOR.0, move |at| {
+    let raced = Arc::new(Raced::from(from, Some(OPERATOR.0), move |at| {
         replaced(at, &planted)
     }));
     let mut ctx = ctx("git-raced-home");
     ctx.seams.runner = raced.clone();
-    if let Some(paths) = crate::app::targets::layout(&ctx) {
-        assert!(std::fs::create_dir_all(paths.data_dir()).is_ok());
-        if as_root() {
-            for theirs in [paths.config_dir(), paths.data_dir()] {
-                assert!(chown(theirs, Some(OPERATOR.0), Some(OPERATOR.1)).is_ok());
-            }
-        }
-    }
+    operators(&ctx);
 
     let _ = from_git(&ctx, &format!("https://example.org/plugin-komga@{HEAD}")).await;
 
@@ -100,4 +106,22 @@ async fn root_runs_nothing_the_operator_puts_in_a_checkout_while_it_is_fetched()
         assert!(replaced.iter().all(|(_, one)| !one), "{replaced:?}");
         assert!(!marker.exists());
     }
+}
+
+/// Root that nobody started with sudo installs from git too, though the data directory is the
+/// operator's: git takes a directory for one it may work in only where it is root's own then.
+#[tokio::test]
+async fn root_without_sudo_installs_from_git_beside_the_operators_directories() {
+    let dir = lemonfiber_fixtures::scratch::Scratch::unmade("git-no-sudo");
+    let from = dir.join("from");
+    committed(&from);
+    let raced = Arc::new(Raced::from(from, None, |_| true));
+    let mut ctx = ctx("git-no-sudo-home");
+    ctx.seams.runner = raced.clone();
+    operators(&ctx);
+
+    let installed = from_git(&ctx, &format!("https://example.org/plugin-komga@{HEAD}")).await;
+
+    assert_eq!(raced.outcome(), [(true, true)]);
+    assert!(installed.is_ok(), "{installed:?}");
 }

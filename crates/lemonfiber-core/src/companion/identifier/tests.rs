@@ -52,10 +52,32 @@ fn an_identifier_is_not_made_of_less_than_the_machine_owes_it() {
 #[test]
 fn an_identifier_that_cannot_be_written_down_is_not_handed_out() {
     let at = Scratch::new("companion-identifier-unwritable");
-    let blocked = at.join("blocked");
-    let _ = std::fs::write(&blocked, "a file where the directory would go");
-    assert!(matches!(
-        kept_or_minted(&blocked, &bytes()),
-        Err(Unnamed::Unwritten(_))
-    ));
+    let closed = at.join("closed");
+    assert!(std::fs::create_dir(&closed).is_ok());
+    let Ok(found) = std::fs::metadata(&closed) else {
+        unreachable!("the directory was just made")
+    };
+    let mut permissions = found.permissions();
+    permissions.set_readonly(true);
+    assert!(std::fs::set_permissions(&closed, permissions).is_ok());
+
+    let minted = kept_or_minted(&closed, &bytes());
+
+    let by_root = lemonfiber_platform::host::running_as().is_some_and(|(user, _)| user == 0);
+    if !cfg!(unix) || by_root {
+        assert!(minted.is_ok(), "{minted:?}");
+    } else {
+        assert!(matches!(minted, Err(Unnamed::Unwritten(_))), "{minted:?}");
+    }
+}
+
+/// An identifier that is there and cannot be read is refused in words, and none is made in its
+/// place.
+#[test]
+fn an_identifier_that_cannot_be_read_is_never_made_anew() {
+    let at = Scratch::new("companion-identifier-refused");
+    assert!(std::fs::create_dir(at.join(FILE)).is_ok());
+    let refused = kept_or_minted(&at, &bytes());
+    assert!(matches!(refused, Err(Unnamed::Refused(_))), "{refused:?}");
+    assert!(at.join(FILE).is_dir());
 }

@@ -69,7 +69,6 @@ async fn git_runs_with_the_machines_configuration_unread_and_no_prompt() {
         .first()
         .cloned()
         .unwrap_or_default();
-    assert_eq!(env, environment());
     for (name, value) in [
         ("GIT_CONFIG_NOSYSTEM", "1"),
         ("GIT_CONFIG_GLOBAL", "/dev/null"),
@@ -78,7 +77,7 @@ async fn git_runs_with_the_machines_configuration_unread_and_no_prompt() {
         ("GIT_LFS_SKIP_SMUDGE", "1"),
     ] {
         assert!(
-            env.iter().any(|(set, to)| set == name && to == value),
+            env.set.iter().any(|(set, to)| set == name && to == value),
             "{name} in {env:?}"
         );
     }
@@ -157,8 +156,9 @@ fn git_reads_no_configuration_of_the_directory_it_is_started_in() {
     let dir = lemonfiber_fixtures::scratch::Scratch::new("git-started-in");
     let git = |args: &[String]| {
         let mut git = std::process::Command::new("git");
-        git.args(args).current_dir(dir.path());
-        git.envs(environment());
+        git.args(args).current_dir(dir.path()).env_clear();
+        git.envs(std::env::var_os("PATH").map(|path| ("PATH", path)));
+        git.envs(environment(dir.path()).set);
         git.output()
             .map(|ended| String::from_utf8_lossy(&ended.stdout).trim().to_owned())
             .unwrap_or_default()
@@ -190,4 +190,41 @@ fn git_reads_no_configuration_of_the_directory_it_is_started_in() {
     for read in [nowhere, within] {
         assert_eq!(read, "credential.helper");
     }
+}
+
+/// Git is at home in a directory made for the call, which holds nothing and is gone after it, and
+/// is given nothing of this run's environment but what is named.
+#[tokio::test]
+async fn git_is_at_home_nowhere_and_told_nothing_of_this_runs() {
+    let ctx = a_context()
+        .runner(Arc::new(lemonfiber_adapters::Local))
+        .build();
+    let alias = "alias.told=!ls -A \"$HOME\" \"$XDG_CONFIG_HOME\" | grep -v : ; \
+                 echo \"$HOME|$CARGO_PKG_NAME\"";
+    assert!(std::env::var_os("CARGO_PKG_NAME").is_some());
+
+    let told = run(&ctx, (Place::Nowhere, None), &["-c", alias, "told"], ASKING).await;
+
+    let told = told.unwrap_or_else(|why| unreachable!("git runs what it is told: {why}"));
+    let told = told.trim();
+    let home = told.strip_suffix('|');
+    let own = std::env::var("HOME").unwrap_or_default();
+    assert!(
+        home.is_some_and(|home| !home.is_empty() && home != own && !home.contains('\n')),
+        "{told:?}"
+    );
+    assert!(home.is_some_and(|home| !std::path::Path::new(home).exists()));
+}
+
+/// What git is passed on of this run's own is where programs are and the proxy, and nothing that
+/// is git's.
+#[test]
+fn git_is_passed_the_proxy_by_name_and_nothing_of_gits() {
+    let passed = environment(std::path::Path::new("/nowhere")).passed;
+    for name in ["PATH", "https_proxy", "HTTPS_PROXY", "no_proxy"] {
+        assert!(passed.contains(&name), "{name}");
+    }
+    assert!(passed
+        .iter()
+        .all(|name| !name.starts_with("GIT_") && !name.contains("HOME") && !name.contains("SUDO")));
 }

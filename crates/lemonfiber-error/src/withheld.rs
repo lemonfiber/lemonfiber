@@ -30,6 +30,8 @@
 //! read as a setting here and as a sentence at `/api/config`. A rule each call site
 //! decides for itself is a rule most of them will decide differently.
 
+use crate::known::is_known;
+
 /// The words that name a credential itself: a setting called by one is secret, and a
 /// path segment after one is the credential it names.
 const KEY_MARKERS: &[&str] = &[
@@ -313,6 +315,9 @@ pub fn withheld(line: &str) -> String {
 /// withheld one way here and another way at `/api/config`.
 #[must_use]
 pub fn withheld_by(line: &str, vouched_for: &dyn Fn(&str) -> bool) -> String {
+    if is_known(line) {
+        return line.to_owned();
+    }
     let Some((at, separator)) = line
         .char_indices()
         .find(|(_, character)| *character == ':' || *character == '=')
@@ -374,6 +379,10 @@ fn withheld_within(line: &str) -> String {
         if redact_next {
             redact_next = false;
             safe.push(marked(token));
+            continue;
+        }
+        if is_known(token) {
+            safe.push(token.to_owned());
             continue;
         }
         // `Authorization: Bearer …` — the scheme is a word and the credential the next

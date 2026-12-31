@@ -24,5 +24,6 @@ default-filter = """
 or (package(=lemonfiber-core) and test(/^config::store::tests::led::/))
 or (package(=lemonfiber-core) and test(/^app::plugins::tests::fetching::(led::|a_checkout_is)/))
 or (package(=lemonfiber-core) and test(/^app::plugins::kept::tests::a_link_/))
+or (package(=lemonfiber-core) and test(/^app::unopened::tests::/))
 or (package(=lemonfiber) and test(/^archive::tests::led::/))
 """

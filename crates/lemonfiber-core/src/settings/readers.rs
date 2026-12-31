@@ -7,6 +7,7 @@ use lemonfiber_manifest::container::{answering, Constant, Value, DOMAIN, LAN_HOS
 use lemonfiber_manifest::schedule::Schedule;
 use lemonfiber_manifest::Manifest;
 
+use crate::app::Ctx;
 use crate::config::reads_as_off;
 use crate::egress::CLOSED;
 use crate::model::{Choosable, Owner, Reader};
@@ -282,7 +283,18 @@ pub(crate) fn readers(
     {
         read.sort();
     }
+    let names = readers.settings.keys().chain(readers.secrets.keys());
+    crate::error::known::know(names.cloned());
     readers
+}
+
+/// Learn the name of every setting and secret the stack `ctx` runs and each installed plugin
+/// declares, so that none is taken for a secret for what it sounds like.
+pub(crate) fn learnt(ctx: &Ctx) {
+    if let Ok(manifest) = ctx.stack.checked_manifest(ctx.today()) {
+        let register = crate::app::plugins::read_or_empty(ctx);
+        readers(&manifest, register.installed(), &|_| None);
+    }
 }
 
 pub(crate) fn whose(name: &str) -> Owner {

@@ -77,9 +77,10 @@ async fn a_git_source_is_installed_at_the_commit_it_serves_and_recorded() {
     let environments = serving.environments();
     assert!(
         environments.len() == asked.len()
-            && environments
-                .iter()
-                .all(|one| *one == super::super::git::environment()),
+            && environments.iter().all(|one| {
+                let set = |name: &str| one.set.iter().any(|(set, _)| set == name);
+                set("GIT_CONFIG_NOSYSTEM") && set("HOME")
+            }),
         "a git command ran under this machine's own configuration: {environments:?}"
     );
     assert!(serving.left_nothing(), "the checkout was left behind");

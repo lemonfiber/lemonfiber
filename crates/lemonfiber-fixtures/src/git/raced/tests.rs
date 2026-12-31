@@ -8,13 +8,16 @@ fn words(line: &str) -> Vec<String> {
 
 #[tokio::test]
 async fn git_runs_as_it_is_and_whoever_meddles_does_so_after_each_fetch() {
-    let raced = Raced::from("/nowhere/at/all".into(), 1000, |at| {
+    let raced = Raced::from("/nowhere/at/all".into(), Some(1000), |at| {
         at.ends_with("checkout")
     });
 
     let version = raced.run(&words("git --version")).await;
     assert!(version.is_ok_and(|ended| ended.status == Some(0)));
     assert!(raced.outcome().is_empty());
+
+    let other = raced.run(&words("compose up")).await;
+    assert!(other.is_ok_and(|ended| ended.status == Some(0)));
 
     for at in ["/nowhere/checkout", "/nowhere/other"] {
         let fetched = raced

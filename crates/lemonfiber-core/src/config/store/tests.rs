@@ -345,8 +345,6 @@ fn every_failure_says_something_and_offers_something() {
             path: "/tmp/x/.env".into(),
             reason: "denied".to_owned(),
             at: "/tmp/x".into(),
-            to: (1000, 1001),
-            another: false,
         },
         Failure::NotWritten {
             path: "/tmp/x/.env".into(),
@@ -612,24 +610,10 @@ fn settings_of_roots_in_somebody_elses_directory_are_named_and_never_given_away(
     );
 
     let at = std::fs::canonicalize(&path).unwrap_or_default();
-    let said = |failure: &Failure| {
-        let remedies = failure.problem().remedies;
-        assert!(remedies.iter().all(|one| one.detail.is_none()));
-        remedies
-            .into_iter()
-            .map(|one| one.action)
-            .collect::<String>()
-    };
-    let alone = said(&roots);
-    assert!(alone.contains(&at.display().to_string()), "{alone}");
-    assert!(alone.contains("user 1000 and group 1001"), "{alone}");
-    assert!(
-        !alone.contains("chown") && !alone.contains("another name"),
-        "{alone}"
-    );
-    assert!(std::fs::hard_link(&path, path.with_file_name("second")).is_ok());
-    let led = said(&unread(&path, "denied".to_owned(), a_file_is_roots));
-    assert!(led.contains("another name leads to it too"), "{led}");
+    let problem = roots.problem();
+    assert!(problem.summary.contains(&at.display().to_string()));
+    let told: Vec<Option<String>> = problem.remedies.into_iter().map(|one| one.detail).collect();
+    assert_eq!(told, [Some("lemonfiber doctor".to_owned())]);
     assert!(matches!(theirs, Failure::Unreadable { .. }), "{theirs:?}");
     assert!(matches!(beneath, Failure::Unreadable { .. }), "{beneath:?}");
 }
@@ -713,5 +697,31 @@ fn settings_closed_to_their_reader_are_never_taken_for_none() {
     assert!(
         matches!(&looked, Err(Failure::Unreadable { path: named, .. }) if **named == *path),
         "{looked:?}"
+    );
+}
+
+/// A record its writer may not open is left byte for byte as it is, and the write is refused.
+#[cfg(unix)]
+#[test]
+fn a_record_closed_to_its_writer_is_never_written_over() {
+    use std::os::unix::fs::PermissionsExt as _;
+    if lemonfiber_platform::host::running_as().is_some_and(|(user, _)| user == 0) {
+        return;
+    }
+    let path = scratch("closed-record");
+    assert!(crate::config::store::write(&path, "before").is_ok());
+    let mode = |mode| std::fs::set_permissions(&path, std::fs::Permissions::from_mode(mode));
+    assert!(mode(0o000).is_ok());
+
+    let written = crate::config::store::write(&path, "after");
+
+    assert!(mode(0o600).is_ok());
+    assert!(
+        matches!(written, Err(Failure::Unreadable { .. })),
+        "{written:?}"
+    );
+    assert_eq!(
+        std::fs::read_to_string(&path).ok().as_deref(),
+        Some("before")
     );
 }

@@ -38,9 +38,8 @@ impl Unopened {
             Self::Led => "it is no plain file, or another name leads to it as well",
             Self::Roots => {
                 "it belongs to root, in a directory that belongs to somebody else, and this run \
-                 did not make it, so what it is cannot be told from here: look at it, and put it \
-                 back as a file of that directory's owner where it is lemonfiber's, or take it \
-                 away where it is not"
+                 did not make it: lemonfiber doctor names every such file, with the one command that \
+                 gives them back"
             }
         }
     }

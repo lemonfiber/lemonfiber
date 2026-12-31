@@ -173,3 +173,35 @@ fn a_directory_root_left_where_it_is_is_named_with_why() {
         .collect();
     assert_eq!(left, [("/srv/lemonfiber", "it stays")]);
 }
+
+/// A path an earlier install made and was put back over is not needed by it once a later one made
+/// it again, and one it still stands by is.
+#[test]
+fn what_a_later_run_made_again_is_not_the_earlier_ones() {
+    let made = |seconds: u64, path: &str| Change {
+        at: Instant::from_seconds(seconds),
+        operation: "install".to_owned(),
+        target: path.to_owned(),
+        kind: Kind::Made {
+            path: path.to_owned(),
+        },
+    };
+    let changes = [
+        made(1, "/stack/mounts/a"),
+        made(1, "/stack/mounts/b"),
+        made(2, "/stack/mounts/a"),
+        Change {
+            kind: Kind::Set {
+                key: "TZ".to_owned(),
+                previous: None,
+                current: "UTC".to_owned(),
+            },
+            ..made(3, "/stack/mounts/a")
+        },
+    ];
+    let [first, other, again, set] = &changes;
+    let run = [again];
+    let gone = |change| super::judging::made_again(&changes, &run, change);
+    assert!(gone(first));
+    assert!(!gone(other) && !gone(again) && !gone(set));
+}

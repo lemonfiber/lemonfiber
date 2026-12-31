@@ -12,6 +12,13 @@
 //! that of a repository the directory lemonfiber was started in belongs to: every call names
 //! the [`Place`] it runs in, which is a checkout of lemonfiber's own or no repository at all.
 //!
+//! **Nothing of this run's environment reaches it but what is named here.** A `GIT_DIR` left
+//! set moves the repository elsewhere, and in a home directory the transport finds a `.netrc`
+//! whose password it sends to the host that asks. So git is started with an environment made
+//! here, whose home is a directory made new and empty for that call. Of this run's own it is
+//! given where programs are, what Windows needs to start one, and the proxy this machine
+//! reaches the internet through, each by name.
+//!
 //! **Nothing waits on a person or on a host that does not answer.** A repository that
 //! went private makes git ask for a password, and git asks the terminal directly
 //! rather than through what it was handed, so the asking is switched off and fails at
@@ -28,6 +35,8 @@ use std::path::Path;
 use std::time::Duration;
 
 use crate::app::Ctx;
+use crate::plugin::program::Throwaway;
+use crate::ports::process::Environment;
 
 /// How long asking a source which commit a name points at may take.
 ///
@@ -92,7 +101,7 @@ const SETTINGS: [&str; 8] = [
     "http.followRedirects=false",
 ];
 
-/// The environment every command is run with.
+/// What every command's environment sets beside its home.
 ///
 /// The system and global configuration files unread, configuration passed through the environment
 /// emptied, a new repository made from no template, every way of asking for a password switched
@@ -106,6 +115,30 @@ const ENVIRONMENT: [(&str, &str); 8] = [
     ("GIT_ASKPASS", ""),
     ("SSH_ASKPASS", ""),
     ("GIT_LFS_SKIP_SMUDGE", "1"),
+];
+
+/// Every name a program looks for somebody's own files by, each set to the home made for the call.
+const HOMES: [&str; 3] = ["HOME", "USERPROFILE", "XDG_CONFIG_HOME"];
+
+/// What every command is given of this run's own environment: where programs are, what Windows
+/// needs to start one, and the proxy the internet is reached through.
+const PASSED: [&str; 16] = [
+    "PATH",
+    "PATHEXT",
+    "SYSTEMROOT",
+    "SYSTEMDRIVE",
+    "WINDIR",
+    "COMSPEC",
+    "TEMP",
+    "TMP",
+    "http_proxy",
+    "https_proxy",
+    "HTTPS_PROXY",
+    "all_proxy",
+    "ALL_PROXY",
+    "no_proxy",
+    "NO_PROXY",
+    "HTTP_PROXY",
 ];
 
 /// The whole command for `args`: git, every setting, `pin` where the addresses a source was
@@ -122,13 +155,16 @@ pub(super) fn command(place: Place<'_>, pin: Option<&str>, args: &[&str]) -> Vec
     command
 }
 
-/// The environment [`command`] is run with.
+/// The whole environment [`command`] is run with, at home in `home`.
 #[must_use]
-pub(super) fn environment() -> Vec<(String, String)> {
-    ENVIRONMENT
-        .iter()
-        .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
-        .collect()
+pub(super) fn environment(home: &Path) -> Environment {
+    let set = |(name, value): (&str, &str)| (name.to_owned(), value.to_owned());
+    let home = home.display().to_string();
+    let homes = HOMES.map(|name| (name, home.as_str()));
+    Environment {
+        set: ENVIRONMENT.into_iter().chain(homes).map(set).collect(),
+        passed: PASSED.to_vec(),
+    }
 }
 
 /// Run git on a plugin's source in `place`, held to the addresses it was checked for where
@@ -136,8 +172,8 @@ pub(super) fn environment() -> Vec<(String, String)> {
 ///
 /// # Errors
 ///
-/// Where git could not be started, where it ran past `within`, and where it exited
-/// otherwise than cleanly, with the last line it wrote to say why.
+/// Where no home could be made for it, where git could not be started, where it ran past
+/// `within`, and where it exited otherwise than cleanly, with the last line it wrote to say why.
 pub(crate) async fn run(
     ctx: &Ctx,
     (place, pin): (Place<'_>, Option<&str>),
@@ -145,7 +181,9 @@ pub(crate) async fn run(
     within: Duration,
 ) -> Result<String, String> {
     let command = command(place, pin, args);
-    let ran = tokio::time::timeout(within, ctx.seams.runner.run_with(&command, &environment()))
+    let home = Throwaway::of(None, ctx.seams.random.as_ref())?;
+    let environment = environment(home.path());
+    let ran = tokio::time::timeout(within, ctx.seams.runner.run_with(&command, &environment))
         .await
         .map_err(|_| overdue(within))?;
     let output = ran.map_err(|failure| failure.to_string())?;

@@ -77,7 +77,7 @@ async fn a_run_with_variables_is_a_run_where_nothing_overrides_it() {
     let ran = super::Runner::run_with(
         &Echo,
         &["git".to_owned(), "status".to_owned()],
-        &[("GIT_TERMINAL_PROMPT".to_owned(), "0".to_owned())],
+        &super::Environment::default(),
     )
     .await
     .map(|output| output.stdout);

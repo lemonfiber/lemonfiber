@@ -1,4 +1,4 @@
-use super::{Failure, Local, Progress, Runner};
+use super::{Environment, Failure, Local, Progress, Runner};
 
 fn argv(parts: &[&str]) -> Vec<String> {
     parts.iter().map(|part| (*part).to_owned()).collect()
@@ -168,17 +168,23 @@ async fn a_stream_whose_reader_goes_away_takes_the_program_with_it() {
     assert!(gone, "the program was stopped once nobody was reading it");
 }
 
-/// A variable handed to the run is one the program reads.
+/// A program given an environment reads what that sets and what it passes on of this run's, and
+/// nothing else of this run's.
 #[tokio::test]
-async fn a_run_with_variables_sets_each_of_them() {
+async fn a_run_with_an_environment_reads_nothing_else_of_this_runs() {
+    let said = "printf '%s|%s|%s' \"$LEMONFIBER_PROBE\" \"${PATH:+passed}\" \"$CARGO_PKG_NAME\"";
+    assert!(std::env::var_os("CARGO_PKG_NAME").is_some());
     let ran = Local
         .run_with(
-            &argv(&["sh", "-c", "printf '%s' \"$LEMONFIBER_PROBE\""]),
-            &[("LEMONFIBER_PROBE".to_owned(), "set".to_owned())],
+            &argv(&["sh", "-c", said]),
+            &Environment {
+                set: vec![("LEMONFIBER_PROBE".to_owned(), "set".to_owned())],
+                passed: vec!["PATH", "LEMONFIBER_NOWHERE_SET"],
+            },
         )
         .await
         .map(|output| output.stdout);
-    assert_eq!(ran.ok().as_deref(), Some("set"));
+    assert_eq!(ran.ok().as_deref(), Some("set|passed|"));
 }
 
 /// A run given up on takes its child with it, rather than leaving it running.

@@ -354,7 +354,9 @@ async fn carried_out(
             returned.failed.iter().all(|(copy, _)| copy != kept)
         })
         .collect();
-    let others = crate::rollback::everything(changes, &|change| !run.contains(&change));
+    let others = crate::rollback::everything(changes, &|change| {
+        !run.contains(&change) && !judging::made_again(changes, run, change)
+    });
     let standing: Vec<Undo> = others.into_iter().map(Change::undo).collect();
     let put = put_back(ctx, (paths, stack), run, (&undos, &standing), leaving).await;
     let reversal = Box::pin(brought_back(ctx, put, stopping, noted)).await;

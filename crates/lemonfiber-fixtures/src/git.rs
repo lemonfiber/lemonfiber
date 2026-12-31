@@ -6,7 +6,7 @@ use std::sync::Mutex;
 use std::time::Duration;
 
 use async_trait::async_trait;
-use lemonfiber_ports::process::{Failure, Output, Runner};
+use lemonfiber_ports::process::{Environment, Failure, Output, Runner};
 
 use crate::support::{refused, spoke};
 
@@ -39,7 +39,7 @@ pub struct Remote {
     /// Every command, whole, git or not.
     ran: Mutex<Vec<Vec<String>>>,
     /// The environment each command was run with.
-    environments: Mutex<Vec<Vec<(String, String)>>>,
+    environments: Mutex<Vec<Environment>>,
     /// How many calls are being answered now.
     now: AtomicUsize,
     /// The most calls ever answered at once.
@@ -112,7 +112,7 @@ impl Remote {
 
     /// The environment each command was run with.
     #[must_use]
-    pub fn environments(&self) -> Vec<Vec<(String, String)>> {
+    pub fn environments(&self) -> Vec<Environment> {
         read(&self.environments)
     }
 
@@ -218,8 +218,8 @@ impl Runner for Remote {
         run(self, argv).await
     }
 
-    async fn run_with(&self, argv: &[String], env: &[(String, String)]) -> Result<Output, Failure> {
-        crate::noted(&self.environments, env.to_vec());
+    async fn run_with(&self, argv: &[String], env: &Environment) -> Result<Output, Failure> {
+        crate::noted(&self.environments, env.clone());
         self.run(argv).await
     }
 }

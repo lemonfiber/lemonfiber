@@ -28,6 +28,9 @@ pub enum Unnamed {
     /// changed its name is one every phone holding it takes for a different machine.
     #[error("{FILE} does not hold an identifier this stack made")]
     Unreadable,
+    /// One is there and this run may not read it, for which none is made in its place either.
+    #[error("{0}")]
+    Refused(String),
     /// This machine would not supply the bytes one is made of.
     #[error("this machine would not supply the unpredictable bytes an identifier is made of")]
     Unminted,
@@ -44,7 +47,8 @@ pub enum Unnamed {
 /// minted or written down.
 pub fn kept_or_minted(directory: &Path, random: &dyn Random) -> Result<String, Unnamed> {
     let path = directory.join(FILE);
-    if let Ok(written) = lemonfiber_platform::fs::text(&path) {
+    let held = crate::config::store::text(&path);
+    if let Some(written) = held.map_err(|why| Unnamed::Refused(why.to_string()))? {
         let kept = written.trim();
         return if is_one(kept) {
             Ok(kept.to_owned())

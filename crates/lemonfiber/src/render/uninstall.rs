@@ -177,7 +177,7 @@ fn staying(backups: &Backups) -> Lines {
             one.made.calendar().unwrap_or_default()
         ));
     }
-    lines.put(format!("  to remove them for good: {}", backups.by_hand));
+    lines.block(&format!("  to remove them for good: {}", backups.by_hand));
     lines
 }
 
@@ -208,7 +208,7 @@ fn outside(manifest: &Manifest) -> Lines {
             if entry.found { " — found here" } else { "" }
         ));
         lines.put(format!("      {}", entry.why));
-        lines.put(format!("      to remove: {}", entry.by_hand));
+        lines.block(&format!("      to remove: {}", entry.by_hand));
     }
     lines
 }
@@ -256,7 +256,7 @@ fn became(removal: &Removal, jobs: &[&str]) -> Lines {
             for one in left {
                 lines.put(format!("  {}", called(&one.name, jobs)));
                 lines.put(format!("      {}", one.why));
-                lines.put(format!("      to finish: {}", one.by_hand));
+                lines.block(&format!("      to finish: {}", one.by_hand));
             }
         }
     }

@@ -87,16 +87,19 @@ pub struct Shown {
 ///
 /// Returns [`Failure`] when a file exists and cannot be read.
 pub fn read(path: &Path) -> Result<EnvFile, Failure> {
-    match lemonfiber_platform::fs::text(path) {
-        Ok(text) => Ok(EnvFile::parse(&text)),
-        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(EnvFile::default()),
-        Err(err) if err.kind() == std::io::ErrorKind::PermissionDenied => {
-            Err(unread(path, err.to_string(), owned))
-        }
-        Err(err) => Err(Failure::Unreadable {
-            path: path.to_path_buf(),
-            reason: err.to_string(),
-        }),
+    text(path).map(|held| held.map_or_else(EnvFile::default, |held| EnvFile::parse(&held)))
+}
+
+/// What the file `path` holds, or nothing where none is there.
+///
+/// # Errors
+///
+/// Where one is there and is not read: that is never the same as none being there.
+pub(crate) fn text(path: &Path) -> Result<Option<String>, Failure> {
+    match fs::text(path) {
+        Ok(text) => Ok(Some(text)),
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(err) => Err(unread(path, err.to_string(), owned)),
     }
 }
 
@@ -112,8 +115,6 @@ fn unread(path: &Path, reason: String, whose: fn(&Metadata) -> Option<Owned>) ->
         .find(|one| looked.real.starts_with(&one.at));
     match roots {
         Some(left) => Failure::Roots {
-            to: (left.to.uid, left.to.gid),
-            another: left.another,
             at: left.at,
             path,
             reason,
@@ -292,7 +293,8 @@ pub(crate) fn write(path: &Path, text: &str) -> Result<(), Failure> {
 /// # Errors
 ///
 /// Returns [`Failure::NotWritten`] where the directory could not be created or
-/// the file could not be written.
+/// the file could not be written, and what [`text`] does where a file is there that this run
+/// may not open: writing over it would lose what nobody could read.
 pub(crate) fn write_bytes(path: &Path, bytes: &[u8]) -> Result<(), Failure> {
     let parent = path
         .parent()
@@ -300,6 +302,9 @@ pub(crate) fn write_bytes(path: &Path, bytes: &[u8]) -> Result<(), Failure> {
         .unwrap_or(Path::new("."));
     if let Err(err) = fs::private_directory(parent, true) {
         return Err(unwritable(path, &err));
+    }
+    if let Some(why) = fs::refused(path) {
+        return Err(unread(path, why.to_string(), owned));
     }
     if let Err(err) = fs::write_owner_only(path, bytes) {
         return Err(unwritable(path, &err));
@@ -387,10 +392,6 @@ pub enum Failure {
         reason: String,
         /// What is root's: the file, or a directory it is in.
         at: PathBuf,
-        /// The user and group of the directory that is in.
-        to: (u32, u32),
-        /// Whether another name leads to it as well.
-        another: bool,
     },
     /// A configuration file this run has read is not there any more.
     #[error("the configuration at {path} is no longer there")]
@@ -442,24 +443,12 @@ impl Diagnose for Failure {
             )
             .in_state(State::Guided)
             .with_detail(reason.clone()),
-            Self::Roots { path, reason, at, to, another } => Problem::new(
+            Self::Roots { path, reason, at } => Problem::new(
                 LEFT_BY_ROOT,
                 format!("Your settings at {} could not be read, because {} belongs to root", path.display(), at.display()),
-                "Nothing has been changed. The directory that is in belongs to somebody else, so lemonfiber cannot tell whether it is a file of its own or one of the system's that was put there.",
-                Remedy::new(format!(
-                    "Look at what {} is. Where lemonfiber run with sudo left it there, give it to \
-                     user {} and group {}, whose directory it is in{}. Where it did not, take it \
-                     away from there",
-                    at.display(),
-                    to.0,
-                    to.1,
-                    if *another {
-                        ", as a copy in its place: another name leads to it too, and giving it \
-                         away gives away the file at that name"
-                    } else {
-                        ""
-                    }
-                )),
+                "Nothing has been changed. Something run with sudo left it there, in a directory that belongs to somebody else.",
+                Remedy::new("Let the doctor look: it names everything of root's among lemonfiber's own files, with the one command that gives it back")
+                    .with_detail("lemonfiber doctor"),
             )
             .in_state(State::Guided)
             .with_detail(reason.clone()),

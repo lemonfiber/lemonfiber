@@ -520,7 +520,7 @@ mod reading;
 mod roots;
 pub(crate) mod settled;
 mod taking;
-pub use reading::{bytes, led, led_text, listing, reading, reading_itself, text, Entry};
+pub use reading::{bytes, led, led_text, listing, reading, reading_itself, refused, text, Entry};
 pub use roots::{left_by_root, Left, Looked};
 pub use settled::{beneath_a_root, settle_root, vanished};
 pub use taking::{hand_over, remove_directory, remove_file, remove_whole, renamed};

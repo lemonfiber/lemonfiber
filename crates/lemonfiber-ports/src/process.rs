@@ -72,6 +72,15 @@ impl Diagnose for Failure {
     }
 }
 
+/// Everything of an environment a program is started with: nothing else of this run's reaches it.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Environment {
+    /// Each variable it is given, with what it holds.
+    pub set: Vec<(String, String)>,
+    /// Each variable of this run's own it is given where this run has one, by its name.
+    pub passed: Vec<&'static str>,
+}
+
 /// What a running process emits as it goes: a line of its output, then its exit.
 ///
 /// The line half is for a command whose progress the operator should watch happen
@@ -99,19 +108,17 @@ pub trait Runner: Send + Sync {
     /// those are different events and the caller decides what each means.
     async fn run(&self, argv: &[String]) -> Result<Output, Failure>;
 
-    /// Run `argv` with these variables set in the environment it inherits, and wait
-    /// for it to finish.
+    /// Run `argv` with `env` and nothing else for its environment, and wait for it to finish.
     ///
     /// For a program whose behaviour this machine's own configuration would otherwise
     /// decide, where the caller has to settle it instead. The default runs `argv` as
-    /// [`Self::run`] does and sets nothing, which is the whole of what a stand-in that
-    /// starts no process can do; the implementation that starts a real one overrides
-    /// it to set every variable.
+    /// [`Self::run`] does, which is the whole of what a stand-in that starts no process can
+    /// do; the implementation that starts a real one overrides it.
     ///
     /// # Errors
     ///
     /// As [`Self::run`].
-    async fn run_with(&self, argv: &[String], env: &[(String, String)]) -> Result<Output, Failure> {
+    async fn run_with(&self, argv: &[String], env: &Environment) -> Result<Output, Failure> {
         let _ = env;
         self.run(argv).await
     }

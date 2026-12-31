@@ -108,8 +108,10 @@ pub(crate) mod targets;
 pub(crate) mod trace;
 mod underneath;
 pub mod unforwarded;
+mod unopened;
 pub(crate) mod upgrade;
 pub mod upkeep;
+mod vocabulary;
 pub mod watch;
 pub(crate) mod watcher;
 
@@ -348,9 +350,17 @@ async fn mended(
 /// and the one that says so where a rehearsal was asked for and this command cannot give one.
 pub async fn dispatch(command: Command, ctx: &Ctx) -> Result<Outcome, Box<Problem>> {
     rehearsal::permitted(&command, ctx)?;
+    let refused = unopened::held_to(&command, ctx).await?;
+    let answered = Box::pin(answered(command, ctx)).await;
+    unopened::or_told(ctx, refused, answered).await
+}
+
+/// `command` carried out against the settings as they stand, with what it costs said first.
+async fn answered(command: Command, ctx: &Ctx) -> Result<Outcome, Box<Problem>> {
     let ctx = &ctx.as_it_stands(!rehearsal::unsettled(&command)).await?;
     let reported = command.asked().rehearsal == rehearsal::Rehearsal::Reports;
     if !rehearsal::unsettled(&command) {
+        crate::settings::readers::learnt(ctx);
         stack_first(&command, ctx).await;
         // Last, so that the sentence nearest the acting is the one about what acting
         // costs: what a failed restart left is news from a run nobody saw; this is
@@ -383,21 +393,6 @@ async fn stack_first(command: &Command, ctx: &Ctx) {
     // stopped part-way left its replacement beside it, and which of the two the
     // service takes is settled here so every command after it signs in with that one.
     credentials::pending::settled(ctx).await;
-}
-
-/// What this product's own vocabulary answers: one word, or all of them.
-///
-/// Two arms of the table folded into one call, the way asking for one setting and
-/// asking for every setting already are. They are one question read two ways — a
-/// reader who does not know a word and a reader who does not know which words there
-/// are — and the answer to both comes out of the same table.
-fn worded(word: Option<&str>) -> Result<Outcome, Box<Problem>> {
-    let Some(word) = word else {
-        return Ok(Outcome::Glossary(crate::glossary::vocabulary()));
-    };
-    crate::glossary::explain(word)
-        .map(|term| Outcome::Word(*term))
-        .ok_or_else(|| Box::new(crate::glossary::unrecognised(word)))
 }
 
 /// Held open for as long as it runs: a guard until the location is lost, the upkeep until
@@ -470,8 +465,8 @@ async fn routed(command: Command, ctx: &Ctx) -> Result<Outcome, Box<Problem>> {
         Command::Watcher => watcher::watcher(ctx).await.map(Outcome::Watcher),
         Command::Copying => Ok(Outcome::Copying(crate::copying::run::now(ctx))),
         Command::Queue(queueing) => queued(ctx, queueing).await,
-        Command::Explain { word } => worded(Some(&word)),
-        Command::Glossary => worded(None),
+        Command::Explain { word } => vocabulary::worded(Some(&word)),
+        Command::Glossary => vocabulary::worded(None),
         Command::Clients => Ok(guided(ctx)),
         Command::Invite(inviting) => household_commands::invited(ctx, inviting).await,
         Command::Reissue { name } => invite::reissue(ctx, name).await.map(Outcome::Invitation),

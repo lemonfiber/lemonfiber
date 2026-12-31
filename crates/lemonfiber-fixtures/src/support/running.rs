@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use async_trait::async_trait;
-use lemonfiber_ports::process::{Failure, Output, Runner};
+use lemonfiber_ports::process::{Environment, Failure, Output, Runner};
 
 /// A runner that answers with whatever the test scripted.
 pub struct Scripted(pub Result<Output, Failure>);
@@ -33,7 +33,7 @@ pub struct Recording {
     answer: Result<Output, Failure>,
     seen: Mutex<Vec<Vec<String>>>,
     /// The environment each call was run with, empty for a call run without one.
-    environments: Mutex<Vec<Vec<(String, String)>>>,
+    environments: Mutex<Vec<Environment>>,
     /// How long each call takes, where it takes any time at all.
     delay: Option<Duration>,
     /// What runs when a call carrying each word arrives, before it is answered.
@@ -100,7 +100,7 @@ impl Recording {
 
     /// The environment each call was run with, in the order the calls came.
     #[must_use]
-    pub fn environments(&self) -> Vec<Vec<(String, String)>> {
+    pub fn environments(&self) -> Vec<Environment> {
         self.environments
             .lock()
             .map(|environments| environments.clone())
@@ -108,9 +108,9 @@ impl Recording {
     }
 
     /// One call, recorded with its environment and answered.
-    async fn answered(&self, argv: &[String], env: &[(String, String)]) -> Result<Output, Failure> {
+    async fn answered(&self, argv: &[String], env: &Environment) -> Result<Output, Failure> {
         crate::noted(&self.seen, argv.to_vec());
-        crate::noted(&self.environments, env.to_vec());
+        crate::noted(&self.environments, env.clone());
         for (word, hook) in &self.hooks {
             if argv.iter().any(|said| said == word) {
                 hook();
@@ -129,10 +129,10 @@ impl Recording {
 #[async_trait]
 impl Runner for Recording {
     async fn run(&self, argv: &[String]) -> Result<Output, Failure> {
-        self.answered(argv, &[]).await
+        self.answered(argv, &Environment::default()).await
     }
 
-    async fn run_with(&self, argv: &[String], env: &[(String, String)]) -> Result<Output, Failure> {
+    async fn run_with(&self, argv: &[String], env: &Environment) -> Result<Output, Failure> {
         self.answered(argv, env).await
     }
 }

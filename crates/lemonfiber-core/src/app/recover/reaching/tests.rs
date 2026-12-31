@@ -211,6 +211,7 @@ fn root_takes_away_no_directory_but_an_empty_one_of_lemonfibers_own() {
     for made in [&run, &own("kept/deeper"), &own("going"), &paths.stack()] {
         assert!(std::fs::create_dir_all(made).is_ok());
     }
+    assert!(std::fs::write(own("kept/deeper/file"), "kept").is_ok());
     let delete = |at: &Path| undoing(Action::Delete { path: said(at) });
     let told = undoing(Action::Restore {
         key: "DATA_ROOT".to_owned(),
@@ -247,8 +248,8 @@ fn root_takes_away_no_directory_but_an_empty_one_of_lemonfibers_own() {
     assert!(!own("going").exists());
 }
 
-/// A directory stays where any change that is not reversed is about a file in it, and one no
-/// such change is about goes.
+/// A directory stays where any change that is not reversed is about a file in it that is still
+/// there, and one no such change is about, or only one whose file has gone, goes.
 #[test]
 fn root_leaves_a_directory_any_standing_change_is_about() {
     let dir = Scratch::unmade("root-needed");
@@ -295,12 +296,19 @@ fn root_leaves_a_directory_any_standing_change_is_about() {
         ("set", false),
     ] {
         assert!(std::fs::create_dir_all(own(name)).is_ok());
+        assert!(std::fs::write(own(name).join("file"), "kept").is_ok());
         let undo = undoing(Action::Delete {
             path: said(&own(name)),
         });
-        let carried = carrying_out(&lemonfiber_adapters::Disk, &[undo], &reach, Vec::new());
-        assert!(carried.is_ok(), "{name}");
-        assert_eq!(own(name).is_dir(), stays, "{name}");
+        let carried = || {
+            let undos = std::slice::from_ref(&undo);
+            carrying_out(&lemonfiber_adapters::Disk, undos, &reach, Vec::new())
+        };
+        let told = carried().map(|carried| !carried.staying.is_empty()).ok();
+        assert_eq!(told, Some(stays), "{name}");
+        assert!(std::fs::remove_file(own(name).join("file")).is_ok());
+        assert!(carried().is_ok_and(|carried| carried.staying.is_empty()));
+        assert!(!own(name).exists(), "{name}");
     }
 }
 

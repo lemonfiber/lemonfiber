@@ -173,8 +173,8 @@ pub(crate) fn timeless(scheduled: &Scheduled) -> Problem {
              @monthly",
         )
         .with_detail(format!(
-            "lemonfiber settings set {}=@daily",
-            crate::shell::word(setting)
+            "lemonfiber settings set {}",
+            crate::shell::word(&format!("{setting}=@daily"))
         )),
     )
 }

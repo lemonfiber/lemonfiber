@@ -1,7 +1,7 @@
 //! Whether a run of changes can be put back, asked without touching anything.
 
 use crate::error::Problem;
-use crate::journal::Change;
+use crate::journal::{Change, Kind};
 use crate::rollback::{standing, Reversal as Judgement};
 
 use super::refused::{cannot_succeed, of_its_own};
@@ -12,7 +12,7 @@ use crate::app::Ctx;
 /// secret into the same starting file, so putting both back judges the file by `one` alone.
 fn written_over(change: &Change, one: &Change, later: &[Change]) -> bool {
     let into = |change: &Change| match &change.kind {
-        crate::journal::Kind::Seeded { path, secret, .. } => Some((path.clone(), secret.clone())),
+        Kind::Seeded { path, secret, .. } => Some((path.clone(), secret.clone())),
         _ => None,
     };
     into(change).is_some() && into(change) == into(one) && later.contains(one)
@@ -98,4 +98,19 @@ pub(super) fn judged(
         }
     }
     Ok(noted)
+}
+
+/// Whether `change` made what one of `run`, in `changes`, made after it: what it made was gone by
+/// then, as an install that was itself put back leaves its record, and nothing of it still stands.
+pub(super) fn made_again(changes: &[Change], run: &[&Change], change: &Change) -> bool {
+    let Kind::Made { path } = &change.kind else {
+        return false;
+    };
+    changes
+        .iter()
+        .skip_while(|one| *one != change)
+        .skip(1)
+        .any(|later| {
+            run.contains(&later) && matches!(&later.kind, Kind::Made { path: made } if made == path)
+        })
 }

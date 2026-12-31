@@ -19,7 +19,7 @@ use tokio::process::{Child, ChildStdin, ChildStdout, Command};
 use tokio::sync::mpsc::{channel, Sender};
 use tokio::task::JoinHandle;
 
-use lemonfiber_ports::process::{Failure, Output, Progress, Runner};
+use lemonfiber_ports::process::{Environment, Failure, Output, Progress, Runner};
 
 /// How many emitted lines may wait unread before the process is made to pause —
 /// a display keeps up with a pull's output, so a small buffer is enough.
@@ -40,11 +40,11 @@ pub struct Local;
 #[async_trait]
 impl Runner for Local {
     async fn run(&self, argv: &[String]) -> Result<Output, Failure> {
-        ran(argv, &[]).await
+        ran(argv, None).await
     }
 
-    async fn run_with(&self, argv: &[String], env: &[(String, String)]) -> Result<Output, Failure> {
-        ran(argv, env).await
+    async fn run_with(&self, argv: &[String], env: &Environment) -> Result<Output, Failure> {
+        ran(argv, Some(env)).await
     }
 
     async fn stream(
@@ -55,15 +55,25 @@ impl Runner for Local {
     }
 }
 
-/// Spawn the program with these variables set and wait for it, or say why it could
-/// not be spawned.
+/// Leave `command` nothing of this run's environment but what `env` passes on, and give it what
+/// `env` sets.
+fn surrounded(command: &mut Command, env: &Environment) {
+    let held = |name: &&'static str| std::env::var_os(name).map(|value| (*name, value));
+    command
+        .env_clear()
+        .envs(env.passed.iter().filter_map(held))
+        .envs(env.set.iter().map(|(name, value)| (name, value)));
+}
+
+/// Spawn the program, with `env` for its whole environment where one is given and this run's
+/// own where none is, and wait for it, or say why it could not be spawned.
 ///
 /// The child is killed if this is dropped before it ends — work ended part-way
 /// takes the program it was running with it rather than leaving it to finish on
 /// its own — and when it outlasts [`RUN_WITHIN`]. Either way what it had written is
 /// kept, and a program stopped this way has no exit status, which is what every
 /// caller already reads as a run that did not succeed.
-async fn ran(argv: &[String], env: &[(String, String)]) -> Result<Output, Failure> {
+async fn ran(argv: &[String], env: Option<&Environment>) -> Result<Output, Failure> {
     let Some((program, arguments)) = argv.split_first() else {
         return Err(Failure::Unusable {
             program: String::new(),
@@ -71,9 +81,12 @@ async fn ran(argv: &[String], env: &[(String, String)]) -> Result<Output, Failur
         });
     };
 
-    let mut child = Command::new(program)
+    let mut command = Command::new(program);
+    if let Some(env) = env {
+        surrounded(&mut command, env);
+    }
+    let mut child = command
         .args(arguments)
-        .envs(env.iter().map(|(name, value)| (name, value)))
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())

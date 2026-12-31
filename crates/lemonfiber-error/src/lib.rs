@@ -12,6 +12,7 @@
 
 pub mod codes;
 pub mod household;
+pub mod known;
 pub mod plural;
 mod problem;
 pub mod retry;

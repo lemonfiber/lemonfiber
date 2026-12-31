@@ -131,7 +131,11 @@ impl Reach {
         if !self.holds(path) {
             return Some(NOT_ITS_OWN);
         }
-        let needed = self.needed.iter().any(|needed| needed.starts_with(path));
+        let stands = |at: &Path| std::fs::symlink_metadata(at).is_ok();
+        let needed = self
+            .needed
+            .iter()
+            .any(|needed| needed.starts_with(path) && stands(needed));
         needed.then_some(NEEDED)
     }
 

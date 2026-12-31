@@ -507,3 +507,31 @@ fn a_removal_says_which_of_what_went_was_a_job() {
         "{said}"
     );
 }
+
+/// What is typed by hand stands on a line of its own wherever a removal names it.
+#[test]
+fn a_removal_keeps_a_path_to_type_by_hand_on_a_line_of_its_own() {
+    use lemonfiber_core::uninstall::{Left, Removal, Uninstall};
+
+    let report = Uninstall {
+        rehearsed: false,
+        manifest: a_removal().manifest,
+        removal: Removal::Partial {
+            gone: Vec::new(),
+            credentials: Vec::new(),
+            not_backed_up: false,
+            backups: None,
+            left: vec![Left {
+                name: "/srv/a".to_owned(),
+                why: "it is busy".to_owned(),
+                by_hand: "rm -rf, then by hand\n    /srv/a\nthen look again".to_owned(),
+            }],
+        },
+        still_going: Vec::new(),
+    };
+    let said = answer(&Outcome::Uninstall(report), false).text();
+    assert!(
+        said.contains("to finish: rm -rf, then by hand\n    /srv/a\nthen look again"),
+        "{said}"
+    );
+}

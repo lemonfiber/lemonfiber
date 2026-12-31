@@ -6,7 +6,7 @@ use std::fs::Metadata;
 use std::path::PathBuf;
 
 use async_trait::async_trait;
-use lemonfiber_platform::fs::{left_by_root, owned, Left, Looked, Owned};
+use lemonfiber_platform::fs::{self, left_by_root, owned, Left, Looked, Owned};
 
 use super::{Category, Check, Finding, Reported, Verdict};
 use crate::app::Ctx;
@@ -48,6 +48,23 @@ impl LeftByRootCheck {
                 .collect(),
             whose: owned,
         }
+    }
+
+    /// Each file of root's found that this run may not open, alone or in a directory of root's.
+    pub(crate) fn refused(&self) -> Vec<PathBuf> {
+        let closed = |at: &PathBuf| fs::refused(at).is_some();
+        let (found, _) = self.found();
+        found
+            .into_values()
+            .flat_map(|left| {
+                if !left.whole {
+                    return vec![left.at];
+                }
+                let within = fs::plain_files(&left.at, |_| false).unwrap_or_default();
+                within.iter().map(|one| left.at.join(one)).collect()
+            })
+            .filter(closed)
+            .collect()
     }
 
     /// Everything of root's found, by where it stands, and what could not be looked into.

@@ -218,8 +218,8 @@ pub(super) fn unfetched(url: &str, why: &str) -> Problem {
 fn unanswered(url: &str, why: &str) -> Problem {
     unfetched(url, why).or_try(Remedy::new(
         "Where the repository is a private one: lemonfiber asks for it with no password, and reads \
-         neither this machine's git configuration nor yours, so no credential helper, key or \
-         rewritten address set there is used. Clone it with your own git, and install the plugin \
+         neither this machine's git configuration nor yours, nor a .netrc, so no credential \
+         helper, password, key or rewritten address set there is used. Clone it with your own git, and install the plugin \
          from that directory",
     ))
 }
