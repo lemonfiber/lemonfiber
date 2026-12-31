@@ -422,9 +422,13 @@ fn fields(schema: &Value, root: &Value, found: &mut BTreeSet<String>) -> bool {
                 fields(one, root, found) || marked
             })
         }
-        Value::Array(held) => held
-            .iter()
-            .fold(false, |marked, one| fields(one, root, found) || marked),
+        Value::Array(held) => {
+            let mut is_marked = false;
+            for one in held {
+                is_marked |= fields(one, root, found);
+            }
+            is_marked
+        }
         _ => false,
     }
 }

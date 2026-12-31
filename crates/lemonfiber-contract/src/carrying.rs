@@ -131,6 +131,7 @@ pub const CLEARED: &[(&str, &str)] = &[
     ("release.announce", "filters"),
     ("release.announce", "reload"),
     ("release.announce", "unparsed"),
+    ("request.gate", "held_back"),
     ("request.gate", "record"),
     ("request.intake", "answers"),
     ("request.intake", "approval_first"),

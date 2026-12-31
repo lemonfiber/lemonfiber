@@ -183,7 +183,7 @@ async fn an_operation_the_adapter_withholds_is_refused_without_asking_it() {
     assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
     assert_eq!(
         body,
-        r#"{"type":"unsupported","detail":"it watches nothing"}"#
+        r#"{"type":"unsupported","detail":"it watches nothing","own_words":true}"#
     );
 
     let (status, _, _) = asked(
@@ -211,7 +211,7 @@ async fn an_operation_newer_than_the_minor_declared_is_not_known_though_the_adap
             &BEFORE,
             StatusCode::INTERNAL_SERVER_ERROR,
             "application/problem+json",
-            r#"{"type":"not-known","detail":"sessions is not an operation this adapter knows"}"#,
+            r#"{"type":"not-known","detail":"sessions is not an operation this adapter knows","own_words":true}"#,
             false,
         ),
         (&SINCE, StatusCode::OK, "application/json", "[]", true),
@@ -373,7 +373,7 @@ async fn what_an_operation_never_does_is_refused_at_400_as_disallowed() {
         Box::pin(async {
             Err(lemonfiber_contract::Refusal::from(&Failure::Disallowed {
                 service: "a solver".to_owned(),
-                detail: "a page inside the household".to_owned(),
+                detail: crate::guarding::own("a page inside the household"),
             }))
         })
     });
@@ -389,7 +389,7 @@ async fn what_an_operation_never_does_is_refused_at_400_as_disallowed() {
         (
             StatusCode::BAD_REQUEST,
             "application/problem+json",
-            r#"{"type":"disallowed","detail":"a page inside the household"}"#
+            r#"{"type":"disallowed","detail":"a page inside the household","own_words":true}"#
         )
     );
 }

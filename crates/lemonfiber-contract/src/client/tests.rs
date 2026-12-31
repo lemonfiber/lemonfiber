@@ -673,7 +673,7 @@ async fn claims(spoken: &str, answer: Arc<Fake>) -> Option<Failure> {
 
 /// An adapter refusing the operation as `kind`.
 fn refusing(kind: Kind) -> Arc<Fake> {
-    let refusal = Refusal::new(kind, "it has no claims");
+    let refusal = Refusal::new(kind, "it has no claims").in_its_own_words();
     let written = serde_json::to_string(&refusal).unwrap_or_default();
     Fake::always(Answer::served(
         kind.status(),

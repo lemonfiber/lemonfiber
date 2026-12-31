@@ -84,7 +84,8 @@ fn served() -> (Arc<Fake>, Arc<Upstream>) {
     (transport, reached)
 }
 
-/// What the dispatcher of the capability `request`'s path names answers it.
+/// What the dispatcher of the capability `request`'s path names answers it, a refusal in words of
+/// the adapter's own.
 async fn dispatched(upstream: &Upstream, request: &Request) -> Response {
     let mut segments = request.url.rsplit('/');
     let operation = segments.next().unwrap_or_default();
@@ -133,7 +134,7 @@ async fn dispatched(upstream: &Upstream, request: &Request) -> Response {
         Err(refusal) => Response {
             status: refusal.kind.status(),
             headers: vec![("Content-Type".to_owned(), wire::PROBLEM.to_owned())],
-            body: serde_json::to_string(&refusal).unwrap_or_default(),
+            body: serde_json::to_string(&refusal.in_its_own_words()).unwrap_or_default(),
         },
     }
 }
