@@ -84,11 +84,9 @@ async fn a_mount_point_is_known_through_a_link_and_by_the_name_a_desktop_engine_
     assert!(std::os::unix::fs::symlink(&at, &link).is_ok());
     let desktop = Path::new("/host_mnt").join(at.strip_prefix("/").unwrap_or(&at));
 
+    let places = [Place::mounted(at, None)];
     for source in [link, desktop] {
-        let by = held(
-            vec![writing("files", source)],
-            &[Place::mounted(at.clone(), None)],
-        );
-        assert_eq!(by.await.as_deref(), Some("files"));
+        let by = held(vec![writing("files", source)], &places).await;
+        assert_eq!(by.as_deref(), Some("files"));
     }
 }

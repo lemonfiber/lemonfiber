@@ -20,7 +20,7 @@ fn weighed(name: &str, at: &Path) -> Weighed {
         }],
     };
     Weighed {
-        service: service("lemonfiber", &served),
+        service: service("lemonfiber", &served, None),
         served,
         measured: Arc::new(Measured::default()),
     }

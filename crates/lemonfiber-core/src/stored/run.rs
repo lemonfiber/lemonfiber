@@ -230,16 +230,16 @@ pub(crate) async fn forget(
     let erased = engine::erased(ctx, &claim, roots.into(), None).await;
     let mut gone = Vec::new();
     let mut left = Vec::new();
-    let mut placed = Vec::new();
+    let mut stood_in = Vec::new();
     for (at, outcome) in in_place::left(&paths.stack(), &places, &ctx.settings.project) {
         let at = at.display().to_string();
         match outcome {
-            Ok(()) => placed.push(at),
+            Ok(()) => stood_in.push(at),
             Err(why) => left.push(Left { at, why }),
         }
     }
     let unseen = before.unseen.clone().map(|unseen| Unseen {
-        in_place: placed,
+        in_place: stood_in,
         ..unseen
     });
     engine::released(claim).await;
