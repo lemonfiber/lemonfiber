@@ -19,8 +19,8 @@ async fn what_a_service_wrote_itself_stays_and_is_named_without_failing_the_remo
         unreachable!("the machine keeps a project")
     };
     let own = crate::plugin::configuration(&project, "komga");
-    journal_a_made(&ctx, "komga", &own);
-    journal_a_made(&ctx, "komga", &own.join("deeper"));
+    journal_a_made(&ctx, &crate::plugin::owner("komga"), &own);
+    journal_a_made(&ctx, &crate::plugin::owner("komga"), &own.join("deeper"));
     assert!(std::fs::write(own.join("deeper/written.db"), "x").is_ok());
 
     let gone = removal(removing(&ctx, "komga").await);
@@ -59,7 +59,7 @@ async fn a_directory_another_plugin_uses_stays_and_says_whose_files_are_in_it() 
         unreachable!("the machine keeps a project")
     };
     let both = project.join("shared");
-    journal_a_made(&ctx, "komga", &both);
+    journal_a_made(&ctx, &crate::plugin::owner("komga"), &both);
     assert!(std::fs::write(both.join("kavita.json"), "{}").is_ok());
     let path = both.join("kavita.json").display().to_string();
     journal(
@@ -102,7 +102,7 @@ async fn a_directory_holding_what_nobody_accounts_for_stays_a_change_that_did_no
         unreachable!("the machine keeps a project")
     };
     let made = project.join("elsewhere");
-    journal_a_made(&ctx, "komga", &made);
+    journal_a_made(&ctx, &crate::plugin::owner("komga"), &made);
     assert!(std::fs::write(made.join("whose"), "").is_ok());
 
     let gone = removal(removing(&ctx, "komga").await);

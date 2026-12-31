@@ -193,12 +193,6 @@ const NAMED: &[Named] = &[
         until: Until::Migrated,
     },
     Named {
-        file: "crates/lemonfiber-core/src/config/renamed.rs",
-        part: "jellyfin",
-        count: 2,
-        until: Until::Earlier,
-    },
-    Named {
         file: "crates/lemonfiber-core/src/config/keys.rs",
         part: "homepage",
         count: 1,
@@ -245,12 +239,6 @@ const NAMED: &[Named] = &[
         part: "jellyfin",
         count: 5,
         until: Until::Product,
-    },
-    Named {
-        file: "crates/lemonfiber-core/src/wizard/answers.rs",
-        part: "jellyfin",
-        count: 2,
-        until: Until::Earlier,
     },
 ];
 

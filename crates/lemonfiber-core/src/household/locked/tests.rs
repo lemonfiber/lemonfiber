@@ -159,10 +159,10 @@ fn one_account_is_one_account_with_dashes_and_in_capitals() {
 fn says(lock: &LockedOut, stands: Stands, words: &[&str]) {
     let said = Closed { lock, stands }.dated();
     for word in words {
-        assert!(said.contains(word), "{word}: {said}");
+        assert!(said.contains(word), "{word}");
     }
-    assert!(!said.contains('`'), "{said}");
-    assert!(!said.contains("a-provider-set-aside"), "{said}");
+    assert!(!said.contains('`'));
+    assert!(!said.contains("a-provider-set-aside"));
 }
 
 #[test]
@@ -234,8 +234,8 @@ fn no_moment_is_in_the_words_a_surface_shows_beside_the_fields() {
             stands,
         };
         let said = one.said();
-        assert!(!said.contains("UTC") && !said.contains("2026"), "{said}");
-        assert!(!said.contains("  ") && !said.contains(" ."), "{said}");
+        assert!(!said.contains("UTC") && !said.contains("2026"));
+        assert!(!said.contains("  ") && !said.contains(" ."));
     }
 }
 

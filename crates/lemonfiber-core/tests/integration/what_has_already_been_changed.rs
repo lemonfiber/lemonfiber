@@ -85,10 +85,16 @@ fn holding(root: &Path, pairs: &[(&str, &str)]) {
     let _ = std::fs::write(path, body.join("\n"));
 }
 
-/// The record, or nothing where the command answered with something else.
+/// The record without what the command itself keeps up on its way, or nothing where it
+/// answered with something else.
 async fn recorded(ctx: &Ctx) -> Option<HistoryReport> {
     match dispatch(Command::History, ctx).await {
-        Ok(Outcome::History(report)) => Some(report),
+        Ok(Outcome::History(mut report)) => {
+            report
+                .changes
+                .retain(|change| change.operation != "project");
+            Some(report)
+        }
         _ => None,
     }
 }

@@ -80,7 +80,7 @@ async fn neither_is_said_again_until_it_changes() {
     assert!(silence, "an unchanged tick said something");
 
     // The record changes: something is installed.
-    let record = r#"{"installed":[{"plugin":"komga","version":"1.2.0","services":[],"provides":[],"contributions":[],"from":"./komga","revision":"","signed":"","installed_at":"1700000000"}]}"#;
+    let record = r#"{"installed":[{"plugin":"komga","version":"1.2.0","services":[],"provides":[],"contributions":[],"from":"./komga","revision":"","signed":"","installed_at":1700000000}]}"#;
     if let Some(env) = ctx.settings.env_file.as_deref() {
         assert!(std::fs::write(env.with_file_name("plugins.json"), record).is_ok());
     }

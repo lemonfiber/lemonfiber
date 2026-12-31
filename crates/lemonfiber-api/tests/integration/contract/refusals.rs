@@ -44,12 +44,12 @@ fn a_claim_that_collects_nothing_is_listed_as_unauthorised() {
 /// The codes at a status of the client's own making that no request on this surface is
 /// answered with: an arrangement for closing requests is made at a shell, and a check a
 /// plugin contributed, a proof that runs a plugin's image or asks its service, a move in
-/// place on offer, a setting naming an address that is not one, the standing notice of the
-/// Plex link's `owner` mode, a credential of the operator's waiting for its grant, a service
-/// running outside its fence, one left behind on a network that went, one that does not stay
-/// up or whose own check fails and a container left of a service nothing declares are each said
-/// inside a diagnosis rather than refusing one.
-const ANSWERED_ELSEWHERE: [Code; 17] = [
+/// place on offer, a setting naming an address that is not one, a line of the settings file
+/// that is not in force, the standing notice of the Plex link's `owner` mode, a credential of
+/// the operator's waiting for its grant, a service running outside its fence, one left behind
+/// on a network that went, one that does not stay up or whose own check fails and a container
+/// left of a service nothing declares are each said inside a diagnosis rather than refusing one.
+const ANSWERED_ELSEWHERE: [Code; 18] = [
     quota::NOTHING_AGREED,
     quota::TOO_SOON,
     plugin::CONTRIBUTED_FAILED,
@@ -59,6 +59,7 @@ const ANSWERED_ELSEWHERE: [Code; 17] = [
     setting::HELD_BACK,
     setting::NO_ADDRESS,
     setting::OWNER_HELD,
+    setting::PASSED_OVER,
     plugin::GRANT_WAITING,
     stack::OUTSIDE_FENCE,
     stack::LEFT_OVER,

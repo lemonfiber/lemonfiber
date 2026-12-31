@@ -31,10 +31,8 @@ pub(crate) use sealing::{scrubbed, store_of};
 
 /// Every operation lemonfiber journals its own changes under.
 ///
-/// Held together because a journal on disk can carry a plugin's writes under the
-/// plugin's bare id, and whether such an entry is the plugin's is asked by whether that
-/// id is one of these. An operation missing here is one a plugin of the same name
-/// could take changes from on its way out.
+/// Held together so that none of them is ever spelled the way a plugin's operation is, and
+/// a plugin called after one takes none of its changes on its way out.
 pub const OPERATIONS: [&str; 12] = [
     crate::wizard::APPLY,
     crate::app::project::OPERATION,

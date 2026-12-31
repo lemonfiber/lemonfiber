@@ -13,7 +13,7 @@ use crate::config::CREDENTIAL_SUFFIXES;
 use crate::journal::{Change, Kind};
 
 /// Record the ordinal of every service of the stack here that has none recorded yet,
-/// journalled.
+/// journalled as the project's own upkeep, so it is never taken for the run beside it.
 ///
 /// # Errors
 ///
@@ -49,7 +49,7 @@ pub(crate) fn numbered(ctx: &Ctx) -> Result<(), Failure> {
     let current = ordinals.written();
     let change = Change {
         at: ctx.stamp(),
-        operation: super::OPERATION.to_owned(),
+        operation: crate::app::project::OPERATION.to_owned(),
         target: ORDINALS_KEY.to_owned(),
         kind: Kind::Set {
             key: ORDINALS_KEY.to_owned(),

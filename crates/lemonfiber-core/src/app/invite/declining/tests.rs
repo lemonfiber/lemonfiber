@@ -25,13 +25,12 @@ fn sealed() -> String {
         account: "9",
         issued: 1,
     };
-    lemonfiber_ports::sealing::seal(
-        "0f",
-        bound,
-        [7; 12],
-        &lemonfiber_fixtures::passwords::a_password(),
-    )
-    .unwrap_or_default()
+    let password = lemonfiber_fixtures::passwords::a_password();
+    password
+        .as_bytes()
+        .first_chunk()
+        .and_then(|nonce| lemonfiber_ports::sealing::seal("0f", bound, *nonce, &password))
+        .unwrap_or_default()
 }
 
 /// An offer its `secret` opens, or one that nothing opens yet.

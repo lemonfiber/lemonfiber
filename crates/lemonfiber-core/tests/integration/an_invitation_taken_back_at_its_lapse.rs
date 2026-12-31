@@ -56,10 +56,10 @@ fn wrote_on_ana(sent: &[Request]) -> bool {
 }
 
 /// `hours` from now, as the core records a moment.
-fn at(hours: i64) -> String {
+fn at(hours: i64) -> i64 {
     jiff::Timestamp::now()
         .checked_add(jiff::SignedDuration::from_hours(hours))
-        .map(|moment| moment.strftime("%Y-%m-%dT%H:%M:%SZ").to_string())
+        .map(jiff::Timestamp::as_second)
         .unwrap_or_default()
 }
 

@@ -211,7 +211,7 @@
         "origin": {
           "origin": "bundled"
         },
-        "purpose": "Nothing beyond this machine. When an invitee refuses, it switches that one account off in Jellyfin, over a network the two share alone, and records the refusal for lemonfiber.",
+        "purpose": "Nothing beyond this machine. On the media server, over a network the two share alone, it sets the password somebody chose for their own account, switches off an account that was declined or never taken up, and lets one in again that wrong passwords locked.",
         "recorded": true,
         "service": "decline"
       },

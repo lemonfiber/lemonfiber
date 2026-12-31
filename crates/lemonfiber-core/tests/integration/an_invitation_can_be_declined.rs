@@ -236,7 +236,7 @@ fn offered_and_maybe_refused(env: &Path, token: &str, refused: bool) -> Arc<Decl
     let now = jiff::Timestamp::now();
     let at = |hours: i64| {
         now.checked_add(jiff::SignedDuration::from_hours(hours))
-            .map(|moment| moment.strftime("%Y-%m-%dT%H:%M:%SZ").to_string())
+            .map(jiff::Timestamp::as_second)
             .unwrap_or_default()
     };
     let record = serde_json::json!({
@@ -368,7 +368,7 @@ fn offered_with(env: &Path, token: &str) -> Arc<Decline> {
     let now = jiff::Timestamp::now();
     let at = |hours: i64| {
         now.checked_add(jiff::SignedDuration::from_hours(hours))
-            .map(|moment| moment.strftime("%Y-%m-%dT%H:%M:%SZ").to_string())
+            .map(jiff::Timestamp::as_second)
             .unwrap_or_default()
     };
     let record = serde_json::json!({

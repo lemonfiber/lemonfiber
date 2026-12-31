@@ -261,33 +261,3 @@ fn raised_fault(exit: Option<i32>) -> Fault {
     )
     .exited(exit)
 }
-
-#[test]
-fn a_condition_that_kept_its_remedies_as_sentences_is_read_with_none_and_is_told_them_again() {
-    let older = r#"{"check":"queue.stalled","severity":"warning","summary":"stalled",
-        "since":"1000","cleared":null,"recurrences":2,"declined":true,
-        "remedies":["look at it","start it again"]}"#;
-    let read = serde_json::from_str::<Condition>(older).ok();
-    assert_eq!(
-        read.as_ref().map(|condition| (
-            condition.remedies.len(),
-            condition.recurrences,
-            condition.declined
-        )),
-        Some((0, 2, true)),
-        "the rest of what was kept is still there"
-    );
-
-    let seen = read.map(|mut condition| {
-        condition.raise(&stalled("stalled"), Instant::from_seconds(2000));
-        condition
-    });
-    let kept = seen
-        .as_ref()
-        .and_then(|condition| serde_json::to_string(condition).ok())
-        .and_then(|text| serde_json::from_str::<Condition>(&text).ok());
-    assert!(seen
-        .as_ref()
-        .is_some_and(|condition| !condition.remedies.is_empty()));
-    assert_eq!(kept, seen, "and what is written now is read back whole");
-}

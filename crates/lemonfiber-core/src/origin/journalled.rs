@@ -13,14 +13,10 @@
 //! appear with no change here.
 //!
 //! **Which operations are plugins is read from the journal too.** Every change an
-//! install makes is journalled under the plugin's own operation, which names it. A
-//! journal can also hold a plugin's writes under its bare id, and such an operation is
-//! the plugin's where it made the Compose document a plugin's was kept in, at a path
-//! named after it. A name list kept here would drift from the operations lemonfiber
-//! actually runs.
+//! install makes is journalled under the plugin's own operation, which names it. A name
+//! list kept here would drift from the operations lemonfiber actually runs.
 
 use std::collections::BTreeMap;
-use std::path::Path;
 
 use crate::error::withheld::is_secret;
 
@@ -187,32 +183,15 @@ fn wrote(
     Origin::Operator
 }
 
-/// Where a plugin's own Compose document was kept beneath the stack directory, which a
-/// journal holding a plugin's writes under its bare id names.
-const DOCUMENTS: &str = "compose/plugins";
-
 /// Every operation in the journal that is a plugin's, with the plugin it is.
 fn plugins(changes: &[Change]) -> BTreeMap<String, String> {
     changes
         .iter()
         .filter_map(|change| {
-            let plugin = crate::plugin::owned_by(&change.operation)
-                .map(str::to_owned)
-                .or_else(|| documented(change))?;
-            crate::plugin::owns(&plugin, change).then(|| (change.operation.clone(), plugin))
+            let plugin = crate::plugin::owned_by(&change.operation)?;
+            Some((change.operation.clone(), plugin.to_owned()))
         })
         .collect()
-}
-
-/// The plugin whose Compose document `change` made, where it made one.
-fn documented(change: &Change) -> Option<String> {
-    let Kind::Made { path } = &change.kind else {
-        return None;
-    };
-    let path = Path::new(path);
-    let plugin = path.file_stem()?.to_str()?;
-    path.ends_with(Path::new(DOCUMENTS).join(format!("{plugin}.yml")))
-        .then(|| plugin.to_owned())
 }
 
 #[cfg(test)]

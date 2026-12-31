@@ -20,8 +20,7 @@
 //! phone, and a rule applied at only some of those places is a rule that holds
 //! until somebody adds the next surface.
 
-use serde::de::IgnoredAny;
-use serde::{Deserialize, Deserializer, Serialize};
+use serde::{Deserialize, Serialize};
 
 use crate::error::{Problem, Remedy, Severity};
 
@@ -36,23 +35,6 @@ fn offered(remedy: &Remedy) -> Remedy {
         action: withheld(&remedy.action),
         detail: remedy.detail.as_deref().map(withheld),
     }
-}
-
-/// Remedies as a record kept them, or as anything else, which is no remedy.
-#[derive(Deserialize)]
-#[serde(untagged)]
-enum Kept {
-    Remedies(Vec<Remedy>),
-    Other(IgnoredAny),
-}
-
-/// The remedies a record kept, none where what it kept is not remedies, so the rest of the
-/// record is still read and is written with them the next time its check is seen.
-pub(crate) fn kept<'de, D: Deserializer<'de>>(from: D) -> Result<Vec<Remedy>, D::Error> {
-    Kept::deserialize(from).map(|kept| match kept {
-        Kept::Remedies(remedies) => remedies,
-        Kept::Other(_) => Vec::new(),
-    })
 }
 
 /// Something a check found wrong.

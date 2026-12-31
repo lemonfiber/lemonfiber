@@ -396,28 +396,6 @@ async fn a_plugin_named_after_an_operation_takes_none_of_its_changes() {
     assert!(made.is_dir(), "the directory setup made is still there");
 }
 
-/// A path made under a plugin's bare id is that plugin's, and goes back with it, where
-/// the id names no operation of lemonfiber's.
-#[tokio::test]
-async fn a_path_made_under_the_bare_id_goes_back_with_the_plugin() {
-    let ctx = proving(
-        "bare-id",
-        Arc::new(Recording::answering(Ok(spoke("")))),
-        answering(200),
-    );
-    assert_eq!(
-        counted(installing(&ctx, &source("bare-id", PROVING)).await),
-        Some(1)
-    );
-    let made = stack_of(&ctx).join("config/komga-cache");
-    journal_a_made(&ctx, "komga", &made);
-
-    let gone = removal(removing(&ctx, "komga").await);
-
-    assert!(gone.is_some_and(|one| one.removed), "it is removed");
-    assert!(!made.exists(), "what it made under its bare id is gone");
-}
-
 /// A directory a plugin made on the way to where the project is kept is the project's,
 /// and stays when the plugin goes.
 #[tokio::test]

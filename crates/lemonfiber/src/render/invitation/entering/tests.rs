@@ -79,16 +79,17 @@ fn a_lost_device_is_told_the_command_that_ends_it() {
 
 #[test]
 fn an_administrators_new_password_is_shown_with_what_to_do_with_it() {
+    let given = lemonfiber_fixtures::passwords::a_password();
     let report = AdministratorReset {
         name: "sam".to_owned(),
-        password: Some(OncePassword::shown("the-new-one")),
+        password: Some(OncePassword::shown(&given)),
         restored: true,
         signed_out: Vec::new(),
         rehearsed: false,
     };
     let outcome = lemonfiber_core::app::Outcome::AdministratorReset(report.clone());
     let told = super::super::offered(&outcome).text();
-    assert!(told.contains("the-new-one") && told.contains("change it at the media server"));
+    assert!(told.contains(&given) && told.contains("change it at the media server"));
     assert!(told.contains("an administrator again"), "{told}");
     let rehearsed = AdministratorReset {
         password: None,

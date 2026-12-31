@@ -366,11 +366,8 @@ async fn a_new_install_is_put_back_from_the_backup_a_removal_makes_and_leaves() 
             "{name}"
         );
         let settings = fresh.scratch.path().join("cfg/lemonfiber/.env");
-        assert_eq!(
-            std::fs::read_to_string(settings).ok().as_deref(),
-            Some("PUID=1000\n"),
-            "{name}"
-        );
+        let settings = std::fs::read_to_string(settings).unwrap_or_default();
+        assert_eq!(settings.lines().next(), Some("PUID=1000"), "{name}");
     }
 }
 

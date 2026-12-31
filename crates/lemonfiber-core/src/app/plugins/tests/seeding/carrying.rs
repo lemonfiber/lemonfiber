@@ -613,7 +613,7 @@ fn the_book_curator_moved_in_place_keeps_its_key_and_is_minted_an_account() {
     let minted = carried(
         "seeded-carried-books",
         crate::test_support::books::moved(),
-        &[("BINDERY_API_KEY", RECORDED)],
+        &[("LIBRARY_CURATE_BOOKS_API_KEY", RECORDED)],
     );
 
     assert_eq!(minted.get("api-key").map(String::as_str), Some(RECORDED));

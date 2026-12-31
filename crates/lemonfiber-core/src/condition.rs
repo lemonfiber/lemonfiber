@@ -82,7 +82,7 @@ pub struct Condition {
     pub attempts: u32,
     /// What to do about it, most likely first. Never empty, since the fault it was
     /// raised from could not have been built without one.
-    #[serde(default, deserialize_with = "fault::kept")]
+    #[serde(default)]
     pub remedies: Vec<Remedy>,
     /// The check this one is downstream of, where it is known to be. Refreshed with
     /// the fault, because what something is caused by can change as the picture

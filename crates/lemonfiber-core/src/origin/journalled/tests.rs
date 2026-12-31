@@ -6,14 +6,9 @@ use crate::origin::{Origin, Replaced};
 /// The document an install of `plugin` records making, which is what marks the
 /// operation as a plugin's.
 fn installed(plugin: &str) -> Change {
-    made_under(&crate::plugin::owner(plugin), plugin)
-}
-
-/// The document of `plugin`'s, recorded as made under `operation`.
-fn made_under(operation: &str, plugin: &str) -> Change {
     Change {
         at: Instant::from_seconds(1),
-        operation: operation.to_owned(),
+        operation: crate::plugin::owner(plugin),
         target: "document".to_owned(),
         kind: Kind::Made {
             path: format!("/stack/compose/plugins/{plugin}.yml"),
@@ -339,54 +334,15 @@ fn nothing_is_said_where_a_plugin_is_not_what_put_the_value_in_force() {
     );
 }
 
-/// An operation is a plugin's only where it made its own document: a Compose file
-/// made under another name, or another path made under its name, is not one.
-#[test]
-fn only_an_operation_that_made_its_own_document_is_a_plugin() {
-    let journal = [
-        Change {
-            at: Instant::from_seconds(1),
-            operation: "apply".to_owned(),
-            target: "data".to_owned(),
-            kind: Kind::Made {
-                path: "/stack/compose/plugins/komga.yml".to_owned(),
-            },
-        },
-        set("apply", "TZ", None, "UTC"),
-    ];
-
-    assert_eq!(
-        of_journalled("TZ", "UTC", &journal, Some(&komga()), &|_| None),
-        None
-    );
-}
-
-/// A plugin's document made under its bare id marks that id as the plugin, so a value
-/// it set under the same name is still said to be its own.
-#[test]
-fn a_plugin_recorded_under_its_bare_id_is_still_named() {
-    let journal = [
-        made_under("komga", "komga"),
-        set("komga", "TZ", None, "UTC"),
-    ];
-
-    assert_eq!(
-        of_journalled("TZ", "UTC", &journal, Some(&komga()), &|_| None),
-        Some(overridden(replaced(None, false, Origin::Bundled)))
-    );
-}
-
 /// A plugin called after one of lemonfiber's operations claims none of what that
-/// operation set, however its document was recorded.
+/// operation set.
 #[test]
 fn a_plugin_named_after_an_operation_claims_none_of_its_settings() {
     let apply = vec![crate::wizard::APPLY.to_owned()];
-    for document in [installed("apply"), made_under("apply", "apply")] {
-        let journal = [document, set("apply", "TZ", None, "UTC")];
+    let journal = [installed("apply"), set("apply", "TZ", None, "UTC")];
 
-        assert_eq!(
-            of_journalled("TZ", "UTC", &journal, Some(&apply), &|_| None),
-            None
-        );
-    }
+    assert_eq!(
+        of_journalled("TZ", "UTC", &journal, Some(&apply), &|_| None),
+        None
+    );
 }
