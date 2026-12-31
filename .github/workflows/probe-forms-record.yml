@@ -1,0 +1,153 @@
+name: probe-forms-record
+on:
+  push:
+    branches: [probe/forms-record]
+permissions:
+  contents: read
+concurrency:
+  group: probe-forms-record
+  cancel-in-progress: true
+jobs:
+  generated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Format
+        run: cargo fmt --all --check
+      - name: What is generated, made again
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          into() { "${@:2}" > /tmp/next && cp /tmp/next "$1"; }
+          into contract/plugin-manifest.schema.json cargo run --quiet --example plugin_schema -p lemonfiber-core
+          into contract/extension-points.json cargo run --quiet --example extension_points -p lemonfiber-core
+          into contract/codes.json cargo run --quiet --example codes -p lemonfiber -- json
+          into reference/error-codes.md cargo run --quiet --example codes -p lemonfiber -- reference
+          cargo run --quiet --example contract -p lemonfiber-api
+          cargo run --quiet --example surface -p lemonfiber-api
+          cargo run --quiet --example reference -p lemonfiber
+          git add -A && git diff --cached --stat && git diff --cached > generated.patch
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: generated
+          path: generated.patch
+      - name: Clippy
+        if: ${{ !cancelled() }}
+        run: cargo clippy --all-targets --workspace --keep-going --locked -- -D warnings
+      - name: Every test
+        if: ${{ !cancelled() }}
+        run: RUSTFLAGS=--cap-lints=warn cargo test --workspace --locked --no-fail-fast
+  uncured:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Each test falls without its cure
+        run: |
+          set -uo pipefail
+          export RUSTFLAGS=--cap-lints=warn
+          fell=0
+          core=crates/lemonfiber-core/src/app
+          # Take one cure away, and see the test named fall in its assertions.
+          without() {
+            local file=$1 change=$2 test=$3; shift 3
+            for one in $file; do
+              perl -0pi -e "$change" "$one"
+              git diff --quiet -- "$one" && { echo "FELL: nothing changed in $one"; fell=1; }
+            done
+            cargo test -p lemonfiber-core --locked "$@" "$test" > /tmp/said 2>&1
+            if grep -q "^test .*$test \.\.\. FAILED" /tmp/said; then echo "red without the cure: $test"; else echo "FELL: $test"; tail -40 /tmp/said; fell=1; fi
+            git checkout -q -- crates
+          }
+          without $core/project/preparing.rs 's/matches!\(action, Action::Up\)\.then_some/starting.then_some/' only_a_start_of_whole_forms_writes_which_forms_run --lib
+          without $core/project/preparing.rs 's/matches!\(action, Action::Up\)\.then_some/starting.then_some/' an_update_on_a_stack_with_one_form_backs_up_that_form_and_keeps_it_the_one_that_runs --test '*'
+          without "$core/plugins/installing.rs $core/plugins/updating/recording.rs" 's/\n[^\n]*plugin_joined\(ctx\);//' a_plugin_starts_under_plain_compose_only_with_a_form_that_ran --lib
+          without $core/project/profiled.rs 's/&hosted\(ctx, stack\)/&stack/' the_profile_of_a_service_another_runs_inside_is_kept_with_it --lib
+          exit $fell
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: The binary, and the one before the cure
+        run: |
+          mkdir -p "$HOME/bin"
+          RUSTFLAGS=--cap-lints=warn cargo build -p lemonfiber --locked
+          cp target/debug/lemonfiber "$HOME/bin/cured"
+          git checkout -q 40276df1bf7b7b35db7055c8a9e5ca4a3f33619d -- crates
+          RUSTFLAGS=--cap-lints=warn cargo build -p lemonfiber --locked
+          cp target/debug/lemonfiber "$HOME/bin/uncured"
+          git checkout -q HEAD -- crates
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc || true
+      - name: One form, and an update of one of its services
+        run: |
+          cat > "$RUNNER_TEMP/live.sh" <<'SH'
+          set +e -uo pipefail
+          library=$HOME/library; config=$HOME/.config/lemonfiber
+          fell=0
+          fails() { echo "FELL: $*"; fell=1; }
+          mkdir -p "$library"
+
+          echo "== set up"
+          timeout 1500 "$HOME/bin/cured" setup --yes --protocols none --library docker --data-location "$library" \
+            --household false --notifications problems < /dev/null > "$RUNNER_TEMP/setup" 2>&1
+          echo "exit $?"; tail -30 "$RUNNER_TEMP/setup"
+          offer=$(grep -o 'lemonfiber up tv --offer [0-9a-f]*' "$RUNNER_TEMP/setup" | head -1 | awk '{print $NF}')
+          echo "the offer is $offer"
+          timeout 1800 "$HOME/bin/cured" up tv ${offer:+--offer "$offer"} < /dev/null > "$RUNNER_TEMP/said" 2>&1; echo "exit $?"; tail -30 "$RUNNER_TEMP/said"
+          sonarr=$(docker ps --format '{{.Names}}' | grep sonarr | grep -v adapter | head -1)
+          [ -n "$sonarr" ] || { fails "sonarr does not run"; docker ps -a; exit 1; }
+          stack=$(docker inspect --format '{{index .Config.Labels "com.docker.compose.project.working_dir"}}' "$sonarr")
+          pinned=$(docker inspect --format '{{.Config.Image}}' "$sonarr"); echo "$stack $pinned"
+
+          forms() { grep '^COMPOSE_PROFILES=' "$stack/.env"; }
+          plain() { ( cd "$stack" && docker compose config --services | sort | tr '\n' ' ' ); }
+          behind() {
+            printf 'services:\n  sonarr:\n    image: lscr.io/linuxserver/sonarr:4.0.14\n' > "$config/overlay.yml"
+            timeout 900 "$HOME/bin/cured" up tv < /dev/null > "$RUNNER_TEMP/said" 2>&1; echo "exit $?"
+            docker inspect --format '{{.Config.Image}}' "$sonarr"; rm "$config/overlay.yml"
+          }
+          for one in uncured cured; do
+            echo "== $one: an update of sonarr on a stack that runs tv"
+            behind
+            before=$(forms); starts=$(plain); echo "$before"; echo "plain Compose starts: $starts"
+            timeout 1200 "$HOME/bin/$one" update stack --service sonarr --confirm --interrupt < /dev/null > "$RUNNER_TEMP/said" 2>&1; ended=$?
+            echo "exit $ended"; cat "$RUNNER_TEMP/said"
+            after=$(forms); starting=$(plain); echo "$after"; echo "plain Compose starts: $starting"
+            image=$(docker inspect --format '{{.Config.Image}}' "$sonarr"); echo "$image"
+            if [ $one = cured ]; then
+              [ $ended = 0 ] || fails "the update did not go through"
+              [ "$image" = "$pinned" ] || fails "sonarr is not on its pin"
+              [ "$before" = "$after" ] || fails "the record of the forms changed"
+              [ "$starts" = "$starting" ] || fails "plain Compose starts other services"
+              ls -l "$HOME"/.local/share/lemonfiber/backups || fails "no backup"
+            else
+              grep -q "not where they are looked for" "$RUNNER_TEMP/said" || fails "the one before the cure was not refused at its backup"
+              [ "$before" != "$after" ] || fails "the one before the cure kept the record"
+            fi
+          done
+          exit $fell
+          SH
+          bash "$RUNNER_TEMP/live.sh"
+      - if: failure()
+        run: docker ps -a
