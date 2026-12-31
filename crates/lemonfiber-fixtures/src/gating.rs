@@ -12,7 +12,7 @@ use async_trait::async_trait;
 use lemonfiber_ports::digest::sha256;
 use lemonfiber_ports::service::{
     ActedOn, Admitted, Claiming, Claims, Declined, Declining, Failure, GateEntry, GateRecord,
-    Gated, Gating, Invitations, KeyHeld, Lapsed, LockedOuts,
+    Gated, Gating, Invitations, KeyHeld, Lapsed, LockedOuts, Reaching,
 };
 
 /// What the request gate's refusals name it as.
@@ -428,6 +428,11 @@ impl Declining for Decline {
     async fn page(&self) -> Result<String, Failure> {
         refusal(DECLINE, &self.refused, "page")?;
         Ok(self.page.clone())
+    }
+
+    async fn reaches(&self) -> Result<Reaching, Failure> {
+        refusal(DECLINE, &self.refused, "reaches")?;
+        Ok(Reaching::Answered)
     }
 }
 

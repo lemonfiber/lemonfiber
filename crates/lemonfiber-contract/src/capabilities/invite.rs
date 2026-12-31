@@ -8,11 +8,12 @@
 //! invitation, which one-time code was used and which accounts the media server locked. From
 //! minor `2` it acts on invitations handed over without how the media server tells a claimed
 //! account, is told which accounts were there before an invitation and removes none of those, and
-//! is told whose locks for wrong passwords it may take over.
+//! is told whose locks for wrong passwords it may take over. From minor `3` it says whether it
+//! reaches that media server.
 
 use lemonfiber_ports::service::{
     ActedOn, Claimed, Claiming, Claims, Declinable, Declined, Declining, Invitations, KeyHeld,
-    Lapsed, LockedOuts,
+    Lapsed, LockedOuts, Reaching,
 };
 
 use super::{CERTIFICATE_PIN, NAMED, NOWHERE, TOKEN_HASH};
@@ -81,6 +82,8 @@ crate::contract! {
             fn locks() -> LockedOuts where since = 1, asks = Asked {};
             /// Where it serves the page an invitation is answered on, `{token}` in its place.
             fn page() -> String where asks = Asked {};
+            /// Whether it reaches the media server it acts on with the key it holds, changing nothing there.
+            fn reaches() -> Reaching where since = 3, asks = Asked {};
         }
     }
 }

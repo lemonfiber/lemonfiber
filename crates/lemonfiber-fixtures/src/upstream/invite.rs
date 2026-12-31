@@ -4,7 +4,7 @@ use async_trait::async_trait;
 use lemonfiber_ports::service::{
     ActedOn, ClaimMade, ClaimedAt, Claiming, Claims, CodeUsed, Declined, Declining, Failure,
     HoldAside, Invitations, KeyHeld, Lapsed, LeftBecause, LockStanding, LockUntold, LockedOut,
-    LockedOuts, LocksOf, TakenBack, UnreadLock,
+    LockedOuts, LocksOf, Reaching, TakenBack, UnreadLock,
 };
 
 use super::Upstream;
@@ -135,5 +135,9 @@ impl Declining for Upstream {
     async fn page(&self) -> Result<String, Failure> {
         self.tell("page".to_owned());
         Ok("/decline/{token}".to_owned())
+    }
+    async fn reaches(&self) -> Result<Reaching, Failure> {
+        self.tell("reaches".to_owned());
+        Ok(Reaching::Silent)
     }
 }

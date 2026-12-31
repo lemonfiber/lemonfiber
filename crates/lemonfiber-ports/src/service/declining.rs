@@ -272,6 +272,22 @@ pub struct Claims {
     pub codes: Vec<CodeUsed>,
 }
 
+/// Whether the service reaches the media server it acts on.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
+)]
+#[serde(rename_all = "kebab-case")]
+pub enum Reaching {
+    /// The media server answered and took the key.
+    Answered,
+    /// The media server answered and did not take the key.
+    Refused,
+    /// The media server did not answer.
+    Silent,
+    /// The service was handed no key or no media server.
+    Unheld,
+}
+
 /// Why it could not be told whether the media server or somebody switched an account off.
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
@@ -453,4 +469,12 @@ pub trait Declining: Send + Sync {
     ///
     /// Returns [`Failure`] where it is unreachable or answers unreadably.
     async fn page(&self) -> Result<String, Failure>;
+
+    /// Whether it reaches the media server it acts on with the key it holds, asked of that
+    /// server now and changing nothing there.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Failure`] where it is unreachable or answers unreadably.
+    async fn reaches(&self) -> Result<Reaching, Failure>;
 }

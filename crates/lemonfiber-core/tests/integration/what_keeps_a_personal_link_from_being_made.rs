@@ -5,7 +5,9 @@ use lemonfiber_core::app::{Allowance, Command, Inviting, Outcome};
 use lemonfiber_core::error::Problem;
 use lemonfiber_core::model::{Invitation, WayIn};
 use lemonfiber_core::ports::docker::Lifecycle;
-use lemonfiber_core::ports::service::{HoldAside, LockStanding, LockedOut, LockedOuts, Member};
+use lemonfiber_core::ports::service::{
+    HoldAside, LockStanding, LockedOut, LockedOuts, Member, Reaching,
+};
 use lemonfiber_fixtures::http::Answer;
 use lemonfiber_fixtures::ports::{moment, HOUR};
 use lemonfiber_testing::guards::DECLINE;
@@ -109,6 +111,67 @@ async fn a_plugin_that_cannot_keep_an_account_resets_none_lemonfiber_did_not_mak
         bo.err().map(|problem| problem.code.as_str().to_owned()),
         Some("INVITE-21".to_owned())
     );
+    assert_eq!(times(&home, "invite"), 0);
+}
+
+/// The page sets a password at the media server, so where the service behind it cannot reach that
+/// server nobody is invited and nobody's password is reset, and the server is named with what
+/// brings the two together.
+#[tokio::test]
+async fn a_page_that_cannot_reach_the_media_server_is_handed_to_nobody() {
+    for (tag, reaching, why) in [
+        ("silent", Reaching::Silent, "does not answer it"),
+        ("refused", Reaching::Refused, "does not take the key"),
+        ("unheld", Reaching::Unheld, "handed no key"),
+    ] {
+        let said = || {
+            vec![(
+                media::declining("reaches"),
+                vec![media::answered(&reaching)],
+            )]
+        };
+        let home = Home::of(tag, Lifecycle::Running, said(), &[]);
+        let home = home.speaking(DECLINE, "invite.decline@1.3");
+
+        let refused = home.invite().await;
+
+        assert!(
+            refused.as_ref().is_err_and(|problem| {
+                problem.summary.contains("Jellyfin")
+                    && problem.summary.contains(why)
+                    && problem.remedies.iter().any(|remedy| {
+                        remedy.detail.as_deref() == Some("lemonfiber up --service jellyfin")
+                    })
+            }),
+            "{tag}: {refused:?}"
+        );
+        assert_eq!(code(refused), "INVITE-22", "{tag}");
+        assert_eq!(times(&home, "invite"), 0, "{tag}");
+
+        let tag = format!("{tag}-reset");
+        let ana = Home::new(&tag, Lifecycle::Running, said());
+        let ana = ana.speaking(DECLINE, "invite.decline@1.3");
+        assert_eq!(code(ana.reset(false, false).await), "INVITE-22", "{tag}");
+        assert_eq!(times(&ana, "reset"), 0, "{tag}");
+    }
+}
+
+/// One that says it reaches the server hands out its link, and one that does not say is taken
+/// for one that does not answer.
+#[tokio::test]
+async fn a_page_is_handed_out_once_its_service_says_it_reaches_the_media_server() {
+    let saying = |answer| vec![(media::declining("reaches"), vec![answer])];
+    let reached = saying(media::answered(&Reaching::Answered));
+    let home = Home::of("reached", Lifecycle::Running, reached, &[]);
+    let home = home.speaking(DECLINE, "invite.decline@1.3");
+
+    let made = home.invite().await;
+
+    assert!(made.is_ok_and(|made| made.entry.link.is_some()));
+
+    let home = Home::of("unsaid", Lifecycle::Running, saying(media::refusing()), &[]);
+    let home = home.speaking(DECLINE, "invite.decline@1.3");
+    assert_eq!(code(home.invite().await), "INVITE-18");
     assert_eq!(times(&home, "invite"), 0);
 }
 

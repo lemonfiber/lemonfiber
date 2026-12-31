@@ -59,6 +59,7 @@ async fn script<D: Declining>(decline: &D) -> Vec<String> {
         format!("{:?}", decline.claims().await),
         format!("{:?}", decline.locks().await),
         format!("{:?}", decline.page().await),
+        format!("{:?}", decline.reaches().await),
     ]
 }
 
@@ -81,7 +82,8 @@ async fn a_decline_service_answers_and_is_told_through_its_contract_as_it_is_in_
             "claim",
             "claims",
             "locks",
-            "page"
+            "page",
+            "reaches"
         ]
     );
 }
