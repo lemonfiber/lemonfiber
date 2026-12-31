@@ -26,12 +26,6 @@ const RULING: &str = "rosa";
 /// The setting the password of lemonfiber's own account on the media server is held under.
 const OWN: &str = "IDENTITY_SOURCE_ADMIN_PASSWORD";
 
-/// The variable naming the next build, whose pin of the media server's plugin takes the role.
-const NEWER: &str = "ROLE_NEWER";
-
-/// The variable naming a checkout of that plugin at that pin.
-const TREE: &str = "ROLE_TREE";
-
 /// The password the member chooses, on a server made for this run.
 const CHOSEN: &str = "chosen-by-the-arm";
 
@@ -215,14 +209,12 @@ fn asked_first(core: &Core) {
 }
 
 /// Restore the stack with somebody in it who has stopped administering the media server since: the
-/// installed copy of its plugin cannot take that role, so nobody but this machine reaches the
-/// media server and who it is about is named with what to do. Once the plugin is updated the next
+/// copy of its plugin the release installed cannot take that role, so nobody but this machine
+/// reaches the media server and who it is about is named with what to do. Once the plugin is updated
+/// to the one this build pins the next
 /// start takes the role, starts what was held back, asks what the update left owed and lets them in
 /// as a member.
 fn role_ended(core: &Core, behind: &Behind) {
-    let Some((newer, tree)) = std::env::var(NEWER).ok().zip(std::env::var(TREE).ok()) else {
-        unreachable!("{NEWER} names no build, or {TREE} no checkout");
-    };
     let revealed = core.run(&["credentials", "--reveal", OWN, "--confirm"], "");
     let own = strings_under(&revealed.said, "value");
     let own = own.first().map(String::as_str).unwrap_or_default();
@@ -264,8 +256,7 @@ fn role_ended(core: &Core, behind: &Behind) {
     };
     shut("after the restore");
 
-    let core = &core.followed_by(Path::new(&newer));
-    let update = core.approved(&["plugin", "update", SERVER, &tree]);
+    let update = core.approved(&["plugin", "update", SERVER, SERVER]);
     println!("{}", update.printed);
     step(&update, "the update of the plugin");
     behind.is_shut();
