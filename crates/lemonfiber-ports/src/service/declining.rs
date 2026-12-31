@@ -6,6 +6,10 @@ use async_trait::async_trait;
 
 use super::Failure;
 
+/// The path the page an invitation is answered on is served at, `{token}` where the
+/// invitation's secret goes. Whoever shows a log on withholds what stands there.
+pub const INVITATION_PAGE: &str = "/invitation/{token}";
+
 /// How the running media server tells a claimed account from one nobody has set a
 /// password on.
 #[derive(
@@ -446,8 +450,8 @@ pub trait Declining: Send + Sync {
     /// [`Failure::Unsupported`] where the media server lifts its own locks.
     async fn locks(&self) -> Result<LockedOuts, Failure>;
 
-    /// The path under which it serves the page an invitation is answered on, with
-    /// `{token}` where the token goes.
+    /// The path under which it serves the page an invitation is answered on, which is
+    /// [`INVITATION_PAGE`]: the core sends nobody to a page at another.
     ///
     /// # Errors
     ///

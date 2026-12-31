@@ -42,7 +42,7 @@ pub const GATE: Adapted = Adapted {
 pub const BOTH: [Adapted; 2] = [DECLINE, GATE];
 
 /// The page a decline service declines an invitation on, its token in braces.
-pub const PAGE: &str = "/decline/{token}";
+pub const PAGE: &str = lemonfiber_core::ports::service::INVITATION_PAGE;
 
 /// Both guards as the bundle pins them, recorded as installed: what a machine holds once
 /// they moved onto their plugins.

@@ -134,7 +134,7 @@ fn gone(env: &Path, stack: &Path) {
 /// The secret of the personal link `invitation` carries.
 fn secret(invitation: Option<&lemonfiber_core::model::Invitation>) -> Option<String> {
     let link = invitation?.entry.link.as_deref()?;
-    link.strip_prefix("http://192.168.1.20:5056/decline/")
+    link.strip_prefix("http://192.168.1.20:5056/invitation/")
         .map(str::to_owned)
 }
 

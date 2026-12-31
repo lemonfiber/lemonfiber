@@ -559,7 +559,7 @@ async fn an_offer_on_a_stack_running_the_decline_service_carries_its_personal_li
     let link = invited(&made).and_then(|report| report.entry.link.clone());
     assert!(
         link.as_deref()
-            .is_some_and(|url| url.starts_with("http://192.168.1.20:5056/decline/")),
+            .is_some_and(|url| url.starts_with("http://192.168.1.20:5056/invitation/")),
         "{made:?}"
     );
 }

@@ -17,6 +17,7 @@ use crate::invitation::{on_record, Offers};
 use crate::ports::http::{Method, Request};
 use crate::ports::service::{
     Claimed, Declinable, Declined, Declining, Household, Invitations, Lapsed, Member, TakenBack,
+    INVITATION_PAGE,
 };
 use crate::wiring::Fillers;
 
@@ -211,9 +212,9 @@ const TOKEN: &str = "{token}";
 /// # Errors
 ///
 /// Where nothing serves such a page, where what does cannot be asked, speaks a contract from
-/// before it, or `keeps` an account and speaks one from before it is told of those, where it has
-/// no address the household could arrive at, and where that address only sends a browser on to
-/// another.
+/// before it, or `keeps` an account and speaks one from before it is told of those, where it
+/// serves the page at another path than [`INVITATION_PAGE`], where it has no address the household could
+/// arrive at, and where that address only sends a browser on to another.
 pub(super) async fn page(
     ctx: &Ctx,
     manifest: &lemonfiber_manifest::Manifest,
@@ -231,8 +232,8 @@ pub(super) async fn page(
     let silent = || Box::new(unanswered(filler));
     let declining = asked(ctx, &fillers).await.ok_or_else(silent)?;
     let path = declining.page().await.map_err(|_| silent())?;
-    if !path.starts_with('/') || !path.contains(TOKEN) {
-        return Err(unserved());
+    if path != INVITATION_PAGE {
+        return Err(Box::new(elsewhere(filler, &path)));
     }
     if let Some(named) = under_the_households_name(ctx, &filler.id).await {
         return Ok(Page {
@@ -324,6 +325,22 @@ fn unanswered(filler: &crate::wiring::Filler) -> Problem {
          or decline, and without it they could not get in",
         Remedy::new("Start it, then run this again")
             .with_detail(format!("lemonfiber up --service {}", filler.id)),
+    )
+}
+
+/// Said where `filler` serves the page an invitation is answered on at `path`, and not at
+/// [`INVITATION_PAGE`].
+fn elsewhere(filler: &crate::wiring::Filler, path: &str) -> Problem {
+    let name = &filler.name;
+    Problem::new(
+        codes::invite::ELSEWHERE,
+        format!(
+            "{name} serves the page somebody chooses their password on at {}, and not at {INVITATION_PAGE}",
+            crate::text::plain(path)
+        ),
+        "Nothing was made or reset. The address of that page holds a secret, which lemonfiber \
+         keeps out of the logs it shows and hands on only where it stands at that path",
+        updated(filler),
     )
 }
 

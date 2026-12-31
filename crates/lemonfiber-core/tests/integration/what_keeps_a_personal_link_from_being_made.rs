@@ -343,24 +343,27 @@ async fn a_code_is_given_beside_the_link() {
     );
 }
 
-/// A page that is no address somebody could open with their link is not sent to anybody.
+/// A page with no place for the link, or at a path lemonfiber would not know the secret at, is
+/// sent to nobody, and where it is and ought to be is said.
 #[tokio::test]
-async fn a_page_with_no_place_for_the_link_is_not_sent() {
-    let elsewhere = vec![(
-        media::declining("page"),
-        vec![media::answered(&"/invitation")],
-    )];
-    let home = Home::of("placeless", Lifecycle::Running, elsewhere, &[]);
+async fn a_page_at_another_path_is_not_sent() {
+    for path in ["/invitation", "/join/{token}", "/invitation/{token}/open"] {
+        let elsewhere = vec![(media::declining("page"), vec![media::answered(&path)])];
+        let home = Home::of("elsewhere", Lifecycle::Running, elsewhere, &[]);
 
-    let refused = home.invite().await.err();
+        let refused = home.invite().await.err();
 
-    assert!(
-        refused
-            .as_ref()
-            .is_some_and(|one| one.meaning.contains("Nothing was made or reset")),
-        "{refused:?}"
-    );
-    assert_eq!(times(&home, "invite"), 0);
+        assert!(
+            refused.as_ref().is_some_and(|one| {
+                one.code.as_str() == "INVITE-22"
+                    && one.meaning.contains("Nothing was made or reset")
+                    && one.summary.contains(path)
+                    && one.summary.contains("not at /invitation/{token}")
+            }),
+            "{refused:?}"
+        );
+        assert_eq!(times(&home, "invite"), 0);
+    }
 }
 
 /// Where lemonfiber recorded no account of its own at the media server, nobody is offered

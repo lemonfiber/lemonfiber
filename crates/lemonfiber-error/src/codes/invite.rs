@@ -258,6 +258,18 @@ codes! {
         remedy: "Update the plugin with lemonfiber plugin update, naming it, then run this again.",
         household: fault,
     }
+    /// Said where the page an invitation is answered on is served at a path of its plugin's own.
+    ELSEWHERE = "INVITE-22" {
+        severity: Error,
+        status: 500,
+        since: "0.20.0",
+        meaning: "The plugin that answers invitations serves its page at another path than the \
+            one lemonfiber keeps out of the logs it shows and hands on, and the address holds a \
+            secret. Nothing was made or reset.",
+        remedy: "Update the plugin with lemonfiber plugin update, naming it, or install another \
+            that answers invitations. Then run this again.",
+        household: fault,
+    }
     /// Said where this machine gives no randomness to draw a password from.
     UNDRAWN = "INVITE-20" {
         severity: Error,

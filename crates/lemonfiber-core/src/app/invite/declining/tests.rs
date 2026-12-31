@@ -5,7 +5,7 @@ use lemonfiber_sidecar::TokenHash;
 
 use super::{invitations, Page};
 use crate::invitation::{Offer, Offers};
-use crate::ports::service::Member;
+use crate::ports::service::{Member, INVITATION_PAGE};
 use crate::test_support::guards::{Decline, Serving, DECLINE};
 
 fn member(id: &str, name: &str, claimed: bool) -> Member {
@@ -433,4 +433,12 @@ async fn nothing_is_handed_over_where_the_household_cannot_be_read() {
     let handed = handed_over("unread", crate::test_support::media::refusing()).await;
 
     assert!(handed.is_empty(), "{handed:?}");
+}
+
+/// The secret in the address of the page is withheld from a line of a log that quotes it.
+#[test]
+fn the_page_is_where_its_secret_is_withheld() {
+    let link = INVITATION_PAGE.replace(super::TOKEN, "0f-the-secret");
+    let shown = crate::error::withheld::without_invitations(&link, "<withheld>");
+    assert_eq!(shown, INVITATION_PAGE.replace(super::TOKEN, "<withheld>"));
 }

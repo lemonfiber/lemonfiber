@@ -79,7 +79,7 @@ crate::contract! {
             fn claims() -> Claims where since = 1, asks = Asked {};
             /// Every account the media server locked for wrong passwords, and how each stands.
             fn locks() -> LockedOuts where since = 1, asks = Asked {};
-            /// Where it serves the page an invitation is answered on, `{token}` in its place.
+            /// Where it serves the page an invitation is answered on: `/invitation/{token}`.
             fn page() -> String where asks = Asked {};
         }
     }

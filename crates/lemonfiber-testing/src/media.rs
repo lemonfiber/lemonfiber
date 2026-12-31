@@ -155,7 +155,7 @@ pub fn declining(operation: &str) -> &'static str {
 #[must_use]
 pub fn answering_invitations() -> Vec<(&'static str, Vec<Answer>)> {
     vec![
-        (declining("page"), vec![answered(&"/invitation/{token}")]),
+        (declining("page"), vec![answered(&super::guards::PAGE)]),
         (declining("apply_invitations"), vec![taken()]),
         (declining("claims"), vec![answered(&Claims::default())]),
         (declining("locks"), vec![answered(&LockedOuts::default())]),
