@@ -15,9 +15,9 @@ fn own(locks: Option<Locks>) -> Member {
         name: crate::config::MEDIA_SERVER_ADMIN_USER.to_owned(),
         access: Access {
             administrator: true,
-            locks,
             ..Access::default()
         },
+        locks,
         ..Member::default()
     }
 }

@@ -25,8 +25,8 @@ use lemonfiber_contract::capabilities::library::curate;
 
 use super::{Category, Check, Finding, Verdict};
 use crate::error::codes::cred::CREDENTIAL_REJECTED;
-use crate::error::{Problem, Remedy};
-use crate::ports::service::{Diagnose as _, Failure};
+use crate::error::{Diagnose as _, Problem, Remedy};
+use crate::ports::service::Failure;
 
 /// One curator whose credential is proven: the service that files media, and the adapter
 /// in front of it, presenting the key lemonfiber minted for it, where it can be asked.

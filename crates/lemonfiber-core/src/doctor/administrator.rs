@@ -25,8 +25,8 @@ use super::{Category, Check, Finding, Mend, Verdict};
 use crate::app::targets::{last_refused, recorded_secret, MediaServer};
 use crate::app::Ctx;
 use crate::error::codes::cred::ADMINISTRATOR_REFUSED;
-use crate::error::{Problem, Remedy, State};
-use crate::ports::service::{Diagnose as _, Failure};
+use crate::error::{Diagnose as _, Problem, Remedy, State};
+use crate::ports::service::Failure;
 use crate::repair::{Attempt, Repair, ASK_FOR_REPAIRS};
 
 /// The media server's administrator, as lemonfiber holds the password of it.

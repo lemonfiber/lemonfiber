@@ -58,7 +58,7 @@ async fn taken_off(name: &str, client: &dyn source::Fills, rehearsing: bool) -> 
                 now.name
             ),
         },
-        Some(now) if matches!(now.access.locks, Some(Locks::After { .. })) => State::Failed {
+        Some(now) if matches!(now.locks, Some(Locks::After { .. })) => State::Failed {
             detail: format!("{name} still locks the account after wrong passwords"),
         },
         Some(_) => State::Wired,
@@ -72,7 +72,7 @@ async fn taken_off(name: &str, client: &dyn source::Fills, rehearsing: bool) -> 
 /// administers the server and has one.
 async fn limited(client: &dyn source::Fills) -> Result<Option<(Member, u32)>, Failure> {
     let own = ours(client).await?;
-    Ok(own.and_then(|own| match own.access.locks {
+    Ok(own.and_then(|own| match own.locks {
         Some(Locks::After { wrong }) if own.access.administrator => Some((own, wrong)),
         _ => None,
     }))
