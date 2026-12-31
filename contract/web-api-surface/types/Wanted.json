@@ -1,5 +1,17 @@
 {
   "fields": {
+    "candidates": {
+      "type": [
+        "array[string]"
+      ],
+      "required": true
+    },
+    "capability": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
     "choices": {
       "type": [
         "array|null[string]"
@@ -15,6 +27,7 @@
     "kind": {
       "type": [
         "const:\"beside\"",
+        "const:\"guard\"",
         "const:\"secret\"",
         "const:\"service\"",
         "const:\"setting\""
@@ -42,6 +55,7 @@
   },
   "variants": [
     "\"beside\"",
+    "\"guard\"",
     "\"secret\"",
     "\"service\"",
     "\"setting\""

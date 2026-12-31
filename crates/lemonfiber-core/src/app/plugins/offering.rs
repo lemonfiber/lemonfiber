@@ -188,9 +188,13 @@ pub(super) fn updating(
 
 /// What a removal is offered as: the plugin as the record holds it, what it would stop,
 /// and what it would leave unfilled.
-pub(super) fn removing(going: &Installed, leaves: &[crate::plugin::Unfilled]) -> String {
+pub(super) fn removing(
+    going: &Installed,
+    interrupts: &[String],
+    leaves: &[crate::plugin::Unfilled],
+) -> String {
     let plugin = json(going);
-    let stops = stopping(going).join("\n");
+    let stops = interrupts.join("\n");
     let unfilled = json(leaves);
     crate::agreement::parted(&[&[&plugin], &[&stops], &[&unfilled]])
 }

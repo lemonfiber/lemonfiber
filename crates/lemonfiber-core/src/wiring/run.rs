@@ -14,7 +14,7 @@ mod unserved;
 
 use lemonfiber_contract::capabilities::{identity::source, media::serve};
 
-use crate::app::plugins::writing;
+use crate::app::plugins::{unguarded, writing};
 use crate::error::{Problem, Remedy};
 use crate::settings::restarting::Unrestarted;
 
@@ -132,6 +132,7 @@ async fn substituting(
 
     let unvetted = crate::overlay::unvetted(ctx);
     let chosen = held.recorded(&substitution.setting);
+    unguarded::freed(ctx, (&manifest, &installed), &chosen, &mut substitution).await;
     let (lapsing, ending) = crate::app::plugins::granting::ending(
         ctx,
         &manifest,

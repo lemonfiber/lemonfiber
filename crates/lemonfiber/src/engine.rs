@@ -296,7 +296,8 @@ pub(crate) fn stopped_by(outcome: &Outcome) -> Vec<String> {
     let mut stopped = updating
         .map(|one| one.interrupts.clone())
         .unwrap_or_default();
-    for one in &install.restarts {
+    let unguarded = install.contests.iter().filter(|one| one.stops);
+    for one in install.restarts.iter().chain(unguarded.map(|one| &one.by)) {
         if !stopped.contains(one) {
             stopped.push(one.clone());
         }

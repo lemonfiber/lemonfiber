@@ -40,6 +40,13 @@ pub(super) fn waiting(held: &[Waiting]) -> Lines {
     {
         lines.put("Give a secret with lemonfiber settings secret <secret>.");
     }
+    let choosing = held
+        .iter()
+        .flat_map(|one| &one.wants)
+        .any(|want| matches!(want, Wanted::Guard { candidates, .. } if !candidates.is_empty()));
+    if choosing {
+        lines.put("Choose a guard with lemonfiber wiring fill <capability> <service>.");
+    }
     lines
 }
 

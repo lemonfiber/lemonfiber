@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::net::Ipv4Addr;
 
 use super::super::{internal, Block, Network, MEDIA_SUBNET, PROXY_SUBNET};
-use super::{assigned, block, hashed, PREFIX, RANGE, SLOTS};
+use super::{assigned, hashed, subnet_of, PREFIX, RANGE, SLOTS};
 
 /// Networks named `names`, the first two carrying the fixed subnets.
 fn networks(names: &[&str]) -> BTreeMap<String, Network> {
@@ -96,8 +96,8 @@ fn a_name_hashes_the_same_on_every_build() {
 
 #[test]
 fn the_first_slot_is_the_range_s_first_subnet() {
-    assert_eq!(block(0), (Ipv4Addr::new(10, 80, 0, 0), PREFIX));
-    assert_eq!(block(1), (Ipv4Addr::new(10, 80, 0, 8), PREFIX));
+    assert_eq!(subnet_of(0), (Ipv4Addr::new(10, 80, 0, 0), PREFIX));
+    assert_eq!(subnet_of(1), (Ipv4Addr::new(10, 80, 0, 8), PREFIX));
 }
 
 /// A name sorting before `held` whose slot, counted from its name, is the one `held`'s is.
@@ -120,8 +120,8 @@ fn a_network_held_keeps_its_subnet_and_one_coming_to_its_slot_takes_the_next() {
     assigned(&mut both, &given(&alone));
 
     let given = given(&both);
-    assert_eq!(given.get(held), Some(&block(slot)));
-    assert_eq!(given.get(&coming), Some(&block((slot + 1) % SLOTS)));
+    assert_eq!(given.get(held), Some(&subnet_of(slot)));
+    assert_eq!(given.get(&coming), Some(&subnet_of((slot + 1) % SLOTS)));
 }
 
 #[test]
@@ -130,7 +130,7 @@ fn a_held_subnet_outside_the_range_or_a_slot_or_inside_a_fixed_one_or_kept_alrea
     let mut fresh = networks(&names);
     assigned(&mut fresh, &BTreeMap::new());
     let fresh = given(&fresh);
-    let first = fresh.get("a").copied().unwrap_or(block(0));
+    let first = fresh.get("a").copied().unwrap_or(subnet_of(0));
     let held: BTreeMap<String, Block> = [
         ("a", first),
         ("b", first),

@@ -134,6 +134,17 @@ pub(super) fn waiting_entered(
     )
 }
 
+/// The services [`waiting`] holds back once the choices `chosen` are recorded.
+pub(crate) fn waiting_chosen(
+    ctx: &Ctx,
+    manifest: &lemonfiber_manifest::Manifest,
+    installed: &[Installed],
+    chosen: &crate::wiring::Chosen,
+) -> Vec<crate::model::Waiting> {
+    let none = std::collections::BTreeMap::new();
+    held_back_wired(ctx, (manifest, installed), (&none, None), chosen)
+}
+
 /// The services held back once `changing` is recorded and `entered`, where a secret is
 /// named, holds a value.
 fn held_back_once(
@@ -143,6 +154,21 @@ fn held_back_once(
     changing: &std::collections::BTreeMap<&str, Option<&str>>,
     entered: Option<&str>,
 ) -> Vec<crate::model::Waiting> {
+    let chosen = crate::app::targets::chosen_fillers(ctx);
+    held_back_wired(ctx, (manifest, installed), (changing, entered), &chosen)
+}
+
+/// The services held back once `changing` is recorded and `entered`, where a secret is
+/// named, holds a value, wired as `chosen` settles them.
+fn held_back_wired(
+    ctx: &Ctx,
+    (manifest, installed): (&lemonfiber_manifest::Manifest, &[Installed]),
+    (changing, entered): (
+        &std::collections::BTreeMap<&str, Option<&str>>,
+        Option<&str>,
+    ),
+    chosen: &crate::wiring::Chosen,
+) -> Vec<crate::model::Waiting> {
     let stores = super::Stores::of(ctx);
     let setting = |name: &str| match changing.get(name) {
         Some(value) => value.map(str::to_owned),
@@ -151,7 +177,7 @@ fn held_back_once(
     let topology = crate::project::topology(
         manifest,
         installed,
-        &crate::app::targets::chosen_fillers(ctx),
+        chosen,
         crate::app::project::pinned(ctx).is_some(),
         &setting,
     );

@@ -10,20 +10,11 @@ use std::net::Ipv4Addr;
 use lemonfiber_contract::capabilities::media::serve;
 use lemonfiber_contract::capabilities::proxy::front;
 
+mod guardless;
 mod subnets;
 
-pub use subnets::{PREFIX, RANGE};
-
-/// A block of addresses, as its first address and its prefix length.
-pub type Block = (Ipv4Addr, u8);
-
-/// The block `written` names, an address and a prefix length joined by `/`, where it
-/// reads whole.
-#[must_use]
-pub fn block(written: &str) -> Option<Block> {
-    let (address, prefix) = written.split_once('/')?;
-    Some((address.parse().ok()?, prefix.parse().ok()?))
-}
+pub use guardless::Guardless;
+pub use subnets::{block, Block, PREFIX, RANGE};
 
 /// A subnet lemonfiber holds, and the part of it the engine hands out, which holds no
 /// fixed address.
@@ -202,6 +193,8 @@ pub struct Topology {
     pub networks: BTreeMap<String, Network>,
     /// Every service's place, by id.
     pub placed: BTreeMap<String, Placed>,
+    /// Each service held back for want of the guard it runs inside the network of.
+    pub guardless: Vec<Guardless>,
 }
 
 impl Topology {
@@ -414,6 +407,7 @@ pub fn derived(
     Topology {
         networks,
         placed: placed_of(members, on),
+        guardless: Vec::new(),
     }
 }
 

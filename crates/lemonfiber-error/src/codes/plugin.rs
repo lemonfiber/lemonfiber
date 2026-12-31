@@ -535,4 +535,16 @@ codes! {
             names. Where that fails, update the plugin.",
         household: fault,
     }
+    /// Raised when a plugin guards the way of a running service to the internet and that
+    /// service would not stop before the guard is removed.
+    UNGUARDED_RUNNING = "PLUGIN-62" {
+        severity: Error,
+        status: 500,
+        since: "0.20.0",
+        meaning: "A service that reaches the internet only from inside the guard this plugin \
+            brings would not stop, and it is stopped before that guard goes. Nothing was \
+            removed.",
+        remedy: "Stop the stack, then remove the plugin again.",
+        household: fault,
+    }
 }

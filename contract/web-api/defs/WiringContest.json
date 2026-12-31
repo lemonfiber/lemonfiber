@@ -39,6 +39,10 @@
           "type": "null"
         }
       ]
+    },
+    "stops": {
+      "description": "Whether the service that asked stops until one is chosen, since it runs inside the\nnetwork of that one alone and reaches the internet through nothing else.",
+      "type": "boolean"
     }
   },
   "required": [
@@ -46,6 +50,7 @@
     "capability",
     "claimants",
     "goes_on",
+    "stops",
     "candidates"
   ]
 }

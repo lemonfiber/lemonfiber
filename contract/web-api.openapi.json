@@ -30395,6 +30395,32 @@
               "service"
             ],
             "type": "object"
+          },
+          {
+            "description": "The one guard whose network it runs inside, without which it would reach out of this\nmachine unguarded.",
+            "properties": {
+              "candidates": {
+                "description": "Every service that can be chosen to fill it: none where nothing here does.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "capability": {
+                "description": "The capability that guard fills.",
+                "type": "string"
+              },
+              "kind": {
+                "const": "guard",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "capability",
+              "candidates"
+            ],
+            "type": "object"
           }
         ]
       },
@@ -30961,6 +30987,10 @@
               }
             ],
             "description": "The one that fills it until then, where one does."
+          },
+          "stops": {
+            "description": "Whether the service that asked stops until one is chosen, since it runs inside the\nnetwork of that one alone and reaches the internet through nothing else.",
+            "type": "boolean"
           }
         },
         "required": [
@@ -30968,6 +30998,7 @@
           "capability",
           "claimants",
           "goes_on",
+          "stops",
           "candidates"
         ],
         "type": "object"

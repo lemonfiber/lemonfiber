@@ -1,6 +1,6 @@
 //! The services held back until the operator gives what they need to start: a setting
-//! only the operator holds, a secret nobody has entered, or a setting holding a value
-//! outside its choices.
+//! only the operator holds, a secret nobody has entered, a setting holding a value
+//! outside its choices, or the one guard whose network it runs inside.
 
 use std::collections::BTreeMap;
 
@@ -153,8 +153,8 @@ fn wanted(
     wants
 }
 
-/// Every service held back, each with what it waits for, and every service held back with
-/// one of them, waiting for that one, as [`through`] holds it.
+/// Every service held back, each with what it waits for, each `topology` leaves without its
+/// guard among them, and every service held back with one of them, waiting for that one, as [`through`] holds it.
 pub(crate) fn held_back(
     manifest: &Manifest,
     installed: &[Installed],
@@ -162,11 +162,27 @@ pub(crate) fn held_back(
     held: &dyn Fn(&str) -> bool,
     topology: &Topology,
 ) -> Vec<Waiting> {
-    through(
-        waiting(manifest, installed, recorded, held),
-        topology,
-        installed,
-    )
+    let valued = waiting(manifest, installed, recorded, held);
+    through(unguarded(valued, topology), topology, installed)
+}
+
+/// `waiting` with each service `topology` leaves without the guard it runs inside the network
+/// of waiting for one, beside whatever else it waits for.
+fn unguarded(mut waiting: Vec<Waiting>, topology: &Topology) -> Vec<Waiting> {
+    for one in &topology.guardless {
+        let want = Wanted::Guard {
+            capability: one.capability.clone(),
+            candidates: one.candidates.clone(),
+        };
+        match waiting.iter_mut().find(|held| held.service == one.service) {
+            Some(held) => held.wants.push(want),
+            None => waiting.push(Waiting {
+                service: one.service.clone(),
+                wants: vec![want],
+            }),
+        }
+    }
+    waiting
 }
 
 /// `waiting`, with every service held back with one of them held back too, waiting for

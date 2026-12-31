@@ -401,7 +401,11 @@ async fn carried_out(
         })
         .collect();
     let put = put_back(ctx, (paths, stack), run, (&undos, deletes), leaving).await;
-    let reversal = Box::pin(brought_back(ctx, put, stopping, noted)).await;
+    let mut reversal = Box::pin(brought_back(ctx, put, stopping, noted)).await;
+    if let Ok(reversal) = &mut reversal {
+        let unguarded = Box::pin(super::plugins::unguarded::left(ctx)).await;
+        reversal.left.extend(unguarded);
+    }
     leaving::settled(ctx, &reading, off, &returned, reversal)
 }
 

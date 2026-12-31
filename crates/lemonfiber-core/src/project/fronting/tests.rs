@@ -38,6 +38,7 @@ fn on(networks: &[&str]) -> Placed {
 fn a_gate_running_inside_another_answers_on_that_ones_networks_shared_with_the_request_service() {
     let (manifest, installed) = beside_plex();
     let topology = Topology {
+        guardless: Vec::new(),
         networks: BTreeMap::new(),
         placed: [
             ("fence".to_owned(), on(&["asking", "plex"])),
@@ -72,6 +73,7 @@ fn a_gate_running_inside_another_answers_on_that_ones_networks_shared_with_the_r
 fn a_request_service_on_no_network_shares_none_with_the_gate() {
     let (manifest, installed) = beside_plex();
     let topology = Topology {
+        guardless: Vec::new(),
         networks: BTreeMap::new(),
         placed: [("request-gate".to_owned(), on(&["asking"]))].into(),
     };

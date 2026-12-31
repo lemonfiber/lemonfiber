@@ -37,6 +37,7 @@ fn a_service_is_handed_its_egress_and_reaches_what_the_stack_names_for_it_direct
         image: None,
     };
     let topology = Topology {
+        guardless: Vec::new(),
         networks: BTreeMap::new(),
         placed: [
             ("seerr".to_owned(), on(&["egress", "front"])),

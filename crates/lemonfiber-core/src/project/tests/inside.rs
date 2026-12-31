@@ -87,29 +87,88 @@ fn a_service_inside_the_egress_guard_has_no_network_and_its_ports_are_the_guards
     }
 }
 
-/// Where two guards fill the capability a service runs inside and nothing chooses
-/// between them, it runs inside neither.
-#[test]
-fn a_service_inside_a_guard_two_fill_and_none_is_chosen_runs_inside_neither() {
-    let mut inside = a_placed("client", &[], None);
+/// The stack with its own guard or without one, a client that runs inside a guard's network
+/// and a second guard beside it, wired as `chosen` settles them.
+fn guarded(own: bool, second: bool, chosen: &crate::wiring::Chosen) -> super::Project {
+    let mut inside = a_placed("client", &[], Some(18999));
     inside.fields.network = Some(inside_the_guard());
-    let rival = a_placed(
-        "rival-guard",
-        &[lemonfiber_manifest::container::EGRESS_GUARD],
-        None,
-    );
-    let project = project(
-        &carried(),
-        &[
-            an_installed("client", vec![inside]),
-            an_installed("rival", vec![rival]),
-        ],
-    );
+    let mut manifest = carried();
+    let guard = lemonfiber_manifest::container::EGRESS_GUARD;
+    manifest
+        .services
+        .retain(|service| own || service.provides.iter().all(|one| one != guard));
+    let mut installed = vec![an_installed("client", vec![inside])];
+    if second {
+        let service = a_placed("second-guard", &[guard], None);
+        installed.push(an_installed("second", vec![service]));
+    }
+    super::generated(&manifest, &installed, chosen, &super::Reading::bare())
+}
 
-    assert!(!matches!(
-        project.topology.placed.get("client"),
-        Some(crate::topology::Placed::Inside(_))
+/// A service that runs inside a guard's network is on none, publishes nothing and is held
+/// back where nothing fills that guard, and where several do and none is chosen.
+#[test]
+fn a_service_with_no_one_guard_is_on_no_network_and_is_held_back() {
+    for (own, second) in [(false, false), (true, true)] {
+        let project = guarded(own, second, &crate::wiring::Chosen::default());
+        let client = entry(&project, "client");
+
+        assert_eq!(
+            project.topology.placed.get("client"),
+            Some(&crate::topology::Placed::Nowhere),
+            "{own} {second}"
+        );
+        assert_eq!(text(&client, "network_mode"), "none", "{own} {second}");
+        assert!(ports(&client).is_empty(), "{own} {second}");
+        assert!(
+            project.waiting.iter().any(|held| held == "client"),
+            "{own} {second}: {:?}",
+            project.waiting
+        );
+        assert!(
+            sequence(&client, "profiles")
+                .iter()
+                .any(|one| one == crate::project::WAITING),
+            "{own} {second}"
+        );
+        assert!(
+            project
+                .topology
+                .networks
+                .keys()
+                .all(|name| !name.contains("client")),
+            "{own} {second}: {:?}",
+            project.topology.networks.keys()
+        );
+    }
+}
+
+/// It runs inside the one guard that stands, the one chosen of several, and on networks of
+/// its own only where the operator chose that nothing guards it.
+#[test]
+fn a_service_runs_inside_the_one_guard_that_stands_or_is_chosen() {
+    use crate::wiring::Chosen;
+    let guard = lemonfiber_manifest::container::EGRESS_GUARD;
+    let inside = |project: &super::Project| match project.topology.placed.get("client") {
+        Some(crate::topology::Placed::Inside(host)) => Some(host.clone()),
+        _ => None,
+    };
+    let chosen = Chosen::read(Some(&format!("{guard}=second-guard")));
+    for (project, host) in [
+        (guarded(true, false, &Chosen::default()), "gluetun"),
+        (guarded(false, true, &Chosen::default()), "second-guard"),
+        (guarded(true, true, &chosen), "second-guard"),
+    ] {
+        assert_eq!(inside(&project).as_deref(), Some(host));
+        assert!(project.waiting.iter().all(|held| held != "client"));
+    }
+
+    let declined = guarded(true, false, &Chosen::default().declining(guard));
+    assert!(matches!(
+        declined.topology.placed.get("client"),
+        Some(crate::topology::Placed::On(_))
     ));
+    assert!(declined.waiting.iter().all(|held| held != "client"));
 }
 
 #[test]

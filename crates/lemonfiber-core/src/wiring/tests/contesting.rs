@@ -117,6 +117,7 @@ fn what_an_install_leaves_contested_is_only_what_it_turns_into_a_contest() {
             claimants: vec!["server".to_owned(), "kavita (plugin kavita)".to_owned()],
             now: Some(candidate("server", "server")),
             goes_on: false,
+            stops: false,
             candidates: vec![candidate("kavita", "Komga"), candidate("server", "server")],
         }])
     );

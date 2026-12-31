@@ -2,6 +2,7 @@
 
 use std::collections::BTreeSet;
 
+use lemonfiber_contract::capabilities::network::egress;
 use lemonfiber_contract::capabilities::stream::guard;
 use lemonfiber_manifest::Manifest;
 use serde::Serialize;
@@ -164,6 +165,7 @@ fn contests(wired: &[Wired], (manifest, installed): (&Manifest, &[Installed])) -
                 claimants: claimants.clone(),
                 now: None,
                 goes_on: false,
+                stops: capability == egress::CAPABILITY && one.by != crate::PRODUCT,
                 candidates: origins
                     .keys()
                     .map(|one| candidate(manifest, installed, one))

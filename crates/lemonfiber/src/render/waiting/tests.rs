@@ -75,6 +75,35 @@ fn a_service_held_back_beside_another_names_the_one_it_runs_beside() {
 }
 
 #[test]
+fn a_service_with_no_one_guard_names_what_can_be_chosen_and_the_command() {
+    let held = |candidates: &[&str]| {
+        super::waiting(&[Waiting {
+            service: "client".to_owned(),
+            wants: vec![Wanted::Guard {
+                capability: "network.egress-guard".to_owned(),
+                candidates: candidates.iter().map(|one| (*one).to_owned()).collect(),
+            }],
+        }])
+        .text()
+    };
+    let choosing = "Choose a guard with lemonfiber wiring fill <capability> <service>.";
+
+    let two = held(&["other", "tunnel"]);
+    assert!(
+        two.contains("other and tunnel fill network.egress-guard"),
+        "{two}"
+    );
+    assert!(two.contains(choosing), "{two}");
+
+    let none = held(&[]);
+    assert!(
+        none.contains("nothing here fills network.egress-guard"),
+        "{none}"
+    );
+    assert!(!none.contains(choosing), "{none}");
+}
+
+#[test]
 fn a_start_names_each_service_it_holds_back_the_way_status_does() {
     let report = lemonfiber_core::model::LifecycleReport {
         status: Some(0),

@@ -14,7 +14,18 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::net::Ipv4Addr;
 
-use super::{Block, Network};
+use super::Network;
+
+/// A block of addresses, as its first address and its prefix length.
+pub type Block = (Ipv4Addr, u8);
+
+/// The block `written` names, an address and a prefix length joined by `/`, where it
+/// reads whole.
+#[must_use]
+pub fn block(written: &str) -> Option<Block> {
+    let (address, prefix) = written.split_once('/')?;
+    Some((address.parse().ok()?, prefix.parse().ok()?))
+}
 
 /// The addresses lemonfiber gives the project's networks from.
 pub const RANGE: Block = (Ipv4Addr::new(10, 80, 0, 0), 16);
@@ -48,7 +59,7 @@ pub(super) fn assigned(networks: &mut BTreeMap<String, Network>, held: &BTreeMap
                 .get(name)
                 .and_then(|whole| slot(*whole))
                 .filter(|slot| taken.insert(*slot))
-                .map(block),
+                .map(subnet_of),
         };
     }
     for (name, network) in networks
@@ -61,7 +72,7 @@ pub(super) fn assigned(networks: &mut BTreeMap<String, Network>, held: &BTreeMap
             .find(|slot| !taken.contains(slot));
         if let Some(slot) = free {
             taken.insert(slot);
-            network.subnet = Some(block(slot));
+            network.subnet = Some(subnet_of(slot));
         }
     }
 }
@@ -70,11 +81,11 @@ pub(super) fn assigned(networks: &mut BTreeMap<String, Network>, held: &BTreeMap
 fn slot(whole: Block) -> Option<u32> {
     let offset = u32::from(whole.0).checked_sub(u32::from(RANGE.0))?;
     let slot = offset >> (32 - PREFIX);
-    (slot < SLOTS && block(slot) == whole).then_some(slot)
+    (slot < SLOTS && subnet_of(slot) == whole).then_some(slot)
 }
 
 /// The subnet of `slot`.
-fn block(slot: u32) -> Block {
+fn subnet_of(slot: u32) -> Block {
     let first = u32::from(RANGE.0) + (slot << (32 - PREFIX));
     (first.into(), PREFIX)
 }

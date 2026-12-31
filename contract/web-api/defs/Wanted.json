@@ -90,6 +90,32 @@
         "kind",
         "service"
       ]
+    },
+    {
+      "description": "The one guard whose network it runs inside, without which it would reach out of this\nmachine unguarded.",
+      "type": "object",
+      "properties": {
+        "candidates": {
+          "description": "Every service that can be chosen to fill it: none where nothing here does.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "capability": {
+          "description": "The capability that guard fills.",
+          "type": "string"
+        },
+        "kind": {
+          "type": "string",
+          "const": "guard"
+        }
+      },
+      "required": [
+        "kind",
+        "capability",
+        "candidates"
+      ]
     }
   ]
 }

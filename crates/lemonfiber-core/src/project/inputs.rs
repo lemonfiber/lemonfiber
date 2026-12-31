@@ -13,7 +13,7 @@ use lemonfiber_manifest::{Manifest, Service};
 
 use crate::fence::Rules;
 use crate::plugin::{Installed, Reached};
-use crate::topology::{self, Joins, Member, Named, Settled, Topology};
+use crate::topology::{self, Guardless, Joins, Member, Named, Settled, Topology};
 use crate::wiring::{settle, Chosen, Reaches};
 
 /// One service, as its place on the networks needs it.
@@ -106,6 +106,8 @@ pub(super) struct Inputs {
     /// already holds that id, and whether it carries the service to any host; no egress is
     /// written beside one that carries it to none.
     pub(super) egressed: Vec<Egressed>,
+    /// Each service held back for want of the guard it runs inside the network of.
+    pub(super) guardless: Vec<Guardless>,
 }
 
 impl Inputs {
@@ -114,6 +116,7 @@ impl Inputs {
         let members: Vec<Member<'_>> = self
             .members
             .iter()
+            .filter(|standing| self.guardless.iter().all(|one| one.service != standing.id))
             .map(|standing| Member {
                 id: &standing.id,
                 stands_for: standing.stands_for.as_deref(),
@@ -137,6 +140,7 @@ impl Inputs {
             .collect();
         let links: Vec<Named<'_>> = self.links.iter().map(|(by, to)| Named { by, to }).collect();
         topology::derived(&members, &asks, &links, self.guard.as_deref(), self.pass)
+            .withholding(self.guardless.clone())
     }
 }
 
@@ -215,6 +219,7 @@ pub(super) fn read(
             joined: false,
         });
     }
+    let guardless = guardless(&settled, &vias);
     let (mut asks, links) = joined(settled, &vias);
     asks.extend(fronted(installed, fill(front::CAPABILITY)));
     if let Some(page) = fill(show::CAPABILITY) {
@@ -232,6 +237,7 @@ pub(super) fn read(
         pass,
         fenced,
         egressed,
+        guardless,
     }
 }
 
@@ -277,9 +283,45 @@ fn inside(
     })
 }
 
+/// Each service `vias` runs inside the network of a guard whose ask, as `settled` settles
+/// it, reaches no one service, with every service that can be chosen to fill it: not where
+/// the operator chose that nothing fills it.
+fn guardless(settled: &[crate::wiring::Wired], vias: &[(&str, &str)]) -> Vec<Guardless> {
+    vias.iter()
+        .filter_map(|&(service, via)| {
+            let ask = settled.iter().find_map(|wired| match &wired.reaches {
+                Reaches::Asked {
+                    capability,
+                    services,
+                    settled,
+                    origins,
+                    ..
+                } if wired.by == service && capability == via => Some((services, settled, origins)),
+                _ => None,
+            });
+            let origins = match ask {
+                Some((_, crate::wiring::Settled::Declined { .. }, _)) => return None,
+                Some((services, _, _)) if services.len() == 1 => return None,
+                Some((_, _, origins)) => Some(origins),
+                None => None,
+            };
+            Some(Guardless {
+                service: service.to_owned(),
+                capability: via.to_owned(),
+                candidates: origins
+                    .into_iter()
+                    .flat_map(std::collections::BTreeMap::keys)
+                    .cloned()
+                    .collect(),
+            })
+        })
+        .collect()
+}
+
 /// Each settled ask as a network its asker joins, but the ask of the capability a
-/// service runs inside the network of, a curator asked of by a service the request gate
-/// stands in front of, which has no other path to it, and each link by name.
+/// service runs inside the network of, a curator asked of by a service that asks for the
+/// request gate, which has no other path to one whether or not a gate stands here, and each
+/// link by name.
 fn joined(
     settled: Vec<crate::wiring::Wired>,
     vias: &[(&str, &str)],
@@ -289,8 +331,7 @@ fn joined(
         .filter(|wired| {
             matches!(
                 &wired.reaches,
-                Reaches::Asked { capability, services, .. }
-                    if capability == request_gate::CAPABILITY && !services.is_empty()
+                Reaches::Asked { capability, .. } if capability == request_gate::CAPABILITY
             )
         })
         .map(|wired| wired.by.clone())

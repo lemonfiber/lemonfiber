@@ -14,7 +14,7 @@ use crate::plugin::Installed;
 /// something of the project runs and the stack was not stopped since its last `up`, and it
 /// holds a service whose profile that `up`'s plan holds and that is no part a start offers
 /// to install.
-pub(super) async fn parted(
+pub(crate) async fn parted(
     ctx: &Ctx,
     manifest: &Manifest,
     installed: &[Installed],

@@ -29,6 +29,7 @@ fn container(project: &str, service: &str) -> Container {
 /// A topology placing each of `services` on no network.
 fn placing(services: &[&str]) -> Topology {
     Topology {
+        guardless: Vec::new(),
         networks: std::collections::BTreeMap::new(),
         placed: services
             .iter()

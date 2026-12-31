@@ -211,6 +211,9 @@ pub struct Contest {
     /// Whether what fills it until then goes on as it was last told while nobody is chosen,
     /// and takes no change: a guard of the media server's streams does.
     pub goes_on: bool,
+    /// Whether the service that asked stops until one is chosen, since it runs inside the
+    /// network of that one alone and reaches the internet through nothing else.
+    pub stops: bool,
     /// Every service that can be chosen to fill it.
     pub candidates: Vec<Candidate>,
 }

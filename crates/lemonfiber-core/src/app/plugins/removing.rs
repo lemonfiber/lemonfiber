@@ -26,7 +26,7 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-use crate::error::{Diagnose, Problem};
+use crate::error::{Diagnose, Problem, Remedy};
 use crate::plugin::{Installed, Register, Removal, Unfilled};
 
 use super::super::Ctx;
@@ -63,14 +63,7 @@ pub(crate) async fn remove(
         .checked_manifest(ctx.today())
         .map_err(|err| Box::new(err.problem()))?;
     let leaves = unfilled(&going, held.installed(), &stack.services);
-    let kept = crate::wiring::Fillers::of(
-        &stack,
-        held.installed(),
-        &super::super::targets::chosen_fillers(ctx),
-        None,
-    )
-    .numbered(crate::app::targets::ordinals(ctx))
-    .kept_for(&going.plugin);
+    let kept = fillers(ctx, &stack, &held).kept_for(&going.plugin);
 
     // What leaves with the plugin, asked for by the same two answers on every call
     // below: the name the reversal goes by, and which journalled changes are its own. A
@@ -87,9 +80,10 @@ pub(crate) async fn remove(
     // which is read before the real run is asked for; a real run says it aloud as well,
     // because its report arrives after the containers are already gone, and a sentence
     // about what is about to stop is no use once it has.
-    let interrupts = super::offering::stopping(&going);
+    let waited = crate::settings::run::waiting(ctx, &stack, held.installed());
+    let (interrupts, unguarded) = interrupted(ctx, &stack, &held, &going).await;
     let (lapsing, ended) = super::granting::removed_with(ctx, &stack, &held, &going);
-    let offer = super::offering::removing(&going, &leaves);
+    let offer = super::offering::removing(&going, &interrupts, &leaves);
 
     // Judged before anything is taken, and before the answer is: the rollback layer
     // refuses a drifted setting, a change a later one depends on or a guard moved for
@@ -130,6 +124,10 @@ pub(crate) async fn remove(
     ctx.narrator
         .say(&interrupting(&going.plugin, &interrupts))
         .await;
+
+    super::unguarded::halted(ctx, &unguarded)
+        .await
+        .map_err(|why| Box::new(unstopped(&going.plugin, &unguarded, &why)))?;
 
     // Off the machine before the files that describe it go back.
     let stayed = !taken_off(ctx, &going).await;
@@ -184,7 +182,9 @@ pub(crate) async fn remove(
     super::granting::ended(ctx, &mut after, &lapsing, ctx.stamp()).await?;
 
     forget_kept(ctx, &going, &kept, &mut went_back.left);
-    let followed = crate::seed::run::reinstalled(ctx).await;
+    let mut followed = crate::seed::run::reinstalled(ctx).await;
+    let returned = super::unguarded::returned(ctx, &stack, (&waited, after.installed())).await;
+    followed.unsettled.extend(returned);
 
     Ok(answering(
         after.installed().to_vec(),
@@ -318,6 +318,53 @@ fn forget_credentials(ctx: &Ctx, plugin: &str, kept: &[String]) {
     for setting in kept {
         let _ = super::super::targets::forget_secret(ctx, setting, &operation);
     }
+}
+
+/// Who fills each ask while everything in `held` is installed.
+fn fillers(
+    ctx: &Ctx,
+    stack: &lemonfiber_manifest::Manifest,
+    held: &Register,
+) -> crate::wiring::Fillers {
+    let chosen = super::super::targets::chosen_fillers(ctx);
+    crate::wiring::Fillers::of(stack, held.installed(), &chosen, None)
+        .numbered(crate::app::targets::ordinals(ctx))
+}
+
+/// Every service a removal of `going` from `held` stops, its own first; and of those, each
+/// running one it would leave without the one guard it runs inside the network of.
+async fn interrupted(
+    ctx: &Ctx,
+    stack: &lemonfiber_manifest::Manifest,
+    held: &Register,
+    going: &Installed,
+) -> (Vec<String>, Vec<String>) {
+    let mut without = held.clone();
+    without.forget(&going.plugin);
+    let mut interrupts = super::offering::stopping(going);
+    let unguarded: Vec<String> = super::unguarded::running(ctx, stack, without.installed())
+        .await
+        .into_iter()
+        .filter(|service| !interrupts.contains(service))
+        .collect();
+    interrupts.extend(unguarded.iter().cloned());
+    (interrupts, unguarded)
+}
+
+/// The refusal of a removal of `plugin`, which keeps `services` off the internet, where they
+/// would not stop first.
+fn unstopped(plugin: &str, services: &[String], why: &str) -> Problem {
+    Problem::new(
+        crate::error::codes::plugin::UNGUARDED_RUNNING,
+        format!(
+            "{plugin} was not removed, since {} would not stop",
+            services.join(", ")
+        ),
+        "It reaches the internet only from inside the guard this removes, so it stops before \
+         that guard goes. Nothing was removed.",
+        Remedy::new("Stop the stack, then remove it").with_detail("lemonfiber down"),
+    )
+    .with_detail(why)
 }
 
 /// The report, which is the listing as it stands plus what this run came to and what the

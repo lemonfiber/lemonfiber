@@ -288,6 +288,7 @@ async fn a_network_held_on_the_subnet_another_s_name_gives_keeps_it_and_the_othe
 /// gives them.
 fn topology(declared: &[&str]) -> crate::topology::Topology {
     crate::topology::Topology {
+        guardless: Vec::new(),
         networks: declared
             .iter()
             .map(|name| {

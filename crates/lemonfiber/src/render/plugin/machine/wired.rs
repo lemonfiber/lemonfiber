@@ -27,19 +27,20 @@ pub(super) fn contesting(contests: &[Contest], recorded: bool) -> Lines {
     let mut lines = unsettled(
         &stopping,
         &format!("What nothing {does} until you choose:"),
-        stops,
+        (stops, recorded),
     );
     lines.extend(unsettled(
         &going_on,
         &format!("What {takes} no change until you choose:"),
-        "goes on as it was last told",
+        ("goes on as it was last told", recorded),
     ));
     lines
 }
 
 /// `contests` under `heading`, each capability with what asks for it, how what fills it now
-/// `fares`, and the command of each choice.
-fn unsettled(contests: &[&Contest], heading: &str, fares: &str) -> Lines {
+/// `fares`, what stops until one is chosen, which it did where that is `recorded`, and the
+/// command of each choice.
+fn unsettled(contests: &[&Contest], heading: &str, (fares, recorded): (&str, bool)) -> Lines {
     let mut lines = Lines::default();
     if contests.is_empty() {
         return lines;
@@ -58,8 +59,22 @@ fn unsettled(contests: &[&Contest], heading: &str, fares: &str) -> Lines {
             "      {capability}, asked for by {}",
             by.join(", ")
         ));
-        if let Some(now) = asked.iter().find_map(|one| one.now.as_ref()) {
-            lines.put(format!("        {} {fares}", now.called));
+        let stopping: Vec<&str> = asked
+            .iter()
+            .filter(|one| one.stops)
+            .map(|one| one.by.as_str())
+            .collect();
+        if stopping.is_empty() {
+            if let Some(now) = asked.iter().find_map(|one| one.now.as_ref()) {
+                lines.put(format!("        {} {fares}", now.called));
+            }
+        } else {
+            lines.put(format!(
+                "        {} {} until you choose: it reaches the internet only from inside one \
+                 guard, and never without",
+                stopping.join(", "),
+                if recorded { "stopped" } else { "would stop" }
+            ));
         }
         let offered: BTreeSet<&str> = asked
             .iter()

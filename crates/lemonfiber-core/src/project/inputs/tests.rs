@@ -50,16 +50,13 @@ fn a_service_the_request_gate_stands_in_front_of_joins_no_network_with_a_curator
 }
 
 #[test]
-fn a_service_asking_a_gate_nothing_fills_keeps_its_ask_of_a_curator() {
+fn a_service_asking_for_the_request_gate_joins_no_network_with_a_curator_where_none_stands() {
     let joined = networks(vec![
         asking("requests", "library.curate", &["curator"]),
         asking("requests", "request.gate", &[]),
     ]);
 
-    assert_eq!(
-        joined,
-        vec![network("requests", "library.curate", "curator")]
-    );
+    assert_eq!(joined, Vec::new());
 }
 
 #[test]

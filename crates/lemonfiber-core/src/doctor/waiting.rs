@@ -7,7 +7,7 @@ use async_trait::async_trait;
 use super::{Category, Check, Finding, Verdict};
 use crate::error::codes::setting::HELD_BACK;
 use crate::error::{Problem, Remedy, State};
-use crate::model::Waiting;
+use crate::model::{Waiting, Wanted};
 
 /// The name this check and anything answering it share.
 const CHECK: &str = "services.waiting";
@@ -74,10 +74,27 @@ fn verdict(waiting: Result<Vec<Waiting>, ()>) -> Verdict {
     let services: Vec<&str> = waiting.iter().map(|one| one.service.as_str()).collect();
     let said: Vec<String> = waiting.iter().map(Waiting::said).collect();
     let many = services.len() > 1;
-    let secret = waiting
-        .iter()
-        .flat_map(|one| &one.wants)
-        .any(|want| matches!(want, crate::model::Wanted::Secret { .. }));
+    let wants = |wanted: fn(&Wanted) -> bool| waiting.iter().flat_map(|one| &one.wants).any(wanted);
+    let mut remedies = Vec::new();
+    if wants(|want| matches!(want, Wanted::Guard { .. })) {
+        remedies.push(
+            Remedy::new("See which guards can be chosen, and choose the one it runs behind")
+                .with_detail("lemonfiber wiring"),
+        );
+    }
+    if wants(|want| matches!(want, Wanted::Setting { .. })) || remedies.is_empty() {
+        remedies.push(
+            Remedy::new("Give each setting a service waits for")
+                .with_detail("lemonfiber settings set <setting>=<value>"),
+        );
+    }
+    if wants(|want| matches!(want, Wanted::Secret { .. })) {
+        remedies.push(
+            Remedy::new("Enter each secret a service waits for")
+                .with_detail("lemonfiber settings secret <secret>"),
+        );
+    }
+    let mut remedies = remedies.into_iter();
     let problem = Problem::new(
         HELD_BACK,
         format!(
@@ -91,18 +108,12 @@ fn verdict(waiting: Result<Vec<Waiting>, ()>) -> Verdict {
                  is given.",
             said.join(". ")
         ),
-        Remedy::new("Give each setting a service waits for")
-            .with_detail("lemonfiber settings set <setting>=<value>"),
+        remedies
+            .next()
+            .unwrap_or_else(|| Remedy::new("Give what it waits for")),
     )
     .in_state(State::Guided);
-    Verdict::Warn(if secret {
-        problem.or_try(
-            Remedy::new("Enter each secret a service waits for")
-                .with_detail("lemonfiber settings secret <secret>"),
-        )
-    } else {
-        problem
-    })
+    Verdict::Warn(remedies.fold(problem, Problem::or_try))
 }
 
 #[cfg(test)]

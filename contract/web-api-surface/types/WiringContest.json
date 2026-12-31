@@ -35,6 +35,12 @@
         "anyOf(null,ref:WiringCandidate)"
       ],
       "required": false
+    },
+    "stops": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
     }
   },
   "variants": []

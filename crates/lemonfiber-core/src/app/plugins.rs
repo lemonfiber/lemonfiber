@@ -62,6 +62,7 @@ mod reproving;
 // because the deciding and the touching are two concerns, and only one of them has a
 // disk under it.
 mod standing;
+pub(crate) mod unguarded;
 // Installing from a git source: the revision resolved, the commit fetched as data.
 mod fetching;
 // Installing a plugin the bundle installs: its tree read from this build, nothing fetched.

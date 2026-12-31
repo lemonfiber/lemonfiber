@@ -417,6 +417,7 @@ fn an_install_that_would_contest_an_ask_says_so_and_one_that_would_not_is_silent
                 claimants: vec!["jellyfin".to_owned(), "komga (plugin komga)".to_owned()],
                 now: Some(candidate("jellyfin", "Jellyfin")),
                 goes_on: false,
+                stops: false,
                 candidates: vec![
                     candidate("jellyfin", "Jellyfin"),
                     candidate("komga", "Komga"),
@@ -463,6 +464,7 @@ fn an_install_that_would_contest_an_ask_says_so_and_one_that_would_not_is_silent
             claimants: Vec::new(),
             now: Some(candidate("jellyfin", "Jellyfin")),
             goes_on: false,
+            stops: false,
             candidates: Vec::new(),
         }],
         true,
@@ -475,6 +477,36 @@ fn an_install_that_would_contest_an_ask_says_so_and_one_that_would_not_is_silent
     assert!(done.contains("Jellyfin did this and has stopped"), "{done}");
 }
 
+/// What runs inside the network of a guard a second one contests is said to stop, and the
+/// guard that stands is not.
+#[test]
+fn what_runs_behind_a_contested_guard_is_said_to_stop_until_one_is_chosen() {
+    let contest = lemonfiber_core::wiring::Contest {
+        by: "client".to_owned(),
+        capability: "network.egress-guard".to_owned(),
+        claimants: Vec::new(),
+        now: Some(candidate("tunnel", "The tunnel")),
+        goes_on: false,
+        stops: true,
+        candidates: vec![
+            candidate("tunnel", "The tunnel"),
+            candidate("other", "Other"),
+        ],
+    };
+    for (recorded, stops) in [(false, "client would stop"), (true, "client stopped")] {
+        let said = super::super::contesting(std::slice::from_ref(&contest), recorded).text();
+        assert!(
+            said.contains(&format!("{stops} until you choose")),
+            "{said}"
+        );
+        assert!(
+            said.contains("wiring fill network.egress-guard other"),
+            "{said}"
+        );
+        assert!(!said.contains("The tunnel"), "{said}");
+    }
+}
+
 /// A guard of the media server's streams a second one contests is not said to stop.
 #[test]
 fn a_contested_guard_is_said_to_go_on_and_to_take_no_change() {
@@ -484,6 +516,7 @@ fn a_contested_guard_is_said_to_go_on_and_to_take_no_change() {
         claimants: Vec::new(),
         now: Some(candidate("door", "The door")),
         goes_on: true,
+        stops: false,
         candidates: vec![candidate("door", "The door"), candidate("gate", "Gate")],
     };
     for (recorded, heading) in [

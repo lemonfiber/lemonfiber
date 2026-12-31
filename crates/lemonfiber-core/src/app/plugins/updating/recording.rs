@@ -35,6 +35,7 @@ pub(super) async fn recorded(
         },
     )?;
     account.install.recorded = true;
+    let unguarded = super::super::unguarded::stopped(ctx, after.installed()).await;
     crate::settings::before::discarded(ctx, would);
     let opened = crate::seed::run::owning::read_open(would, &account.install.proofs);
     crate::seed::run::owning::carried(ctx, (was, would), &opened);
@@ -52,7 +53,8 @@ pub(super) async fn recorded(
     super::super::super::scheduled::owe(ctx, std::slice::from_ref(would), None);
     super::super::kept::kept(ctx, would, coming.source);
     let _ = super::super::conformance::cleared(ctx, &would.plugin);
-    let followed = crate::seed::run::reinstalled(ctx).await;
+    let mut followed = crate::seed::run::reinstalled(ctx).await;
+    followed.unsettled.extend(unguarded);
     account.install.awaits =
         super::super::proving::waiting(ctx, coming.stack_manifest, would, coming.stack).await;
     Ok((after, followed))

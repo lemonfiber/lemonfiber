@@ -354,6 +354,14 @@ pub enum Wanted {
         /// That service.
         service: String,
     },
+    /// The one guard whose network it runs inside, without which it would reach out of this
+    /// machine unguarded.
+    Guard {
+        /// The capability that guard fills.
+        capability: String,
+        /// Every service that can be chosen to fill it: none where nothing here does.
+        candidates: Vec<String>,
+    },
 }
 
 impl Wanted {
@@ -382,6 +390,21 @@ impl Wanted {
             Self::Secret { secret } => format!("the secret {secret}"),
             Self::Service { service } => format!("{service}, which it runs through"),
             Self::Beside { service } => format!("{service}, which it runs beside"),
+            Self::Guard {
+                capability,
+                candidates,
+            } if candidates.is_empty() => format!(
+                "a guard to run behind, since nothing here fills {capability} and it would \
+                 reach the internet unguarded"
+            ),
+            Self::Guard {
+                capability,
+                candidates,
+            } => format!(
+                "you to choose its guard, since {} fill {capability} and it runs behind one \
+                 alone",
+                candidates.join(" and ")
+            ),
         }
     }
 }

@@ -72,6 +72,33 @@ async fn each_service_held_back_is_warned_of_with_what_it_waits_for() {
     );
 }
 
+/// One that waits for its guard is sent to the choice of one, and to no setting.
+#[tokio::test]
+async fn a_service_with_no_one_guard_is_sent_to_the_choice_of_one() {
+    let found = found(Ok(vec![held(
+        "client",
+        vec![Wanted::Guard {
+            capability: "network.egress-guard".to_owned(),
+            candidates: vec!["other".to_owned(), "tunnel".to_owned()],
+        }],
+    )]))
+    .await;
+    let remedies: Vec<Option<String>> = found
+        .iter()
+        .filter_map(|verdict| match verdict {
+            Verdict::Warn(problem) => Some(problem.remedies.iter()),
+            _ => None,
+        })
+        .flatten()
+        .map(|remedy| remedy.detail.clone())
+        .collect();
+    assert_eq!(
+        remedies,
+        [Some("lemonfiber wiring".to_owned())],
+        "{found:?}"
+    );
+}
+
 #[tokio::test]
 async fn nothing_waiting_passes_and_an_unread_record_is_unverified() {
     assert!(matches!(
