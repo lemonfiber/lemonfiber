@@ -49,27 +49,31 @@ impl Check for UnfiledCheck {
     }
 
     async fn run(&self) -> Vec<Finding> {
-        let moved = crate::settings::filing::credentials(&self.ctx);
-        let (differing, unmoved): (Vec<_>, Vec<_>) = left_in(&self.ctx)
-            .into_iter()
-            .partition(|(_, stored)| *stored == Stored::Another);
-        let mut found: Vec<(String, Verdict)> = differing
-            .iter()
-            .map(|(key, _)| {
-                let check = format!("credentials.unfiled.{key}");
-                (check, Verdict::Warn(passed_over(key)))
-            })
-            .collect();
-        if found.is_empty() || moved.is_err() || !unmoved.is_empty() {
-            found.push((CHECK.to_owned(), verdict(moved, &unmoved)));
-        }
-        found
-            .into_iter()
-            .map(|(check, verdict)| {
-                Finding::in_category(Category::Credentials, &check, TITLE, verdict)
-            })
-            .collect()
+        ran(&self.ctx)
     }
+}
+
+/// Each credential the settings file holds that is not in force, as findings, or that there is
+/// none.
+fn ran(ctx: &Ctx) -> Vec<Finding> {
+    let moved = crate::settings::filing::credentials(ctx);
+    let (differing, unmoved): (Vec<_>, Vec<_>) = left_in(ctx)
+        .into_iter()
+        .partition(|(_, stored)| *stored == Stored::Another);
+    let mut found: Vec<(String, Verdict)> = differing
+        .iter()
+        .map(|(key, _)| {
+            let check = format!("credentials.unfiled.{key}");
+            (check, Verdict::Warn(passed_over(key)))
+        })
+        .collect();
+    if found.is_empty() || moved.is_err() || !unmoved.is_empty() {
+        found.push((CHECK.to_owned(), verdict(moved, &unmoved)));
+    }
+    found
+        .into_iter()
+        .map(|(check, verdict)| Finding::in_category(Category::Credentials, &check, TITLE, verdict))
+        .collect()
 }
 
 /// What moving them came to, with `left` still in the file.

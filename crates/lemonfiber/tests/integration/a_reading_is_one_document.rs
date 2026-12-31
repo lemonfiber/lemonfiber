@@ -150,7 +150,7 @@ fn ran(home: &Path, asked: &[&str]) -> (String, String, Option<i32>) {
 fn the_binary_prints_one_document_and_the_rest_beside_it() {
     for asked in ["version", "forms", "boot", "history", "doctor"] {
         let home = Scratch::new(&format!("one-document-{asked}"));
-        let config = home.join("config");
+        let config = home.join("config").join("lemonfiber");
         for dir in [&config, &home.join("data")] {
             assert!(std::fs::create_dir_all(dir).is_ok());
         }

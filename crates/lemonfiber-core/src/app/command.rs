@@ -45,15 +45,14 @@ mod wishing;
 pub use self::{
     alerts::AlertAction, allowance::Allowance, bandwidth::BandwidthAsked, credentials::Asking,
     diagnosing::Diagnosing, doorway::Doorway, downloading::Downloading, exporting::Exporting,
-    exporting::Selecting, fetching::Fetching, gathering::Gathering, halting::Halting,
+    exporting::Selecting, fetching::Fetching, filling::Filling, filling::Linking,
+    gathering::Gathering, halting::Halting, hosting::Hostable, hosting::Keeping, hosting::HOSTABLE,
     letting_go::LettingGo, migrate::MigrateAction, quality::QualityAction,
     quality::SubtitlesAction, queueing::Queueing, reading_logs::ReadingLogs,
     reclaiming::Reclaiming, restarting::Restarting, restoring::Restoring, setting::Setting,
     settling::Entered, settling::Settling, teardown::Teardown, tracing::Tracing,
     uninstall::Removing, wishing::Wishing,
 };
-pub use filling::{Filling, Linking};
-pub use hosting::{Hostable, Keeping, HOSTABLE};
 pub use household::{Answer, Arranged, Chosen, Decision, Shelf, Whom};
 pub use inviting::{AskedWhere, Inviting, Reissuing};
 pub use polling::Polled;

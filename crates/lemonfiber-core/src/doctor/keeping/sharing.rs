@@ -80,20 +80,25 @@ impl Check for SharingCheck {
     }
 
     async fn run(&self) -> Vec<Finding> {
-        let verdict = if self.clashing.is_empty() {
-            Verdict::Pass {
-                note: Some("each service's are kept under names of its own".to_owned()),
-            }
-        } else {
-            Verdict::Warn(self.shared())
-        };
-        vec![Finding::in_category(
-            Category::Credentials,
-            CHECK,
-            TITLE,
-            verdict,
-        )]
+        ran(self)
     }
+}
+
+/// Whether two services' credentials would be kept under one name.
+fn ran(check: &SharingCheck) -> Vec<Finding> {
+    let verdict = if check.clashing.is_empty() {
+        Verdict::Pass {
+            note: Some("each service's are kept under names of its own".to_owned()),
+        }
+    } else {
+        Verdict::Warn(check.shared())
+    };
+    vec![Finding::in_category(
+        Category::Credentials,
+        CHECK,
+        TITLE,
+        verdict,
+    )]
 }
 
 #[cfg(test)]
