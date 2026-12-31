@@ -26,7 +26,7 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-use crate::error::{Diagnose, Problem};
+use crate::error::{Diagnose, Problem, Remedy};
 use crate::plugin::{Installed, Register, Removal, Unfilled};
 
 use super::super::Ctx;
@@ -136,7 +136,9 @@ pub(crate) async fn remove(
 
     // Carried out through the one call the rehearsal asked, so what goes back is the
     // same machinery reporting rather than a second description of it.
-    let mut went_back = super::super::putting_back::everything(ctx, &at, &whose).await?;
+    let mut went_back = super::super::putting_back::everything(ctx, &at, &whose)
+        .await
+        .map_err(|why| halted(&going.plugin, *why))?;
     if stayed {
         went_back.left.push(super::still_running(&going.plugin));
     }
@@ -198,6 +200,14 @@ pub(crate) async fn remove(
         },
         (offer, followed),
     ))
+}
+
+/// `why` a removal of `plugin` ended part-way, saying as well that another goes on from there:
+/// it stays recorded as installed until all of it is gone.
+fn halted(plugin: &str, why: Problem) -> Box<Problem> {
+    let again = Remedy::new("Then remove it again, which goes on from where this one ended")
+        .with_detail(format!("{} plugin remove {plugin}", crate::PRODUCT));
+    Box::new(why.or_try(again))
 }
 
 /// Take `going`'s containers, its pictures and the runs of its scheduled services off the

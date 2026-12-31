@@ -500,3 +500,26 @@ async fn an_adapters_file_that_cannot_be_cleared_is_named_with_why() {
 
     assert_eq!(named, [true]);
 }
+
+/// A removal that ended once the key and every file were gone leaves the plugin recorded: the
+/// next one takes it to its end, and it installs again with a key of its own.
+#[tokio::test]
+async fn a_plugin_left_recorded_without_its_key_and_its_files_is_removed_and_installed_again() {
+    let name = "seeded-half-removed";
+    let ctx = seeding(name);
+    let installed = installing(&ctx, &shipped(name)).await;
+    assert!(installed.is_ok(), "{installed:?}");
+    let secrets = crate::settings::secrets_at(&ctx).unwrap_or_default();
+    assert!(crate::settings::dropped(&secrets, &["komga:upstream-key".to_owned()]).is_ok());
+    assert!(std::fs::remove_dir_all(stack_of(&ctx).join("config")).is_ok());
+    assert!(minted(&ctx).is_none());
+
+    let removed = removing(&ctx, "komga").await;
+
+    assert!(removed.is_ok(), "{removed:?}");
+    assert_eq!(removal(removed).map(|one| one.removed), Some(true));
+    assert_eq!(counted(reading(&ctx).await), Some(0));
+    let again = installing(&ctx, &shipped("seeded-half-removed-again")).await;
+    assert!(again.is_ok(), "{again:?}");
+    assert!(minted(&ctx).is_some(), "it has a key again");
+}

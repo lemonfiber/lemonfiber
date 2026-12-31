@@ -44,16 +44,32 @@ async fn a_removal_the_disk_refuses_partway_leaves_the_plugin_recorded() {
     let config = stack_of(&ctx).join("config");
     let locked = std::fs::set_permissions(&config, std::fs::Permissions::from_mode(0o500));
 
-    let stopped = refusal(removing(&ctx, "komga").await);
+    let stopped = removing(&ctx, "komga").await.err();
 
     let _ = std::fs::set_permissions(&config, std::fs::Permissions::from_mode(0o700));
     assert!(locked.is_ok());
-    assert_eq!(stopped, crate::error::codes::setup::NOT_REMOVED.to_string());
+    assert!(
+        stopped.as_ref().is_some_and(|why| {
+            why.code == crate::error::codes::setup::NOT_REMOVED
+                && why
+                    .remedies
+                    .iter()
+                    .any(|one| one.detail.as_deref() == Some("lemonfiber plugin remove komga"))
+        }),
+        "{stopped:?}"
+    );
     assert_eq!(
         counted(reading(&ctx).await),
         Some(1),
         "it is still recorded"
     );
+
+    assert_eq!(
+        removal(removing(&ctx, "komga").await).map(|one| one.removed),
+        Some(true)
+    );
+    let again = source("removal-refused-partway-again", PROVING);
+    assert_eq!(counted(installing(&ctx, &again).await), Some(1));
 }
 
 /// A narrator that notes, as it hears each line, whether the container had already
