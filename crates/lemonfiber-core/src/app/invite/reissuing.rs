@@ -106,10 +106,8 @@ async fn attempted(
     if member.access.administrator && member.access.disabled && owed.is_none() {
         let fillers = crate::app::targets::fillers_here(ctx, manifest);
         let declining = declining::asked(ctx, &fillers).await;
-        if renewing::locked(declining.as_deref(), &member)
-            .await
-            .is_none()
-        {
+        let lock = renewing::locked(declining.as_deref(), &member).await;
+        if lock.is_none_or(|lock| lock.aside.is_some()) {
             return Err(Box::new(still_administers(&member.name)));
         }
     }

@@ -78,7 +78,9 @@ pub(super) async fn lifted(
 }
 
 /// The lock wrong passwords put on `member`'s account that is not over, as the `declining`
-/// service has it: nothing where it has none, or cannot be asked.
+/// service has it: nothing where it has none, or cannot be asked. Until it has set anything
+/// aside, the lock itself keeps the account switched off; from then on the account is switched
+/// on, so one that is off again was switched off by somebody.
 pub(super) async fn locked(
     declining: Option<&dyn Declining>,
     member: &Member,
