@@ -128,6 +128,23 @@ async fn a_server_whose_restart_cannot_be_noted_is_left_as_it_is() {
     assert!(!http.requests().iter().any(|one| one.url.ends_with(told)));
 }
 
+/// A server whose restart can be read not to be owed, and not be noted, is told nothing.
+#[tokio::test(start_paused = true)]
+async fn a_server_whose_note_cannot_be_held_is_left_as_it_is() {
+    let http = serving(NOBODY, THE_DOOR);
+    let ctx = proxies_ctx("proxies-unheld", true, http.clone());
+    let at = crate::app::targets::beside_env(&ctx, crate::config::paths::OWED_RESTARTS);
+    let hold = at.map(|at| crate::config::held::beside(&at));
+    assert!(hold.is_some_and(|hold| std::fs::create_dir_all(hold).is_ok()));
+
+    let (state, restarted) = seeded(&ctx, &http, Some(DOOR.to_owned())).await;
+
+    assert!(matches!(state, Some(State::Failed { .. })), "{state:?}");
+    assert!(!restarted);
+    let told = media::serve("trust_only");
+    assert!(!http.requests().iter().any(|one| one.url.ends_with(told)));
+}
+
 /// A rehearsal says what it would trust and writes nothing.
 #[tokio::test(start_paused = true)]
 async fn a_rehearsal_says_what_it_would_trust_and_writes_nothing() {
