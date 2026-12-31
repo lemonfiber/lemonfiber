@@ -1,3 +1,4 @@
+use crate::app::targets::connected::Reach;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
@@ -28,6 +29,7 @@ pub(crate) struct Resolved {
     machine: Option<String>,
     environment: crate::platform::Environment,
     connected: Option<crate::app::targets::connected::Connected>,
+    unset: Option<crate::connecting::run::Unset>,
 }
 
 impl Resolved {
@@ -65,10 +67,11 @@ impl Resolved {
             entering: None,
             machine: crate::app::project::machine_name(ctx),
             environment: ctx.environment,
-            connected: crate::app::targets::connected::recorded(ctx)
+            connected: crate::app::targets::connected::recorded(ctx).ok().flatten(),
+            unset: crate::connecting::run::unset(ctx)
                 .ok()
                 .flatten()
-                .filter(|connected| !connected.returning),
+                .filter(|unset| !unset.started),
             files: files_of(ctx),
             nfs: ctx.settings.nfs.clone(),
             fillers: manifest.map(|manifest| {
@@ -209,7 +212,14 @@ impl Resolved {
             line: self
                 .connected
                 .as_ref()
+                .filter(|connected| !connected.returning)
                 .map(|connected| (connected.service.as_str(), &connected.line)),
+            apart: self
+                .connected
+                .as_ref()
+                .filter(|connected| connected.reach == Reach::Apart)
+                .map(|connected| connected.service.as_str()),
+            unset: self.unset.as_ref().map(|unset| unset.over.service.as_str()),
             host: &self.host,
             networks: &self.networks,
             nftables: self.nftables,

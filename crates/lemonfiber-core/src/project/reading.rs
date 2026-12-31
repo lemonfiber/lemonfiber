@@ -37,6 +37,11 @@ pub struct Reading<'a> {
     /// The service a line stands in the place of, and that line, where lemonfiber does not
     /// run the media server.
     pub line: Option<(&'a str, &'a crate::line::Line)>,
+    /// The service that nothing but its own adapter reaches, while another server takes its place
+    /// or its own does again.
+    pub apart: Option<&'a str>,
+    /// The service that was emptied and is not set up yet, started only to be.
+    pub unset: Option<&'a str>,
     /// The addresses of the engine's host, as the engine last answered them.
     pub host: &'a [IpAddr],
     /// Each network of the project, by declared name, as the engine last answered it.
@@ -77,6 +82,8 @@ impl Reading<'_> {
             fence: None,
             egress: None,
             line: None,
+            apart: None,
+            unset: None,
             host: &[],
             networks: &NO_NETWORKS,
             nftables: false,

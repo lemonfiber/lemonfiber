@@ -1,14 +1,14 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use lemonfiber_fixtures::http::Fake;
+use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::support::Recording;
 use lemonfiber_fixtures::volumed::Volumed;
 
 use super::super::tests::{at, connecting, kept, machine, ours, serving_beside, told, who, ID};
 use super::resumed;
 use crate::app::fixtures::{keeping, FakeArchive};
-use crate::app::targets::connected::{recorded, Account, Connected};
+use crate::app::targets::connected::{recorded, Account, Connected, Reach};
 use crate::app::{record, Connecting, Ctx, Leaving, Owning};
 use crate::archive::Fault;
 use crate::config::paths::CONNECTED;
@@ -16,7 +16,8 @@ use crate::error::codes::connect as codes;
 use crate::error::Code;
 use crate::model::{ConnectionReport, ConnectionStanding};
 use crate::plugin::configuration;
-use crate::test_support::requests::REQUESTS;
+use crate::test_support::adapted::answered;
+use crate::test_support::requests::{intake, REQUESTS};
 use crate::within::stands;
 
 const THEIRS: &str = "every request and everybody it knows";
@@ -127,6 +128,7 @@ impl Used {
                     name: "lemonfiber-a1b2c3".to_owned(),
                     id: "77".to_owned(),
                 });
+                kept.reach = Reach::Open;
             }
         });
         assert!(changed.is_ok());
@@ -266,7 +268,7 @@ async fn once_let_in_it_stands_as_at_its_first_start_and_only_once() {
 
     assert!(resumed(&used.ctx).await.is_ok());
     assert!(used.emptied() && !used.pending());
-    assert!(used.reread());
+    assert!(owed(&used.ctx), "it is stopped and owes being set up");
     assert_eq!(
         used.vault.writes().len(),
         2,
@@ -336,30 +338,109 @@ async fn one_that_cannot_start_over_is_put_back_whole() {
         resumed(&used.ctx).await.err().map(|why| why.code),
         Some(codes::NOT_STARTED_OVER)
     );
-    assert!(used.whole() && used.pending());
+    assert!(used.whole() && used.pending() && !owed(&used.ctx));
 }
 
-/// An engine that would not read the directory anew leaves the service stopped, with what it
-/// held still aside, and the next run ends it.
+/// Whether a request service here is written down as emptied and not set up.
+fn owed(ctx: &Ctx) -> bool {
+    matches!(super::super::unset(ctx), Ok(Some(_)))
+}
+
+/// Whether anything was started in what `used` ran after the first `from` commands.
+fn started(used: &Used, from: usize) -> bool {
+    let ran = used.runner.seen().split_off(from);
+    ran.iter().any(|line| line.iter().any(|word| word == "up"))
+}
+
+/// An engine that would not read the directory anew leaves the service stopped, and the next
+/// time it is to be set up starts it.
 #[tokio::test(start_paused = true)]
 async fn it_is_not_started_on_a_directory_the_engine_did_not_read_anew() {
     let mut used = Used::new("over-unread", FakeArchive::roomy(), true);
     assert!(used.answered(true).await.is_ok());
     used.let_in();
+    assert!(resumed(&used.ctx).await.is_ok());
     let (volumes, starts) = (Arc::clone(&used.volumes), used.runner.seen().len());
     used.ctx.seams.engine_volumes = Volumed::silent() as Arc<_>;
 
-    assert_eq!(
-        resumed(&used.ctx).await.err().map(|why| why.code),
-        Some(codes::NOT_STARTED_OVER)
-    );
-    let ran = used.runner.seen().split_off(starts);
-    assert!(!ran.iter().any(|line| line.iter().any(|word| word == "up")));
-    assert!(stands(&used.aside) && used.pending());
+    assert!(super::super::opened(&used.ctx).await.is_some());
+    assert!(!started(&used, starts) && owed(&used.ctx));
 
     used.ctx.seams.engine_volumes = volumes as Arc<_>;
+    assert_eq!(super::super::opened(&used.ctx).await, None);
+    assert!(started(&used, starts) && used.reread());
+}
+
+/// Emptied, it stays stopped until it is about to be set up, is stopped again where that did not
+/// set it up, and owes nothing once it did.
+#[tokio::test(start_paused = true)]
+async fn an_emptied_request_service_is_never_left_running_without_an_owner() {
+    let used = Used::new("over-unset", FakeArchive::roomy(), true);
+    assert!(used.answered(true).await.is_ok());
+    used.let_in();
+    let before = used.runner.seen().len();
+
     assert!(resumed(&used.ctx).await.is_ok());
-    assert!(used.emptied() && !used.pending() && used.reread());
+    assert!(!started(&used, before) && owed(&used.ctx));
+
+    used.http
+        .from_now(intake("initialized"), vec![answered(&false)]);
+    assert_eq!(super::super::opened(&used.ctx).await, None);
+    let opened = used.runner.seen().len();
+    let said = super::super::closed(&used.ctx).await;
+    assert!(said.is_some_and(|one| matches!(one.state, crate::seed::State::Failed { .. })));
+    let after = used.runner.seen().split_off(opened);
+    assert!(after
+        .iter()
+        .any(|line| line.iter().any(|word| word == "stop")));
+    assert!(owed(&used.ctx));
+
+    used.http
+        .from_now(intake("initialized"), vec![answered(&true)]);
+    assert_eq!(super::super::opened(&used.ctx).await, None);
+    assert_eq!(super::super::closed(&used.ctx).await, None);
+    assert!(!owed(&used.ctx));
+}
+
+/// One that is emptied and stopped knows nobody, so it neither starts over again nor keeps a
+/// server from being connected or left.
+#[tokio::test(start_paused = true)]
+async fn one_that_owes_being_set_up_knows_nobody() {
+    let used = Used::new("over-knows-nobody", FakeArchive::roomy(), true);
+    assert!(used.answered(true).await.is_ok());
+    used.let_in();
+    assert!(resumed(&used.ctx).await.is_ok() && owed(&used.ctx));
+    used.http
+        .from_now(intake("initialized"), vec![Answer::unreached("stopped")]);
+
+    let over = super::used(&used.ctx, crate::connecting::refusing::requests_in_use).await;
+
+    assert_eq!(over.map_err(|why| why.code), Ok(None));
+}
+
+/// A request service whose plugin is gone owes nothing, so it holds nothing up.
+#[tokio::test(start_paused = true)]
+async fn one_that_is_not_installed_any_more_does_not_start_over() {
+    let used = Used::new("over-gone", FakeArchive::roomy(), true);
+    assert!(used.answered(true).await.is_ok());
+    used.let_in();
+    let register = crate::app::plugins::read(&used.ctx);
+    let mut register = register.unwrap_or_else(|why| unreachable!("{}", why.summary));
+    register.forget(REQUESTS.plugin);
+    let at = crate::app::plugins::kept_at(&used.ctx);
+    assert!(record::keep(at.as_deref(), &register).is_ok());
+
+    assert!(resumed(&used.ctx).await.is_ok());
+
+    assert!(!used.pending() && used.whole() && !owed(&used.ctx));
+}
+
+/// Once emptied, what is refused says so and where everything it held is.
+#[test]
+fn what_is_said_of_an_emptied_one_names_the_backup() {
+    let said = crate::connecting::refusing::emptied_not_set_up("Asking", "no room", Some("/b.tar"));
+    assert!(said.summary.contains("emptied") && said.meaning.contains("/b.tar"));
+    assert!(!said.meaning.contains("keeps what it holds"));
 }
 
 /// Leaving the server before it let lemonfiber in keeps every request, also where a start over
@@ -531,7 +612,10 @@ async fn a_start_over_on_the_way_back_that_was_cut_off_is_finished() {
         ..Leaving::default()
     });
 
-    assert_eq!(told(&used.ctx, &yes).await.err(), Some(codes::NOT_STANDING));
+    assert_eq!(
+        told(&used.ctx, &yes).await.err(),
+        Some(codes::OURS_NOT_BACK)
+    );
     assert!(used.whole() && used.pending());
 
     used.http.from_now(at("who"), vec![ours()]);

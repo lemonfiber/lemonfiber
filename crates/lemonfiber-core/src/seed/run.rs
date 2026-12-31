@@ -63,6 +63,7 @@ pub(crate) use unconnected::seeded;
 mod watching;
 // The request service's connection to the media server, held at the request gate's route
 // to it.
+mod letting_go;
 mod linking;
 mod listening;
 // The request service linked to Plex in the mode PLEX_LINK_MODE names.
@@ -90,6 +91,7 @@ pub(crate) use applications::resync_application;
 pub(crate) use baseline::{load_baseline, save_baseline, written_baseline, Loaded};
 use clients::{category_for, held, Held};
 pub(crate) use connecting::carried;
+pub(crate) use crossing::handed_the_credential_of;
 pub(crate) use curating::curators;
 pub(crate) use enveloping::guarding_installed;
 pub(crate) use filing::completed;
@@ -100,6 +102,7 @@ pub(crate) use following::{
 pub(crate) use fronting::{proxying, republished_since, served};
 pub(crate) use furnishing::media_folders;
 use identity::seed_request_identity;
+pub(crate) use letting_go::{keyless, unrouted};
 pub(crate) use managing::{managed_telling, managed_wirings};
 pub(crate) use quality::{explained, proved, reapplied, reconciled, reprofile};
 pub(crate) use rendering::{follow, rerender};
@@ -119,8 +122,8 @@ pub(crate) use withholding::{
 };
 
 /// Finish leaving a media server of the operator's own where a run before this one began to,
-/// start the request service over where one is connected in place of another, wire the stack, and try each connection the pass found not answering again after the
-/// rest of it, as [`again::UNANSWERED`] allows: a service still starting when it was
+/// empty the request service where one is connected in place of another, wire the stack, and try
+/// each connection the pass found not answering again after the rest of it, as [`again::UNANSWERED`] allows: a service still starting when it was
 /// reached answers within it. Once the passes are done, each claim recipe whose part
 /// answers `Ours` and that has not held since its plugin was installed or updated runs. The
 /// listener the stack's services reach the core at is served throughout.
@@ -128,8 +131,16 @@ pub(crate) async fn seed(ctx: &Ctx, adopt: bool) -> Result<crate::seed::Report, 
     crate::connecting::run::resumed(ctx).await?;
     Box::pin(crate::connecting::run::started_over(ctx)).await?;
     let served = Box::pin(listening::served(ctx, Drawing::Afresh)).await;
-    let first = Box::pin(pass(ctx, adopt)).await?;
-    let mut report = again::settled(first, again::UNANSWERED, || Box::pin(pass(ctx, adopt))).await;
+    let first = Box::pin(pass(ctx, adopt)).await;
+    let ran = match first {
+        Ok(first) => {
+            Ok(again::settled(first, again::UNANSWERED, || Box::pin(pass(ctx, adopt))).await)
+        }
+        Err(why) => Err(why),
+    };
+    let closed = Box::pin(crate::connecting::run::closed(ctx)).await;
+    let mut report = ran?;
+    report.wirings.extend(closed);
     report
         .wirings
         .extend(crate::app::plugins::claimed::seeded(ctx).await);
@@ -455,6 +466,7 @@ async fn seed_media_server(
     // gives it an owner. A request service with none refuses the credential, and a
     // pass that asked it for anything first would report a fresh stack as broken and
     // then, in the same run, fix what it had just reported.
+    wirings.extend(Box::pin(crate::connecting::run::opened(ctx)).await);
     let (identity_wirings, identity_records) =
         seed_request_identity(ctx, services, fillers, baseline, server, admin).await;
     baseline.merge(&identity_records);

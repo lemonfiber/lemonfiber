@@ -4,7 +4,7 @@ use lemonfiber_fixtures::http::{Answer, Fake};
 
 use super::super::tests::{asked, at, kept, machine, ours, told, who, ID};
 use super::{left_behind, resumed};
-use crate::app::targets::connected::{recorded, Account, Connected};
+use crate::app::targets::connected::{recorded, Account, Connected, Reach};
 use crate::app::{Ctx, Leaving, Owning};
 use crate::config::paths::CONNECTED;
 use crate::error::codes::connect as codes;
@@ -73,6 +73,7 @@ fn connected(name: &str, http: &Arc<Fake>) -> Ctx {
     let mut connected: Connected =
         serde_json::from_str(&record).unwrap_or_else(|why| unreachable!("{why}"));
     connected.account = Some(person("lemonfiber-a1b2c3", "ours"));
+    connected.reach = Reach::Open;
     connected.people = vec![person("ana", "7"), person("bo", "8")];
     connected.keys = serde_json::from_value(serde_json::json!([
         { "app": "gate-a1b2c3", "sha256": sha256(OUR_KEY) }
@@ -366,7 +367,7 @@ async fn an_account_that_could_not_sign_in_to_go_is_not_taken_for_gone() {
     let refused = resumed(&ctx).await.err();
 
     let named = refused.map(|why| (why.code, why.meaning.contains("lemonfiber-a1b2c3")));
-    assert_eq!(named, Some((codes::NOT_ANSWERING_TO_LEAVE, true)));
+    assert_eq!(named, Some((codes::THERE_STILL, true)));
     assert!(kept(&ctx));
 }
 
@@ -390,4 +391,87 @@ async fn what_stays_there_after_an_uninstall_is_named() {
     assert!(left_behind(&ctx).is_some_and(|one| one.what.contains("can't be read")));
     assert!(std::fs::write(&at, "null").is_ok());
     assert_eq!(left_behind(&ctx), None);
+}
+
+/// What is left half done is said as that, with what is there still, and the same command
+/// finishes it.
+#[tokio::test(start_paused = true)]
+async fn a_half_finished_leave_is_said_and_disconnecting_again_finishes_it() {
+    let http = serving(who(ID, true), &[media::serve("revoke")]);
+    let ctx = connected("half", &http);
+    let first = agreed((&ctx, &http), &["bo"], false).await;
+    assert_eq!(
+        first.map(|one| one.standing),
+        Some(ConnectionStanding::HalfLeft)
+    );
+    let read = told(&ctx, &Owning::Read).await.ok();
+    let keys = read.as_ref().and_then(|one| one.leaving.as_ref());
+    assert_eq!(
+        read.as_ref().map(|one| one.standing),
+        Some(ConnectionStanding::HalfLeft)
+    );
+    assert_eq!(keys.map(|one| one.keys.len()), Some(1));
+
+    let again = serving(who(ID, true), &[]);
+    let ctx = ctx.with_http(Arc::clone(&again) as Arc<dyn crate::ports::http::Http>);
+    again.from_now(at("who"), vec![who(ID, true)]);
+    let asked = told(&ctx, &leaving(&[], false, None)).await.ok();
+    let offer = asked.and_then(|one| one.agreement);
+    assert!(offer.is_some() && acted(&again).is_empty());
+    again.from_now(at("who"), vec![who(ID, true), ours()]);
+    let ended = told(&ctx, &leaving(&[], false, offer.as_deref())).await;
+
+    assert_eq!(ended.map(|one| one.standing), Ok(ConnectionStanding::None));
+    assert!(!kept(&ctx));
+}
+
+/// Once the server is being left nothing is made there, and what was made just before is named
+/// and keeps lemonfiber's own account.
+#[tokio::test(start_paused = true)]
+async fn a_key_made_while_leaving_keeps_the_account_and_is_named() {
+    let http = serving(who(ID, true), &[]);
+    let ctx = connected("meanwhile", &http);
+    let before = recorded(&ctx).ok().flatten();
+    let before = before.unwrap_or_else(|| unreachable!("it is connected"));
+    let changed = crate::app::record::changed::<Option<Connected>>(&ctx, CONNECTED, &mut |kept| {
+        if let Some(connected) = kept {
+            connected.people.push(Account {
+                name: "carol".to_owned(),
+                id: "9".to_owned(),
+            });
+            let late = connected.keys.first().cloned();
+            connected.keys.extend(late.map(|mut key| {
+                key.app = "late-a1b2c3".to_owned();
+                key
+            }));
+        }
+    });
+    assert!(changed.is_ok());
+
+    let since = super::super::taking_out::made_since(&ctx, &before, &[]);
+
+    let named: Vec<String> = since
+        .map(|since| since.into_iter().map(|one| one.what).collect())
+        .unwrap_or_default();
+    assert!(named.contains(&"late-a1b2c3".to_owned()), "{named:?}");
+    assert!(named.contains(&"carol".to_owned()), "{named:?}");
+}
+
+/// Where the server is silent nobody is written down to be removed, since the offer said that
+/// everybody stays.
+#[tokio::test(start_paused = true)]
+async fn forgetting_a_silent_server_writes_nobody_down_to_be_removed() {
+    let http = serving(Answer::unreached("refused"), &[]);
+    let ctx = connected("forgotten", &http);
+    let offer = told(&ctx, &leaving(&["bo"], true, None)).await.ok();
+    let offer = offer.and_then(|one| one.agreement);
+    let silent = Answer::unreached("refused");
+    let asks = usize::try_from(crate::patience::RESTART.asks).unwrap_or_default();
+    http.from_now(at("who"), vec![silent; asks + 1]);
+
+    let left = told(&ctx, &leaving(&["bo"], true, offer.as_deref())).await;
+
+    assert_eq!(left.err(), Some(codes::OURS_NOT_BACK));
+    let going = recorded(&ctx).ok().flatten().and_then(|one| one.leaving);
+    assert_eq!(going, Some(Vec::new()));
 }

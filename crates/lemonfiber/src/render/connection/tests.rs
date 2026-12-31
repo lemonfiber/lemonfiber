@@ -26,7 +26,6 @@ fn report(standing: ConnectionStanding) -> ConnectionReport {
                 ending: "a1b2c3".to_owned(),
             },
             ConnectionMaking::People,
-            ConnectionMaking::Library,
         ],
         reads: Vec::new(),
         folders: Vec::new(),

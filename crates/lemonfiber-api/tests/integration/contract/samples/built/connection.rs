@@ -24,7 +24,6 @@ pub(in super::super) fn a_connection() -> lemonfiber_core::model::ConnectionRepo
                 ending: "a1b2c3".to_owned(),
             },
             ConnectionMaking::People,
-            ConnectionMaking::Library,
         ],
         reads: vec!["whether that server sees one file".to_owned()],
         folders: vec![lemonfiber_core::model::ConnectionFolder {

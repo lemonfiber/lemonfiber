@@ -332,6 +332,14 @@ pub(super) const RECORDED: &[Entry] = &[
         at: Paths::connected,
     },
     Entry {
+        accessor: "unset",
+        what: "which request service was emptied and is not set up yet",
+        why: "Until lemonfiber set it up again it answers whoever opens its page first, so it is \
+              kept stopped, and the next wiring of the stack sets it up.",
+        secret: false,
+        at: Paths::unset,
+    },
+    Entry {
         accessor: "unconnected",
         what: "how many connections between the services the last wiring left to be made",
         why: "A start says how many are left and which command makes them, until a wiring \

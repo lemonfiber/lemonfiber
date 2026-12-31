@@ -104,6 +104,19 @@ pub(super) const ON_PEOPLE: [Act; 10] = [
     (source::CAPABILITY, "withdraw"),
 ];
 
+/// The acts that make something there, which none does once the server is being left.
+const MAKING: [Act; 2] = [(serve::CAPABILITY, "mint"), (source::CAPABILITY, "invite")];
+
+/// Said of an act that would make something at a server that is being left.
+pub(super) const BEING_LEFT: &str =
+    "this media server is being disconnected, so nothing is made there any more";
+
+/// Said of a sign-in, and of an act of whoever signed in, while no media server is lemonfiber's to
+/// sign anybody in at.
+pub(super) const NOT_IN_YET: &str =
+    "the media server is being changed, so nobody can sign in to it through lemonfiber until that \
+     is finished";
+
 /// Said of an act left to whoever runs the server.
 pub(super) const NOT_RUN: &str =
     "lemonfiber does not run this media server, so it changed nothing there";
@@ -251,12 +264,18 @@ impl Permit for Held {
                 None => return Ok(None),
             },
         };
+        if MAKING.contains(&act) && (connected.leaving.is_some() || connected.returning) {
+            return Err(BEING_LEFT.to_owned());
+        }
         let leaves_another = act == (connect::CAPABILITY, "leave")
             && !connected.account.as_ref().is_some_and(|account| {
                 posted::<people::On>(call.asked).is_ok_and(|on| on.id == account.id)
             });
         if leaves_another {
             return Err(people::THERE_BEFORE.to_owned());
+        }
+        if connected.closed() && (THEIR_OWN.contains(&act) || AS_THEM.contains(&act)) {
+            return Err(NOT_IN_YET.to_owned());
         }
         let listed =
             READING.contains(&act) || THEIR_OWN.contains(&act) || COMING_AND_GOING.contains(&act);

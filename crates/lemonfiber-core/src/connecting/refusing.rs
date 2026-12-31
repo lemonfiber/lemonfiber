@@ -10,7 +10,10 @@ use crate::error::{Problem, Remedy};
 
 mod returning;
 
-pub(crate) use returning::{not_answering_to_leave, not_back, requests_would_stay, wired_again};
+pub(crate) use returning::{
+    another_behind, credential_beside, emptied_not_set_up, not_answering_to_leave, not_back,
+    not_let_go, not_put_back, not_started_over, requests_would_stay, there_still, wired_again,
+};
 
 /// The most characters shown of what a server or a transport said for itself.
 const LONGEST_SAID: usize = 200;
@@ -103,7 +106,8 @@ pub(crate) fn not_a_folder(given: &str) -> Problem {
         ),
         format!(
             "One starts at the top, holds no step back and nothing that is not seen, and is at \
-             most 1024 characters. {UNCHANGED}"
+             most {} characters. {UNCHANGED}",
+            super::folders::LONGEST
         ),
         Remedy::new("Give the path your server itself shows for lemonfiber's media folder")
             .with_detail("such as /media or D:\\Media"),
@@ -178,8 +182,8 @@ pub(crate) fn runs_here(name: &str) -> Problem {
     Problem::new(
         connect::ALREADY_CONNECTED,
         format!("{name}, your own media server, runs on this machine and is connected"),
-        "This could stop it or start another in its place, and lemonfiber does neither to a \
-         server of yours. Nothing was changed.",
+        "lemonfiber cannot tell whether it is part of what was found here. If it is, this would \
+         stop it or start another in its place. Nothing was changed.",
         Remedy::new("Disconnect it first, then do this again")
             .with_detail("lemonfiber media-server disconnect"),
     )
@@ -244,27 +248,6 @@ pub(crate) fn nothing_starts_over() -> Problem {
     .in_state(crate::error::State::Guided)
 }
 
-/// The refusal where the request service, called `name`, could not start over for `why`.
-pub(crate) fn not_started_over(name: &str, why: &str) -> Problem {
-    Problem::new(
-        connect::NOT_STARTED_OVER,
-        format!("{name} could not start over: {}", cut(why, LONGEST_SAID)),
-        "It keeps what it holds, and a backup that was made of it stays.",
-        Remedy::new("Put right what it names, and do this again"),
-    )
-}
-
-/// The refusal where what the request service, called `name`, held could not be put back for
-/// `why`, which names where it is.
-pub(crate) fn not_put_back(name: &str, why: &str) -> Problem {
-    Problem::new(
-        connect::NOT_STARTED_OVER,
-        format!("{name} is stopped: {}", cut(why, LONGEST_SAID)),
-        "Nothing it held is lost, and a backup that was made of it stays.",
-        Remedy::new("Put right what it names, and do this again"),
-    )
-}
-
 /// The refusal while the request service, called `name`, does not say whether it is set up.
 pub(crate) fn requests_unread(name: &str) -> Problem {
     Problem::new(
@@ -281,8 +264,10 @@ pub(crate) fn none_connected() -> Problem {
         connect::NOT_CONNECTED,
         "no media server of your own is connected",
         "The stack uses the media server lemonfiber runs. Nothing was changed.",
-        Remedy::new("Connect yours at the address you open it at")
-            .with_detail("lemonfiber media-server connect http://192.168.1.20:8096"),
+        Remedy::new("Connect yours at the address you open it at").with_detail(format!(
+            "lemonfiber media-server connect {}",
+            super::EXAMPLE_ADDRESS
+        )),
     )
 }
 

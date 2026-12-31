@@ -10,6 +10,7 @@ use std::net::Ipv4Addr;
 use lemonfiber_contract::capabilities::media::serve;
 use lemonfiber_contract::capabilities::proxy::front;
 
+mod apart;
 mod subnets;
 
 pub use subnets::{PREFIX, RANGE};

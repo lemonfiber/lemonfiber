@@ -14,9 +14,7 @@ use crate::ports::docker::Lifecycle;
 /// Prove the connected server at the address in `asked`, and reach it there from now on
 /// where the operator agreed.
 pub(super) async fn moved(ctx: &Ctx, asked: &Connecting) -> Result<ConnectionReport, Box<Problem>> {
-    let Some(connected) = standing_now(ctx)? else {
-        return Err(Box::new(refusing::none_connected()));
-    };
+    let connected = standing_now(ctx)?;
     let candidate = Candidate::here(ctx)?;
     let household = asked.household.clone();
     let given = given(&Connecting {

@@ -2,17 +2,20 @@
 //!
 //! Its administrator's password is not with the filler while the line to somebody's own server
 //! may still stand, wherever this is cut off: the filler holds nothing from before the line goes
-//! until that server itself answers. Until then the record says that it is returning, which the
-//! next time the stack is wired finishes.
+//! until that server itself answers. Nothing else in the stack reaches either of the two until
+//! what the services beside it hold for the one that is left is gone. Until then the record says
+//! that it is returning, which the next time the stack is wired finishes.
 
-use super::{recorded, started, starting_over, Candidate, Connected, DOING};
+use super::{
+    beside, changed, recorded, started, starting_over, Candidate, Connected, Reach, DOING,
+};
 use crate::app::credentials::pending::pending;
 use crate::app::targets::connected::still;
 use crate::app::targets::forget_secret;
 use crate::app::{record, targets, Ctx};
 use crate::config::paths::CONNECTED;
 use crate::connecting::refusing;
-use crate::error::Problem;
+use crate::error::{Diagnose as _, Problem};
 use crate::patience::RESTART;
 use crate::ports::service::Connecting as _;
 
@@ -29,12 +32,15 @@ pub(super) async fn left(ctx: &Ctx, candidate: &Candidate) -> Result<(), Box<Pro
     };
     started(ctx, candidate).await?;
     answers_again(ctx, candidate, &theirs).await?;
+    beside::let_go(ctx, candidate).await?;
     Box::pin(starting_over::gone_back(ctx)).await?;
     let there = crate::config::CONNECTED_SERVER_PASSWORD_KEY;
     for setting in [there.to_owned(), pending(there)] {
-        let _ = forget_secret(ctx, &setting, DOING);
+        forget_secret(ctx, &setting, DOING).map_err(|why| Box::new(why.problem()))?;
     }
     crate::settings::noted(ctx, crate::settings::own::MEDIA_FOLDER_THERE, None)?;
+    changed(ctx, &mut |connected| connected.reach = Reach::Opening)?;
+    started(ctx, candidate).await?;
     record::changed::<Option<Connected>>(ctx, CONNECTED, &mut |kept| *kept = None)?;
     handed_back(ctx)
 }
@@ -56,6 +62,7 @@ fn returning(ctx: &Ctx, candidate: &Candidate) -> Result<Option<String>, Box<Pro
         targets::beside_env(ctx, CONNECTED).as_deref(),
         &Some(Connected {
             returning: true,
+            reach: Reach::Apart,
             code: None,
             ..connected
         }),

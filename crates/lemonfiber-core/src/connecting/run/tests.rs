@@ -212,7 +212,6 @@ async fn before_the_yes_everything_made_is_named_and_nothing_is_changed() {
             },
             ConnectionMaking::Keys { ending: mark },
             ConnectionMaking::People,
-            ConnectionMaking::Library,
         ]
     );
     assert!(!kept(&ctx));

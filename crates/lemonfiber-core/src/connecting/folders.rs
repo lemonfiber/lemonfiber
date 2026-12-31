@@ -11,7 +11,7 @@ use lemonfiber_manifest::container::draws_nothing;
 use lemonfiber_words::text::shown::hidden;
 
 /// The most characters of a path given.
-const LONGEST: usize = 1024;
+pub(crate) const LONGEST: usize = 1024;
 
 /// The most entries looked at for a file.
 const LOOKED_AT: usize = 10_000;

@@ -9,30 +9,34 @@
 //! then knows the people of a server that is gone, so it starts over, under the rules it does
 //! under as one is connected.
 
-use std::collections::BTreeSet;
-
 use lemonfiber_contract::capabilities::server::connect;
 
+use super::letting_in::reachable;
 use super::returning::left;
+use super::staying::{made_there, unsure};
+use super::taking_out::{all_of_it, taken_out, Out};
 use super::{changed, none, read, standing, standing_now, starting_over, Candidate};
-use crate::app::targets::connected::{recorded, Account, Connected, StartingOver};
+use crate::app::targets::connected::{recorded, Connected, Reach, StartingOver};
 use crate::app::{Ctx, Leaving};
 use crate::connecting::refusing;
 use crate::error::Problem;
 use crate::model::{
     ConnectionLeaving, ConnectionLeft, ConnectionPerson, ConnectionReport, ConnectionStanding,
 };
-use crate::ports::service::{Connecting as _, Failure};
-use crate::uninstall::Outside;
+use crate::ports::service::Connecting as _;
 
 /// Leave the connected server as `asked`.
 pub(super) async fn disconnected(
     ctx: &Ctx,
     asked: &Leaving,
 ) -> Result<ConnectionReport, Box<Problem>> {
-    let Some(connected) = standing_now(ctx)? else {
-        return Err(Box::new(refusing::none_connected()));
-    };
+    let begun = recorded(ctx)?.filter(|one| {
+        one.returning || (one.leaving.is_some() && !asked.forget && asked.remove.is_empty())
+    });
+    if let Some(begun) = begun {
+        return finishing(ctx, &begun, asked).await;
+    }
+    let connected = standing_now(ctx)?;
     let candidate = Candidate::here(ctx)?;
     let Some(account) = connected.account.clone() else {
         return given_up(ctx, &candidate, &connected, asked).await;
@@ -74,12 +78,61 @@ pub(super) async fn disconnected(
     if let Some(over) = &over {
         Box::pin(starting_over::backed_up(ctx, over)).await?;
     }
+    let going = if adapter.is_none() { Vec::new() } else { going };
     begun(ctx, &connected, &going, over.as_ref()).await?;
-    let there_still = match adapter {
-        None => all_of_it(&connected, &account),
+    let out = match adapter {
+        None => Out {
+            there_still: all_of_it(&connected, &account),
+            taken_for_gone: None,
+        },
         Some(adapter) => taken_out(ctx, &candidate, &adapter).await?,
     };
-    finished(ctx, &candidate, (leaving, there_still), asked.forget).await
+    finished(ctx, &candidate, (leaving, out), asked.forget).await
+}
+
+/// Finish leaving the server of `begun`, which a run before this one began to and did not end,
+/// once the operator agreed to that.
+async fn finishing(
+    ctx: &Ctx,
+    begun: &Connected,
+    asked: &Leaving,
+) -> Result<ConnectionReport, Box<Problem>> {
+    let as_far = if begun.returning {
+        "returning"
+    } else {
+        "half left"
+    };
+    let offer = crate::agreement::sealed(&[&begun.server.id, as_far]);
+    if !answered(ctx, asked, &offer, None)? {
+        return Ok(ConnectionReport {
+            agreement: Some(offer),
+            ..standing(begun)
+        });
+    }
+    resumed(ctx).await?;
+    Ok(ConnectionReport {
+        unwired: wired_again(ctx).await,
+        ..none()
+    })
+}
+
+/// What a leave that takes the accounts of `going` out and did not end has still to take out of
+/// the server of `connected`.
+pub(super) fn unfinished(connected: &Connected, going: &[String]) -> ConnectionLeaving {
+    ConnectionLeaving {
+        account: connected.account.as_ref().map(|one| one.name.clone()),
+        keys: connected.keys.iter().map(|key| key.app.clone()).collect(),
+        people: connected
+            .people
+            .iter()
+            .map(|one| ConnectionPerson {
+                name: one.name.clone(),
+                stays: !going.contains(&one.id),
+            })
+            .collect(),
+        forgets: false,
+        left: unsure(connected),
+    }
 }
 
 /// Whether the operator agreed to `offer`, and apart from it to `over` starting over.
@@ -132,30 +185,38 @@ async fn given_up(
     ended(ctx, candidate).await?;
     Ok(ConnectionReport {
         leaving: Some(leaving),
+        unwired: wired_again(ctx).await,
         ..none()
     })
 }
 
-/// Finish leaving the server where a run before this one began to and was cut off.
+/// Finish what a run before this one began and was cut off in: leaving the server, or letting
+/// the stack reach it.
 ///
 /// # Errors
 ///
 /// Why it could not be finished, which leaves it begun: nothing is to be made there anew.
 pub(crate) async fn resumed(ctx: &Ctx) -> Result<(), Box<Problem>> {
-    let begun = recorded(ctx)?
-        .filter(|connected| connected.returning || connected.leaving.is_some())
-        .filter(|_| !ctx.dry_run);
-    let Some(connected) = begun else {
+    let Some(connected) = recorded(ctx)?.filter(|_| !ctx.dry_run) else {
         return Ok(());
     };
+    if !connected.returning && connected.leaving.is_none() {
+        if connected.account.is_some() && connected.reach != Reach::Open {
+            return reachable(ctx, &Candidate::here(ctx)?).await;
+        }
+        return Ok(());
+    }
     let candidate = Candidate::here(ctx)?;
     if connected.returning {
         return left(ctx, &candidate).await;
     }
     if let Some(adapter) = there(ctx, &candidate, &connected).await {
-        if taken_out(ctx, &candidate, &adapter).await?.is_empty() {
+        let there_still = taken_out(ctx, &candidate, &adapter).await?.there_still;
+        if there_still.is_empty() {
             return ended(ctx, &candidate).await;
         }
+        let name = &connected.server.name;
+        return Err(Box::new(refusing::there_still(name, &there_still)));
     }
     let there_still = connected
         .account
@@ -237,198 +298,21 @@ async fn begun(
     })
 }
 
-/// Take out what lemonfiber made there, as the record says it is being left, and answer
-/// what is there still. lemonfiber's own account goes only once nothing else is left.
-async fn taken_out(
-    ctx: &Ctx,
-    candidate: &Candidate,
-    adapter: &connect::Adapter,
-) -> Result<Vec<ConnectionLeft>, Box<Problem>> {
-    let Some(connected) = recorded(ctx)? else {
-        return Ok(Vec::new());
-    };
-    let going = connected.leaving.clone().unwrap_or_default();
-    let mut there_still = without_people(ctx, candidate, &connected, &going).await;
-    there_still.extend(without_keys(ctx, candidate, &connected).await);
-    if let Some(account) = connected.account.filter(|_| there_still.is_empty()) {
-        there_still.extend(without_own(ctx, adapter, &account, connected.own_going).await?);
-    }
-    Ok(there_still)
-}
-
-/// Remove lemonfiber's own `account`, and answer whether it is there still. One an earlier run
-/// asked to be removed, as `asked_before` says, and that can sign in no more, is gone.
-async fn without_own(
-    ctx: &Ctx,
-    adapter: &connect::Adapter,
-    account: &Account,
-    asked_before: bool,
-) -> Result<Option<ConnectionLeft>, Box<Problem>> {
-    changed(ctx, &mut |connected| connected.own_going = true)?;
-    let failure = match adapter.leave(&account.id).await {
-        Ok(()) => return Ok(None),
-        Err(failure) => failure,
-    };
-    if matches!(failure, Failure::Unauthorised { .. }) {
-        if asked_before {
-            ctx.narrator.say(&taken_for_gone(&account.name)).await;
-            return Ok(None);
-        }
-        changed(ctx, &mut |connected| connected.own_going = false)?;
-    }
-    Ok(Some(still(&account.name, &failure)))
-}
-
-/// What is said of lemonfiber's own account, called `name`, where its removal was asked for by
-/// a run that was cut off.
-fn taken_for_gone(name: &str) -> String {
-    format!(
-        "Your server was asked to remove lemonfiber's account {name} before, and lets it sign in \
-         no more, so it is taken for removed"
-    )
-}
-
-/// Remove the accounts of `going` that are there, and answer whose are there still.
-async fn without_people(
-    ctx: &Ctx,
-    candidate: &Candidate,
-    connected: &Connected,
-    going: &[String],
-) -> Vec<ConnectionLeft> {
-    let leaving = connected
-        .people
-        .iter()
-        .filter(|one| going.contains(&one.id));
-    let leaving: Vec<&Account> = leaving.collect();
-    if leaving.is_empty() {
-        return Vec::new();
-    }
-    let Some(household) = candidate.server.identifying(ctx).await else {
-        return leaving.iter().map(|one| unasked(&one.name)).collect();
-    };
-    let there = match household.household().await {
-        Ok(there) => there,
-        Err(failure) => {
-            return leaving
-                .iter()
-                .map(|one| still(&one.name, &failure))
-                .collect()
-        }
-    };
-    let mut there_still = Vec::new();
-    for one in leaving {
-        if there.iter().any(|member| member.id == one.id) {
-            if let Err(failure) = household.withdraw(&one.id).await {
-                there_still.push(still(&one.name, &failure));
-            }
-        }
-    }
-    there_still
-}
-
-/// Revoke the keys lemonfiber made there, and answer which are there still.
-async fn without_keys(
-    ctx: &Ctx,
-    candidate: &Candidate,
-    connected: &Connected,
-) -> Vec<ConnectionLeft> {
-    if connected.keys.is_empty() {
-        return Vec::new();
-    }
-    let Some(server) = candidate.server.administering(ctx).await else {
-        return connected.keys.iter().map(|key| unasked(&key.app)).collect();
-    };
-    let ending = format!("-{}", connected.mark);
-    let mut there_still = Vec::new();
-    for key in &connected.keys {
-        let app = key.app.strip_suffix(&ending).unwrap_or(&key.app);
-        let revoked = match server.filed_as(app).await {
-            Ok(held) => {
-                let mut revoked = Ok(());
-                for held in held {
-                    revoked = revoked.and(server.revoke(&held).await);
-                }
-                revoked
-            }
-            Err(failure) => Err(failure),
-        };
-        if let Err(failure) = revoked {
-            there_still.push(still(&key.app, &failure));
-        }
-    }
-    there_still
-}
-
-/// `what`, there still since the server could not be asked to take it out.
-fn unasked(what: &str) -> ConnectionLeft {
-    ConnectionLeft {
-        what: what.to_owned(),
-        why: UNASKED.to_owned(),
-    }
-}
-
-/// Each thing lemonfiber began to make there and never learned the outcome of.
-fn unsure(connected: &Connected) -> Vec<ConnectionLeft> {
-    connected
-        .minting
-        .iter()
-        .chain(&connected.inviting)
-        .chain(&connected.letting_in)
-        .collect::<BTreeSet<&String>>()
-        .into_iter()
-        .map(|what| ConnectionLeft {
-            what: what.clone(),
-            why: UNSURE.to_owned(),
-        })
-        .collect()
-}
-
-/// `what`, there still for `failure`.
-fn still(what: &str, failure: &Failure) -> ConnectionLeft {
-    ConnectionLeft {
-        what: what.to_owned(),
-        why: failure.to_string(),
-    }
-}
-
-/// The name of everything lemonfiber made there but people's accounts.
-fn made_there(connected: &Connected, account: &Account) -> Vec<String> {
-    std::iter::once(account.name.clone())
-        .chain(connected.keys.iter().map(|key| key.app.clone()))
-        .collect()
-}
-
-/// Everything lemonfiber made there, left because the server does not answer.
-fn all_of_it(connected: &Connected, account: &Account) -> Vec<ConnectionLeft> {
-    made_there(connected, account)
-        .into_iter()
-        .map(|what| ConnectionLeft {
-            what,
-            why: NOT_ANSWERING.to_owned(),
-        })
-        .collect()
-}
-
-/// Why something is there still where the server could not be asked to take it out.
-const UNASKED: &str = "the server could not be asked to take it out";
-
-/// Why something may be there that lemonfiber cannot take out.
-const UNSURE: &str = "lemonfiber began to make it and never learned whether it was made. Look \
-                      for it there, and remove it only if you did not make it yourself";
-
-/// Why what lemonfiber made at a server that is forgotten is there still.
-const NOT_ANSWERING: &str = "the server did not answer, so nothing was taken out of it";
-
 /// The report of a server left with `there_still`, the connection forgotten where nothing is
 /// or it is to be forgotten with it.
 async fn finished(
     ctx: &Ctx,
     candidate: &Candidate,
-    (leaving, there_still): (ConnectionLeaving, Vec<ConnectionLeft>),
+    (leaving, out): (ConnectionLeaving, Out),
     forget: bool,
 ) -> Result<ConnectionReport, Box<Problem>> {
-    let forgotten = there_still.is_empty() || forget;
-    let left = there_still.into_iter().chain(leaving.left).collect();
+    let forgotten = out.there_still.is_empty() || forget;
+    let left = out
+        .there_still
+        .into_iter()
+        .chain(out.taken_for_gone)
+        .chain(leaving.left)
+        .collect();
     let leaving = Some(ConnectionLeaving { left, ..leaving });
     if forgotten {
         ended(ctx, candidate).await?;
@@ -439,8 +323,6 @@ async fn finished(
         });
     }
     Ok(ConnectionReport {
-        standing: ConnectionStanding::Leaving,
-        makes: Vec::new(),
         leaving,
         ..read(ctx)?
     })
@@ -448,7 +330,7 @@ async fn finished(
 
 /// Wire the stack to the server lemonfiber runs, and answer how many connections are left to be
 /// made. What kept it from being wired at all is said, and counts as one.
-async fn wired_again(ctx: &Ctx) -> usize {
+pub(super) async fn wired_again(ctx: &Ctx) -> usize {
     match Box::pin(crate::seed::run::seeded(ctx, false)).await {
         Ok(report) => report.outstanding().len(),
         Err(why) => {
@@ -465,69 +347,6 @@ async fn ended(ctx: &Ctx, candidate: &Candidate) -> Result<(), Box<Problem>> {
         starting_over::left(ctx, &connected).await?;
     }
     left(ctx, candidate).await
-}
-
-/// What stays at the connected server where lemonfiber goes from this machine, which only
-/// lemonfiber keeps a list of; nothing where none is connected.
-pub(crate) fn left_behind(ctx: &Ctx) -> Option<Outside> {
-    let what = match recorded(ctx) {
-        Ok(None) => return None,
-        Ok(Some(connected)) => said_to_stay(&connected),
-        Err(_) => {
-            "whatever lemonfiber made at your own media server, which can't be read here".to_owned()
-        }
-    };
-    Some(Outside {
-        what,
-        why: "It is on a server lemonfiber does not run, and removing lemonfiber here changes nothing there. \
-              The only list of it goes with lemonfiber's configuration."
-            .to_owned(),
-        by_hand: "Before you remove it here, run lemonfiber media-server disconnect, which takes it \
-                  out. Afterwards, remove it at that server yourself"
-            .to_owned(),
-        found: true,
-    })
-}
-
-/// What lemonfiber made at the server connected, which a restore of everything lemonfiber keeps
-/// writes the only list of over; none where none is connected or the record cannot be read.
-pub(crate) fn written_over(ctx: &Ctx) -> Option<Outside> {
-    let connected = recorded(ctx).ok().flatten()?;
-    Some(Outside {
-        what: said_to_stay(&connected),
-        why:
-            "It is on a server lemonfiber does not run. The backup puts the list of it back as it \
-              was then, so what was made there since is on no list any more, and none of it is \
-              where the backup is from before that server was connected."
-                .to_owned(),
-        by_hand: "Where that is so, run lemonfiber media-server disconnect before you restore, \
-                  which takes it out. Afterwards, remove it at that server yourself"
-            .to_owned(),
-        found: true,
-    })
-}
-
-/// Everything lemonfiber made at `connected`, or may have, by name.
-fn said_to_stay(connected: &Connected) -> String {
-    let made = connected
-        .account
-        .as_ref()
-        .map_or_else(Vec::new, |account| made_there(connected, account));
-    let named: BTreeSet<String> = made
-        .into_iter()
-        .chain(connected.people.iter().map(|one| one.name.clone()))
-        .chain(unsure(connected).into_iter().map(|one| one.what))
-        .collect();
-    let named: Vec<String> = named.into_iter().collect();
-    let server = &connected.server.name;
-    if named.is_empty() {
-        format!("the connection to your own media server {server}, where nothing was made yet")
-    } else {
-        format!(
-            "what lemonfiber made at your own media server {server}: {}",
-            named.join(", ")
-        )
-    }
 }
 
 #[cfg(test)]

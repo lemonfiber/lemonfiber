@@ -108,8 +108,20 @@ impl Ledger<'_> {
     /// The name lemonfiber files the key `asked` names under there.
     fn marked(&self, asked: &str) -> Result<String, String> {
         let asked: serve::mint::Asked = posted(asked)?;
-        Ok(format!("{}-{}", asked.app, self.mark))
+        Ok(filed_as(&asked.app, &self.mark))
     }
+}
+
+/// The name a key for `app` is filed under there, in the stack of `mark`.
+fn filed_as(app: &str, mark: &str) -> String {
+    format!("{app}-{mark}")
+}
+
+/// What the key filed there as `name` in the stack of `mark` is for.
+pub(crate) fn filed_for<'n>(name: &'n str, mark: &str) -> &'n str {
+    name.strip_suffix(mark)
+        .and_then(|app| app.strip_suffix('-'))
+        .unwrap_or(name)
 }
 
 #[cfg(test)]

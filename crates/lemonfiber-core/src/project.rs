@@ -134,8 +134,8 @@ pub fn generated(
         reading.pass.is_some(),
         reading.setting,
     );
-    let topology = inputs.topology();
-    let owing = held::owing(installed, &topology);
+    let topology = inputs.topology_with(reading.apart);
+    let owing = held::owing(installed, &topology, reading.unset);
     let waiting = held::waiting(manifest, installed, reading, &topology, &owing);
     let replaced = crate::wiring::replaced(manifest, installed, chosen);
     let fencing = fencing::Fencing::of(&inputs, &topology, reading);

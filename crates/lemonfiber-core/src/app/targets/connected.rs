@@ -26,6 +26,7 @@ mod people;
 
 pub(crate) use holding::permit;
 use holding::{posted, Ledger, MISREAD};
+pub(crate) use keys::filed_for;
 
 /// Said where the record of the connection cannot be read.
 const UNREAD: &str = "the record of which media server lemonfiber is connected to could not be \
@@ -76,12 +77,37 @@ pub(crate) struct Connected {
     /// nothing is handed to the adapter until that server answers.
     #[serde(default)]
     pub(crate) returning: bool,
+    /// Who in the stack can reach whichever server stands in its place.
+    #[serde(default)]
+    pub(crate) reach: Reach,
     /// The code its owner can approve there, until lemonfiber is let in.
     #[serde(default)]
     pub(crate) code: Option<Code>,
     /// The request service that starts over once lemonfiber is let in, until it has.
     #[serde(default)]
     pub(crate) starting_over: Option<StartingOver>,
+}
+
+/// Who in the stack can reach the server that stands in the media server's place.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub(crate) enum Reach {
+    /// The filler that answers for it and nothing else, so no credential and nobody's password
+    /// meant for the one that stood there before is sent to it.
+    #[default]
+    Apart,
+    /// Everything that asks for it, once it is started again.
+    Opening,
+    /// Everything that asks for it.
+    Open,
+}
+
+impl Connected {
+    /// Whether nobody signs in through its filler: before its owner let lemonfiber in, and while
+    /// the server lemonfiber runs takes its place again.
+    pub(crate) fn closed(&self) -> bool {
+        self.account.is_none() || self.returning
+    }
 }
 
 /// A request service that knows the people of another media server, whose backup was found
@@ -97,6 +123,9 @@ pub(crate) struct StartingOver {
     /// Whether it stands as at its first start.
     #[serde(default)]
     pub(crate) emptied: bool,
+    /// Where the backup of everything it held until it was emptied is.
+    #[serde(default)]
+    pub(crate) kept: Option<String>,
     /// Whether it starts over as the stack goes back to the server lemonfiber runs.
     #[serde(default)]
     pub(crate) going_back: bool,

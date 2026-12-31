@@ -8,12 +8,18 @@ use crate::topology::Topology;
 
 /// Each service of `installed` a proof its plugin still owes is asked of, and each held
 /// back with one, as `topology` and `installed` hold it: started only by the act that asks
-/// that proof, and kept from every other start until it holds.
-pub(super) fn owing(installed: &[Installed], topology: &Topology) -> Vec<Waiting> {
+/// that proof, and kept from every other start until it holds; `unset`, a service that owes
+/// being set up, among them.
+pub(super) fn owing(
+    installed: &[Installed],
+    topology: &Topology,
+    unset: Option<&str>,
+) -> Vec<Waiting> {
     crate::settings::waiting::through(
         installed
             .iter()
             .flat_map(Installed::owing)
+            .chain(unset.map(str::to_owned))
             .map(|service| Waiting {
                 service,
                 wants: Vec::new(),

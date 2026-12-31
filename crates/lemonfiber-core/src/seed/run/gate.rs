@@ -287,7 +287,7 @@ async fn wanted(
 }
 
 /// `wanted`, each holding the tokens the gate admits on its route now.
-fn kept_tokens(wanted: Vec<Gated>, admitted: &[Admitted]) -> Vec<Gated> {
+pub(super) fn kept_tokens(wanted: Vec<Gated>, admitted: &[Admitted]) -> Vec<Gated> {
     wanted
         .into_iter()
         .map(|route| Gated {
@@ -302,7 +302,7 @@ fn kept_tokens(wanted: Vec<Gated>, admitted: &[Admitted]) -> Vec<Gated> {
 }
 
 /// Whether the gate admits `wanted` and nothing else, every credential the same.
-fn holds(admitted: &[Admitted], wanted: &[Gated]) -> bool {
+pub(super) fn holds(admitted: &[Admitted], wanted: &[Gated]) -> bool {
     let mut answered: Vec<Admitted> = wanted.iter().map(Admitted::of).collect();
     let mut admitted = admitted.to_vec();
     answered.sort_by(|one, other| one.path.cmp(&other.path));

@@ -109,6 +109,22 @@ pub(super) struct Inputs {
 }
 
 impl Inputs {
+    /// The networks these inputs derive, the service `apart` and each that fronts it on none that
+    /// anything else is on.
+    pub(super) fn topology_with(&self, apart: Option<&str>) -> Topology {
+        let topology = self.topology();
+        let Some(apart) = apart else {
+            return topology;
+        };
+        let pair: Vec<&str> = self
+            .members
+            .iter()
+            .filter(|one| one.id == apart || one.fronts.as_deref() == Some(apart))
+            .map(|one| one.id.as_str())
+            .collect();
+        topology.apart(&pair)
+    }
+
     /// The networks these inputs derive.
     pub(super) fn topology(&self) -> Topology {
         let members: Vec<Member<'_>> = self

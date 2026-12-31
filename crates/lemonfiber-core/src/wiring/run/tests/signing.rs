@@ -272,6 +272,6 @@ async fn a_place_being_taken_back_is_kept_and_said_as_that() {
 
     assert_eq!(
         refused.err().map(|problem| problem.code),
-        Some(crate::error::codes::connect::NOT_STANDING)
+        Some(crate::error::codes::connect::OURS_NOT_BACK)
     );
 }

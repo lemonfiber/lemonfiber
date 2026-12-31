@@ -290,3 +290,32 @@ async fn nothing_here_is_taken_over_or_replaced_while_their_server_on_it_is_conn
         );
     }
 }
+
+/// While the server is being left nothing is made there, and until lemonfiber was let in and
+/// while its own takes its place again nobody signs in through it.
+#[test]
+fn nothing_is_made_while_leaving_and_nobody_signs_in_before_it_is_open() {
+    let told = |change: &str| {
+        let written = RECORD.replacen('{', &format!("{{{change}"), 1);
+        let (_kept, ctx) = recording("closed", Some(&written));
+        move |act: Act, asked: &str| withheld(&ctx, (SERVER, true), act, asked)
+    };
+    let let_in = r#""account":{"name":"lemonfiber-a1b2c3","id":"ours"},"#;
+    let leaving = told(&format!(r#"{let_in}"leaving":[],"#));
+    let returning = told(&format!(r#"{let_in}"returning":true,"#));
+    let waiting = told("");
+    let open = told(let_in);
+    let mint = (serve::CAPABILITY, "mint");
+    let invite = (source::CAPABILITY, "invite");
+    let whoever = (source::CAPABILITY, "whoever");
+
+    for (act, asked) in [(mint, r#"{"app":"gate"}"#), (invite, r#"{"name":"dee"}"#)] {
+        let said = Some(super::holding::BEING_LEFT.to_owned());
+        assert_eq!(leaving(act, asked), said, "{act:?}");
+        assert_eq!(returning(act, asked), said, "{act:?}");
+    }
+    let shut = Some(super::holding::NOT_IN_YET.to_owned());
+    assert_eq!(waiting(whoever, SIGNING_IN), shut);
+    assert_eq!(returning(whoever, SIGNING_IN), shut);
+    assert_eq!(open(whoever, SIGNING_IN), None);
+}

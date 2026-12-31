@@ -285,9 +285,41 @@ codes! {
         severity: Error,
         status: 409,
         since: "0.20.0",
-        meaning: "The request service could not be backed up or could not start over. It keeps \
-            what it holds.",
+        meaning: "The request service could not be backed up, emptied or set up again. The message \
+            says what it holds now and where a backup of the rest is.",
         remedy: "Put right what the message names, and do this again.",
+        household: fault,
+    }
+    /// Said where the server answers and something lemonfiber made there could not be taken out.
+    THERE_STILL = "CONNECT-30" {
+        severity: Error,
+        status: 409,
+        since: "0.20.0",
+        meaning: "Your own media server answers, and something lemonfiber made there could not be \
+            taken out yet. The connection stays until it is.",
+        remedy: "Disconnect again, or forget the connection with --forget.",
+        household: fault,
+    }
+    /// Said where a service beside the media server holds its credential and cannot be told to
+    /// let go of it.
+    CREDENTIAL_BESIDE = "CONNECT-31" {
+        severity: Error,
+        status: 409,
+        since: "0.20.0",
+        meaning: "A service in the stack holds a credential of the media server lemonfiber runs, and \
+            could not be told to let go of it, so it would send it to yours. Nothing was changed.",
+        remedy: "Do what the message names, and connect again.",
+        household: fault,
+    }
+    /// Said where the operator's own server is left and the one lemonfiber runs does not answer in
+    /// its place yet.
+    OURS_NOT_BACK = "CONNECT-32" {
+        severity: Error,
+        status: 409,
+        since: "0.20.0",
+        meaning: "Your own media server is left, and the one lemonfiber runs does not answer in its \
+            place yet. What is left to do is done once it does.",
+        remedy: "Wait for it to finish starting, then run lemonfiber media-server disconnect again.",
         household: fault,
     }
 }

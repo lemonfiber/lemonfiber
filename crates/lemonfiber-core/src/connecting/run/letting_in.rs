@@ -2,8 +2,8 @@
 //! one sign-in of theirs, which makes the one account lemonfiber has there, its password
 //! kept and its name written down before it is asked for.
 
-use super::{changed, coded, named, read, same, standing, standing_now, Candidate, DOING};
-use crate::app::targets::connected::{begin, settle, Account, Connected};
+use super::{changed, coded, named, read, same, standing, standing_now, started, Candidate, DOING};
+use crate::app::targets::connected::{begin, settle, Account, Connected, Reach};
 use crate::app::targets::{self, MediaServer};
 use crate::app::{Ctx, SigningIn};
 use crate::connecting::refusing;
@@ -20,9 +20,7 @@ pub(super) async fn let_in(
     ctx: &Ctx,
     signing_in: Option<&SigningIn>,
 ) -> Result<ConnectionReport, Box<Problem>> {
-    let Some(connected) = standing_now(ctx)? else {
-        return Err(Box::new(refusing::none_connected()));
-    };
+    let connected = standing_now(ctx)?;
     let waiting = standing(&connected);
     if ctx.dry_run || connected.account.is_some() {
         return Ok(waiting);
@@ -111,11 +109,24 @@ async fn made(
         .server
         .hand_upstream(ctx, password)
         .map_err(|why| candidate.unwritten(&why))?;
+    reachable(ctx, &candidate).await?;
     let seeded = Box::pin(crate::seed::run::seeded(ctx, false)).await?;
     Ok(ConnectionReport {
         unwired: seeded.outstanding().len(),
         ..read(ctx)?
     })
+}
+
+/// Let everything in the stack that asks for the media server reach the one that let lemonfiber
+/// in, once nothing beside it holds a credential for the one that stood there before.
+///
+/// # Errors
+///
+/// Why it could not be started so, which the next time the stack is wired does.
+pub(super) async fn reachable(ctx: &Ctx, candidate: &Candidate) -> Result<(), Box<Problem>> {
+    changed(ctx, &mut |connected| connected.reach = Reach::Opening)?;
+    started(ctx, candidate).await?;
+    changed(ctx, &mut |connected| connected.reach = Reach::Open)
 }
 
 #[cfg(test)]
