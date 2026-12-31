@@ -128,6 +128,26 @@ async fn an_adapter_whose_recordings_answer_every_case_conforms() {
             && one.recording == format!("conformance/subtitles.fetch@1/{}.json", one.case)));
 }
 
+/// A plugin no service of which speaks a contract is told so by its own tests, and conforms here.
+#[tokio::test]
+async fn what_only_a_plugins_own_tests_are_told_refuses_nothing_here() {
+    let silent = MANIFEST
+        .rsplit_once("[[service]]")
+        .map_or(MANIFEST, |(before, _)| before);
+    let root = source("silent", silent, &[]);
+    let at = root.to_path_buf();
+    let told = std::thread::spawn(move || lemonfiber_plugin::conformance::unpassed(&at)).join();
+
+    let read = judged(&root).await;
+
+    assert!(
+        told.as_ref()
+            .is_ok_and(|told| matches!(&told[..], [one] if one.contains("speaks a contract"))),
+        "{told:?}"
+    );
+    assert!(read.conforms && read.cases.is_empty(), "{read:?}");
+}
+
 #[tokio::test]
 async fn an_answer_outside_the_contract_fails_its_case_and_a_declared_refusal_passes() {
     let recorded = vec![
