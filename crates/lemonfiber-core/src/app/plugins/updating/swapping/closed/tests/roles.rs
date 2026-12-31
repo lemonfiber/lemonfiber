@@ -76,7 +76,7 @@ async fn an_undo_gives_nobody_an_administrators_role_back() {
 #[tokio::test(start_paused = true)]
 async fn somebody_whose_role_cannot_be_taken_alone_stays_off_and_is_named() {
     let (kept, unlit) = (
-        "Take the role from them on",
+        "switch the account on and take the role from them",
         "could not be switched on again",
     );
     for (name, administers, on, words, asked) in [
