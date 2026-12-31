@@ -6,8 +6,8 @@ use std::path::Path;
 
 use super::{
     bundled_at, downloading, fills, live, pinned_in, read, read_with, root, strings, Pinned,
-    APPLIED, ARM, ASKING, BUNDLE, CLAIMABLE, CURATES, FURTHER, GUARDS, NAMED, ORIGINS, SERVES,
-    SOURCES, TREE, WORKFLOW,
+    ANSWERED, APPLIED, ARM, ASKING, BUNDLE, CLAIMABLE, CURATES, FURTHER, GUARDS, NAMED, ORIGINS,
+    SERVES, SOURCES, TREE, WORKFLOW,
 };
 
 /// Whether `revision` is a full commit, written as git writes it.
@@ -349,4 +349,23 @@ fn every_exporter_the_bundle_declares_is_scraped_by_an_arm() {
         .map(str::to_owned)
         .collect();
     assert_eq!(scraped, declared);
+}
+
+#[test]
+fn one_step_of_the_workflow_answers_the_vpn_at_setup() {
+    let written = std::fs::read_to_string(root().join(WORKFLOW)).unwrap_or_default();
+    let workflow: serde_norway::Value = serde_norway::from_str(&written).unwrap_or_default();
+    let answering = workflow
+        .get("jobs")
+        .and_then(serde_norway::Value::as_mapping)
+        .into_iter()
+        .flat_map(|jobs| jobs.values())
+        .filter_map(|job| job.get("steps")?.as_sequence())
+        .flatten()
+        .filter(|step| {
+            step.get("env")
+                .is_some_and(|env| env.get(ANSWERED).is_some())
+        })
+        .count();
+    assert_eq!(answering, 1, "{WORKFLOW}");
 }

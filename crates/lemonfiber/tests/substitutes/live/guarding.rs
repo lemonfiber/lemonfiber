@@ -28,7 +28,7 @@ use lemonfiber_manifest::container::NAMESPACED;
 use super::core::{strings_under, Core};
 use super::outage::Behind;
 use super::overhearing::Resolver;
-use super::starting::substituted;
+use super::starting::{brought_up, substituted};
 use super::{
     bridged, carried, container, declared, provider, providing, started, step, undone, waited,
     Asked, Substitution, TORRENT,
@@ -352,24 +352,28 @@ fn guard_of(substitution: &Substitution) -> Option<String> {
         .map(str::to_owned)
 }
 
-/// The torrent client of the plugin the bundle fills the torrent download capability with:
-/// the service its provider of that capability fronts, or the provider where it fronts none.
+/// The torrent client of the plugin the bundle fills the torrent download capability with.
 fn torrent_client() -> Option<String> {
+    filling(torrent::CAPABILITY).map(|(_, client)| client)
+}
+
+/// The plugin the bundle fills `capability` with, and the service of it that serves it: the
+/// one its provider of that capability fronts, or the provider where it fronts none.
+fn filling(capability: &str) -> Option<(String, String)> {
     let bundle = crate::read::<toml::Value>(&crate::root().join(crate::BUNDLE)).ok()?;
     let plugin = bundle
         .get("plugin")?
         .as_array()?
         .iter()
-        .find(|one| crate::strings(one, "fills").contains(&torrent::CAPABILITY))?
+        .find(|one| crate::strings(one, "fills").contains(&capability))?
         .get("id")?
         .as_str()?
         .to_owned();
-    let provider = providing(&plugin, torrent::CAPABILITY)?;
-    Some(
-        declared(&plugin, &provider, "fronts")
-            .and_then(|fronts| fronts.as_str().map(str::to_owned))
-            .unwrap_or(provider),
-    )
+    let provider = providing(&plugin, capability)?;
+    let serving = declared(&plugin, &provider, "fronts")
+        .and_then(|fronts| fronts.as_str().map(str::to_owned))
+        .unwrap_or(provider);
+    Some((plugin, serving))
 }
 
 /// Whether the doctor, asking the guard over its contract, reads its tunnel up: it
@@ -511,6 +515,64 @@ pub fn run(root: &Path, asked: &Asked, substitution: &Substitution, minted: &[St
 
     undone(&core);
     taken_down_held_back(&core, &substitution, &guard);
+}
+
+/// What setup is told of the VPN for the bundle's guard `plugin`, dialling `peer` as a server
+/// of the operator's own.
+fn answered(plugin: &str, peer: &Peer) -> super::starting::Told {
+    let named = |name: &str, value: &str| format!("{plugin}{NAMESPACED}{name}={value}");
+    super::starting::Told {
+        settings: BUNDLED
+            .iter()
+            .map(|(name, answers)| named(name, &answers(peer)))
+            .collect(),
+        secret: named(BUNDLED_KEY, &peer.minted),
+    }
+}
+
+/// Run the bundle's egress guard live through a stack this build sets up beneath `root` with
+/// `forms`, the VPN answered at setup with the peer as the operator's own server: the core reads
+/// the tunnel up, the torrent client runs in the guard's network, and what it sends arrives
+/// through the tunnel alone.
+///
+/// # Panics
+///
+/// At the first step that does not come to what it should, naming it and what was said.
+pub fn run_answered_at_setup(root: &Path, forms: &[&str]) {
+    let shipped = filling(crate::GUARDS);
+    let client = torrent_client();
+    let outward = outward();
+    assert!(
+        shipped.is_some() && client.is_some() && outward.is_some(),
+        "the guard {shipped:?}, the torrent client {client:?}, this machine at {outward:?}"
+    );
+    let (Some((plugin, guard)), Some(client), Some(outward)) = (shipped, client, outward) else {
+        return;
+    };
+    let Some(peer) = peered() else {
+        return;
+    };
+    let told = answered(&plugin, &peer);
+    let ours = Core::beneath(root);
+    let Some(core) = brought_up(
+        ours,
+        root,
+        (forms, &[], true),
+        TORRENT.protocol,
+        Some(&told),
+    ) else {
+        return;
+    };
+    assert!(
+        waited(UP_WITHIN, || read_up(&core)),
+        "the core never read {guard}'s tunnel up"
+    );
+    joined(&guard, &client);
+    let heard = Heard::listening();
+    assert!(heard.is_ok(), "{:?}", heard.as_ref().err());
+    if let Ok(heard) = heard {
+        tunnelled((&guard, &client), (&heard, &outward));
+    }
 }
 
 /// A peer of its own for one guard.

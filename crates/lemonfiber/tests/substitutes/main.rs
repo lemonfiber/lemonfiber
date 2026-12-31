@@ -18,6 +18,9 @@ use std::path::{Path, PathBuf};
 /// The arm the job runs, where it runs one.
 const ARM: &str = "SUBSTITUTE_ARM";
 
+/// Set where the job answers the VPN at setup for the egress guard the bundle ships.
+const ANSWERED: &str = "SUBSTITUTES_VPN_AT_SETUP";
+
 /// Where the job checked the arm's substitute out.
 const TREE: &str = "SUBSTITUTE_TREE";
 
@@ -626,6 +629,15 @@ fn an_egress_guard_standing_in_carries_the_torrent_clients_traffic_through_its_t
         return;
     };
     live::guarding::run(&scratch(&arm), asked, &one.substitution(), &one.minted);
+}
+
+#[test]
+fn a_vpn_answered_at_setup_carries_the_torrent_clients_traffic_through_its_tunnel_alone() {
+    if std::env::var_os(ANSWERED).is_none() {
+        return;
+    }
+    let [films, ..] = &live::ASKED;
+    live::guarding::run_answered_at_setup(&scratch("vpn-at-setup"), films.forms);
 }
 
 #[test]
