@@ -10,7 +10,7 @@ use lemonfiber_contract::wire::UNREPEATED;
 use lemonfiber_ports::http::{Http, Request, Response};
 use lemonfiber_ports::service::Failure;
 
-use crate::guarding::{is_guarded, own, reason, said};
+use crate::guarding::{is_guarded, own, reason, said, sentence, Part};
 use crate::presented;
 use crate::signing::Held;
 
@@ -146,6 +146,13 @@ impl Endpoint {
     #[must_use]
     pub fn refused_in_parts(&self, parts: &[&'static str]) -> Failure {
         self.refused(&said(parts.concat()))
+    }
+
+    /// A refusal for the sentence `parts` make together: words, numbers, and names the operation
+    /// was asked with.
+    #[must_use]
+    pub fn refused_saying(&self, parts: &[Part<'_>]) -> Failure {
+        self.refused(&sentence(parts))
     }
 
     /// A refusal of `what` because of `why`, a failure met on the way: its reason where the

@@ -11,8 +11,9 @@ use lemonfiber_ports::service::Failure;
 use serde::Deserialize;
 use tower::ServiceExt as _;
 
-use super::{guarded, left_out, own, unquoted};
+use super::{guarded, left_out, own, sentence, unquoted, Part};
 use crate::endpoint::{describe, form_encoded, Endpoint};
+use crate::shared::Unshared;
 use crate::tests::{statement, KEY};
 use crate::Kit;
 
@@ -151,12 +152,15 @@ async fn a_sentence_of_the_adapter_s_own_is_kept() {
 
 #[tokio::test]
 async fn a_failure_that_quotes_nothing_is_kept_as_it_is() {
-    let kept = guarded("claim", async { Err(Refusal::unknown_operation("claim")) }).await;
+    let kept = guarded("claim", b"", async {
+        Err(Refusal::unknown_operation("claim"))
+    })
+    .await;
     assert_eq!(
         kept.err(),
         Some(Refusal::unknown_operation("claim").in_its_own_words())
     );
-    let quoting = guarded("claim", async {
+    let quoting = guarded("claim", b"", async {
         Err(Refusal::new(Kind::NotAsked, "invalid type: \"word\""))
     });
     assert_eq!(
@@ -309,4 +313,146 @@ fn a_sentence_outside_any_guard_goes_on_with_whatever_the_failure_holds() {
     assert!(
         matches!(failure, Failure::Refused { detail, .. } if detail == "it stopped: the queue is gone")
     );
+}
+
+#[tokio::test]
+async fn a_name_an_operation_was_asked_with_is_said_and_any_other_is_left_out() {
+    let failing: fn(&str) -> Failure = |_| {
+        endpoint().refused_saying(&[
+            Part::Own("not taken over: "),
+            Part::Asked("Films"),
+            Part::Own(" and "),
+            Part::Asked("a word"),
+            Part::Own(" on "),
+            Part::Number(8081),
+        ])
+    };
+    let body = serde_json::json!({ "clients": [{ "name": "Films", "password": "a word" }] });
+    let (_, answer) = answered(
+        "release.announce",
+        "use_destinations",
+        &body.to_string(),
+        failing,
+    )
+    .await;
+    let said = r#"not taken over: \"Films\" and (a name left out) on 8081"#;
+    assert!(answer.contains(said), "{answer}");
+}
+
+#[tokio::test]
+async fn a_name_that_repeats_another_field_is_left_out() {
+    let failing: fn(&str) -> Failure =
+        |_| endpoint().refused_saying(&[Part::Asked("my long word")]);
+    for (password, is_said) in [
+        ("my long word", false),
+        ("long word", false),
+        ("word", true),
+    ] {
+        let body = serde_json::json!({ "name": "my long word", "password": password }).to_string();
+        let (_, answer) = answered("release.announce", "use_destinations", &body, failing).await;
+        assert_eq!(answer.contains("my long word"), is_said, "{answer}");
+        assert_eq!(answer.contains("(a name left out)"), !is_said, "{answer}");
+    }
+}
+
+#[tokio::test]
+async fn a_name_that_is_its_protocol_too_is_said() {
+    let failing: fn(&str) -> Failure = |_| endpoint().refused_saying(&[Part::Asked("nzbget")]);
+    let body = r#"{"clients":[{"name":"nzbget","protocol":"nzbget","password":"a word"}]}"#;
+    let (_, answer) = answered("release.announce", "use_destinations", body, failing).await;
+    assert!(answer.contains(r#"\"nzbget\""#), "{answer}");
+}
+
+#[tokio::test]
+async fn a_folder_an_operation_was_asked_with_is_said() {
+    let failing: fn(&str) -> Failure = |_| {
+        endpoint().refused_saying(&[
+            Part::Own("no root folder at "),
+            Part::Asked("/data/media/series"),
+        ])
+    };
+    let body = r#"{"root_folder":"/data/media/series","sort":"series"}"#;
+    let (_, answer) = answered("request.intake", "add_fulfilment_target", body, failing).await;
+    assert!(answer.contains(r#"at \"/data/media/series\""#), "{answer}");
+}
+
+#[tokio::test]
+async fn a_sentence_is_kept_in_a_failure_of_any_kind() {
+    let failing: fn(&str) -> Failure = |_| Failure::Disallowed {
+        service: "upstream".to_owned(),
+        detail: sentence(&[Part::Own("keep it as mine-"), Part::Number(2)]),
+    };
+    let (_, answer) = answered("proxy.front", "apply", "{}", failing).await;
+    assert!(answer.contains("keep it as mine-2"), "{answer}");
+}
+
+#[test]
+fn a_file_that_was_not_shared_is_named_as_the_adapter_names_it_and_no_other_way() {
+    let word = a_password();
+    let failed = Unshared::Failed(word.clone(), "permission denied".to_owned());
+    for (why, reason) in [
+        (Unshared::Named(word.clone()), "is not one plain file name"),
+        (
+            Unshared::Linked(word.clone()),
+            "is a link or not a plain file",
+        ),
+        (Unshared::Large(word.clone()), "is larger than"),
+        (failed, "could not be reached: permission denied"),
+    ] {
+        let said = sentence(&[Part::Unshared("routes.toml", &why)]);
+        assert!(said.starts_with(&format!("routes.toml {reason}")), "{said}");
+        assert!(!said.contains(&word), "{said}");
+    }
+}
+
+/// What the kit answers an operation a secret crosses in, served as `served` does.
+async fn ended(served: Served) -> String {
+    let asking = Request::builder()
+        .method("POST")
+        .uri("/lemonfiber/download.usenet/v1/set_provider")
+        .header("authorization", format!("Bearer {KEY}"))
+        .body(Body::from("{}"))
+        .unwrap_or_default();
+    let Ok(response) = Kit::new(KEY, statement())
+        .serving(served)
+        .router()
+        .oneshot(asking)
+        .await;
+    to_bytes(response.into_body(), usize::MAX)
+        .await
+        .map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
+        .unwrap_or_default()
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_operation_carrying_a_secret_that_never_ends_says_that_it_was_dropped() {
+    let never = Served::new(
+        "download.usenet",
+        1,
+        |_, _| Box::pin(std::future::pending()),
+    );
+    let answer = ended(never).await;
+    assert!(
+        answer.contains("the adapter dropped it, since it did not end in time")
+            && answer.contains(r#""own_words":true"#),
+        "{answer}"
+    );
+}
+
+#[tokio::test]
+async fn an_operation_carrying_a_secret_the_adapter_stops_at_says_so() {
+    let stopping = Served::new("download.usenet", 1, |_, _| {
+        Box::pin(async { unreachable!("the adapter stops here") })
+    });
+    let answer = ended(stopping).await;
+    assert!(
+        answer.contains("the adapter stopped at it before it could answer")
+            && answer.contains(r#""own_words":true"#),
+        "{answer}"
+    );
+}
+
+#[test]
+fn a_name_is_said_as_it_is_where_no_secret_crosses() {
+    assert_eq!(sentence(&[Part::Asked("Films")]), "\"Films\"");
 }

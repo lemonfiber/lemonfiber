@@ -33,9 +33,9 @@ pub enum Tls {
     Automatic,
     /// The certificate and key in these files, beneath the proxy's configuration directory.
     Files {
-        /// The certificate chain.
+        /// The name of the file that holds the certificate chain.
         certificate: String,
-        /// Its private key.
+        /// The name of the file that holds its private key.
         key: String,
     },
 }
