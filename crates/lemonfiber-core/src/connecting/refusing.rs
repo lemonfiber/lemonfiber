@@ -160,6 +160,18 @@ pub(crate) fn already(name: &str) -> Problem {
     )
 }
 
+/// The refusal to take the media server's place from the one connected, called `name`.
+pub(crate) fn still_connected(name: &str) -> Problem {
+    Problem::new(
+        connect::ALREADY_CONNECTED,
+        format!("{name}, your own media server, is connected in that place"),
+        "What lemonfiber made there can only be taken out while it is connected. Nothing was \
+         changed.",
+        Remedy::new("Disconnect it first, then do this again")
+            .with_detail("lemonfiber media-server disconnect"),
+    )
+}
+
 /// The refusal of the server at `address`, which is the one lemonfiber runs.
 pub(crate) fn our_own(address: &str) -> Problem {
     Problem::new(

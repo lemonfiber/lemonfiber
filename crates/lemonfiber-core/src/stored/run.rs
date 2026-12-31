@@ -48,6 +48,7 @@ async fn standing(ctx: &Ctx, paths: &Paths, removal: Removal) -> Stored {
         services: services(paths),
         jobs: hosted(ctx).await,
         running: running(ctx).await,
+        elsewhere: crate::connecting::run::left_behind(ctx),
         ..stored(paths, removal)
     };
     let listed = match crate::uninstall::run::backups(ctx).filter(|left| left.alone) {
@@ -62,8 +63,8 @@ async fn standing(ctx: &Ctx, paths: &Paths, removal: Removal) -> Stored {
 }
 
 /// What `listed` names itself: eight hexadecimal digits over every directory, file and service it
-/// says would go, each with where it lies, and every job with whether it stays, or that the jobs
-/// could not be read.
+/// says would go, each with where it lies, what stays at a server lemonfiber does not run, and
+/// every job with whether it stays, or that the jobs could not be read.
 fn naming(listed: &Stored) -> String {
     let mut words: Vec<&str> = listed.roots.iter().map(|root| root.at.as_str()).collect();
     for kept in &listed.kept {
@@ -80,6 +81,7 @@ fn naming(listed: &Stored) -> String {
         words.extend([job.name.as_str(), job.what.as_str()]);
         words.push(job.kept.as_deref().unwrap_or_default());
     }
+    words.extend(listed.elsewhere.as_ref().map(|left| left.what.as_str()));
     let only = listed.only_backups.as_ref();
     words.extend(only.map(|left| left.at.as_str()));
     crate::agreement::over(&words)

@@ -28,7 +28,7 @@ pub use run::REFUSALS;
 use serde::Serialize;
 
 use crate::config::paths::Paths;
-use crate::uninstall::Backups;
+use crate::uninstall::{Backups, Outside};
 
 pub use kept::{beside, every};
 
@@ -142,6 +142,10 @@ pub struct Stored {
     pub backup: String,
     /// What is on this machine that is not lemonfiber's to keep or remove.
     pub beside: Vec<Beside>,
+    /// What lemonfiber made at a media server it does not run, which no removal takes away and
+    /// whose only list goes with one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub elsewhere: Option<Outside>,
     /// Whether this run removed any of it.
     pub removal: Removal,
     /// Whether this was a rehearsal: what would have happened, with none of it done.
@@ -165,6 +169,7 @@ pub fn stored(paths: &Paths, removal: Removal) -> Stored {
         only_backups: None,
         backup: unkept(paths),
         beside: beside(),
+        elsewhere: None,
         removal,
     }
 }

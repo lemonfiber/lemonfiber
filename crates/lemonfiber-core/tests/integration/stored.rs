@@ -653,3 +653,40 @@ async fn a_removal_is_refused_where_a_job_stays_or_none_can_be_read() {
         .is_some_and(|problem| problem.meaning.contains("Taken off already: boot.")));
     assert!(eraser.asked().is_empty());
 }
+
+/// What lemonfiber made at a server it does not run is named before its only list goes, and again
+/// once it went.
+#[tokio::test]
+async fn what_stays_at_the_operators_own_server_is_named_before_its_list_goes() {
+    let scratch = lemonfiber_fixtures::scratch::Scratch::named("stored-connected");
+    let paths = Paths::rooted(&scratch.path().join("cfg"), &scratch.path().join("share"));
+    let record = r#"{"service":"jellyfin","mark":"a1b2c3",
+        "server":{"id":"4815162342","name":"Living room","version":"12.4"},
+        "address":"http://192.168.1.20:8096",
+        "account":{"name":"lemonfiber-a1b2c3","id":"ours"},
+        "line":{"address":"http://192.168.1.20:8096","port":8096,"tls_port":8920}}"#;
+    assert!(std::fs::create_dir_all(paths.config_dir()).is_ok());
+    assert!(std::fs::write(paths.connected(), record).is_ok());
+    let mut ctx = ctx(Erasing::willing()).with_archives(Archiving {
+        paths: paths.clone(),
+        vault: Arc::new(Unasked),
+    });
+    ctx.settings.env_file = Some(paths.env_file());
+
+    for confirm in [false, true] {
+        let answer = dispatch(
+            Command::Forget {
+                confirm,
+                unseen: None,
+            },
+            &ctx,
+        )
+        .await;
+        let Ok(Outcome::Stored(report)) = answer else {
+            unreachable!("the disclosure answers with itself: {answer:?}")
+        };
+        assert_eq!(matches!(report.removal, Removal::Done { .. }), confirm);
+        let said = report.elsewhere.map(|left| left.what).unwrap_or_default();
+        assert!(said.contains("lemonfiber-a1b2c3"), "{said}");
+    }
+}

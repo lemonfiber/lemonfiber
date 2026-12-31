@@ -34,6 +34,12 @@ use crate::error::codes::plugin::NOTHING_TO_REMOVE;
 
 mod staying;
 
+/// Every service `installed` placed, by its id.
+pub(crate) fn placed(installed: &Installed) -> Vec<&str> {
+    let services = installed.services.iter();
+    services.map(|placed| placed.service.as_str()).collect()
+}
+
 /// Take a plugin off the machine, or say what taking it off would come to.
 ///
 /// # Errors
@@ -49,6 +55,7 @@ pub(crate) async fn remove(
     consent: &super::Consent,
 ) -> Result<crate::plugin::Installs, Box<Problem>> {
     let going = super::absent::named(&held, plugin, NOTHING_TO_REMOVE, "Nothing was removed.")?;
+    super::super::targets::connected::kept_in_place(ctx, &placed(&going))?;
 
     // Asked before anything is taken, which is the whole of what *before it happens*
     // means: on a rehearsal there is nothing after this, and on a real run the answer

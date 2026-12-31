@@ -169,3 +169,40 @@ async fn only_a_choice_of_where_to_watch_or_sign_in_says_a_household_is_between_
     }
     assert_eq!(said("indexer.search"), None);
 }
+
+#[tokio::test]
+async fn no_other_media_server_is_chosen_while_the_operators_own_is_connected() {
+    let (ctx, at) = beside("signing-connected");
+    crate::test_support::connected_as(&ctx, "jellyfin");
+
+    for capability in ["media.serve", "identity.source"] {
+        let refused = substituting(&ctx, &fill(capability, "server")).await;
+        let code = refused.err().map(|problem| problem.code);
+        assert_eq!(
+            code,
+            Some(crate::error::codes::connect::ALREADY_CONNECTED),
+            "{capability}"
+        );
+    }
+    assert_eq!(recorded(&at), None);
+}
+
+#[tokio::test]
+async fn the_choice_a_connected_server_stands_in_is_not_put_back() {
+    let (ctx, at) = beside("signing-connected-undo");
+    let made = agreed(&ctx, fill("media.serve", "server")).await;
+    assert!(made.is_ok(), "{made:?}");
+    let stamp = journal(&ctx)
+        .iter()
+        .find(|change| matches!(&change.kind, Kind::Set { key, .. } if key == FILLS_KEY))
+        .map(|change| change.at);
+    crate::test_support::connected_as(&ctx, "server");
+
+    let back = crate::app::putting_back::undo(&ctx, stamp).await;
+
+    assert_eq!(
+        back.err().map(|problem| problem.code),
+        Some(crate::error::codes::connect::ALREADY_CONNECTED)
+    );
+    assert_eq!(recorded(&at).as_deref(), Some(BOTH));
+}

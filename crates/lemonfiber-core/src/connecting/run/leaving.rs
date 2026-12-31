@@ -479,10 +479,10 @@ pub(crate) fn left_behind(ctx: &Ctx) -> Option<Outside> {
     };
     Some(Outside {
         what,
-        why: "It is on a server lemonfiber does not run, and an uninstall changes nothing there. \
+        why: "It is on a server lemonfiber does not run, and removing lemonfiber here changes nothing there. \
               The only list of it goes with lemonfiber's configuration."
             .to_owned(),
-        by_hand: "Before you uninstall, run lemonfiber media-server disconnect, which takes it \
+        by_hand: "Before you remove it here, run lemonfiber media-server disconnect, which takes it \
                   out. Afterwards, remove it at that server yourself"
             .to_owned(),
         found: true,

@@ -41,6 +41,7 @@ use super::Ctx;
 mod absent;
 mod bringing_back;
 mod reversing;
+pub(crate) use removing::placed;
 pub(crate) use reversing::{left_behind, still_running};
 use reversing::{uninstalled, unupdated};
 mod demanding;

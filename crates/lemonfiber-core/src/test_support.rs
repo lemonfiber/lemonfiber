@@ -58,6 +58,7 @@ pub mod torrent;
 pub mod usenet;
 
 pub(crate) mod collecting;
+mod connected;
 mod crossing;
 pub(crate) mod every_alert;
 mod filled;
@@ -77,6 +78,7 @@ mod gating;
 pub(crate) mod plexing;
 pub(crate) mod syncing;
 pub(crate) use conforming::recordings_owed;
+pub(crate) use connected::connected_as;
 pub(crate) use contracting::{contracted_context, contracted_engine, declined, gated};
 pub(crate) use declining::{a_contracted_decline, DECLINE_TRUSTED};
 pub(crate) use gating::{

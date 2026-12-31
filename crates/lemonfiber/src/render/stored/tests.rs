@@ -233,3 +233,34 @@ fn a_removal_docker_says_nothing_of_names_its_own_yes() {
     assert!(asked.contains("add --unseen 0f0f0f0f"), "{asked}");
     assert!(asked.contains("lost for good"), "{asked}");
 }
+
+/// What stays at a server lemonfiber does not run is named before a removal and after it, and how
+/// to have it taken out only while that can still be done.
+#[test]
+fn what_stays_at_the_operators_own_server_is_named_before_and_after() {
+    let at = |removal| {
+        let mut report = stored(&a_layout(), removal);
+        report.elsewhere = Some(lemonfiber_core::uninstall::Outside {
+            what: "what lemonfiber made at Living room: lemonfiber-a1b2c3".to_owned(),
+            why: "The only list of it goes.".to_owned(),
+            by_hand: "Disconnect it first".to_owned(),
+            found: true,
+        });
+        kept(&report).text()
+    };
+    let gone = Removal::Done {
+        gone: Vec::new(),
+        left: Vec::new(),
+    };
+
+    for (removal, first) in [
+        (Removal::NotAsked, false),
+        (Removal::Unconfirmed, true),
+        (gone, false),
+    ] {
+        let said = at(removal);
+        assert!(said.contains("lemonfiber-a1b2c3"), "{said}");
+        assert_eq!(said.contains("Disconnect it first"), first, "{said}");
+    }
+    assert!(!shown(Removal::Unconfirmed).contains("your own media server"));
+}

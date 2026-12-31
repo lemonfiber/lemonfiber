@@ -114,3 +114,27 @@ async fn a_directory_holding_what_nobody_accounts_for_stays_a_change_that_did_no
         "{left:?}"
     );
 }
+
+/// The plugin whose service stands for the operator's own server stays until that is
+/// disconnected, since nothing else can take out what lemonfiber made there.
+#[tokio::test]
+async fn a_plugin_standing_for_the_operators_own_server_is_not_removed() {
+    let ctx = proving(
+        "connected-removed",
+        Arc::new(Recording::answering(Ok(spoke("")))),
+        answering(200),
+    );
+    assert_eq!(
+        counted(installing(&ctx, &source("connected-removed", PROVING)).await),
+        Some(1)
+    );
+    crate::test_support::connected_as(&ctx, "komga");
+
+    let refused = refusal(removing(&ctx, "komga").await);
+
+    assert_eq!(
+        refused,
+        crate::error::codes::connect::ALREADY_CONNECTED.to_string()
+    );
+    assert_eq!(counted(reading(&ctx).await), Some(1));
+}

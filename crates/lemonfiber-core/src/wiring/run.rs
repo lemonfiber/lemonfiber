@@ -132,6 +132,7 @@ async fn substituting(
     )
     .map_err(|refused| Box::new(problem(ctx, &refused, (&manifest, installed.installed()))))?;
     substitution.why = reason.map(str::to_owned);
+    crate::app::targets::connected::kept_filling(ctx, &substitution)?;
 
     let unvetted = crate::overlay::unvetted(ctx);
     let chosen = held.recorded(&substitution.setting);

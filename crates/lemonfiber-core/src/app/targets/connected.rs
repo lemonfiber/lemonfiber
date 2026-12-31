@@ -15,7 +15,9 @@ use crate::config::paths;
 use crate::error::codes::seed::SERVICE_LEFT_TO_OPERATOR;
 use crate::error::{Problem, Remedy};
 use crate::instant::Instant;
-use crate::wiring::{Fillers, Operated};
+use crate::journal::{Change, Kind};
+use crate::wiring::{Chosen, Fillers, Operated, Substitution, FILLS_KEY};
+use lemonfiber_contract::capabilities::{identity::source, media::serve};
 
 mod holding;
 mod keys;
@@ -193,6 +195,79 @@ pub(crate) fn permitted(command: &Command, ctx: &Ctx) -> Result<(), Box<Problem>
         )));
     }
     Ok(())
+}
+
+/// What a media server fills that a connected one has to go on filling.
+const FILLED: [&str; 2] = [serve::CAPABILITY, source::CAPABILITY];
+
+/// Refuse to take any of `going` out of its place while it stands for a server the operator
+/// runs themselves, which is disconnected first.
+///
+/// # Errors
+///
+/// The refusal, or that the record of the connection cannot be read.
+pub(crate) fn kept_in_place(ctx: &Ctx, going: &[&str]) -> Result<(), Box<Problem>> {
+    match recorded(ctx)? {
+        Some(connected) if going.contains(&connected.service.as_str()) => Err(Box::new(
+            crate::connecting::refusing::still_connected(&connected.server.name),
+        )),
+        Some(_) | None => Ok(()),
+    }
+}
+
+/// [`kept_in_place`], of what `substitution` stops or has another service fill.
+///
+/// # Errors
+///
+/// As [`kept_in_place`].
+pub(crate) fn kept_filling(ctx: &Ctx, substitution: &Substitution) -> Result<(), Box<Problem>> {
+    let was = substitution
+        .was
+        .iter()
+        .filter(|_| FILLED.contains(&substitution.capability.as_str()));
+    let along = substitution.along.iter().filter_map(|one| one.was.as_ref());
+    let going: Vec<&str> = substitution
+        .stops
+        .iter()
+        .chain(was)
+        .chain(along)
+        .map(String::as_str)
+        .collect();
+    kept_in_place(ctx, &going)
+}
+
+/// [`kept_in_place`], of each service `run` chose that putting it back would choose no more.
+///
+/// # Errors
+///
+/// As [`kept_in_place`], where `run` made such a choice.
+pub(crate) fn kept_chosen(ctx: &Ctx, run: &[&Change]) -> Result<(), Box<Problem>> {
+    let mut going: Vec<String> = Vec::new();
+    for change in run {
+        if let Kind::Set {
+            key,
+            previous,
+            current,
+        } = &change.kind
+        {
+            if key == FILLS_KEY {
+                let before = Chosen::read(previous.as_deref());
+                let after = Chosen::read(Some(current));
+                going.extend(
+                    FILLED
+                        .iter()
+                        .filter(|one| before.filler(one) != after.filler(one))
+                        .filter_map(|one| after.filler(one))
+                        .map(str::to_owned),
+                );
+            }
+        }
+    }
+    if going.is_empty() {
+        return Ok(());
+    }
+    let going: Vec<&str> = going.iter().map(String::as_str).collect();
+    kept_in_place(ctx, &going)
 }
 
 /// Say of the service among `services` whose place the connected server takes that it stands
