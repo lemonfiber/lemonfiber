@@ -20,6 +20,7 @@ static DECLARED: std::sync::LazyLock<[Secret; 1]> = std::sync::LazyLock::new(|| 
         recorded_with: None,
         was: None,
         needs: crate::container::choices::Needs::new(),
+        tried: None,
     }]
 });
 
@@ -571,6 +572,7 @@ fn a_minted_secret_is_written_back_as_the_manifest_said_it() {
             recorded_with: None,
             was: None,
             needs: crate::container::choices::Needs::new(),
+            tried: None,
         };
         let text = toml::to_string(&declared).unwrap_or_default();
         assert_eq!(

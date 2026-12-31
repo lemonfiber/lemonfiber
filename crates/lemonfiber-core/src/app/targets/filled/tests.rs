@@ -228,6 +228,7 @@ fn coded(ctx: &Ctx) {
                 needed_to_start: false,
                 lapses_s: Some(240),
                 captured: false,
+                tried: None,
             });
         }
         let _ = rewritten.record(one);

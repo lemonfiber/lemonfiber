@@ -19,6 +19,7 @@ fn secret(id: &str, recorded_with: Option<RecordedWith>) -> Secret {
         recorded_with,
         was: None,
         needs: lemonfiber_manifest::container::choices::Needs::new(),
+        tried: None,
     }
 }
 

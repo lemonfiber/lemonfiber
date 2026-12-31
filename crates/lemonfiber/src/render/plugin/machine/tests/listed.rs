@@ -75,6 +75,7 @@ fn the_listing_says_what_each_plugin_is_doing() {
             needed_to_start: false,
             lapses_s: None,
             captured: false,
+            tried: None,
         }],
     };
     let said = installs(&Installs {
