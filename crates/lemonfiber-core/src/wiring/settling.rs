@@ -171,6 +171,9 @@ fn asked(
 /// left out: the part's own service asks for itself, by its plugin's asks, and each of
 /// those is settled by the stack's choice for that capability as every plugin's ask is.
 ///
+/// The service that takes invitations back is linked to the media server that holds the
+/// household's accounts, whichever the stack names.
+///
 /// A choice the stack made for what lemonfiber itself asks is no link of its own: it settles
 /// the core's ask.
 ///
@@ -196,7 +199,12 @@ pub fn settle_trusting(
     chosen: &Chosen,
     trusted: &[FirstParty],
 ) -> Vec<Wired> {
-    let stack = manifest.wirings.iter().filter_map(|wiring| {
+    let acts_on = super::declining::acts_on(manifest, (installed, trusted), chosen);
+    let named = manifest
+        .wirings
+        .iter()
+        .filter(|wiring| !acts_on.stands_for(wiring));
+    let stack = named.filter_map(|wiring| {
         let reaches = match (wiring.asks.as_deref(), wiring.to.as_deref()) {
             (Some(_), None) if wiring.by == lemonfiber_manifest::ITSELF => return None,
             (Some(_), None) if crate::project::moving(installed, &wiring.by, trusted).is_some() => {
@@ -281,7 +289,9 @@ pub fn settle_trusting(
                 })
         })
     });
-    stack.chain(implied).chain(core).chain(brought).collect()
+    let mut wired: Vec<Wired> = stack.chain(implied).chain(core).chain(brought).collect();
+    wired.extend(acts_on.linked());
+    wired
 }
 
 /// Whether `capability` awaits its bundled declarer and nothing here claims it: an ask
@@ -309,7 +319,7 @@ pub(crate) fn asked_by_the_core(wired: &Wired) -> bool {
 
 /// A link of the stack's asking for `capability`, narrowed by nothing, of every filler at
 /// once where the core asks that of each.
-fn stack_ask(capability: &str) -> Asking {
+pub(super) fn stack_ask(capability: &str) -> Asking {
     Asking {
         capability: capability.to_owned(),
         each: ASKED_OF_EACH_BY_THE_CORE.contains(&capability),
@@ -321,7 +331,7 @@ fn stack_ask(capability: &str) -> Asking {
 
 /// What `ask` reaches, against everything installed that claims its capability and files
 /// the medium it narrows to, talking in the upstream's own API where it names one.
-fn reached(
+pub(super) fn reached(
     manifest: &Manifest,
     (installed, trusted): (&[Installed], &[FirstParty]),
     wiring: &Wiring,
@@ -418,7 +428,7 @@ fn spoken_by(
 
 /// A plugin's ask as a link of the stack's, carrying the stack's own choice for that
 /// capability.
-fn plugins_ask(manifest: &Manifest, by: &str, ask: &Asking) -> Wiring {
+pub(super) fn plugins_ask(manifest: &Manifest, by: &str, ask: &Asking) -> Wiring {
     let stacks = stacks(manifest, &ask.capability);
     Wiring {
         by: by.to_owned(),

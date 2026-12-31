@@ -750,6 +750,7 @@ mod by_the_core;
 mod carrying;
 mod contesting;
 mod curating;
+mod declining;
 mod installed;
 mod moved;
 mod native;
