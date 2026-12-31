@@ -170,6 +170,8 @@ that it is a fault of the stack.
 | `CRED-6` | `GIVEN_REJECTED` | error | 1 | 400 | 0.19.2 | Raised where a credential given to be kept is refused by the service it is for. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `CRED-7` | `GIVEN_UNANSWERED` | error | 1 | 502 | 0.19.2 | Raised where a credential given to be kept cannot be proven, because nothing answered for the service it is for. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `CRED-8` | `ADMINISTRATOR_REFUSED` | error | 1 | 500 | 0.20.0 | Raised where the media server takes none of the passwords lemonfiber holds for its administrator. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `CRED-11` | `UNFILED` | warning | 1 | 500 | 0.20.0 | Raised where a credential written in the environment file is not in force: it could not be moved to the secret store, or that store holds another value for it. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `CRED-12` | `NAME_SHARED` | warning | 1 | 500 | 0.20.0 | Raised where the credentials of two services would be kept under one name. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `DECLINE` — the service that answers an invitation's decline
 

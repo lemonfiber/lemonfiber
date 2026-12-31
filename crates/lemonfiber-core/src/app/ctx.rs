@@ -32,6 +32,7 @@ use crate::walkthrough::{Narrator as Stepwise, Unheard};
 
 mod acting;
 mod afresh;
+mod aside;
 mod asker;
 pub(crate) use afresh::Wakes;
 pub use asker::Asker;
@@ -101,6 +102,9 @@ pub struct Ctx {
     /// line could have. A run whose surface is not listening holds a narrator that
     /// says nothing, so there is no second code path for the case where nobody is.
     pub narrator: Arc<dyn Narrator>,
+    /// Who hears that instead where a command only answers and its answer has to be the one
+    /// document a script reads.
+    pub aside: Option<Arc<dyn Narrator>>,
     /// What this run said once already, which is not said again.
     pub said: Arc<std::sync::Mutex<std::collections::BTreeSet<String>>>,
     /// Where a walk says what it has just done, for the surface to render.
@@ -238,6 +242,7 @@ impl Ctx {
             // thing that would listen exists in both surfaces, and a default that
             // said something would have to guess where.
             narrator: Arc::new(Silent),
+            aside: None,
             said: Arc::default(),
             // Nobody either, and for the same reason.
             steps: Arc::new(Unheard),
@@ -431,6 +436,7 @@ impl Ctx {
     #[must_use]
     pub fn with_narrator(mut self, narrator: Arc<dyn Narrator>) -> Self {
         self.narrator = narrator;
+        self.aside = None;
         self.said = Arc::default();
         self
     }

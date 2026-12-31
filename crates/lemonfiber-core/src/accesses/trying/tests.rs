@@ -175,9 +175,10 @@ async fn only_a_run_somebody_started_tries_anybody() {
         let (mut ctx, http) = machine(tag, &accounts, &accounts, answer);
         ctx.dry_run = dry_run;
 
-        asked_for(&ctx, &asked(narrowing, by_hand)).await;
+        let named = asked_for(&ctx, &asked(narrowing, by_hand)).await;
 
         assert_eq!(!tried(&http).is_empty(), tries, "{tag}");
+        assert_eq!(named == ["somebody-1"], tries, "{tag}");
     }
 }
 

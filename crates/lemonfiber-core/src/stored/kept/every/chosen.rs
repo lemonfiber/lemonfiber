@@ -29,7 +29,9 @@ pub(super) const CHOSEN: &[Entry] = &[
         why: "Every credential lemonfiber holds, its own included: each value a plugin's \
               recipe captured, lemonfiber minted or you entered, by its name, with the one \
               earlier value of each that undoing a change puts back, and the key the change \
-              journal's fingerprints of them are taken under. It is never written into the \
+              journal's fingerprints of them are taken under. While the settings file has \
+              another value for one, a fingerprint of that value under the same key is here \
+              too, so you are told of it once. It is never written into the \
               stack, and nothing records it anywhere else.",
         secret: true,
         at: Paths::secrets,

@@ -112,17 +112,25 @@ fn nobody() -> Verdict {
     }
 }
 
-/// What the operator is told of `account`, owed the right since `since`.
+/// What the operator is told of `account`, owed the right since `since`: also whether it is
+/// switched off right now.
 fn owed(account: &Member, since: Instant) -> Problem {
     let name = &account.name;
+    let stands = if account.access.disabled {
+        "The account is switched off until then"
+    } else {
+        "The account is on, so somebody may still be able to sign in to it until then"
+    };
     Problem::new(
         RIGHT_OWED,
         format!(
             "{name} has been without the right to administer the media server since {}",
             since.said()
         ),
-        "A reset takes that right for a moment, and one was cut off before it gave it back. \
-         Where somebody took it away on purpose since, take it away again afterwards.",
+        format!(
+            "A reset takes that right for a moment, and one was cut off before it gave it back. \
+             {stands}. Where somebody took it away on purpose since, take it away again afterwards."
+        ),
         Remedy::new("Finish that reset, which gives it back and shows a new password once")
             .with_detail(crate::commands::reissue(name)),
     )
