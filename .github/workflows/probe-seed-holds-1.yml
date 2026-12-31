@@ -1,0 +1,270 @@
+name: probe-seed-holds
+on:
+  push:
+    branches: [probe/seed-holds]
+concurrency:
+  group: probe-seed-holds
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: rustfmt
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Format
+        run: cargo fmt --all --check
+      - name: Every target of every crate compiles
+        if: "!cancelled()"
+        run: cargo check --workspace --all-targets --locked --keep-going
+      - name: The head that follows compiles too, which decides nothing here
+        if: success()
+        continue-on-error: true
+        run: |
+          git fetch -q --depth 1 https://github.com/lemonfiber/lemonfiber.git feat/every-act-that-wires-holds-the-stack
+          git checkout -q FETCH_HEAD
+          cargo check --workspace --all-targets --locked --keep-going
+  generated:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Everything generated, once for the whole
+        run: |
+          set -uo pipefail
+          out="$RUNNER_TEMP/generated"; mkdir -p "$out"; failed=0
+          into() { file=$1; shift; cargo run --quiet --locked --example "$@" > "$RUNNER_TEMP/next" && cp "$RUNNER_TEMP/next" "$file" || { failed=1; echo "== $file FAILED"; }; }
+          plain() { cargo run --quiet --locked --example "$@" || { failed=1; echo "== $* FAILED"; }; }
+          into contract/plugin-manifest.schema.json plugin_schema -p lemonfiber-core
+          into contract/stack-manifest.schema.json stack_schema -p lemonfiber-core -- root
+          into contract/stack-service.schema.json stack_schema -p lemonfiber-core -- service
+          into contract/capability-vocabulary.json capabilities -p lemonfiber-core
+          into contract/extension-points.json extension_points -p lemonfiber-core
+          into contract/shapes.json shapes -p lemonfiber-core
+          plain contracts -p lemonfiber-contract
+          into contract/codes.json codes -p lemonfiber -- json
+          into reference/error-codes.md codes -p lemonfiber -- reference
+          plain reference -p lemonfiber
+          plain contract -p lemonfiber-api
+          plain surface -p lemonfiber-api
+          plain bundled_claims -p lemonfiber-core
+          LEMONFIBER_BLESS_GOLDEN=1 cargo test --quiet --locked -p lemonfiber-core --test integration golden || { failed=1; echo "== golden FAILED"; }
+          git add -A contract reference crates/lemonfiber-core/tests/golden
+          git diff --cached --binary > "$out/whole.patch"; git diff --cached --stat | tail -60
+          git diff --cached | cut -c1-400 | head -200
+          [ "$failed" = 0 ] && git diff --cached --quiet
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: "!cancelled()"
+        with:
+          name: generated
+          path: ${{ runner.temp }}/generated
+          retention-days: 3
+      - name: Format
+        if: "!cancelled()"
+        run: cargo fmt --all --check
+      - name: Clippy
+        if: "!cancelled()"
+        run: cargo clippy --all-targets --workspace --keep-going --locked -- -D warnings
+  windows:
+    needs: check
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - name: enable windows longpaths, and check files out as committed
+        run: |
+          git config --global core.longpaths true
+          git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Clippy, on every target of every crate the binary is built from
+        run: cargo clippy -p lemonfiber -p lemonfiber-adapters -p lemonfiber-api -p lemonfiber-bundle -p lemonfiber-bundled -p lemonfiber-conformance -p lemonfiber-contract -p lemonfiber-core -p lemonfiber-error -p lemonfiber-manifest -p lemonfiber-outward -p lemonfiber-platform -p lemonfiber-plugin -p lemonfiber-ports -p lemonfiber-random -p lemonfiber-sidecar -p lemonfiber-words --all-targets --locked -- -D warnings
+      - name: Tests, on the platform crate and the engine's transport
+        run: cargo test -p lemonfiber-platform -p lemonfiber-ports --locked
+  coverage:
+    needs: [check, generated]
+    if: ${{ !cancelled() && needs.check.result == 'success' }}
+    runs-on: ubuntu-latest
+    # Two minutes to set up and the budgets of the longest path below, a failing gate's
+    # with its three diagnosis steps, so the job's own limit never cuts off a step that
+    # names a miss. Each budget is the longest that step was measured taking, a quarter
+    # again and rounded up: the tests 27.4 minutes, reckoned at the pace of a run cut off
+    # at 26 with 14,287 of its 15,121 done, and each `report`, which re-reads the whole
+    # profile, 5.9.
+    timeout-minutes: 63
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: generated
+      - name: What is generated, as this head generates it
+        run: test ! -s whole.patch || git apply --index whole.patch; rm -f whole.patch
+      # The outermost edge only, where a test cannot follow — the justfile's
+      # `coverage` recipe says what each exclusion is and why. Read from the file the
+      # recipe reads, so the gate and a local run measure the same thing.
+      - name: What the gate does not measure
+        run: echo "SKIPPED=$(cat .config/coverage-skipped)" >> "$GITHUB_ENV"
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+      # Its own key: instrumented artifacts are not the ones `check` builds, and a
+      # shared key would have each job evicting the other's work.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: llvm-cov
+      - name: Install cargo-llvm-cov
+        uses: taiki-e/install-action@75a348306ce8f67c0b06fc62c32a8546140ba955 # cargo-llvm-cov
+      - uses: taiki-e/install-action@75a348306ce8f67c0b06fc62c32a8546140ba955 # nextest
+        with:
+          tool: cargo-nextest
+      # One instrumented run, read by two steps, so a failing test and a line nothing
+      # reached are told apart rather than both reading as a red gate.
+      #
+      # `--no-fail-fast` because a run stopped at its first failure leaves a profile of
+      # whatever had been reached, and the coverage step would report that partial
+      # profile as missed lines across every crate.
+      - name: Tests
+        timeout-minutes: 35
+        run: cargo llvm-cov nextest --workspace --no-fail-fast --profile ci --no-report
+      - name: Coverage (100% on applicable code)
+        if: success() || failure()
+        timeout-minutes: 8
+        run: cargo llvm-cov report --ignore-filename-regex "$SKIPPED" --fail-under-lines 100 --lcov --output-path lcov.info
+      # A gate that says only "below the threshold" sends whoever tripped it looking
+      # for a line the run already knew. `report` re-reads the profile just gathered.
+      #
+      # Two questions. `--show-missing-lines` reads the export's merged segments, while
+      # `--fail-under-lines` counts each instantiation, so a line one instantiation
+      # missed and another took is a miss the line list cannot show; the second
+      # question reads the regions, which do not merge. `just uncovered` asks the same
+      # two from a shell.
+      #
+      # The regions come first: they name every miss the gate counted, and each answer
+      # is its own step, so one that is cut short leaves the other's.
+      - name: The reader names a miss the line list cannot
+        if: failure()
+        timeout-minutes: 1
+        run: python3 scripts/counted_but_not_named.py --self-test
+      - name: The lines behind the count, and which kind each is
+        if: failure()
+        timeout-minutes: 8
+        run: |
+          cargo llvm-cov report --ignore-filename-regex "$SKIPPED" --json --output-path report.json
+          python3 scripts/counted_but_not_named.py < report.json
+      # The profile is gone with the runner, and rebuilding it costs the whole run; the
+      # report is a few megabytes and answers what the steps around it did not ask.
+      - name: Keep the report the gate read
+        if: failure()
+        timeout-minutes: 1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-report
+          path: report.json
+          retention-days: 7
+      - name: Which lines the gate missed
+        if: failure()
+        timeout-minutes: 8
+        run: cargo llvm-cov report --ignore-filename-regex "$SKIPPED" --show-missing-lines || true
+  cures:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1]
+    env:
+      CARGO_PROFILE_TEST_DEBUG: '0'
+      SHARD: ${{ matrix.shard }}
+      CARGO_PROFILE_DEV_DEBUG: '0'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - uses: taiki-e/install-action@75a348306ce8f67c0b06fc62c32a8546140ba955 # nextest
+        with:
+          tool: cargo-nextest
+      - name: Each cure taken out, some test of its own fails
+        run: |
+          cat > "$RUNNER_TEMP/cures_out.py" <<'PY'
+          """Takes one cure out of the tree: cures_out.py <n>. Without a number, lists them as <n>\t<nextest filter>\t<name>."""
+          import sys
+          C = "crates/lemonfiber-core/src/"
+          CURES = [
+           ('a seed holds the stack', 'crates/lemonfiber-core/src/seed/run/holding.rs', '    let claim = claimed(ctx, OPERATION).await?;\n', '    let claim = Claim::nothing();\n', 'test(seed::run::tests::holding)'),
+           ('a seed reads anew once it holds the stack', 'crates/lemonfiber-core/src/seed/run/holding.rs', '        let now = ctx.as_it_stands(false).await?;\n        let served', '        let now = ctx.clone();\n        let served', 'test(seed::run::tests::holding)'),
+           ('a later pass reads anew', 'crates/lemonfiber-core/src/seed/run/holding.rs', '    match ctx.as_it_stands(false).await {', '    match Ok::<_, Box<Problem>>(ctx.clone()) {', 'test(seed::run::tests::holding)'),
+           ('a seed lets go between its passes', 'crates/lemonfiber-core/src/seed/run/holding.rs', '    released(claim).await;\n    passed\n}\n\n/// A pass after', '    std::mem::forget(claim);\n    passed\n}\n\n/// A pass after', 'test(seed::run::tests::holding)'),
+           ('force takes the stack once', 'crates/lemonfiber-core/src/seed/run/holding.rs', '        waiting.force = false;\n', '        waiting.force = ctx.force;\n', 'test(seed::run::tests::holding)'),
+           ('a rehearsal says it once', 'crates/lemonfiber-core/src/seed/run/holding.rs', '    let claim = if ctx.dry_run {', '    let claim = if ctx.dry_run && false {', 'test(seed::run::tests::holding)'),
+           ('an operation within a holder claims nothing', 'crates/lemonfiber-core/src/app/engine/lock.rs', 'is_some_and(|going| going.holds())', 'is_some_and(|going| going.holds() && false)', 'test(engine::lock::tests) | test(seed::run::tests::holding)'),
+           ('a waiter goes by the last step', 'crates/lemonfiber-core/src/app/engine/lock.rs', '        if silent >= TURN {', '        if silent >= TURN || waited >= TURN {', 'test(engine::lock::tests)'),
+           ('what is waited for is noted', 'crates/lemonfiber-core/src/app/engine/lock.rs', '        ctx.narrator.waits(Some(&now)).await;\n', '', 'test(engine::lock::tests)'),
+           ('a wait that ended is taken back', 'crates/lemonfiber-core/src/app/engine/lock.rs', '                ctx.narrator.waits(None).await;\n', '', 'test(engine::lock::tests)'),
+           ('one turned away waits no more', 'crates/lemonfiber-core/src/app/engine/lock.rs', '    if turn.is_err() {', '    if turn.is_err() && false {', 'test(engine::lock::tests)'),
+           ('a second holder is named too', 'crates/lemonfiber-core/src/app/engine/lock.rs', '    if told.as_ref() != Some(&now) {', '    if told.is_none() {', 'test(engine::lock::tests)'),
+           ('steps that cannot be written leave the claim to give back', 'crates/lemonfiber-core/src/app/engine/lock/going.rs', '        said.before = standing;\n        said.now = next;\n', '        drop(standing);\n        said.before = std::mem::replace(&mut said.now, next);\n', 'test(engine::lock::tests)'),
+           ('a step begun is written out before the stack is given back', 'crates/lemonfiber-core/src/app/engine/lock/going.rs', 'tokio::spawn(async move { going.stepped().await }).await;', 'going.stepped().await;', 'test(engine::lock::tests)'),
+           ('what outlives an operation is part of it no more', 'crates/lemonfiber-core/src/app/engine/lock/owed.rs', '        self.going.ends();\n', '', 'test(engine::lock::tests)'),
+           ('a line said is a step', 'crates/lemonfiber-core/src/app/engine/lock/telling.rs', '        self.beside.say(said).await;\n        self.going.went_on().await;\n', '        self.beside.say(said).await;\n', 'test(engine::lock::tests)'),
+           ('a line of a pull is a step', 'crates/lemonfiber-core/src/app/engine/lock/telling.rs', '        self.beside.pulled(line).await;\n        self.going.went_on().await;\n', '        self.beside.pulled(line).await;\n', 'test(engine::lock::tests)'),
+           ('an undo asks before it holds the stack', 'crates/lemonfiber-core/src/app/putting_back/holding.rs', '*agreed == Agreed::Unasked && !ctx.dry_run', '*agreed == Agreed::Unasked && !ctx.dry_run && false', 'test(collect::tests::undoing)'),
+           ('an undo waits for a run on its schedule', 'crates/lemonfiber-core/src/app/putting_back/holding.rs', '        let _rested = rested(&now, &claim, OPERATION, Some(&owners)).await?;\n', '        let _ = (&owners, rested);\n', 'test(replacing::resting)'),
+           ('a replacement waits for a run on its schedule', 'crates/lemonfiber-core/src/app/credentials/minting/readying.rs', 'rested(ctx, claim, super::super::OPERATION, Some(&owners)).await', 'rested(ctx, claim, super::super::OPERATION, Some(&[])).await', 'test(replacing::resting)'),
+           ('the journal is held while it is changed', 'crates/lemonfiber-core/src/app/recover/journal.rs', '    let _hold = store::held(path)?;\n', '', 'test(recover::tests)'),
+           ('the settings are held while one is set', 'crates/lemonfiber-core/src/config/store.rs', '    let _held = held(path)?;\n    let mut file = read(path)?;\n    refuse_if_newer(path, &file)?;\n    file.set(', '    let mut file = read(path)?;\n    refuse_if_newer(path, &file)?;\n    file.set(', 'test(config::store::tests)'),
+           ('the baseline keeps what another run wrote', 'crates/lemonfiber-core/src/seed/run/baseline.rs', 'baseline.over(standing)', '{ let _ = standing; baseline.clone() }', 'test(seed::run::tests::baseline)'),
+           ('a key whose use is not told is no pass', 'crates/lemonfiber-core/src/doctor/declining.rs', '        return Verdict::Skipped {\n            reason: UNRECORDED.to_owned(),\n        };', '        return Verdict::Pass {\n            note: Some(UNRECORDED.to_owned()),\n        };', 'test(doctor::declining)'),
+           ('a key whose use is not told outweighs an explained one', 'crates/lemonfiber-core/src/doctor/declining.rs', '(Verdict::Pass { .. }, Verdict::Skipped { .. })', '(Verdict::Pass { .. }, Verdict::Fail(_))', 'test(doctor::declining)'),
+           ('a refusal in one sentence keeps its reason', 'crates/lemonfiber-error/src/problem.rs', 'Some(why) => format!("{}: {why}", self.summary),', 'Some(_) => self.summary.clone(),', 'test(a_problem_said_in_one_sentence_keeps_why_it_happened)'),
+           ('a job says what it waits for', 'crates/lemonfiber-api/src/jobs.rs', '            entry.work.waiting = waiting.map(str::to_owned);\n', '            let _ = (&entry.work.waiting, waiting);\n', 'test(what_became_of_a_job)'),
+           ('an ended job waits for nothing', 'crates/lemonfiber-api/src/jobs.rs', '        entry.work.waiting = None;\n', '', 'test(what_became_of_a_job)'),
+          ]
+          if __name__ == "__main__":
+              if len(sys.argv) == 1:
+                  for n, (name, _, _, _, tests) in enumerate(CURES): print(f"{n}\t{tests}\t{name}")
+                  sys.exit()
+              name, at, was, now, _ = CURES[int(sys.argv[1])]
+              said = open(at).read()
+              if said.count(was) != 1: sys.exit(f"{name}: found {said.count(was)} times in {at}")
+              open(at, "w").write(said.replace(was, now))
+          PY
+          left=0
+          run() { cargo nextest run -p lemonfiber-core -p lemonfiber-api -p lemonfiber-error --locked --no-fail-fast --status-level fail --final-status-level fail -E "$1" > "$RUNNER_TEMP/said" 2>&1; }
+          all=$(python3 "$RUNNER_TEMP/cures_out.py" | cut -f2 | sort -u | sed 's/^/(/;s/$/)/' | paste -sd'|' -)
+          run "$all" || { tail -80 "$RUNNER_TEMP/said"; echo "== the tests do not pass with every cure in"; exit 1; }
+          tail -3 "$RUNNER_TEMP/said"
+          while IFS=$'\t' read -r n tests name; do
+            [ $((n % 2)) = "$SHARD" ] || continue
+            git checkout -q -- crates; python3 "$RUNNER_TEMP/cures_out.py" "$n" || { left=1; continue; }
+            if run "$tests"; then echo "GREEN WITHOUT IT  $n $name"; left=1
+            elif grep -q "^error" "$RUNNER_TEMP/said" && ! grep -q "Summary" "$RUNNER_TEMP/said"; then echo "DOES NOT COMPILE  $n $name"; grep -A6 "^error" "$RUNNER_TEMP/said" | head -20; left=1
+            else echo "red without it    $n $name"; grep -E "^ +(FAIL|SIGABRT|TIMEOUT)" "$RUNNER_TEMP/said" | sed 's/.*lemonfiber-core[^ ]* */    /' | sort -u | head -6; fi
+          done < <(python3 "$RUNNER_TEMP/cures_out.py")
+          exit "$left"
