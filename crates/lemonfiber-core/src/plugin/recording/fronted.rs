@@ -39,9 +39,9 @@ mod claiming;
 mod enveloping;
 mod filling;
 mod first_run;
+mod ordered;
 mod preparing;
 mod rehearsing;
-mod replaying;
 mod serving;
 mod speaking;
 mod started;
@@ -72,8 +72,6 @@ pub(super) struct Case {
     /// Each place its operation's contract names the answer holding a credential the
     /// upstream issues.
     pub(super) issued: &'static [&'static str],
-    /// The host outside the stack it reaches, where it is left as recorded.
-    pub(super) left: Option<String>,
 }
 
 impl Case {
@@ -169,7 +167,6 @@ pub(super) async fn answers(
                 made: &prepared.made,
                 envelope: envelope.as_ref(),
                 certificate: prepared.certificate.as_ref(),
-                root,
                 secrets,
                 joined: &joined,
             }
@@ -262,7 +259,6 @@ struct Asking<'a> {
     made: &'a [String],
     envelope: Option<&'a lemonfiber_ports::service::Declared>,
     certificate: Option<&'a (String, String)>,
-    root: &'a Path,
     secrets: &'a [Secret],
     joined: &'a [Served],
 }
@@ -314,7 +310,7 @@ impl Asking<'_> {
             made.push(password);
             heard = first;
         }
-        if claimed && !self.claim_left() {
+        if claimed {
             let claimed = self.claimed(&reached).await;
             heard.extend(
                 self.fences
@@ -437,7 +433,6 @@ impl Asking<'_> {
             answer: written,
             answered: case.operation.answered.as_value().clone(),
             issued: case.operation.secret,
-            left: None,
         })
     }
 

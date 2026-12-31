@@ -789,11 +789,6 @@
           "type": "object",
           "additionalProperties": {"$ref": "#/$defs/OfferedOperations"}
         },
-        "outside": {
-          "description": "Each conformance case it is asked that reaches a host outside the stack, as\n`<capability>@<major>/<case>`, to that host: `plugin record --check` leaves such a\ncase as recorded rather than reaching the host, and still requires its recording.",
-          "type": "object",
-          "additionalProperties": {"type": "string"}
-        },
         "pictures": {
           "description": "Where inside its container the pictures its page shows are served from.",
           "type": ["string", "null"],

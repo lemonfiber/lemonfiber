@@ -38,14 +38,6 @@ pub(super) fn before(root: &Path, fixture: &str) -> Option<Recording> {
     recorded::read(root, fixture).ok()
 }
 
-/// The answer the recording already at `fixture` holds, where it is one of a request.
-pub(super) fn answered_before(root: &Path, fixture: &str) -> Option<Answer> {
-    before(root, fixture).and_then(|recording| match recording.of {
-        Of::Request { response, .. } => Some(response),
-        Of::Run { .. } => None,
-    })
-}
-
 /// No place a request names in `varies`.
 static UNDECLARED: BTreeMap<String, String> = BTreeMap::new();
 

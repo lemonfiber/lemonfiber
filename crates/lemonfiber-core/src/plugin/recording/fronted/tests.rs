@@ -681,12 +681,12 @@ async fn an_upstream_given_its_minted_key_in_its_environment_holds_the_one_its_a
 mod alone;
 mod checking;
 mod claiming;
+mod coded;
 mod fenced;
 mod identity;
 mod internal;
 mod listed;
 mod media_types;
-mod outside;
 mod parties;
 mod recorded_files;
 mod rehearsing;
