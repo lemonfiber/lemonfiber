@@ -15,10 +15,10 @@ impl Kind {
             path: path.to_owned(),
             plan: "0123456789abcdef".to_owned(),
             rule: crate::model::CleanupRule::PlayedAndIdle,
-            evidence: crate::model::CleanupEvidence {
+            evidence: Some(crate::model::CleanupEvidence {
                 last_played: Instant::from_seconds(1_785_196_800),
                 finished: 2,
-            },
+            }),
         }
     }
 }

@@ -19,6 +19,7 @@ mod acting;
 mod keeping;
 pub mod sealing;
 mod undoing;
+mod watching;
 
 use serde::{Deserialize, Serialize};
 
@@ -391,8 +392,10 @@ pub enum Kind {
         plan: String,
         /// The rule that chose it.
         rule: crate::model::CleanupRule,
-        /// What the household's playback said of it, naming nobody.
-        evidence: crate::model::CleanupEvidence,
+        /// What the household's playback said of it, naming nobody; absent once the viewing
+        /// history was deleted.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        evidence: Option<crate::model::CleanupEvidence>,
     },
     /// A curator was asked for what a household member asked for of music or books.
     /// Undoing removes it from the curator, where the curator held none of it before.

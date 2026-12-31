@@ -93,7 +93,19 @@ fn forgotten(forgetting: &HistoryForgetting) -> String {
             forgetting.plays
         ),
     };
-    format!("{said}{cleanup}")
+    format!("{said} {}{cleanup}", journalled(forgetting))
+}
+
+/// What becomes of what the change journal says of titles cleanup deleted, in words.
+fn journalled(forgetting: &HistoryForgetting) -> String {
+    let goes = match forgetting.state {
+        Forgetting::Unconfirmed => "would go",
+        Forgetting::Done => "went",
+    };
+    format!(
+        "Titles library cleanup deleted of which the change journal said when they were last played: {}. That {goes} too; the title, its path and the rule that chose it stay, as the record of what lemonfiber deleted.",
+        forgetting.cleaned
+    )
 }
 
 /// Where the statistics stand, in words.

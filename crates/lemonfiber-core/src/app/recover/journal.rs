@@ -104,8 +104,44 @@ pub fn journalled(path: &Path, changes: &[Change]) -> Result<(), store::Failure>
     }
     let mut held: Vec<Change> = journal_at(path)?.changes().to_vec();
     held.extend(changes.iter().cloned());
+    written(path, &held)
+}
+
+/// Take what the household watched out of every change in the journal at `path`, answering
+/// how many titles it said it of. A journal that says it of none is left as it is.
+///
+/// # Errors
+///
+/// Where the journal there cannot be read or written.
+pub(crate) fn unwatched(path: &Path) -> Result<u64, store::Failure> {
+    let held = journal_at(path)?;
+    let titles = watched(held.changes());
+    if titles > 0 {
+        let without: Vec<Change> = held
+            .changes()
+            .iter()
+            .cloned()
+            .map(Change::unwatched)
+            .collect();
+        written(path, &without)?;
+    }
+    Ok(titles)
+}
+
+/// How many titles `changes` say the household watched.
+pub(crate) fn watched(changes: &[Change]) -> u64 {
+    let titles: std::collections::BTreeSet<(&str, String)> = changes
+        .iter()
+        .filter_map(Change::watched)
+        .map(|(curator, title)| (curator, title.to_string()))
+        .collect();
+    u64::try_from(titles.len()).unwrap_or(u64::MAX)
+}
+
+/// Write `held` as the journal at `path`, within the bound.
+fn written(path: &Path, held: &[Change]) -> Result<(), store::Failure> {
     let store = store_of(path)?;
-    let written = kept(&held)
+    let lines = kept(held)
         .iter()
         .filter_map(|change| serde_json::to_string(&scrubbed(change, &store)).ok())
         .fold(String::new(), |mut lines, line| {
@@ -113,7 +149,7 @@ pub fn journalled(path: &Path, changes: &[Change]) -> Result<(), store::Failure>
             lines.push('\n');
             lines
         });
-    store::write(path, &written)?;
+    store::write(path, &lines)?;
     Seal::retired(path);
     Ok(())
 }
