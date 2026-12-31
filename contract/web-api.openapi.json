@@ -1771,6 +1771,13 @@
             "minimum": 0,
             "type": "integer"
           },
+          "unread": {
+            "description": "What could not be read of it, each with why, in words: absent from the rest, and not\nread as nothing.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "watcher": {
             "description": "The watcher, by the service id it runs under.",
             "type": "string"
@@ -6014,6 +6021,13 @@
           "tool": {
             "description": "The tool, by the service id it runs under.",
             "type": "string"
+          },
+          "unread": {
+            "description": "What could not be read of it, each with why, in words: absent from the rest, and not\nread as nothing.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           }
         },
         "required": [

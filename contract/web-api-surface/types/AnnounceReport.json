@@ -78,6 +78,12 @@
       ],
       "required": true
     },
+    "unread": {
+      "type": [
+        "array[string]"
+      ],
+      "required": false
+    },
     "watcher": {
       "type": [
         "string"

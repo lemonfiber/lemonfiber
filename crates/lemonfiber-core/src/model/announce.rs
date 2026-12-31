@@ -36,6 +36,10 @@ pub struct AnnounceReport {
     pub unparsed: u64,
     /// Each download destination's credential.
     pub destinations: Vec<AnnounceDestination>,
+    /// What could not be read of it, each with why, in words: absent from the rest, and not
+    /// read as nothing.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unread: Vec<String>,
     /// What reading the filters again came to; absent where it was not asked.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reloaded: Option<Reloaded>,

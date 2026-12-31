@@ -243,9 +243,14 @@ async fn reload(ctx: &Ctx, watcher: &announce::Adapter) -> Reloaded {
 
 /// Announce-driven grabbing as it stands.
 async fn report(ctx: &Ctx, filler: &Filler, watcher: Option<&announce::Adapter>) -> AnnounceReport {
-    let answered = match watcher {
-        Some(watcher) => watcher.filters().await.ok(),
-        None => None,
+    let mut unread = Vec::new();
+    let answered = if let Some(watcher) = watcher {
+        let read = watcher.filters().await;
+        read.map_err(|why| unread.push(format!("the filters: {why}")))
+            .ok()
+    } else {
+        unread.push(unasked(filler));
+        None
     };
     let choices = match watcher {
         Some(watcher) if keeping::reached(filler) => watcher.choices().await.ok(),
@@ -255,10 +260,19 @@ async fn report(ctx: &Ctx, filler: &Filler, watcher: Option<&announce::Adapter>)
     let kept = super::filtering::own(ctx, answered.as_deref());
     let (channels, held, unparsed, destinations) = match watcher {
         Some(watcher) => (
-            watcher.channels().await.unwrap_or_default(),
-            watcher.held().await.unwrap_or_default(),
-            watcher.unparsed().await.unwrap_or_default().lines,
-            watcher.destinations().await.unwrap_or_default(),
+            kept::or_unread(watcher.channels().await, "the channels", &mut unread),
+            kept::or_unread(watcher.held().await, "the matches held", &mut unread),
+            kept::or_unread(
+                watcher.unparsed().await,
+                "the lines left unparsed",
+                &mut unread,
+            )
+            .lines,
+            kept::or_unread(
+                watcher.destinations().await,
+                "the destinations",
+                &mut unread,
+            ),
         ),
         None => Default::default(),
     };
@@ -289,6 +303,7 @@ async fn report(ctx: &Ctx, filler: &Filler, watcher: Option<&announce::Adapter>)
         held,
         unparsed,
         destinations,
+        unread,
         reloaded: None,
         replayed: None,
         filtered: None,
