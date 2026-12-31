@@ -12,14 +12,14 @@ use lemonfiber_error::codes::play::{
     DOOR_UNREADY, NOT_AN_ITEM, NO_BROWSER_ROUTE, PASSLESS, SERVER_SILENT,
 };
 use lemonfiber_error::codes::wish::NOT_WORKING;
-use lemonfiber_error::household::{Obstacle, TOLD};
+use lemonfiber_error::household::{Obstacle, TOLD, UNTOLD};
 use lemonfiber_error::{Code, Problem, Remedy};
 
 use super::super::{checked, heard};
 use super::{ctx_at, held, routed, UNSAID};
 use crate::admission::{Caller, Knocking};
 use crate::read::answered_for;
-use crate::spoken::Audience;
+use crate::spoken::{true_to, Audience};
 
 /// The type of the contract that says of an act a mark stalls that it is not working: the
 /// mark is what the operator is shown.
@@ -183,6 +183,33 @@ fn a_fault_inside_any_answer_is_told_to_the_operator() {
             let raised = held(&ctx).unwrap_or_default();
             assert!(raised.contains(code.as_str()), "{named} {code}: {raised}");
             assert!(!raised.contains(UNSAID), "{named} {code}: {raised}");
+        }
+    }
+}
+
+/// A member is asked to tell the operator exactly where the fault is not kept to tell them by, in
+/// whatever answer they meet it, and never where it is.
+#[tokio::test]
+async fn a_member_is_asked_to_tell_the_operator_only_where_the_fault_was_not_kept() {
+    for (named, outcome) in answers(SERVER_SILENT) {
+        let ctx = ctx_at(&format!("faulted-true-{named}"));
+        let env = ctx.settings.env_file.clone().unwrap_or_default();
+        let store = env.with_file_name("conditions.json");
+        for kept in [true, false] {
+            if !kept {
+                assert!(std::fs::remove_file(&store).is_ok());
+                assert!(std::fs::create_dir(&store).is_ok());
+            }
+            let answered = answered_for(Ok(outcome.clone()), Audience::Household);
+            let response = routed(answered.response());
+            let told = heard(&ctx, Audience::Household, &response);
+            let body = true_to(told, response).await.into_body();
+            let said = axum::body::to_bytes(body, usize::MAX).await;
+            let said = String::from_utf8(said.unwrap_or_default().to_vec()).unwrap_or_default();
+
+            assert_eq!(held(&ctx).is_some(), kept, "{named}");
+            assert_eq!(said.contains(TOLD), kept, "{named}: {said}");
+            assert_eq!(said.contains(UNTOLD), !kept, "{named}: {said}");
         }
     }
 }

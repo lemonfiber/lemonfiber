@@ -204,6 +204,8 @@ async fn a_stack_that_cannot_be_read_is_said_as_each_reading_unread() {
         said.iter().all(|one| one.said().contains(fault)),
         "a member was told something other than the household's words for a fault: {said:?}"
     );
+    let untold = lemonfiber_error::household::UNTOLD;
+    assert!(said.iter().all(|one| !one.said().contains(untold)));
     let raised = lemonfiber_core::app::conditions::load(&unreadable);
     for read in [REQUESTS, HELD, PLAYING] {
         let check = lemonfiber_core::app::member_faults::check(&format!("GET {read}"));
