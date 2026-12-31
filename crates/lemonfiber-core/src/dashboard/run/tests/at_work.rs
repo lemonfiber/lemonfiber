@@ -9,6 +9,7 @@ use crate::app::at_work::{ending, making, over};
 use crate::config::held::Hold;
 use crate::dashboard::Snapshot;
 use crate::docker::State;
+use crate::test_support::{spoke, Recording};
 
 /// A machine whose library stands as `engine` says, its records in a directory of its own.
 fn machine(name: &str, engine: Reporting) -> Ctx {
@@ -157,27 +158,16 @@ const STARTING: &str = "LEMONFIBER_TEST_STARTING_BESIDE";
 /// What it says once its start runs.
 const RUNS: &str = "the start runs";
 
-/// A command that says it runs and never ends.
-struct Endless;
-
-#[async_trait::async_trait]
-impl crate::ports::process::Runner for Endless {
-    async fn run(
-        &self,
-        _argv: &[String],
-    ) -> Result<crate::ports::process::Output, crate::ports::process::Failure> {
-        println!("{RUNS}");
-        std::future::pending().await
-    }
-}
-
 #[tokio::test]
 async fn starts_and_never_ends_where_another_test_asks() {
     let Some(env) = std::env::var_os(STARTING) else {
         return;
     };
     let up = ["docker", "compose", "up"].map(str::to_owned);
-    let runner = over(Arc::new(Endless), Some(std::path::Path::new(&env)));
+    let endless = Recording::answering(Ok(spoke("")))
+        .on("up", || println!("{RUNS}"))
+        .taking(Duration::MAX);
+    let runner = over(Arc::new(endless), Some(std::path::Path::new(&env)));
     let _ = runner.run(&up).await;
 }
 

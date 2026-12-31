@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use tokio::sync::mpsc::{channel, Receiver};
+use tokio::sync::mpsc::{channel, Receiver, Sender};
 
 use super::Ctx;
 use crate::config::held::{shared_elsewhere, Hold};
@@ -183,21 +183,28 @@ impl Runner for Marking {
     }
 
     async fn stream(&self, argv: &[String]) -> Result<Receiver<Progress>, Failure> {
-        let held = self.held(argv);
-        let mut said = self.runner.stream(argv).await?;
-        if held.is_empty() {
-            return Ok(said);
+        streamed(self, argv).await
+    }
+}
+
+/// `argv` streamed, its locks held until the stream ends or nobody reads it any more.
+async fn streamed(marking: &Marking, argv: &[String]) -> Result<Receiver<Progress>, Failure> {
+    let held = marking.held(argv);
+    let said = marking.runner.stream(argv).await?;
+    if held.is_empty() {
+        return Ok(said);
+    }
+    let (sender, receiver) = channel(WAITING);
+    tokio::spawn(passed_on(said, sender, held));
+    Ok(receiver)
+}
+
+/// Sends on all `said` brings, and lets go of the locks before the stream ends.
+async fn passed_on(mut said: Receiver<Progress>, sender: Sender<Progress>, _held: Vec<Hold>) {
+    while let Some(progress) = said.recv().await {
+        if sender.send(progress).await.is_err() {
+            break;
         }
-        let (sender, receiver) = channel(WAITING);
-        tokio::spawn(async move {
-            let _held = held;
-            while let Some(progress) = said.recv().await {
-                if sender.send(progress).await.is_err() {
-                    break;
-                }
-            }
-        });
-        Ok(receiver)
     }
 }
 

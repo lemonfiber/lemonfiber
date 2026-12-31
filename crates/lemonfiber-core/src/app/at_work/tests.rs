@@ -1,15 +1,13 @@
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::{Arc, Mutex};
-
-use async_trait::async_trait;
 
 use super::{begun, ending, every, locks, making, over, subcommand, Working};
 use crate::app::Ctx;
 use crate::config::held::Hold;
 use crate::config::Settings;
-use crate::ports::process::{Failure, Output, Progress, Runner};
+use crate::ports::process::Progress;
 use crate::stack::compose::Action;
-use crate::test_support::{a_context, spoke};
+use crate::test_support::{a_context, spoke, Paced, Recording};
 use lemonfiber_fixtures::scratch::Scratch;
 
 /// A machine whose settings file is `env`.
@@ -43,36 +41,24 @@ fn ended(services: &[&str]) -> Working {
     }
 }
 
-/// A runner writing down what the commands beside `env` were doing while each one ran.
-struct Looking {
-    env: PathBuf,
-    seen: Mutex<Vec<Working>>,
-}
+/// What the commands beside a settings file were doing while each one ran.
+type Found = Arc<Mutex<Vec<Working>>>;
 
-impl Looking {
-    fn beside(env: &Path) -> Arc<Self> {
-        Arc::new(Self {
-            env: env.to_path_buf(),
-            seen: Mutex::default(),
-        })
-    }
-
-    fn found(&self) -> Vec<Working> {
-        self.seen
-            .lock()
-            .map(|seen| seen.clone())
-            .unwrap_or_default()
-    }
-}
-
-#[async_trait]
-impl Runner for Looking {
-    async fn run(&self, _argv: &[String]) -> Result<Output, Failure> {
-        if let Ok(mut seen) = self.seen.lock() {
-            seen.push(doing(&self.env));
+/// A runner writing down what the commands beside `env` are doing while each one runs.
+fn looking(env: &Path) -> (Arc<Recording>, Found) {
+    let found = Found::default();
+    let (seen, env) = (found.clone(), env.to_path_buf());
+    let runner = Recording::answering(Ok(spoke("said"))).on("compose", move || {
+        if let Ok(mut seen) = seen.lock() {
+            seen.push(doing(&env));
         }
-        Ok(spoke("said"))
-    }
+    });
+    (Arc::new(runner), found)
+}
+
+/// All that was written down.
+fn all(found: &Found) -> Vec<Working> {
+    found.lock().map(|found| found.clone()).unwrap_or_default()
 }
 
 fn argv(words: &str) -> Vec<String> {
@@ -116,7 +102,7 @@ fn a_command_that_makes_containers_and_one_that_ends_them_hold_different_locks()
 async fn a_command_is_known_to_run_while_it_does_and_not_after() {
     let scratch = Scratch::new("at-work");
     let env = scratch.path().join(".env");
-    let looking = Looking::beside(&env);
+    let (looking, found) = looking(&env);
     let runner = over(looking.clone(), Some(&env));
     let whole = Working {
         every: true,
@@ -140,7 +126,7 @@ async fn a_command_is_known_to_run_while_it_does_and_not_after() {
 
     let mut wanted: Vec<Working> = commands.into_iter().map(|(_, doing)| doing).collect();
     wanted.push(made());
-    assert_eq!(looking.found(), wanted);
+    assert_eq!(all(&found), wanted);
 }
 
 #[test]
@@ -194,35 +180,12 @@ fn only_a_stop_holds_the_lock_of_each_service_it_addresses() {
     assert_eq!(Working::now(&unconfigured), Working::default());
 }
 
-/// A runner whose streamed command ends when the test lets it.
-struct Paced(Mutex<Option<tokio::sync::mpsc::Receiver<Progress>>>);
-
-#[async_trait]
-impl Runner for Paced {
-    async fn run(&self, _argv: &[String]) -> Result<Output, Failure> {
-        Ok(spoke(""))
-    }
-
-    async fn stream(
-        &self,
-        argv: &[String],
-    ) -> Result<tokio::sync::mpsc::Receiver<Progress>, Failure> {
-        self.0
-            .lock()
-            .ok()
-            .and_then(|mut held| held.take())
-            .ok_or_else(|| Failure::NotFound {
-                program: argv.join(" "),
-            })
-    }
-}
-
 #[tokio::test]
 async fn a_streamed_command_holds_the_lock_until_its_stream_ends() {
     let scratch = Scratch::new("at-work-streamed");
     let env = scratch.path().join(".env");
     let (sender, receiver) = tokio::sync::mpsc::channel(1);
-    let runner = over(Arc::new(Paced(Mutex::new(Some(receiver)))), Some(&env));
+    let runner = over(Paced::streaming(receiver), Some(&env));
 
     let up = argv("docker compose up");
     let Ok(mut said) = runner.stream(&up).await else {
@@ -244,7 +207,7 @@ async fn a_stream_nobody_reads_any_more_lets_go_and_one_changing_nothing_never_h
     let scratch = Scratch::new("at-work-unread");
     let env = scratch.path().join(".env");
     let (sender, receiver) = tokio::sync::mpsc::channel(1);
-    let runner = over(Arc::new(Paced(Mutex::new(Some(receiver)))), Some(&env));
+    let runner = over(Paced::streaming(receiver), Some(&env));
     let said = runner.stream(&argv("docker compose up")).await;
     assert!(said.is_ok());
     drop(said);
@@ -253,7 +216,7 @@ async fn a_stream_nobody_reads_any_more_lets_go_and_one_changing_nothing_never_h
     assert_eq!(doing(&env), Working::default());
 
     let (_sender, receiver) = tokio::sync::mpsc::channel(1);
-    let runner = over(Arc::new(Paced(Mutex::new(Some(receiver)))), Some(&env));
+    let runner = over(Paced::streaming(receiver), Some(&env));
     assert!(runner.stream(&argv("docker compose pull")).await.is_ok());
     assert_eq!(doing(&env), Working::default());
 }
@@ -262,13 +225,13 @@ async fn a_stream_nobody_reads_any_more_lets_go_and_one_changing_nothing_never_h
 async fn nothing_is_made_where_there_is_no_configuration() {
     let scratch = Scratch::new("at-work-unconfigured");
     let env = scratch.path().join("gone").join(".env");
-    let looking = Looking::beside(&env);
+    let (looking, found) = looking(&env);
     for runner in [
         over(looking.clone(), Some(&env)),
         over(looking.clone(), None),
     ] {
         assert!(runner.run(&argv("docker compose up")).await.is_ok());
     }
-    assert_eq!(looking.found(), [Working::default(), Working::default()]);
+    assert_eq!(all(&found), [Working::default(), Working::default()]);
     assert!(!scratch.path().join("gone").exists());
 }
