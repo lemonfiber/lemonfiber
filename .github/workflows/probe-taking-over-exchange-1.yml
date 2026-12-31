@@ -1,0 +1,60 @@
+name: probe-taking-over-exchange
+on:
+  push:
+    branches: [probe/taking-over-exchange]
+concurrency:
+  group: probe-taking-over-exchange
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  arm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        side: [one, two, three]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: lemonfiber-plugins/wireguard
+          ref: faf60e34073b31faf383baa024817bc8153e3e96
+          path: .substitute
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: matrix.side == 'three'
+        with:
+          repository: lemonfiber-plugins/transmission
+          ref: 9c50238b317d801b8b3e8c5e94be1a35e5c33245
+          path: .client
+          persist-credentials: false
+      - name: The second side
+        if: matrix.side == 'two'
+        run: |
+          git fetch --depth 1 https://github.com/lemonfiber/lemonfiber.git 40276df1bf7b7b35db7055c8a9e5ca4a3f33619d
+          git checkout FETCH_HEAD -- . ':!crates/lemonfiber/tests' ':!.github'
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: The exchange
+        env:
+          SUBSTITUTES_SECOND_GUARD: ${{ github.workspace }}/.substitute
+        run: |
+          if [ -d .client ]; then export SUBSTITUTES_OTHER_CLIENT="$PWD/.client"; fi
+          cargo test -p lemonfiber --test substitutes a_download_goes_on -- --nocapture
+      - name: What every container said, where the arm failed, anything token-like withheld
+        if: failure()
+        env:
+          WITHHELD: 's/((?i:key|token|secret|password)\W{0,3}[=:]\W{0,3})\S+/$1<withheld>/g; s/(?=[\w+\/]*[\d+])[\w+\/]{20,}={0,2}/<withheld>/g'
+        run: |
+          docker ps -a
+          for container in $(docker ps -aq); do
+            name="$(docker inspect --format '{{.Name}}' "${container}")"
+            echo "::group::${name}"
+            docker logs --tail 300 "${container}" 2>&1 | perl -pe "${WITHHELD}" || true
+            echo "::endgroup::"
+          done
