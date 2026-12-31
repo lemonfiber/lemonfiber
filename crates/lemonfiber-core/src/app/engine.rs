@@ -20,6 +20,7 @@ pub(crate) use admitting::admitted;
 pub(crate) use gate::{holds, Chooser};
 mod before_start;
 mod beside;
+mod coding;
 mod composing;
 mod declared;
 pub(crate) use declared::{catalogue, forms, provenance, version};

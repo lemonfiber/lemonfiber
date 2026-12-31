@@ -216,7 +216,8 @@ pub async fn start_progress(
     if installed.services.is_empty() {
         super::unheld::refused(ctx, forms, &action, &[]).await?;
     }
-    super::before_start::coded(ctx, forms, &action, &mut installed).await;
+    let asked = super::coding::asked(ctx, forms, &action).await;
+    installed.unsettled.extend(asked.unsettled);
     let super::Readied {
         manifest,
         command,

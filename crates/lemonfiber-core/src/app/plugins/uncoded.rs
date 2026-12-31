@@ -7,8 +7,8 @@ use futures_util::future::BoxFuture;
 
 use crate::app::{Ctx, Entered, Settling};
 use crate::error::Remedy;
-use crate::model::Unsettled;
-use crate::plugin::{Installed, Placed, Proving, Verdict};
+use crate::model::{Unsettled, Waiting};
+use crate::plugin::{Installed, Installs, Placed, Proving, Verdict};
 use crate::settings::run::Awaited;
 
 /// Each part of `would` that one of `proofs` read open for want of the code its claim takes,
@@ -43,6 +43,32 @@ pub(super) async fn stopped(ctx: &Ctx, would: &Installed, proofs: &[Proving]) ->
         });
     }
     said
+}
+
+/// Each code the plugin `installs` says was installed or updated waits for asked, as [`asked`] does,
+/// once that act is done and holds nothing; each part that waits no longer named no longer. What
+/// could not be entered.
+pub(super) async fn asked_after(ctx: &Ctx, installs: &mut Installs) -> Vec<Unsettled> {
+    let Some(install) = installs.install.as_mut().filter(|one| one.recorded) else {
+        return Vec::new();
+    };
+    let plugin = install.would.plugin.clone();
+    let own = |one: &Awaited| one.installed.plugin == plugin;
+    let unsettled = asked(ctx, &own).await;
+    still(ctx, &mut install.waiting);
+    unsettled
+}
+
+/// `waiting` less each service that waits no longer, where somebody could be asked for what it
+/// waited for.
+pub(crate) fn still(ctx: &Ctx, waiting: &mut Vec<Waiting>) {
+    let manifest = ctx.stack.manifest().ok().filter(|_| ctx.asking.present());
+    let Some(manifest) = manifest.filter(|_| !waiting.is_empty()) else {
+        return;
+    };
+    let register = crate::app::plugins::read_or_empty(ctx);
+    let now = crate::settings::run::waiting(ctx, &manifest, register.installed());
+    waiting.retain(|one| now.iter().any(|held| held.service == one.service));
 }
 
 /// Each code that one of `among` waits for asked of the operator, where there is one to ask, and

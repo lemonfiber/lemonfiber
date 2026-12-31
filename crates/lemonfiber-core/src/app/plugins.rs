@@ -253,11 +253,12 @@ pub(crate) async fn plugins(ctx: &Ctx, action: &Asked) -> Result<Installs, Box<P
             return Err(refused);
         }
     };
+    let unentered = uncoded::asked_after(ctx, &mut installs).await;
     let earlier = std::mem::take(&mut installs.unsettled);
     let watched = crate::seed::run::lost(installs.watched.take(), guards.iter());
     let mut unsettled = crate::seed::run::left(earlier, guards.iter());
     let opened = Box::pin(crate::seed::run::reopened_since(ctx, &before)).await;
-    unsettled.extend(ports.into_iter().chain(opened));
+    unsettled.extend(ports.into_iter().chain(opened).chain(unentered));
     Ok(Installs {
         unsettled,
         watched,

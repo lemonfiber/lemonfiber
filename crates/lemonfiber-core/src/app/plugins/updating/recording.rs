@@ -57,8 +57,6 @@ pub(super) async fn recorded(
     unsettled.append(&mut followed.unsettled);
     account.install.awaits =
         super::super::proving::waiting(ctx, coming.stack_manifest, would, coming.stack).await;
-    let own = |one: &crate::settings::run::Awaited| one.installed.plugin == would.plugin;
-    unsettled.extend(super::super::uncoded::asked(ctx, &own).await);
     followed.unsettled = unsettled;
     Ok((after, followed))
 }

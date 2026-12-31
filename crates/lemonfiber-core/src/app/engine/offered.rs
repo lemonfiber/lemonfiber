@@ -99,9 +99,13 @@ pub(crate) async fn answering(
     // The claim is recorded under the Compose verb rather than under the command the
     // surface was given, because that is the word the next run to ask is shown and it
     // has to mean something to somebody who did not type it.
+    let asked = super::coding::asked(ctx, forms, action).await;
     let claim = lock::claimed(ctx, action.name()).await?;
-    let outcome = worked(ctx, forms, action, offer, approved, leaving_held).await;
+    let mut outcome = worked(ctx, forms, action, offer, approved, leaving_held).await;
     lock::released(claim).await;
+    if let Ok(report) = &mut outcome {
+        asked.after(ctx, (forms, action), report).await;
+    }
     outcome
 }
 
