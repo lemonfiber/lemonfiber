@@ -51,15 +51,11 @@ fn both(name: &str) -> lemonfiber_fixtures::scratch::Scratch {
     )
 }
 
-/// The media server refused the password in force and took the replacement, so the
-/// replacement is moved into place.
+/// The media server took the replacement, so it is moved into place.
 #[tokio::test]
 async fn a_replacement_the_service_took_is_moved_into_place() {
     let env = both("pending-taken");
-    let http = Fake::by_path_in_turn(vec![(
-        media::identity("whoever"),
-        vec![signed_out(), signed_in()],
-    )]);
+    let http = Fake::by_path_in_turn(vec![(media::identity("whoever"), vec![signed_in()])]);
     any_command(&env, http, false).await;
     assert_eq!(
         recorded(&env, IDENTITY_SOURCE_ADMIN_PASSWORD_KEY),
@@ -72,7 +68,10 @@ async fn a_replacement_the_service_took_is_moved_into_place() {
 #[tokio::test]
 async fn a_replacement_the_service_never_took_is_taken_away() {
     let env = both("pending-untaken");
-    let http = Fake::by_path(vec![(media::identity("whoever"), signed_in())]);
+    let http = Fake::by_path_in_turn(vec![(
+        media::identity("whoever"),
+        vec![signed_out(), signed_in()],
+    )]);
     any_command(&env, http, false).await;
     assert_eq!(
         recorded(&env, IDENTITY_SOURCE_ADMIN_PASSWORD_KEY),

@@ -199,3 +199,38 @@ async fn a_rehearsed_seed_settles_nothing() {
     assert!(settling(&ctx).await.is_empty());
     assert!(store(&ctx).contains("unproven"));
 }
+
+/// An adapter answers later than the service behind it starts. It is waited for: the service
+/// stops once and starts once, the adapter starts after it, and nothing is put back while it
+/// has not answered.
+#[tokio::test(start_paused = true)]
+async fn an_adapter_that_answers_late_is_waited_for_and_nothing_is_put_back_meanwhile() {
+    let mut ctx = standing("claimed-taken-late", &["quiet", "quiet", "ours"]).await;
+    let before = held(&ctx);
+    let events: Arc<std::sync::Mutex<Vec<&str>>> = Arc::default();
+    let noting = |what: &'static str| {
+        let events = Arc::clone(&events);
+        move || {
+            if let Ok(mut events) = events.lock() {
+                events.push(what);
+            }
+        }
+    };
+    ctx.seams.runner = Arc::new(
+        Recording::answering(Ok(spoke("")))
+            .on("stop", noting("stop"))
+            .on("up", noting("up")),
+    );
+
+    let rotated = rotating(&ctx).await;
+
+    assert!(
+        rotated
+            .as_ref()
+            .is_some_and(|one| matches!(one.settled, Settled::Replaced { .. })),
+        "{rotated:?}"
+    );
+    assert!(!same(&held(&ctx), &before));
+    let events = events.lock().map(|events| events.clone());
+    assert_eq!(events.unwrap_or_default(), ["stop", "up", "up"]);
+}

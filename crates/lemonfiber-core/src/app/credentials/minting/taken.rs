@@ -219,6 +219,10 @@ pub(super) async fn concluded(
     (fallen, mut consumers, observed): (Vec<(String, Reason)>, Vec<Propagation>, &str),
     amid: &Amid<'_>,
 ) -> Rotation {
+    let fallen: Vec<(String, Reason)> = fallen
+        .into_iter()
+        .filter(|(service, _)| !fronts(made.installed, service))
+        .collect();
     let answer = if fallen.is_empty() {
         match &proof {
             Some(proof) => asked(ctx, made, proof, amid).await,
@@ -254,6 +258,15 @@ pub(super) async fn concluded(
     }
 }
 
+/// Whether `service` is an adapter of `installed`'s, which says nothing of whether the service
+/// behind it came up: it is asked.
+fn fronts(installed: &Installed, service: &str) -> bool {
+    installed
+        .services
+        .iter()
+        .any(|placed| placed.service == service && placed.fronts.is_some())
+}
+
 /// What is said where it is not known whether the service takes the value in force.
 fn unknown(made: &Made<'_>, why: &str) -> String {
     let service = &made.secret.of;
@@ -276,7 +289,7 @@ async fn returned(
 ) -> Settled {
     let service = &made.secret.of;
     let refused = why.led_by(&format!("{service} did not take the new value: "));
-    if let Some(stuck) = put_back(ctx, made.at).await {
+    if let Some(stuck) = put_back(ctx, made).await {
         return Settled::ReplacedUnproven {
             detail: format!(
                 "{}. The old value could not be put back: {stuck}. {} tries again.",
@@ -310,9 +323,38 @@ async fn returned(
     }
 }
 
-/// The run stamped `at` undone; why not, where it could not be, in whole.
-fn put_back(ctx: &Ctx, at: Instant) -> BoxFuture<'_, Option<String>> {
+/// Whether the run `made` is on record under holds nothing but it: the moments a run is
+/// known by are whole seconds, and undoing one undoes everything of the plugin's in it.
+fn alone(ctx: &Ctx, made: &Made<'_>) -> bool {
+    let operation = crate::plugin::owner(&made.installed.plugin);
+    let setting = made.setting();
+    let journal = crate::app::targets::layout(ctx)
+        .and_then(|paths| crate::app::recover::journal_at(&paths.journal()).ok());
+    journal.is_some_and(|journal| {
+        let others: Vec<&Kind> = journal
+            .changes()
+            .iter()
+            .filter(|change| change.at == made.at && change.operation == operation)
+            .map(|change| &change.kind)
+            .filter(
+                |kind| !matches!(kind, Kind::Seeded { secret, .. } if *secret == made.secret.id),
+            )
+            .collect();
+        matches!(others.as_slice(), [Kind::Secret { name, .. }] if *name == setting)
+    })
+}
+
+/// The run `made` is on record under undone; why not, where it could not be, in whole.
+fn put_back<'a>(ctx: &'a Ctx, made: &'a Made<'_>) -> BoxFuture<'a, Option<String>> {
     Box::pin(async move {
+        if !alone(ctx, made) {
+            return Some(format!(
+                "something else of {} was changed in the same second, and would be put back \
+                 with it",
+                made.installed.plugin
+            ));
+        }
+        let at = made.at;
         let agreed = crate::app::putting_back::Agreed::Unasked;
         match crate::app::putting_back::undo(ctx, Some(at), &agreed).await {
             Ok(reversal) if reversal.left.is_empty() => None,
@@ -341,13 +383,12 @@ fn unmarked(ctx: &Ctx, setting: &str) {
 /// is still starting.
 async fn asked(ctx: &Ctx, made: &Made<'_>, proof: &Proof, amid: &Amid<'_>) -> Answer {
     let needed = [proof.running.clone(), proof.adapter.clone()];
-    match crate::settings::running(ctx, &needed).await {
-        Ok(running) => {
-            if let Some(stopped) = needed.iter().find(|one| !running.contains(one)) {
-                return Answer::Unanswered(format!("{stopped} is not running"));
-            }
-        }
+    let running = match crate::settings::running(ctx, &needed).await {
+        Ok(running) => running,
         Err(why) => return Answer::Unanswered(why),
+    };
+    if !running.contains(&proof.adapter) {
+        return Answer::Unanswered(format!("{} is not running", proof.adapter));
     }
     if proof.afresh {
         let adapter = [proof.adapter.clone()];
@@ -356,6 +397,14 @@ async fn asked(ctx: &Ctx, made: &Made<'_>, proof: &Proof, amid: &Amid<'_>) -> An
         }
     }
     let mut answer = once(ctx, made, proof, amid).await;
+    if !running.contains(&proof.running) {
+        return match answer {
+            Answer::Unanswered(_) => {
+                Answer::Unanswered(format!("{} is not running", proof.running))
+            }
+            answer => answer,
+        };
+    }
     for _ in 1..ATTEMPTS {
         if !matches!(answer, Answer::Unanswered(_)) {
             break;

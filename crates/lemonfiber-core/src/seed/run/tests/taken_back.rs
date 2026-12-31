@@ -8,8 +8,9 @@ use lemonfiber_fixtures::files::Files;
 
 use super::*;
 use crate::baseline::Baseline;
+use crate::ports::service::Identity;
 use crate::ports::service::{Endpoint, MediaServerLink, RegisteredTarget};
-use crate::test_support::curators::{MUSIC, TELEVISION};
+use crate::test_support::curators::{curating, MUSIC, TELEVISION};
 use crate::test_support::{media, requests};
 
 /// What the report calls this connection.
@@ -158,7 +159,14 @@ fn named_household(
     (keys, revoked): (Answer, Answer),
     filed: Answer,
 ) -> Arc<Fake> {
+    let curator = |name: &str| {
+        media::answered(&Identity {
+            name: name.to_owned(),
+            version: "4.0.0".to_owned(),
+        })
+    };
     Fake::by_path_in_turn(vec![
+        (curating(TELEVISION, "identity"), vec![curator("Sonarr")]),
         (requests::intake("minted_as"), vec![filed]),
         (requests::intake("test_fulfilment_target"), vec![tested]),
         (requests::intake("fulfilment_targets"), vec![listed]),

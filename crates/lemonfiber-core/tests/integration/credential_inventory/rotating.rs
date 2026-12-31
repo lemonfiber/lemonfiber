@@ -198,17 +198,17 @@ async fn a_replacement_the_media_server_will_not_take_leaves_the_recorded_passwo
         (
             "admin-unchanged",
             administered(media::refusing()),
-            "Some(Unproven",
+            "Some(ReplacedUnproven",
         ),
         (
             "admin-unavailable",
             administered(media::unavailable()),
-            "Some(Unproven",
+            "Some(ReplacedUnproven",
         ),
         (
             "admin-unreached",
             administered(Answer::Silent),
-            "Some(Unproven",
+            "Some(ReplacedUnproven",
         ),
     ] {
         let (said, recorded, _) = administrator_rotated(name, http, false).await;

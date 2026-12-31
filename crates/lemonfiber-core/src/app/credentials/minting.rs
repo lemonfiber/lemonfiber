@@ -80,13 +80,11 @@ pub(super) async fn rotate(
     amid: &Amid<'_>,
 ) -> Rotation {
     if ctx.dry_run {
-        return match only_there::stopped(ctx, &held.name, installed, secret) {
-            Some(stopped) => stopped,
-            None => {
-                let how = replacing(ctx, installed, &secret.id).await;
-                would_rotate(held, &taken::warned(ctx, &held.setting, how))
-            }
-        };
+        if let Some(stopped) = only_there::stopped(ctx, &held.name, installed, secret) {
+            return stopped;
+        }
+        let how = replacing(ctx, installed, &secret.id).await;
+        return would_rotate(held, &taken::warned(ctx, &held.setting, how));
     }
     replaced(ctx, &held.name, installed, secret, amid).await
 }

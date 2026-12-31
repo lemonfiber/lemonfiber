@@ -133,7 +133,7 @@ async fn a_password_only_the_adapter_reads_is_not_set_on_the_service_and_not_rep
 
 #[tokio::test]
 async fn a_password_whose_starting_files_cannot_be_read_is_refused_saying_so() {
-    let ctx = installed("claimed-unreplaced-unread", &administered(), None).await;
+    let mut ctx = installed("claimed-unreplaced-unread", &administered(), None).await;
     let before = held(&ctx);
     let kept = crate::app::plugins::kept::root(&ctx, "komga").unwrap_or_default();
     assert!(std::fs::remove_dir_all(kept).is_ok());
@@ -152,8 +152,12 @@ async fn a_password_whose_starting_files_cannot_be_read_is_refused_saying_so() {
     assert!(same(&held(&ctx), &before));
 
     let again = source("claimed-unreplaced-unread-again", &administered());
-    let updated = updating(&ctx, &again).await;
-    assert!(updated.is_ok(), "{updated:?}");
+    ctx.seams.http = answering_claims(&["", "ours"], "ours", 200) as Arc<dyn Http>;
+    let updated = update(updating(&ctx, &again).await);
+    assert!(
+        updated.as_ref().is_some_and(|one| one.install.recorded),
+        "{updated:?}"
+    );
     assert!(
         stopped(rotating(&ctx).await.as_ref()),
         "they are kept again"

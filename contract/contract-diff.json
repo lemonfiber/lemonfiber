@@ -257,6 +257,7 @@
       "SettingChoice",
       "SettingRead",
       "SettingsReport",
+      "Settled",
       "SetupGuarded",
       "SignInCode",
       "Sort",

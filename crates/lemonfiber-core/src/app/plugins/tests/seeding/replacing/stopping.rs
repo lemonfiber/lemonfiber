@@ -18,6 +18,7 @@ pub(super) type Told = Arc<Mutex<Vec<(&'static str, String)>>>;
 pub(super) async fn beside(name: &str, lifecycle: Lifecycle) -> (Ctx, String) {
     let (mut ctx, key) = installed(name).await;
     standing(&mut ctx, lifecycle);
+    ctx.seams.clock = lemonfiber_fixtures::ports::Stopped::into_today(30);
     (ctx, key)
 }
 
@@ -172,7 +173,7 @@ async fn a_service_the_engine_will_not_stop_keeps_the_old_key() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn a_service_that_does_not_start_again_is_named_with_what_starts_it_and_the_new_key_held() {
+async fn a_service_that_does_not_start_again_has_its_old_key_back_and_is_named() {
     let (mut ctx, before) = beside("seeded-unstarted", Lifecycle::Running).await;
     let runner: Arc<dyn Runner> =
         Keyed::answering(vec![("up", Ok(engine_refused("no room")))], Ok(spoke("")));
@@ -180,25 +181,23 @@ async fn a_service_that_does_not_start_again_is_named_with_what_starts_it_and_th
 
     let rotated = rotating(&ctx).await;
 
-    assert!(is_replaced(rotated.as_ref()), "{rotated:?}");
-    let after = minted(&ctx).unwrap_or_default();
-    assert_ne!(after, before);
-    assert_eq!(read(&starting_of(&ctx)), settled(&after));
     assert!(
-        rotated.is_some_and(|rotation| rotation.consumers.iter().any(|one| {
-            one.consumer == "komga"
-                && matches!(&one.reach, Reach::Failed { detail }
-                    if detail.why().contains("no room")
-                        && detail.why().contains("lemonfiber up --service komga starts it"))
-        })),
-        "the service left down was not named"
+        refusal(rotated.as_ref()).is_some_and(|said| said.contains("no room")
+            && said.contains("lemonfiber up --service komga starts it")
+            && said.contains("Nothing was replaced")),
+        "{rotated:?}"
     );
+    let is_back = minted(&ctx).as_ref() == Some(&before);
+    assert!(is_back);
+    let is_written = read(&starting_of(&ctx)) == settled(&before);
+    assert!(is_written);
 }
 
-/// An engine that can no longer be run leaves the service down as one that refuses does.
+/// An engine that can no longer be run starts the service on neither key, and what starts it
+/// is named.
 #[tokio::test(start_paused = true)]
 async fn a_service_whose_start_finds_no_engine_is_left_named_with_what_starts_it() {
-    let (mut ctx, before) = beside("seeded-engineless", Lifecycle::Running).await;
+    let (mut ctx, _) = beside("seeded-engineless", Lifecycle::Running).await;
     ctx.seams.runner = Keyed::answering(
         vec![("stop", Ok(spoke("")))],
         Err(Failure::NotFound {
@@ -208,19 +207,18 @@ async fn a_service_whose_start_finds_no_engine_is_left_named_with_what_starts_it
 
     let rotated = rotating(&ctx).await;
 
-    let after = minted(&ctx).unwrap_or_default();
-    assert_ne!(after, before);
-    assert_eq!(read(&starting_of(&ctx)), settled(&after));
+    let said = rotated
+        .as_ref()
+        .and_then(|rotation| rotation.settled.detail())
+        .unwrap_or_default();
     assert!(
-        rotated
-            .as_ref()
-            .is_some_and(|rotation| rotation.consumers.iter().any(|one| {
-                one.consumer == "komga"
-                    && matches!(&one.reach, Reach::Failed { detail }
-                        if detail.why().contains("lemonfiber up --service komga starts it"))
-            })),
+        said.contains("lemonfiber up --service komga starts it"),
         "{rotated:?}"
     );
+    let held = minted(&ctx).unwrap_or_default();
+    assert!(!held.is_empty());
+    let is_written = read(&starting_of(&ctx)) == settled(&held);
+    assert!(is_written, "what is held is not what the service reads");
 }
 
 #[tokio::test(start_paused = true)]

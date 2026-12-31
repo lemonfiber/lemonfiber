@@ -8,12 +8,14 @@ use super::asked;
 use lemonfiber_core::app::Asking;
 use lemonfiber_core::config::Settings;
 use lemonfiber_core::credential::{Inventory, Reach, Settled};
-use lemonfiber_core::ports::service::{Application, Gated, RegisteredApplication, Target};
+use lemonfiber_core::ports::service::{
+    Application, Gated, Identity, RegisteredApplication, Target,
+};
 use lemonfiber_core::stack::Source;
 use lemonfiber_fixtures::http::Fake;
 use lemonfiber_fixtures::support::FixedRandom;
 use lemonfiber_testing::adapted::{answered, path_of, refusing, taken};
-use lemonfiber_testing::curators::TELEVISION;
+use lemonfiber_testing::curators::{curating, TELEVISION};
 use lemonfiber_testing::guards::{with_gate, Gate};
 use lemonfiber_testing::indexer::INDEXER;
 use lemonfiber_testing::requests::REQUESTS;
@@ -155,7 +157,12 @@ fn answering() -> Arc<Fake> {
 
 /// The same, the aggregator answering the application it is given with `registered`.
 fn registering(registered: lemonfiber_fixtures::http::Answer) -> Arc<Fake> {
+    let curator = Identity {
+        name: "Sonarr".to_owned(),
+        version: "4.0.0".to_owned(),
+    };
     Fake::by_path_in_turn(vec![
+        (curating(TELEVISION, "identity"), vec![answered(&curator)]),
         (media::serve("filed_as"), vec![media::answered(&["gates"])]),
         (
             searching("applications"),

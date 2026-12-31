@@ -319,7 +319,7 @@ pub(crate) fn kept_unsettled(
     path: &Path,
     keeping: &[Keeping<'_>],
     random: &dyn Random,
-    (provable, journalled): (bool, &dyn Fn(&[Replacing]) -> Result<(), Failure>),
+    (provable, journalled): (bool, Journalling<'_>),
 ) -> Result<(), Failure> {
     let marking = Marking {
         unwritten: true,
@@ -327,6 +327,9 @@ pub(crate) fn kept_unsettled(
     };
     replaced(path, keeping, random, (marking, journalled))
 }
+
+/// What puts each secret about to be kept on record before it is.
+type Journalling<'a> = &'a dyn Fn(&[Replacing]) -> Result<(), Failure>;
 
 /// What a replacement is marked with in the write that records it.
 #[derive(Clone, Copy, Default)]
@@ -340,7 +343,7 @@ fn replaced(
     path: &Path,
     keeping: &[Keeping<'_>],
     random: &dyn Random,
-    (marking, journalled): (Marking, &dyn Fn(&[Replacing]) -> Result<(), Failure>),
+    (marking, journalled): (Marking, Journalling<'_>),
 ) -> Result<(), Failure> {
     if let Some(spanning) = keeping.iter().find(|one| !is_one_line(one.value)) {
         return Err(spans(path, spanning.name));

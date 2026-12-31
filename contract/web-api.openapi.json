@@ -23729,7 +23729,7 @@
             "type": "object"
           },
           {
-            "description": "The replacement is in force, and did not reach everything that reads it: the\nservice replaced the credential itself and the replacement did not answer, or a\nfile that names it could not be written.\n\nThe one way of not landing that keeps nothing: a service asked to replace its\nown key drops the old one the moment it makes the new one, and a value already\nheld cannot be called replaced while a copy of it was never written. What is owed\nis the command that hands the new one out.",
+            "description": "It is not known whether the service takes the replacement: it was given it or\nstarted on it and has not said since, or a file that names it could not be written.\nThe detail says what is on record.",
             "properties": {
               "detail": {
                 "description": "What did not answer, and what to run once it does.",
@@ -23737,6 +23737,24 @@
               },
               "settled": {
                 "const": "replaced-unproven",
+                "type": "string"
+              }
+            },
+            "required": [
+              "settled",
+              "detail"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "The replacement is in force and everything that reads it started on it, and\nlemonfiber has no way to ask the service whether it took it.",
+            "properties": {
+              "detail": {
+                "description": "What was started on it, and the command that puts the one before back.",
+                "type": "string"
+              },
+              "settled": {
+                "const": "unchecked",
                 "type": "string"
               }
             },
