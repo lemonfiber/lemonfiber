@@ -12,6 +12,12 @@ use crate::doctor::{Category, Check, Finding, Verdict};
 use crate::repair::{Attempt, Repair};
 use crate::test_support::media;
 
+/// What a media server that takes the password answers a sign-in with.
+const SIGNED: &str = r#"{"id":"admin","token":"granted"}"#;
+
+/// What one that refuses it does.
+const UNSIGNED: &str = "null";
+
 /// A machine whose media server is contracted, holding a password for its administrator,
 /// the adapter answering who is in the household with each of `answers` in turn.
 struct Machine {
@@ -21,14 +27,19 @@ struct Machine {
 }
 
 impl Machine {
-    /// The machine, its files in a directory of the test's own named for `tag`.
+    /// The machine, its files in a directory of the test's own named for `tag`, its media
+    /// server signing the administrator in whenever it is asked.
     fn answering(tag: &str, answers: Vec<Answer>) -> Self {
+        Self::signing(tag, answers, vec![Answer::reply(200, SIGNED)])
+    }
+
+    /// The same, its media server answering each sign-in with each of `signing` in turn.
+    fn signing(tag: &str, answers: Vec<Answer>, signing: Vec<Answer>) -> Self {
         let env = crate::test_support::env_without_password(tag);
         let project = env.parent().unwrap_or(Path::new(".")).join("stack");
-        let signed = Answer::reply(200, r#"{"id":"admin","token":"granted"}"#);
         let http = Fake::by_path_in_turn(vec![
             (media::identity("household"), answers),
-            (media::identity("whoever"), vec![signed]),
+            (media::identity("whoever"), signing),
         ]);
         let ctx = crate::test_support::contracted_context(
             &project,
@@ -145,7 +156,7 @@ async fn a_password_on_record_as_refused_fails_with_the_way_back() {
 
 /// A media server that refuses the password held fails the same way, one that takes it
 /// passes, and one that does not say leaves it unproven.
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn the_password_held_is_proven_by_asking_as_the_administrator() {
     let refusing = Machine::answering(
         "administrator-refusing",
@@ -176,17 +187,86 @@ async fn the_password_held_is_proven_by_asking_as_the_administrator() {
     );
 }
 
+/// **A request refused while the media server takes the password is not a refused password**:
+/// the household is asked for again, once more after that, and what it says then counts.
+#[tokio::test(start_paused = true)]
+async fn a_session_another_sign_in_ended_is_not_a_refused_password() {
+    let refused = || media::refused(Kind::Unauthorised);
+    let once = vec![refused(), Answer::reply(200, "[]")];
+    let twice = vec![refused(), refused(), Answer::reply(200, "[]")];
+    let silent = vec![refused(), media::refused(Kind::Unavailable)];
+
+    for (tag, answers, proven) in [
+        ("administrator-ended-once", once, true),
+        ("administrator-ended-twice", twice, true),
+        ("administrator-ended-silent", silent, false),
+    ] {
+        let machine = Machine::answering(tag, answers);
+
+        let found = machine.found(OnRecord::Nothing).await;
+
+        assert_eq!(
+            matches!(found.verdict, Verdict::Pass { .. }),
+            proven,
+            "{found:?}"
+        );
+        assert_eq!(
+            matches!(found.verdict, Verdict::Unverified { .. }),
+            !proven,
+            "{found:?}"
+        );
+        assert_eq!(
+            last_refused(&machine.ctx, &machine.server.setting),
+            !proven,
+            "{tag}"
+        );
+    }
+}
+
+/// A sign-in the media server does not answer leaves the password unproven, and one it
+/// refuses fails without the household asked for again.
+#[tokio::test]
+async fn a_refused_request_goes_by_what_the_sign_in_says() {
+    let refused = || vec![media::refused(Kind::Unauthorised)];
+    let unsaid = Machine::signing(
+        "administrator-sign-in-unsaid",
+        refused(),
+        vec![media::refused(Kind::Unavailable)],
+    );
+    let wrong = Machine::signing(
+        "administrator-sign-in-refused",
+        refused(),
+        vec![Answer::reply(200, UNSIGNED)],
+    );
+
+    let unproven = unsaid.found(OnRecord::Nothing).await;
+    let fails = wrong.found(OnRecord::Nothing).await;
+
+    assert!(
+        matches!(unproven.verdict, Verdict::Unverified { .. }),
+        "{unproven:?}"
+    );
+    assert!(names_the_way_back(&wrong, &fails), "{fails:?}");
+    let asked = wrong.http.requests();
+    let household = media::identity("household");
+    let times = asked.iter().filter(|one| one.url.contains(household));
+    assert_eq!(times.count(), 1, "{asked:?}");
+}
+
 /// **A refusal is kept with the password it is about**, until the server takes that
 /// password or another is recorded.
 #[tokio::test]
 async fn a_refusal_is_kept_until_the_password_is_taken_or_replaced() {
-    let machine = Machine::answering(
+    let machine = Machine::signing(
         "administrator-remembered",
         vec![
             media::refused(Kind::Unauthorised),
             Answer::reply(200, "[]"),
             media::refused(Kind::Unauthorised),
         ],
+        [UNSIGNED, SIGNED, UNSIGNED]
+            .map(|said| Answer::reply(200, said))
+            .to_vec(),
     );
     assert!(!last_refused(&machine.ctx, &machine.server.setting));
 
@@ -212,7 +292,7 @@ async fn a_refusal_is_kept_until_the_password_is_taken_or_replaced() {
 
 /// **A refused password is not handed to the server by a page that asks by itself**, over
 /// either contract, and is once somebody asks.
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn a_refused_password_reaches_the_server_only_where_somebody_asks() {
     let machine = Machine::answering(
         "administrator-by-a-page",

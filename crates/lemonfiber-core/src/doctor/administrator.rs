@@ -14,7 +14,8 @@
 //! opening it once with the one before, which opens nothing there afterwards.
 //!
 //! A password on record as refused is asked about itself, since the adapter answers for
-//! whichever one it was handed.
+//! whichever one it was handed. So is one whose request was just refused, since a media
+//! server refuses a request whose session another sign-in ended as it refuses a password.
 
 use std::sync::Arc;
 
@@ -181,13 +182,41 @@ async fn verdict(administrator: &Administrator) -> Verdict {
         };
     };
     if last_refused(&administrator.ctx, &administrator.setting) {
-        match held_is_taken(administrator, asked.as_ref()).await {
-            Ok(true) => {}
-            Ok(false) => return Verdict::Fail(refused(administrator)),
-            Err(_) => return unproven(administrator),
-        }
+        return confirmed(administrator, asked.as_ref()).await;
     }
     match asked.household().await {
+        Err(Failure::Unauthorised { .. }) => confirmed(administrator, asked.as_ref()).await,
+        answered => answers(administrator, &answered),
+    }
+}
+
+/// How long a sign-in that ended the adapter's session is given to finish before the
+/// adapter is asked once more.
+const SETTLING: std::time::Duration = std::time::Duration::from_secs(1);
+
+/// What the password comes to where a request made with it was refused: the password itself
+/// is tried, and the household is asked for again only where the media server takes it.
+///
+/// A media server may end the session a request is made in when the same account signs in
+/// again, and refuses that request as it refuses a wrong password.
+async fn confirmed(administrator: &Administrator, asked: &dyn source::Fills) -> Verdict {
+    match held_is_taken(administrator, asked).await {
+        Ok(true) => {}
+        Ok(false) => return Verdict::Fail(refused(administrator)),
+        Err(_) => return unproven(administrator),
+    }
+    let mut answered = asked.household().await;
+    if matches!(answered, Err(Failure::Unauthorised { .. })) {
+        tokio::time::sleep(SETTLING).await;
+        answered = asked.household().await;
+    }
+    answers(administrator, &answered)
+}
+
+/// What the password comes to by what the media server `answered` when asked for its
+/// household.
+fn answers<T>(administrator: &Administrator, answered: &Result<T, Failure>) -> Verdict {
+    match answered {
         Ok(_) => {
             crate::app::targets::taken_now(&administrator.ctx, &administrator.setting);
             Verdict::Pass { note: None }
