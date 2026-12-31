@@ -18,6 +18,7 @@ use lemonfiber_core::model::{SubstitutionReport, WiringReport};
 use lemonfiber_core::platform::HOST_OS;
 use lemonfiber_core::wiring::{Reaches, Settled, Unfilled, Whose, Wired};
 use lemonfiber_error::plural::s;
+use lemonfiber_words::text::plain;
 
 use super::Lines;
 
@@ -279,6 +280,9 @@ fn parts(report: &SubstitutionReport) -> Lines {
         lines.put(format!("{starts}{part}"));
     }
     lines.extend(super::again::said(&report.created_again, !report.applied));
+    if let Some(unread) = &report.created_again_unread {
+        lines.put(plain(unread));
+    }
     if !report.unran.is_empty() {
         lines.spaced("These did not stop or start, and the choice stands:");
         for one in &report.unran {

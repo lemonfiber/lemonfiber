@@ -64,6 +64,10 @@ pub struct SubstitutionReport {
     /// what it keeps in its volumes stays.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub created_again: Vec<super::CreatedAgain>,
+    /// Which stopped parts it cannot be said of whether they are created again, and why, in
+    /// words. Absent where it is known of every one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub created_again_unread: Option<String>,
     /// Each part the change was to stop or start and could not, and each service it
     /// brought up that did not become healthy or answer, with why.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]

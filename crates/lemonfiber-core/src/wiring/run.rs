@@ -140,14 +140,15 @@ async fn substituting(
     );
     let signing_in = signing_in(ctx, &manifest, &installed, (&filling.capability, &chosen));
     let standing = offer(&substitution, signing_in.as_deref());
-    let created_again = crate::app::project::loose(ctx, &substitution.starts, &[]).await;
+    let again = crate::app::project::loosened(ctx, &substitution.starts, &[]).await;
     let reading = |applied, unran, guards: Vec<crate::update::run::Moved>| SubstitutionReport {
         rehearsed: false,
         substitution: substitution.clone(),
         applied,
         agreement: standing.clone(),
         unvetted: unvetted.clone(),
-        created_again: created_again.clone(),
+        created_again: again.created.clone(),
+        created_again_unread: again.unread.clone(),
         unran,
         unsettled: crate::seed::run::left(Vec::new(), guards.iter()),
         watched: crate::seed::run::lost(None, guards.iter()),

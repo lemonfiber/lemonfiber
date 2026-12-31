@@ -95,6 +95,9 @@ pub(crate) async fn loose(ctx: &Ctx, services: &[String], going: &[String]) -> V
 
 /// What [`loose`] answers, and why it cannot be said of every one of `services`.
 pub(crate) async fn loosened(ctx: &Ctx, services: &[String], going: &[String]) -> Loosened {
+    if services.is_empty() {
+        return Loosened::default();
+    }
     let project = &ctx.settings.project;
     let mut held = match ctx.seams.networks.networks(project).await {
         Ok(held) => held,

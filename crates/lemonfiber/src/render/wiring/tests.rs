@@ -292,6 +292,7 @@ fn substituting(applied: bool, leaves: Vec<Unfilled>) -> SubstitutionReport {
         ended: Vec::new(),
         unvetted: None,
         created_again: Vec::new(),
+        created_again_unread: None,
         unran: Vec::new(),
         substitution: Substitution {
             capability: "indexer.search".to_owned(),
@@ -314,6 +315,17 @@ fn substituting(applied: bool, leaves: Vec<Unfilled>) -> SubstitutionReport {
         signing_in: None,
         unsettled: Vec::new(),
         watched: None,
+    }
+}
+
+#[test]
+fn a_part_it_cannot_be_said_of_whether_it_is_created_again_is_named() {
+    let unread = "whether bindery is created again cannot be said";
+    for applied in [false, true] {
+        let mut report = substituting(applied, Vec::new());
+        assert!(!substituted(&report).text().contains(unread));
+        report.created_again_unread = Some(unread.to_owned());
+        assert!(substituted(&report).text().contains(unread), "{applied}");
     }
 }
 

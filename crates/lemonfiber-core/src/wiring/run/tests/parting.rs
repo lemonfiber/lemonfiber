@@ -284,6 +284,37 @@ async fn a_part_chosen_back_after_its_network_went_is_created_again_first() {
     assert!(at("rm").is_some() && at("rm") < at("up"), "{ran:?}");
 }
 
+/// Where the engine does not say how a stopped part stands on its networks, or lists none, the
+/// reading says so rather than that nothing is created again; a choice that starts nothing
+/// says nothing of it.
+#[tokio::test]
+async fn a_part_chosen_back_the_engine_says_nothing_of_is_named_as_not_known() {
+    let (mut ctx, _) = engine("parted-unsaid", 0);
+    ctx.seams.networks = lemonfiber_fixtures::networked::Networked::unlisting();
+    let first = super::substituting(&ctx, &fill("indexer.search", "nzbhydra2")).await;
+    assert!(
+        first.as_ref().is_ok_and(
+            |read| read.substitution.starts.is_empty() && read.created_again_unread.is_none()
+        ),
+        "{first:?}"
+    );
+    let there = agreed(&ctx, fill("indexer.search", "nzbhydra2")).await;
+    assert!(there.is_ok(), "{there:?}");
+    severed(&mut ctx);
+    ctx.seams.networks = lemonfiber_fixtures::networked::Networked::unstanding(&[]);
+
+    let read = super::substituting(&ctx, &fill("indexer.search", "prowlarr")).await;
+
+    assert!(
+        read.as_ref().is_ok_and(|read| read.created_again.is_empty()
+            && read
+                .created_again_unread
+                .as_ref()
+                .is_some_and(|why| why.contains("prowlarr"))),
+        "{read:?}"
+    );
+}
+
 /// One the engine will not take away cannot be created again, so it is not started and that is
 /// said.
 #[tokio::test(start_paused = true)]
