@@ -1,0 +1,39 @@
+name: probe-invitation-owes
+on:
+  push:
+    branches: ["probe/invitation-owes-*"]
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  types:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy, rustfmt
+      - run: cargo fmt --all --check
+      - run: cargo clippy --locked -p lemonfiber-core -p lemonfiber --all-targets -- -D warnings
+      - name: The two tests, green and then red without what they hold
+        run: |
+          set -uo pipefail
+          only="accesses::trying::tests::"
+          cargo test --locked -p lemonfiber-core --lib "$only" 2>&1 | tee green.txt; [ "${PIPESTATUS[0]}" = 0 ] || exit 1
+          taken() {
+            FILE="$1" OLD="$2" NEW="$3" python3 -c 'import os; p=os.environ["FILE"]; s=open(p).read(); a=os.environ["OLD"]; assert s.count(a)==1,s.count(a); open(p,"w").write(s.replace(a,os.environ["NEW"]))' || exit 1
+            cargo test --locked -p lemonfiber-core --lib "$only$4" 2>&1 | tee red.txt && exit 1
+            grep "test result: FAILED. 0 passed; 1 failed" red.txt || exit 1
+            git checkout -- "$1"
+          }
+          cargo test --locked -p lemonfiber-core --lib plugin::conforming::tests:: || exit 1
+          taken crates/lemonfiber-core/src/app/ctx/aside.rs 'command.only_answers()' '!command.only_answers()' that_accounts_are_tried_is_said_beside
+          taken crates/lemonfiber-core/src/household/run/claims.rs 'tried_at: tried.map(|tried| tried.at),' 'tried_at: tried.and(None),' the_listing_says_the_newest_try
+      - if: always()
+        run: cargo test --locked -p lemonfiber --test architecture --test integration
