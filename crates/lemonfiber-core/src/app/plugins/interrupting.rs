@@ -1,13 +1,16 @@
-//! What installing or updating a plugin, or a start that installs several, starts again of the
-//! other parts here: named in the answer it is agreed to, and said before that with how many
+//! What installing or updating a plugin, a start that installs several, or a choice of what
+//! fills a capability starts again of the other parts here: named in the answer it is agreed to, and said before that with how many
 //! downloads it interrupts.
 
 use futures_util::future::BoxFuture;
+use lemonfiber_manifest::Manifest;
 
 use crate::app::project::Act;
 use crate::app::Ctx;
 use crate::model::Waiting;
 use crate::plugin::Installed;
+use crate::settings::Resolved;
+use crate::wiring::Chosen;
 
 /// Each running service that is not one of `would`'s own and that installing it, in place of
 /// `was` on an update, stops and starts again, where `held` waits and is not started: none
@@ -74,6 +77,44 @@ async fn starting(ctx: &Ctx, services: &[String], parts: &[Installed]) -> Vec<St
         ..Act::default()
     };
     ending(ctx, parts, act).await
+}
+
+/// Each running service that choosing as `chosen` does stops and starts again, over the
+/// services of `manifest` and `installed`: none of `stops`, which it stops for good, nor of
+/// `starts`, which it starts.
+pub(crate) fn chosen_again<'a>(
+    ctx: &'a Ctx,
+    (manifest, installed): (&'a Manifest, &'a [Installed]),
+    chosen: &'a Chosen,
+    (stops, starts): (Vec<String>, &'a [String]),
+) -> BoxFuture<'a, Vec<String>> {
+    Box::pin(async move {
+        let resolved = Resolved::of(ctx, Some(manifest), installed);
+        let project = crate::app::project::generated(manifest, installed, chosen, &resolved);
+        let topology = crate::project::topology(
+            manifest,
+            installed,
+            chosen,
+            crate::app::project::pinned(ctx).is_some(),
+            &|name| resolved.setting(name),
+        );
+        let rehearsing = ctx.clone().rehearsing();
+        let recreated = crate::app::project::networks_ensured(&rehearsing, &topology)
+            .await
+            .map(|networking| networking.recreated)
+            .unwrap_or_default();
+        let kept = crate::settings::restarting::listed(ctx).await;
+        let kept = kept.into_iter().filter(|service| !stops.contains(service));
+        let act = Act {
+            own: starts.to_vec(),
+            starting: kept.chain(starts.iter().cloned()).collect(),
+            stopping: stops,
+            moving: moving(ctx).await,
+            recreated,
+            ..Act::default()
+        };
+        crate::app::project::restarted_by(ctx, &project.text, &act).await
+    })
 }
 
 /// Each running service `act` starts again once `parts` are installed: with the proxy

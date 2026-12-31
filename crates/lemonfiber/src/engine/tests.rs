@@ -9,13 +9,13 @@ use lemonfiber_core::stack::Source;
 use lemonfiber_fixtures::support::{Question, Reporting, Scripted};
 use lemonfiber_testing::torrent;
 
-use lemonfiber_core::app::{claimed, released, Restarting};
+use lemonfiber_core::app::{claimed, released, Halting, Restarting, Teardown, Waiting};
 use lemonfiber_core::stack::compose::Action;
 
 use lemonfiber_core::model::kind;
 
 use super::{
-    emit_line, interrupted_by, pull, pull_showing, stopped_by, stream, Command, Ctx, Outcome,
+    emit_line, pull, pull_showing, stopped_by, stream, would_interrupt, Command, Ctx, Outcome,
 };
 
 /// An engine that answers nothing, which is all these paths ask of it.
@@ -236,7 +236,7 @@ async fn named_beforehand(name: &str, command: Command) -> Vec<String> {
         .with_patience(std::time::Duration::ZERO);
     let ctx = torrent::reaching_theirs(ctx, &["dl"]);
 
-    let read = interrupted_by(&ctx, &command).await;
+    let read = would_interrupt(&ctx, &command).await;
     read.downloads.into_iter().map(|one| one.name).collect()
 }
 
@@ -261,6 +261,30 @@ async fn a_restart_names_each_download_it_interrupts() {
     assert_eq!(client, vec![torrent::CARRIED]);
     assert!(another.is_empty(), "{another:?}");
     assert!(version.is_empty(), "{version:?}");
+}
+
+/// A stop names what it interrupts, by the form it takes down and by the service it halts.
+#[tokio::test]
+async fn a_stop_names_each_download_it_interrupts() {
+    let halting = |service: &str| {
+        Command::Halt(Halting {
+            forms: vec!["dl".to_owned()],
+            services: vec![service.to_owned()],
+            wait: Waiting::Never,
+        })
+    };
+    let down = Command::Down(Teardown {
+        forms: vec!["dl".to_owned()],
+        wait: Waiting::Never,
+    });
+
+    let whole = named_beforehand("down", down).await;
+    let client = named_beforehand("halt-one", halting(torrent::THEIR_CLIENT)).await;
+    let another = named_beforehand("halt-other", halting("sonarr")).await;
+
+    assert_eq!(whole, vec![torrent::CARRIED]);
+    assert_eq!(client, vec![torrent::CARRIED]);
+    assert!(another.is_empty(), "{another:?}");
 }
 
 /// A switch names what it interrupts in what it leaves behind, and nothing where it keeps

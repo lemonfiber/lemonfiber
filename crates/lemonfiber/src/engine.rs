@@ -232,6 +232,15 @@ pub(crate) async fn name_beforehand(ctx: &Ctx, command: &Command, json: bool) {
     }
 }
 
+/// What carrying out `command` interrupts, whichever of the acts that stop something it is.
+pub(crate) async fn would_interrupt(ctx: &Ctx, command: &Command) -> InFlightReport {
+    match command {
+        Command::Down(down) => coming_down(ctx, &down.forms, &[]).await,
+        Command::Halt(halt) => coming_down(ctx, &halt.forms, &halt.services).await,
+        other => interrupted_by(ctx, other).await,
+    }
+}
+
 /// What a restart or a switch interrupts, read before it is carried out: quiet for any
 /// other command, and for a rehearsed switch, whose answer names it.
 async fn interrupted_by(ctx: &Ctx, command: &Command) -> InFlightReport {
@@ -268,7 +277,7 @@ pub(crate) fn stopped_by(outcome: &Outcome) -> Vec<String> {
             return report.restarts.iter().chain(left).cloned().collect();
         }
         Outcome::Substitution(report) if !report.applied => {
-            return report.substitution.stops.clone();
+            return [report.substitution.stops.clone(), report.restarts.clone()].concat();
         }
         _ => return Vec::new(),
     };
