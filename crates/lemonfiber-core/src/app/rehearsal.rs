@@ -471,6 +471,7 @@ pub fn permitted(command: &Command, ctx: &Ctx) -> Result<(), Box<Problem>> {
     verdict(&command.asked())
 }
 
+mod authored;
 mod automating;
 mod choosing;
 mod kept;
@@ -480,6 +481,7 @@ mod surfacing;
 mod viewing;
 mod withheld;
 
+use authored::authored;
 use choosing::held;
 pub use kept::keeps_its_own_record;
 pub use refusing::{not_taught_yet, verdict, REFUSALS};
@@ -495,25 +497,6 @@ pub const fn unsettled(command: &Command) -> bool {
         command,
         Command::Authoring(_) | Command::Admission(_) | Command::Surface(_)
     )
-}
-
-/// What reading a plugin's own source reads and writes: recording writes what it takes,
-/// unless it is holding what it takes to what is there.
-const fn authored(asked: &authoring::Asked) -> Asked {
-    match asked {
-        authoring::Asked::Claims { .. } => reads("plugin claims"),
-        authoring::Asked::Published(authoring::Document::Schema) => reads("plugin schema"),
-        authoring::Asked::Published(authoring::Document::Points) => {
-            reads("plugin extension-points")
-        }
-        authoring::Asked::Published(authoring::Document::Vocabulary) => {
-            reads("plugin capabilities")
-        }
-        authoring::Asked::Conform { .. } => reads("plugin conform"),
-        authoring::Asked::Provenance { .. } => reads("plugin provenance"),
-        authoring::Asked::Record { taking, .. } if taking.check => reads("plugin record --check"),
-        authoring::Asked::Record { .. } => cannot("plugin record", A_RECORDING_IS_THE_RUN),
-    }
 }
 
 /// What a run of a plugin command reads, writes and disturbs.
