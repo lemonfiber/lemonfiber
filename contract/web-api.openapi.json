@@ -157,41 +157,6 @@
             "type": "object"
           },
           {
-            "description": "Take a region lemonfiber wrote back out of the file it was written into.\n\nOnly where the region is still what was written. One that was edited since, or\nwhose markers were, is somebody else's work now, and is left exactly as it is.",
-            "properties": {
-              "does": {
-                "const": "withdraw",
-                "type": "string"
-              },
-              "key": {
-                "description": "The same file beneath the stack directory, as the record of what lemonfiber\nmaterialised names it.",
-                "type": "string"
-              },
-              "owner": {
-                "description": "Whose region it is, as its markers name it.",
-                "type": "string"
-              },
-              "path": {
-                "description": "The file the region is in.",
-                "type": "string"
-              },
-              "written": {
-                "description": "The checksum of what was written between the markers, which has to still be\nwhat is there for taking it out to be taking out lemonfiber's own work.",
-                "format": "uint32",
-                "minimum": 0,
-                "type": "integer"
-              }
-            },
-            "required": [
-              "does",
-              "path",
-              "key",
-              "owner",
-              "written"
-            ],
-            "type": "object"
-          },
-          {
             "description": "Write a file back to what it held before lemonfiber wrote over it.\n\nOnly where it still holds what was written. One written since is somebody\nelse's work now, and is left exactly as it is.",
             "properties": {
               "does": {
@@ -17575,13 +17540,6 @@
             "description": "Whose credential it is.",
             "type": "string"
           },
-          "was": {
-            "description": "The variable an earlier release kept its value under in the stack's environment\nfile.",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
           "why": {
             "description": "What holding it is for.",
             "type": "string"
@@ -22940,13 +22898,6 @@
           "setting": {
             "description": "The setting's name.",
             "type": "string"
-          },
-          "was": {
-            "description": "The variable an earlier release kept its value under in the stack's environment\nfile.",
-            "type": [
-              "string",
-              "null"
-            ]
           }
         },
         "required": [

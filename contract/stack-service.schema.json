@@ -327,10 +327,6 @@
             {"type": "null"}
           ]
         },
-        "was": {
-          "description": "The variable an earlier release kept its value under in the stack's environment\nfile.",
-          "type": ["string", "null"]
-        },
         "why": {"description": "What holding it is for.", "type": "string"}
       },
       "additionalProperties": false,
@@ -820,11 +816,7 @@
             {"type": "null"}
           ]
         },
-        "setting": {"description": "The setting's name.", "type": "string"},
-        "was": {
-          "description": "The variable an earlier release kept its value under in the stack's environment\nfile.",
-          "type": ["string", "null"]
-        }
+        "setting": {"description": "The setting's name.", "type": "string"}
       },
       "additionalProperties": false,
       "required": ["setting", "default"]

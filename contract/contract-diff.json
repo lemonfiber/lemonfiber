@@ -236,6 +236,7 @@
       "PluginPlaced",
       "PluginProving",
       "PluginRemoval",
+      "PluginSecret",
       "PluginSharing",
       "Provider",
       "QualityReport",
@@ -429,7 +430,9 @@
       "XSEED-1",
       "XSEED-2"
     ],
-    "removed": [],
+    "removed": [
+      "PLUGIN-48"
+    ],
     "changed": [
       "ASK-11",
       "PLUGIN-47",

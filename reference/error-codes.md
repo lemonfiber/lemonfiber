@@ -520,7 +520,6 @@ that it is a fault of the stack.
 | `PLUGIN-45` | `MANIFEST_UNKEPT` | error | 1 | 409 | 0.18.0 | Raised when the manifest kept for an installed plugin is missing or is not the one that was installed, so its demand recipes cannot be read. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `PLUGIN-46` | `UNAIMED_CROSSING` | error | 1 | 403 | 0.18.0 | Raised when a third-party plugin declares a secret of another service that names no capability of its own it is for. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `PLUGIN-47` | `NO_GRANT` | error | 1 | 404 | 0.18.0 | Raised when a grant asked to be revoked is not one the plugin holds, or one asked to be given is not one it waits for. | A fault of the stack: not working right now, with whoever runs the house told. |
-| `PLUGIN-48` | `EARLIER_TAKEN` | error | 1 | 400 | 0.18.0 | Raised when a plugin's setting or secret names, as the variable an earlier release kept its value under, one another installed plugin's setting or secret names. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `PLUGIN-49` | `ANOTHER_SOURCE` | error | 1 | 403 | 0.18.0 | Raised when a plugin carrying the id of a part this build pins comes from anywhere but that pin. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `PLUGIN-50` | `UNCONFORMING` | error | 1 | 400 | 0.18.0 | Raised when a case of a contract a plugin's adapter speaks fails, or no recording the plugin ships answers it. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `PLUGIN-51` | `KEY_UNREADABLE` | error | 1 | 400 | 0.18.0 | Raised when a key an author names to verify a plugin's images against cannot be read, or is not a PEM public key on the P-256 curve. | A fault of the stack: not working right now, with whoever runs the house told. |
@@ -727,6 +726,7 @@ that it is a fault of the stack.
 | `SETTING-14` | `NOT_WAITED_FOR` | error | 5 | 409 | 0.20.0 | Raised where no service waits for the secret named. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `SETTING-15` | `UNWRITABLE_SECRET` | error | 5 | 400 | 0.20.0 | Raised where a secret's value entered is empty or spans more than one line. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `SETTING-16` | `NO_ADDRESS` | warning | 1 | 409 | 0.20.0 | Raised where a setting naming more addresses a service answers at holds an entry that is not one. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `SETTING-17` | `PASSED_OVER` | warning | 1 | 409 | 0.20.0 | Raised where a line of the settings file is for a setting read from the settings store. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `SETUP` — the first run
 
@@ -742,7 +742,6 @@ that it is a fault of the stack.
 | `SETUP-9` | `NOT_PUT_BACK` | warning | 1 | 500 | 0.9.0 | Raised when a reversal would write over a setting the operator has since chosen. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `SETUP-10` | `NOT_OPENED` | warning | 1 | 500 | 0.14.0 | Raised when a reversal meets a setting whose sealed record will not open. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `SETUP-11` | `STILL_HOLDING` | warning | 1 | 500 | 0.16.0 | Raised when a directory a reversal would remove still holds something else's files. | A fault of the stack: not working right now, with whoever runs the house told. |
-| `SETUP-12` | `NOT_WITHDRAWN` | error | 1 | 500 | 0.16.0 | Raised when a region a reversal would take out of a stack file cannot be. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `SETUP-13` | `NOT_REWOUND` | error | 1 | 500 | 0.17.0 | Raised when a file a reversal would write back to what it held cannot be. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `SETUP-14` | `REPLACE_AT_THE_TERMINAL` | warning | 1 | 500 | 0.18.0 | Raised when a reversal meets a secret it cannot put back, which must be replaced at the terminal. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `SETUP-15` | `NOT_MOVED_BACK` | error | 1 | 500 | 0.18.0 | Raised when a service's state lemonfiber moved could not be moved back. | A fault of the stack: not working right now, with whoever runs the house told. |
@@ -921,4 +920,4 @@ that it is a fault of the stack.
 
 ## Retired
 
-Published once, raised by nothing, and never given to another problem: `ASKING-11`, `CONFIG-7`, `QUOTA-3`, `SETUP-6`, `STACK-3`, `WISH-14`.
+Published once, raised by nothing, and never given to another problem: `ASKING-11`, `CONFIG-7`, `PLUGIN-48`, `QUOTA-3`, `SETUP-6`, `SETUP-12`, `STACK-3`, `WISH-14`.

@@ -456,6 +456,18 @@
         }
       },
       {
+        "category": "config",
+        "check": "config.passed-over",
+        "origin": {
+          "origin": "bundled"
+        },
+        "title": "Settings in the settings file",
+        "verdict": {
+          "note": "every setting in the settings file is in force",
+          "outcome": "pass"
+        }
+      },
+      {
         "category": "services",
         "check": "services.locked-out",
         "origin": {
