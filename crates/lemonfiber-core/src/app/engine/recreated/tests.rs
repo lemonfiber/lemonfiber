@@ -102,14 +102,17 @@ async fn brought(ctx: &Ctx, started: &[&str]) -> Vec<Unran> {
         }
         Err(failure) => vec![Unran {
             service: "the stack".to_owned(),
-            because: failure.to_string(),
+            because: failure.to_string().into(),
         }],
     }
 }
 
 /// Why the first of `unran` did not come up.
-fn why(unran: &[Unran]) -> &str {
-    unran.first().map_or("", |one| one.because.as_str())
+fn why(unran: &[Unran]) -> String {
+    unran
+        .first()
+        .map(|one| one.because.why())
+        .unwrap_or_default()
 }
 
 /// The services named in `unran`, in order.

@@ -3,15 +3,18 @@ use std::sync::{Arc, Mutex};
 use lemonfiber_fixtures::gating::{Decline, Gate};
 use lemonfiber_fixtures::support::Recording;
 
-use super::super::tests::{agreed, given_up, kept, machine, serving, unguarded, who, ID};
+use super::super::tests::{
+    agreed, connecting, given_up, kept, machine, serving, told, unguarded, who, ID,
+};
 use crate::app::admitting::{admitted, Answer, Asked, Calling, Carried, Offered, Opened};
 use crate::app::{Ctx, Outcome, Shelf, Viewing, Whom};
 use crate::app_keys::{DECLINE_APP, GATE_APP, MINTED_FOR};
 use crate::error::codes::connect as codes;
 use crate::error::codes::play::NOBODY_WATCHES_NOW;
+use crate::model::ConnectionStanding;
 use crate::ports::process::Output;
 use crate::ports::service::{Gated, Signed, Target};
-use crate::test_support::guards::{with_decline, with_gate};
+use crate::test_support::guards::{with_decline, with_gate, DECLINE};
 
 /// The key of lemonfiber's own server each guard holds before.
 const OUR_KEY: &str = "a-key-of-our-own";
@@ -172,4 +175,36 @@ async fn a_member_is_told_that_nobody_can_watch_while_the_server_is_changed() {
         back,
         Ok(Outcome::Admitting(Answer::Caller(Calling::Changing)))
     ));
+}
+
+/// A server is not connected, nor offered, beside a decline service that cannot be told whose
+/// locks it may take over there, and the plugin to update is named.
+#[tokio::test(start_paused = true)]
+async fn nothing_is_connected_beside_a_decline_service_that_cannot_be_told_whose_locks() {
+    for (tag, spoken, refused) in [
+        ("whose-first", &["invite.decline@1"][..], true),
+        ("whose-older", &["invite.decline@1.1"], true),
+        ("whose-unsaid", &[], true),
+        ("whose-told", &["invite.decline@1.2"], false),
+    ] {
+        let http = serving(who(ID, true), &[]);
+        let ctx = machine(tag, &http, &crate::test_support::egress::ran());
+        let mut decline = DECLINE
+            .installed()
+            .unwrap_or_else(|| unreachable!("the bundle pins it"));
+        for placed in &mut decline.services {
+            placed.speaks = spoken.iter().map(|one| (*one).to_owned()).collect();
+        }
+        DECLINE.moved_in_as(&ctx, decline);
+
+        let said = told(&ctx, &connecting(None)).await.map(|one| one.standing);
+
+        let wanted = if refused {
+            Err(codes::DECLINE_TOO_OLD)
+        } else {
+            Ok(ConnectionStanding::Offered)
+        };
+        assert_eq!(said, wanted, "{tag}");
+        assert!(!kept(&ctx), "{tag}");
+    }
 }

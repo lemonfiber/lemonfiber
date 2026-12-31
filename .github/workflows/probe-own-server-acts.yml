@@ -13,7 +13,7 @@ env:
 jobs:
   clippy:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -24,11 +24,14 @@ jobs:
           components: clippy
       - name: Clippy
         run: cargo clippy --workspace --all-targets --locked --keep-going -- -D warnings
+      - name: The crates beside the core this joins
+        if: ${{ !cancelled() }}
+        run: cargo test --locked -p lemonfiber-contract -p lemonfiber-ports -p lemonfiber-adapters -p lemonfiber-api -p lemonfiber --lib --bins --no-fail-fast
       - name: The tests of the parts this touches
         if: ${{ !cancelled() }}
         run: |
-          cargo test --locked -p lemonfiber-core --lib --no-fail-fast -- app::restore app::backing app::command connecting:: app::targets::connected project:: topology:: seed::run wiring::run stored:: doctor::own_folders app::held app::playing app::admitting screening::
-      - name: What a restore holds fails without its cure
+          cargo test --locked -p lemonfiber-core --lib --no-fail-fast -- app::invite household:: accesses:: plugin::reaching app::restore app::backing app::command connecting:: app::targets::connected project:: topology:: seed::run wiring::run stored:: doctor::own_folders app::held app::playing app::admitting screening::
+      - name: What a restore, a lock and an invitation hold fails without its cure
         if: ${{ !cancelled() }}
         run: |
           cat > "$RUNNER_TEMP/cures.py" <<'P'
@@ -90,6 +93,21 @@ jobs:
               ("DECISION a proven backup before the server is left", [(RUN + "leaving.rs",
                   "        Box::pin(starting_over::backed_up(ctx, over)).await?;\n", "        let _ = over;\n")],
                ["a_server_is_not_left_where_the_backup_fails"]),
+              ("H2w the locks of accounts lemonfiber made alone", [(S + "seed/run/decline.rs",
+                  ".then_some(whose);", ".then_some(whose).map(|_| LocksOf::Everybody);")],
+               ["it_may_take_over_the_locks_of_accounts_lemonfiber_made_alone"]),
+              ("H2w no key where it cannot be told", [(S + "seed/run/decline.rs",
+                  "    if theirs && acts_on", "    if theirs && !theirs && acts_on")],
+               ["one_that_cannot_be_told_whose_holds_no_key_there"]),
+              ("H2w refused before the offer", [(RUN.rstrip("/") + ".rs",
+                  "    beside::told_whose(ctx)?;\n", "    let _ = beside::told_whose(ctx);\n")],
+               ["nothing_is_connected_beside_a_decline_service_that_cannot_be_told_whose_locks"]),
+              ("H2p an invitation leaves whoever was there before", [(S + "app/invite/going.rs",
+                  "        .filter(|member| there_before(ctx, &member.id))\n", "        .filter(|member| there_before(ctx, &member.id) && member.id.is_empty())\n")],
+               ["whoever_was_there_before_is_offered_nothing_and_left_as_they_are"]),
+              ("H2p a reset leaves whoever was there before", [(S + "app/invite/reissuing.rs",
+                  "there_before(ctx, &member.id) {", "there_before(ctx, &member.id) && member.id.is_empty() {")],
+               ["whoever_was_there_before_is_offered_nothing_and_left_as_they_are"]),
               ("E3 a connection ended since the backup stays ended", [(S + "app/restore.rs",
                   "    let stays_ended = if ended {", "    let stays_ended = if ended && !ended {")],
                ["a_connection_ended_since_the_backup_does_not_stand_again"]),
@@ -228,5 +246,5 @@ jobs:
               print(f"::error::{one}")
           sys.exit(bool(wrong))
           P
-          python3 "$RUNNER_TEMP/cures.py" E3
+          python3 "$RUNNER_TEMP/cures.py" E3 H2
           git diff --exit-code --stat

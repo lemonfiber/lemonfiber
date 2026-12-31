@@ -8,6 +8,7 @@ fn case(contract: &str, case: &str, verdict: Verdict) -> Judged {
         case: case.to_owned(),
         recording: format!("conformance/{contract}/{case}.json"),
         verdict,
+        unshown: None,
     }
 }
 
@@ -35,6 +36,10 @@ fn each_case_is_said_under_its_contract_and_the_whole_is_judged() {
                 Verdict::Passed,
             ),
             case("subtitles.fetch@1", "watch-answers", Verdict::Passed),
+            Judged {
+                unshown: Some("it needs a licence".to_owned()),
+                ..case("subtitles.fetch@1", "fetch-answers", Verdict::Passed)
+            },
         ],
         true,
     );
@@ -44,6 +49,7 @@ fn each_case_is_said_under_its_contract_and_the_whole_is_judged() {
         "subber — what its recordings say about the contracts it speaks",
         "watch-answers",
         "the recording answers it",
+        "offered, and no recording shows it: it needs a licence",
         "It conforms to every contract it speaks.",
     ] {
         assert!(

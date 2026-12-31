@@ -567,7 +567,7 @@ fn a_fault_is_blame_only_where_the_person_is_the_one_being_faulted() {
         "The indexer answered and rejected the API key configured for it. The key is \
          wrong, expired, or for a different indexer",
         // The services went wrong, and their output is where to look.
-        "Whatever went wrong is usually in their own output, which is below.",
+        "Whatever went wrong is usually in their own output.",
         // What the operator did, said in order to leave it alone.
         "You have changed this since lemonfiber wrote it, so it is left alone",
         "conflict — both you and the default changed it",

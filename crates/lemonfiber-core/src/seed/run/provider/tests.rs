@@ -213,6 +213,7 @@ async fn an_adapter_below_the_minor_is_skipped_with_a_warning_naming_the_update(
     let client = Provided::default().failing(|| Failure::Unsupported {
         service: "sabnzbd-adapter".to_owned(),
         detail: "it speaks download.usenet@1.0".to_owned(),
+        behind: None,
     });
 
     let wiring = handed(&ctx, &client, &a_login(), &mut Baseline::new()).await;

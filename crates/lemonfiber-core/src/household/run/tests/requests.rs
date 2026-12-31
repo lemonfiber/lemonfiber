@@ -31,6 +31,7 @@ fn assembled(
             reasons: &crate::asking::Reasons::default(),
             hosted: false,
             invitations: &Invitations::default(),
+            entries: &BTreeMap::new(),
             expiring: None,
             no_room: false,
         },

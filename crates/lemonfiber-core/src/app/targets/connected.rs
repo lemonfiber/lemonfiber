@@ -17,6 +17,7 @@ use crate::error::{Problem, Remedy};
 use crate::instant::Instant;
 use crate::journal::{Change, Kind};
 use crate::plugin::Installed;
+use crate::ports::service::LocksOf;
 use crate::wiring::{Chosen, Fillers, Operated, Substitution, FILLS_KEY};
 use lemonfiber_contract::capabilities::{identity::source, media::serve};
 
@@ -194,6 +195,20 @@ pub(crate) fn stands_for_theirs(ctx: &Ctx, id: &str) -> bool {
 /// Whether the account `id` was on the connected server before lemonfiber.
 pub(crate) fn there_before(ctx: &Ctx, id: &str) -> bool {
     matches!(recorded(ctx), Ok(Some(connected)) if connected.people.iter().all(|one| one.id != id))
+}
+
+/// Whose locks for wrong passwords may be taken over at the media server `service`: everybody's
+/// where lemonfiber runs it, and at a connected one those of the accounts lemonfiber made there.
+/// Nobody's where the record cannot be read.
+pub(crate) fn whose_locks(ctx: &Ctx, service: &str) -> LocksOf {
+    let accounts = match recorded(ctx) {
+        Ok(Some(connected)) if connected.service == service => {
+            connected.people.into_iter().map(|one| one.id).collect()
+        }
+        Ok(_) => return LocksOf::Everybody,
+        Err(_) => Vec::new(),
+    };
+    LocksOf::Named { accounts }
 }
 
 /// Whether a session on the account `id` may be opened, or something written on it as the

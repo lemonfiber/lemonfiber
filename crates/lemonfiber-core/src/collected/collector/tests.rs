@@ -18,11 +18,13 @@ async fn a_curator_of_music_is_asked_for_music_at_its_first_folder_and_profiles_
     let page = collector.lookup(ALBUM, "blue", None).await;
     let one = collector.candidate(ALBUM, "mbid-1").await;
     let asked = collector.request(ALBUM, "mbid-1").await;
+    let held = collector.files(ALBUM, "mbid-1").await;
     let removed = collector.remove(ALBUM, "mbid-1").await;
 
     assert!(page.is_ok_and(|page| page.found.len() == 1));
     assert!(one.is_ok_and(|one| one.is_some()));
     assert!(asked.is_ok());
+    assert!(held.is_ok_and(|held| held.len() == 1));
     assert!(removed.is_ok());
     assert_eq!(
         curator.asked(),
@@ -30,6 +32,7 @@ async fn a_curator_of_music_is_asked_for_music_at_its_first_folder_and_profiles_
             "lookup Album blue",
             "candidate Album mbid-1",
             "request Album mbid-1 /library 3 3 true",
+            "files Album mbid-1",
             "remove Album mbid-1"
         ]
     );
@@ -43,11 +46,13 @@ async fn a_curator_of_books_is_asked_for_books_at_its_first_folder_and_profile_s
     let page = collector.lookup(SERIES, "harbour", None).await;
     let one = collector.candidate(SERIES, "ol-1").await;
     let asked = collector.request(SERIES, "ol-1").await;
+    let held = collector.files(SERIES, "ol-1").await;
     let removed = collector.remove(SERIES, "ol-1").await;
 
     assert!(page.is_ok());
     assert!(one.is_ok_and(|one| one.is_none()));
     assert!(asked.is_ok());
+    assert!(held.is_ok_and(|held| held.len() == 1));
     assert!(removed.is_ok());
     assert_eq!(
         curator.asked(),
@@ -55,6 +60,7 @@ async fn a_curator_of_books_is_asked_for_books_at_its_first_folder_and_profile_s
             "lookup Series harbour",
             "candidate Series ol-1",
             "request Series ol-1 /library 3 true",
+            "files Series ol-1",
             "remove Series ol-1"
         ]
     );
@@ -76,6 +82,7 @@ async fn a_unit_of_the_other_medium_is_not_asked_of_a_curator() {
     ));
     assert!(unsupported(music.request(SERIES, "ol-1").await.map(|_| ())));
     assert!(unsupported(music.remove(SERIES, "ol-1").await));
+    assert!(unsupported(music.files(SERIES, "ol-1").await.map(|_| ())));
     assert!(unsupported(books.remove(ALBUM, "mbid-1").await));
     assert!(unsupported(
         books.lookup(ALBUM, "blue", None).await.map(|_| ())

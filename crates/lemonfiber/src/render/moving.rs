@@ -210,7 +210,7 @@ pub(crate) fn moved(moved: &[Moved]) -> Lines {
                 "Not moved: {} still runs as the stack's own service{}.",
                 one.service,
                 why.as_ref()
-                    .map(|why| format!(", because {why}"))
+                    .map(|why| format!(", because {}", why.to_the_operator()))
                     .unwrap_or_default()
             ),
         });
@@ -231,7 +231,10 @@ fn brought_along(one: &Moved, from: &str) -> Lines {
             "To update: {plugin}, installed at {from}, moves to the copy this release ships with \
              the next run that leaves the stack running, for good and with no yes of its own."
         ),
-        Some(why) => format!("Not updated: {plugin} stays at {from}, because {why}."),
+        Some(why) => format!(
+            "Not updated: {plugin} stays at {from}, because {}.",
+            why.to_the_operator()
+        ),
     });
     lines
 }
@@ -257,9 +260,10 @@ pub(crate) fn guards(guards: &[Moved]) -> Lines {
                 one.service, one.plugin
             ),
             Some(why) => format!(
-                "Not moved: {} still runs as the stack's own service, because {why}. It stays \
+                "Not moved: {} still runs as the stack's own service, because {}. It stays \
                  on offer for the next run that leaves the stack running.",
-                one.service
+                one.service,
+                why.to_the_operator()
             ),
         });
     }

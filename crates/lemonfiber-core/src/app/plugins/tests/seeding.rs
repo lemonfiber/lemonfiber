@@ -190,7 +190,9 @@ async fn an_install_put_back_by_its_stamp_forgets_the_key_and_hands_the_adapter_
         .map(|change| change.at);
     assert!(stamp.is_some(), "no key was minted");
 
-    let undone = crate::app::putting_back::undo(&ctx, stamp).await;
+    let undone =
+        crate::app::putting_back::undo(&ctx, stamp, &crate::app::putting_back::Agreed::Unasked)
+            .await;
 
     assert!(undone.is_ok(), "{undone:?}");
     assert_eq!(minted(&ctx), None);

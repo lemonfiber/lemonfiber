@@ -62,4 +62,27 @@ codes! {
             its capability.",
         household: fault,
     }
+    /// Raised when putting a run back deletes files and nobody said yes to that.
+    DELETES_FILES = "UNDO-6" {
+        severity: Error,
+        status: 409,
+        since: "0.20.0",
+        meaning: "Putting this run back asks a curator to delete every file it holds for a title a \
+            member asked for, whatever brought each file there, and nobody said yes to that. \
+            The message names each title and how many files go. Nothing was put back or \
+            deleted.",
+        remedy: "Read what would go, then say yes to it: answer the question at a terminal, pass \
+            --yes in a script, or send back the offer a rehearsal gave.",
+        household: fault,
+    }
+    /// Raised when the yes to the files an undo deletes was given for what has since changed.
+    DELETION_MOVED = "UNDO-7" {
+        severity: Error,
+        status: 400,
+        since: "0.20.0",
+        meaning: "The yes was given for the files as they were read, and what the curator holds \
+            for the title has changed since. Nothing was put back or deleted.",
+        remedy: "Rehearse it again and answer what it says now.",
+        household: fault,
+    }
 }

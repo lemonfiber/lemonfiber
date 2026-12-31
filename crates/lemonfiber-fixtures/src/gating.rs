@@ -220,8 +220,10 @@ pub struct Decline {
     claiming: Option<Claiming>,
     /// The claims it recorded.
     claims: Claims,
-    /// The accounts the media server locked.
-    locks: LockedOuts,
+    /// The secret of each claim it was asked to make, in order.
+    presented: Mutex<Vec<String>>,
+    /// The accounts the media server locked, nothing where it lifts its own locks.
+    locks: Mutex<Option<LockedOuts>>,
     /// Where it serves the page an invitation is answered on.
     page: String,
     /// The operations it refuses.
@@ -290,9 +292,20 @@ impl Decline {
 
     /// The same service, answering that the media server locked `locks`.
     #[must_use]
-    pub fn locking(mut self, locks: LockedOuts) -> Self {
-        self.locks = locks;
+    pub fn locking(self, locks: LockedOuts) -> Self {
+        self.now_locking(locks);
         self
+    }
+
+    /// Answer from now on that the media server locked `locks`.
+    pub fn now_locking(&self, locks: LockedOuts) {
+        write(&self.locks, Some(locks));
+    }
+
+    /// The secret of each claim it was asked to make, in order.
+    #[must_use]
+    pub fn presented(&self) -> Vec<String> {
+        read(&self.presented)
     }
 
     /// The same service, serving its page at `page`.
@@ -392,7 +405,8 @@ impl Declining for Decline {
         Ok(self.lapses.clone())
     }
 
-    async fn claim(&self, _: &str, _: &str) -> Result<Claiming, Failure> {
+    async fn claim(&self, secret: &str, _: &str) -> Result<Claiming, Failure> {
+        crate::noted(&self.presented, secret.to_owned());
         refusal(DECLINE, &self.refused, "claim")?;
         Ok(self.claiming.unwrap_or(Claiming::NotOpen))
     }
@@ -404,7 +418,11 @@ impl Declining for Decline {
 
     async fn locks(&self) -> Result<LockedOuts, Failure> {
         refusal(DECLINE, &self.refused, "locks")?;
-        Ok(self.locks.clone())
+        read(&self.locks).ok_or_else(|| Failure::Unsupported {
+            service: DECLINE.to_owned(),
+            detail: "the media server lifts its own locks".to_owned(),
+            behind: None,
+        })
     }
 
     async fn page(&self) -> Result<String, Failure> {

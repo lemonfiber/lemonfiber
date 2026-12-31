@@ -163,7 +163,7 @@ fn a_clear_made_says_the_default_is_written_again_and_what_was_not_restarted() {
     let mut made = change(None, true);
     made.restarts = vec!["gluetun".to_owned()];
     made.starts = vec!["torrents".to_owned()];
-    made.unrestarted = Some("the engine is not running".to_owned());
+    made.unrestarted = Some("the engine is not running".into());
     for one in &mut made.settings {
         one.consequence =
             Some("changing this affects which provider carries the torrents".to_owned());
@@ -524,7 +524,7 @@ fn a_secret_entered_says_it_is_held_and_what_it_started_never_its_value() {
             restarts: Vec::new(),
             starts: vec!["wireguard".to_owned()],
             deferred: Vec::new(),
-            unrestarted: unrestarted.map(str::to_owned),
+            unrestarted: unrestarted.map(Into::into),
             proved: Vec::new(),
             stopped: Vec::new(),
             unstopped: Vec::new(),
@@ -580,7 +580,7 @@ fn a_secret_entered_says_it_is_held_and_what_it_started_never_its_value() {
 fn a_change_read_while_what_runs_is_not_known_says_so_before_it_is_made() {
     let mut read = change(None, false);
     read.restarts = Vec::new();
-    read.unrestarted = Some("the engine did not answer".to_owned());
+    read.unrestarted = Some("the engine did not answer".into());
     let said = super::settings(&SettingsReport {
         change: Some(read),
         ..listing()
@@ -603,6 +603,7 @@ fn a_secret_entered_says_what_each_owed_proof_came_to_and_what_was_stopped_or_le
             asks: String::new(),
             why: String::new(),
             came_to,
+            said: Vec::new(),
         };
     let entered =
         |stopped: Vec<String>, unstopped: Vec<lemonfiber_core::model::Unstopped>| SettingsReport {
@@ -676,6 +677,7 @@ fn a_secret_entered_whose_owed_proofs_were_not_settled_or_asked_says_so() {
                 asks: String::new(),
                 why: String::new(),
                 came_to: None,
+                said: Vec::new(),
             }],
             stopped: Vec::new(),
             unstopped: Vec::new(),

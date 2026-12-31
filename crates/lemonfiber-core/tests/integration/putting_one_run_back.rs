@@ -14,6 +14,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use crate::common;
+use lemonfiber_core::app::putting_back::Agreed;
 use lemonfiber_core::app::{dispatch, Command, Ctx, Outcome};
 use lemonfiber_core::config::paths::Paths;
 use lemonfiber_core::config::Settings;
@@ -108,9 +109,17 @@ fn reading(root: &Path) -> String {
     std::fs::read_to_string(paths(root).env_file()).unwrap_or_default()
 }
 
+/// The command that puts back the run stamped `at`, nothing said to any file it deletes.
+const fn undo(at: Instant) -> Command {
+    Command::Undo {
+        run: Some(at),
+        agreed: Agreed::Unasked,
+    }
+}
+
 /// Ask for a run back, answering with what the reversal came to.
 async fn put_back(root: &Path, at: Instant) -> Reversal {
-    dispatch(Command::Undo { run: Some(at) }, &ctx(root))
+    dispatch(undo(at), &ctx(root))
         .await
         .ok()
         .and_then(|outcome| match outcome {
@@ -122,7 +131,7 @@ async fn put_back(root: &Path, at: Instant) -> Reversal {
 
 /// Ask for a run back that cannot be, answering with the refusal as it reads.
 async fn refusal(root: &Path, at: Instant) -> String {
-    dispatch(Command::Undo { run: Some(at) }, &ctx(root))
+    dispatch(undo(at), &ctx(root))
         .await
         .err()
         .map(|problem| format!("{problem:?}"))
@@ -219,19 +228,14 @@ async fn a_rehearsed_reversal_names_what_would_go_back_and_touches_nothing() {
     );
     let recorded = std::fs::read_to_string(paths(&root).journal()).unwrap_or_default();
 
-    let reversal = dispatch(
-        Command::Undo {
-            run: Some(Instant::from_seconds(1000)),
-        },
-        &ctx(&root).rehearsing(),
-    )
-    .await
-    .ok()
-    .and_then(|outcome| match outcome {
-        Outcome::Undo(reversal) => Some(reversal),
-        _ => None,
-    })
-    .unwrap_or_default();
+    let reversal = dispatch(undo(Instant::from_seconds(1000)), &ctx(&root).rehearsing())
+        .await
+        .ok()
+        .and_then(|outcome| match outcome {
+            Outcome::Undo(reversal) => Some(reversal),
+            _ => None,
+        })
+        .unwrap_or_default();
 
     assert!(reversal.rehearsed, "{reversal:?}");
     assert_eq!(
@@ -415,16 +419,11 @@ async fn a_machine_that_cannot_say_where_its_record_is_refuses() {
         .build()
         .with_http(Fake::silent());
 
-    let said = dispatch(
-        Command::Undo {
-            run: Some(Instant::from_seconds(1000)),
-        },
-        &nowhere,
-    )
-    .await
-    .err()
-    .map(|problem| format!("{problem:?}"))
-    .unwrap_or_default();
+    let said = dispatch(undo(Instant::from_seconds(1000)), &nowhere)
+        .await
+        .err()
+        .map(|problem| format!("{problem:?}"))
+        .unwrap_or_default();
 
     assert!(said.contains("nowhere"), "{said}");
     assert!(
@@ -458,19 +457,14 @@ async fn a_field_inside_a_service_goes_back_and_the_record_says_so() {
         ],
     );
 
-    let reversal = dispatch(
-        Command::Undo {
-            run: Some(Instant::from_seconds(1000)),
-        },
-        &reaching(&root),
-    )
-    .await
-    .ok()
-    .and_then(|outcome| match outcome {
-        Outcome::Undo(reversal) => Some(reversal),
-        _ => None,
-    })
-    .unwrap_or_default();
+    let reversal = dispatch(undo(Instant::from_seconds(1000)), &reaching(&root))
+        .await
+        .ok()
+        .and_then(|outcome| match outcome {
+            Outcome::Undo(reversal) => Some(reversal),
+            _ => None,
+        })
+        .unwrap_or_default();
 
     assert_eq!(reversal.reversed.len(), 2, "both went back: {reversal:?}");
     assert!(reversal.left.is_empty(), "{reversal:?}");
@@ -566,15 +560,10 @@ async fn a_stack_that_cannot_be_read_stops_the_reversal() {
         .build()
         .with_http(Fake::silent());
 
-    let refused = dispatch(
-        Command::Undo {
-            run: Some(Instant::from_seconds(1000)),
-        },
-        &nowhere,
-    )
-    .await
-    .err()
-    .is_some();
+    let refused = dispatch(undo(Instant::from_seconds(1000)), &nowhere)
+        .await
+        .err()
+        .is_some();
 
     assert!(refused, "a stack that cannot be read did not stop it");
     assert!(
@@ -626,19 +615,14 @@ async fn a_rehearsed_reversal_separates_what_needs_the_service_from_what_does_no
     );
     let recorded = std::fs::read_to_string(paths(&root).journal()).unwrap_or_default();
 
-    let reversal = dispatch(
-        Command::Undo {
-            run: Some(Instant::from_seconds(1000)),
-        },
-        &ctx(&root).rehearsing(),
-    )
-    .await
-    .ok()
-    .and_then(|outcome| match outcome {
-        Outcome::Undo(reversal) => Some(reversal),
-        _ => None,
-    })
-    .unwrap_or_default();
+    let reversal = dispatch(undo(Instant::from_seconds(1000)), &ctx(&root).rehearsing())
+        .await
+        .ok()
+        .and_then(|outcome| match outcome {
+            Outcome::Undo(reversal) => Some(reversal),
+            _ => None,
+        })
+        .unwrap_or_default();
 
     assert!(reversal.rehearsed, "{reversal:?}");
     assert_eq!(
@@ -762,7 +746,7 @@ async fn a_run_that_minted_a_key_goes_back_by_revoking_it() {
         unreachable!("a mint is journaled")
     };
 
-    let reversed = dispatch(Command::Undo { run: Some(at) }, &ctx).await;
+    let reversed = dispatch(undo(at), &ctx).await;
 
     let Ok(Outcome::Undo(reversal)) = reversed else {
         unreachable!("a run that minted a key can be put back")

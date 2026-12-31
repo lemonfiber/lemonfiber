@@ -5,6 +5,12 @@
         "array[ref:Unfinished]"
       ],
       "required": true
+    },
+    "unread": {
+      "type": [
+        "array[ref:Unread]"
+      ],
+      "required": false
     }
   },
   "variants": []

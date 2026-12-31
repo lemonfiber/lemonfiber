@@ -1,31 +1,43 @@
 {
   "post": {
-    "operationId": "claim",
+    "operationId": "files",
     "requestBody": {
       "content": {
         "application/json": {
           "schema": {
+            "$defs": {
+              "MusicUnit": {
+                "description": "What a member asks a curator of music for.",
+                "oneOf": [
+                  {
+                    "const": "album",
+                    "description": "One album: a release group.",
+                    "type": "string"
+                  },
+                  {
+                    "const": "artist",
+                    "description": "A whole artist: every album, and those that come later.",
+                    "type": "string"
+                  }
+                ]
+              }
+            },
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "additionalProperties": false,
             "description": "What the operation is asked with.",
             "properties": {
-              "device": {
-                "description": "The port's `device`.",
+              "reference": {
+                "description": "The port's `reference`.",
                 "type": "string"
               },
-              "name": {
-                "description": "The port's `name`.",
-                "type": "string"
-              },
-              "password": {
-                "description": "The port's `password`.",
-                "type": "string"
+              "unit": {
+                "$ref": "#/$defs/MusicUnit",
+                "description": "The port's `unit`."
               }
             },
             "required": [
-              "name",
-              "password",
-              "device"
+              "unit",
+              "reference"
             ],
             "title": "Asked",
             "type": "object"
@@ -40,8 +52,11 @@
           "application/json": {
             "schema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
-              "title": "boolean",
-              "type": "boolean"
+              "items": {
+                "type": "string"
+              },
+              "title": "Array_of_string",
+              "type": "array"
             }
           }
         },
@@ -76,6 +91,6 @@
     ],
     "x-lemonfiber-deadline": 15,
     "x-lemonfiber-largest": 1048576,
-    "x-lemonfiber-since": 0
+    "x-lemonfiber-since": 3
   }
 }

@@ -4,12 +4,13 @@ use std::net::IpAddr;
 
 use serde::Serialize;
 
-use super::household::{named, opened, vouched};
+use super::household::{named, opened, standing};
 use super::refused::{no_session, not_waiting, signs_in_by_password, too_many_codes};
 use super::sessions::Opened;
 use super::signing_in::device;
 use super::Answer;
 use super::Caller;
+use crate::app::members::Stands;
 use crate::app::{Ctx, Outcome};
 use crate::error::Problem;
 use crate::instant::Instant;
@@ -141,7 +142,7 @@ async fn finished(ctx: &Ctx, asker: &Asker, handle: String) -> Result<Outcome, B
         Err(_) => return Err(Caller::unconfirmed()),
     };
     finishing.spent();
-    if !vouched(ctx, &signed.id).await {
+    if standing(ctx, &signed.id).await != Stands::In {
         return Err(not_waiting());
     }
     let name = named(ctx, &signed.id)

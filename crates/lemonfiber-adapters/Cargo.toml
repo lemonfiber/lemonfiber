@@ -50,9 +50,9 @@ tokio = { workspace = true, features = ["net"] }
 tokio-stream = { workspace = true }
 
 [dev-dependencies]
-axum = { workspace = true }
-lemonfiber-pinned = { workspace = true, features = ["test-support"] }
 lemonfiber-fixtures = { workspace = true }
+lemonfiber-pinned = { workspace = true, features = ["test-support"] }
+axum = { workspace = true }
 rcgen = { workspace = true }
 tokio = { workspace = true, features = ["net", "rt-multi-thread", "test-util", "macros"] }
 

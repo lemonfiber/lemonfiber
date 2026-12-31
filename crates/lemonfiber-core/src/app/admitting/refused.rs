@@ -3,13 +3,14 @@
 use std::time::Duration;
 
 use crate::error::codes::admit::{
-    CODE_NOT_WAITING, NOT_OPEN, NOT_THE_PASSWORD, NOT_YOURS, NO_SESSION, SHORT_CHOICE,
-    SIGNS_IN_BY_PASSWORD, TOO_MANY_ATTEMPTS, TOO_MANY_CODES, UNCONFIRMED,
+    CHOOSE_FIRST, CLAIMED_ALREADY, CLAIM_UNANSWERED, CODE_NOT_WAITING, NOT_OPEN, NOT_THE_PASSWORD,
+    NOT_YOURS, NO_SESSION, RESET_UNFINISHED, SHORT_CHOICE, SIGNS_IN_BY_PASSWORD, TOO_MANY_ATTEMPTS,
+    TOO_MANY_CODES, UNCONFIRMED,
 };
 use crate::error::{Code, Problem, Remedy};
 
 /// Every code who is asking is refused with.
-pub const REFUSALS: [Code; 10] = [
+pub const REFUSALS: [Code; 14] = [
     NOT_YOURS,
     UNCONFIRMED,
     NOT_THE_PASSWORD,
@@ -20,6 +21,10 @@ pub const REFUSALS: [Code; 10] = [
     TOO_MANY_CODES,
     SIGNS_IN_BY_PASSWORD,
     NO_SESSION,
+    CLAIMED_ALREADY,
+    CHOOSE_FIRST,
+    CLAIM_UNANSWERED,
+    RESET_UNFINISHED,
 ];
 
 const AT_THE_DOOR: &str = "Nothing was opened, and no session was begun.";
@@ -86,8 +91,8 @@ pub fn not_open() -> Box<Problem> {
     Box::new(Problem::new(
         NOT_OPEN,
         "This invitation can no longer be claimed.",
-        "Nothing was set, and no session was begun. The same is said whether the invitation \
-         was claimed already, ran out, was declined or was never one.",
+        "Nothing was set, and no session was begun. The same is said whether the invitation ran \
+         out, was declined, was replaced by a newer one or was never one.",
         Remedy::new("Ask whoever invited you for a new invitation"),
     ))
 }
@@ -159,6 +164,70 @@ pub fn no_session() -> Box<Problem> {
         Remedy::new(
             "Try again, and if it happens twice the operating system's own random source is at \
              fault",
+        ),
+    ))
+}
+
+/// A password was chosen with this invitation before.
+#[must_use]
+pub fn claimed_already() -> Box<Problem> {
+    Box::new(Problem::new(
+        CLAIMED_ALREADY,
+        "This invitation was used already.",
+        "Somebody chose a password with it, and that password opens the account.",
+        Remedy::new(
+            "Sign in with that password if it was you, and tell whoever invited you if it was not",
+        ),
+    ))
+}
+
+/// The password offered was a one-time code.
+#[must_use]
+pub fn choose_first() -> Box<Problem> {
+    Box::new(Problem::new(
+        CHOOSE_FIRST,
+        "This code doesn't work here. Choose a password of your own first.",
+        "That was a one-time code, which opens the media server once and never lemonfiber. No \
+         session was begun.",
+        Remedy::new(
+            "Open the personal link from the invitation to choose a password, then sign in with it",
+        ),
+    ))
+}
+
+/// The password offered is one the account had before a reset that was not finished.
+#[must_use]
+pub fn reset_unfinished() -> Box<Problem> {
+    Box::new(Problem::new(
+        RESET_UNFINISHED,
+        "This password doesn't work here. Your account is waiting for a new link.",
+        "Whoever looks after this house began to give the account a new way in, and that was not \
+         finished. No session was begun.",
+        Remedy::new("Ask them for a new personal link, and choose a password with it"),
+    ))
+}
+
+/// The claim could not be asked for, so nothing changed.
+#[must_use]
+pub fn unanswered() -> Box<Problem> {
+    Box::new(Problem::new(
+        CLAIM_UNANSWERED,
+        "The password could not be set now.",
+        "What sets it did not answer. Nothing was changed, and the invitation still stands.",
+        Remedy::new("Try again in a few minutes"),
+    ))
+}
+
+/// The claim was asked for and no answer to it came.
+#[must_use]
+pub fn unheard() -> Box<Problem> {
+    Box::new(Problem::new(
+        CLAIM_UNANSWERED,
+        "Whether the password was set is not known.",
+        "What sets it was asked and did not answer.",
+        Remedy::new(
+            "Try to sign in with the password you chose, and if that does not work, use the \
+             invitation again",
         ),
     ))
 }

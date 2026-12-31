@@ -427,7 +427,7 @@ fn an_old_key_that_cannot_be_taken_out_is_said() {
     assert_eq!(
         retired(Err("the disk".to_owned())),
         Reach::Failed {
-            detail: "the disk".to_owned()
+            detail: "the disk".into()
         }
     );
 }

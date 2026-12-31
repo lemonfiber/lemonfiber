@@ -5,7 +5,10 @@
 //! credential out of its environment holds it for as long as it runs, so nothing is connected
 //! beside one.
 
+use lemonfiber_contract::capabilities::invite::decline;
+
 use super::Candidate;
+use crate::app::invite::declining;
 use crate::app::Ctx;
 use crate::app_keys::{DECLINE_APP, GATE_APP, MINTED_FOR};
 use crate::connecting::refusing;
@@ -33,6 +36,31 @@ pub(super) fn holding_nothing(ctx: &Ctx, candidate: &Candidate) -> Result<(), Bo
         Ok(())
     } else {
         Err(Box::new(refusing::credential_beside(&handed.join(", "))))
+    }
+}
+
+/// Refuse where the decline service cannot be told whose locks it may take over: it would take
+/// over those of everybody whose account was there before.
+///
+/// # Errors
+///
+/// The refusal, naming the plugin to update, and where the stack cannot be read.
+pub(super) fn told_whose(ctx: &Ctx) -> Result<(), Box<Problem>> {
+    let manifest = ctx
+        .stack
+        .checked_manifest(ctx.today())
+        .map_err(|why| Box::new(why.problem()))?;
+    let fillers = crate::app::targets::fillers_here(ctx, &manifest);
+    let filler = fillers.filling(decline::CAPABILITY).map(|(one, _)| one);
+    if declining::service(&manifest.services).is_none() && filler.is_none() {
+        return Ok(());
+    }
+    let named = |one: &crate::wiring::Filler| one.brought_by().unwrap_or(&one.id).to_owned();
+    match filler {
+        Some(one) if declining::knows_whose(one) => Ok(()),
+        one => Err(Box::new(refusing::whose_untold(
+            &one.map_or_else(|| declining::SERVICE.to_owned(), named),
+        ))),
     }
 }
 

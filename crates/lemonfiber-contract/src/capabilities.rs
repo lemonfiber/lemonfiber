@@ -26,6 +26,8 @@ pub mod stream;
 pub mod subtitles;
 pub mod torrent;
 
+use lemonfiber_ports::service::CandidateState;
+
 /// The host the conformance cases name a curator on.
 const CURATOR: &str = "conformance-curator";
 
@@ -294,8 +296,8 @@ pub fn all() -> Vec<crate::Capability> {
         status::watch::capability(),
         torrent::crossseed::capability(),
         release::announce::capability(),
-        music::curate::capability(),
-        books::curate::capability(),
+        music::capability(),
+        books::capability(),
         owner::claim::capability(),
         metrics::render::capability(),
         server::connect::capability(),
@@ -304,6 +306,59 @@ pub fn all() -> Vec<crate::Capability> {
 
 #[cfg(test)]
 pub(crate) mod tests;
+
+/// The case asking a curator to want one candidate its own lookup found.
+pub(crate) const REQUEST_WANTS: &str = "request-wants";
+
+/// The case asking what stands of that candidate once the curator wants it.
+pub(crate) const CANDIDATE_WANTED: &str = "candidate-wanted";
+
+/// The case asking the curator to remove it again.
+pub(crate) const REMOVE_FORGETS: &str = "remove-forgets";
+
+/// The case asking what stands of it once it is removed.
+pub(crate) const CANDIDATE_FORGOTTEN: &str = "candidate-forgotten";
+
+/// The minor a curator is shown wanting and forgetting a candidate from.
+pub(crate) const WANTS_AND_FORGETS: u32 = 3;
+
+/// The steps showing a curator wanting the first candidate its lookup finds and forgetting it
+/// again: `requested` posted to `request`, and `named` to `candidate` and to `remove`.
+fn wanted_and_forgotten(
+    requested: serde_json::Value,
+    named: &serde_json::Value,
+) -> Vec<crate::Step> {
+    let step = |case, operation, asks, shows| crate::Step {
+        case,
+        operation,
+        asks,
+        since: WANTS_AND_FORGETS,
+        shows,
+    };
+    let stands = |state: CandidateState, once| {
+        Some(crate::Shows {
+            pointer: "/state",
+            value: wire(&state),
+            once,
+        })
+    };
+    vec![
+        step(REQUEST_WANTS, "request", requested, None),
+        step(
+            CANDIDATE_WANTED,
+            "candidate",
+            named.clone(),
+            stands(CandidateState::Asked, REQUEST_WANTS),
+        ),
+        step(REMOVE_FORGETS, "remove", named.clone(), None),
+        step(
+            CANDIDATE_FORGOTTEN,
+            "candidate",
+            named.clone(),
+            stands(CandidateState::MayAsk, REMOVE_FORGETS),
+        ),
+    ]
+}
 
 /// The case for `media_type` of an operation whose own case posts `asks`: `asks` with
 /// `value` at `pointer`, added at minor `since`.

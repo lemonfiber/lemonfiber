@@ -12,7 +12,8 @@ mod returning;
 
 pub(crate) use returning::{
     another_behind, credential_beside, emptied_not_set_up, not_answering_to_leave, not_back,
-    not_let_go, not_put_back, not_started_over, requests_would_stay, there_still, wired_again,
+    not_let_go, not_put_back, not_started_over, requests_would_stay, there_still, whose_untold,
+    wired_again,
 };
 
 /// The most characters shown of what a server or a transport said for itself.

@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "One title whose files putting a run back deletes.",
+  "type": "object",
+  "properties": {
+    "became": {
+      "description": "What became of them, once the curator was asked; left out before that.",
+      "anyOf": [
+        {
+          "$ref": "UndoDeleted.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "bytes": {
+      "description": "How large they were together, in bytes, or null where that is not known.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "format": "uint64",
+      "minimum": 0
+    },
+    "files": {
+      "description": "How many files stood for it before, or null where that is not known.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "format": "uint64",
+      "minimum": 0
+    },
+    "reference": {
+      "description": "The curator's reference for it.",
+      "type": "string"
+    },
+    "target": {
+      "description": "The curator asked to delete them.",
+      "type": "string"
+    },
+    "title": {
+      "description": "What it is called.",
+      "type": "string"
+    },
+    "uncounted": {
+      "description": "Why there is no number of files; left out where there is one.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "unit": {
+      "description": "What the title is.",
+      "$ref": "Unit.json"
+    }
+  },
+  "required": [
+    "target",
+    "unit",
+    "title",
+    "reference"
+  ]
+}

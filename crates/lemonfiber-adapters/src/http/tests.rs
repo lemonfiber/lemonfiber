@@ -108,3 +108,36 @@ async fn a_request_held_to_a_certificate_is_answered_by_that_one_alone() {
         assert!(refused.is_err(), "{other:?}: {refused:?}");
     }
 }
+
+/// A certificate is judged by the public roots alone: one whose root this machine was told to
+/// trust is refused, because nobody else in the house trusts it.
+#[tokio::test]
+async fn a_root_this_machine_was_told_to_trust_opens_nothing() {
+    use base64::Engine as _;
+    let Some(served) = lemonfiber_pinned::fake::tls(axum::Router::new()) else {
+        unreachable!("a server on loopback can be started")
+    };
+    let trusted = lemonfiber_fixtures::scratch::Scratch::new("a-private-root");
+    let root = trusted.join("root.pem");
+    let encoded = base64::engine::general_purpose::STANDARD.encode(&served.certificate);
+    let pem = format!("-----BEGIN CERTIFICATE-----\n{encoded}\n-----END CERTIFICATE-----\n");
+    assert!(std::fs::write(&root, pem).is_ok());
+    std::env::set_var("SSL_CERT_FILE", &root);
+    let request = Request {
+        method: Method::Get,
+        url: served.base.to_string(),
+        headers: Vec::new(),
+        body: None,
+        pinned: None,
+        deadline: None,
+    };
+    let within = std::time::Duration::from_secs(5);
+
+    let answered = Web::new().send(&request).await;
+
+    assert!(
+        lemonfiber_pinned::presents(&served.base, &served.pin, within).await,
+        "the server answers nobody, so this proves nothing"
+    );
+    assert!(answered.is_err());
+}

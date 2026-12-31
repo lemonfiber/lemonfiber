@@ -477,7 +477,7 @@ fn moved(
     one: &crate::wiring::Substitution,
     other: &crate::wiring::Substitution,
 ) -> Vec<&'static str> {
-    let [one, other] = [one, other].map(|one| super::offer(one, None));
+    let [one, other] = [one, other].map(|one| super::offer(one, None, &[]));
     crate::agreement::differs(&one, &other, &super::OFFERED)
 }
 

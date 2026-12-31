@@ -10,7 +10,7 @@
       ],
       "openapi": "download.usenet/v1/openapi.json",
       "operations": 12,
-      "sha256": "d6dd8c2a93f81ea2e2644fa2b959a05823f50976786810f635eeba1aaf850cf2"
+      "sha256": "be6b275547560dade5267078bcf6fe5cb1b0b3d2b65184633967b9eca6f1d1fd"
     },
     {
       "capability": "download.torrent",
@@ -22,7 +22,7 @@
       ],
       "openapi": "download.torrent/v1/openapi.json",
       "operations": 14,
-      "sha256": "52fdaea6c74d60dba29d04353efb0533c7f6ee9626ac912a5406910e709bce64"
+      "sha256": "b37621b167b6ea6e8455445067f3d77c54f35357896956bdae0f09db620d4590"
     },
     {
       "capability": "network.egress-guard",
@@ -34,7 +34,7 @@
       ],
       "openapi": "network.egress-guard/v1/openapi.json",
       "operations": 3,
-      "sha256": "53e7141813e843049d3b0cecae1a420fcd43a226f8a008f73e00df2e1154833e"
+      "sha256": "9ac33f064d0cd78e450e1e6817d56833129542a18a525b109d68b051aa896d94"
     },
     {
       "capability": "library.curate",
@@ -46,7 +46,7 @@
       ],
       "openapi": "library.curate/v1/openapi.json",
       "operations": 45,
-      "sha256": "6b4da09d91031dbc2cd6841c3e4d1687ab86dca1bb13b1400c312a9d40486acf"
+      "sha256": "bd374c58a71eb6c9b90769c178d602907117a6bad1cb593b722104728c3ba28d"
     },
     {
       "capability": "indexer.search",
@@ -58,7 +58,7 @@
       ],
       "openapi": "indexer.search/v1/openapi.json",
       "operations": 12,
-      "sha256": "190fe8291b43b5b38b859ecccfbc1001ca905e00902f456a6a1a80f51ea791f4"
+      "sha256": "e8a556d9c022764647be0afb68dec36d6275a0d67e4e73b386cc19c9e0e03e55"
     },
     {
       "capability": "indexer.pull",
@@ -70,7 +70,7 @@
       ],
       "openapi": "indexer.pull/v1/openapi.json",
       "operations": 3,
-      "sha256": "cb076cb38085fef10b878accba92829dea40098af68b5f85fdd05cb5b204b55d"
+      "sha256": "ddc04cfb2615cf8a1fa1b78b76d84bbccf98996d045e6a1a80c7effe346fcd72"
     },
     {
       "capability": "indexer.proxy",
@@ -82,7 +82,7 @@
       ],
       "openapi": "indexer.proxy/v1/openapi.json",
       "operations": 2,
-      "sha256": "ac58504f99717eb1e35a7de3f00d0f8885690d44c019abe562c06d28ae664c31"
+      "sha256": "fb04c5ea4984e6a85641fa4010353464c06d6d40c9cac3a4e28e8af8fe969e3e"
     },
     {
       "capability": "indexer.source",
@@ -94,7 +94,7 @@
       ],
       "openapi": "indexer.source/v1/openapi.json",
       "operations": 2,
-      "sha256": "55ec2226e0d2073136a9f2e19bc9fe1f221a928d45f0687a6b7374fee8b6fa03"
+      "sha256": "c2929de1345f98286a964124704420f965ab9314dadd0fa756332df3a3326c4f"
     },
     {
       "capability": "subtitles.fetch",
@@ -106,7 +106,7 @@
       ],
       "openapi": "subtitles.fetch/v1/openapi.json",
       "operations": 11,
-      "sha256": "a89d85eda416354751ca711333fd5640367552901ed349022758fc903406001b"
+      "sha256": "425735d561bc5a44f4f8eb739e4f2504ba1e9d491d73266bbc33e14718f93c83"
     },
     {
       "capability": "request.intake",
@@ -118,7 +118,7 @@
       ],
       "openapi": "request.intake/v1/openapi.json",
       "operations": 41,
-      "sha256": "ebe26d06149e71079443d6dc150525f6e2938e862bfc8f7c528ae069dfa44f52"
+      "sha256": "4975737389bd862af40fc35483f830ae254e454bab73de8524db33d77d29c04d"
     },
     {
       "capability": "identity.source",
@@ -129,8 +129,8 @@
         1
       ],
       "openapi": "identity.source/v1/openapi.json",
-      "operations": 25,
-      "sha256": "21856aa3dab2d2756e5648ec8295fe90d1c199b539c23555d0945834ffee5ae6"
+      "operations": 24,
+      "sha256": "d7987ba24221671d2c3f95035e548d53d9dd36ecc8126f3ac3dc503a61011b59"
     },
     {
       "capability": "media.serve",
@@ -142,7 +142,7 @@
       ],
       "openapi": "media.serve/v1/openapi.json",
       "operations": 37,
-      "sha256": "cdf67cadd096714f43166860cfbe8f0fac763ad76b4a24643f4cc6faee3d5e74"
+      "sha256": "12cb392d25efb1f161c4944c63c8ab932002ce14b0d365b2aecfadfc5dafae3b"
     },
     {
       "capability": "proxy.front",
@@ -154,7 +154,7 @@
       ],
       "openapi": "proxy.front/v1/openapi.json",
       "operations": 3,
-      "sha256": "9888c6b9f0fe5f55edd4fe62a93bfd2122500740b326c60665aa8e61b63a4e80"
+      "sha256": "82faef4b8593fa7960214197ebd182de99617f2aa7503c9b2ee257ef2d1aa232"
     },
     {
       "capability": "quality.sync",
@@ -166,7 +166,7 @@
       ],
       "openapi": "quality.sync/v1/openapi.json",
       "operations": 5,
-      "sha256": "2255a809bbbfcb4e928766b8d8aa08809320f5ffe346e423aa2f1ee6adfe8bfc"
+      "sha256": "7a5d486a54afc316f37a28777e5a82d44d5fa2c0153a49246a07476aa57d9eef"
     },
     {
       "capability": "dashboard.show",
@@ -178,7 +178,7 @@
       ],
       "openapi": "dashboard.show/v1/openapi.json",
       "operations": 2,
-      "sha256": "3af2280034a587fddcd471e48f9279e1a4e5c4aee230f2895b36dbaacc458985"
+      "sha256": "03cdce9bec00c65a57e41298491b48747cb5b499cb7bc280003849d24a7f4820"
     },
     {
       "capability": "archive.extract",
@@ -190,7 +190,7 @@
       ],
       "openapi": "archive.extract/v1/openapi.json",
       "operations": 2,
-      "sha256": "b209dafaa52e7570ebd275c61aab1b9a39ad80001b5bff0543b939d4a1ccc2f8"
+      "sha256": "c5c91a075ba6c290c45ef55b9dfef62d21bbb6718e44dfc22e0f71030d8789b1"
     },
     {
       "capability": "stream.guard",
@@ -202,7 +202,7 @@
       ],
       "openapi": "stream.guard/v1/openapi.json",
       "operations": 4,
-      "sha256": "52b287d12fa000b16f482a84b746c08eff81938abf832c6577d2ae7e0baa49af"
+      "sha256": "d2eda234df1ccb1251ceff4ecdaf8df07776e12ea231079b6360282e0870e641"
     },
     {
       "capability": "invite.decline",
@@ -214,7 +214,7 @@
       ],
       "openapi": "invite.decline/v1/openapi.json",
       "operations": 9,
-      "sha256": "07a9b6dce21200d90365e3453fc09f8b795e6e52112f545d7a668a2e45d1ba35"
+      "sha256": "c1abc52dedab7d599036dbab530801a643fd3892cee64c5369f6f60555ab274f"
     },
     {
       "capability": "request.gate",
@@ -226,7 +226,7 @@
       ],
       "openapi": "request.gate/v1/openapi.json",
       "operations": 4,
-      "sha256": "6384399cf956295e5629faf55cb0fb7840974db496a64735cdc132faa384ecae"
+      "sha256": "f12ad312195a8c9905313523cc79893d9dbe7f3cee6d2d2327c7caae284e050b"
     },
     {
       "capability": "status.watch",
@@ -238,7 +238,7 @@
       ],
       "openapi": "status.watch/v1/openapi.json",
       "operations": 6,
-      "sha256": "a682938794d87b90cabfbfda90a8a7849274ec76919716850ab967e9259e2d28"
+      "sha256": "7f6eb6287badcc61c8514449ac7b6faaf5d5b517e118d4d4995226d9e41c70bc"
     },
     {
       "capability": "torrent.crossseed",
@@ -250,7 +250,7 @@
       ],
       "openapi": "torrent.crossseed/v1/openapi.json",
       "operations": 8,
-      "sha256": "35dfbba7922e3e89e55b5b2af0b7590ab1fa9d337675dc50610153743930a9c9"
+      "sha256": "ed015f3e7be789e8970106d71e4a64f2f3b2972ce23ed9445dd9321c56cbabeb"
     },
     {
       "capability": "release.announce",
@@ -262,7 +262,7 @@
       ],
       "openapi": "release.announce/v1/openapi.json",
       "operations": 9,
-      "sha256": "a2f7fdb519a8f558c763ff97029e4010d90cf858092395891ef4f05de8929344"
+      "sha256": "23d2390c83936fd409827c1fa8a0d2a3ccc9d0d3fdfb59cd098862ed4319ef88"
     },
     {
       "capability": "music.curate",
@@ -273,8 +273,8 @@
         1
       ],
       "openapi": "music.curate/v1/openapi.json",
-      "operations": 5,
-      "sha256": "a3d3bcd68a8e31eb630dfcf92bf8e5b6a89dfc6ec12c66c1dc9f435dd99513c9"
+      "operations": 6,
+      "sha256": "0ecdbe3877f3537b724135c5574b6945be8926d72fe2a9bd3bb7b86d03436439"
     },
     {
       "capability": "books.curate",
@@ -285,8 +285,8 @@
         1
       ],
       "openapi": "books.curate/v1/openapi.json",
-      "operations": 5,
-      "sha256": "5e30241d701523dc57575f81232220b7a116c1de33361a7d8a751812a7ea6aa8"
+      "operations": 6,
+      "sha256": "4a5431ab74227b20253b358e039c8527a3a0a9aea94dbc5d40549ed95a8750d3"
     },
     {
       "capability": "owner.claim",
@@ -298,7 +298,7 @@
       ],
       "openapi": "owner.claim/v1/openapi.json",
       "operations": 4,
-      "sha256": "c678b877be03c2b41e54ff020c1180a65f92e11dd325e6d8c255bfe6877b0eab"
+      "sha256": "54be2039ad66548c7db18d41d9170227db86ee9dde45abeb2d16cb145559c96b"
     },
     {
       "capability": "metrics.render",
@@ -310,19 +310,7 @@
       ],
       "openapi": "metrics.render/v1/openapi.json",
       "operations": 2,
-      "sha256": "ed7f6be3bb8629ffce89274f30ddd1e10d567b7aab1081698932431987774d83"
-    },
-    {
-      "capability": "server.connect",
-      "conformance": "server.connect/v1/conformance.json",
-      "facet": true,
-      "index": "server.connect/v1/index.json",
-      "majors": [
-        1
-      ],
-      "openapi": "server.connect/v1/openapi.json",
-      "operations": 6,
-      "sha256": "28d63f30f1e391f93033f3528fd8bbfd8d593b96df703b5480860568a601bb5e"
+      "sha256": "ecdd85086ef802f5b8a2f503e15e9f10eddecf2a50b4ccabe1824e207aee5855"
     }
   ]
 }

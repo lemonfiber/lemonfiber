@@ -66,7 +66,7 @@ fn usernames(ctx: &Ctx) -> BTreeSet<String> {
 }
 
 /// `values` of four characters or more, the longest first.
-fn longest_first(mut values: Vec<String>) -> Vec<String> {
+pub(crate) fn longest_first(mut values: Vec<String>) -> Vec<String> {
     values.retain(|value| value.chars().count() >= 4);
     values.sort_by(|one, other| other.len().cmp(&one.len()).then_with(|| one.cmp(other)));
     values.dedup();
@@ -91,9 +91,18 @@ pub(crate) fn text(held: Option<&[String]>, text: &str) -> String {
 /// every word but what it connects, which lemonfiber wrote, withheld whole.
 pub(crate) fn wiring(held: Option<&[String]>, wiring: Wiring) -> Wiring {
     let said = |words: &str| text(held, words);
+    let connection = held.map_or(wiring.connection.clone(), |_| said(&wiring.connection));
     Wiring {
-        connection: held.map_or(wiring.connection.clone(), |_| said(&wiring.connection)),
-        state: state(held, wiring.state),
+        connection,
+        ..reworded(&said, wiring)
+    }
+}
+
+/// `wiring` with every word in it but what it connects as `said` says it.
+fn reworded(said: &dyn Fn(&str) -> String, wiring: Wiring) -> Wiring {
+    Wiring {
+        connection: wiring.connection,
+        state: state(said, wiring.state),
         severity: match wiring.severity {
             Severity::Warning {
                 breakage,
@@ -111,7 +120,7 @@ pub(crate) fn wiring(held: Option<&[String]>, wiring: Wiring) -> Wiring {
 /// engine may have written into it: each claim, why each part was not claimed, not
 /// checked or not stopped, what each proof came to, and why the proofs were not asked.
 pub(crate) fn first_start(held: Option<&[String]>, first: FirstStart) -> FirstStart {
-    let said = |words: &str| text(held, words);
+    let said: &dyn Fn(&str) -> String = &|words| text(held, words);
     FirstStart {
         claimed: first
             .claimed
@@ -122,7 +131,7 @@ pub(crate) fn first_start(held: Option<&[String]>, first: FirstStart) -> FirstSt
             .unclaimed
             .into_iter()
             .map(|one| Unclaimed {
-                why: said(&one.why),
+                why: one.why.worded(said),
                 ..one
             })
             .collect(),
@@ -130,14 +139,14 @@ pub(crate) fn first_start(held: Option<&[String]>, first: FirstStart) -> FirstSt
             .unchecked
             .into_iter()
             .map(|one| Unchecked {
-                why: said(&one.why),
+                why: one.why.worded(said),
                 ..one
             })
             .collect(),
         proved: first
             .proved
             .into_iter()
-            .map(|one| proving(held, one))
+            .map(|one| proving(said, one))
             .collect(),
         stopped: first.stopped,
         unstopped: first
@@ -152,9 +161,8 @@ pub(crate) fn first_start(held: Option<&[String]>, first: FirstStart) -> FirstSt
     }
 }
 
-/// `proving` with each of `held` withheld from what asking it came to.
-fn proving(held: Option<&[String]>, proving: Proving) -> Proving {
-    let said = |words: &str| text(held, words);
+/// `proving` with what asking it came to as `said` says it.
+fn proving(said: &dyn Fn(&str) -> String, proving: Proving) -> Proving {
     let came_to = proving.came_to.map(|verdict| match verdict {
         Verdict::Failed { faults } => Verdict::Failed {
             faults: faults.iter().map(|fault| said(fault)).collect(),
@@ -176,10 +184,9 @@ fn proving(held: Option<&[String]>, proving: Proving) -> Proving {
     Proving { came_to, ..proving }
 }
 
-/// `state` with each of `held` withheld from every word in it but the id of a service it
-/// names, which lemonfiber wrote.
-fn state(held: Option<&[String]>, state: State) -> State {
-    let said = |words: &str| text(held, words);
+/// `state` with every word in it but the id of a service it names, which lemonfiber wrote,
+/// as `said` says it.
+fn state(said: &dyn Fn(&str) -> String, state: State) -> State {
     let maybe = |words: Option<String>| words.map(|words| said(&words));
     match state {
         State::Failed { detail } => State::Failed {

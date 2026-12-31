@@ -8,7 +8,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use crate::common::household::recorded_admin;
-use lemonfiber_core::app::{dispatch, Allowance, Command, Inviting, Outcome, Whom};
+use lemonfiber_core::app::{dispatch, Allowance, Command, Inviting, Outcome, Reissuing, Whom};
 use lemonfiber_core::config::Settings;
 use lemonfiber_core::instant::Instant;
 use lemonfiber_core::model::{HouseholdReport, Invitation, InvitationStanding, MemberStanding};
@@ -62,7 +62,7 @@ fn offered_in_january(ids: &[&str]) -> String {
             ((*id).to_owned(), offer)
         })
         .collect();
-    serde_json::Value::Object(offers).to_string()
+    media::on_offer(&serde_json::Value::Object(offers))
 }
 
 /// What one run answered, and everything it sent.
@@ -111,7 +111,14 @@ async fn running(
     since: &[Invited],
     record: Option<&str>,
 ) -> Ran {
-    remembering(scratch, command, answers, media::answered(&since), record).await
+    remembering(
+        scratch,
+        command,
+        answers,
+        vec![media::changed(since)],
+        record,
+    )
+    .await
 }
 
 /// The same, with what the media server answers when asked what it remembers.
@@ -119,7 +126,7 @@ async fn remembering(
     scratch: &str,
     command: Command,
     answers: Vec<Answer>,
-    remembers: Answer,
+    remembers: Vec<Answer>,
     record: Option<&str>,
 ) -> Ran {
     let env = recorded_admin(&format!("never-offered-{scratch}"));
@@ -128,7 +135,7 @@ async fn remembering(
     }
     let mut routes = vec![
         (media::identity("household"), answers),
-        (media::identity("when_invited"), vec![remembers]),
+        (media::identity("passwords_changed"), remembers),
     ];
     routes.extend(media::household(
         &[],
@@ -136,9 +143,9 @@ async fn remembering(
         &[],
     ));
     let http = Fake::by_path_in_turn(routes);
-    let ctx = media::keyed_in(
+    let ctx = media::inviting_in(
         lemonfiber_testing::a_context()
-            .engine(Arc::new(media::running()))
+            .engine(Arc::new(media::running_to_invite()))
             .settings(Settings {
                 env_file: Some(env.to_path_buf()),
                 household_host: Some("192.168.1.20".to_owned()),
@@ -175,6 +182,7 @@ fn inviting(name: &str) -> Command {
         name: name.to_owned(),
         allowance: Allowance::default(),
         confirm: true,
+        with_code: false,
     })
 }
 
@@ -185,7 +193,13 @@ fn inviting(name: &str) -> Command {
 #[tokio::test]
 async fn nothing_takes_back_an_account_lemonfiber_never_offered() {
     let elsewhere = offered_in_january(&["12"]);
-    for record in [None, Some("{}"), Some("not a record"), Some(&*elsewhere)] {
+    let nobody = offered_in_january(&[]);
+    for record in [
+        None,
+        Some(&*nobody),
+        Some("not a record"),
+        Some(&*elsewhere),
+    ] {
         for command in [
             everybody(),
             Command::Household {
@@ -226,7 +240,7 @@ async fn whoever_runs_the_house_is_told_of_each() {
         assert_eq!(ran.standing(name), Some(MemberStanding::Active), "{name}");
         assert!(
             ran.noted().iter().any(|note| {
-                note.starts_with(&format!("nobody has claimed {name}'s account"))
+                note.starts_with(&format!("{name}'s account has no password"))
                     && note.contains(&format!("reissue {name}"))
             }),
             "{name} was not named: {:?}",
@@ -251,7 +265,9 @@ async fn a_member_is_told_of_nobody_elses_account() {
 
     assert!(ran.report.is_some());
     assert!(
-        ran.noted().iter().all(|note| !note.contains("claimed")),
+        ran.noted()
+            .iter()
+            .all(|note| !note.contains("has no password")),
         "{:?}",
         ran.noted()
     );
@@ -329,14 +345,18 @@ async fn one_invited_by_name_is_offered_the_account_that_is_there() {
 /// by the time it would be taken back, so it stays and nothing is said to have failed.
 #[tokio::test]
 async fn an_invitation_claimed_in_the_meantime_is_not_taken_back() {
-    let ran = running(
+    let since = [Invited {
+        member: "7".to_owned(),
+        at: Some(JANUARY.later(12 * 3_600)),
+    }];
+    let ran = remembering(
         "claimed-meanwhile",
         everybody(),
         vec![
             media::answered(&household()),
             media::answered(&[owner(true), media::member("7", "guest", true)]),
         ],
-        &[],
+        vec![media::changed(&[]), media::changed(&since)],
         Some(&offered_in_january(&["7"])),
     )
     .await;
@@ -382,19 +402,21 @@ async fn a_silent_media_server_forgets_nobody_elses_invitation() {
     let record = offered_in_january(&["7"]);
     let mut den = household();
     den.push(media::member("12", "fay", true));
-    let reissuing = Command::Reissue {
-        name: "fay".to_owned(),
-    };
+    let reissuing = Command::Reissue(Reissuing::at_the_terminal("fay".to_owned()));
     for (command, household, recorded) in [
-        (inviting("dee"), media::answered(&den), r#""4""#),
-        (inviting("dee"), media::refusing(), r#""4""#),
-        (reissuing, media::answered(&den), r#""12""#),
+        (inviting("dee"), vec![media::answered(&den)], r#""4""#),
+        (
+            inviting("dee"),
+            vec![media::refusing(), media::answered(&den)],
+            r#""4""#,
+        ),
+        (reissuing, vec![media::answered(&den)], r#""12""#),
     ] {
         let ran = remembering(
             "silent",
             command,
-            vec![household],
-            media::refusing(),
+            household,
+            vec![media::refusing()],
             Some(&record),
         )
         .await;
@@ -415,8 +437,8 @@ async fn an_account_off_the_record_is_named_where_nothing_is_remembered() {
         "off-the-record",
         everybody(),
         vec![media::answered(&household())],
-        media::refusing(),
-        Some("{}"),
+        vec![media::refusing()],
+        Some(&offered_in_january(&[])),
     )
     .await;
 
@@ -424,7 +446,7 @@ async fn an_account_off_the_record_is_named_where_nothing_is_remembered() {
     assert!(
         ran.noted()
             .iter()
-            .any(|note| note.starts_with("nobody has claimed guest's account")),
+            .any(|note| note.starts_with("guest's account has no password")),
         "{:?}",
         ran.noted()
     );

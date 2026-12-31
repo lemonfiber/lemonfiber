@@ -2,11 +2,12 @@
 //! `lemonfiber plugin conform`, every install and the core's build read, and the contracts
 //! its adapter says it speaks, compared with its manifest as install compares them.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use lemonfiber_conformance::{judged_now, Judged, Speaker, Verdict};
-use lemonfiber_contract::Capability;
+use lemonfiber_contract::adapter::About;
+use lemonfiber_contract::{Capability, Offers};
 
 use crate::Manifest;
 
@@ -41,21 +42,27 @@ pub fn unpassed(root: &Path) -> Vec<String> {
     }
 }
 
-/// How what the adapter that is `service` of the plugin whose source is at `root` says it
-/// speaks, `said`, departs from what its manifest declares that service speaks, compared
-/// as install compares them; why, where its manifest cannot be read, declares no such
-/// service or declares it speaking nothing; nothing where the two are the same.
+/// How what the adapter that is `service` of the plugin whose source is at `root` says it is,
+/// `said`, departs from what its manifest declares that service speaks and offers, compared
+/// as install compares them, then the `offers` the manifest has to hold where those depart;
+/// why, where its manifest cannot be read, declares no such service or declares it speaking
+/// nothing; nothing where the two are the same.
 ///
 /// A plugin's test calls it with its adapter's own account of itself:
-/// `assert_eq!(unsaid(root, "unpackerr-adapter", &unpackerr_adapter::adapter::about().speaks), Vec::<String>::new())`.
+/// `assert_eq!(unsaid(root, "unpackerr-adapter", &unpackerr_adapter::adapter::about()), Vec::<String>::new())`.
 #[must_use]
-pub fn unsaid(root: &Path, service: &str, said: &[String]) -> Vec<String> {
+pub fn unsaid(root: &Path, service: &str, said: &About) -> Vec<String> {
     match manifest(root) {
         Ok(manifest) => match manifest.services.iter().find(|one| one.id == service) {
             Some(one) if one.speaks.is_empty() => {
                 vec![format!("service {service} speaks no contract")]
             }
-            Some(one) => departs(&one.speaks, said).into_iter().collect(),
+            Some(one) => {
+                let written = (one.offers != said.offers).then(|| written(&said.offers));
+                let mut departing = departs(&one.speaks, &one.offers, said);
+                departing.extend(written);
+                departing
+            }
             None => vec![format!(
                 "{} declares no service {service}",
                 lemonfiber_bundle::MANIFEST
@@ -65,15 +72,39 @@ pub fn unsaid(root: &Path, service: &str, said: &[String]) -> Vec<String> {
     }
 }
 
-/// How the contracts an adapter says it speaks, `said`, depart from the ones its manifest
-/// declares, `declared`: the two read as sets of names, each exactly as written, minor and
-/// all; nothing where they are the same.
+/// How what an adapter says it is, `said`, departs from what its manifest declares: the
+/// contracts it speaks, `declared`, the two read as sets of names, each exactly as written,
+/// minor and all; and what it `offers` of each, down to why no recording shows one. Nothing
+/// where they are the same.
 #[must_use]
-pub fn departs(declared: &[String], said: &[String]) -> Option<String> {
+pub fn departs(declared: &[String], offers: &Offers, said: &About) -> Vec<String> {
     let declared: BTreeSet<&str> = declared.iter().map(String::as_str).collect();
-    let said: BTreeSet<&str> = said.iter().map(String::as_str).collect();
-    (said != declared)
-        .then(|| format!("it says it speaks {said:?}, and its manifest says {declared:?}"))
+    let spoken: BTreeSet<&str> = said.speaks.iter().map(String::as_str).collect();
+    let speaking = (spoken != declared)
+        .then(|| format!("it says it speaks {spoken:?}, and its manifest says {declared:?}"));
+    let contracts: BTreeSet<&String> = offers.keys().chain(said.offers.keys()).collect();
+    let offering = contracts.into_iter().filter_map(|contract| {
+        let (manifest, adapter) = (offers.get(contract), said.offers.get(contract));
+        (manifest != adapter).then(|| {
+            let operations = |held: Option<&lemonfiber_contract::Offered>| {
+                held.map(|one| one.operations.clone()).unwrap_or_default()
+            };
+            let (manifest, adapter) = (operations(manifest), operations(adapter));
+            format!(
+                "it does not say of {contract:?} what its manifest does: it alone offers {:?}, and \
+                 its manifest alone {:?}",
+                adapter.difference(&manifest).collect::<Vec<_>>(),
+                manifest.difference(&adapter).collect::<Vec<_>>()
+            )
+        })
+    });
+    speaking.into_iter().chain(offering).collect()
+}
+
+/// `offers` as the manifest of the service that offers it holds it.
+fn written(offers: &Offers) -> String {
+    let service = BTreeMap::from([("service", BTreeMap::from([("offers", offers)]))]);
+    toml::to_string(&service).unwrap_or_default()
 }
 
 /// Each contract `speakers` name of which no recording beneath `root` was read and passed,

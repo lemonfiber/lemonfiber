@@ -94,7 +94,8 @@ fn unclaimed(unclaimed: &[Unclaimed], unstopped: &[Unstopped]) -> Lines {
         lines.spaced(format!(
             "{} {what}, since nothing claimed it{through}: {}.{unstoppable} The next start of a \
              form holding it claims it again.",
-            one.service, one.why
+            one.service,
+            one.why.to_the_operator()
         ));
     }
     lines
@@ -145,7 +146,9 @@ pub(super) fn unchecked(unchecked: &[Unchecked]) -> Lines {
             "Warning: who holds {} could not be checked through {}, so it was left running, \
              as lemonfiber's record says it holds it: {}. Run lemonfiber doctor once it \
              answers.",
-            one.service, one.adapter, one.why
+            one.service,
+            one.adapter,
+            one.why.to_the_operator()
         ));
     }
     lines
@@ -173,6 +176,7 @@ pub(super) fn owed(
                 .as_ref()
                 .map_or_else(|| "not asked".to_owned(), super::plugin::machine::came_to)
         ));
+        lines.extend(super::plugin::machine::said(&one.said));
     }
     if !stopped.is_empty() {
         lines.spaced(format!(

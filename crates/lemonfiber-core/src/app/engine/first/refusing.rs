@@ -69,7 +69,26 @@ pub(crate) fn refused(first: &FirstStart) -> Result<(), Box<Problem>> {
             ),
         )
     };
-    Err(Box::new(problem.with_detail(said(first).join("; "))))
+    Err(Box::new(
+        problem
+            .with_detail(said(first).join("; "))
+            .quoting(quoted(first)),
+    ))
+}
+
+/// Each line of a service that why `first` left a part unclaimed or unchecked quotes, after
+/// the part it is said of.
+fn quoted(first: &FirstStart) -> Vec<String> {
+    let unclaimed = first.unclaimed.iter().map(|one| (&one.service, &one.why));
+    let unchecked = first.unchecked.iter().map(|one| (&one.service, &one.why));
+    unclaimed
+        .chain(unchecked)
+        .flat_map(|(service, why)| {
+            why.lines()
+                .into_iter()
+                .map(move |line| format!("{service}: {line}"))
+        })
+        .collect()
 }
 
 /// Each part `first` could not claim, the adapter asked to claim it and why it could not;
@@ -81,13 +100,19 @@ fn said(first: &FirstStart) -> Vec<String> {
         .unclaimed
         .iter()
         .map(|one| match &one.adapter {
-            Some(adapter) => format!("{}, claimed through {adapter}: {}", one.service, one.why),
-            None => format!("{}: {}", one.service, one.why),
+            Some(adapter) => format!(
+                "{}, claimed through {adapter}: {}",
+                one.service,
+                one.why.why()
+            ),
+            None => format!("{}: {}", one.service, one.why.why()),
         })
         .chain(first.unchecked.iter().map(|one| {
             format!(
                 "who holds {}, asked through {}, could not be checked, so it was left running: {}",
-                one.service, one.adapter, one.why
+                one.service,
+                one.adapter,
+                one.why.why()
             )
         }))
         .chain(first.stopped.iter().map(|service| {
@@ -122,10 +147,14 @@ pub(crate) fn carried(problem: Box<Problem>, first: &FirstStart) -> Box<Problem>
         return Box::new((*refusal).with_detail(detail.join("; ")));
     }
     let mut detail: Vec<String> = problem.detail.clone().into_iter().collect();
-    let first = said(first);
-    if first.is_empty() {
+    let left = said(first);
+    if left.is_empty() {
         return problem;
     }
-    detail.extend(first);
-    Box::new((*problem).with_detail(detail.join("; ")))
+    detail.extend(left);
+    Box::new(
+        (*problem)
+            .with_detail(detail.join("; "))
+            .quoting(quoted(first)),
+    )
 }

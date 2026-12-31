@@ -188,9 +188,10 @@ async fn one_the_search_holds_without_the_tag_is_left_and_the_fingerprint_kept()
 
 #[tokio::test]
 async fn a_search_that_cannot_take_one_out_is_said_to_still_hold_it_with_the_cure() {
-    for (minor, answer) in [
-        (4, answered(&IndexerRemoved::Removed)),
-        (5, refused(Kind::Unsupported)),
+    for (minor, answer, updates) in [
+        (4, answered(&IndexerRemoved::Removed), true),
+        (5, refused(Kind::NotKnown), true),
+        (5, refused(Kind::Unsupported), false),
     ] {
         let project = lemonfiber_fixtures::scratch::Scratch::new("removing-unsupported");
         let http = removing(answer);
@@ -205,7 +206,8 @@ async fn a_search_that_cannot_take_one_out_is_said_to_still_hold_it_with_the_cur
         assert!(
             matches!(&wiring, Some(Wiring { state: State::Skipped { reason }, severity: Severity::Warning { remediation, .. }, .. })
                 if reason.contains("still holds") && reason.contains(SEARCH)
-                    && remediation.contains("lemonfiber seed")),
+                    && remediation.contains("update the") == updates
+                    && remediation.contains("take ") != updates),
             "{wirings:?}"
         );
         assert_eq!(asked_out(&http).is_empty(), minor < 5);

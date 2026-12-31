@@ -3,19 +3,19 @@
   "files": [
     {
       "path": "invite.decline/v1/openapi.json",
-      "sha256": "62f28e0159dd505a4079d085cc324284c1e1d7ceb5f1c972f544773ba382ca3b"
+      "sha256": "7c90796c2f69fc27c59b0396f830c65a04e54c00ee8fe4c8d530f05e8ef7724c"
     },
     {
       "path": "invite.decline/v1/operations/hold.json",
-      "sha256": "acc96ab8ca187a01674591a0f85a5fd515acddfb1309036d6629b5528b36fd5d"
+      "sha256": "ed0d7a50254686c884520eec5ad555dff9b72e747ad36c86e17a746c8ead1c0b"
     },
     {
       "path": "invite.decline/v1/operations/held.json",
-      "sha256": "8f1f8c2c948df65cdd05b99b44ef2ff28985154606e2f3defebba1f548864d07"
+      "sha256": "448ad83c72e7b470323ca88633cd304aa3e014cc32e8a6c6f453cbc63742a109"
     },
     {
       "path": "invite.decline/v1/operations/apply_invitations.json",
-      "sha256": "3bd4b76809589252f4b27e27067a930120ad72bd13653bc6fe999f4b65b6e7bb"
+      "sha256": "04ed1cd3954d74abd74460d47028523a9989d78fda4dcc4e2f584f51b394ee30"
     },
     {
       "path": "invite.decline/v1/operations/refusals.json",
@@ -23,7 +23,7 @@
     },
     {
       "path": "invite.decline/v1/operations/lapses.json",
-      "sha256": "1a9e683081e7e32cc29e8dfdfc8aa2c1974d5e36da67e045cd24885204d018cc"
+      "sha256": "558c719e2dacb43526b61cf2709747aeb31365d8855448173904bda08e5d6d51"
     },
     {
       "path": "invite.decline/v1/operations/claim.json",
@@ -47,7 +47,7 @@
     },
     {
       "path": "invite.decline/v1/conformance.json",
-      "sha256": "7dcb835444d92c97d4c5adf69d55e9c28ef3b1538040411d17b769699be3e3e8"
+      "sha256": "9eb21d21c4c2967c92dcfb0c0479af4c0606bca335e4a6fcf3ea96ff54228656"
     }
   ],
   "major": 1

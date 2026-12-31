@@ -182,6 +182,7 @@ fn a_proof_is_stated_with_what_it_asks_of_which_service_and_why() {
             asks: "GET /api/v1/libraries".to_owned(),
             why: "a plugin whose service does not answer is not installed".to_owned(),
             came_to: None,
+            said: Vec::new(),
         }]
     );
 }

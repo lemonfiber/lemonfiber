@@ -4,7 +4,7 @@
 
 use std::path::Path;
 
-use crate::error::{Problem, Remedy};
+use crate::error::{Problem, Reason, Remedy};
 use crate::journal::Change;
 use crate::plugin::Installed;
 use crate::settings::before::Returned;
@@ -112,7 +112,8 @@ pub(super) fn noted(going: &Installed) -> Noted {
              plugin remove {} takes the rest of it away",
             crate::PRODUCT,
             going.plugin
-        ),
+        )
+        .into(),
     }
 }
 
@@ -183,20 +184,18 @@ pub(super) fn settled(
             Ok(reversal)
         }
         Err(problem) => {
-            let said: Vec<String> = problem
-                .detail
-                .iter()
-                .cloned()
-                .chain(off.map(|one| format!("{}: {}", one.target, one.because)))
+            let said: Vec<Reason> = off
+                .map(|one| one.because.led_by(&format!("{}: ", one.target)))
+                .into_iter()
                 .chain(
                     left.iter()
-                        .map(|one| format!("{}: {}", one.target, one.because)),
+                        .map(|one| format!("{}: {}", one.target, one.because).into()),
                 )
                 .collect();
             if said.is_empty() {
                 return Err(problem);
             }
-            Err(Box::new(problem.with_detail(said.join("; "))))
+            Err(Box::new(problem.beneath(&Reason::all(said))))
         }
     }
 }

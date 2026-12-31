@@ -5,7 +5,7 @@
 //! removed.
 
 use lemonfiber_contract::capabilities::identity::source;
-use lemonfiber_contract::client::Call;
+use lemonfiber_contract::client::Judged;
 use serde::Deserialize;
 
 use super::{begin, posted, settle, Account, Connected, Ledger};
@@ -39,7 +39,7 @@ pub(super) struct Them {
 impl Ledger<'_> {
     /// Whether an act on a person's account may be asked: one that makes an account, and one
     /// on an account lemonfiber made.
-    pub(super) fn asking_of_a_person(&self, call: Call<'_>) -> Result<(), String> {
+    pub(super) fn asking_of_a_person(&self, call: Judged<'_>) -> Result<(), String> {
         match call.operation {
             "invite" => {
                 let asked: source::invite::Asked = posted(call.asked)?;
@@ -64,7 +64,11 @@ impl Ledger<'_> {
     }
 
     /// Write down what the answer of an act on a person's account says was made or removed.
-    pub(super) fn answering_of_a_person(&self, call: Call<'_>, answer: &str) -> Result<(), String> {
+    pub(super) fn answering_of_a_person(
+        &self,
+        call: Judged<'_>,
+        answer: &str,
+    ) -> Result<(), String> {
         match call.operation {
             "invite" => {
                 let asked: source::invite::Asked = posted(call.asked)?;
@@ -87,7 +91,7 @@ impl Ledger<'_> {
     }
 
     /// Forget that somebody was invited, the ask never having reached the server.
-    pub(super) fn uninvited(&self, call: Call<'_>) -> Result<(), String> {
+    pub(super) fn uninvited(&self, call: Judged<'_>) -> Result<(), String> {
         let asked: source::invite::Asked = posted(call.asked)?;
         self.change(&|connected| settle(&mut connected.inviting, &asked.name))
     }

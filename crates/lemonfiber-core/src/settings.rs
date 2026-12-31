@@ -30,7 +30,8 @@ pub(crate) use files::{text, written};
 pub(crate) use noting::noted;
 pub(crate) use resolved::{holding, Resolved, OPERATOR_KEYS};
 pub(crate) use restarting::{
-    paused, restarted_where_running, resumed, running, starting, unknowing, unread, unrisen, unseen,
+    beside, fallen, paused, restarted_where_running, resumed, running, starting, unknowing, unread,
+    unrisen, unseen,
 };
 pub(crate) use secrets::keyed::UNMATCHED;
 pub(crate) use secrets::{

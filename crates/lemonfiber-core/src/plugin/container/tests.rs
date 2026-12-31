@@ -78,6 +78,7 @@ fn placed() -> Placed {
         reaches: None,
         asks_for: None,
         memory_mib: None,
+        offers: std::collections::BTreeMap::new(),
         starting: None,
     }
 }

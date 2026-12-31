@@ -7,7 +7,7 @@
 //! mark. Nothing here keeps a key itself.
 
 use lemonfiber_contract::capabilities::media::serve;
-use lemonfiber_contract::client::Call;
+use lemonfiber_contract::client::Judged;
 use serde::{Deserialize, Serialize};
 
 use super::{begin, posted, settle, Ledger, MISREAD};
@@ -32,7 +32,7 @@ pub(crate) struct Made {
 
 impl Ledger<'_> {
     /// What an act on a key posts, asked by the name lemonfiber files it under.
-    pub(super) fn asking_of_a_key(&self, call: Call<'_>) -> Result<Option<String>, String> {
+    pub(super) fn asking_of_a_key(&self, call: Judged<'_>) -> Result<Option<String>, String> {
         if call.operation == "revoke" {
             let asked: serve::revoke::Asked = posted(call.asked)?;
             let made = self.made()?;
@@ -55,7 +55,7 @@ impl Ledger<'_> {
     /// What the answer of an act on a key says, of the keys lemonfiber made alone.
     pub(super) fn answering_of_a_key(
         &self,
-        call: Call<'_>,
+        call: Judged<'_>,
         answer: &str,
     ) -> Result<Option<String>, String> {
         match call.operation {
@@ -100,7 +100,7 @@ impl Ledger<'_> {
     }
 
     /// Forget that a key was begun, its ask never having reached the server.
-    pub(super) fn unminted(&self, call: Call<'_>) -> Result<(), String> {
+    pub(super) fn unminted(&self, call: Judged<'_>) -> Result<(), String> {
         let app = self.marked(call.asked)?;
         self.change(&|connected| settle(&mut connected.minting, &app))
     }

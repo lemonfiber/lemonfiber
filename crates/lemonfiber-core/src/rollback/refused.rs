@@ -129,3 +129,11 @@ pub(super) fn cleaned(path: &str) -> Standing {
         Some("ask for the title again through the request service, which fetches it again"),
     )
 }
+
+/// Why the files of `title` an undo had deleted are not put back: the core holds no copy.
+pub(super) fn deleted(title: &str) -> Standing {
+    Standing::refused(
+        &format!("the files of {title} were deleted, and nothing keeps a copy of them"),
+        Some("ask for the title again, which fetches it again"),
+    )
+}

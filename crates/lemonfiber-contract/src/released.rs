@@ -4,8 +4,17 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
+use crate::capabilities::identity::source;
+
 /// Where the index the last release published is committed, under [`crate::documents::DIRECTORY`].
 pub const RELEASED: &str = "released.json";
+
+/// The operations that leave their major without a new one, each with its capability and that
+/// major. Every other operation that goes is named by [`Released::dropped_by`].
+pub const LEAVING: [(&str, u32, &str); 2] = [
+    (source::CAPABILITY, source::MAJOR, "claim"),
+    (source::CAPABILITY, source::MAJOR, "unclaim"),
+];
 
 /// Each capability, to each major it lists, to the operations that major holds.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -43,7 +52,8 @@ impl Released {
     }
 
     /// Every operation this index holds that `now` drops without moving the major, one
-    /// line each; empty where `now` keeps them all.
+    /// line each; empty where `now` keeps them all, or drops none but the ones [`LEAVING`]
+    /// names.
     ///
     /// A major `now` no longer lists is retired rather than dropped where `now` lists a
     /// higher major of the same capability.
@@ -58,6 +68,9 @@ impl Released {
                     Some(held) => dropped.extend(
                         operations
                             .difference(held)
+                            .filter(|operation| {
+                                !LEAVING.contains(&(capability.as_str(), *major, operation.as_str()))
+                            })
                             .map(|operation| format!("{capability} v{major} drops {operation} without a new major")),
                     ),
                     None if highest.is_some_and(|highest| highest > *major) => {}

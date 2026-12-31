@@ -74,7 +74,7 @@ pub(crate) mod tokens;
 use fulfilment::{fulfilling, seed_fulfilment_targets};
 pub(crate) mod identity;
 mod reset;
-mod restarting;
+pub(crate) mod restarting;
 mod routing_out;
 mod securing;
 mod solvers;
@@ -93,6 +93,7 @@ use clients::{category_for, held, Held};
 pub(crate) use connecting::carried;
 pub(crate) use crossing::handed_the_credential_of;
 pub(crate) use curating::curators;
+pub(crate) use decline::locks_told;
 pub(crate) use enveloping::guarding_installed;
 pub(crate) use filing::completed;
 pub(crate) use following::{

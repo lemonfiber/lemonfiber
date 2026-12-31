@@ -231,10 +231,9 @@ pub(crate) fn reread_without(
     };
     read.and_then(|written| handed.map(|_| written))
         .map_err(|failure| {
-            Box::new(Problem {
-                meaning: UNREACHED.to_owned(),
-                ..failure.problem()
-            })
+            let mut problem = failure.problem();
+            UNREACHED.clone_into(&mut problem.meaning);
+            Box::new(problem)
         })
 }
 

@@ -57,7 +57,7 @@ async fn regated(ctx: &Ctx) -> Option<Unsettled> {
     let (why, remedy) = gate::regate(ctx).await?.into_iter().find_map(outstanding)?;
     Some(Unsettled {
         step: gate::CONNECTION.to_owned(),
-        why,
+        why: why.into(),
         remedy,
     })
 }
@@ -129,7 +129,8 @@ pub(crate) async fn aloud(ctx: &Ctx, steps: &[Unsettled]) {
         ctx.narrator
             .say(&format!(
                 "{} did not come through: {}. {action}: {command}",
-                one.step, one.why
+                one.step,
+                one.why.why()
             ))
             .await;
     }
@@ -178,7 +179,7 @@ async fn followed(
     };
     Some(Unsettled {
         step: step.to_owned(),
-        why,
+        why: why.into(),
         remedy,
     })
 }

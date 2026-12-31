@@ -119,7 +119,7 @@ pub(crate) async fn republished(ctx: &Ctx) -> Option<Unsettled> {
     let why = Box::pin(brought).await.err()?;
     Some(Unsettled {
         step: format!("The ports {} publishes", named.concat()),
-        why: why.said(),
+        why: why.reason(),
         remedy: Remedy::new("Start the stack, which tries it again").with_detail("lemonfiber up"),
     })
 }

@@ -517,6 +517,31 @@ fn a_device_key_is_named_as_a_key_is() {
 }
 
 #[test]
+fn files_an_undo_deleted_are_named_by_their_title() {
+    assert_eq!(
+        described(&Change {
+            at: Instant::EPOCH,
+            operation: "undo".to_owned(),
+            target: "lidarr".to_owned(),
+            kind: Kind::Deleted {
+                files: Box::new(crate::app::putting_back::Deleting {
+                    target: "lidarr".to_owned(),
+                    unit: crate::collected::Unit::Music(crate::ports::service::MusicUnit::Album),
+                    title: "Kind of Blue".to_owned(),
+                    reference: "mbid-kind-of-blue".to_owned(),
+                    files: None,
+                    bytes: None,
+                    uncounted: None,
+                    became: None,
+                    at: Vec::new(),
+                }),
+            }
+        }),
+        "the deletion of the files of Kind of Blue"
+    );
+}
+
+#[test]
 fn a_replaced_pinned_certificate_is_named_as_what_it_replaced() {
     let replaced = Change {
         at: Instant::EPOCH,

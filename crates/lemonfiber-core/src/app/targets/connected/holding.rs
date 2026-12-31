@@ -10,7 +10,7 @@ use lemonfiber_contract::capabilities::identity::source;
 use lemonfiber_contract::capabilities::media::serve;
 use lemonfiber_contract::capabilities::owner::claim;
 use lemonfiber_contract::capabilities::server::connect;
-use lemonfiber_contract::client::{Call, Permit};
+use lemonfiber_contract::client::{Judged, Permit};
 
 use super::{opened_as, people, recorded, Connected, CHANGED, UNREAD};
 use crate::app::{record, Ctx};
@@ -91,16 +91,15 @@ pub(super) const ON_KEYS: [Act; 6] = [
 ];
 
 /// The acts on a person's account: each is held to the accounts lemonfiber made there.
-pub(super) const ON_PEOPLE: [Act; 10] = [
+pub(super) const ON_PEOPLE: [Act; 9] = [
     (source::CAPABILITY, "invite"),
-    (source::CAPABILITY, "claim"),
-    (source::CAPABILITY, "unclaim"),
     (source::CAPABILITY, "allow"),
     (source::CAPABILITY, "claimable"),
     (source::CAPABILITY, "suspend"),
     (source::CAPABILITY, "reset"),
     (source::CAPABILITY, "unhold"),
     (source::CAPABILITY, "opens_without_password"),
+    (source::CAPABILITY, "lock_after"),
     (source::CAPABILITY, "withdraw"),
 ];
 
@@ -255,7 +254,7 @@ impl Held {
 }
 
 impl Permit for Held {
-    fn asking(&self, call: Call<'_>) -> Result<Option<String>, String> {
+    fn asking(&self, call: Judged<'_>) -> Result<Option<String>, String> {
         let act = (call.capability, call.operation);
         let connected = match self.standing() {
             Err(UNREAD) if READING.contains(&act) => return Ok(None),
@@ -301,7 +300,7 @@ impl Permit for Held {
         Err(NOT_RUN.to_owned())
     }
 
-    fn answering(&self, call: Call<'_>, answer: &str) -> Result<Option<String>, String> {
+    fn answering(&self, call: Judged<'_>, answer: &str) -> Result<Option<String>, String> {
         let act = (call.capability, call.operation);
         if self.since == Whose::Ours || !(ON_KEYS.contains(&act) || ON_PEOPLE.contains(&act)) {
             return Ok(None);
@@ -317,7 +316,7 @@ impl Permit for Held {
         }
     }
 
-    fn untaken(&self, call: Call<'_>) {
+    fn untaken(&self, call: Judged<'_>) {
         if let Ok(Some(connected)) = self.standing() {
             let ledger = self.ledger(&connected);
             let _ = match (call.capability, call.operation) {

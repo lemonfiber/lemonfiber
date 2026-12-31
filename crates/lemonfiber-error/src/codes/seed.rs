@@ -53,8 +53,17 @@ codes! {
         remedy: "Ask it for something it does.",
         household: fault,
     }
+    /// Raised when a plugin was installed before it could do what was asked.
+    SERVICE_BEHIND = "SEED-6" {
+        severity: Error,
+        status: 500,
+        since: "0.20.0",
+        meaning: "The installed plugin does not do this yet, so nothing was changed.",
+        remedy: "Update the plugin with lemonfiber plugin update, naming it, then try again.",
+        household: fault,
+    }
     /// Raised when lemonfiber leaves something to whoever runs the server.
-    SERVICE_LEFT_TO_OPERATOR = "SEED-6" {
+    SERVICE_LEFT_TO_OPERATOR = "SEED-7" {
         severity: Warning,
         status: 409,
         since: "0.20.0",

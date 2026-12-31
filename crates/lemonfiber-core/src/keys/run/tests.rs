@@ -4,7 +4,7 @@ use lemonfiber_fixtures::heard::Heard;
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::ports::Chance;
 
-use super::{at, list, mint, revoke, undone, used_at};
+use super::{at, list, mint, revoke, revoked_for, undone, used_at};
 use crate::app::Ctx;
 use crate::config::Settings;
 use crate::error::codes::key::{
@@ -107,6 +107,7 @@ async fn a_key_is_minted_once_kept_as_a_digest_and_never_written_down_as_itself(
     };
     assert!(crate::keys::shaped(minted.secret.as_str()));
     assert_eq!(minted.scope, "read");
+    assert_eq!(minted.logs, crate::keys::Scope::Read.logs());
     let on_disk = at(&ctx)
         .and_then(|path| std::fs::read_to_string(path).ok())
         .unwrap_or_default();
@@ -221,7 +222,7 @@ async fn a_member_key_is_minted_for_the_account_the_household_holds() {
         None,
     )
     .await;
-    assert!(minted.is_ok_and(|minted| minted.scope == "member:ana"));
+    assert!(minted.is_ok_and(|minted| minted.scope == "member:ana" && minted.logs.is_none()));
     assert!(kept(&ctx)
         .named("anas-assistant")
         .is_some_and(|record| record.scope.member() == Some("9")));
@@ -422,7 +423,9 @@ async fn putting_back_the_run_that_minted_a_key_revokes_it_and_records_the_revok
     else {
         unreachable!("a mint is journaled")
     };
-    let reversed = crate::app::putting_back::undo(&ctx, Some(at)).await;
+    let reversed =
+        crate::app::putting_back::undo(&ctx, Some(at), &crate::app::putting_back::Agreed::Unasked)
+            .await;
     assert!(
         reversed.is_ok(),
         "{:?}",
@@ -521,7 +524,9 @@ async fn keys_that_cannot_be_written_are_not_put_back() {
     };
     assert!(std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o555)).is_ok());
     let undone_now = undone(&ctx, "ha").await;
-    let put_back = crate::app::putting_back::undo(&ctx, Some(at)).await;
+    let put_back =
+        crate::app::putting_back::undo(&ctx, Some(at), &crate::app::putting_back::Agreed::Unasked)
+            .await;
     let _ = std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o755));
     assert!(undone_now.is_err());
     assert!(put_back.is_err());
@@ -740,4 +745,51 @@ fn a_proof_is_debugged_without_what_proves_it() {
             .all(|secret| !said.contains(secret)),
         "{said}"
     );
+}
+
+/// A machine that keeps no keys has none of anybody's to revoke, one that keeps them revokes
+/// every one of theirs and says so, and one whose journal takes nothing revokes none.
+#[tokio::test]
+async fn every_key_of_somebody_is_revoked_or_said_not_to_be() {
+    assert!(revoked_for(&a_context().build(), "9").await.is_ok());
+
+    let (ctx, _) = a_machine("revoked-for", Some(ana()));
+    let minted = mint(&ctx, "tv", "member:ana", "other", &Minter::Operator, None).await;
+    assert!(minted.is_ok(), "{:?}", minted.err());
+    let _ = crate::test_support::blocking_the_journal(&ctx);
+
+    assert!(revoked_for(&ctx, "9").await.is_err());
+
+    assert!(kept(&ctx).keys.iter().all(|key| !key.is_revoked()));
+}
+
+#[tokio::test]
+async fn every_key_of_somebody_and_nobody_elses_is_revoked() {
+    let (ctx, heard) = a_machine("revoked-theirs", Some(ana()));
+    for (name, scope) in [
+        ("tv", "member:ana"),
+        ("phone", "member:ana"),
+        ("ha", "read"),
+    ] {
+        let minted = mint(&ctx, name, scope, "other", &Minter::Operator, None).await;
+        assert!(minted.is_ok(), "{:?}", minted.err());
+    }
+    assert!(revoked_for(&ctx, "9").await.is_ok());
+
+    let kept = kept(&ctx).keys;
+    let mut revoked: Vec<&str> = kept
+        .iter()
+        .filter(|key| key.is_revoked())
+        .map(|key| key.name.as_str())
+        .collect();
+    revoked.sort_unstable();
+    assert_eq!(revoked, ["phone", "tv"]);
+    for name in revoked {
+        let summary = format!("The key named {name} was revoked");
+        assert!(
+            heard.said().iter().any(|line| line.contains(&summary)),
+            "{:?}",
+            heard.said()
+        );
+    }
 }

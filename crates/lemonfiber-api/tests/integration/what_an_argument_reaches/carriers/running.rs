@@ -11,7 +11,7 @@ pub(super) fn give_at(given: &mut Arguments) {
 
 /// Whether the command names the run it was given.
 pub(super) fn carries_at(command: &Command) -> bool {
-    matches!(command, Command::Undo { run: Some(at) } if *at == STAMP)
+    matches!(command, Command::Undo { run: Some(at), .. } if *at == STAMP)
 }
 
 pub(super) fn give_now(given: &mut Arguments) {

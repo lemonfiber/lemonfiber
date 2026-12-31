@@ -345,18 +345,22 @@ async fn a_move_taken_back_names_the_proof_that_did_not_hold() {
     assert_eq!(
         moved
             .iter()
-            .map(|one| (one.plugin.as_str(), one.taken, one.why.as_deref()))
+            .map(|one| (
+                one.plugin.as_str(),
+                one.taken,
+                one.why.as_ref().map(crate::error::Reason::why)
+            ))
             .collect::<Vec<_>>(),
         vec![
             (
                 DECLINE,
                 false,
-                Some("its install was taken back over decline-speaks")
+                Some("its install was taken back over decline-speaks".to_owned())
             ),
             (
                 GATE,
                 false,
-                Some("its install was taken back over request-gate-speaks")
+                Some("its install was taken back over request-gate-speaks".to_owned())
             ),
         ]
     );
@@ -374,18 +378,22 @@ async fn a_move_whose_adapter_names_another_minor_than_its_manifest_is_taken_bac
     assert_eq!(
         moved
             .iter()
-            .map(|one| (one.plugin.as_str(), one.taken, one.why.as_deref()))
+            .map(|one| (
+                one.plugin.as_str(),
+                one.taken,
+                one.why.as_ref().map(crate::error::Reason::why)
+            ))
             .collect::<Vec<_>>(),
         vec![
             (
                 DECLINE,
                 false,
-                Some("its install was taken back over decline-speaks")
+                Some("its install was taken back over decline-speaks".to_owned())
             ),
             (
                 GATE,
                 false,
-                Some("its install was taken back over request-gate-speaks")
+                Some("its install was taken back over request-gate-speaks".to_owned())
             ),
         ]
     );
@@ -568,7 +576,12 @@ async fn undoing_a_move_is_refused_naming_the_release() {
     let at = moved_at(&ctx, GATE);
 
     for asking in [ctx.clone().rehearsing(), ctx.clone()] {
-        let undone = crate::app::putting_back::undo(&asking, Some(at)).await;
+        let undone = crate::app::putting_back::undo(
+            &asking,
+            Some(at),
+            &crate::app::putting_back::Agreed::Unasked,
+        )
+        .await;
 
         let said = refused(&undone);
         assert_eq!(

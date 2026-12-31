@@ -3,7 +3,7 @@
   "files": [
     {
       "path": "subtitles.fetch/v1/openapi.json",
-      "sha256": "93aa9d41db0069b9350e74d26e2ea135a5afcc4527dffe413c232797165ee22d"
+      "sha256": "dcb5619f93ffdc180254ee957da33f7922381c9dca39801c2a8e66de9a098c78"
     },
     {
       "path": "subtitles.fetch/v1/operations/watching.json",

@@ -1,9 +1,11 @@
 use std::path::{Path, PathBuf};
 
 use lemonfiber_contract::conformance::{cases, filed};
-use lemonfiber_contract::Capability;
+use lemonfiber_contract::{Capability, Offers};
 
 use super::{judged, judged_now, owed, recording_of, Judged, Speaker, Verdict};
+
+mod offering;
 
 /// The upstream's pin, as a recording names it.
 const PINNED: &str =
@@ -25,8 +27,10 @@ fn speaker(pinned: Option<&str>) -> Vec<Speaker> {
             "nothing.published@1".to_owned(),
             "no contract".to_owned(),
         ],
+        offers: Offers::new(),
         pinned: pinned.map(str::to_owned),
         files: Vec::new(),
+        accounts_elsewhere: false,
     }]
 }
 
@@ -276,6 +280,7 @@ fn a_case_is_named_with_its_contract_and_what_it_came_to() {
             case: "watch-answers".to_owned(),
             recording: String::new(),
             verdict,
+            unshown: None,
         }
         .to_string()
     };
@@ -324,8 +329,10 @@ async fn a_media_type_added_at_a_later_minor_is_owed_only_by_an_adapter_recorded
     let curator = vec![Speaker {
         service: "lidarr-adapter".to_owned(),
         speaks: vec!["library.curate@1".to_owned()],
+        offers: Offers::new(),
         pinned: Some(PINNED.to_owned()),
         files: vec!["music".to_owned()],
+        accounts_elsewhere: false,
     }];
     let published = vec![lemonfiber_contract::capabilities::library::capability()];
 
@@ -369,6 +376,36 @@ async fn a_recording_whose_author_left_its_note_empty_is_unproven() {
             "{judged:?}"
         );
     }
+}
+
+/// The recordings of the two operations that left their contract are passed over, and nothing
+/// beside them is, however near its name.
+#[tokio::test]
+async fn only_the_recordings_of_the_two_operations_that_left_are_passed_over() {
+    let root = source("left", &conforming());
+    let recordings = root.join(super::RECORDINGS);
+    let near = [
+        "identity.source@1/claim-refuses.json",
+        "identity.source@1/older/claim-answers.json",
+        "identity.source@1/reclaim-answers.json",
+        "identity.source@2/claim-answers.json",
+        "subtitles.fetch@1/claim-answers.json",
+    ];
+    for at in super::LEFT.iter().chain(&near) {
+        let at = recordings.join(at);
+        let made = at.parent().map(std::fs::create_dir_all);
+        assert!(made.is_some_and(|made| made.is_ok()));
+        assert!(std::fs::write(&at, "{}").is_ok());
+    }
+
+    let judged = read(&root, &fetch_adding(&[])).await;
+
+    let refused: Vec<&str> = judged
+        .iter()
+        .filter(|one| matches!(&one.verdict, Verdict::Unproven { why } if why == super::UNOWED))
+        .filter_map(|one| one.recording.strip_prefix("conformance/"))
+        .collect();
+    assert_eq!(refused, near);
 }
 
 #[tokio::test]
@@ -469,4 +506,78 @@ async fn recordings_reached_through_a_link_are_never_walked() {
             .all(|one| !matches!(&one.verdict, Verdict::Unproven { why } if why == super::UNOWED)),
         "{judged:?}"
     );
+}
+
+/// A source whose accounts a host outside holds has to answer that it asks for none by a
+/// password; any other answer is refused only where its manifest says so of it.
+#[tokio::test]
+async fn a_source_whose_accounts_are_held_elsewhere_offers_no_password() {
+    let contract = "identity.source@1";
+    let root = source("held-elsewhere", &[]);
+    let _ = std::fs::create_dir_all(root.join("conformance").join(contract));
+    let at = root.join(recording_of(contract, "whoever-answers"));
+    let published = vec![lemonfiber_contract::capabilities::identity::source::capability()];
+
+    let unsupported = r#"{"status": 500, "headers": {"content-type": "application/problem+json"}, "json": {"type": "unsupported", "detail": "no"}}"#;
+    let nobody = r#"{"status": 200, "body_starts_with": "null"}"#;
+
+    for (elsewhere, response, refused) in [
+        (true, unsupported, false),
+        (false, unsupported, false),
+        (true, nobody, true),
+        (false, nobody, false),
+    ] {
+        let path = "/lemonfiber/identity.source/v1/whoever";
+        assert!(std::fs::write(&at, recording(PINNED, path, response)).is_ok());
+        let speakers = vec![Speaker {
+            speaks: vec![contract.to_owned()],
+            accounts_elsewhere: elsewhere,
+            ..speaker(Some(PINNED)).remove(0)
+        }];
+        let judged = judged(&root, &speakers, &published).await;
+        let asked = of(&judged, "whoever-answers");
+        let offered = matches!(
+            asked,
+            Some(Verdict::Failed { faults }) if faults.iter().any(|one| one.contains("a host outside"))
+        );
+        assert_eq!(offered, refused, "{asked:?}");
+        assert_eq!(asked == Some(&Verdict::Passed), !refused, "{asked:?}");
+    }
+}
+
+/// A plugin may answer that it does not know an operation added after the minor it declares,
+/// and never one that minor holds; that it does not offer one, it may answer of any.
+#[tokio::test]
+async fn an_adapter_knows_every_operation_of_the_minor_it_declares() {
+    let contract = "identity.source@1";
+    let root = source("not-known", &[]);
+    let _ = std::fs::create_dir_all(root.join("conformance").join(contract));
+    let case = "opens_without_password-answers";
+    let at = root.join(recording_of(contract, case));
+    let path = "/lemonfiber/identity.source/v1/opens_without_password";
+    let published = vec![lemonfiber_contract::capabilities::identity::source::capability()];
+    let refusing = |kind: &str| {
+        format!(
+            r#"{{"status": 500, "headers": {{"content-type": "application/problem+json"}}, "json": {{"type": "{kind}", "detail": "no"}}}}"#
+        )
+    };
+
+    for (spoken, kind, passes) in [
+        ("identity.source@1.1", "not-known", true),
+        ("identity.source@1.2", "not-known", false),
+        ("identity.source@1.2", "unsupported", true),
+    ] {
+        assert!(std::fs::write(&at, recording(PINNED, path, &refusing(kind))).is_ok());
+        let speakers = vec![Speaker {
+            speaks: vec![spoken.to_owned()],
+            ..speaker(Some(PINNED)).remove(0)
+        }];
+        let judged = judged(&root, &speakers, &published).await;
+        let asked = of(&judged, case);
+        assert_eq!(
+            asked == Some(&Verdict::Passed),
+            passes,
+            "{spoken} {kind}: {asked:?}"
+        );
+    }
 }

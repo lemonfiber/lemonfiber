@@ -323,4 +323,14 @@ codes! {
         remedy: "Wait for it to finish starting, then run lemonfiber media-server disconnect again.",
         household: fault,
     }
+    /// Said where the decline service cannot be told whose locks it may take over.
+    DECLINE_TOO_OLD = "CONNECT-33" {
+        severity: Error,
+        status: 409,
+        since: "0.20.0",
+        meaning: "The service that handles invitations is too old to be told which accounts on your \
+            own media server are lemonfiber's, so it would change others. Nothing was changed.",
+        remedy: "Update the plugin the message names, and connect again.",
+        household: fault,
+    }
 }

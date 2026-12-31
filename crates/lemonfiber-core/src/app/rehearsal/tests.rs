@@ -13,7 +13,7 @@ use crate::app::Restarting;
 use crate::app::{authoring, plugins};
 use crate::app::{repair, restore, update};
 use crate::app::{
-    Command, Diagnosing, Gathering, Inviting, LettingGo, Restoring, Teardown, Tracing,
+    Command, Diagnosing, Gathering, Inviting, LettingGo, Reissuing, Restoring, Teardown, Tracing,
 };
 
 /// Reading a credential and rotating one arrive as the same command, and only one
@@ -69,6 +69,7 @@ fn examining(disruptive: bool) -> Command {
     Command::Doctor(Diagnosing {
         narrowing: crate::doctor::Narrowing::Suite,
         disruptive,
+        by_hand: disruptive,
         accept: None,
     })
 }
@@ -411,10 +412,9 @@ fn always_reported() -> Vec<Command> {
             name: "ana".to_owned(),
             allowance: crate::app::Allowance::default(),
             confirm: true,
+            with_code: false,
         }),
-        Command::Reissue {
-            name: "ana".to_owned(),
-        },
+        Command::Reissue(Reissuing::at_the_terminal("ana".to_owned())),
         Command::Handoff {
             name: "ana".to_owned(),
         },
@@ -494,7 +494,10 @@ fn taught_to_report() -> Vec<Command> {
         )),
         examining_accepting(),
         Command::Watch { forms: Vec::new() },
-        Command::Undo { run: None },
+        Command::Undo {
+            run: None,
+            agreed: crate::app::putting_back::Agreed::Unasked,
+        },
         Command::Credentials(Asking::Rotate {
             credential: "qbittorrent".to_owned(),
             agreement: None,
@@ -586,6 +589,7 @@ fn examining_accepting() -> Command {
     Command::Doctor(Diagnosing {
         narrowing: crate::doctor::Narrowing::Suite,
         disruptive: false,
+        by_hand: false,
         accept: Some("storage.one-filesystem".to_owned()),
     })
 }

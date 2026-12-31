@@ -597,7 +597,12 @@ async fn an_undone_revoke_gives_the_grant_back_and_it_crosses_again() {
     assert!(ended.is_ok_and(|(ended, _)| ended.ended));
     assert!(std::fs::read_to_string(&file).is_ok_and(|text| !text.contains("series-key")));
 
-    let undone = crate::app::putting_back::undo(&machine.ctx, Some(newest(&machine))).await;
+    let undone = crate::app::putting_back::undo(
+        &machine.ctx,
+        Some(newest(&machine)),
+        &crate::app::putting_back::Agreed::Unasked,
+    )
+    .await;
 
     assert!(undone.is_ok(), "{undone:?}");
     assert_eq!(recorded(&machine), vec![the_grant()]);
@@ -625,7 +630,12 @@ async fn an_undone_grant_ends_it_and_writes_the_credential_out() {
     )
     .is_ok());
 
-    let undone = crate::app::putting_back::undo(&machine.ctx, Some(Instant::from_seconds(2))).await;
+    let undone = crate::app::putting_back::undo(
+        &machine.ctx,
+        Some(Instant::from_seconds(2)),
+        &crate::app::putting_back::Agreed::Unasked,
+    )
+    .await;
 
     assert!(undone.is_ok(), "{undone:?}");
     assert!(recorded(&machine).is_empty());
@@ -651,7 +661,7 @@ async fn a_revoke_that_cannot_read_what_runs_says_nothing_was_restarted_and_why(
     assert!(ended.is_ok_and(|(ended, _)| ended.ended
         && ended
             .unrestarted
-            .is_some_and(|why| why.contains("what runs could not be read"))));
+            .is_some_and(|why| why.why().contains("what runs could not be read"))));
     assert!(std::fs::read_to_string(&file).is_ok_and(|text| !text.contains("series-key")));
 }
 

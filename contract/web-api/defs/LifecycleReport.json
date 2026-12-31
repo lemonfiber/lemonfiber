@@ -46,6 +46,13 @@
         "$ref": "CreatedAgain.json"
       }
     },
+    "down": {
+      "description": "Each service this start brought up that did not stay up. Where one is named, the start\ndid not succeed.",
+      "type": "array",
+      "items": {
+        "$ref": "Down.json"
+      }
+    },
     "fencing": {
       "description": "Why the addresses of the engine's host were not asked or not kept for a fence, where\na service is fenced and they were not; on a rehearsal, that a start asks the engine\nfirst. Absent for every other action.",
       "type": [

@@ -27,6 +27,7 @@ mod copying;
 mod credentials;
 mod doctor;
 pub(crate) mod door;
+mod down;
 pub(crate) mod downloads;
 mod first;
 pub(crate) mod glossary;
@@ -38,6 +39,7 @@ mod invitation;
 mod keys;
 mod left_over;
 pub(crate) mod logs;
+mod low;
 mod marked;
 mod migration;
 pub(crate) mod moving;
@@ -273,10 +275,11 @@ pub(crate) fn shaped(outcome: &Outcome) -> Lines {
         Outcome::Word(term) => glossary::explanation(term),
         Outcome::Glossary(listed) => glossary::vocabulary(listed),
         Outcome::Clients(all) => clients::guidance(all),
-        Outcome::Invitation(_) | Outcome::Handoff(_) => invitation::offered(outcome),
+        Outcome::Invitation(_) | Outcome::AdministratorReset(_) | Outcome::Handoff(_) => {
+            invitation::offered(outcome)
+        }
         Outcome::Pairing(_) | Outcome::Certificate(_) => companion::paired(outcome),
-        Outcome::Minted(report) => keys::minted(report),
-        Outcome::KeyClaim(report) => keys::claimed(report),
+        Outcome::Minted(_) | Outcome::KeyClaim(_) => keys::made(outcome),
         Outcome::Keys(report) => keys::listing(report),
         Outcome::DeviceKey(report) => keys::registered(report),
         Outcome::DeviceKeys(_) | Outcome::DeviceKeyMetadata(_) => keys::device_keyed(outcome),

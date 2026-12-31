@@ -212,7 +212,7 @@ fn giving(given: &Given, rehearsed: bool) -> Lines {
     match &given.unrestarted {
         Some(why) => lines.put(format!(
             "  Its services did not restart: {}; lemonfiber restart finishes it.",
-            plain(why)
+            plain(&why.to_the_operator())
         )),
         None if !given.restarts.is_empty() => {
             lines.put(format!("  Restarted {}.", given.restarts.join(", ")));
@@ -263,7 +263,7 @@ fn revoking(revoked: &Revoked, rehearsed: bool) -> Lines {
     match &revoked.unrestarted {
         Some(why) => lines.put(format!(
             "  Its services did not restart: {}; lemonfiber restart finishes it.",
-            plain(why)
+            plain(&why.to_the_operator())
         )),
         None if !revoked.restarts.is_empty() => {
             lines.put(format!("  Restarted {}.", revoked.restarts.join(", ")));
@@ -315,7 +315,11 @@ fn rotation(rotated: &Rotation) -> Lines {
             "{} was replaced. {observed}. The old value is gone.",
             rotated.credential
         ),
-        Settled::Refused { detail } => format!("{} was not replaced: {detail}", rotated.credential),
+        Settled::Refused { detail } => format!(
+            "{} was not replaced: {}",
+            rotated.credential,
+            detail.to_the_operator()
+        ),
         Settled::Unproven { detail } => {
             format!("{} was not replaced: {detail}", rotated.credential)
         }
@@ -383,7 +387,9 @@ pub(super) fn reached(reach: &Reach) -> String {
     match reach {
         Reach::Updated => "has it".to_owned(),
         Reach::Pending { detail } => format!("still to be given it: run `{detail}`"),
-        Reach::Failed { detail } => format!("could not be given it: {detail}"),
+        Reach::Failed { detail } => {
+            format!("could not be given it: {}", detail.to_the_operator())
+        }
     }
 }
 

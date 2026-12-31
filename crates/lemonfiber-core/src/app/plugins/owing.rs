@@ -74,8 +74,16 @@ pub(crate) async fn asked(ctx: &Ctx, started: &[String]) -> Owing {
         }
         let mut proved = Vec::new();
         for proof in due {
+            let came_to = came_to(ctx, &stack, (&one, &unmanaged), &proof, deadline).await;
+            let said = match &proof.of {
+                Some(of) if proof.proof == crate::plugin::speaking(of).proof => {
+                    proving::said(ctx, of, &came_to).await
+                }
+                _ => Vec::new(),
+            };
             proved.push(Proving {
-                came_to: Some(came_to(ctx, &stack, (&one, &unmanaged), &proof, deadline).await),
+                came_to: Some(came_to),
+                said,
                 ..proof
             });
         }

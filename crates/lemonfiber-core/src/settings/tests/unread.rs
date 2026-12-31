@@ -35,7 +35,12 @@ async fn a_setting_changed_where_what_runs_cannot_be_read_names_each_reader() {
     for (one, applied) in [(&reading, false), (&made, true)] {
         assert_eq!(one.as_ref().map(|one| one.applied), Some(applied));
         assert!(
-            named(one.as_ref().and_then(|one| one.unrestarted.as_deref())),
+            named(
+                one.as_ref()
+                    .and_then(|one| one.unrestarted.as_ref())
+                    .map(crate::error::Reason::why)
+                    .as_deref()
+            ),
             "{one:?}"
         );
     }
@@ -93,7 +98,8 @@ async fn an_offer_answered_once_the_engine_went_silent_is_refused_saying_so() {
 #[test]
 fn what_could_not_be_read_and_what_did_not_come_up_are_both_said() {
     let both = |unread: Option<&str>, unrestarted: Option<&str>| {
-        super::super::restarting::both(unread.map(str::to_owned), unrestarted.map(str::to_owned))
+        super::super::restarting::both(unread.map(Into::into), unrestarted.map(Into::into))
+            .map(|why| why.why())
     };
 
     assert_eq!(both(None, None), None);

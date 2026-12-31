@@ -1,7 +1,7 @@
 //! Offering somebody an account, taking one back, and what either leaves behind.
 
 use super::*;
-use crate::app::Inviting;
+use crate::app::{Inviting, Reissuing};
 
 /// Removing somebody dispatches, and unconfirmed it removes nobody.
 ///
@@ -87,9 +87,7 @@ async fn a_reset_hands_back_an_invitation_under_its_own_standing() {
     let ctx = offered_at(&env, http);
 
     let said = dispatch(
-        Command::Reissue {
-            name: "ana".to_owned(),
-        },
+        Command::Reissue(Reissuing::at_the_terminal("ana".to_owned())),
         &ctx,
     )
     .await;
@@ -127,6 +125,7 @@ async fn offering_an_account_hands_back_one_address_and_a_name() {
             name: "ana".to_owned(),
             allowance: Allowance::default(),
             confirm: true,
+            with_code: false,
         }),
         &ctx,
     )
@@ -178,6 +177,7 @@ async fn a_machine_with_no_address_makes_no_account_and_says_so() {
             name: "ana".to_owned(),
             allowance: Allowance::default(),
             confirm: true,
+            with_code: false,
         }),
         &ctx,
     )
@@ -221,6 +221,7 @@ async fn a_server_that_cannot_be_asked_makes_no_account_and_says_so() {
             name: "ana".to_owned(),
             allowance: Allowance::default(),
             confirm: true,
+            with_code: false,
         }),
         &ctx,
     )
@@ -252,6 +253,7 @@ async fn offering(
             name: name.to_owned(),
             allowance: Allowance::default(),
             confirm: true,
+            with_code: false,
         }),
         &ctx,
     )
@@ -435,6 +437,7 @@ async fn an_invitation_nobody_claimed_is_taken_back_and_named() {
             name: "ana".to_owned(),
             allowance: Allowance::default(),
             confirm: true,
+            with_code: false,
         }),
         &ctx,
     )
@@ -481,6 +484,7 @@ async fn offered_without_writing(named: &str, dry_run: bool, confirm: bool) {
             name: "ana".to_owned(),
             allowance: Allowance::default(),
             confirm,
+            with_code: false,
         }),
         &ctx,
     )
@@ -509,13 +513,12 @@ async fn offered_without_writing(named: &str, dry_run: bool, confirm: bool) {
     let _ = std::fs::remove_dir_all(env.parent().unwrap_or(std::path::Path::new("/")));
 }
 
-/// An offer on a stack running the decline service carries its decline address.
+/// An offer on a stack running the decline service carries the link its page answers at.
 ///
-/// **In-crate as well as out**, because this file is compiled twice, and the decline
-/// address is minted only when the stack runs the service: an offer driven from only one
-/// copy leaves the other's minting counted as never run.
+/// **In-crate as well as out**, because this file is compiled twice: an offer driven from
+/// only one copy leaves the other's minting counted as never run.
 #[tokio::test]
-async fn an_offer_on_a_stack_running_the_decline_service_carries_its_decline_address() {
+async fn an_offer_on_a_stack_running_the_decline_service_carries_its_personal_link() {
     let env = recorded_admin("offers-declinable");
     let stack_scratch = lemonfiber_fixtures::scratch::Scratch::named("offers-declinable-stack");
     let stack = stack_scratch.to_path_buf();
@@ -545,6 +548,7 @@ async fn an_offer_on_a_stack_running_the_decline_service_carries_its_decline_add
             name: "ana".to_owned(),
             allowance: Allowance::default(),
             confirm: true,
+            with_code: false,
         }),
         &ctx,
     )
@@ -552,10 +556,9 @@ async fn an_offer_on_a_stack_running_the_decline_service_carries_its_decline_add
     let _ = std::fs::remove_dir_all(env.parent().unwrap_or(std::path::Path::new("/")));
     let _ = std::fs::remove_dir_all(stack);
 
-    let decline = invited(&made).and_then(|report| report.decline.clone());
+    let link = invited(&made).and_then(|report| report.entry.link.clone());
     assert!(
-        decline
-            .as_deref()
+        link.as_deref()
             .is_some_and(|url| url.starts_with("http://192.168.1.20:5056/decline/")),
         "{made:?}"
     );
@@ -576,7 +579,7 @@ async fn an_offer_on_a_machine_served_encrypted_carries_a_join_link() {
             network: true,
         },
     );
-    let ctx = media::reaching(
+    let ctx = media::inviting(
         a_context()
             .settings(Settings {
                 env_file: Some(env.to_path_buf()),
@@ -593,6 +596,7 @@ async fn an_offer_on_a_machine_served_encrypted_carries_a_join_link() {
             name: "ana".to_owned(),
             allowance: Allowance::default(),
             confirm: true,
+            with_code: false,
         }),
         &ctx,
     )

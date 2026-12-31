@@ -77,7 +77,7 @@ pub struct Review {
     /// Why nothing was written, where nothing was and the reason is not simply that
     /// somebody has yet to say yes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub refusal: Option<String>,
+    pub refusal: Option<crate::error::Reason>,
     /// What proving the replacement credential came to, where one was proven.
     ///
     /// A replacement is proven against its live service before the credential it
@@ -156,9 +156,9 @@ impl Review {
     /// instead, because a refusal with no way past it is what people go and edit the
     /// file to get around.
     #[must_use]
-    pub fn blocked(mut self, refusal: String) -> Self {
+    pub fn blocked(mut self, refusal: impl Into<crate::error::Reason>) -> Self {
         self.stance = Stance::Blocked;
-        self.refusal = Some(refusal);
+        self.refusal = Some(refusal.into());
         self
     }
 

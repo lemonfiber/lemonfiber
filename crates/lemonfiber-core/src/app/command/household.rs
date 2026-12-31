@@ -98,6 +98,9 @@ mod tests;
 pub enum Whom {
     /// One member, by the id the media server files them under or by their name.
     Named(String),
+    /// A member asking about themselves, by the id the media server files them under: told
+    /// nothing of how the operator sees them get in.
+    Themselves(String),
     /// A member invited with the household's defaults, who is nobody in particular.
     Defaults,
 }

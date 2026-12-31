@@ -53,7 +53,7 @@ fn proposal(stance: Stance) -> Review {
         },
         stance,
         refusal: matches!(stance, Stance::Blocked)
-            .then(|| "the replacement could not be proven".to_owned()),
+            .then(|| "the replacement could not be proven".into()),
         proof: None,
         findings: Findings::default(),
     }

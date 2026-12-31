@@ -264,6 +264,7 @@ async fn connected(ctx: &Ctx, asked: &Connecting) -> Result<ConnectionReport, Bo
         return Err(Box::new(refusing::our_own(given.address.as_str())));
     }
     beside::holding_nothing(ctx, &candidate)?;
+    beside::told_whose(ctx)?;
     let over = starting_over::used(ctx, refusing::requests_in_use).await?;
     let guessing = adapter
         .guessing(&proved.stated.version)

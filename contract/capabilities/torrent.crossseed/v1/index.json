@@ -3,7 +3,7 @@
   "files": [
     {
       "path": "torrent.crossseed/v1/openapi.json",
-      "sha256": "d9fd87d22c7ca30ff3cb986a2b06543449208e22002a052f38c2b440d44e8886"
+      "sha256": "79322462d1291c355995d5ec8dac02dd39de820c245ca28add430d6646ed9412"
     },
     {
       "path": "torrent.crossseed/v1/operations/paths.json",

@@ -209,6 +209,7 @@ fn written_into(long: &str) -> FirstStart {
         asks: "GET /about".to_owned(),
         why: "it says so".to_owned(),
         came_to: Some(came_to),
+        said: Vec::new(),
     };
     let declared = |place: Option<String>| FailingAsDeclared {
         fixture: "recorded".to_owned(),
@@ -227,12 +228,12 @@ fn written_into(long: &str) -> FirstStart {
         unclaimed: vec![Unclaimed {
             service: "answering".to_owned(),
             adapter: Some("answering-adapter".to_owned()),
-            why: format!("refused {long}"),
+            why: format!("refused {long}").into(),
         }],
         unchecked: vec![Unchecked {
             service: "answering".to_owned(),
             adapter: "answering-adapter".to_owned(),
-            why: format!("it said {long}"),
+            why: crate::error::Reason::quoting("it said", vec![long.to_owned()]),
         }],
         proved: vec![
             proving(Verdict::Failed {
@@ -295,7 +296,7 @@ fn a_first_start_over_a_store_that_cannot_be_read_has_every_word_written_into_it
     assert!(!words.contains("anything"), "{words}");
     assert_eq!(said.unasked.as_deref(), Some("<withheld>"));
     assert_eq!(
-        said.unclaimed.first().map(|one| one.why.as_str()),
+        said.unclaimed.first().map(|one| one.why.why()).as_deref(),
         Some("<withheld>")
     );
 }

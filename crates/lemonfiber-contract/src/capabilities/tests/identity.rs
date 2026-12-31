@@ -33,9 +33,6 @@ async fn script<I: MediaServer + Household>(source: &I) -> Vec<String> {
         format!("{:?}", source.invite("Sam", Some(&chosen)).await),
         format!("{:?}", source.reset("b8e4", &chosen, true).await),
         format!("{:?}", source.unhold("b8e4", &aside).await),
-        format!("{:?}", source.claim("Sam", &chosen, "phone").await),
-        format!("{:?}", source.claim("Ana", &chosen, "phone").await),
-        format!("{:?}", source.unclaim("b8e4").await),
         format!("{:?}", source.withdraw("b8e4").await),
         format!(
             "{:?}",
@@ -64,6 +61,7 @@ async fn script<I: MediaServer + Household>(source: &I) -> Vec<String> {
         format!("{:?}", source.opens_without_password("b8e4").await),
         format!("{:?}", source.opens_without_password("off").await),
         format!("{:?}", source.opens_without_password("directory").await),
+        format!("{:?}", source.lock_after("a7f3", 5).await),
     ]
 }
 
@@ -78,13 +76,28 @@ async fn an_identity_source_answers_and_is_told_through_its_contract_as_it_is_in
             "invite",
             "reset",
             "unhold",
-            "claim",
-            "claim",
-            "unclaim",
             "withdraw",
             "allow",
             "claimable",
-            "suspend"
+            "suspend",
+            "lock"
         ]
     );
+}
+
+/// What is asked of the invited account is asked while it is there and switched on: an account
+/// that is off or gone has nothing to tell of how it opens or when it locks.
+#[test]
+fn the_invited_account_is_asked_about_before_it_is_switched_off_or_gone() {
+    let source = source::capability();
+    let at = |name: &str| source.operations.iter().position(|one| one.name == name);
+
+    for asked in ["opens_without_password", "lock_after"] {
+        for over in ["suspend", "withdraw"] {
+            assert!(
+                at("claimable") < at(asked) && at(asked) < at(over),
+                "{asked} is asked after {over}"
+            );
+        }
+    }
 }

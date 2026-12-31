@@ -15,7 +15,7 @@ use crate::read::table::{told, Asked, FOLLOW, FORM, LOGS, SERVICE, TAIL};
 use crate::refusal::Refusal;
 use crate::router::Serving;
 use crate::routing::Serves;
-use crate::serve::operator_only;
+use crate::serve::log_readers_only;
 
 use super::{enveloped, went_wrong};
 
@@ -58,7 +58,7 @@ async fn log_lines(
     caller: Caller,
     RawQuery(query): RawQuery,
 ) -> Response {
-    if let Some(refusal) = operator_only(&caller) {
+    if let Some(refusal) = log_readers_only(&caller) {
         return refusal;
     }
     let asked = match Asked::read(LOGS, query.as_deref()) {

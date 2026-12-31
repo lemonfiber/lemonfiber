@@ -20,6 +20,7 @@ use std::time::Duration;
 use lemonfiber_ports::http::{Fetched, Http, Method, Request, Unreachable};
 use lemonfiber_ports::service::Failure;
 
+use crate::ahead::{ahead, Ahead};
 use crate::wire::{self, Refusal};
 
 /// What an answer of [`wire::RESET`] reads as: applied, in force once the upstream
@@ -60,6 +61,23 @@ impl Bounds {
     };
 }
 
+/// One operation as it is asked of an adapter.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Call<'c> {
+    /// The capability, as the vocabulary names it.
+    pub(crate) capability: &'c str,
+    /// The major of its contract.
+    pub(crate) major: u32,
+    /// The operation.
+    pub(crate) operation: &'c str,
+    /// The minor of its major it was added at.
+    pub(crate) since: u32,
+    /// What its answer is held to.
+    pub(crate) bounds: Bounds,
+    /// What describes the request it takes, each field dated.
+    pub(crate) described: &'c serde_json::Value,
+}
+
 /// Who is told when an adapter answers outside its contract, or that its upstream refused
 /// the credential it asks with.
 pub trait Witness: Send + Sync {
@@ -73,7 +91,7 @@ pub trait Witness: Send + Sync {
 
 /// One call of a contract, as a [`Permit`] judges it.
 #[derive(Debug, Clone, Copy)]
-pub struct Call<'c> {
+pub struct Judged<'c> {
     /// The capability asked.
     pub capability: &'c str,
     /// The operation asked of it.
@@ -90,18 +108,18 @@ pub trait Permit: Send + Sync {
     /// # Errors
     ///
     /// Why it may not be asked, in which case nothing is sent.
-    fn asking(&self, call: Call<'_>) -> Result<Option<String>, String>;
+    fn asking(&self, call: Judged<'_>) -> Result<Option<String>, String>;
 
     /// What the caller reads in place of the JSON `answer`, or nothing where it reads that.
     ///
     /// # Errors
     ///
     /// Why the answer may not be read, though the call was made.
-    fn answering(&self, call: Call<'_>, answer: &str) -> Result<Option<String>, String>;
+    fn answering(&self, call: Judged<'_>, answer: &str) -> Result<Option<String>, String>;
 
     /// `call` was let through and nothing came of it: no connection was made to the adapter,
     /// or it answered that it never does what was asked.
-    fn untaken(&self, _call: Call<'_>) {}
+    fn untaken(&self, _call: Judged<'_>) {}
 }
 
 /// Told nothing: for a client nothing keeps standing for.
@@ -118,6 +136,8 @@ pub struct Contracted {
     base: String,
     key: String,
     service: String,
+    speaks: Vec<String>,
+    plugin: Option<String>,
     witness: Arc<dyn Witness>,
     permit: Option<Arc<dyn Permit>>,
 }
@@ -145,9 +165,19 @@ impl Contracted {
             base: base.into(),
             key: key.into(),
             service: service.into(),
+            speaks: Vec::new(),
+            plugin: None,
             witness: Arc::new(Unwitnessed),
             permit: None,
         }
+    }
+
+    /// The same adapter, its manifest declaring the contracts `speaks` names, each at the
+    /// minor written there. One said to declare none is asked as one at minor `0`.
+    #[must_use]
+    pub fn declaring(mut self, speaks: &[String]) -> Self {
+        speaks.clone_into(&mut self.speaks);
+        self
     }
 
     /// The same adapter, with what it answers outside its contract told to `witness`.
@@ -170,51 +200,123 @@ impl Contracted {
         &self.service
     }
 
-    /// Ask `operation` of `capability`'s `major`, and read the answer as `R`.
+    /// The same adapter, brought by `plugin`, which is named where only an update of it may do
+    /// what is asked; the service is named where nothing is said to have brought it.
+    #[must_use]
+    pub fn brought_by(mut self, plugin: Option<&str>) -> Self {
+        self.plugin = plugin.map(str::to_owned);
+        self
+    }
+
+    /// Ask what `call` names with `asked`, and read the answer as `R`.
+    ///
+    /// Nothing is sent where `asked` holds a field added after the minor the adapter declares,
+    /// or leaves out one that may be left out only after it.
     ///
     /// # Errors
     ///
-    /// [`Failure::Unavailable`] where the adapter refused the connection or cannot be
-    /// reached; the failure a declared refusal names; [`Failure::Unauthorised`] where the
-    /// adapter refused the key; [`Failure::Refused`] for an answer outside the contract, and
-    /// where the adapter took the call and gave no whole answer;
-    /// [`Failure::LeftToOperator`] for a call its permit withholds, which is never sent.
-    pub async fn call<A, R>(
-        &self,
-        capability: &str,
-        major: u32,
-        operation: &str,
-        bounds: Bounds,
-        asked: &A,
-    ) -> Result<R, Failure>
+    /// [`Failure::Unsupported`] naming the plugin to update where `asked` holds such a field,
+    /// or where the adapter answers that it does not know the operation;
+    /// [`Failure::Refused`] where `asked` leaves out what the adapter has to be told;
+    /// [`Failure::Unavailable`] where the adapter refused the connection or cannot be reached;
+    /// the failure a declared refusal names; [`Failure::Unauthorised`] where the adapter
+    /// refused the key; [`Failure::Refused`] for an answer outside the contract, and where the
+    /// adapter took the call and gave no whole answer; [`Failure::LeftToOperator`] for a call
+    /// its permit withholds, which is never sent.
+    pub(crate) async fn call<A, R>(&self, call: &Call<'_>, asked: &A) -> Result<R, Failure>
     where
         A: serde::Serialize + Sync,
         R: serde::de::DeserializeOwned,
     {
-        let path = crate::path(capability, major, operation);
-        let written = serde_json::to_string(asked).map_err(|why| self.refused(&why.to_string()))?;
-        let call = Call {
-            capability,
-            operation,
+        let both = serde_json::to_value(asked)
+            .and_then(|held| serde_json::to_string(asked).map(|written| (held, written)));
+        let written = self.reaches(call, both)?;
+        let path = crate::path(call.capability, call.major, call.operation);
+        let judged = Judged {
+            capability: call.capability,
+            operation: call.operation,
             asked: &written,
         };
-        let posted = self.permitted(call)?.unwrap_or_else(|| written.clone());
+        let posted = self.permitted(judged)?.unwrap_or_else(|| written.clone());
         let fetched = self
-            .exchange(Method::Post, &path, Some(posted), bounds, true)
+            .exchange(Method::Post, &path, Some(posted), call.bounds, true)
             .await
             .inspect_err(|failure| {
-                self.untaken(call, matches!(failure, Failure::Unavailable { .. }));
+                self.untaken(judged, matches!(failure, Failure::Unavailable { .. }));
             })?;
         let answer = self
-            .answer(operation, &fetched)
-            .inspect_err(|failure| self.untaken(call, never_done(failure)))?;
-        let read = self.read_as(call, answer)?;
+            .answer(call.operation, &fetched)
+            .inspect_err(|failure| self.untaken(judged, never_done(failure)))
+            .map_err(|failure| self.named(call, failure))?;
+        let read = self.read_as(judged, answer)?;
         serde_json::from_str(read.as_deref().unwrap_or(answer))
-            .map_err(|why| self.outside(operation, &format!("the answer did not read: {why}")))
+            .map_err(|why| self.outside(call.operation, &format!("the answer did not read: {why}")))
+    }
+
+    /// The minor the adapter declares of the contract `call` is of.
+    fn minor(&self, call: &Call<'_>) -> u32 {
+        crate::declared_minor(&self.speaks, call.capability, call.major).unwrap_or(0)
+    }
+
+    /// What it is to be asked as it is written, where the adapter's declared minor of the
+    /// contract reaches every field of it, as `call` describes them.
+    fn reaches(
+        &self,
+        call: &Call<'_>,
+        asked: serde_json::Result<(serde_json::Value, String)>,
+    ) -> Result<String, Failure> {
+        let (asked, written) = asked.map_err(|why| self.refused(&why.to_string()))?;
+        let minor = self.minor(call);
+        match ahead(&asked, call.described, minor) {
+            None => Ok(written),
+            Some(Ahead::Added(field)) => Err(self.behind(
+                call,
+                &format!("{} came at minor {}", field.named, field.since),
+            )),
+            Some(Ahead::Missing(field)) => Err(self.refused(&format!(
+                "it declares {}@{} at minor {minor}, and {} may be left out only from minor {}, \
+                 so it was not asked",
+                call.capability, call.major, field.named, field.since
+            ))),
+        }
+    }
+
+    /// `failure`, which the adapter answered `call` with, naming the plugin to update where the
+    /// adapter does not know the operation.
+    fn named(&self, call: &Call<'_>, failure: Failure) -> Failure {
+        match failure {
+            Failure::Unsupported {
+                detail,
+                behind: Some(_),
+                ..
+            } => self.behind(
+                call,
+                &format!(
+                    "{} came at minor {}, and it answered: {detail}",
+                    call.operation, call.since
+                ),
+            ),
+            failure => failure,
+        }
+    }
+
+    /// The failure of what an update of the plugin may bring, `newer` saying what is newer than
+    /// the contract it declares.
+    fn behind(&self, call: &Call<'_>, newer: &str) -> Failure {
+        Failure::Unsupported {
+            service: self.service.clone(),
+            detail: format!(
+                "it declares {}@{} at minor {}, and {newer}",
+                call.capability,
+                call.major,
+                self.minor(call)
+            ),
+            behind: Some(self.plugin.clone().unwrap_or_else(|| self.service.clone())),
+        }
     }
 
     /// What `call` posts in place of what it asked, where its permit lets it be sent.
-    fn permitted(&self, call: Call<'_>) -> Result<Option<String>, Failure> {
+    fn permitted(&self, call: Judged<'_>) -> Result<Option<String>, Failure> {
         let Some(permit) = &self.permit else {
             return Ok(None);
         };
@@ -227,14 +329,14 @@ impl Contracted {
     }
 
     /// Tell the permit that nothing came of `call`, where `nothing` did.
-    fn untaken(&self, call: Call<'_>, nothing: bool) {
+    fn untaken(&self, call: Judged<'_>, nothing: bool) {
         if let Some(permit) = self.permit.as_ref().filter(|_| nothing) {
             permit.untaken(call);
         }
     }
 
     /// What the caller of `call` reads in place of `answer`, where its permit says.
-    fn read_as(&self, call: Call<'_>, answer: &str) -> Result<Option<String>, Failure> {
+    fn read_as(&self, call: Judged<'_>, answer: &str) -> Result<Option<String>, Failure> {
         let Some(permit) = &self.permit else {
             return Ok(None);
         };
@@ -248,7 +350,10 @@ impl Contracted {
     ///
     /// # Errors
     ///
-    /// As [`Self::call`].
+    /// [`Failure::Unavailable`] where the adapter refused the connection or cannot be
+    /// reached; the failure a declared refusal names; [`Failure::Unauthorised`] where the
+    /// adapter refused the key; [`Failure::Refused`] for an answer outside the contract, and
+    /// where the adapter took the call and gave no whole answer.
     pub async fn about(&self) -> Result<crate::adapter::About, Failure> {
         self.own(&crate::adapter::about_path(), ABOUT).await
     }
@@ -257,7 +362,7 @@ impl Contracted {
     ///
     /// # Errors
     ///
-    /// As [`Self::call`].
+    /// As [`Self::about`].
     pub async fn ready(&self) -> Result<bool, Failure> {
         self.own(&crate::adapter::ready_path(), READY).await
     }

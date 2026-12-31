@@ -259,6 +259,7 @@ fn forget_download_client(fake: &Receiving, id: &str) -> Result<(), Failure> {
             return Err(Failure::Unsupported {
                 service: "sonarr".to_owned(),
                 detail: "it takes no download client back".to_owned(),
+                behind: None,
             })
         }
         Mode::PinsClients => {
@@ -330,6 +331,7 @@ fn root_folders(fake: &Receiving) -> Result<Vec<RegisteredFolder>, Failure> {
         Mode::Unsupported => Err(Failure::Unsupported {
             service: "sonarr".to_owned(),
             detail: "there is no /api/v3".to_owned(),
+            behind: None,
         }),
         Mode::Disallowed => Err(Failure::Disallowed {
             service: "sonarr".to_owned(),

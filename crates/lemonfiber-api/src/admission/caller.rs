@@ -81,6 +81,17 @@ impl Caller {
             Self::Machine | Self::Operator => None,
         }
     }
+
+    /// Whether this caller may read the lines the services wrote: whoever runs the machine,
+    /// and a program on a key whose scope reads the logs.
+    #[must_use]
+    pub fn reads_the_logs(&self) -> bool {
+        match self {
+            Self::Machine | Self::Operator => true,
+            Self::Member(_) => false,
+            Self::Key(keyed) => keyed.scope.logs().is_some(),
+        }
+    }
 }
 
 /// `ctx` as this caller's own run: spoken by the household member they are, where they carry

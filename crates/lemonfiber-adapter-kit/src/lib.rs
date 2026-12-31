@@ -39,7 +39,7 @@ use axum::http::{header, HeaderMap, HeaderValue, StatusCode};
 use axum::response::Response;
 use axum::routing::{get, post};
 use axum::Router;
-use lemonfiber_contract::adapter::{about_path, ready_path, About, KEY_FILE, UPSTREAM_FILE};
+use lemonfiber_contract::adapter::{about_path, ready_path, Statement, KEY_FILE, UPSTREAM_FILE};
 use lemonfiber_contract::wire::{Answer, JSON, PROBLEM};
 use lemonfiber_contract::{Refusal, Served};
 use tokio::net::TcpListener;
@@ -51,7 +51,7 @@ pub type Readiness = Arc<dyn Fn() -> Pin<Box<dyn Future<Output = bool> + Send>> 
 #[derive(Clone)]
 pub struct Kit {
     key: String,
-    about: About,
+    statement: Statement,
     ready: Readiness,
     served: Vec<Served>,
     members: Option<members::Members>,
@@ -61,13 +61,13 @@ pub struct Kit {
 }
 
 impl Kit {
-    /// An adapter that answers under `key`, says it is `about`, serves nothing yet and
-    /// says its upstream answers.
+    /// An adapter that answers under `key`, says it is what `statement` states, refuses each
+    /// operation it withholds, serves nothing yet and says its upstream answers.
     #[must_use]
-    pub fn new(key: impl Into<String>, about: About) -> Self {
+    pub fn new(key: impl Into<String>, statement: Statement) -> Self {
         Self {
             key: key.into(),
-            about,
+            statement,
             ready: Arc::new(|| Box::pin(async { true })),
             served: Vec::new(),
             members: None,
@@ -227,7 +227,7 @@ pub async fn serving(
 /// What the adapter says it is.
 async fn about(State(kit): State<Arc<Kit>>, headers: HeaderMap) -> Response {
     match gate::caller(&kit, &headers) {
-        gate::Caller::Core => json(&kit.about),
+        gate::Caller::Core => json(&kit.statement.about()),
         gate::Caller::Gate => refused(&gate::disallowed("about")),
         gate::Caller::Nobody => unkeyed(),
     }
@@ -277,6 +277,12 @@ async fn operation(
     else {
         return refused(&Refusal::unknown_operation(&operation));
     };
+    if let Some(withheld) = kit
+        .statement
+        .refusal(served.capability, served.major, &operation)
+    {
+        return refused(&withheld);
+    }
     match served.dispatch(&operation, body.to_vec()).await {
         Ok(Answer::Json(answer)) => answered(StatusCode::OK, Some(JSON), answer),
         Ok(Answer::Reset) => answered(StatusCode::RESET_CONTENT, None, Vec::new()),

@@ -141,9 +141,29 @@ async fn dispatched(upstream: &Upstream, request: &Request) -> Response {
     }
 }
 
-/// The core's end of a contract, over `served`.
+/// `operation` of `capability`'s first major, held to `bounds`, as nothing describes it.
+const fn asking<'c>(
+    capability: &'c str,
+    operation: &'c str,
+    bounds: crate::Bounds,
+) -> crate::client::Call<'c> {
+    crate::client::Call {
+        capability,
+        major: 1,
+        operation,
+        since: 0,
+        bounds,
+        described: &serde_json::Value::Null,
+    }
+}
+
+/// The core's end of every contract, each at the highest minor it carries, over `served`.
 fn contracted(served: Arc<Fake>) -> Contracted {
-    Contracted::new(served, "http://adapter", SERVICE, "k")
+    let speaks: Vec<String> = super::all()
+        .iter()
+        .map(|one| format!("{}@{}.{}", one.name, one.major, one.highest_minor()))
+        .collect();
+    Contracted::new(served, "http://adapter", SERVICE, "k").declaring(&speaks)
 }
 
 #[tokio::test]
@@ -252,21 +272,21 @@ async fn a_usenet_client_answers_its_accounts_and_not_seeding_or_a_peer_port() {
         let unserved = usenet::dispatch(&Downloader, operation, b"{}").await;
         assert_eq!(
             unserved.err().map(|refusal| refusal.kind),
-            Some(wire::Kind::Unsupported),
+            Some(wire::Kind::NotKnown),
             "{operation}"
         );
     }
 }
 
 #[tokio::test]
-async fn an_operation_neither_capability_declares_is_answered_unsupported_by_both() {
+async fn an_operation_neither_capability_declares_is_answered_not_known_by_both() {
     for refused in [
         torrent::dispatch(&Downloader, "accounts", b"{}").await,
         usenet::dispatch(&Downloader, "nothing", b"{}").await,
     ] {
         assert_eq!(
             refused.err().map(|refusal| refusal.kind),
-            Some(wire::Kind::Unsupported)
+            Some(wire::Kind::NotKnown)
         );
     }
 }
@@ -284,10 +304,7 @@ async fn a_request_with_a_field_the_operation_does_not_take_is_not_asked() {
 async fn a_capability_nobody_serves_refuses_every_operation() {
     let asked: Result<(), Failure> = contracted(served().0)
         .call(
-            "nothing.served",
-            1,
-            "anything",
-            crate::Bounds::STANDARD,
+            &asking("nothing.served", "anything", crate::Bounds::STANDARD),
             &(),
         )
         .await;

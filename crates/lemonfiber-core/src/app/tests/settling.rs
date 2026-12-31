@@ -154,7 +154,7 @@ async fn a_service_that_never_becomes_usable_stops_the_start_and_says_which() {
     );
     assert_eq!(
         refused
-            .and_then(|problem| problem.detail)
+            .and_then(|problem| problem.detail_to_the_operator())
             .map(|detail| detail.contains("disk is full")),
         Some(true),
         "the explanation is already on screen rather than left to be found"
@@ -199,27 +199,40 @@ async fn a_service_that_will_not_start_and_says_nothing_still_reports_which() {
 
     let refused = dispatch(command, &ctx).await.err();
     assert_eq!(
-        refused.map(|problem| (problem.code, problem.detail)),
+        refused.map(|problem| (problem.code, problem.detail_to_the_operator())),
         Some((super::super::NEVER_SETTLED, None)),
         "silence is reported as silence rather than as an empty quotation"
     );
 }
 
-#[tokio::test]
+/// **A service that keeps restarting is named once it was not started again in half a
+/// minute**, with the last it wrote, however long the start would wait for one that is only slow.
+#[tokio::test(start_paused = true)]
 async fn a_crash_loop_is_not_something_starting_waits_out() {
-    let engine = Reporting::holding(&LIBRARY, Lifecycle::Restarting, Health::None);
-    let ctx = watching(engine).with_patience(Duration::from_secs(3600));
+    let engine = Reporting::holding(&LIBRARY, Lifecycle::Restarting, Health::None)
+        .saying("jellyfin", "Cannot open database");
+    let mut ctx = watching(engine).with_patience(Duration::from_secs(3600));
+    ctx.seams.clock = lemonfiber_fixtures::ports::Following::started();
+    let began = tokio::time::Instant::now();
     let command = Command::Up {
         forms: vec!["library".to_owned()],
         offer: None,
     };
 
-    // Patience of an hour, and this must still return at once: a loop has
-    // settled, and waiting for it is waiting forever.
     let produced = report(dispatch(command, &ctx).await);
-    assert_eq!(
-        produced.map(|report| report.condition),
-        Some(Some(Condition::Degraded))
+
+    assert!(began.elapsed() < Duration::from_secs(60));
+    let Some(produced) = produced else {
+        unreachable!("the start is reported")
+    };
+    assert_eq!(produced.condition, Some(Condition::Degraded));
+    assert_eq!(produced.down.len(), LIBRARY.len());
+    assert!(
+        produced.down.iter().any(|one| one.service == "jellyfin"
+            && one.how == crate::model::Fell::KeepsRestarting
+            && one.said == ["Cannot open database"]),
+        "{:?}",
+        produced.down
     );
 }
 

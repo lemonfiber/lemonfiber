@@ -446,6 +446,53 @@ async fn what_is_still_coming_down_is_reported_before_anything_stops() {
     }
 }
 
+/// A download client that does not answer is named by the reading, and a removal told to wait
+/// for it is refused in the end with nothing taken away.
+#[tokio::test(start_paused = true)]
+async fn a_client_that_does_not_answer_is_named_and_ends_a_wait_with_nothing_removed() {
+    use crate::test_support::torrent;
+    let env = crate::test_support::env_without_password("uninstall-silent");
+    let eraser = Erasing::willing();
+    let ctx = kept(
+        a_context()
+            .settings(Settings {
+                protocols: crate::config::Protocols::both(),
+                env_file: Some(env.to_path_buf()),
+                ..settings()
+            })
+            .engine(Arc::new(
+                Reporting::holding(&[torrent::PLUGIN], Lifecycle::Running, Health::Healthy)
+                    .alongside(torrent::running()),
+            ))
+            .build()
+            .with_filesystem(a_filesystem())
+            .with_http(lemonfiber_fixtures::http::Fake::silent())
+            .with_images(Pulled::holding(Vec::new()))
+            .with_occupancy(Walking::holding(only_ours()))
+            .with_eraser(Arc::clone(&eraser) as Arc<dyn Eraser>),
+    );
+    torrent::moved_in(&ctx);
+
+    let unread: Vec<String> = read(&ctx, Tier::Services)
+        .await
+        .map(|manifest| manifest.coming_unread)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|one| one.service)
+        .collect();
+    let asked = Removing::surveying(Tier::Services)
+        .confirmed(true)
+        .waiting(crate::app::Waiting::ForTheDownloads);
+    let refused = uninstall(&ctx, asked).await.err();
+
+    assert_eq!(unread, vec![torrent::PLUGIN.to_owned()]);
+    assert_eq!(
+        refused.map(|why| why.code),
+        Some(crate::error::codes::life::CLIENT_SILENT)
+    );
+    assert!(eraser.asked().is_empty(), "{:?}", eraser.asked());
+}
+
 /// A reading touches nothing, whatever it found.
 #[tokio::test]
 async fn a_reading_removes_nothing() {

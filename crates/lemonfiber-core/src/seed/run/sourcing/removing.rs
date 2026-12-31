@@ -47,7 +47,7 @@ pub(super) async fn taken_back(
         let why = format!("it does not declare {}", REMOVING.named());
         return gone
             .iter()
-            .map(|name| still_held(name, &indexer.name, &why))
+            .map(|name| still_held(name, &indexer.name, (&why, true)))
             .collect();
     }
     let Spoken::Over(asked) = spoken(ctx, searching, search::CAPABILITY, search::MAJOR).await
@@ -105,7 +105,9 @@ pub(super) async fn taken_back(
                     ),
                 },
             ),
-            Err(Failure::Unsupported { detail, .. }) => still_held(&name, &indexer.name, &detail),
+            Err(Failure::Unsupported { detail, behind, .. }) => {
+                still_held(&name, &indexer.name, (&detail, behind.is_some()))
+            }
             Err(failure) => Wiring::settled(
                 out_of(&name, &indexer.name),
                 crate::seed::unreached(&failure),
@@ -121,8 +123,9 @@ fn out_of(name: &str, search: &str) -> String {
 }
 
 /// The indexer search `search` still holding `name`, which the core no longer offers,
-/// since it cannot take it out for `why`: a warning naming the cure.
-fn still_held(name: &str, search: &str, why: &str) -> Wiring {
+/// since it cannot take it out for `why`: a warning naming the cure, which is an update of its
+/// plugin only where that `updates` it to what can.
+fn still_held(name: &str, search: &str, (why, updates): (&str, bool)) -> Wiring {
     let mut wiring = Wiring::settled(
         out_of(name, search),
         State::Skipped {
@@ -134,7 +137,11 @@ fn still_held(name: &str, search: &str, why: &str) -> Wiring {
     );
     wiring.escalate(
         format!("{search} still searches {name:?}, which lemonfiber no longer offers"),
-        format!("update the {search} plugin, then run lemonfiber seed"),
+        if updates {
+            format!("update the {search} plugin, then run lemonfiber seed")
+        } else {
+            format!("take {name:?} out in {search} itself")
+        },
     );
     wiring
 }

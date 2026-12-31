@@ -83,15 +83,9 @@ crate::contract! {
                 #[schemars(transform = lemonfiber_ports::service::since::<3>)]
                 opt_str password: Option<&str>,
             ) -> Member where asks = Asked { name: INVITED.to_owned(), password: None };
-            /// Set the first password on an unclaimed account, signed in as it.
-            fn claim(str name: &str, str password: &str, str device: &str) -> bool where asks = Asked {
-                name: INVITED.to_owned(),
-                password: Placeholder::Minted.written(),
-                device: device("claim"),
-            };
-            /// Take an unclaimed invitation back.
-            fn unclaim(str id: &str) -> () where asks = Asked { id: invited() };
-            /// Give an account a password in place of its own, ending every session it has.
+            /// Give an account a password in place of its own, ending every session it has. Where
+            /// `owed`, it administers the server when this is done, whether or not it does now;
+            /// otherwise one that administers the server is refused and nothing of it changes.
             fn reset(str id: &str, str password: &str, value owed: bool) -> () where since = 3, asks = Asked {
                 id: invited(),
                 password: Placeholder::Minted.written(),
@@ -134,6 +128,17 @@ crate::contract! {
                     unrated: None,
                 },
             };
+            /// Whether an account opens without a password, told by signing in to it once. The
+            /// session is ended at once and the count of wrong passwords stands as it stood; a
+            /// try that opens leaves the mark of a sign-in on the account.
+            fn opens_without_password(str id: &str) -> Opening where since = 2, asks = Asked { id: invited() };
+            /// Have an account the server never locks locked after a number of wrong passwords,
+            /// counted from none in the same write. One it locks already keeps its number, and
+            /// one held closed for the moment is refused.
+            fn lock_after(str id: &str, value wrong: u32) -> () where since = 4, asks = Asked {
+                id: invited(),
+                wrong: 5,
+            };
             /// Switch an account off. One that administers the service loses that role with it; the
             /// only one that does is refused and stays as it is. From minor 2 its count of wrong
             /// passwords is put at none, also where it is off already.
@@ -154,10 +159,6 @@ crate::contract! {
             fn signed_by_code(str id: &str) -> Option<Signed> where since = 1, secret = &["/token"], asks = Asked {
                 id: earlier("sign_in_by_code", "/id"),
             };
-            /// Whether an account opens without a password, told by signing in to it once. The
-            /// session is ended at once and the count of wrong passwords stands as it stood; a
-            /// try that opens leaves the mark of a sign-in on the account.
-            fn opens_without_password(str id: &str) -> Opening where since = 2, asks = Asked { id: invited() };
         }
     }
 }

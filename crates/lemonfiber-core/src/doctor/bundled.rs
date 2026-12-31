@@ -14,7 +14,7 @@
 /// second rule exists because the first is a property of two naming conventions
 /// staying disjoint, which is a rule with an undefended edge.
 ///
-/// **A name ending in a dot is a family, and everything under it is taken.** Eight of
+/// **A name ending in a dot is a family, and everything under it is taken.** Among
 /// these are: an account, an indexer, a curating service, a credential, a series, a
 /// service claimed first, an opt-out the account one is claimed through does not hold and
 /// what the media server holds under a stack service's name each get a finding of their
@@ -61,11 +61,17 @@ pub const BUNDLED_CHECKS: &[&str] = &[
     "services.household-asking",
     "services.left-behind",
     "services.left-over",
+    "services.locked-out",
+    "services.locked-out.",
     "services.move-offered",
+    "services.open-accounts",
+    "services.open-accounts.",
     "services.outside-contract",
     "services.outside-fence",
     "services.own-folders",
     "services.own-folders.",
+    "services.owed-right",
+    "services.owed-right.",
     "services.plex-link",
     "services.quality-guides",
     "services.releases",
@@ -73,6 +79,7 @@ pub const BUNDLED_CHECKS: &[&str] = &[
     "services.request-gate-record",
     "services.seasons",
     "services.seasons.",
+    "services.standing",
     "services.waiting",
     "services.way-in",
     "storage.hardlinks",
@@ -80,6 +87,7 @@ pub const BUNDLED_CHECKS: &[&str] = &[
     "storage.permissions",
     "storage.quality-headroom",
     "storage.service-files",
+    "storage.services-space",
     "storage.single-mount",
     "storage.space",
     "vpn.egress-match",

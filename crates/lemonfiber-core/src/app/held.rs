@@ -55,7 +55,7 @@ async fn held(ctx: &Ctx, whose: &Whom, most: u32) -> Result<HeldReport, Box<Prob
         .checked_manifest(ctx.today())
         .map_err(|err| Box::new(err.problem()))?;
 
-    let Whom::Named(member) = whose else {
+    let (Whom::Named(member) | Whom::Themselves(member)) = whose else {
         let Some(serve) = filling_serve(ctx, &manifest).await else {
             return Ok(unread(whose, NOTHING_TO_PLAY_FROM, NO_SERVER));
         };
@@ -152,7 +152,7 @@ pub(crate) fn account<'a>(accounts: &'a [Member], named: &str) -> Option<&'a Mem
 /// established, and names nobody for the household's defaults.
 fn unread(whose: &Whom, code: crate::error::Code, why: &str) -> HeldReport {
     let member = match whose {
-        Whom::Named(member) => member.clone(),
+        Whom::Named(member) | Whom::Themselves(member) => member.clone(),
         Whom::Defaults => String::new(),
     };
     HeldReport {

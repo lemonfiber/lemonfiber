@@ -57,9 +57,12 @@ fn recorded() -> Vec<Invited> {
 /// Write down beside `env` that both were offered in January.
 fn offered_in_january(env: &std::path::Path) {
     let at = Instant::from_seconds(1_767_517_200);
-    let offer = serde_json::json!({"offered": at, "lapses": at.later(2 * 86_400)});
+    let offer = serde_json::json!({"offered": at, "lapses": at.later(2 * 86_400), "made": true});
     let record = serde_json::json!({"9": offer, "7": offer});
-    let _ = std::fs::write(env.with_file_name("invitations.json"), record.to_string());
+    let _ = std::fs::write(
+        env.with_file_name("invitations.json"),
+        media::on_offer(&record),
+    );
 }
 
 /// A media server holding both expired invitations, answering the readying with `ready`.
@@ -86,9 +89,9 @@ fn answering() -> Arc<Fake> {
 fn context(env: &std::path::Path, http: Arc<Fake>, rehearsing: bool) -> Ctx {
     // Stopped, because everything here turns on a window. Against the real clock the
     // dates above would drift out of the arrangement they were chosen for.
-    let ctx = media::keyed_in(
+    let ctx = media::inviting_in(
         lemonfiber_testing::a_context()
-            .engine(Arc::new(media::running()))
+            .engine(Arc::new(media::running_to_invite()))
             .settings(Settings {
                 env_file: Some(env.to_path_buf()),
                 household_host: Some("192.168.1.20".to_owned()),
@@ -154,6 +157,7 @@ async fn offering_beside(
             name: name.to_owned(),
             allowance: Allowance::default(),
             confirm: true,
+            with_code: false,
         }),
         &ctx,
     )
@@ -259,21 +263,29 @@ async fn a_rehearsal_neither_withdraws_nor_dates() {
 ///
 /// The account is untouched either way. What would be wrong is the message: an invitation
 /// nothing dates is one the next run takes back, so the operator would send somebody a
-/// window that is not there. A record this program cannot read is one it will not write
-/// over, which is how this one is made unwritable.
+/// window that is not there. Refused where the record cannot be held to be written, and where
+/// what it holds cannot be read.
 #[tokio::test]
 async fn an_invitation_that_cannot_be_dated_again_is_refused() {
-    let ran = offering_beside("undated", "ana", answering(), false, |directory| {
-        let _ = std::fs::write(directory.join("invitations.json"), "not a record");
-    })
-    .await;
+    let unheld: fn(&std::path::Path) = |directory| {
+        assert!(std::fs::create_dir(directory.join("invitations.json.lock")).is_ok());
+    };
+    let unread: fn(&std::path::Path) = |directory| {
+        assert!(std::fs::write(directory.join("invitations.json"), "not a record").is_ok());
+    };
+    for (scratch, beside, code) in [
+        ("undated", unheld, "INVITE-5"),
+        ("undated-unread", unread, "CONFIG-1"),
+    ] {
+        let ran = offering_beside(scratch, "ana", answering(), false, beside).await;
 
-    assert_eq!(ran.refusal, Some("INVITE-5".to_owned()));
-    assert!(!ran.readied(), "an undated invitation was readied anyway");
-    assert!(
-        !ran.made_another_account(),
-        "a second account was made after the dating was refused"
-    );
+        assert_eq!(ran.refusal.as_deref(), Some(code));
+        assert!(!ran.readied(), "an undated invitation was readied anyway");
+        assert!(
+            !ran.made_another_account(),
+            "a second account was made after the dating was refused"
+        );
+    }
 }
 
 /// A server that will not ready the account says so, rather than sending an address

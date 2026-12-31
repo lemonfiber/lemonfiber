@@ -14,13 +14,16 @@
 //! bound or an answer past the deadline is refused and never read ([`client`]).
 
 pub mod adapter;
+mod ahead;
 pub mod asked;
 pub mod capabilities;
 pub mod client;
 pub mod conformance;
+mod dated;
 mod declare;
 pub mod documents;
 pub mod instants;
+pub mod offering;
 pub mod released;
 mod schema;
 
@@ -33,6 +36,7 @@ pub mod wire;
 pub use adapter::Served;
 pub use client::{Bounds, Contracted};
 pub use lemonfiber_ports::service::Failure;
+pub use offering::{Named, Offered, Offers, Reasoned, Spoken};
 pub use wire::Refusal;
 
 /// The path every operation sits under: `/lemonfiber/<capability>/v<major>/<operation>`.
@@ -131,6 +135,33 @@ pub struct MediaCase {
     pub since: u32,
 }
 
+/// One case of an operation beyond its own, asked in its place after every other case of its
+/// contract, and answered: a refusal proves it only where the operation is not offered.
+#[derive(Debug, Clone)]
+pub struct Step {
+    /// The case's name.
+    pub case: &'static str,
+    /// The operation it asks.
+    pub operation: &'static str,
+    /// What it posts, its placeholders still to be filled.
+    pub asks: serde_json::Value,
+    /// The minor of its major it was added at.
+    pub since: u32,
+    /// What its answer holds, where it is held to more than its operation's answer is.
+    pub shows: Option<Shows>,
+}
+
+/// What the answer to a [`Step`] holds.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Shows {
+    /// Where in the answer, as a JSON pointer.
+    pub pointer: &'static str,
+    /// What is there.
+    pub value: serde_json::Value,
+    /// The earlier step that brings it about: where that one is not offered, nothing is.
+    pub once: &'static str,
+}
+
 /// One operation of one capability's contract: what it is called, and the shapes of what
 /// is asked and what is answered.
 #[derive(Debug, Clone)]
@@ -214,7 +245,7 @@ impl Operation {
     ///
     /// # Errors
     ///
-    /// As [`Contracted::call`].
+    /// As [`Contracted::about`].
     pub async fn judged(&self, client: &Contracted) -> Result<(), Failure> {
         (self.reads)(client, self.capability, self.major, self.name, self.bounds).await
     }
@@ -272,7 +303,17 @@ fn read_as<'c, R: serde::de::DeserializeOwned + Send + 'static>(
 ) -> Pin<Box<dyn Future<Output = Result<(), Failure>> + Send + 'c>> {
     Box::pin(async move {
         client
-            .call::<(), R>(capability, major, name, bounds, &())
+            .call::<(), R>(
+                &client::Call {
+                    capability,
+                    major,
+                    operation: name,
+                    since: 0,
+                    bounds,
+                    described: &serde_json::Value::Null,
+                },
+                &(),
+            )
             .await
             .map(drop)
     })
@@ -287,6 +328,8 @@ pub struct Capability {
     pub major: u32,
     /// Every operation, in the order they are declared.
     pub operations: Vec<Operation>,
+    /// Each case asked in its place after every other, in the order they are asked.
+    pub steps: Vec<Step>,
     /// Each kind of thing a filler of it holds that lemonfiber does not seed.
     pub holds: &'static [Held],
 }
@@ -301,9 +344,10 @@ impl Capability {
             .flat_map(|operation| {
                 std::iter::once(operation.since)
                     .chain(operation.filed.iter().map(|case| case.since))
-                    .chain(fields_since(operation.asked.as_value()))
-                    .chain(fields_since(operation.answered.as_value()))
+                    .chain(dated::minors(operation.asked.as_value()))
+                    .chain(dated::minors(operation.answered.as_value()))
             })
+            .chain(self.steps.iter().map(|step| step.since))
             .max()
             .unwrap_or(0)
     }
@@ -313,48 +357,8 @@ impl Capability {
 /// the minor `capability` gained it at.
 fn marked_for(capability: &str, schema: schemars::Schema) -> schemars::Schema {
     let mut value = serde_json::Value::from(schema);
-    mark(capability, &mut value);
+    dated::mark(capability, &mut value);
     schemars::Schema::try_from(value).unwrap_or_default()
-}
-
-/// Every mark in `value` that names a minor per contract, put down to `capability`'s own.
-fn mark(capability: &str, value: &mut serde_json::Value) {
-    match value {
-        serde_json::Value::Object(entries) => {
-            for (key, held) in entries.iter_mut() {
-                let own = (key == lemonfiber_ports::service::SINCE)
-                    .then(|| held.get(capability).cloned())
-                    .flatten();
-                match own {
-                    Some(own) => *held = own,
-                    None => mark(capability, held),
-                }
-            }
-        }
-        serde_json::Value::Array(items) => {
-            for item in items {
-                mark(capability, item);
-            }
-        }
-        _ => {}
-    }
-}
-
-/// The minor each field `schema` describes, at any depth, says it was added at.
-fn fields_since(schema: &serde_json::Value) -> Vec<u32> {
-    match schema {
-        serde_json::Value::Object(entries) => entries
-            .iter()
-            .flat_map(|(key, value)| {
-                let own = (key == lemonfiber_ports::service::SINCE)
-                    .then(|| value.as_u64().and_then(|minor| u32::try_from(minor).ok()))
-                    .flatten();
-                own.into_iter().chain(fields_since(value))
-            })
-            .collect(),
-        serde_json::Value::Array(items) => items.iter().flat_map(fields_since).collect(),
-        _ => Vec::new(),
-    }
 }
 
 /// One kind of thing a filler of a contract holds that lemonfiber does not seed, and

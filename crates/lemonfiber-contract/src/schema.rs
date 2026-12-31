@@ -11,6 +11,9 @@ pub(crate) const PROPERTIES: &str = "properties";
 /// The keyword a schema gives the schema of each entry of an array under.
 pub(crate) const ITEMS: &str = "items";
 
+/// What each value a schema names no property for is held to.
+pub(crate) const OTHERS: &str = "additionalProperties";
+
 /// The keyword a schema lists schemas a value matches every one of under.
 pub(crate) const ALL_OF: &str = "allOf";
 
