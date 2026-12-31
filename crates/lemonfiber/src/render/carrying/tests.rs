@@ -1,6 +1,6 @@
-use lemonfiber_core::model::{Carried, CarriedOver, Outside, Uncarried};
+use lemonfiber_core::model::{Carried, CarriedOver, Outside, Spared, Uncarried};
 
-use super::said;
+use super::{said, spared};
 
 fn carried(links: usize, aside: Option<&str>) -> Carried {
     Carried {
@@ -89,4 +89,20 @@ fn what_was_not_carried_is_named_with_why() {
     ] {
         assert!(said.contains(part), "{part}: {said}");
     }
+}
+
+#[test]
+fn a_directory_that_stays_is_named_with_what_it_holds() {
+    let said = spared(&[Spared {
+        service: "books".to_owned(),
+        at: "/srv/mounts/books/library".to_owned(),
+        files: 3,
+        bytes: 2048,
+    }])
+    .text();
+
+    assert!(
+        said.contains("/srv/mounts/books/library stays") && said.contains("3 files (2.0 KiB)"),
+        "{said}"
+    );
 }

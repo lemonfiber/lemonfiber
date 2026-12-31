@@ -174,7 +174,9 @@ fn import() -> String {
 /// its containers as `standing` has them, unpacking through `hands`.
 fn machine(name: &str, standing: Standing, hands: Arc<Handing>) -> Machine {
     let dir = Scratch::new(&format!("carrying-{name}"));
-    assert!(std::fs::write(dir.join(crate::project::FILE), PROJECT).is_ok());
+    let stack = dir.join("stack");
+    assert!(std::fs::create_dir_all(&stack).is_ok());
+    assert!(std::fs::write(stack.join(crate::project::FILE), PROJECT).is_ok());
     let volumes = Volumed::holding(&[
         (
             library().as_str(),
@@ -189,8 +191,9 @@ fn machine(name: &str, standing: Standing, hands: Arc<Handing>) -> Machine {
         .engine(standing.clone())
         .runner(standing.clone())
         .engine_volumes(volumes.clone())
-        .stack_in(dir)
+        .holding(dir)
         .build();
+    ctx.settings.stack_dir = Some(stack);
     let env = crate::test_support::env_without_password(&format!("carrying-{name}"));
     ctx.settings.env_file = Some(env.to_path_buf());
     ctx = crate::test_support::Holds::holding(ctx, env);

@@ -372,6 +372,7 @@ async fn a_choice_over_a_plugin_whose_mount_source_is_a_link_writes_nothing() {
             from: "Caddyfile".to_owned(),
             to: "/etc/caddy/Caddyfile".to_owned(),
             ro: true,
+            spared: false,
         }];
     });
     let tree = project

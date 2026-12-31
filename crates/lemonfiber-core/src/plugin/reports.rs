@@ -170,6 +170,9 @@ pub struct Removal {
     /// containers were taken off. Absent where there were none, and on a reading.
     #[serde(default, skip_serializing_if = "crate::model::CarriedOver::is_empty")]
     pub carried_over: crate::model::CarriedOver,
+    /// Each directory of its services people put things in, which stays.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub spared: Vec<crate::model::Spared>,
 }
 
 /// Where an update did not hold: what putting the version it replaced back came to.

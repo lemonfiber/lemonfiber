@@ -5,10 +5,13 @@
 //! removed.
 
 use std::collections::HashMap;
+use std::path::PathBuf;
 
 use async_trait::async_trait;
-use bollard::models::{ContainerInspectResponse, Mount, MountType};
-use bollard::query_parameters::{InspectContainerOptions, ListVolumesOptionsBuilder};
+use bollard::models::{ContainerInspectResponse, ImageInspect, Mount, MountType};
+use bollard::query_parameters::{
+    InspectContainerOptions, InspectImageOptions, ListVolumesOptionsBuilder,
+};
 
 use lemonfiber_ports::docker::{EngineVolumes, Failure, Nameless, Owner, Taking, Unmoved, TREES};
 
@@ -32,6 +35,10 @@ impl EngineVolumes for Daemon {
 
     async fn nameless(&self, id: &str) -> Result<Vec<Nameless>, Failure> {
         nameless(self, id).await
+    }
+
+    async fn declared(&self, reference: &str) -> Result<Vec<PathBuf>, Failure> {
+        declared(self, reference).await
     }
 
     async fn adrift(&self) -> Result<Vec<String>, Failure> {
@@ -85,6 +92,33 @@ fn had(described: ContainerInspectResponse) -> Vec<Nameless> {
                 at: mount.destination.filter(|at| !at.is_empty())?.into(),
             })
         })
+        .collect()
+}
+
+/// Each path the image `reference` declares a volume at.
+async fn declared(daemon: &Daemon, reference: &str) -> Result<Vec<PathBuf>, Failure> {
+    let asked = daemon
+        .client()
+        .await?
+        .inspect_image(reference, None::<InspectImageOptions>)
+        .await;
+    match asked {
+        Ok(described) => Ok(volumes_of(described)),
+        Err(bollard::errors::Error::DockerResponseServerError {
+            status_code: NOT_THERE,
+            ..
+        }) => Ok(Vec::new()),
+        Err(error) => Err(daemon.refused(&error)),
+    }
+}
+
+/// Each path the image `described` declares a volume at.
+fn volumes_of(described: ImageInspect) -> Vec<PathBuf> {
+    let declared = described.config.and_then(|config| config.volumes);
+    declared
+        .unwrap_or_default()
+        .into_iter()
+        .map(PathBuf::from)
         .collect()
 }
 

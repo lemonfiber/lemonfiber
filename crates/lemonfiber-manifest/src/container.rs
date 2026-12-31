@@ -150,6 +150,10 @@ pub struct Mount {
     /// Whether it is mounted read-only.
     #[serde(default)]
     pub ro: bool,
+    /// Whether what people put into the service lies there, rather than the service's own
+    /// state: no undo, update that fails, or removal of the plugin takes or replaces it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub spared: bool,
 }
 
 /// A sibling of an adapter's plugin standing in as its upstream's rehearsal instance, and

@@ -198,6 +198,7 @@ async fn a_removal_whose_place_for_the_books_holds_others_is_refused() {
 #[tokio::test]
 async fn an_update_that_mounts_nothing_there_hands_the_volume_to_the_new_container() {
     let (ctx, runner, volumes) = keeping("bringing-handed", Lifecycle::Exited, u64::MAX).await;
+    volumes.declares("example.invalid/komga", "/library");
     let removed = told(&runner, "rm");
 
     let done = update(updating(&ctx, &source("bringing-handed-next", &next())).await);
@@ -206,4 +207,30 @@ async fn an_update_that_mounts_nothing_there_hands_the_volume_to_the_new_contain
     assert_eq!(told(&runner, "rm"), removed, "{:?}", runner.seen());
     assert!(told(&runner, "stop") > 0 && told(&runner, "--force-recreate") == 1);
     assert!(volumes.handed_over().is_empty(), "nothing was copied");
+}
+
+#[tokio::test]
+async fn an_update_whose_image_makes_no_volume_there_leaves_the_books_in_the_services_tree() {
+    let (ctx, _, volumes) = keeping("bringing-unhanded", Lifecycle::Exited, u64::MAX).await;
+
+    let done = update(updating(&ctx, &source("bringing-unhanded-next", &next())).await);
+
+    assert_eq!(done.map(|one| one.install.recorded), Some(true));
+    assert!(volumes.handed_over().contains(&volume()));
+    let kept = std::fs::read_to_string(book(&ctx, "library"));
+    assert_eq!(kept.ok().as_deref(), Some("a book"));
+}
+
+#[tokio::test]
+async fn a_removal_names_the_directory_it_leaves_the_books_in() {
+    let (ctx, _, _) = keeping("bringing-spared", Lifecycle::Exited, u64::MAX).await;
+
+    let done = removal(removing(&ctx, "komga").await);
+
+    let kept: Vec<&str> = done
+        .iter()
+        .flat_map(|one| &one.spared)
+        .map(|one| one.service.as_str())
+        .collect();
+    assert_eq!(kept, ["komga"]);
 }

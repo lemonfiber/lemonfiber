@@ -94,3 +94,17 @@ impl CarriedOver {
         self
     }
 }
+
+/// A directory people put things in, which what takes everything beside it away leaves.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[schemars(rename = "SparedDirectory")]
+pub struct Spared {
+    /// The service it is of.
+    pub service: String,
+    /// Where it is.
+    pub at: String,
+    /// How many files it holds.
+    pub files: usize,
+    /// The bytes they hold.
+    pub bytes: u64,
+}

@@ -86,6 +86,14 @@ fn theirs(report: &Stored) -> Lines {
         for at in &one.at {
             lines.put(format!("    at   {at}"));
         }
+        for own in &one.spared {
+            lines.put(format!(
+                "    among it {}, where people put {} files ({})",
+                own.at,
+                own.files,
+                lemonfiber_core::bytes::humanize(own.bytes)
+            ));
+        }
     }
     lines
 }

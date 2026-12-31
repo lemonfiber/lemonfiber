@@ -2,7 +2,7 @@
 //! copies up.
 
 use lemonfiber_core::bytes::humanize;
-use lemonfiber_core::model::{Carried, CarriedOver};
+use lemonfiber_core::model::{Carried, CarriedOver, Spared};
 
 use super::Lines;
 
@@ -55,6 +55,21 @@ pub(super) fn said(over: &CarriedOver) -> Lines {
         lines.put(format!(
             "{}: the Docker volume {} it kept files in is gone, so nothing could be copied to {}.",
             one.service, one.volume, one.to
+        ));
+    }
+    lines
+}
+
+/// Each directory people put things in that stays.
+pub(super) fn spared(directories: &[Spared]) -> Lines {
+    let mut lines = Lines::default();
+    for one in directories {
+        lines.put(format!(
+            "{} stays, since people put what is in it there: {} files ({}). Remove it by hand \
+             if nobody wants it any more.",
+            one.at,
+            one.files,
+            humanize(one.bytes)
         ));
     }
     lines

@@ -27,6 +27,7 @@ mod rendering;
 mod retiring;
 mod secrets;
 mod sourcing;
+pub(crate) mod sparing;
 mod stranding;
 mod sweeping;
 
@@ -51,7 +52,7 @@ use crate::wiring::Chosen;
 
 pub(crate) use alongside::{activating, alongside, fence_beside};
 pub use carrying::Carrying;
-pub(crate) use carrying::{carried_over, into_their_trees, keeping, mounted, Mounting};
+pub(crate) use carrying::{carried_over, homes, into_their_trees, keeping, mounted, Mounting};
 use coming::awaited;
 pub(crate) use coming::coming;
 pub(crate) use converging::{

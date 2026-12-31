@@ -25,6 +25,15 @@ pub(super) const REMADE: &[Entry] = &[
         at: Paths::service_config,
     },
     Entry {
+        accessor: "spared",
+        what: "which directories people put things in",
+        why: "Named here once files were carried into one or its plugin marks it, so that no \
+              undo, removal of a plugin or uninstall of the configuration takes it. It names the \
+              directories and nothing in them.",
+        secret: false,
+        at: Paths::spared,
+    },
+    Entry {
         accessor: "backups",
         what: "the backup archives",
         why: "Each one a copy of the configuration above, so an archive holds whatever that held \

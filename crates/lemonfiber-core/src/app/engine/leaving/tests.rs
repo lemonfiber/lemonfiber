@@ -26,7 +26,9 @@ services:
 /// named that `hands` unpack.
 fn machine(services: &[&str], hands: Arc<Handing>) -> (Ctx, Arc<Recording>) {
     let dir = Scratch::new("leaving");
-    assert!(std::fs::write(dir.join(crate::project::FILE), PROJECT).is_ok());
+    let stack = dir.join("stack");
+    assert!(std::fs::create_dir_all(&stack).is_ok());
+    assert!(std::fs::write(stack.join(crate::project::FILE), PROJECT).is_ok());
     let volumes = Volumed::holding(&[(Volumed::given(1).as_str(), &[("a.epub", "a book")])]);
     volumes.had("id-books", &Volumed::given(1), "/library");
     let runner = Arc::new(Recording::answering(Ok(spoke(""))));
@@ -38,8 +40,9 @@ fn machine(services: &[&str], hands: Arc<Handing>) -> (Ctx, Arc<Recording>) {
             Health::None,
         )))
         .engine_volumes(volumes)
-        .stack_in(dir)
+        .holding(dir)
         .build();
+    ctx.settings.stack_dir = Some(stack);
     let env = crate::test_support::env_without_password("leaving");
     ctx.settings.env_file = Some(env.to_path_buf());
     ctx = crate::test_support::Holds::holding(ctx, env);

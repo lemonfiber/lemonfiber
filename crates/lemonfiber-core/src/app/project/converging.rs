@@ -206,7 +206,20 @@ fn left_as_it_is(service: &str) -> String {
 /// them runs inside, whose containers stay as they are.
 async fn carried(ctx: &Ctx, going: &[String], starting: &[String]) -> BTreeSet<String> {
     let wanted = read(ctx);
-    let mounts = |service: &str| super::mounted(ctx, service);
+    let mut homes: BTreeMap<&str, Vec<super::Mounting>> = BTreeMap::new();
+    for service in going {
+        let own = super::mounted(ctx, service);
+        let image = wanted.get(service).and_then(|one| one.image.as_deref());
+        let handed = ctx.seams.engine_volumes.declared(image.unwrap_or_default());
+        let handed = handed.await.unwrap_or_default();
+        if let Ok(own) = super::homes(ctx, service, (own, &handed)).await {
+            homes.insert(service, own);
+        }
+    }
+    let mounts = |service: &str| {
+        let own = homes.get(service).cloned();
+        own.unwrap_or_else(|| super::mounted(ctx, service))
+    };
     let over = super::carried_over(ctx, (going, starting), &mounts).await;
     let refused = over.uncarried.iter().map(|one| one.service.clone());
     let staying = with_hosts(&wanted, refused.collect());

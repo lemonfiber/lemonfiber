@@ -3,11 +3,12 @@
 
 use std::path::Path;
 
+use super::super::project::sparing::{marked, noted};
 use super::super::project::{aimed, carried_over, into_their_trees, Mounting};
 use super::super::Ctx;
 use crate::error::codes::plugin::FILES_NOT_CARRIED;
 use crate::error::{Problem, Remedy, State};
-use crate::model::CarriedOver;
+use crate::model::{CarriedOver, Spared};
 use crate::plugin::{mount_tree, Installed, Register};
 use crate::ports::docker::Lifecycle;
 use crate::stack::compose::Action;
@@ -71,6 +72,8 @@ pub(super) async fn before_an_update(
     (was, would): (&Installed, &Installed),
     stack: &Path,
 ) -> Result<CarriedOver, Box<Problem>> {
+    let marks = [marked(was, stack), marked(would, stack)].concat();
+    noted(ctx, &marks)?;
     let going = services(was);
     let running = living(ctx, &going).await;
     let comes = services(would);
@@ -134,6 +137,27 @@ pub(super) async fn before_a_removal(
                 )),
         ),
     ))
+}
+
+/// Each directory people put things in that belongs to a service of `going`, written down for
+/// when `going` is not installed any more where `acting`.
+///
+/// # Errors
+///
+/// Where the record of them cannot be read or written.
+pub(super) async fn left(
+    ctx: &Ctx,
+    going: &Installed,
+    acting: bool,
+) -> Result<Vec<Spared>, Box<Problem>> {
+    if acting {
+        let stack = super::super::project::directory(ctx).unwrap_or_default();
+        noted(ctx, &marked(going, &stack))?;
+    }
+    let names = services(going);
+    let mut told = super::super::project::sparing::told(ctx).await?;
+    told.retain(|one| names.contains(&one.service));
+    Ok(told)
 }
 
 /// Start the containers of `services` again, as they are.

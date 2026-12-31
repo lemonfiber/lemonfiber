@@ -36,6 +36,13 @@ const UNREAD: &str = "what it holds could not be read, so it is left with what i
 /// Why a directory is left where taking it away failed part way.
 const UNREMOVED: &str = "it could not be removed in full, so what is still in it is left";
 
+/// Why a directory people put things in is left.
+const SPARED: &str = "people put what is in it there, so it is left with what it holds";
+
+/// Why a directory is left where nothing says which ones people put things in.
+const UNMARKED: &str = "which directories people put things in could not be read, so it is left \
+                        with what it holds";
+
 /// The directories taken away, and those left with why.
 #[derive(Debug, Default)]
 pub(super) struct Emptied {
@@ -91,8 +98,9 @@ pub(super) async fn emptied(ctx: &Ctx, would: &Installed, stack: &Path, stamp: I
         return Emptied::default();
     }
     let using = Using::read(ctx, would).await;
+    let spared = super::super::super::project::sparing::standing(ctx).ok();
     let stack = stack.to_path_buf();
-    tokio::task::spawn_blocking(move || swept(held, &using, &stack))
+    tokio::task::spawn_blocking(move || swept(held, (&using, spared.as_deref()), &stack))
         .await
         .unwrap_or_default()
 }
@@ -107,16 +115,31 @@ fn held(made: Vec<PathBuf>, would: &Installed, stack: &Path) -> Vec<(PathBuf, St
 }
 
 /// Each of `held` that no other of them holds, taken away or left with why.
-fn swept(held: Vec<(PathBuf, String)>, using: &Using, stack: &Path) -> Emptied {
+fn swept(
+    held: Vec<(PathBuf, String)>,
+    (using, spared): (&Using, Option<&[PathBuf]>),
+    stack: &Path,
+) -> Emptied {
     let mut emptied = Emptied::default();
     for (path, service) in topmost(held) {
         let said = path.display().to_string();
-        match taken(using, stack, &path, &service) {
+        let goes = unspared(&path, spared);
+        match goes.and_then(|()| taken(using, stack, &path, &service)) {
             Ok(()) => emptied.removed.push(said),
             Err(because) => emptied.left.push(left(said, because)),
         }
     }
     emptied
+}
+
+/// Whether none of `spared` is `path`, lies in it or holds it, or why it is left.
+fn unspared(path: &Path, spared: Option<&[PathBuf]>) -> Result<(), &'static str> {
+    let spared = spared.ok_or(UNMARKED)?;
+    let is_spared = |one: &PathBuf| one.starts_with(path) || path.starts_with(one);
+    if spared.iter().any(is_spared) {
+        return Err(SPARED);
+    }
+    Ok(())
 }
 
 /// Every path the journal records the run stamped `stamp` making.

@@ -81,7 +81,7 @@ pub(super) fn volumes(unit: &Unit<'_>, values: &Values<'_>) -> Vec<String> {
         }
     }
     volumes.extend(
-        mounts(unit.mounts, takes_data).map(|Mount { from, to, ro }| {
+        mounts(unit.mounts, takes_data).map(|Mount { from, to, ro, .. }| {
             mounted(
                 &format!("./{MOUNT_TREE}/{service}/{}", literal(from)),
                 to,

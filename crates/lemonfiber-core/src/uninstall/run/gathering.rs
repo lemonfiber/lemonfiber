@@ -48,6 +48,8 @@ pub(super) struct Gathered {
     /// What lemonfiber's own two directories hold, each by where it is, where this
     /// tier asks.
     pub(super) kept: Vec<(PathBuf, u64)>,
+    /// Each directory people put things in, which stays.
+    pub(super) spared: Vec<crate::model::Spared>,
     /// The backups among that, which stay.
     pub(super) backups: Option<Backups>,
     /// What the data location's own volume is, where it is worth saying.
@@ -99,6 +101,7 @@ pub(super) async fn gather(ctx: &Ctx, tier: Tier) -> Gathered {
         .collect();
     let (walked, volume) = disk(ctx, root.as_deref(), &types, &mut confidence).await;
     let kept = ours(ctx, tier, paths.as_ref(), &mut confidence).await;
+    let spared = spared(ctx, tier, &mut confidence).await;
     let jobs = match jobs::standing(ctx).await {
         Ok(jobs) => jobs,
         Err(why) => {
@@ -121,6 +124,7 @@ pub(super) async fn gather(ctx: &Ctx, tier: Tier) -> Gathered {
         root,
         walked,
         kept,
+        spared,
         backups: super::removing::backups(ctx),
         volume,
         // Read for every tier rather than only the ones that stop things. Every
@@ -252,6 +256,21 @@ async fn ours(
         }
     }
     held
+}
+
+/// Each directory people put things in, for a tier that takes files away.
+async fn spared(ctx: &Ctx, tier: Tier, confidence: &mut Confidence) -> Vec<crate::model::Spared> {
+    if !(tier.touches_configuration() || tier.takes_media()) {
+        return Vec::new();
+    }
+    let told = crate::app::project::sparing::told(ctx).await;
+    told.unwrap_or_else(|why| {
+        *confidence = confidence.clone().short(format!(
+            "which directories people put things in could not be read, so none is named: {}",
+            why.detail.unwrap_or(why.summary)
+        ));
+        Vec::new()
+    })
 }
 
 /// Where lemonfiber keeps its own files.

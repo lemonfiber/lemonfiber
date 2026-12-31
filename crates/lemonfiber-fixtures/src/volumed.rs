@@ -33,6 +33,8 @@ struct Kept {
     volumes: BTreeMap<String, BTreeMap<String, Held>>,
     /// Each volume nobody named a container has, by the container's id.
     had: BTreeMap<String, Vec<Nameless>>,
+    /// Each path an image declares a volume at, by what the image's reference starts with.
+    declared: Vec<(String, String)>,
     /// Each volume read, in order.
     read: Vec<String>,
     /// What a volume holds from its next read but one on, once.
@@ -93,6 +95,11 @@ impl Volumed {
                 at: at.into(),
             });
         });
+    }
+
+    /// Every image whose reference starts with `image` declares a volume at `at`.
+    pub fn declares(&self, image: &str, at: &str) {
+        self.with(|kept| kept.declared.push((image.to_owned(), at.to_owned())));
     }
 
     /// The container `id` has `volume`, which holds nothing, at `at` in place of another.
@@ -198,6 +205,17 @@ impl EngineVolumes for Volumed {
 
     async fn nameless(&self, id: &str) -> std::result::Result<Vec<Nameless>, Failure> {
         self.answering(|kept| kept.had.get(id).cloned().unwrap_or_default())
+    }
+
+    async fn declared(
+        &self,
+        reference: &str,
+    ) -> std::result::Result<Vec<std::path::PathBuf>, Failure> {
+        self.answering(|kept| {
+            let of = |image: &String| reference.starts_with(image.as_str());
+            let declared = kept.declared.iter().filter(|(image, _)| of(image));
+            declared.map(|(_, at)| at.into()).collect()
+        })
     }
 
     async fn adrift(&self) -> std::result::Result<Vec<String>, Failure> {

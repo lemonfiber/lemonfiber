@@ -115,6 +115,7 @@ fn taking(
         installed: Vec::new(),
         install: None,
         removal: Some(Removal {
+            spared: Vec::new(),
             carried_over: lemonfiber_core::model::CarriedOver::default(),
             plugin: "komga".to_owned(),
             ended: Vec::new(),

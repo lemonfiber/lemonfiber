@@ -267,3 +267,20 @@ fn a_directory_whose_contents_cannot_be_read_is_left() {
     assert_eq!(outcome, Err(UNREAD));
     assert!(config.join("written.db").exists());
 }
+
+#[test]
+fn a_directory_people_put_things_in_is_left_with_every_one_above_and_beneath_it() {
+    let library = std::path::PathBuf::from("/srv/stack/mounts/books/library");
+    let spared = [library.clone()];
+
+    for (at, came_to) in [
+        ("/srv/stack/mounts/books", Err(super::SPARED)),
+        ("/srv/stack/mounts/books/library", Err(super::SPARED)),
+        ("/srv/stack/mounts/books/library/Author", Err(super::SPARED)),
+        ("/srv/stack/mounts/books/cache", Ok(())),
+    ] {
+        let at = std::path::Path::new(at);
+        assert_eq!(super::unspared(at, Some(&spared)), came_to, "{at:?}");
+    }
+    assert_eq!(super::unspared(&library, None), Err(super::UNMARKED));
+}

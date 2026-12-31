@@ -98,6 +98,10 @@ async fn removed(
     tier: Tier,
     manifest: &Manifest,
 ) -> Result<(Removal, Vec<StillGoing>, CarriedOver), Box<Problem>> {
+    let spared = match tier {
+        Tier::Stop | Tier::Services => Vec::new(),
+        Tier::Configuration | Tier::Media => crate::app::project::sparing::standing(ctx)?,
+    };
     let over = match tier {
         Tier::Services => brought_along(ctx).await?,
         Tier::Stop | Tier::Configuration | Tier::Media => CarriedOver::default(),
@@ -126,7 +130,7 @@ async fn removed(
                 unhosted(ctx, &mut went).await;
             }
             drop(rested);
-            paths(ctx, claim, manifest, alone, &mut went).await;
+            paths(ctx, claim, (manifest, spared), alone, &mut went).await;
         }
     }
 
@@ -421,9 +425,20 @@ fn said(output: &crate::ports::process::Output) -> String {
 ///
 /// Where the backups are `alone`, lemonfiber's own two directories hold nothing to name as
 /// gone, and are taken without a word: this run's lock has made one of them again.
-async fn paths(ctx: &Ctx, claim: &Claim, manifest: &Manifest, alone: bool, went: &mut Went) {
+async fn paths(
+    ctx: &Ctx,
+    claim: &Claim,
+    (manifest, spared): (&Manifest, Vec<PathBuf>),
+    alone: bool,
+    went: &mut Went,
+) {
     went.backups = backups(ctx).filter(|left| left.bytes > 0);
-    let kept = went.backups.as_ref().map(|left| PathBuf::from(&left.at));
+    let mut kept = spared;
+    if !kept.is_empty() {
+        kept.extend(crate::app::project::sparing::kept_at(ctx));
+    }
+    let backups = went.backups.as_ref();
+    kept.extend(backups.map(|left| PathBuf::from(&left.at)));
     let mut attempted: Vec<PathBuf> = Vec::new();
     for item in manifest
         .items
@@ -444,13 +459,12 @@ async fn paths(ctx: &Ctx, claim: &Claim, manifest: &Manifest, alone: bool, went:
         .map_or_else(Vec::new, |own| own.map(Path::to_path_buf).to_vec());
     attempted.retain(|at| !bare.contains(at));
     attempted.extend(bare.iter().cloned());
-    for (at, outcome) in crate::app::engine::erased(ctx, claim, attempted, kept.as_deref()).await {
+    for (at, outcome) in crate::app::engine::erased(ctx, claim, attempted, &kept).await {
         if outcome.is_ok() && bare.contains(&at) {
             continue;
         }
-        let beside = kept.as_deref().filter(|kept| kept.starts_with(&at));
         went.step(
-            &but_for(&at, beside),
+            &but_for(&at, &kept),
             by_hand(ctx.environment, &at),
             outcome.map_err(|fault| fault.message),
         );
@@ -465,11 +479,16 @@ pub(crate) fn backups(ctx: &Ctx) -> Option<Backups> {
 }
 
 /// What a removal of `at` took, where it left `kept` in it.
-fn but_for(at: &Path, kept: Option<&Path>) -> String {
-    match kept {
-        Some(kept) => format!("{}, but for {}", at.display(), kept.display()),
-        None => at.display().to_string(),
+fn but_for(at: &Path, kept: &[PathBuf]) -> String {
+    let within: Vec<String> = kept
+        .iter()
+        .filter(|kept| kept.starts_with(at))
+        .map(|kept| kept.display().to_string())
+        .collect();
+    if within.is_empty() {
+        return at.display().to_string();
     }
+    format!("{}, but for {}", at.display(), within.join(", "))
 }
 
 /// How to remove a path by hand on this platform.

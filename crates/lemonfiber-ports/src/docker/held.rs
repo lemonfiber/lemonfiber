@@ -244,6 +244,14 @@ pub trait EngineVolumes: Send + Sync {
     /// Returns [`Failure::Unreachable`] when the engine cannot be reached or refuses.
     async fn nameless(&self, id: &str) -> Result<Vec<Nameless>, Failure>;
 
+    /// Each path the image `reference` has the engine make a volume at where nothing is mounted
+    /// there: none where it is not here.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Failure::Unreachable`] when the engine cannot be reached or refuses.
+    async fn declared(&self, reference: &str) -> Result<Vec<PathBuf>, Failure>;
+
     /// Each volume nobody named that no container has.
     ///
     /// # Errors

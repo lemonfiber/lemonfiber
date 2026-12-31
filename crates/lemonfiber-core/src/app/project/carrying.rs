@@ -593,6 +593,8 @@ impl One<'_> {
         let trees = ctx.seams.trees.as_ref();
         let holds = Arc::new(holds);
         let through = (Arc::clone(&holds), Arc::new(Untold) as Arc<dyn Meter>);
+        super::sparing::noted(ctx, std::slice::from_ref(&load.to))
+            .map_err(|why| Refusal::over(&why))?;
         carried(&volume, trees, &owner, &load.to, through)
             .await
             .map_err(|why| failed(why.to_string()))?;
@@ -706,13 +708,7 @@ pub(crate) async fn into_their_trees(
 ) -> Result<CarriedOver, Uncarried> {
     let mut places: BTreeMap<String, Vec<Mounting>> = BTreeMap::new();
     for service in services {
-        let refused = |refusal: Refusal| not(service, &refusal);
-        let mut own = mounts(service);
-        for at in had(ctx, service).await.map_err(refused)? {
-            if !own.iter().any(|one| one.at == at) {
-                own.push(unmounted(ctx, service, &at).ok_or_else(|| refused(placeless(&at)))?);
-            }
-        }
+        let own = homes(ctx, service, (mounts(service), &[])).await?;
         places.insert(service.clone(), own);
     }
     let placed = |service: &str| places.get(service).cloned().unwrap_or_default();
@@ -724,6 +720,28 @@ pub(crate) async fn into_their_trees(
         Some(outside) => Err(occupied(outside)),
         None => Ok(over),
     }
+}
+
+/// `own`, what `service` mounts, with a directory of its own tree for each path it has a volume
+/// nobody named at that neither `own` nor `handed`, the paths whose volume the next container
+/// is handed, names.
+///
+/// # Errors
+///
+/// Where the engine does not say what it has, and where no directory can be named after a path.
+pub(crate) async fn homes(
+    ctx: &Ctx,
+    service: &str,
+    (mut own, handed): (Vec<Mounting>, &[PathBuf]),
+) -> Result<Vec<Mounting>, Uncarried> {
+    let refused = |refusal: Refusal| not(service, &refusal);
+    for at in had(ctx, service).await.map_err(refused)? {
+        let is_placed = own.iter().any(|one| one.at == at);
+        if !is_placed && !handed.iter().any(|path| said(path) == at) {
+            own.push(unmounted(ctx, service, &at).ok_or_else(|| refused(placeless(&at)))?);
+        }
+    }
+    Ok(own)
 }
 
 /// Each path a volume nobody named is mounted at inside the container of `service`, or was

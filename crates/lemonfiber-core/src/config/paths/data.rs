@@ -53,6 +53,12 @@ impl Paths {
         self.data.join("backups")
     }
 
+    /// The record of the directories people put things in, each by its path in the mount tree.
+    #[must_use]
+    pub fn spared(&self) -> PathBuf {
+        self.data.join("spared-directories.json")
+    }
+
     /// Where the backup or restore running now keeps its reading, and the lock that says it
     /// is still running. Outside every tree a capture takes and a restore replaces.
     #[must_use]

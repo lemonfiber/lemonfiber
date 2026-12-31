@@ -262,6 +262,7 @@ fn a_plugins_answer_reaches_a_key_without_the_lines_it_quotes() {
             restored: None,
         })),
         removal: Some(Removal {
+            spared: Vec::new(),
             carried_over: crate::model::CarriedOver::default(),
             plugin: "reader".to_owned(),
             interrupts: Vec::new(),

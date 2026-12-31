@@ -578,6 +578,7 @@ fn a_removal_that_left_something_standing_exits_as_a_refusal() {
             installed: Vec::new(),
             install: None,
             removal: Some(lemonfiber_core::plugin::Removal {
+                spared: Vec::new(),
                 carried_over: lemonfiber_core::model::CarriedOver::default(),
                 plugin: "komga".to_owned(),
                 ended: Vec::new(),
