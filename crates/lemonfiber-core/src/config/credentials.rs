@@ -184,7 +184,10 @@ impl Ordinals {
                     .of(one.id, &group.0)
                     .is_some_and(|ordinal| before.contains(&ordinal))
                 {
-                    let free = (1..).find(|n| !taken.contains(n)).unwrap_or(1);
+                    let free = (1..)
+                        .take(taken.len() + 1)
+                        .find(|n| !taken.contains(n))
+                        .unwrap_or(1);
                     apart.record(one.id, &group.0, free);
                 }
             }
