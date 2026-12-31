@@ -80,6 +80,17 @@
       "items": {
         "$ref": "StoredService.json"
       }
+    },
+    "unseen": {
+      "description": "What is true of the containers a removal cannot see, where one was asked for and the\ncontainer engine did not say whether any is left.",
+      "anyOf": [
+        {
+          "$ref": "UninstallUnseen.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
     }
   },
   "required": [

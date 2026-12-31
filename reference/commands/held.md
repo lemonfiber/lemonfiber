@@ -8,7 +8,7 @@ Part of the [command reference](../commands.md).
 ```text
 Show what one member can actually watch.
 
-The household word says what has been *asked for*. This says what is already here — read from the media server as that member, so it is their age limit, their blocked kinds and the libraries their account reaches that decide what comes back. Nothing in lemonfiber narrows it afterwards, which is why this is the only place a restriction can be seen as the list it comes to rather than as the setting it was typed in as.
+The household word says what has been *asked for*. This says what is already here — read from the media server as that member, so their age limit, their blocked kinds and the libraries their account reaches decide what comes back, and nothing in lemonfiber narrows it afterwards.
 
 One person at a time, because no two accounts need have the same shelf — or nobody in particular: the household's defaults, which are every library and no age limit, read without asking about any account.
 

@@ -24,7 +24,7 @@
       "name": "without_backup",
       "type": {
         "default": null,
-        "description": "The reading of what a restore replaces for good, as it named itself, that is agreed to go\non without a backup made first, where none can be made. An answer of its own that no other\nstands for.",
+        "description": "What a restore replaces, or a removal of the configuration takes, for good, as the listing\nof it named itself, that is agreed to go on without a backup made first where none can be\nmade. An answer of its own that no other stands for.",
         "type": [
           "string",
           "null"

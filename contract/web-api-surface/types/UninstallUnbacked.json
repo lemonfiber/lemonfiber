@@ -1,0 +1,23 @@
+{
+  "fields": {
+    "said": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "services": {
+      "type": [
+        "array[ref:StoredService]"
+      ],
+      "required": true
+    },
+    "unseen": {
+      "type": [
+        "ref:UninstallUnseen"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

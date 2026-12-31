@@ -75,6 +75,17 @@
       "description": "Which removal this is.",
       "$ref": "Tier.json"
     },
+    "unbacked": {
+      "description": "What going on without a backup comes to, where Docker does not answer and none can be\nmade of what this removal destroys. Nothing where one can be.",
+      "anyOf": [
+        {
+          "$ref": "UninstallUnbacked.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "volume": {
       "description": "Whether the data location is on a network share or a drive that unplugs.\n\nSaid where it is, so removing across a mount an operator forgot was a mount is\nsomething they read before agreeing rather than after.",
       "type": [

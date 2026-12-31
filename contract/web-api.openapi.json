@@ -1301,6 +1301,31 @@
         ],
         "type": "object"
       },
+      "Along": {
+        "description": "A capability the service chosen fills as well, in the same act.",
+        "properties": {
+          "called": {
+            "description": "What people call the service that fills it from then on.",
+            "type": "string"
+          },
+          "capability": {
+            "description": "The capability that goes along with the one chosen for.",
+            "type": "string"
+          },
+          "was": {
+            "description": "What fills it now, where one service does.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "capability",
+          "called"
+        ],
+        "type": "object"
+      },
       "AnnounceChannel": {
         "additionalProperties": false,
         "description": "One announce channel.",
@@ -4981,6 +5006,24 @@
             "type": "object"
           }
         ]
+      },
+      "CreatedAgain": {
+        "description": "One service whose container is created again before a start.",
+        "properties": {
+          "running": {
+            "description": "Whether it still runs: inside the network of one that stopped, so without a network\nsince then. What it was doing is interrupted.",
+            "type": "boolean"
+          },
+          "service": {
+            "description": "The service.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "service",
+          "running"
+        ],
+        "type": "object"
       },
       "CredentialCoreKey": {
         "description": "A key the core made for one service of a plugin, for as long as it opens anything: named by\nwhom it was made for and by what it opens, never by its value.",
@@ -11100,6 +11143,13 @@
             ],
             "description": "What those services amount to, as one word."
           },
+          "created_again": {
+            "description": "Each stopped service whose container is created again before it starts, because a\nnetwork of the project it was on is gone or was made anew, or on a rehearsal would be:\nwhat it keeps in its volumes stays. With each, every service inside its network, of\nwhich one may still run. Empty for an action that starts nothing.",
+            "items": {
+              "$ref": "#/components/schemas/CreatedAgain"
+            },
+            "type": "array"
+          },
           "fencing": {
             "description": "Why the addresses of the engine's host were not asked or not kept for a fence, where\na service is fenced and they were not; on a rehearsal, that a start asks the engine\nfirst. Absent for every other action.",
             "type": [
@@ -11159,6 +11209,13 @@
               "$ref": "#/components/schemas/MoveOffered"
             },
             "type": "array"
+          },
+          "narrowed": {
+            "description": "What a start that names fewer forms than the one before it stops lemonfiber looking\nafter, in words, with the start that keeps it. Absent where it leaves nothing out, and\nfor every other action.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "networks_created": {
             "description": "Every network of the project the engine held none of, by the engine's name: created\nbefore a start, or named and left uncreated by a rehearsal. Empty for every other\naction.",
@@ -16700,6 +16757,13 @@
             },
             "type": "array"
           },
+          "standing_by": {
+            "description": "Every capability its services provide that another service goes on filling until the\noperator chooses the plugin's.",
+            "items": {
+              "$ref": "#/components/schemas/StandingBy"
+            },
+            "type": "array"
+          },
           "taking": {
             "description": "Every service taking a privileged shape, with what it is given, each approved\napart from the offer.",
             "items": {
@@ -16736,6 +16800,7 @@
           "changes",
           "proofs",
           "contests",
+          "standing_by",
           "asks",
           "overrides",
           "recipes_ran",
@@ -17049,6 +17114,13 @@
               }
             ],
             "description": "What this run's update came to, or nothing where it updated nothing.\n\nA third field rather than an install and a removal filled in together, for the\nreason those two are apart: an update is one operation with one account.\n\nBoxed because it carries a whole install's account beside the reversal, and\nevery other run's report would otherwise be as large as the one run that updates."
+          },
+          "watched": {
+            "description": "What is said of each monitor the outside watcher lost to the act, its history with it,\nor would lose on a reading, or why it kept one back. Absent where it lost none.",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -21139,6 +21211,13 @@
               "$ref": "#/components/schemas/Unstopped"
             },
             "type": "array"
+          },
+          "watched": {
+            "description": "What is said of each monitor the outside watcher lost to the act, its history with it,\nor would lose on a reading, or why it kept one back. Absent where it lost none.",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -23369,7 +23448,7 @@
             "type": "object"
           },
           {
-            "description": "A download client lemonfiber created in a curator, taken back out of it because\nnothing here answers where it points any more.",
+            "description": "Something lemonfiber made in a service, taken back out of it because nothing here\nanswers for it any more: a download client in a curator, or a monitor in the outside\nwatcher, whose history went with it.",
             "properties": {
               "state": {
                 "const": "taken-back",
@@ -23382,7 +23461,7 @@
             "type": "object"
           },
           {
-            "description": "A download client a real run would take back, and this one did not.",
+            "description": "Something a real run would take back, and this one did not.",
             "properties": {
               "state": {
                 "const": "would-take-back",
@@ -25073,6 +25152,13 @@
               "$ref": "#/components/schemas/Waiting"
             },
             "type": "array"
+          },
+          "watched": {
+            "description": "What is said of each monitor the outside watcher lost to the act, its history with it,\nor would lose on a reading, or why it kept one back. Absent where it lost none.",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -26426,7 +26512,7 @@
             "type": "array"
           },
           "unsettled": {
-            "description": "Each step after the act that did not come through, with why and what to do about it. The\nact held and is not undone for it. Absent where every such step came through, where the\nact owed none, and on a rehearsal.",
+            "description": "Each step after the act that did not come through, with why and what to do about it, a\ncontainer the stack no longer holds among them that the backup stopped and that does not\nrun again. The act held and is not undone for it. Absent where every such step came\nthrough, where the act owed none, and on a rehearsal.",
             "items": {
               "$ref": "#/components/schemas/Unsettled"
             },
@@ -26449,6 +26535,13 @@
               }
             ],
             "description": "The operator's overlay and every service it changes, where there is one: merged\nover the project this run would start, and held to nothing lemonfiber vets."
+          },
+          "watched": {
+            "description": "What is said of each monitor the outside watcher lost to the act, its history with it,\nor would lose on a reading, or why it kept one back. Absent where it lost none.",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -26603,6 +26696,36 @@
           }
         ]
       },
+      "StandingBy": {
+        "description": "A capability a plugin's service provides and another service goes on filling until the\noperator chooses the plugin's.",
+        "properties": {
+          "candidate": {
+            "$ref": "#/components/schemas/WiringCandidate",
+            "description": "The plugin's service, which does nothing for it until it is chosen."
+          },
+          "capability": {
+            "description": "The capability.",
+            "type": "string"
+          },
+          "filler": {
+            "$ref": "#/components/schemas/WiringCandidate",
+            "description": "The service that goes on filling it."
+          },
+          "running": {
+            "description": "Whether the one that fills it runs now; absent where the engine could not say, and where\nit runs only at the times it names.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "capability",
+          "candidate",
+          "filler"
+        ],
+        "type": "object"
+      },
       "StandingReport": {
         "description": "One Compose project on this machine that is not lemonfiber's.",
         "properties": {
@@ -26703,6 +26826,13 @@
             "description": "Each mark a proof owed a service that did not hold left on it, those left running\nfirst: whether the service was stopped again or left running and why, with each\nsuch proof and what it came to.\n\nBeside the services, as what waits is, because a service stopped again may have no\ncontainer to be listed by.",
             "items": {
               "$ref": "#/components/schemas/PluginMark"
+            },
+            "type": "array"
+          },
+          "nonconforming": {
+            "description": "Each capability a plugin is asked nothing of, since it answered outside that contract,\nuntil a proof it passes clears it.",
+            "items": {
+              "$ref": "#/components/schemas/PluginNonconforming"
             },
             "type": "array"
           },
@@ -27048,6 +27178,17 @@
               "$ref": "#/components/schemas/StoredService"
             },
             "type": "array"
+          },
+          "unseen": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UninstallUnseen"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What is true of the containers a removal cannot see, where one was asked for and the\ncontainer engine did not say whether any is left."
           }
         },
         "required": [
@@ -27378,6 +27519,13 @@
       "Substitution": {
         "description": "One service standing in for another, worked out before anything is written.",
         "properties": {
+          "along": {
+            "description": "Each capability `now` fills from then on as well, in the same act.",
+            "items": {
+              "$ref": "#/components/schemas/Along"
+            },
+            "type": "array"
+          },
           "asked_by": {
             "description": "Every service that asks for it, so the reach of the change is visible.",
             "items": {
@@ -27418,8 +27566,22 @@
             },
             "type": "array"
           },
+          "starts_called": {
+            "description": "What people call the parts the change starts again, each once whatever it is made of.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "stops": {
             "description": "Each part the change takes out of its form, stopped with its configuration and\ndata kept where they are.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "stops_called": {
+            "description": "What people call the parts the change stops, each once whatever it is made of.",
             "items": {
               "type": "string"
             },
@@ -27444,10 +27606,13 @@
           "capability",
           "now",
           "asked_by",
+          "along",
           "leaves_unfilled",
           "leaves_behind",
           "stops",
           "starts",
+          "stops_called",
+          "starts_called",
           "setting"
         ],
         "type": "object"
@@ -27462,6 +27627,13 @@
           "applied": {
             "description": "Whether it was written, or only worked out.\n\nA run that only says what it would do writes nothing and reports the same\nanswer, so the two are told apart here rather than by the caller remembering\nwhich flags it passed.",
             "type": "boolean"
+          },
+          "created_again": {
+            "description": "Each stopped part the change starts whose container is created again first, because a\nnetwork of the project it was on is gone or was made anew, or on a reading would be:\nwhat it keeps in its volumes stays.",
+            "items": {
+              "$ref": "#/components/schemas/CreatedAgain"
+            },
+            "type": "array"
           },
           "ended": {
             "description": "Every grant to a third-party plugin of the credential of a service the change passes\nover, ended by it or on a reading that it would end; each says the plugin may still\nhold the credential.",
@@ -27523,6 +27695,13 @@
               }
             ],
             "description": "The operator's overlay and every service it changes, where there is one: merged\nover the project this choice would write, and held to nothing lemonfiber vets."
+          },
+          "watched": {
+            "description": "What is said of each monitor the outside watcher lost to the act, its history with it,\nor would lose on a reading, or why it kept one back. Absent where it lost none.",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -29645,6 +29824,17 @@
               "$ref": "#/components/schemas/StillGoing"
             },
             "type": "array"
+          },
+          "unseen": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UninstallUnseen"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What is true of the containers where Docker did not say that none is left. Nothing where\nit did, and where this removal took no service's files."
           }
         },
         "required": [
@@ -29705,6 +29895,13 @@
               }
             ],
             "description": "When that one was made, where the platform says."
+          },
+          "puts_back": {
+            "description": "The command that puts that one back on a new install, to be pasted into a shell of this\nmachine as it is.",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -29836,6 +30033,17 @@
             "$ref": "#/components/schemas/Tier",
             "description": "Which removal this is."
           },
+          "unbacked": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UninstallUnbacked"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What going on without a backup comes to, where Docker does not answer and none can be\nmade of what this removal destroys. Nothing where one can be."
+          },
           "volume": {
             "description": "Whether the data location is on a network share or a drive that unplugs.\n\nSaid where it is, so removing across a mount an operator forgot was a mount is\nsomething they read before agreeing rather than after.",
             "type": [
@@ -29940,7 +30148,7 @@
                 "type": "array"
               },
               "not_backed_up": {
-                "description": "Whether no backup was made of the configuration this destroyed, because no file\nof it was there to copy.",
+                "description": "Whether no backup was made of the configuration this destroyed: because no file of\nit was there to copy, or on a yes to going on without one.",
                 "type": "boolean"
               },
               "state": {
@@ -29992,7 +30200,7 @@
                 "type": "array"
               },
               "not_backed_up": {
-                "description": "Whether no backup was made of the configuration this destroyed, because no file\nof it was there to copy.",
+                "description": "Whether no backup was made of the configuration this destroyed: because no file of\nit was there to copy, or on a yes to going on without one.",
                 "type": "boolean"
               },
               "state": {
@@ -30010,6 +30218,58 @@
             "type": "object"
           }
         ]
+      },
+      "UninstallUnbacked": {
+        "description": "What a removal without a backup loses for good.",
+        "properties": {
+          "said": {
+            "description": "Why there is no backup and what that loses, in the operator's words.",
+            "type": "string"
+          },
+          "services": {
+            "description": "Each service whose own files go, with where they lie.",
+            "items": {
+              "$ref": "#/components/schemas/StoredService"
+            },
+            "type": "array"
+          },
+          "unseen": {
+            "$ref": "#/components/schemas/UninstallUnseen",
+            "description": "What is true of the containers it cannot see."
+          }
+        },
+        "required": [
+          "services",
+          "said",
+          "unseen"
+        ],
+        "type": "object"
+      },
+      "UninstallUnseen": {
+        "description": "That containers of the stack may be left which lemonfiber can neither see nor stop.",
+        "properties": {
+          "clean_up": {
+            "description": "The command that removes the containers and their networks and no volume, to run in any shell once Docker answers, whether or not a container is left.",
+            "type": "string"
+          },
+          "in_place": {
+            "description": "Each file left in the place of a directory of a service's own files, which keeps Docker\nfrom giving the service an empty one. The next change lemonfiber makes takes them away,\nonce Docker answers and holds no container of the stack.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "said": {
+            "description": "What that means for a service that still runs or starts again, in the operator's words.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "said",
+          "clean_up",
+          "in_place"
+        ],
+        "type": "object"
       },
       "Unit": {
         "description": "What one ask is for, within its medium.",
@@ -32224,12 +32484,37 @@
         ],
         "type": "object"
       },
+      "WiringCandidate": {
+        "description": "A service that can be chosen to fill a capability.",
+        "properties": {
+          "called": {
+            "description": "What people call it.",
+            "type": "string"
+          },
+          "service": {
+            "description": "The service, as a choice of it names it.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "service",
+          "called"
+        ],
+        "type": "object"
+      },
       "WiringContest": {
         "description": "An ask several services claim and nothing has chosen between, so it reaches\nnothing.",
         "properties": {
           "by": {
             "description": "The service that asked.",
             "type": "string"
+          },
+          "candidates": {
+            "description": "Every service that can be chosen to fill it.",
+            "items": {
+              "$ref": "#/components/schemas/WiringCandidate"
+            },
+            "type": "array"
           },
           "capability": {
             "description": "What it asked for.",
@@ -32241,12 +32526,29 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "goes_on": {
+            "description": "Whether what fills it until then goes on as it was last told while nobody is chosen,\nand takes no change: a guard of the media server's streams does.",
+            "type": "boolean"
+          },
+          "now": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WiringCandidate"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The one that fills it until then, where one does."
           }
         },
         "required": [
           "by",
           "capability",
-          "claimants"
+          "claimants",
+          "goes_on",
+          "candidates"
         ],
         "type": "object"
       },
@@ -42856,7 +43158,7 @@
                   },
                   "without_backup": {
                     "default": null,
-                    "description": "The reading of what a restore replaces for good, as it named itself, that is agreed to go\non without a backup made first, where none can be made. An answer of its own that no other\nstands for.",
+                    "description": "What a restore replaces, or a removal of the configuration takes, for good, as the listing\nof it named itself, that is agreed to go on without a backup made first where none can be\nmade. An answer of its own that no other stands for.",
                     "type": [
                       "string",
                       "null"
@@ -43944,6 +44246,14 @@
                     "default": false,
                     "description": "Whether anything still downloading is let finish before the stop.",
                     "type": "boolean"
+                  },
+                  "without_backup": {
+                    "default": null,
+                    "description": "What a restore replaces, or a removal of the configuration takes, for good, as the listing\nof it named itself, that is agreed to go on without a backup made first where none can be\nmade. An answer of its own that no other stands for.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
                   }
                 },
                 "type": "object"

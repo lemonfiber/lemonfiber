@@ -1,0 +1,23 @@
+{
+  "fields": {
+    "clean_up": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "in_place": {
+      "type": [
+        "array[string]"
+      ],
+      "required": true
+    },
+    "said": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

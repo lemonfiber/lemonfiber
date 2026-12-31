@@ -47,6 +47,12 @@
         "anyOf(null,ref:Instant)"
       ],
       "required": false
+    },
+    "puts_back": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
     }
   },
   "variants": []

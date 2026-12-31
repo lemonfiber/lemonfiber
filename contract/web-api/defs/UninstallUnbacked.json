@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What a removal without a backup loses for good.",
+  "type": "object",
+  "properties": {
+    "said": {
+      "description": "Why there is no backup and what that loses, in the operator's words.",
+      "type": "string"
+    },
+    "services": {
+      "description": "Each service whose own files go, with where they lie.",
+      "type": "array",
+      "items": {
+        "$ref": "StoredService.json"
+      }
+    },
+    "unseen": {
+      "description": "What is true of the containers it cannot see.",
+      "$ref": "UninstallUnseen.json"
+    }
+  },
+  "required": [
+    "services",
+    "said",
+    "unseen"
+  ]
+}

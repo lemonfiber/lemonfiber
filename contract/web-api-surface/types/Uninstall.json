@@ -23,6 +23,12 @@
         "array[ref:StillGoing]"
       ],
       "required": false
+    },
+    "unseen": {
+      "type": [
+        "anyOf(null,ref:UninstallUnseen)"
+      ],
+      "required": false
     }
   },
   "variants": []

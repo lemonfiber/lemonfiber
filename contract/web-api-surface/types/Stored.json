@@ -65,6 +65,12 @@
         "array[ref:StoredService]"
       ],
       "required": true
+    },
+    "unseen": {
+      "type": [
+        "anyOf(null,ref:UninstallUnseen)"
+      ],
+      "required": false
     }
   },
   "variants": []

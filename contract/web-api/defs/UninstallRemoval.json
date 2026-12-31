@@ -58,7 +58,7 @@
           }
         },
         "not_backed_up": {
-          "description": "Whether no backup was made of the configuration this destroyed, because no file\nof it was there to copy.",
+          "description": "Whether no backup was made of the configuration this destroyed: because no file of\nit was there to copy, or on a yes to going on without one.",
           "type": "boolean"
         },
         "state": {
@@ -110,7 +110,7 @@
           }
         },
         "not_backed_up": {
-          "description": "Whether no backup was made of the configuration this destroyed, because no file\nof it was there to copy.",
+          "description": "Whether no backup was made of the configuration this destroyed: because no file of\nit was there to copy, or on a yes to going on without one.",
           "type": "boolean"
         },
         "state": {

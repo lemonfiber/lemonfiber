@@ -91,12 +91,14 @@
       ],
       "removes": "The containers, the networks they were on, and the images that were pulled for them.",
       "tier": "services",
+      "unbacked": null,
       "volume": null
     },
     "rehearsed": true,
     "removal": {
       "state": "surveyed"
-    }
+    },
+    "unseen": null
   },
   "kind": "uninstall"
 }

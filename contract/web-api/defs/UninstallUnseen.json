@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "That containers of the stack may be left which lemonfiber can neither see nor stop.",
+  "type": "object",
+  "properties": {
+    "clean_up": {
+      "description": "The command that removes the containers and their networks and no volume, to run in any shell once Docker answers, whether or not a container is left.",
+      "type": "string"
+    },
+    "in_place": {
+      "description": "Each file left in the place of a directory of a service's own files, which keeps Docker\nfrom giving the service an empty one. The next change lemonfiber makes takes them away,\nonce Docker answers and holds no container of the stack.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "said": {
+      "description": "What that means for a service that still runs or starts again, in the operator's words.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "said",
+    "clean_up",
+    "in_place"
+  ]
+}

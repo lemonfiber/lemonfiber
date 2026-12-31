@@ -72,6 +72,12 @@
       ],
       "required": true
     },
+    "unbacked": {
+      "type": [
+        "anyOf(null,ref:UninstallUnbacked)"
+      ],
+      "required": false
+    },
     "volume": {
       "type": [
         "null|string"

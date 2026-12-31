@@ -39,6 +39,13 @@
         "$ref": "PluginMark.json"
       }
     },
+    "nonconforming": {
+      "description": "Each capability a plugin is asked nothing of, since it answered outside that contract,\nuntil a proof it passes clears it.",
+      "type": "array",
+      "items": {
+        "$ref": "PluginNonconforming.json"
+      }
+    },
     "owed": {
       "description": "What the last restore still owes each service: its connections with the others made\nagain, and the credentials the backup held for it checked. The next start of it does both.",
       "type": "array",

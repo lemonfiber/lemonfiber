@@ -144,10 +144,10 @@ fn a_file_that_will_not_go_is_named_and_asked_about_again() {
     };
 
     mode(0o500);
-    let stuck = lifted(&stack);
+    let refused = lifted(&stack);
     mode(0o700);
 
-    assert_eq!(stuck.others, [within.join("sonarr")]);
+    assert_eq!(refused.others, [within.join("sonarr")]);
     assert_eq!(named(lifted(&stack).places), ["config/sonarr"]);
 }
 

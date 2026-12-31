@@ -10,6 +10,17 @@
       }
     },
     {
+      "name": "without_backup",
+      "type": {
+        "default": null,
+        "description": "What a restore replaces, or a removal of the configuration takes, for good, as the listing\nof it named itself, that is agreed to go on without a backup made first where none can be\nmade. An answer of its own that no other stands for.",
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    },
+    {
       "name": "offer",
       "type": {
         "default": null,

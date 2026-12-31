@@ -570,7 +570,8 @@
         ],
         "service": "sonarr"
       }
-    ]
+    ],
+    "unseen": null
   },
   "kind": "stored"
 }

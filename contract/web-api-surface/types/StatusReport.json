@@ -36,6 +36,12 @@
       ],
       "required": true
     },
+    "nonconforming": {
+      "type": [
+        "array[ref:PluginNonconforming]"
+      ],
+      "required": false
+    },
     "owed": {
       "type": [
         "array[ref:OwedAfterRestore]"

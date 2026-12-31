@@ -28,6 +28,7 @@
     "added": [
       "AccessLists",
       "AfterRestore",
+      "Along",
       "AnnounceChannel",
       "AnnounceChannelState",
       "AnnounceDestination",
@@ -56,6 +57,7 @@
       "ClientStanding",
       "Completion",
       "CoreReached",
+      "CreatedAgain",
       "CredentialCoreKey",
       "CredentialCoreKeyOpens",
       "CredentialCoreKeyRenewed",
@@ -179,6 +181,7 @@
       "SignsInItself",
       "SinceRestore",
       "StalledAct",
+      "StandingBy",
       "StillGoing",
       "StoredJob",
       "StoredService",
@@ -204,6 +207,8 @@
       "Unguarded",
       "UninstallBackups",
       "UninstallMarked",
+      "UninstallUnbacked",
+      "UninstallUnseen",
       "Unmade",
       "Unready",
       "Unserved",
@@ -214,7 +219,8 @@
       "WakeReport",
       "WakesState",
       "WatchedPlay",
-      "WayIn"
+      "WayIn",
+      "WiringCandidate"
     ],
     "removed": [],
     "changed": [
@@ -304,6 +310,7 @@
       "StackUpdateReport",
       "StatusReport",
       "Stored",
+      "Substitution",
       "SubstitutionReport",
       "SupervisionReport",
       "Terms",
@@ -318,6 +325,7 @@
       "Vpn",
       "Wanted",
       "Wired",
+      "WiringContest",
       "WizardReport",
       "WizardStep"
     ]
@@ -385,6 +393,7 @@
       "restore",
       "switch",
       "tune",
+      "uninstall",
       "up",
       "update",
       "watched"
@@ -465,6 +474,7 @@
       "UPDATE-4",
       "UPDATE-6",
       "UPDATE-7",
+      "WIRE-10",
       "XSEED-1",
       "XSEED-2"
     ],

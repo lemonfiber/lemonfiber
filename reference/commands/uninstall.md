@@ -40,11 +40,14 @@ Options:
       --force
           Take the stack from a run that claimed it and did not give it back
 
-      --wait
-          Let anything still coming down finish before the services stop
+      --without-backup <NAME>
+          Remove the configuration without a backup, where Docker does not answer and none can be made: the listing being answered, as the run that was refused named it
 
       --stack-dir <PATH>
           Operate a stack directory of your own instead of the built-in one
+
+      --wait
+          Let anything still coming down finish before the services stop
 
       --config-dir <PATH>
           Keep lemonfiber's own configuration under a directory of your own

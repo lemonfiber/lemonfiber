@@ -21,6 +21,17 @@
       "items": {
         "$ref": "StillGoing.json"
       }
+    },
+    "unseen": {
+      "description": "What is true of the containers where Docker did not say that none is left. Nothing where\nit did, and where this removal took no service's files.",
+      "anyOf": [
+        {
+          "$ref": "UninstallUnseen.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
     }
   },
   "required": [
