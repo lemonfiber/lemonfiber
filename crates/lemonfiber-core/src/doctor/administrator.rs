@@ -14,8 +14,7 @@
 //! opening it once with the one before, which opens nothing there afterwards.
 //!
 //! A password on record as refused is asked about itself, since the adapter answers for
-//! whichever one it was handed. So is one whose request was just refused, since a media
-//! server refuses a request whose session another sign-in ended as it refuses a password.
+//! whichever one it was handed.
 
 use std::sync::Arc;
 
@@ -182,40 +181,13 @@ async fn verdict(administrator: &Administrator) -> Verdict {
         };
     };
     if last_refused(&administrator.ctx, &administrator.setting) {
-        return confirmed(administrator, asked.as_ref()).await;
+        match held_is_taken(administrator, asked.as_ref()).await {
+            Ok(true) => {}
+            Ok(false) => return Verdict::Fail(refused(administrator)),
+            Err(_) => return unproven(administrator),
+        }
     }
     match asked.household().await {
-        Err(Failure::Unauthorised { .. }) => confirmed(administrator, asked.as_ref()).await,
-        answered => answers(administrator, &answered),
-    }
-}
-
-/// How long the sign-ins that may have ended the adapter's session are given to finish before
-/// the adapter is asked again.
-const SETTLING: std::time::Duration = std::time::Duration::from_secs(1);
-
-/// What the password comes to where a request made with it was refused: the password itself
-/// is tried, and the household is asked for once more only where the media server takes it.
-/// Whichever of the two holds a wrong one, lemonfiber or its adapter, one sign-in more than
-/// the refused one is made with it.
-///
-/// A media server may end the session a request is made in when the same account signs in
-/// again, and refuses that request as it refuses a wrong password.
-async fn confirmed(administrator: &Administrator, asked: &dyn source::Fills) -> Verdict {
-    match held_is_taken(administrator, asked).await {
-        Ok(true) => {}
-        Ok(false) => return Verdict::Fail(refused(administrator)),
-        Err(_) => return unproven(administrator),
-    }
-    tokio::time::sleep(SETTLING).await;
-    let answered = asked.household().await;
-    answers(administrator, &answered)
-}
-
-/// What the password comes to by what the media server `answered` when asked for its
-/// household.
-fn answers<T>(administrator: &Administrator, answered: &Result<T, Failure>) -> Verdict {
-    match answered {
         Ok(_) => {
             crate::app::targets::taken_now(&administrator.ctx, &administrator.setting);
             Verdict::Pass { note: None }
