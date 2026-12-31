@@ -56,6 +56,7 @@ fn a_client_that_refused_is_not_one_that_did_not_answer() {
             Failure::Unsupported {
                 service: service(),
                 detail: service(),
+                behind: None,
             },
             Because::Refused,
         ),

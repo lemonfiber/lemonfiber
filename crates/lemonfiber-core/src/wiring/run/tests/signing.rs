@@ -139,7 +139,7 @@ async fn an_answer_to_a_reading_with_less_going_along_names_signing_in() {
 
     assert_eq!(
         crate::agreement::differs(
-            &crate::wiring::run::offer(&alone, read.signing_in.as_deref()),
+            &crate::wiring::run::offer(&alone, read.signing_in.as_deref(), &read.restarts),
             &read.agreement,
             &crate::wiring::run::OFFERED
         ),
