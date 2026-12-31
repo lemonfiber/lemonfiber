@@ -65,6 +65,10 @@ async fn installed_claim(
     };
     match held(reaching.part).await {
         Ok(Owner::Open) => {}
+        Ok(Owner::Theirs) => {
+            let kept = coded.unneeded(ctx).map(|()| Owner::Theirs);
+            return (Installing::Answered(kept.map_err(unkept)), false);
+        }
         other => return (Installing::Answered(other), false),
     }
     let installing = match coded.lapse(ctx).and_then(|()| coded.entered(ctx)) {

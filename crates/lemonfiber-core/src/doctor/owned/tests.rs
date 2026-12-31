@@ -122,6 +122,7 @@ async fn a_part_somebody_else_holds_is_freed_by_deleting_where_its_accounts_are_
     let found = theirs(Some(Accounts {
         plugin: "claimer".to_owned(),
         trees: vec!["/srv/stack/mounts/claimer-db".into()],
+        codes: Vec::new(),
     }))
     .await;
 
@@ -139,6 +140,30 @@ async fn a_part_somebody_else_holds_is_freed_by_deleting_where_its_accounts_are_
              holding no account can be claimed"
         )
         .with_detail("/srv/stack/mounts/claimer-db")])
+    );
+}
+
+#[tokio::test]
+async fn a_part_somebody_else_holds_that_takes_a_code_is_freed_by_emptying_it_and_a_new_code() {
+    let found = theirs(Some(Accounts {
+        plugin: "claimer".to_owned(),
+        trees: vec!["/srv/stack/config/part".into()],
+        codes: vec!["claimer:code".to_owned()],
+    }))
+    .await;
+
+    let freed = "If that was not you, empty /srv/stack/config/part while Part is stopped, which \
+                 deletes its settings and all else it keeps there, run lemonfiber up, then enter \
+                 a new code with lemonfiber settings secret claimer:code";
+    assert!(
+        found
+            .as_ref()
+            .is_some_and(|problem| problem.meaning.contains(freed)),
+        "{found:?}"
+    );
+    assert_eq!(
+        found.map(|problem| problem.remedies),
+        Some(vec![Remedy::new(freed)])
     );
 }
 

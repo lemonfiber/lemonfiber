@@ -54,6 +54,7 @@ fn a_refusal_names_every_place_the_accounts_are_kept() {
     let accounts = Accounts {
         plugin: PLUGIN.to_owned(),
         trees: vec!["/stack/mounts/one".into(), "/stack/mounts/two".into()],
+        codes: Vec::new(),
     };
 
     let said = super::super::super::owning::refusal("Part", &[], Some(&accounts));

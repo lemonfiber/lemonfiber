@@ -17,6 +17,8 @@ pub(crate) struct Read<'a> {
     pub(crate) name: String,
     /// What holding it is for.
     pub(crate) why: &'a str,
+    /// The service whose credential it is.
+    pub(crate) of: &'a str,
     /// Whether only the operator holds it and the service needs it to start.
     pub(crate) needed_to_start: bool,
     /// Whether it is a code the service is claimed with, or hands on to claim the one it
@@ -48,6 +50,7 @@ pub(crate) fn readings<'a>(manifest: &'a Manifest, installed: &'a [Installed]) -
             .map(|secret| Read {
                 name: super::named(container.namespace, &secret.id),
                 why: &secret.why,
+                of: &secret.of,
                 needed_to_start: secret.needed_to_start(),
                 code: false,
                 needs: &secret.needs,
@@ -74,6 +77,7 @@ pub(crate) fn readings<'a>(manifest: &'a Manifest, installed: &'a [Installed]) -
                 .map(|secret| Read {
                     name: super::named(&one.plugin, &secret.id),
                     why: &secret.why,
+                    of: &secret.of,
                     needed_to_start: secret.needed_to_start,
                     code: codes.contains(&secret.id),
                     needs: &secret.needs,
@@ -160,9 +164,11 @@ fn wanted(
                 secret: secret.name.clone(),
                 shown: secret.code.then(|| {
                     format!(
-                        "{}. Where the part turns out to be held already, any code entered \
-                         starts it and settles that",
-                        secret.why
+                        "{}. Where the part turns out to be claimed already, any code entered \
+                         starts it. Where that claim is somebody else's, it is stopped again: \
+                         empty config/{} in the stack directory, which deletes its settings \
+                         and all else it keeps there, then enter a new code",
+                        secret.why, secret.of
                     )
                 }),
             }),

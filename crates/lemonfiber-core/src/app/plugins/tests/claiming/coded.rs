@@ -161,8 +161,8 @@ async fn a_part_that_runs_on_a_record_nobody_can_read_stays_closed_and_is_stoppe
     }
 }
 
-/// **A part that was held and is to be asked again runs closed and is asked**: opened where it is
-/// lemonfiber's, left as it is where it is somebody else's, stopped and waiting for its code from
+/// **A part that was held and is to be asked again runs closed and is asked**, every proof of it
+/// having held: opened where it is lemonfiber's, left running where it is somebody else's, stopped and waiting for its code from
 /// then on where it is nobody's, and stopped and asked again by the next start where nothing
 /// answers.
 #[tokio::test(start_paused = true)]
@@ -200,6 +200,140 @@ async fn a_part_to_be_asked_again_is_judged_by_the_start_that_runs_it() {
             "{name}"
         );
     }
+}
+
+/// The proofs what is installed at `ctx` still owes, made those `kept` keeps.
+fn owing_only(ctx: &crate::app::Ctx, kept: &dyn Fn(&str) -> bool) {
+    let mut register = crate::plugin::Register::empty();
+    for one in crate::app::plugins::read_or_empty(ctx).installed() {
+        let mut one = one.clone();
+        one.owed.retain(|proof| kept(proof));
+        assert!(!one.owed.is_empty(), "a proof is owed still");
+        assert!(register.record(one).is_ok());
+    }
+    assert!(crate::app::record::keep(Some(&super::record_of(ctx)), &register).is_ok());
+}
+
+/// **A part that owes a proof and turns out to be somebody else's is stopped again**: where that
+/// proof holds without a key too, whichever of the part and its adapter the start names, and though
+/// who holds it was to be asked again. It waits for its code from then on.
+#[tokio::test(start_paused = true)]
+async fn a_part_owing_a_proof_that_is_somebody_elses_is_stopped_though_that_proof_holds() {
+    use crate::seed::run::owning::{ELSEWHERE, UNKNOWN};
+    let speaking = |proof: &str| proof == "komga-adapter-speaks";
+    let keyless = |proof: &str| !speaking(proof);
+    let (speaking, keyless): (&dyn Fn(&str) -> bool, &dyn Fn(&str) -> bool) = (&speaking, &keyless);
+    let both = ["komga", "komga-adapter"].as_slice();
+    for (name, kept, named, again) in [
+        ("claim-owing-speaks", speaking, both, false),
+        ("claim-owing-again", speaking, both, true),
+        ("claim-owing-keyless", keyless, both, false),
+        ("claim-owing-alone", keyless, ["komga"].as_slice(), false),
+        (
+            "claim-owing-adapter",
+            speaking,
+            ["komga-adapter"].as_slice(),
+            false,
+        ),
+    ] {
+        let (ctx, runner) = running_uncoded(name, "theirs").await;
+        owing_only(&ctx, kept);
+        if again {
+            let mut baseline = crate::baseline::Baseline::new();
+            baseline.record("komga", UNKNOWN, "to-ask", ctx.stamp());
+            crate::seed::run::save_baseline(&ctx, &baseline);
+        }
+        let named: Vec<String> = named.iter().map(|one| (*one).to_owned()).collect();
+
+        let before = crate::app::engine::Containers::default();
+        let first = crate::app::engine::first::started(&ctx, &before, &named).await;
+
+        assert!(runner.ran("stop"), "{name}: {first:?}");
+        assert!(
+            first.stopped.contains(&"komga".to_owned()),
+            "{name}: {first:?}"
+        );
+        let holds = |one: &crate::plugin::Proving| {
+            matches!(one.came_to, Some(crate::plugin::Verdict::Passed))
+        };
+        assert_eq!(
+            first.proved.iter().any(holds),
+            name == "claim-owing-keyless" || name == "claim-owing-alone",
+            "{name}: {first:?}"
+        );
+        let (baseline, _) = crate::seed::run::load_baseline(&ctx).starting();
+        assert!(baseline.expected("komga", ELSEWHERE).is_some(), "{name}");
+        assert!(!crate::settings::run::uncoded(&ctx).is_empty(), "{name}");
+    }
+}
+
+/// What entering a new code at `ctx` comes to, the adapter answering `owner` in turn to who holds
+/// the part, and whether anything was stopped.
+async fn entering(
+    ctx: &mut crate::app::Ctx,
+    owner: &[&str],
+) -> (Option<crate::model::SecretEntered>, bool) {
+    ctx.seams.http = keyed(&answering_claims(owner, "ours", 200)) as Arc<dyn Http>;
+    let runner = Arc::new(Recording::answering(Ok(spoke(""))));
+    ctx.seams.runner = runner.clone();
+    let entering = crate::app::Settling::Secret {
+        secret: "komga:claim-code".to_owned(),
+        value: crate::app::Entered::new("4321".to_owned()),
+    };
+    let entered = match crate::settings::run::settings(ctx, &entering).await {
+        Ok(crate::app::Outcome::Settings(report)) => report.entered,
+        _ => None,
+    };
+    (entered, runner.ran("stop"))
+}
+
+/// **A code gets the operator out of a part that was stopped for being somebody else's**: one
+/// entered with nothing emptied stops it again, saying what to empty and what enters the next, and
+/// is not kept; with its configuration emptied nobody holds the part, and the next code starts it,
+/// claims it, and leaves it running with no proof owed and no mark.
+#[tokio::test(start_paused = true)]
+async fn a_new_code_claims_a_part_that_was_stopped_for_being_somebody_elses() {
+    let before = crate::app::engine::Containers::default();
+    let named = ["komga".to_owned(), "komga-adapter".to_owned()];
+    let (mut ctx, _) = running_uncoded("claim-emptied", "theirs").await;
+    let first = crate::app::engine::first::started(&ctx, &before, &named).await;
+    assert!(!first.stopped.is_empty(), "{first:?}");
+
+    let (entered, stopped) = entering(&mut ctx, &["theirs"]).await;
+
+    assert!(stopped, "{entered:?}");
+    let faults: Vec<&String> = entered
+        .iter()
+        .flat_map(|entered| &entered.proved)
+        .filter_map(|one| match &one.came_to {
+            Some(crate::plugin::Verdict::Failed { faults }) => Some(faults),
+            _ => None,
+        })
+        .flatten()
+        .collect();
+    let emptied = crate::plugin::configuration(&super::stack_of(&ctx), "komga");
+    assert!(
+        faults.iter().any(
+            |fault| fault.contains(&format!("empty {}", emptied.display()))
+                && fault.contains("lemonfiber settings secret komga:claim-code")
+        ),
+        "{entered:?}"
+    );
+    assert!(!crate::settings::run::uncoded(&ctx).is_empty());
+
+    let (entered, stopped) = entering(&mut ctx, &["open", "ours"]).await;
+
+    assert!(entered.is_some() && !stopped, "{entered:?}");
+    assert_eq!(recorded(&ctx).as_deref(), Some("ours"), "{entered:?}");
+    let register = crate::app::plugins::read_or_empty(&ctx);
+    assert!(
+        register
+            .installed()
+            .iter()
+            .all(|one| one.owed.is_empty() && one.marked.is_empty()),
+        "{:?}",
+        register.installed()
+    );
 }
 
 /// A context an install of the part goes into, its record saying that it is to be asked again.

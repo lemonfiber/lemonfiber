@@ -110,6 +110,12 @@ pub(crate) fn may_be_held(ctx: &Ctx) -> impl Fn(&str) -> bool {
     }
 }
 
+/// Whether each part is recorded as somebody else's.
+pub(crate) fn elsewhere(ctx: &Ctx) -> impl Fn(&str) -> bool {
+    let (baseline, _) = super::super::load_baseline(ctx).starting();
+    move |id| baseline.expected(id, ELSEWHERE).is_some()
+}
+
 /// Whether `baseline` was changed at `at` by recording whether somebody else holds the part
 /// `id`, which has just said for certain who does.
 pub(super) fn record_elsewhere(baseline: &mut Baseline, id: &str, held: bool, at: Instant) -> bool {

@@ -103,7 +103,7 @@ pub struct SecretEntered {
     /// writes nothing, where that is so.
     pub unrestarted: Option<String>,
     /// Each claim the first start of a service it starts asked, as a seed reports one: a
-    /// part somebody else holds reads as refused and was left running. On a rehearsal, each
+    /// part somebody else holds reads as refused and was left running, unless a proof owed it stopped it again. On a rehearsal, each
     /// claim it would ask.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub claimed: Vec<crate::seed::Wiring>,
@@ -227,7 +227,7 @@ pub struct SettingChange {
     /// The services held back once the change is made, each with what it waits for.
     pub waiting: Vec<Waiting>,
     /// Each claim the first start of a service it starts asked, as a seed reports one: a
-    /// part somebody else holds reads as refused and was left running. On a rehearsal, each
+    /// part somebody else holds reads as refused and was left running, unless a proof owed it stopped it again. On a rehearsal, each
     /// claim it would ask.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub claimed: Vec<crate::seed::Wiring>,

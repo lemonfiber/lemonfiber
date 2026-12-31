@@ -156,29 +156,60 @@ pub fn mount_sources(installed: &Installed, stack: &Path) -> Vec<PathBuf> {
 }
 
 /// Where the accounts that decide who holds one of a plugin's services are kept, where its
-/// manifest names other services of the plugin that keep them.
+/// manifest names other services of the plugin that keep them or it is claimed with a code.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Accounts {
     /// The plugin that brought the services.
     pub plugin: String,
-    /// The mount tree of each service that keeps them.
+    /// The mount tree of each service that keeps them, or its own configuration directory
+    /// where no other does.
     pub trees: Vec<PathBuf>,
+    /// The setting of each code the service is claimed with; empty where it takes none.
+    pub codes: Vec<String>,
 }
 
 impl Accounts {
     /// Where the accounts of `placed`, a service of `installed`, are kept beneath `stack`, or
-    /// nothing where it names no service of `installed` that keeps them.
+    /// nothing where it names no service of `installed` that keeps them and takes no code.
     #[must_use]
     pub fn of(installed: &Installed, placed: &Placed, stack: &Path) -> Option<Self> {
-        let trees: Vec<PathBuf> = installed
+        let codes: Vec<String> = installed
+            .codes(placed)
+            .iter()
+            .map(|code| crate::settings::named(&installed.plugin, code))
+            .collect();
+        let mut trees: Vec<PathBuf> = installed
             .services
             .iter()
             .filter(|one| placed.fields.accounts_in.contains(&one.service))
             .map(|one| mount_tree(stack, &one.service))
             .collect();
+        if trees.is_empty() && !codes.is_empty() {
+            trees.push(configuration(stack, &placed.service));
+        }
         (!trees.is_empty()).then(|| Self {
             plugin: installed.plugin.clone(),
             trees,
+            codes,
+        })
+    }
+
+    /// How the operator frees a service called `name` that is claimed with a code, and claims it
+    /// anew; nothing where it takes none.
+    #[must_use]
+    pub fn recoded(&self, name: &str) -> Option<String> {
+        let entering: Vec<String> = self
+            .codes
+            .iter()
+            .map(|code| format!("lemonfiber settings secret {code}"))
+            .collect();
+        (!entering.is_empty()).then(|| {
+            format!(
+                "empty {} while {name} is stopped, which deletes its settings and all else it \
+                 keeps there, run lemonfiber up, then enter a new code with {}",
+                self.listed(),
+                entering.join(" and ")
+            )
         })
     }
 

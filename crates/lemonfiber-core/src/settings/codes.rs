@@ -10,7 +10,7 @@ use crate::plugin::Installed;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Code {
     /// The part it claims may be held: it is recorded so, by lemonfiber or by somebody else, or
-    /// who holds it is to be asked again.
+    /// who holds it is to be asked again; and no proof owed it stopped it for being somebody else's.
     Settled,
     /// It was entered, and the seconds it holds have not passed.
     Entered,
@@ -37,17 +37,25 @@ impl Codes {
         }
         let secrets = super::Stores::of(ctx).secrets;
         let now = ctx.seconds();
-        let held = crate::seed::run::owning::may_be_held(ctx);
+        let may_be_held = crate::seed::run::owning::may_be_held(ctx);
+        let elsewhere = crate::seed::run::owning::elsewhere(ctx);
         let codes = installed.iter().flat_map(|one| {
-            let (secrets, held) = (&secrets, &held);
-            one.declared.secrets.iter().filter_map(move |secret| {
+            let secrets = &secrets;
+            let marked = |secret: &str| {
+                one.services
+                    .iter()
+                    .filter(|placed| one.codes(placed).contains(secret))
+                    .any(|placed| one.marked.iter().any(|mark| mark.service == placed.service))
+            };
+            let codes = one.declared.secrets.iter().filter_map(|secret| {
                 let lapses = u64::from(secret.lapses_s?);
                 let name = super::named(&one.plugin, &secret.id);
                 let entered = secrets.value(&name).is_some()
                     && secrets
                         .entered_at(&name)
                         .is_some_and(|at| now.saturating_sub(at) < lapses);
-                let stands = if held(&secret.of) {
+                let stopped = elsewhere(&secret.of) && marked(&secret.id);
+                let stands = if may_be_held(&secret.of) && !stopped {
                     Code::Settled
                 } else if entered {
                     Code::Entered
@@ -55,7 +63,8 @@ impl Codes {
                     Code::Awaited
                 };
                 Some((name, stands))
-            })
+            });
+            codes.collect::<Vec<_>>()
         });
         Self(codes.collect())
     }

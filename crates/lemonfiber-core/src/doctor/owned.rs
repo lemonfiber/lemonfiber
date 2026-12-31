@@ -217,7 +217,8 @@ fn asked(part: &Part, held: Option<Result<Owner, Failure>>) -> Verdict {
 }
 
 /// What frees `name` from whoever else holds it: deleting where its `accounts` are kept, or
-/// resetting its configuration where its plugin names nowhere.
+/// resetting its configuration where its plugin names nowhere, and entering a new code where it
+/// is claimed with one.
 fn freeing(name: &str, accounts: Option<&Accounts>) -> Remedy {
     accounts.map_or_else(
         || {
@@ -226,6 +227,9 @@ fn freeing(name: &str, accounts: Option<&Accounts>) -> Remedy {
             ))
         },
         |accounts| {
+            if let Some(recoded) = accounts.recoded(name) {
+                return Remedy::new(format!("If that was not you, {recoded}"));
+            }
             Remedy::new(format!(
                 "Remove {}, delete what is named below, and install it again: only a {name} \
                  holding no account can be claimed",

@@ -52,7 +52,8 @@ pub(crate) use opening::{
     unopened_here, unopened_now, unpublished,
 };
 pub(crate) use recording::{
-    carried_back, claimed_under, forgotten, may_be_held, ours, to_ask, unread_record, unvouched,
+    carried_back, claimed_under, elsewhere, forgotten, may_be_held, ours, to_ask, unread_record,
+    unvouched,
 };
 use recording::{claimed_now, record_elsewhere, record_not_ours, record_ours};
 #[cfg(test)]
@@ -502,8 +503,15 @@ fn not_known(name: &str) -> String {
 
 /// Why lemonfiber leaves `name`, which somebody else holds, as it is, naming the settings
 /// of the secrets it holds for it, and how it is freed: by deleting where its `accounts` are
-/// kept, or by resetting its configuration where its plugin names nowhere.
+/// kept, or by resetting its configuration where its plugin names nowhere; and by a new code
+/// where it is claimed with one.
 pub(crate) fn refusal(name: &str, secrets: &[String], accounts: Option<&Accounts>) -> String {
+    if let Some(recoded) = accounts.and_then(|accounts| accounts.recoded(name)) {
+        return format!(
+            "{name} is claimed already by an account lemonfiber did not claim it for, and \
+             lemonfiber does not take it from them. If that was not you, {recoded}."
+        );
+    }
     let secrets = match secrets {
         [] => "the secret its plugin minted".to_owned(),
         [one] => format!("the secret {one}"),
