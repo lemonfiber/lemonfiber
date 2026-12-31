@@ -10,7 +10,7 @@ use crate::source_tree::{production, sources, test_only};
 const CORE: &str = "crates/lemonfiber-core/src/";
 
 /// The one file that reads the minor a filler declares.
-const READS: &str = "crates/lemonfiber-core/src/wiring/fillers.rs";
+const READS: &str = "crates/lemonfiber-core/src/wiring/fillers/offering.rs";
 
 /// Each way to read the minor a filler declares.
 const MINORS: [&str; 2] = [".declares(", "declared_minor("];
