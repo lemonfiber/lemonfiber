@@ -38,7 +38,7 @@ assert rest.count(SIGNED) == 1 and rest.index(SIGNED) < rest.index("[[plugin]]")
 bundle.write_text(text[:start] + part + rest.replace(SIGNED, SIGNS))
 proving = pathlib.Path("core/crates/lemonfiber-core/src/app/plugins/proving.rs")
 code = proving.read_text()
-asked = "let upstream = installed.upstream_of(placed);"
+asked = "        installed.upstream_of(placed),\n    ));"
 assert code.count(asked) == 1
-proving.write_text(code.replace(asked, "let upstream = installed.upstream_of(placed).filter(|_| false);"))
+proving.write_text(code.replace(asked, "        installed.upstream_of(placed).filter(|_| false),\n    ));"))
 print("the bundle's Jellyfin is 12.4; the published adapters name 10.11.11, and this build does not compare that")
