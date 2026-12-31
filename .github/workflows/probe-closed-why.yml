@@ -1,0 +1,39 @@
+name: probe-closed-why
+on:
+  push:
+    branches: [probe/closed-why]
+concurrency:
+  group: probe-closed-why
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  why:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: The two tests say more
+        run: |
+          python3 - <<'P'
+          p = "crates/lemonfiber-core/src/app/plugins/tests/claiming/coded.rs"
+          t = open(p).read()
+          a = '        assert!(entered.is_ok(), "{name}");\n        assert_eq!(recorded'
+          assert t.count(a) == 1
+          t = t.replace(a, '        assert!(entered.is_ok(), "{name}: {:?}", entered.err());\n        assert_eq!(recorded')
+          a = '                let _ = crate::seed::run::seed(&ctx, false).await;\n            }\n            "claim-lapsed-start"'
+          assert t.count(a) == 1
+          t = t.replace(a, '                let came = crate::seed::run::seed(&ctx, false).await;\n                println!("SEED {:?} STILL {:?}", came.err(), holding(&ctx, &a_password()));\n            }\n            "claim-lapsed-start"')
+          open(p, "w").write(t)
+          P
+      - name: Those two
+        if: "!cancelled()"
+        run: cargo test --locked --no-fail-fast -p lemonfiber-core --lib -- a_lapsed_code_is_dropped a_code_entered_after
+      - name: Every test
+        if: "!cancelled()"
+        run: cargo test --locked --no-fail-fast --workspace
