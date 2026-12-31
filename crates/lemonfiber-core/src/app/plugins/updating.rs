@@ -75,8 +75,7 @@ pub(crate) async fn update(
     let mut wiring = super::standing::standing(ctx, &stack_manifest, (&held, &without), &would);
     let served = crate::seed::run::served(ctx).await;
     unheld(ctx, &stack_manifest, &would, without.installed(), &served)?;
-    let trusted = crate::plugin::first_party::TRUSTED;
-    super::granting::aimed(&would, trusted)?;
+    super::granting::aimed(&would, crate::plugin::first_party::TRUSTED)?;
     let (named, kept) =
         super::granting::asked_again(ctx, &stack_manifest, (&without, &was), &mut would, stamp);
     let planned = super::planned::writes(ctx, &would, stack, Some(&crate::plugin::root(path)))?;
