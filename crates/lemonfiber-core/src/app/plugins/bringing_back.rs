@@ -20,13 +20,15 @@ use super::moving_in::Ran;
 /// which `stood` says, once the install's own changes have gone back, where the rest of the
 /// stack is running, as every start is made; what could not be started again, and each part
 /// that start left running since who holds it could not be checked, said. Where nothing says
-/// what stood, as at an update, each that has run on this machine.
+/// what stood, as at an update, each that has run on this machine. None is started that an
+/// install which was cut off holds back.
 pub(super) async fn brought_back(
     ctx: &Ctx,
     would: &Installed,
     stood: Option<&[Stood]>,
 ) -> Vec<Left> {
     let here = Ran::here(ctx).await;
+    let held = super::cut_off::unfinished(ctx);
     let ran = |service: &str| match stood {
         Some(stood) => stood.iter().any(|one| one.ran && one.service == service),
         None => here.has_run(service),
@@ -35,7 +37,7 @@ pub(super) async fn brought_back(
         .services
         .iter()
         .filter_map(|placed| placed.replaces.clone())
-        .filter(|service| ran(service))
+        .filter(|service| ran(service) && !held.contains(service))
         .collect();
     if replaced.is_empty() || !stack_running(ctx, would).await {
         return Vec::new();

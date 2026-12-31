@@ -3,7 +3,7 @@
 
 use super::cut_short::{carried, returned, started, stopped, written};
 use super::embedding::unmoved;
-use super::fetching::Serving;
+use super::fetching::{from_git, Serving};
 use super::offline::watching;
 use super::*;
 use crate::app::plugins::cut_off::unfinished;
@@ -197,4 +197,30 @@ async fn a_move_cut_off_once_the_new_one_ran_is_stopped() {
             );
         }
     }
+}
+
+/// **An install made again after a move that was cut off once the new one ran, and refused,
+/// starts nothing in its place**: the one before the move ran, and what lies there may be what
+/// the new one made of it.
+#[tokio::test(start_paused = true)]
+async fn an_install_refused_after_a_move_that_was_cut_off_leaves_the_one_before_it_stopped() {
+    let serving = watching();
+    let mut held = container("new", Lifecycle::Running).await;
+    let beside = Reporting::holding(&["sonarr"], Lifecycle::Running, Health::Healthy);
+    held.extend(beside.list("lemonfiber").await.unwrap_or_default());
+    let ctx = cut_off("moved-again-refused", &serving, held);
+
+    let install = report(from_git(&ctx, PART).await).and_then(|one| one.install);
+
+    assert_eq!(install.map(|one| one.recorded), Some(false));
+    let ran = serving.ran();
+    let holds = |argv: &[String], verb: &str| argv.iter().any(|word| word == verb);
+    let taken_off = ran.iter().rposition(|argv| holds(argv, "rm"));
+    let started_again = ran
+        .iter()
+        .rposition(|argv| holds(argv, "up") && argv.last().map(String::as_str) == Some(PART));
+    assert!(taken_off.is_some(), "{ran:?}");
+    assert!(started_again < taken_off, "{ran:?}");
+    assert!(unfinished(&ctx).contains(PART));
+    assert!(held_back(&ctx));
 }
