@@ -27,7 +27,7 @@ pub(crate) use unwritable::Unwritable;
 
 mod recording;
 pub(crate) use recording::{
-    a_plugin_act, aged, env_at, env_without_password, filed, given_secret, held_secret,
+    a_plugin_act, aged, env_at, env_without_password, filed, given_secret, held_secret, kept_as,
     recorded_as, settings_recorded, started_whole, woke,
 };
 

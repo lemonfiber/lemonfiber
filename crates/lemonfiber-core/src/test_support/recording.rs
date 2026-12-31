@@ -71,6 +71,18 @@ pub(crate) fn recorded_as(env: &std::path::Path, key: &str, value: &str) {
     }
 }
 
+/// The name the credential of `ctx`'s stack's `service` ending in `holds` is kept under.
+#[track_caller]
+pub(crate) fn kept_as(ctx: &crate::app::Ctx, service: &str, holds: &str) -> String {
+    let manifest = ctx.stack.checked_manifest(ctx.today()).ok();
+    let named = manifest.and_then(|manifest| {
+        let fillers = crate::app::targets::fillers_here(ctx, &manifest);
+        fillers.setting(fillers.service(service)?, holds)
+    });
+    assert!(named.is_some(), "{service} keeps no credential in {holds}");
+    named.unwrap_or_default()
+}
+
 /// `value` held in the secret store beside the environment file `env`, under the name the
 /// store holds the credential `key` as, the way lemonfiber records one.
 #[track_caller]

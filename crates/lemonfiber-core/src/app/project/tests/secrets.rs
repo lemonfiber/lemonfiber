@@ -238,7 +238,7 @@ fn a_parts_crossing_key_is_read_from_its_holder_and_never_filed() {
     let recorded = |key: &str| {
         crate::app::targets::record_secret(
             &ctx,
-            "SONARR_API_KEY",
+            "LIBRARY_CURATE_TV_API_KEY",
             key,
             crate::app::credentials::OPERATION,
         )

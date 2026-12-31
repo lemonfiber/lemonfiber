@@ -349,12 +349,6 @@ pub(crate) const CREDENTIAL_SUFFIXES: [&str; 4] = [
 /// to it as its own credential.
 pub(crate) const PLUGIN_SETTING: &str = "PLUGIN_";
 
-/// A setting named for one service: its id as an environment name spells it, and then
-/// what the setting holds.
-pub(crate) fn for_service(id: &str, holds: &str) -> String {
-    format!("{}{holds}", lemonfiber_manifest::environment_name(id))
-}
-
 /// A setting named for one installed plugin's service: [`PLUGIN_SETTING`], the plugin's
 /// id and then the service's, each as an environment name spells it with every `_`
 /// written twice and one `_` between them, and then what it holds.

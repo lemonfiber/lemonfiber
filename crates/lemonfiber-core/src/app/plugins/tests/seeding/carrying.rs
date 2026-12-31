@@ -53,7 +53,7 @@ fn minted_moved(
     let env = ctx.settings.env_file.clone().unwrap_or_default();
     crate::test_support::recorded_as(
         &env,
-        &crate::config::for_service(RESERVED, crate::config::API_KEY_SUFFIX),
+        &crate::test_support::kept_as(ctx, RESERVED, crate::config::API_KEY_SUFFIX),
         RECORDED,
     );
     let mut would = crate::plugin::Installed::of(manifest);
@@ -278,7 +278,7 @@ fn minted_moving_in(
     if let Some(key) = recorded {
         crate::test_support::recorded_as(
             &env,
-            &crate::config::for_service(&plugin, crate::config::API_KEY_SUFFIX),
+            &crate::test_support::kept_as(&ctx, &plugin, crate::config::API_KEY_SUFFIX),
             key,
         );
     }

@@ -42,8 +42,7 @@ async fn told_with(name: &str, prepared: fn(&crate::app::Ctx)) -> Vec<String> {
     ]);
     let ctx = proving(name, runner, http.clone());
     let env = ctx.settings.env_file.clone().unwrap_or_default();
-    let key = crate::config::for_service("sonarr", crate::config::API_KEY_SUFFIX);
-    crate::test_support::recorded_as(&env, &key, "k3y");
+    crate::test_support::recorded_as(&env, "LIBRARY_CURATE_TV_API_KEY", "k3y");
     prepared(&ctx);
     let plugin = source(name, &format!("{PROVING}{TELLING}"));
     let at = crate::plugin::Source::Path(plugin.to_path_buf());
