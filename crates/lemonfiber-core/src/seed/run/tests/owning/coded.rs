@@ -40,6 +40,7 @@ fn coded() -> crate::plugin::Installed {
         needed_to_start: false,
         lapses_s: Some(LAPSES_S),
         captured: false,
+        tried: None,
     }];
     installed
 }

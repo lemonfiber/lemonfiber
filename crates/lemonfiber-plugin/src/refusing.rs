@@ -59,6 +59,7 @@ mod shaping;
 mod speaking;
 mod standing_in;
 mod stopping;
+mod trying;
 
 pub use installing::uninstallable;
 pub use recipes::{
@@ -96,6 +97,7 @@ pub fn refusals(manifest: &Manifest, occupied: &[&str]) -> Vec<Violation> {
     minting::minted(manifest, &mut found);
     minting::stood_in(manifest, &mut found);
     minting::lapsing(manifest, &mut found);
+    trying::declared(manifest, &mut found);
     granting::aimed(manifest, &mut found);
     naming::wired(manifest, &mut found);
     asking::asked(manifest, &mut found);

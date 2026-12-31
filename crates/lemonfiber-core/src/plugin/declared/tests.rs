@@ -111,6 +111,7 @@ fn what_a_plugin_declared_is_kept_as_it_declared_it() {
                 needed_to_start: false,
                 lapses_s: None,
                 captured: true,
+                tried: None,
             }],
         })
     );
@@ -167,6 +168,7 @@ fn a_secret_nothing_waits_for_is_awaited_and_optional_and_a_minted_one_is_neithe
         needed_to_start: false,
         lapses_s: None,
         captured: false,
+        tried: None,
     };
     for minted in [false, true] {
         let declared = Declaration {
@@ -221,4 +223,53 @@ fn a_secret_nothing_waits_for_is_awaited_and_optional_and_a_minted_one_is_neithe
 fn a_record_that_kept_none_of_this_reads_as_declaring_nothing() {
     let read: Result<Declaration, _> = serde_json::from_str("{}");
     assert_eq!(read.ok(), Some(Declaration::default()));
+}
+
+/// A secret is asked for by the request it declares, and one declared `with` another by that
+/// one's; a secret declaring neither, one this plugin has not and one `with` another that has
+/// no request are asked for by none.
+#[test]
+fn a_secret_is_tried_by_the_request_it_or_the_one_it_is_with_declares() {
+    let text = format!(
+        "{DECLARING}{}",
+        r#"
+[[secret]]
+id    = "key"
+of    = "komga"
+why   = "w"
+tried = { url = "https://api.example.org/login", json = { key = { secret = "key" }, pin = { secret = "pin" } }, taken = [200], refused = [401] }
+
+[[secret]]
+id    = "pin"
+of    = "komga"
+why   = "w"
+tried = { with = "key" }
+
+[[secret]]
+id    = "lost"
+of    = "komga"
+why   = "w"
+tried = { with = "pin" }
+
+[[secret]]
+id  = "untried"
+of  = "komga"
+why = "w"
+"#
+    );
+    let declared = Manifest::from_toml(&text).map(|manifest| Declaration::of(&manifest));
+    assert!(declared.is_ok(), "{declared:?}");
+    let declared = declared.unwrap_or_default();
+    let asked = |id: &str| declared.tried(id).map(|request| request.url.as_str());
+
+    assert_eq!(asked("key"), Some("https://api.example.org/login"));
+    assert_eq!(asked("pin"), asked("key"));
+    for none in ["lost", "untried", "gone"] {
+        assert_eq!(asked(none), None, "{none}");
+    }
+    let kept = serde_json::to_string(&declared).unwrap_or_default();
+    assert_eq!(
+        serde_json::from_str::<Declaration>(&kept).ok(),
+        Some(declared)
+    );
 }

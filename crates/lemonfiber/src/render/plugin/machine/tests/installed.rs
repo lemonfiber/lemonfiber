@@ -360,6 +360,7 @@ fn what_an_adapter_runs_without_is_named_with_why_and_the_command_that_gives_it(
         needed_to_start: false,
         lapses_s: None,
         captured: false,
+        tried: None,
     };
     would.declared.secrets = vec![secret("tracker-keys"), secret("unhanded")];
     for placed in &mut would.services {

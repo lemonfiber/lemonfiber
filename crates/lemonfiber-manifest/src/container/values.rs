@@ -3,6 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::choices::{Choice, Needs};
+use super::trying::Tried;
 use super::{is_api_name, MEDIA};
 use crate::validate::is_core_name;
 
@@ -180,6 +181,9 @@ pub struct Secret {
     /// The values of other settings under which it is asked for and held.
     #[serde(default, skip_serializing_if = "Needs::is_empty")]
     pub needs: Needs,
+    /// The one request that tells whether a value the operator enters is accepted.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tried: Option<Tried>,
 }
 
 impl Secret {

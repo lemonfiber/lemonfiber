@@ -30,6 +30,7 @@ fn keeping(plugin: &str, setting: &str, was: &str, secret: Option<&str>) -> supe
             needed_to_start: false,
             lapses_s: None,
             captured: false,
+            tried: None,
         })
         .into_iter()
         .collect();
