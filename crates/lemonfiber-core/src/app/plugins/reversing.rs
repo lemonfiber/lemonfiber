@@ -73,13 +73,17 @@ pub(super) async fn reversing(
     stack: &Path,
     stamp: Instant,
 ) -> Reversal {
+    let stood = crate::settings::before::begun(ctx, &would.plugin)
+        .ok()
+        .flatten()
+        .and_then(|begun| begun.stood);
     let off = super::proving::removed(ctx, would, stack).await;
     let mut back = files_back(ctx, would, stack, stamp).await;
     if !off {
         back.left.push(still_running(&would.plugin));
     }
     back.left
-        .extend(super::bringing_back::brought_back(ctx, would).await);
+        .extend(super::bringing_back::brought_back(ctx, would, stood.as_deref()).await);
     back
 }
 

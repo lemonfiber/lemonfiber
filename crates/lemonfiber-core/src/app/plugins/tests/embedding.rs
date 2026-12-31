@@ -112,15 +112,20 @@ async fn a_plugin_the_bundle_installs_moves_in_place_of_the_stack_service_it_rep
     assert_eq!(counted(reading(&ctx).await), Some(1));
 }
 
-/// A move in place whose install is put back starts the stack's own service again where
-/// the rest of the stack is running, says so where Compose would not start it, and leaves
-/// a stopped stack stopped.
+/// A move in place whose install is put back starts the stack's own service again where it
+/// ran and the rest of the stack is running, says so where Compose would not start it, and
+/// leaves a stopped stack stopped. Where nothing of it ran and only its files are there, as a
+/// plugin of that id taken off leaves them, nothing of it is started.
 #[tokio::test]
 async fn a_move_put_back_starts_the_stack_service_again_where_the_stack_runs() {
-    for (name, running, refusing) in [
-        ("embedded-put-back", true, None),
-        ("embedded-put-back-stopped", false, None),
-        ("embedded-put-back-refused", true, Some("up")),
+    let beside: &[&str] = &[BUNDLED, ADAPTER, "sonarr"];
+    let alone: &[&str] = &[BUNDLED, ADAPTER];
+    let others: &[&str] = &["sonarr"];
+    for (name, held, is_started, refusing) in [
+        ("embedded-put-back", beside, true, None),
+        ("embedded-put-back-stopped", alone, false, None),
+        ("embedded-put-back-refused", beside, true, Some("up")),
+        ("embedded-put-back-left-over", others, false, None),
     ] {
         let watching = super::offline::refusing(refusing);
         let mut ctx =
@@ -132,14 +137,9 @@ async fn a_move_put_back_starts_the_stack_service_again_where_the_stack_runs() {
                 ),
                 ("", lemonfiber_fixtures::http::Answer::reply(500, "")),
             ]));
-        let others: &[&str] = if running {
-            &[BUNDLED, ADAPTER, "sonarr"]
-        } else {
-            &[BUNDLED, ADAPTER]
-        };
         ctx.seams.runner = watching.clone();
         ctx.seams.engine = Arc::new(
-            Reporting::holding(others, Lifecycle::Running, Health::Healthy)
+            Reporting::holding(held, Lifecycle::Running, Health::Healthy)
                 .publishing(&[(BUNDLED, "127.0.0.1", 8095), (ADAPTER, "127.0.0.1", 8080)]),
         );
 
@@ -169,7 +169,7 @@ async fn a_move_put_back_starts_the_stack_service_again_where_the_stack_runs() {
         assert!(taken_off.is_some(), "{name}: {asked:?}");
         assert_eq!(
             started_again.is_some_and(|at| taken_off.is_some_and(|off| at > off)),
-            running,
+            is_started,
             "{name}: {asked:?}"
         );
     }

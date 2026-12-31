@@ -5,27 +5,37 @@
 //! recreates that container from the plugin's definition, and taking the plugin back off
 //! the machine removes it. Putting the files back restores the stack's own definition and
 //! starts nothing, so a running stack would be left without the service. A part whose
-//! stack service had never run here had nothing in its place, so nothing is started for
-//! it, and the next start offers its install again.
+//! stack service did not run as the install began had nothing in its place, whatever a
+//! plugin of that id left in its directory, so nothing is started for it.
 
 use crate::plugin::Installed;
 use crate::ports::docker::Lifecycle;
+use crate::settings::before::Stood;
 
 use super::super::putting_back::Left;
 use super::super::Ctx;
 use super::moving_in::Ran;
 
-/// Start each stack service `would` was moving in place of that has run on this machine
-/// once the install's own changes have gone back, where the rest of the stack is running,
-/// as every start is made; what could not be started again, and each part that start
-/// left running since who holds it could not be checked, said.
-pub(super) async fn brought_back(ctx: &Ctx, would: &Installed) -> Vec<Left> {
-    let ran = Ran::here(ctx).await;
+/// Start each stack service `would` was moving in place of that ran as its install began,
+/// which `stood` says, once the install's own changes have gone back, where the rest of the
+/// stack is running, as every start is made; what could not be started again, and each part
+/// that start left running since who holds it could not be checked, said. Where nothing says
+/// what stood, as at an update, each that has run on this machine.
+pub(super) async fn brought_back(
+    ctx: &Ctx,
+    would: &Installed,
+    stood: Option<&[Stood]>,
+) -> Vec<Left> {
+    let here = Ran::here(ctx).await;
+    let ran = |service: &str| match stood {
+        Some(stood) => stood.iter().any(|one| one.ran && one.service == service),
+        None => here.has_run(service),
+    };
     let replaced: Vec<String> = would
         .services
         .iter()
         .filter_map(|placed| placed.replaces.clone())
-        .filter(|service| ran.has_run(service))
+        .filter(|service| ran(service))
         .collect();
     if replaced.is_empty() || !stack_running(ctx, would).await {
         return Vec::new();
