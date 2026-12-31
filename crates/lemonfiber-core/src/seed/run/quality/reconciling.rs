@@ -47,8 +47,16 @@ pub(crate) async fn reconciled(
     let mut found = Vec::new();
     for holding in holding(fillers) {
         let Some(syncer) = syncer(ctx, fillers, holding.asker).await else {
-            found.extend(unasked(ctx, &holding));
+            let why = format!("{} cannot be asked yet", holding.asker.name);
+            found.extend(unasked(ctx, &holding, &why));
             continue;
+        };
+        let owed = match noted(ctx, &syncer) {
+            Ok(owed) => owed,
+            Err(why) => {
+                found.extend(unasked(ctx, &holding, &why));
+                continue;
+            }
         };
         let adapter = sync::Adapter(syncer.adapter().clone());
         let (mut ours, mut restart) = (Vec::new(), false);
@@ -124,12 +132,39 @@ pub(crate) async fn reconciled(
                 ..held_to(ctx, curator, media_type, &held, &intended, kept)
             });
         }
-        if restart {
-            restarted(ctx, &syncer, &mut ours, &secrets).await;
-        }
+        settled(ctx, &syncer, (owed, restart), (&mut ours, &secrets)).await;
         found.extend(ours);
     }
     found
+}
+
+/// Note the restart `syncer` may need for what is about to be written: whether it already
+/// owed one, and never on a rehearsal.
+///
+/// # Errors
+///
+/// Why it cannot be noted.
+fn noted(ctx: &Ctx, syncer: &super::Restarting) -> Result<bool, String> {
+    if ctx.dry_run {
+        Ok(false)
+    } else {
+        syncer.noting(ctx)
+    }
+}
+
+/// The sync started again where it `owed` a restart or needs one for what was written, and
+/// the note of it let go of where it needs none.
+async fn settled(
+    ctx: &Ctx,
+    syncer: &super::Restarting,
+    (owed, restart): (bool, bool),
+    (ours, secrets): (&mut [QualitySync], &[String]),
+) {
+    if restart || owed {
+        restarted(ctx, syncer, ours, secrets).await;
+    } else if !ctx.dry_run {
+        syncer.unhanded(ctx, owed);
+    }
 }
 
 /// The sync started again so it takes up what was written to it, and where it did not
@@ -140,7 +175,7 @@ async fn restarted(
     ours: &mut [QualitySync],
     secrets: &[String],
 ) {
-    let State::Failed { detail } = syncer.taken_up(ctx, Ok(Applied::OnRestart)).await else {
+    let State::Failed { detail } = syncer.applied(ctx, true, Ok(Applied::OnRestart)).await else {
         return;
     };
     for one in ours

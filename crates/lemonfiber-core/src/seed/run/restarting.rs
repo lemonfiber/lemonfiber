@@ -64,29 +64,93 @@ impl Restarting {
     }
 
     /// Whether the upstream was handed something it has not started again to read.
-    pub(super) fn owes(&self, ctx: &Ctx) -> bool {
-        owed::owes(ctx, &self.upstream)
+    ///
+    /// # Errors
+    ///
+    /// What a connection rests in where that cannot be told.
+    pub(super) fn owes(&self, ctx: &Ctx) -> Result<bool, State> {
+        owed::owes(ctx, &self.upstream).map_err(unkept)
+    }
+
+    /// Note the restart something about to be handed over may need: whether the upstream
+    /// already owed one.
+    ///
+    /// # Errors
+    ///
+    /// Why it cannot be noted, so nothing is handed over.
+    pub(super) fn noting(&self, ctx: &Ctx) -> Result<bool, String> {
+        owed::noted(ctx, &self.upstream)
+    }
+
+    /// Let go of what [`Self::noting`] noted, where nothing was handed over after all and
+    /// the upstream had not `owed` a restart before it.
+    pub(super) fn unhanded(&self, ctx: &Ctx, owed: bool) {
+        if !owed {
+            owed::settled(ctx, &self.upstream);
+        }
     }
 
     /// What `apply` comes to once it is made, as [`Self::taken_up`] says it, the restart it
     /// may need noted first and let go of once it came through. An upstream that already owed
     /// one is started again whatever `apply` answers.
     pub(super) async fn applying(&self, ctx: &Ctx, apply: Applying<'_>) -> State {
-        match owed::noted(ctx, &self.upstream) {
+        match self.noting(ctx) {
             Ok(owed) => self.applied(ctx, owed, apply.await).await,
-            Err(unnoted) => unnoted,
+            Err(why) => unkept(why),
         }
     }
 
     /// What `applied` comes to, as [`Self::applying`] says it, the upstream having `owed` a
     /// restart before it.
-    async fn applied(&self, ctx: &Ctx, owed: bool, applied: Result<Applied, Failure>) -> State {
+    pub(super) async fn applied(
+        &self,
+        ctx: &Ctx,
+        owed: bool,
+        applied: Result<Applied, Failure>,
+    ) -> State {
         let applied = applied.map(|applied| if owed { Applied::OnRestart } else { applied });
         let state = self.taken_up(ctx, applied).await;
         if matches!(state, State::Wired | State::Restarted { .. }) {
             owed::settled(ctx, &self.upstream);
         }
         state
+    }
+
+    /// What an upstream that holds everything already comes to: its rehearsal sibling, where
+    /// an earlier restart left it as it was, started again on its own once the gate passes
+    /// it, and said to be left until then.
+    pub(super) async fn already(&self, ctx: &Ctx) -> State {
+        let Some(rehearsal) = &self.rehearsal else {
+            return State::AlreadyWired;
+        };
+        match owed::owes(ctx, rehearsal) {
+            Err(why) => return unkept(why),
+            Ok(false) => return State::AlreadyWired,
+            Ok(true) if ctx.dry_run => {
+                return would(None, &format!("what {} holds", self.upstream), rehearsal);
+            }
+            Ok(true) => {}
+        }
+        match held_back(ctx, rehearsal) {
+            Ok(Some(reason)) => return State::Skipped { reason },
+            Ok(None) => {}
+            Err(detail) => return State::Failed { detail },
+        }
+        match restart(ctx, rehearsal).await {
+            Ok(()) => {
+                owed::settled(ctx, rehearsal);
+                State::Restarted {
+                    service: rehearsal.clone(),
+                    left: None,
+                }
+            }
+            Err(why) => State::Failed {
+                detail: format!(
+                    "{rehearsal} takes up what changed only once it starts again, and starting \
+                     it again failed: {why}"
+                ),
+            },
+        }
     }
 
     /// What `applied` comes to: written and in force, or in force once the upstream
@@ -128,7 +192,8 @@ impl Restarting {
     /// then the upstream where the one gate passes it as `chooser` chose it, each journalled
     /// first, its adapter then waited on until it says the upstream answers: the sibling
     /// the gate holds back, left as it is, and why; nothing where none was left. The upstream
-    /// starts last, so one running with what was applied leaves no restart of either owed.
+    /// starts last, so one running with what was applied leaves no restart of either owed but
+    /// that of a sibling held back, which is noted.
     ///
     /// # Errors
     ///
@@ -139,32 +204,45 @@ impl Restarting {
         ctx: &Ctx,
         chooser: Chooser,
     ) -> Result<Option<String>, String> {
-        let (sibling, left) = match &self.rehearsal {
-            None => (None, None),
-            Some(rehearsal) => {
-                let restart = Action::Restart(vec![rehearsal.clone()]);
-                match crate::app::engine::admitted(ctx, &restart, None, Chooser::Naming) {
-                    Ok(()) => (Some(rehearsal), None),
-                    Err(refused) if crate::app::engine::holds(&refused) => (
-                        None,
-                        Some(format!(
-                            "{rehearsal} was left as it is: {}",
-                            refused.summary
-                        )),
-                    ),
-                    Err(refused) => return Err(refused.summary),
-                }
-            }
-        };
-        if let Some(rehearsal) = sibling {
+        let mut left = None;
+        if let Some(rehearsal) = &self.rehearsal {
+            left = held_back(ctx, rehearsal)?;
             let upstream = Action::Restart(vec![self.upstream.clone()]);
             crate::app::engine::admitted(ctx, &upstream, None, chooser)
                 .map_err(|refused| refused.summary)?;
-            restart(ctx, rehearsal).await?;
+            owed::noted(ctx, rehearsal)?;
+            if left.is_none() {
+                restart(ctx, rehearsal).await?;
+                owed::settled(ctx, rehearsal);
+            }
         }
         restart_as(ctx, &self.upstream, chooser).await?;
         answering(&self.adapter).await;
         Ok(left)
+    }
+}
+
+/// What a connection rests in where the notes of what is owed a restart cannot be read or
+/// written, for `why`.
+fn unkept(why: String) -> State {
+    State::Failed { detail: why }
+}
+
+/// Why the gate holds a restart of the rehearsal sibling `rehearsal` back, said as what was
+/// left; nothing where it passes one a seed names.
+///
+/// # Errors
+///
+/// Why it is refused, where that is for anything but being held back.
+fn held_back(ctx: &Ctx, rehearsal: &str) -> Result<Option<String>, String> {
+    let restart = Action::Restart(vec![rehearsal.to_owned()]);
+    match crate::app::engine::admitted(ctx, &restart, None, Chooser::Naming) {
+        Ok(()) => Ok(None),
+        Err(refused) if crate::app::engine::holds(&refused) => Ok(Some(format!(
+            "{rehearsal} was left as it is: {}",
+            refused.summary
+        ))),
+        Err(refused) => Err(refused.summary),
     }
 }
 

@@ -44,7 +44,8 @@ pub(crate) async fn proved(
     let mut found = Vec::new();
     for holding in holding(fillers) {
         let Some(syncer) = syncer(ctx, fillers, holding.asker).await else {
-            found.extend(unasked(ctx, &holding));
+            let why = format!("{} cannot be asked yet", holding.asker.name);
+            found.extend(unasked(ctx, &holding, &why));
             continue;
         };
         let adapter = sync::Adapter(syncer.adapter().clone());
@@ -121,10 +122,8 @@ pub(super) fn waiting(
     }
 }
 
-/// Every curator `holding` holds, answered unconfigured because its sync cannot be asked
-/// yet.
-pub(super) fn unasked(ctx: &Ctx, holding: &Holding<'_>) -> Vec<QualitySync> {
-    let why = format!("{} cannot be asked yet", holding.asker.name);
+/// Every curator `holding` holds, answered unconfigured for `why`.
+pub(super) fn unasked(ctx: &Ctx, holding: &Holding<'_>, why: &str) -> Vec<QualitySync> {
     holding
         .curators
         .iter()
@@ -134,7 +133,7 @@ pub(super) fn unasked(ctx: &Ctx, holding: &Holding<'_>) -> Vec<QualitySync> {
                 curator,
                 media_type,
                 SyncState::Unconfigured,
-                why.clone(),
+                why.to_owned(),
                 ctx,
             )
         })

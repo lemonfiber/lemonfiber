@@ -134,6 +134,12 @@ async fn a_proxy_not_started_again_is_applied_the_table_it_answers() {
         "{owed:?}"
     );
     assert_eq!(applied(&http).len(), 1);
+
+    let at = crate::app::targets::beside_env(&ctx, crate::config::paths::OWED_RESTARTS);
+    assert!(at.is_some_and(|at| std::fs::write(at, "not a record").is_ok()));
+    let untold = seeded(&ctx, &project, true).await;
+    assert!(matches!(untold, Some(State::Failed { .. })), "{untold:?}");
+    assert_eq!(applied(&http).len(), 1);
 }
 
 #[tokio::test]

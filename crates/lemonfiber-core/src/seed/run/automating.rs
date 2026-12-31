@@ -130,7 +130,7 @@ async fn settled(
     ours: &str,
 ) -> State {
     match handed {
-        Ok(Handed::Unchanged) => State::AlreadyWired,
+        Ok(Handed::Unchanged) => tool.already(ctx).await,
         Ok(Handed::Changed) if ctx.dry_run => State::WouldWire {
             yours: None,
             ours: Some(ours.to_owned()),

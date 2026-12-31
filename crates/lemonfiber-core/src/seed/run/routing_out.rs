@@ -53,16 +53,20 @@ async fn routed_out(
 }
 
 /// Ask the adapter `restarting` holds what way out of the machine its upstream holds and,
-/// where it is not `wanted` or was not started again to read it, journal and write `wanted` and start the upstream again; on a
-/// rehearsal, say what would be written.
+/// where it is not `wanted` or was not started again to read it, journal and write `wanted`
+/// and start the upstream again; on a rehearsal, say what would be written.
 async fn routed(ctx: &Ctx, restarting: &Restarting, wanted: &RouteOut) -> State {
     let intake = intake::Adapter(restarting.adapter().clone());
     let held = match intake.route_out().await {
         Ok(held) => held,
         Err(failure) => return crate::seed::unreached(&failure),
     };
-    if held == *wanted && !restarting.owes(ctx) {
-        return State::AlreadyWired;
+    let owed = match restarting.owes(ctx) {
+        Ok(owed) => owed,
+        Err(untold) => return untold,
+    };
+    if held == *wanted && !owed {
+        return restarting.already(ctx).await;
     }
     if ctx.dry_run {
         return restarting.would(

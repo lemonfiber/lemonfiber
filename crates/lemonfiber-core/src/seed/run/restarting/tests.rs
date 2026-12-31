@@ -439,20 +439,20 @@ async fn a_restart_that_failed_is_owed_until_one_comes_through() {
         "restarting-owed",
         Arc::new(Recording::answering(Ok(failing))),
     );
-    assert!(!restarting().owes(&ctx));
+    assert_eq!(restarting().owes(&ctx), Ok(false));
 
     let failed = restarting()
         .applying(&ctx, applying(Applied::OnRestart))
         .await;
 
     assert!(matches!(failed, State::Failed { .. }), "{failed:?}");
-    assert!(restarting().owes(&ctx));
+    assert_eq!(restarting().owes(&ctx), Ok(true));
     let runner = ran();
     ctx.seams.runner = runner.clone();
     let again = restarting().applying(&ctx, applying(Applied::Now)).await;
     assert!(matches!(again, State::Restarted { .. }), "{again:?}");
     assert_eq!(restarts(&runner), 1);
-    assert!(!restarting().owes(&ctx));
+    assert_eq!(restarting().owes(&ctx), Ok(false));
 }
 
 #[tokio::test(start_paused = true)]
@@ -463,7 +463,7 @@ async fn what_is_in_force_at_once_owes_no_restart() {
     let state = restarting().applying(&ctx, applying(Applied::Now)).await;
 
     assert_eq!(state, State::Wired);
-    assert!(!restarting().owes(&ctx));
+    assert_eq!(restarting().owes(&ctx), Ok(false));
     assert_eq!(restarts(&runner), 0);
 }
 
@@ -486,4 +486,93 @@ async fn nothing_is_applied_where_its_restart_cannot_be_noted() {
 
     assert!(matches!(state, State::Failed { .. }), "{state:?}");
     assert!(!asked.into_inner());
+}
+
+/// The media server with its adapter as the rehearsal sibling it restarts.
+fn beside_a_sibling() -> Restarting {
+    Restarting {
+        rehearsal: Some("jellyfin-adapter".to_owned()),
+        ..restarting()
+    }
+}
+
+/// The upstream took up what changed and its sibling did not, so later passes find the
+/// upstream as it should be: the sibling is said to be left until the gate passes it, and
+/// then started again alone.
+#[tokio::test(start_paused = true)]
+async fn a_sibling_left_as_it_was_is_started_again_alone_once_the_gate_passes_it() {
+    let runner = ran();
+    let mut ctx = machine("restarting-sibling-later", runner.clone());
+    assert_eq!(beside_a_sibling().already(&ctx).await, State::AlreadyWired);
+    let plugins = crate::app::targets::beside_env(&ctx, crate::config::paths::PLUGINS);
+    let installed = plugins.as_ref().and_then(|at| std::fs::read(at).ok());
+    let at = sibling_owing(&ctx);
+    let left = beside_a_sibling()
+        .applying(&ctx, applying(Applied::OnRestart))
+        .await;
+    assert!(
+        matches!(&left, State::Restarted { service, left: Some(_) } if service == "jellyfin"),
+        "{left:?}"
+    );
+    assert_eq!(restarting().owes(&ctx), Ok(false));
+
+    let still = beside_a_sibling().already(&ctx).await;
+    assert!(
+        matches!(&still, State::Skipped { reason }
+            if reason.starts_with("jellyfin-adapter was left as it is: ")),
+        "{still:?}"
+    );
+    assert_eq!(restarts(&runner), 1);
+
+    assert!(installed.is_some_and(|installed| std::fs::write(&at, installed).is_ok()));
+    ctx.dry_run = true;
+    let would = beside_a_sibling().already(&ctx).await;
+    assert!(
+        matches!(&would, State::WouldWire { ours: Some(ours), .. }
+            if ours.ends_with("jellyfin-adapter may restart to take it up")),
+        "{would:?}"
+    );
+    ctx.dry_run = false;
+    assert_eq!(
+        beside_a_sibling().already(&ctx).await,
+        State::Restarted {
+            service: "jellyfin-adapter".to_owned(),
+            left: None,
+        }
+    );
+    assert_eq!(restarts(&runner), 2);
+    assert_eq!(beside_a_sibling().already(&ctx).await, State::AlreadyWired);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_sibling_that_cannot_be_told_of_or_started_is_said_not_to_have_been() {
+    let failing = Output {
+        status: Some(1),
+        stdout: String::new(),
+        stderr: "no such container".to_owned(),
+    };
+    let ctx = machine(
+        "restarting-sibling-failing",
+        Arc::new(Recording::answering(Ok(failing))),
+    );
+    assert_eq!(super::owed::noted(&ctx, "jellyfin-adapter"), Ok(false));
+
+    let failed = beside_a_sibling().already(&ctx).await;
+    assert!(
+        matches!(&failed, State::Failed { detail } if detail.ends_with("no such container")),
+        "{failed:?}"
+    );
+
+    let register = sibling_owing(&ctx);
+    assert!(std::fs::write(&register, "not a record").is_ok());
+    let unread = beside_a_sibling().already(&ctx).await;
+    assert!(matches!(unread, State::Failed { .. }), "{unread:?}");
+
+    let at = crate::app::targets::beside_env(&ctx, crate::config::paths::OWED_RESTARTS);
+    assert!(at.is_some_and(|at| std::fs::write(at, "not a record").is_ok()));
+    let untold = beside_a_sibling().already(&ctx).await;
+    assert!(
+        matches!(&untold, State::Failed { detail } if detail.contains("owed-restarts.json")),
+        "{untold:?}"
+    );
 }

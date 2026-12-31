@@ -103,7 +103,7 @@ async fn put_back(
 ) -> Result<Option<StackEdit>, String> {
     let adapter = sync::Adapter(syncer.adapter().clone());
     let mut held = masked::held(ctx)?;
-    let (mut replaced, mut restart) = (None, false);
+    let (mut replaced, mut restart, mut noted) = (None, false, None);
     for (curator, which, at) in curators {
         let api_key = super::keys::minted_key(ctx, curator)
             .ok_or_else(|| format!("lemonfiber holds no key for {}", curator.name))?;
@@ -113,6 +113,8 @@ async fn put_back(
             adapter.edited(&profiled).await
         } else {
             reconciling::recorded(ctx, fillers, &adapter, curator, &profiled, &held).await?;
+            let owed = syncer.noting(ctx)?;
+            noted.get_or_insert(owed);
             adapter.reapply(&profiled).await.map(|reapplied| {
                 restart |= reapplied.applied == Applied::OnRestart;
                 reapplied.replaced
@@ -123,8 +125,13 @@ async fn put_back(
         .transpose()?;
         replaced = replaced.or(edit);
     }
-    if restart {
-        if let State::Failed { detail } = syncer.taken_up(ctx, Ok(Applied::OnRestart)).await {
+    if let Some(owed) = noted {
+        let applied = if restart {
+            Applied::OnRestart
+        } else {
+            Applied::Now
+        };
+        if let State::Failed { detail } = syncer.applied(ctx, owed, Ok(applied)).await {
             return Err(detail);
         }
     }
@@ -202,13 +209,16 @@ pub(crate) async fn reprofile(
         };
         let state = match crate::quality::run::load_selection(ctx) {
             Ok(selection) => {
-                let applied = sync::Adapter(syncer.adapter().clone())
-                    .apply(&profiled(*which, at, api_key, &selection))
-                    .await;
-                if applied.is_ok() {
-                    proving::written(ctx, &curator.id).await;
-                }
-                syncer.taken_up(ctx, applied).await
+                let profiled = profiled(*which, at, api_key, &selection);
+                let handing = async {
+                    let sync = sync::Adapter(syncer.adapter().clone());
+                    let applied = sync.apply(&profiled).await;
+                    if applied.is_ok() {
+                        proving::written(ctx, &curator.id).await;
+                    }
+                    applied
+                };
+                syncer.applying(ctx, Box::pin(handing)).await
             }
             Err(problem) => State::Failed {
                 detail: problem.summary,
@@ -279,7 +289,12 @@ async fn hold(
         Err(failure) => return crate::seed::unreached(&failure),
     };
     if applied == Some(profiled.preset) {
-        return State::AlreadyWired;
+        return match restarting.owes(ctx) {
+            Err(untold) => untold,
+            Ok(false) => restarting.already(ctx).await,
+            Ok(true) if ctx.dry_run => restarting.would(None, profiled.preset.label()),
+            Ok(true) => restarting.applied(ctx, true, Ok(Applied::OnRestart)).await,
+        };
     }
     if ctx.dry_run {
         return restarting.would(
@@ -315,16 +330,23 @@ async fn rewritten(
         Err(detail) => return State::Failed { detail },
     };
     masking.push(profiled.api_key.clone());
+    let owed = match restarting.noting(ctx) {
+        Ok(owed) => owed,
+        Err(detail) => return State::Failed { detail },
+    };
     let stopped = match reconciling::changed(
         ctx, fillers, syncer, curator, profiled, &masking, handing,
     )
     .await
     {
-        Ok(took) => return restarting.taken_up(ctx, Ok(took)).await,
+        Ok(took) => return restarting.applied(ctx, owed, Ok(took)).await,
         Err(stopped) => stopped,
     };
-    if let Some(took) = stopped.took {
-        restarting.taken_up(ctx, Ok(took)).await;
+    match stopped.took {
+        Some(took) => {
+            restarting.applied(ctx, owed, Ok(took)).await;
+        }
+        None => restarting.unhanded(ctx, owed),
     }
     match stopped.standing {
         Some(SyncState::Unreached | SyncState::SourceUnavailable) => State::Skipped {

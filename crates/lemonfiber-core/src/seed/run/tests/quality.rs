@@ -406,6 +406,82 @@ async fn a_sync_taking_it_up_only_once_it_restarts_is_restarted_or_said_not_to_h
     );
 }
 
+/// A sync answers the preset it was handed whether or not it ran with it since, so one whose
+/// restart failed is started again by the next seed, once.
+#[tokio::test(start_paused = true)]
+async fn a_sync_not_started_again_is_started_by_the_next_seed() {
+    let http = Fake::by_path(vec![
+        (EDITED, Answer::reply(200, NOTHING_EDITED)),
+        (APPLIED, Answer::reply(200, "\"balanced\"")),
+        ("/lemonfiber/adapter/v1/ready", Answer::reply(200, "true")),
+    ]);
+    let mut ctx = curating_machine("quality-owed", &http);
+    ctx.seams.runner = crate::test_support::egress::ran();
+    let fillers = managed_fillers(&ctx);
+    let states = |wirings: Vec<crate::seed::Wiring>| {
+        let states = wirings.into_iter().map(|one| one.state);
+        states.collect::<Vec<_>>()
+    };
+    let sync = "sync";
+    assert_eq!(super::super::restarting::owed::noted(&ctx, sync), Ok(false));
+
+    ctx.dry_run = true;
+    let would = states(super::super::quality::seed_quality(&ctx, &fillers).await);
+    assert!(
+        !would.is_empty()
+            && would
+                .iter()
+                .all(|one| matches!(one, State::WouldWire { .. })),
+        "{would:?}"
+    );
+    ctx.dry_run = false;
+    let first = states(super::super::quality::seed_quality(&ctx, &fillers).await);
+    assert!(
+        matches!(first.split_first(), Some((State::Restarted { .. }, rest))
+            if rest.iter().all(|one| *one == State::AlreadyWired)),
+        "{first:?}"
+    );
+    let next = states(super::super::quality::seed_quality(&ctx, &fillers).await);
+    assert!(
+        next.iter().all(|one| *one == State::AlreadyWired),
+        "{next:?}"
+    );
+    assert_eq!(asked_at(&http, APPLY), 0);
+
+    let at = crate::app::targets::beside_env(&ctx, crate::config::paths::OWED_RESTARTS);
+    assert!(at.is_some_and(|at| std::fs::write(at, "not a record").is_ok()));
+    let untold = states(super::super::quality::seed_quality(&ctx, &fillers).await);
+    assert!(
+        untold.iter().all(|one| matches!(one, State::Failed { .. })),
+        "{untold:?}"
+    );
+}
+
+/// A sync whose restart cannot be noted is handed nothing, by a seed or by putting a preset
+/// back.
+#[tokio::test]
+async fn a_sync_whose_restart_cannot_be_noted_is_handed_nothing() {
+    let http = syncing(NOTHING_APPLIED);
+    let ctx = curating_machine("quality-unnoted", &http);
+    let fillers = managed_fillers(&ctx);
+    let at = crate::app::targets::beside_env(&ctx, crate::config::paths::OWED_RESTARTS);
+    assert!(at.is_some_and(|at| std::fs::write(at, "not a record").is_ok()));
+    let selection = crate::quality::Selection::everywhere(crate::quality::Preset::default_preset());
+
+    let seeded = super::super::quality::seed_quality(&ctx, &fillers).await;
+    let put_back = super::super::quality::reapplied(&ctx, &fillers, &selection).await;
+
+    assert!(
+        !seeded.is_empty()
+            && seeded
+                .iter()
+                .all(|one| matches!(one.state, State::Failed { .. })),
+        "{seeded:?}"
+    );
+    assert!(matches!(put_back, Some(Err(_))), "{put_back:?}");
+    assert_eq!((asked_at(&http, APPLY), asked_at(&http, REAPPLY)), (0, 0));
+}
+
 #[tokio::test]
 async fn a_refusing_sync_or_an_unkeyed_curator_is_said_and_an_unspoken_or_unkeyed_sync_is_not_asked(
 ) {

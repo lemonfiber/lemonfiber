@@ -110,7 +110,7 @@ async fn a_server_not_started_again_is_started_by_the_next_pass() {
     );
 }
 
-/// A server whose restart cannot be noted is told nothing.
+/// A server whose restart cannot be told of or noted is told nothing, whatever it holds.
 #[tokio::test(start_paused = true)]
 async fn a_server_whose_restart_cannot_be_noted_is_left_as_it_is() {
     let http = serving(NOBODY, THE_DOOR);
@@ -122,6 +122,8 @@ async fn a_server_whose_restart_cannot_be_noted_is_left_as_it_is() {
 
     assert!(matches!(state, Some(State::Failed { .. })), "{state:?}");
     assert!(!restarted);
+    let (again, _) = seeded(&ctx, &http, Some(DOOR.to_owned())).await;
+    assert!(matches!(again, Some(State::Failed { .. })), "{again:?}");
     let told = media::serve("trust_only");
     assert!(!http.requests().iter().any(|one| one.url.ends_with(told)));
 }

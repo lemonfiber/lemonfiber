@@ -316,6 +316,43 @@ async fn a_sync_taking_the_preset_up_only_once_it_restarts_is_restarted_once_or_
     assert_eq!(asked(&http, "/apply"), synced.len());
 }
 
+/// A sync that holds every preset and was not started again to run with them is started, and
+/// one whose restart cannot be noted is asked nothing.
+#[tokio::test(start_paused = true)]
+async fn a_sync_owed_a_restart_is_started_again_though_nothing_is_written() {
+    let http = answering(
+        1_700,
+        vec![("/lemonfiber/adapter/v1/ready", Answer::reply(200, "true"))],
+    );
+    let mut ctx = machine("reconciling-owed", Arc::clone(&http), false);
+    let runner = crate::test_support::egress::ran();
+    ctx.seams.runner = runner.clone();
+    let restarts = || crate::test_support::egress::restarts(&runner);
+    reconcile(&ctx).await;
+    assert_eq!(restarts(), 0);
+    let noted = crate::seed::run::restarting::owed::noted(&ctx, "sync");
+    assert_eq!(noted, Ok(false));
+
+    for _ in 0..2 {
+        let synced = reconcile(&ctx).await;
+        assert!(synced
+            .iter()
+            .all(|one| one.applied == Some(SyncApplied::Unchanged)));
+        assert_eq!(restarts(), 1);
+    }
+
+    let at = crate::app::targets::beside_env(&ctx, crate::config::paths::OWED_RESTARTS);
+    assert!(at.is_some_and(|at| std::fs::write(at, "not a record").is_ok()));
+    let unnoted = reconcile(&ctx).await;
+    assert!(
+        !unnoted.is_empty()
+            && unnoted
+                .iter()
+                .all(|one| one.applied.is_none() && one.state == SyncState::Unconfigured),
+        "{unnoted:?}"
+    );
+}
+
 #[tokio::test]
 async fn an_unreadable_catalogue_writes_nothing() {
     let http = answering(

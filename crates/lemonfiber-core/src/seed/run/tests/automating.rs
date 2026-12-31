@@ -246,6 +246,36 @@ async fn a_tool_taking_it_up_on_restart_says_its_rehearsal_sibling_restarts_with
     );
 }
 
+/// A tool that holds what it is handed may stand beside a sibling that was left as it was.
+#[tokio::test]
+async fn a_tool_holding_everything_still_has_the_sibling_left_behind_started() {
+    let project = lemonfiber_fixtures::scratch::Scratch::new("automating-sibling-left");
+    let owed = project.join(crate::config::paths::OWED_RESTARTS);
+    assert!(std::fs::write(owed, r#"["cross-seed-rehearsal"]"#).is_ok());
+    let http = Fake::by_path(vec![(USE_CLIENT, answered(&Handed::Unchanged))]);
+
+    let wirings = handed(
+        &project,
+        "cross-seed",
+        &beside(
+            &project,
+            (SEEDING, cross_seed(Some("cross-seed-rehearsal"))),
+            None,
+        ),
+        (http, true),
+    )
+    .await;
+
+    assert!(
+        matches!(
+            wirings.as_slice(),
+            [one] if matches!(&one.state, State::WouldWire { ours: Some(ours), .. }
+                if ours.ends_with("and cross-seed-rehearsal may restart to take it up"))
+        ),
+        "{wirings:?}"
+    );
+}
+
 #[tokio::test]
 async fn a_tool_that_refuses_is_not_reported_as_wired() {
     let project = lemonfiber_fixtures::scratch::Scratch::new("automating-refused");

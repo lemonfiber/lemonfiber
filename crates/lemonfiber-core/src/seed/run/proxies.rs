@@ -39,25 +39,40 @@ pub(super) async fn seed_proxies(
             )
         });
     };
-    let state = match client.known_proxies().await {
-        Err(failure) => crate::seed::unreached(&failure),
-        Ok(held) if held == [door.as_str()] && !owed::owes(ctx, server.id()) => State::AlreadyWired,
-        Ok(held) if ctx.dry_run => State::WouldWire {
+    let held = match client.known_proxies().await {
+        Ok(held) => held,
+        Err(failure) => {
+            return Some(Wiring::settled(
+                connection(server),
+                crate::seed::unreached(&failure),
+            ))
+        }
+    };
+    let state = match owed::owes(ctx, server.id()) {
+        Err(detail) => State::Failed { detail },
+        Ok(false) if held == [door.as_str()] => State::AlreadyWired,
+        Ok(_) if ctx.dry_run => State::WouldWire {
             yours: Some(held.join(", ")),
             ours: Some(door),
         },
-        Ok(_) => match owed::noted(ctx, server.id()) {
-            Err(unnoted) => unnoted,
-            Ok(_) => match trusted(client.as_ref(), &door).await {
-                Ok(()) => {
-                    owed::settled(ctx, server.id());
-                    State::Wired
-                }
-                Err(failure) => crate::seed::unreached(&failure),
-            },
-        },
+        Ok(_) => told(ctx, server, client.as_ref(), &door).await,
     };
     Some(Wiring::settled(connection(server), state))
+}
+
+/// What telling `server` over `client` to trust `door` alone comes to, the restart it needs
+/// noted first and let go of once it came through.
+async fn told(ctx: &Ctx, server: &MediaServer, client: &dyn Fronted, door: &str) -> State {
+    if let Err(detail) = owed::noted(ctx, server.id()) {
+        return State::Failed { detail };
+    }
+    match trusted(client, door).await {
+        Ok(()) => {
+            owed::settled(ctx, server.id());
+            State::Wired
+        }
+        Err(failure) => crate::seed::unreached(&failure),
+    }
 }
 
 /// Trust `door` alone, start the server again so it reads what was written, and wait

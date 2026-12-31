@@ -56,8 +56,12 @@ async fn routed(ctx: &Ctx, proxy: &Restarting, routes: Vec<Route>) -> State {
         tls: served.tls.clone(),
         routes,
     };
-    if served == wanted && !proxy.owes(ctx) {
-        return State::AlreadyWired;
+    let owed = match proxy.owes(ctx) {
+        Ok(owed) => owed,
+        Err(untold) => return untold,
+    };
+    if served == wanted && !owed {
+        return proxy.already(ctx).await;
     }
     if ctx.dry_run {
         return proxy.would(Some(said(&served)), &said(&wanted));

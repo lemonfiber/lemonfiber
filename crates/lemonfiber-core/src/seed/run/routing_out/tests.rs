@@ -157,6 +157,11 @@ async fn a_service_not_started_again_is_started_by_the_next_pass() {
     assert!(matches!(again, Some(State::Restarted { .. })), "{again:?}");
     assert_eq!(seeded(&ctx).await, Some(State::AlreadyWired));
     assert_eq!((handed(&http).len(), restarts(&runner)), (1, 1));
+
+    let at = crate::app::targets::beside_env(&ctx, crate::config::paths::OWED_RESTARTS);
+    assert!(at.is_some_and(|at| std::fs::write(at, "not a record").is_ok()));
+    let untold = seeded(&ctx).await;
+    assert!(matches!(untold, Some(State::Failed { .. })), "{untold:?}");
 }
 
 #[tokio::test(start_paused = true)]
