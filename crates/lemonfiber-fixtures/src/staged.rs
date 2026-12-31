@@ -5,7 +5,7 @@
 //! is taken and that a service is immediately afterwards. Two fakes answering apart
 //! could not be both.
 
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use async_trait::async_trait;
 use lemonfiber_ports::docker::{
@@ -68,6 +68,9 @@ pub struct Machine {
     /// What else is running until the run first acts on the whole stack, where a test
     /// reaches a service the run does not start.
     beside: Mutex<Option<Arc<dyn Engine>>>,
+    /// A service with a container of the project that no stop of the stack reaches, the
+    /// network it is on and whether it runs, where a test is about one.
+    left_over: Mutex<Option<(String, String, bool)>>,
 }
 
 impl Machine {
@@ -85,6 +88,7 @@ impl Machine {
             fetch: Mutex::new(None),
             stack_actions: Mutex::new(0),
             beside: Mutex::new(None),
+            left_over: Mutex::new(None),
         })
     }
 
@@ -96,6 +100,47 @@ impl Machine {
             *beside = Some(running);
         }
         self
+    }
+
+    /// The same machine, running a container of the project for `service` on `network` that no
+    /// stop of the stack reaches, only one naming it.
+    #[must_use]
+    pub fn leaving_over(self: Arc<Self>, service: &str, network: &str) -> Arc<Self> {
+        if let Ok(mut left_over) = self.left_over.lock() {
+            *left_over = Some((service.to_owned(), network.to_owned(), true));
+        }
+        self
+    }
+
+    /// Whether `argv` stops or starts the container no stop of the stack reaches, which then
+    /// does.
+    fn reaches_left_over(&self, argv: &[String]) -> bool {
+        let mut left_over = self
+            .left_over
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        let Some((service, _, runs)) = left_over.as_mut() else {
+            return false;
+        };
+        let named = format!("id-{service}");
+        match argv {
+            [.., verb, container] if *container == named => {
+                *runs = verb == "start";
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// The container no stop of the stack reaches, as it stands.
+    fn left_over(&self) -> Option<Container> {
+        let (service, network, runs) = self.left_over.lock().ok()?.clone()?;
+        let mut container = Self::container(&service, Health::None);
+        container.networks = vec![network];
+        if !runs {
+            container.lifecycle = Lifecycle::Exited;
+        }
+        Some(container)
     }
 
     /// What is running beside what the run starts: nothing once the run has acted on the
@@ -226,6 +271,9 @@ fn run(fake: &Machine, argv: &[String]) -> Result<Output, RunFailure> {
     if let Ok(mut seen) = fake.seen.lock() {
         seen.push(argv.to_vec());
     }
+    if fake.reaches_left_over(argv) {
+        return Ok(spoke(""));
+    }
     if argv.iter().any(|word| word == "pull") {
         return fake
             .fetch
@@ -307,7 +355,9 @@ async fn list(fake: &Machine, project: &str) -> Result<Vec<Container>, EngineFai
     // anything starting.
     let started = fake.started();
     if started.is_empty() {
-        return Ok(fake.running_beside(project).await);
+        let mut standing = fake.running_beside(project).await;
+        standing.extend(fake.left_over());
+        return Ok(standing);
     }
     let listings = fake.asked.lock().map_or(0, |mut asked| {
         *asked += 1;
@@ -325,6 +375,7 @@ async fn list(fake: &Machine, project: &str) -> Result<Vec<Container>, EngineFai
     Ok(started
         .iter()
         .map(|service| Machine::container(service, health))
+        .chain(fake.left_over())
         .collect())
 }
 

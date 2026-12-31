@@ -8,6 +8,17 @@
         "description": "Whether a cost the action would incur was agreed to in advance.",
         "type": "boolean"
       }
+    },
+    {
+      "name": "unseen",
+      "type": {
+        "default": null,
+        "description": "The listing of everything lemonfiber keeps, as it named itself, that is agreed to be\nremoved though Docker does not say whether a service still runs. An answer of its own that\nno other stands for.",
+        "type": [
+          "string",
+          "null"
+        ]
+      }
     }
   ],
   "consent": [

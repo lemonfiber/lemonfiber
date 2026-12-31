@@ -111,6 +111,7 @@ pub(crate) fn reversed(report: &Reversal) -> Lines {
         }
     }
     lines.extend(super::left_over::unsettled(&report.unsettled));
+    lines.extend(super::left_over::watched(report.watched.as_deref()));
     if report.rehearsed {
         lines.spaced("Nothing has been put back. Run it without --dry-run to do it.");
     }

@@ -13,7 +13,8 @@ use crate::automations::kept::{Came, Proved};
 use crate::model::{MetricsTarget, TargetState};
 
 /// What the proof is said to run against.
-pub(super) const AGAINST: &str = "the metrics store and the dashboards generated from the stack";
+pub(super) const AGAINST: &str = "the metrics store and the dashboards generated from the \
+                                  stack, without asking a renderer whether the numbers reach it";
 
 /// The proof as the store keeps it: when it ran, what it came to, and what the renderer held
 /// that has drifted.

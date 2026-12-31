@@ -324,6 +324,7 @@ async fn a_confirmed_update_takes_the_move_and_a_rehearsal_only_names_it() {
             taken: true,
             why: None,
             unsettled: Vec::new(),
+            watched: None,
         }]),
         "{confirmed:?}"
     );

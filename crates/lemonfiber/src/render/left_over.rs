@@ -50,6 +50,15 @@ pub(super) fn still_going(runs: &[StillGoing]) -> Lines {
     lines
 }
 
+/// What an act took from the outside watcher, or would, or why it kept it back.
+pub(super) fn watched(said: Option<&str>) -> Lines {
+    let mut lines = Lines::default();
+    if let Some(said) = said {
+        lines.spaced(plain(said));
+    }
+    lines
+}
+
 /// Each step after an act that did not come through, with why and what to do about it.
 pub(super) fn unsettled(steps: &[Unsettled]) -> Lines {
     let mut lines = Lines::default();

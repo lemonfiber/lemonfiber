@@ -119,7 +119,8 @@ struct Substitute {
     plugin: String,
     origin: String,
     revision: String,
-    stands_in_for: String,
+    stands_in_for: Option<String>,
+    runs_beside: Option<String>,
     media_type: Option<String>,
     claimed: bool,
     #[serde(default)]
@@ -167,6 +168,14 @@ impl Pinned {
 const CURATES: &str = "library.curate";
 
 impl Substitute {
+    /// The plugin it stands in for, or the one it runs beside.
+    fn other(&self) -> &str {
+        self.stands_in_for
+            .as_deref()
+            .or(self.runs_beside.as_deref())
+            .unwrap_or_default()
+    }
+
     /// It put in place, given the settings the file names for it, from the checkout the
     /// job made of it where the bundle neither ships nor offers it.
     fn substitution(&self) -> live::Substitution {
@@ -175,7 +184,7 @@ impl Substitute {
             plugin: self.plugin.clone(),
             capability: self.capability.clone(),
             also: Vec::new(),
-            stands_in_for: self.stands_in_for.clone(),
+            stands_in_for: self.other().to_owned(),
             settings: self
                 .settings
                 .iter()
@@ -201,6 +210,8 @@ enum Runner {
     Curating,
     /// A media server standing in, its upstream claimed.
     Serving,
+    /// A media server serving nothing watched, beside the one that fills the capability.
+    ServingBeside,
     /// A media server standing in whose upstream is claimed against an account outside the
     /// house, run unclaimed.
     ServingUnclaimed,
@@ -225,7 +236,7 @@ enum Runner {
 }
 
 /// Each runner, with the test it is.
-const RUNNERS: [(Runner, &str); 13] = [
+const RUNNERS: [(Runner, &str); 14] = [
     (
         Runner::Curator,
         "a_curator_arm_carries_a_household_request_to_a_grab_and_undoes_it",
@@ -237,6 +248,10 @@ const RUNNERS: [(Runner, &str); 13] = [
     (
         Runner::Serving,
         "a_media_server_standing_in_holds_a_title_written_into_the_library_it_was_furnished_and_undoes_it",
+    ),
+    (
+        Runner::ServingBeside,
+        "a_media_server_of_nothing_watched_runs_beside_the_one_chosen_and_is_refused_in_its_place",
     ),
     (
         Runner::ServingUnclaimed,
@@ -287,6 +302,7 @@ impl Substitute {
             return (self.capability == CURATES).then_some(Runner::Together);
         }
         match self.capability.as_str() {
+            SERVES if self.runs_beside.is_some() => Some(Runner::ServingBeside),
             SERVES if self.claimed => Some(Runner::Serving),
             SERVES => Some(Runner::ServingUnclaimed),
             CURATES => Some(Runner::Curating),
@@ -470,6 +486,17 @@ fn a_media_server_standing_in_holds_a_title_written_into_the_library_it_was_furn
 }
 
 #[test]
+fn a_media_server_of_nothing_watched_runs_beside_the_one_chosen_and_is_refused_in_its_place() {
+    let Some((arm, one, forms)) = serving(Runner::ServingBeside) else {
+        return;
+    };
+    let Some(media) = one.media_type.as_deref() else {
+        return;
+    };
+    live::serving::beside(&scratch(&arm), media, forms, &one.substitution());
+}
+
+#[test]
 fn a_media_server_claimed_outside_the_house_is_installed_unclaimed_and_read_as_held_by_nobody() {
     let Some((arm, _, forms)) = serving(Runner::ServingUnclaimed) else {
         return;
@@ -513,7 +540,7 @@ fn a_part_standing_in_carries_a_household_request_to_a_grab_and_undoes_it() {
         return;
     };
     let substitution = live::Substitution {
-        also: fills(&bundle, &one.stands_in_for)
+        also: fills(&bundle, one.other())
             .into_iter()
             .filter(|capability| *capability != one.capability)
             .map(str::to_owned)

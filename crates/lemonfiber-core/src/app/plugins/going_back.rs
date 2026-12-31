@@ -116,7 +116,12 @@ async fn put_back(ctx: &Ctx, claim: &Claim, change: &Change) -> Result<Reversal,
     let mut judged = judged(ctx, change).await?;
     let update = comes_to(&judged.aside);
     if ctx.dry_run {
-        return Ok(reported(&judged, update, true));
+        let mut left = judged.held.clone();
+        left.replace(judged.would.clone());
+        return Ok(Reversal {
+            watched: crate::seed::run::losing(ctx, &left).await,
+            ..reported(&judged, update, true)
+        });
     }
     let _rested = super::holding::quiet(ctx, claim, UNDO, [&judged.now, &judged.would]).await?;
     let returning = Returning {
@@ -149,12 +154,11 @@ async fn put_back(ctx: &Ctx, claim: &Claim, change: &Change) -> Result<Reversal,
     };
     let versions = (&judged.now, &mut judged.would);
     match swapped(ctx, &swapping, versions, &mut judged.account).await? {
-        Swapped::On {
-            unsettled, said, ..
-        } => {
+        Swapped::On { followed, said, .. } => {
             let mut undone = reported(&judged, update, false);
             undone.noted.extend(said);
-            undone.unsettled = unsettled;
+            undone.unsettled = followed.unsettled;
+            undone.watched = followed.watched;
             Ok(undone)
         }
         Swapped::Back(out) => {
@@ -195,5 +199,6 @@ fn reported(judged: &Judged, update: UndoneUpdate, rehearsed: bool) -> Reversal 
         ended: super::granting::unkept(now, &would.granted),
         given: super::granting::given_since(would, &now.granted),
         unsettled: Vec::new(),
+        watched: None,
     }
 }

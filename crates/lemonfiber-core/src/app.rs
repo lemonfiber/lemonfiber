@@ -66,6 +66,7 @@ pub(crate) mod gating;
 pub(crate) mod handoff;
 pub(crate) mod healing;
 pub(crate) mod held;
+pub(crate) mod here;
 pub(crate) mod history;
 pub(crate) mod hosting;
 mod household_commands;
@@ -139,14 +140,11 @@ pub use engine::{
     INSTALL_REFUSALS, LOCKFILE,
 };
 pub use notify::{notify, Notified, CHANNEL_CHECK};
-pub use walkthrough::{walkthrough, worth_offering};
-// Named at the import, since the module and the variant take the arm past a line.
 use self_update::standing as stands;
+pub use walkthrough::{walkthrough, worth_offering};
 
-pub use {invite::REFUSALS as INVITE_REFUSALS, scheduled::REFUSALS as SCHEDULED_REFUSALS};
-// The data-location watch is a self-contained feature in its own module; these
-// are the names the rest of the crate and the binary reach it by.
 pub use watch::{supervise, WATCH};
+pub use {invite::REFUSALS as INVITE_REFUSALS, scheduled::REFUSALS as SCHEDULED_REFUSALS};
 
 /// Every refusal a run on the stack answers with, by its code: another run holding it, a
 /// registry refusing it or limiting its rate, a project the operator edited, a data location it
@@ -488,10 +486,8 @@ async fn routed(command: Command, ctx: &Ctx) -> Result<Outcome, Box<Problem>> {
         // an availability check another command could be blocked by would be one this
         // product had made a precondition of itself.
         Command::SelfUpdate { to } => Ok(Outcome::SelfUpdate(stands(ctx, to.as_deref()).await)),
-        // The one write here, and it is the same answer twice: unconfirmed it lists
-        // what would go, confirmed it goes.
-        Command::Forget { confirm } => stored::forget(ctx, confirm).await.map(Outcome::Stored),
-        // The same shape, over the operator's own disk: unconfirmed it accounts and offers,
+        Command::Forget { confirm, unseen } => stored::forgotten(ctx, confirm, unseen).await,
+        // Over the operator's own disk: unconfirmed it accounts and offers,
         // confirmed it takes what the account named as costing nothing.
         Command::Space(asked) => reclaimed(ctx, asked).await,
         // The one download the account leaves with the operator, asked for by name and

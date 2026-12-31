@@ -189,6 +189,7 @@ pub(crate) fn a_plugin_act(plugin: &str, landed: bool) -> crate::plugin::Install
             reversed: None,
             asks: Vec::new(),
             contests: Vec::new(),
+            standing_by: Vec::new(),
             recipes_ran: Vec::new(),
             awaits: Vec::new(),
             ended: Vec::new(),
@@ -205,6 +206,18 @@ pub(crate) fn a_plugin_act(plugin: &str, landed: bool) -> crate::plugin::Install
         unvetted: None,
         guards: Vec::new(),
         unsettled: Vec::new(),
+        watched: None,
         unproxied: false,
     }
+}
+
+/// `forms` last started on the machine of `ctx` by somebody, each up whole, on a machine
+/// where every part the bundle installs has run.
+pub(crate) fn started_whole(ctx: &crate::app::Ctx, forms: &[&str]) {
+    super::every_part_has_run(ctx);
+    let named: Vec<String> = forms.iter().map(|form| (*form).to_owned()).collect();
+    let mut returning = crate::autostart::run::load(ctx);
+    returning.started(&named);
+    returning.stood();
+    crate::autostart::run::save(ctx, &returning);
 }

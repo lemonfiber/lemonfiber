@@ -1,4 +1,4 @@
-use super::{held, stepped, taken_alone, updates, Read, UNRECORDED};
+use super::{held, stepped, taken_alone, unwatched, updates, Read, UNRECORDED};
 use crate::app::plugins::MoveOffered;
 use crate::doctor::{Category, Finding, Verdict};
 use crate::plugin::{Changed, Restored, Update, Verification};
@@ -43,6 +43,7 @@ async fn a_move_whose_approval_was_not_given_is_left_on_offer_naming_it() {
         standing: Vec::new(),
         changes: Vec::new(),
         interrupts: Vec::new(),
+        watched: None,
     }];
 
     let moved = taken_alone(&ctx, &read, &[]).await;
@@ -85,6 +86,7 @@ async fn an_update_to_an_earlier_version_than_a_service_has_been_through_is_not_
             .into_iter()
             .collect(),
         interrupts: Vec::new(),
+        watched: None,
     };
 
     let moved = taken_alone(&ctx, &[reading("3.3.0")], &[]).await;
@@ -177,5 +179,51 @@ fn an_update_that_was_stopped_says_why_and_what_does_not_run_again() {
     assert_eq!(
         held(&installs),
         Err("its update was put back: no image; version 0.18.0 is not running again".to_owned())
+    );
+}
+
+/// What the outside watcher would lose is said of each move on offer on a reading alone, and
+/// what it lost to each move taken on every run.
+#[test]
+fn what_the_watcher_loses_is_said_of_each_move() {
+    let would = |said: &str| Read {
+        offered: MoveOffered {
+            plugin: "sonarr".to_owned(),
+            service: "sonarr".to_owned(),
+            configured_by: None,
+            from: None,
+            shipped_in: None,
+            withdrawn: None,
+            changes: Vec::new(),
+            interrupts: Vec::new(),
+            taking: Vec::new(),
+            approvals: Vec::new(),
+        },
+        agreement: Ok("its-install".to_owned()),
+        taking: Vec::new(),
+        approvals: Vec::new(),
+        standing: Vec::new(),
+        changes: Vec::new(),
+        interrupts: Vec::new(),
+        watched: Some(said.to_owned()),
+    };
+    let read = [would("would lose one"), would("would lose another")];
+    let moved = [super::Moved {
+        plugin: "gate".to_owned(),
+        service: "gate".to_owned(),
+        from: None,
+        taken: true,
+        why: None,
+        unsettled: Vec::new(),
+        watched: Some("lost a third".to_owned()),
+    }];
+
+    assert_eq!(
+        unwatched(&read, true, moved.iter()).as_deref(),
+        Some("would lose one. would lose another. lost a third")
+    );
+    assert_eq!(
+        unwatched(&read, false, moved.iter()).as_deref(),
+        Some("lost a third")
     );
 }

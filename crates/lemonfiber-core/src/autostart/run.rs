@@ -21,6 +21,10 @@
 //! gives everywhere else — and that is a worse answer rather than a wrong claim, and
 //! never worth failing a start over.
 
+mod narrowed;
+
+pub(crate) use narrowed::narrowed;
+
 use crate::autostart::Returning;
 use crate::model::LifecycleReport;
 use crate::stack::compose::Action;
@@ -72,6 +76,7 @@ const fn said(action: &Action) -> Option<Said> {
         Action::Start(_)
         | Action::Stop(_)
         | Action::Remove(_)
+        | Action::Create(_)
         | Action::Restart(_)
         | Action::Pull(_)
         | Action::Once(_)
@@ -97,6 +102,24 @@ pub(crate) fn noted(ctx: &Ctx, action: &Action, forms: &[String], report: &Lifec
         Said::Running => returning.started(forms),
         Said::Stopped => returning.stopped(),
     }
+    save(ctx, &returning);
+}
+
+/// Write down that what a start of whole forms named came up, where somebody asked for that
+/// start rather than the machine coming back.
+pub(crate) fn stood(ctx: &Ctx, action: &Action) {
+    if ctx.dry_run || ctx.asker.is_nobody() || action != &Action::Up {
+        return;
+    }
+    let mut returning = load(ctx);
+    returning.stood();
+    save(ctx, &returning);
+}
+
+/// Write down that a start waited for each of `services`, which did not come up.
+pub(crate) fn fell_short(ctx: &Ctx, services: &[String]) {
+    let mut returning = load(ctx);
+    returning.fell_short(services);
     save(ctx, &returning);
 }
 
