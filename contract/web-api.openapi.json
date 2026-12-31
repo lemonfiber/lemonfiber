@@ -9844,7 +9844,7 @@
             ]
           },
           "hours": {
-            "description": "How many hours it stands before it is withdrawn.\n\nCounted from when it was *offered*, which for an account whose password was\ntaken off is the moment of the reset rather than when the account was made.\nWhat happens at the end depends on the account: one nobody has been in is\nremoved, and one somebody has is switched off and kept.",
+            "description": "How many hours it stands before it is withdrawn.\n\nCounted from when it was *offered*, which for an account whose password was\ntaken off is the moment of the reset rather than when the account was made.\nWhat happens at the end depends on the account: one lemonfiber made that nobody has\nbeen in is removed, where the media server tells that nobody chose a password, and any\nother is switched off and kept.",
             "format": "int64",
             "type": "integer"
           },
@@ -9910,7 +9910,7 @@
             "description": "What was found where this was going."
           },
           "suspended": {
-            "description": "Accounts somebody had been in, reset and not claimed again in time, switched off\non the way past rather than removed.\n\nKept because removing one takes what they watched with it. Switched off because\nan account with no password that anybody may still claim is the thing a window\nexists to close. Offering it again, or reissuing it, switches it back on. On a\nrehearsal these are the ones that *would* be switched off.",
+            "description": "Accounts somebody had been in, or that were there before they were offered, not\nclaimed in time and switched off on the way past rather than removed.\n\nKept because removing one takes what they watched with it, and because one lemonfiber\ndid not make is not its to remove. Switched off because\nan account with no password that anybody may still claim is the thing a window\nexists to close. Offering it again, or reissuing it, switches it back on. On a\nrehearsal these are the ones that *would* be switched off.",
             "items": {
               "type": "string"
             },
@@ -11995,7 +11995,7 @@
           },
           {
             "const": "expired",
-            "description": "Offered, and the offer ran out before anybody claimed it. The stack takes it back\nwithin a minute: an account nobody was seen in is removed and still listed as\nthis until the next invitation, and a reset is switched off and kept.",
+            "description": "Offered, and the offer ran out before anybody claimed it. The stack takes it back\nwithin a minute. An account lemonfiber made that nobody was in is removed, where the\nmedia server tells that nobody chose a password, and still listed as this until the\nnext invitation. Any other is switched off and kept.",
             "type": "string"
           },
           {

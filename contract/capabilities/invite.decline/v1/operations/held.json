@@ -29,6 +29,18 @@
                       "description": "The address of its internal TLS port: its scheme, host and port.",
                       "type": "string"
                     },
+                    "locks": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/$defs/LocksOf"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Whose locks for wrong passwords the service may take over there: everybody's where it is\nnot told.",
+                      "x-lemonfiber-since": 2
+                    },
                     "native": {
                       "description": "The API it answers in, as its plugin declares it.",
                       "type": "string"
@@ -73,6 +85,42 @@
                     "pins"
                   ],
                   "type": "object"
+                },
+                "LocksOf": {
+                  "description": "Whose locks for wrong passwords the service may take over. A lock of any other account is\nleft as it is, and nothing is written to that account, save to finish a hold that stands.",
+                  "oneOf": [
+                    {
+                      "const": "everybody",
+                      "description": "Everybody's the media server holds an account for.",
+                      "type": "string"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "description": "Those of these accounts alone.",
+                      "properties": {
+                        "named": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "accounts": {
+                              "description": "The media server's id for each.",
+                              "items": {
+                                "type": "string"
+                              },
+                              "type": "array"
+                            }
+                          },
+                          "required": [
+                            "accounts"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "named"
+                      ],
+                      "type": "object"
+                    }
+                  ]
                 }
               },
               "$schema": "https://json-schema.org/draft/2020-12/schema",
