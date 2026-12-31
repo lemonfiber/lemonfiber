@@ -99,7 +99,7 @@ fn an_operation_withheld_is_refused_with_why_and_no_other_is() {
 
 /// An operation newer than the minor an adapter declares is refused as not known, one it
 /// withholds as well included; at the minor it came at it is asked, and so is one the adapter
-/// names as answered ahead of its minor, which it then offers no more than before.
+/// names as answered ahead of its minor, of which it then says nothing in what it says it is.
 #[test]
 fn an_operation_newer_than_the_minor_declared_is_refused_as_not_known() {
     static BEFORE: [Spoken; 1] = [fetch::speaking(0).without(&[Reasoned {
@@ -110,21 +110,22 @@ fn an_operation_newer_than_the_minor_declared_is_refused_as_not_known() {
     static AHEAD: [Spoken; 1] = [fetch::speaking(0).answering_ahead(&[fetch::fetch::OPERATION])];
     static ANOTHER: [Spoken; 1] =
         [fetch::speaking(0).answering_ahead(&[fetch::missing::OPERATION])];
+    static PLAIN: [Spoken; 1] = [fetch::speaking(0)];
+    let stating = |speaks: &'static [Spoken]| Statement {
+        speaks,
+        ..statement()
+    };
     let refused = |speaks: &'static [Spoken]| {
-        Statement {
-            speaks,
-            ..statement()
-        }
-        .refusal(fetch::CAPABILITY, fetch::MAJOR, "fetch")
-        .map(|refusal| refusal.kind)
+        stating(speaks)
+            .refusal(fetch::CAPABILITY, fetch::MAJOR, "fetch")
+            .map(|refusal| refusal.kind)
     };
 
     assert_eq!(refused(&BEFORE), Some(Kind::NotKnown));
     assert_eq!(refused(&SINCE), None);
     assert_eq!(refused(&AHEAD), None);
     assert_eq!(refused(&ANOTHER), Some(Kind::NotKnown));
-    assert_eq!(AHEAD[0].offered(), fetch::speaking(0).offered());
-    assert_eq!(AHEAD[0].declared(), fetch::speaking(0).declared());
+    assert_eq!(stating(&AHEAD).about(), stating(&PLAIN).about());
 }
 
 #[test]
