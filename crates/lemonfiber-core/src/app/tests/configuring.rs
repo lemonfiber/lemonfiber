@@ -135,7 +135,8 @@ async fn a_secret_whose_change_cannot_be_journalled_is_refused() {
     const KEY: &str = "LIBRARY_CURATE_TV_API_KEY";
     let path = config_scratch("unjournalled-secret");
     let ctx = with_config(&path);
-    crate::test_support::recorded_as(&path, KEY, "held-key");
+    let waiting = crate::app::credentials::pending::pending(KEY);
+    crate::test_support::recorded_as(&path, &waiting, "waiting-key");
     let _ = std::fs::create_dir_all(path.with_file_name(crate::config::paths::JOURNAL));
 
     let refused = dispatch(
@@ -146,10 +147,7 @@ async fn a_secret_whose_change_cannot_be_journalled_is_refused() {
 
     assert!(refused.is_err(), "{refused:?}");
     assert!(!std::fs::read_to_string(&*path).is_ok_and(|held| held.contains("abc123")));
-    assert_eq!(
-        crate::settings::Stores::of(&ctx).secrets.value(KEY),
-        Some("held-key")
-    );
+    assert_eq!(crate::settings::Stores::of(&ctx).secrets.value(KEY), None);
     let _ = std::fs::remove_dir_all(path.parent().unwrap_or(std::path::Path::new("/")));
 }
 

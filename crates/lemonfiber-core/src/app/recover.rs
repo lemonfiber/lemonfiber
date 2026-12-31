@@ -216,7 +216,7 @@ pub(crate) fn reheld(
 ) -> Result<Vec<String>, Box<Problem>> {
     let mut readers = Vec::new();
     for holding in carried.done.iter().filter_map(|undo| match &undo.action {
-        Action::Rehold { name, .. } => Some(crate::plugin::Holding::Store(name.clone())),
+        Action::Rehold { name, .. } => Some(crate::settings::files::held_under(name)),
         Action::Regrant {
             grant, give: true, ..
         } => Some(crate::plugin::Holding::Crossing(grant.credential.clone())),
