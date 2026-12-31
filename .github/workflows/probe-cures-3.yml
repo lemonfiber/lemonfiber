@@ -1,0 +1,51 @@
+name: probe-cures-3
+on:
+  push:
+    branches: [probe/root-platform]
+permissions:
+  contents: read
+concurrency:
+  group: probe-cures-3
+  cancel-in-progress: true
+env:
+  CARGO_INCREMENTAL: 0
+  CARGO_PROFILE_DEV_DEBUG: 0
+  CARGO_TERM_COLOR: never
+  RUST_MIN_STACK: 33554432
+jobs:
+  cures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+      - name: Room
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc || true
+      - name: Every cure is taken out
+        run: python3 cures3.py out && git diff --stat
+      - name: Without them each test fails
+        run: |
+          set +e
+          {
+            cargo test --locked --no-fail-fast -p lemonfiber-error -p lemonfiber-platform -p lemonfiber-manifest --lib
+            cargo test --locked --no-fail-fast -p lemonfiber-core --lib -- app::plugins::kept app::plugins::git app::plugins::tests::fetching doctor::left_by_root doctor::permissions app::recover app::reset screening::grants
+            cargo test --locked --no-fail-fast -p lemonfiber --test architecture -- what_makes_a_file
+          } > user.log 2>&1
+          grep -E "^test result|^error|^  *--> " user.log
+          python3 cures3.py user user.log
+      - name: And those root alone can ask
+        if: ${{ !cancelled() }}
+        env:
+          CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER: sudo
+        run: |
+          set +e
+          {
+            cargo test --locked --no-fail-fast -p lemonfiber-platform --lib -- beneath fs::
+            cargo test --locked --no-fail-fast -p lemonfiber-core --lib -- app::plugins::tests::fetching app::plugins::kept
+            cargo test --locked --no-fail-fast -p lemonfiber --lib -- archive::tests::led
+          } > root.log 2>&1
+          grep -E "^test result|^error" root.log
+          python3 cures3.py root root.log
