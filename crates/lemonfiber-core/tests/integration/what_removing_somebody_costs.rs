@@ -15,7 +15,7 @@ use lemonfiber_contract::capabilities::request::intake;
 use lemonfiber_core::app::{dispatch, Command, Ctx, Outcome};
 use lemonfiber_core::config::Settings;
 use lemonfiber_core::model::{HouseholdRemoval, Revoked};
-use lemonfiber_core::ports::http::Request;
+use lemonfiber_core::ports::http::{Http as _, Request};
 use lemonfiber_core::ports::service::{HouseholdRequest, MediaStatus, Member, RequestStatus};
 use lemonfiber_core::stack::Source;
 use lemonfiber_fixtures::http::{Answer, Fake};
@@ -119,7 +119,7 @@ fn answering_with(lookup: Answer, gone: Answer) -> Arc<Fake> {
         lookup,
         gone,
     ));
-    Fake::by_path_in_turn(routes)
+    media::keeping(Fake::by_path_in_turn(routes))
 }
 
 /// Ana's account, as the request service answers who she is.
@@ -545,7 +545,7 @@ async fn a_media_server_that_refuses_the_removal_leaves_the_other_account_alone(
         hers(),
         requests::taken(),
     ));
-    let http = Fake::by_path_in_turn(routes);
+    let http = media::keeping(Fake::by_path_in_turn(routes));
     let ctx = context(&env, http.clone());
 
     let refused = confirmed(&ctx, "ana").await;
@@ -553,10 +553,101 @@ async fn a_media_server_that_refuses_the_removal_leaves_the_other_account_alone(
     assert!(refused.is_err(), "a refused removal was reported as done");
     assert_eq!(
         taken_from(&http.requests()),
-        ["media server"],
+        ["media server", "media server"],
         "the request service's account was taken although the media server's was not"
     );
     let _ = std::fs::remove_dir_all(env.parent().unwrap_or(std::path::Path::new("/")));
+}
+
+/// Somebody is said to be removed once the media server holds them no more: one lost once is
+/// removed at a second try, and one that stays is never said to be gone.
+#[tokio::test]
+async fn somebody_is_removed_once_the_media_server_holds_them_no_more() {
+    for (tag, times, removed) in [("lost-once", 1, true), ("lost-always", 9, false)] {
+        let env = recorded_admin(tag);
+        let http = media::losing(answering(), "withdraw", times);
+        let ctx = context(&env, http.clone());
+
+        let said = confirmed(&ctx, "ana").await;
+
+        let _ = std::fs::remove_dir_all(env.parent().unwrap_or(std::path::Path::new("/")));
+        assert_eq!(said.is_ok(), removed, "{tag}");
+        assert_eq!(media::asked_about(&http.requests(), "withdraw"), ["9", "9"]);
+    }
+}
+
+/// Where the household cannot be read after a removal, that is said not to be known and nothing is
+/// taken from the request service. The same command finishes it, also once the media server holds
+/// them no more, and only then is nobody by that name left.
+#[tokio::test]
+async fn a_removal_that_could_not_be_read_back_is_finished_by_the_same_command() {
+    let env = recorded_admin("unread-after");
+    let server = answering();
+    let refusing = Fake::always(media::refusing());
+    let unread = std::sync::atomic::AtomicBool::new(false);
+    let reading = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let again = Arc::clone(&reading);
+    let http = Fake::handing(move |request| {
+        use std::sync::atomic::Ordering::SeqCst;
+        if request.url.ends_with(media::identity("withdraw")) {
+            unread.store(true, SeqCst);
+        }
+        let refuses = unread.load(SeqCst)
+            && !again.load(SeqCst)
+            && request.url.ends_with(media::identity("household"));
+        let answering = Arc::clone(if refuses { &refusing } else { &server });
+        Box::pin(async move { answering.send(&request).await })
+    });
+    let ctx = context(&env, http.clone());
+
+    let refused = confirmed(&ctx, "ana").await.err();
+    let before = taken_from(&http.requests()).contains(&"request service");
+    reading.store(true, std::sync::atomic::Ordering::SeqCst);
+    let finished = confirmed(&ctx, "ana").await.ok();
+    let after = taken_from(&http.requests()).contains(&"request service");
+    let left = confirmed(&ctx, "ana").await.err();
+
+    let _ = std::fs::remove_dir_all(env.parent().unwrap_or(std::path::Path::new("/")));
+    assert!(refused.is_some_and(|problem| problem.summary.contains("is not known")));
+    assert!(!before, "the request service was asked before it was known");
+    let Some(Outcome::Removal(report)) = finished else {
+        unreachable!("the same command finishes it");
+    };
+    assert_eq!(report.revoked, Revoked::Everywhere);
+    assert!(after, "what was left at the request service stayed");
+    assert_eq!(
+        left.map(|problem| problem.code.as_str().to_owned()),
+        Some("REMOVE-4".to_owned())
+    );
+}
+
+/// An account the request service would not give up is taken by the same command, as its finding
+/// says.
+#[tokio::test]
+async fn what_the_request_service_kept_is_taken_by_the_same_command() {
+    let env = recorded_admin("kept-there");
+    let mut routes = vec![(
+        requests::intake("remove_member"),
+        vec![requests::refusing(), requests::taken()],
+    )];
+    routes.extend(the_media_server(media::taken()));
+    routes.extend(the_request_service(
+        requests::taken(),
+        &[],
+        hers(),
+        requests::taken(),
+    ));
+    let ctx = context(&env, media::keeping(Fake::by_path_in_turn(routes)));
+
+    let mut came_to = Vec::new();
+    for _ in 0..2 {
+        if let Ok(Outcome::Removal(report)) = confirmed(&ctx, "ana").await {
+            came_to.push(report.revoked);
+        }
+    }
+
+    let _ = std::fs::remove_dir_all(env.parent().unwrap_or(std::path::Path::new("/")));
+    assert_eq!(came_to, [Revoked::MediaServerOnly, Revoked::Everywhere]);
 }
 
 /// A request service that will not say what it holds is said, not guessed at.
@@ -572,7 +663,7 @@ async fn a_request_service_that_will_not_say_what_it_holds_is_reported() {
         let env = recorded_admin(tag);
         let mut routes = the_media_server(media::taken());
         routes.extend(the_request_service(signed, &[], lookup, requests::taken()));
-        let http = Fake::by_path_in_turn(routes);
+        let http = media::keeping(Fake::by_path_in_turn(routes));
         let ctx = context(&env, http);
 
         let said = dispatch(
@@ -647,7 +738,7 @@ async fn somebody_removed_has_the_sessions_the_core_opened_for_them_ended_and_fo
         hers(),
         requests::taken(),
     ));
-    let http = Fake::by_path_in_turn(routes);
+    let http = media::keeping(Fake::by_path_in_turn(routes));
     let ctx = context(&env, http.clone());
 
     let _ = confirmed(&ctx, "ana").await;

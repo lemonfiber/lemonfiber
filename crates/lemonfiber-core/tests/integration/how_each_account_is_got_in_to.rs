@@ -95,7 +95,7 @@ async fn read(
     ];
     let mut routes = vec![(media::identity("passwords_changed"), vec![changed])];
     routes.extend(media::household(&household, &owner, &[]));
-    let http = Fake::by_path_in_turn(routes);
+    let http = media::keeping(Fake::by_path_in_turn(routes));
     let ctx = media::keyed_in(
         lemonfiber_testing::a_context()
             .over(Source::External(stack.leaked()))

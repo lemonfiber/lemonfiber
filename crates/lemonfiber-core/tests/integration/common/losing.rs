@@ -232,7 +232,7 @@ impl Home {
             &media::member("9", "ana", true),
             &[],
         ));
-        let http = Fake::by_path_in_turn(routes);
+        let http = media::keeping(Fake::by_path_in_turn(routes));
         let runner = Arc::new(Recording::answering(Ok(Output {
             status: Some(0),
             stdout: String::new(),
@@ -269,9 +269,14 @@ impl Home {
     }
 
     /// The same house, everything it asks answered as `other` is from now on.
-    pub fn answered_by(mut self, other: &Self) -> Self {
-        self.http = other.http.clone();
-        self.ctx = self.ctx.with_http(other.http.clone());
+    pub fn answered_by(self, other: &Self) -> Self {
+        self.over(other.http.clone())
+    }
+
+    /// The same house, everything it asks asked over `http` from now on.
+    pub fn over(mut self, http: Arc<Fake>) -> Self {
+        self.ctx = self.ctx.with_http(http.clone());
+        self.http = http;
         self
     }
 

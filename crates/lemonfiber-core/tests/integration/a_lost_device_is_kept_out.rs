@@ -123,6 +123,22 @@ fn two_devices() -> Vec<(&'static str, Vec<Answer>)> {
     ]
 }
 
+/// A media server that says it switched the account off and holds it on is asked once more, and
+/// is never said to have done it.
+#[tokio::test]
+async fn an_account_said_to_be_off_and_held_on_is_not_said_to_be_off() {
+    let mut routes = two_devices();
+    routes.push((media::declining("page"), vec![Answer::Silent]));
+    let home = Home::new("lost-held-on", Lifecycle::Running, routes);
+    let home = home.over(media::losing(home.http.clone(), "suspend", usize::MAX));
+
+    let said = still_on(&home).await;
+
+    assert!(said.contains("does not say that it is"), "{said}");
+    assert_eq!(home.asked("suspend"), ["9", "9"]);
+    assert_eq!(home.signed_out(), ["phone", "tablet"]);
+}
+
 /// A media server that does not switch the account off is never said to have done it: every
 /// device it names is signed out instead, and the offer it may be claimed by stays on record.
 #[tokio::test]

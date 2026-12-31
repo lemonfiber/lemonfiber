@@ -97,7 +97,7 @@ fn a_server_holding(members: Answer, since: &[Invited], made: &Member, reset: An
         (media::identity("reset"), vec![reset]),
     ];
     routes.extend(media::household(&[], made, since));
-    Fake::by_path_in_turn(routes)
+    media::keeping(Fake::by_path_in_turn(routes))
 }
 
 /// A media server answering the household with `who`, and the reset with `reset`.
@@ -538,7 +538,7 @@ async fn a_reset_that_was_cut_off_is_finished_by_the_same_command() {
         vec![Answer::Silent, media::taken()],
     )];
     routes.extend(media::household(&household(), &owner(), &[]));
-    let http = Fake::by_path_in_turn(routes);
+    let http = media::keeping(Fake::by_path_in_turn(routes));
     let ctx = context(&env, http.clone(), false);
     let kept = || {
         let record = std::fs::read_to_string(env.with_file_name("invitations.json"));

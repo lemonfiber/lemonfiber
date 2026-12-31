@@ -121,7 +121,7 @@ fn counted() -> Headroom {
 
 /// The house, answering every call a household example makes.
 pub(crate) fn house() -> Arc<Fake> {
-    Fake::by_call(everything().collect())
+    media::keeping(Fake::by_call(everything().collect()))
 }
 
 /// The same house, in which Ana administers the media server.

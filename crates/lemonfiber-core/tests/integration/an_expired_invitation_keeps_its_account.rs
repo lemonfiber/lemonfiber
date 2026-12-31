@@ -77,7 +77,7 @@ fn a_server(ready: Answer) -> Arc<Fake> {
         &media::member("4", "Ana", false),
         &recorded(),
     ));
-    Fake::by_path_in_turn(routes)
+    media::keeping(Fake::by_path_in_turn(routes))
 }
 
 /// Everything answering, and the readying accepted.

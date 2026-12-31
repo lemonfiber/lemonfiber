@@ -53,6 +53,10 @@ pub struct Access {
     /// When every session its person had open at lemonfiber was last ended.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ended: Option<Instant>,
+    /// Since when its person is being taken out of the household, until they are gone from every
+    /// service.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub removing: Option<Instant>,
 }
 
 /// A password somebody chose, or began to.

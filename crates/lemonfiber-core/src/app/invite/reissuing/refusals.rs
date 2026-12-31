@@ -256,7 +256,7 @@ pub(super) enum Unswitched {
         /// Whether its devices were signed out.
         devices: bool,
     },
-    /// The media server did not say that it did.
+    /// The media server does not hold it as switched off, or could not be read afterwards.
     Tried {
         /// Whether its devices were signed out.
         devices: bool,
@@ -304,7 +304,9 @@ pub(super) fn still_on(name: &str, why: Problem, (how, requests): (Unswitched, S
         Unswitched::RunsIt { .. } => {
             "It administers the media server, and switching it off would take that right away."
         }
-        Unswitched::Tried { .. } => "The media server did not say that it switched it off.",
+        Unswitched::Tried { .. } => {
+            "It was switched off twice, and the media server does not say that it is."
+        }
         Unswitched::Untold | Unswitched::Remembered(_) | Unswitched::Several => {
             "The media server did not say who is in the household, so which account is theirs \
              could not be told, and none was switched off."
@@ -325,9 +327,11 @@ pub(super) fn still_on(name: &str, why: Problem, (how, requests): (Unswitched, S
         }
     };
     let (here, summary) = match how {
-        Unswitched::RunsIt { .. } | Unswitched::Tried { .. } => {
-            (None, format!("{name}'s account is still switched on"))
-        }
+        Unswitched::RunsIt { .. } => (None, format!("{name}'s account is still switched on")),
+        Unswitched::Tried { .. } => (
+            None,
+            format!("{name}'s account is still switched on, as far as is known"),
+        ),
         Unswitched::Remembered(ended) => (Some(by_record(ended)), not_shut_out(name)),
         Unswitched::Several => (Some(SEVERAL.to_owned()), not_shut_out(name)),
         Unswitched::Untold => (None, not_shut_out(name)),

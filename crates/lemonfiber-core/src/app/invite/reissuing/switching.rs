@@ -15,6 +15,7 @@ use super::refusals::{
 use super::{named, of_the_request_service};
 use crate::accesses::{on_record, OnRecord};
 use crate::app::invite::offering;
+use crate::app::invite::standing::{closed, Back};
 use crate::app::Ctx;
 use crate::error::{codes, Problem, Remedy};
 use crate::ports::service::{Member, TakenOut};
@@ -190,8 +191,8 @@ fn remembered(ctx: &Ctx, name: &str) -> Whose<'static> {
     }
 }
 
-/// Switch `account` off, or where that is not to be done or does not happen sign every
-/// device out that the media server names for it.
+/// Switch `account` off, or where that is not to be done, or the media server does not hold it
+/// as switched off afterwards, sign every device out that it names for it.
 ///
 /// One that administers the media server, `runs_it`, is left on: switching it off would
 /// take that right from it.
@@ -201,8 +202,11 @@ async fn switched(
     manifest: &Manifest,
     (account, runs_it): (&Member, bool),
 ) -> Result<(), Unswitched> {
-    if !runs_it && server.suspend(&account.id).await.is_ok() {
-        return Ok(());
+    if !runs_it {
+        let closing = vec![(account.clone(), Back::SwitchedOff)];
+        if closed(server, closing).await.left.is_empty() {
+            return Ok(());
+        }
     }
     let devices = devices_out(ctx, server, manifest, &account.id).await;
     Err(if runs_it {

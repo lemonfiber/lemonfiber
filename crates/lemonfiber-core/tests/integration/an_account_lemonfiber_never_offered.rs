@@ -142,7 +142,7 @@ async fn remembering(
         &media::member("4", "dee", false),
         &[],
     ));
-    let http = Fake::by_path_in_turn(routes);
+    let http = media::keeping(Fake::by_path_in_turn(routes));
     let ctx = media::inviting_in(
         lemonfiber_testing::a_context()
             .engine(Arc::new(media::running_to_invite()))

@@ -7,7 +7,7 @@ use super::handing::{self, Drawn};
 use super::holding::Kept;
 use super::joining::Secret;
 use super::offering;
-use super::standing::Held;
+use super::standing::{closed, Back, Held};
 use crate::app::Ctx;
 use crate::ports::service::{Allowed, Member};
 
@@ -135,15 +135,16 @@ async fn unanswered(
 
 /// Take back an account a refused offer made, saying so on the refusal.
 ///
-/// Where the media server will not take it back either, the refusal says which account
-/// was left and what it is, because that is now the operator's to remove.
+/// Where the media server still holds it afterwards, or that cannot be read, the refusal says
+/// which account was left and what it is, because that is now the operator's to remove.
 pub(super) async fn undone(
     server: &dyn source::Fills,
     member: &Member,
     refusal: crate::error::Problem,
     left: Left,
 ) -> crate::error::Problem {
-    if server.withdraw(&member.id).await.is_ok() {
+    let removing = vec![(member.clone(), Back::Removed)];
+    if closed(server, removing).await.left.is_empty() {
         return refusal;
     }
     refusal.or_try(crate::error::Remedy::new(format!(

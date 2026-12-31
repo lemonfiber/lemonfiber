@@ -37,7 +37,11 @@ fn holding(others: &[Member]) -> Arc<Fake> {
     let household: Vec<Member> = std::iter::once(owner.clone())
         .chain(others.iter().cloned())
         .collect();
-    Fake::by_path_in_turn(media::household(&household, &owner, &[]))
+    media::keeping(Fake::by_path_in_turn(media::household(
+        &household,
+        &owner,
+        &[],
+    )))
 }
 
 /// Ana's account: unclaimed, last seen in March, and switched off where `disabled`.

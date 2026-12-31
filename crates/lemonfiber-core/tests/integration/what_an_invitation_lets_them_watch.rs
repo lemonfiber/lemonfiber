@@ -29,7 +29,7 @@ use std::sync::Arc;
 use crate::common::household::recorded_admin;
 use lemonfiber_core::app::{dispatch, Allowance, Command, Ctx, Inviting, Outcome};
 use lemonfiber_core::config::Settings;
-use lemonfiber_core::ports::http::{Http as _, Request};
+use lemonfiber_core::ports::http::Request;
 use lemonfiber_core::ports::service::{Certificate, Member, NamedLibrary, Requesting};
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_testing::media;
@@ -247,18 +247,6 @@ fn held_to(made: Option<&Outcome>) -> Option<lemonfiber_core::asking::Policy> {
             .and_then(|applied| applied.asking),
         _ => None,
     }
-}
-
-/// `server` that says it took `operation` and does not for the first `times` it is asked.
-fn losing(server: Arc<Fake>, operation: &'static str, times: usize) -> Arc<Fake> {
-    let taking = Fake::always(media::taken());
-    let lost = Arc::new(std::sync::atomic::AtomicUsize::new(0));
-    Fake::handing(move |request| {
-        let loses = request.url.ends_with(media::identity(operation))
-            && lost.fetch_add(1, std::sync::atomic::Ordering::SeqCst) < times;
-        let answering = Arc::clone(if loses { &taking } else { &server });
-        Box::pin(async move { answering.send(&request).await })
-    })
 }
 
 mod asking;

@@ -112,13 +112,18 @@ impl NotTakenBack {
     /// That it was not, and whether somebody can still get in with it.
     #[must_use]
     pub fn said(&self) -> String {
-        let name = &self.name;
-        let opens = if self.known {
+        let (name, opens) = (&self.name, self.opens());
+        format!("{name}'s invitation ran out and could not be taken back: {opens}")
+    }
+
+    /// Whether somebody can still get in with it, where that is known.
+    #[must_use]
+    pub const fn opens(&self) -> &'static str {
+        if self.known {
             "the account can still be opened"
         } else {
             "whether the account can still be opened is not known"
-        };
-        format!("{name}'s invitation ran out and could not be taken back: {opens}")
+        }
     }
 }
 

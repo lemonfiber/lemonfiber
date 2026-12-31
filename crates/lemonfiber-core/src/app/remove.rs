@@ -14,9 +14,11 @@
 //! removing anybody, and the removal reads it again when it runs and refuses where
 //! anything moved, so a yes agrees to the cost that was read.
 
+use crate::accesses::{on_record, OnRecord};
+use crate::app::invite::standing::{closed, Back};
 use crate::app::Ctx;
 use crate::error::codes::remove::REMOVAL_MOVED;
-use crate::model::{HouseholdRemoval, Revoked};
+use crate::model::{HouseholdRemoval, NotTakenBack, Revoked};
 use crate::ports::service::{Member, TakenOut};
 
 /// The parts a removal's offer is named over, in the order it is built.
@@ -58,7 +60,8 @@ pub(crate) async fn remove(
         return Err(Box::new(unreadable()));
     };
 
-    let Some(member) = here(&household, &name) else {
+    let member = here(&household, &name).or_else(|| half_gone(ctx, &household, &name));
+    let Some(member) = member else {
         return Err(Box::new(nobody_here(&name)));
     };
     // Refused here rather than left to the media server. It does refuse — but with a
@@ -84,14 +87,20 @@ pub(crate) async fn remove(
         return Err(Box::new(offer_moved(&member.name, &moved, &standing)));
     }
 
+    let began = ctx.stamp();
+    crate::accesses::noted(ctx, &member, &mut |access| access.removing = Some(began))?;
     crate::screening::leaving(ctx, &manifest, &member.id).await;
-    if server.withdraw(&member.id).await.is_err() {
-        return Err(Box::new(would_not_remove(&member.name)));
+    let removing = vec![(member.clone(), Back::Removed)];
+    if let Some(left) = closed(server.as_ref(), removing).await.left.first() {
+        return Err(Box::new(would_not_remove(left)));
     }
     crate::screening::grants::forgotten(ctx, &member.id);
     ctx.narrator.removed(&member.id).await;
     let revoked =
         also_from_the_request_service(asking.as_ref(), &cost.held, &mut cost.findings).await;
+    if revoked == Revoked::Everywhere {
+        let _ = crate::accesses::noted(ctx, &member, &mut |access| access.removing = None);
+    }
 
     Ok(cost.into_report(member.name, true, revoked, standing))
 }
@@ -331,6 +340,25 @@ async fn theirs(
     })
 }
 
+/// Somebody called `name` whom an earlier run began to take out and did not finish, and whom
+/// `household` holds no more: what is left of them elsewhere is taken by this one.
+fn half_gone(ctx: &Ctx, household: &[Member], name: &str) -> Option<Member> {
+    let OnRecord::Read(held) = on_record(ctx) else {
+        return None;
+    };
+    let asked = name.to_lowercase();
+    let (id, access) = held.accounts.into_iter().find(|(id, access)| {
+        access.removing.is_some()
+            && access.name.to_lowercase() == asked
+            && !household.iter().any(|member| member.id == *id)
+    })?;
+    Some(Member {
+        id,
+        name: access.name,
+        ..Member::default()
+    })
+}
+
 /// The account this is about, matched the way the media server matches names.
 ///
 /// Without regard to case, because the server treats two names differing only in case as
@@ -401,11 +429,20 @@ fn runs_the_server(name: &str) -> crate::error::Problem {
     )
 }
 
-/// Said where the media server refused to remove the account.
-fn would_not_remove(name: &str) -> crate::error::Problem {
+/// Said where the media server still holds the account afterwards, or that cannot be read.
+fn would_not_remove(left: &NotTakenBack) -> crate::error::Problem {
+    let name = &left.name;
+    let summary = if left.known {
+        format!("the media server would not remove {name}, so nothing was removed")
+    } else {
+        format!(
+            "whether the media server removed {name} is not known, since it could not be read \
+             afterwards"
+        )
+    };
     crate::error::Problem::new(
         crate::error::codes::remove::WOULD_NOT_REMOVE,
-        format!("the media server would not remove {name}, so nothing was removed"),
+        summary,
         "Nothing else was touched: the request service is only asked once the media \
          server's account is gone",
         crate::error::Remedy::new("Check the media server is running, then run this again"),

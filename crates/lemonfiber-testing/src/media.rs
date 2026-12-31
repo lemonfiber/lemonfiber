@@ -8,6 +8,7 @@
 //! [`mod@serve`] name the path each operation is asked at, so a script answers the contract
 //! rather than the server behind it.
 
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use lemonfiber_contract::capabilities::{identity::source, invite::decline, media::serve};
@@ -290,6 +291,19 @@ pub fn keeping(server: Arc<Fake>) -> Arc<Fake> {
             drop(kept);
             Ok(response)
         })
+    })
+}
+
+/// `server` that says it took `operation` and does not, the first `times` it is asked.
+#[must_use]
+pub fn losing(server: Arc<Fake>, operation: &'static str, times: usize) -> Arc<Fake> {
+    let taking = Fake::always(taken());
+    let asked = AtomicUsize::new(0);
+    Fake::handing(move |request| {
+        let loses = request.url.ends_with(identity(operation))
+            && asked.fetch_add(1, Ordering::SeqCst) < times;
+        let answering = Arc::clone(if loses { &taking } else { &server });
+        Box::pin(async move { answering.send(&request).await })
     })
 }
 

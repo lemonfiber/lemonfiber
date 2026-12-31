@@ -14,6 +14,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::accesses::judging::{Judged, Stand};
+use crate::app::invite::standing::{closed, Back};
 use crate::app::Ctx;
 use crate::invitation::{
     closed, lapsed_unseen, offered, run_out, Offers, Seen, Spent, HOURS_TO_CLAIM, RECORD,
@@ -270,20 +271,21 @@ async fn declined(
     findings: &mut Vec<String>,
 ) -> BTreeSet<String> {
     let declined = crate::app::invite::declining::declined(ctx, offers).await;
-    for account in accounts {
-        if !ctx.dry_run
-            && declined.contains(&account.id)
-            && !account.claimed
-            && !account.access.disabled
-            && server.suspend(&account.id).await.is_err()
-        {
-            findings.push(format!(
-                "{} declined their invitation and the account could not be switched off, so \
-                 it can still be claimed",
-                account.name
-            ));
-        }
+    if ctx.dry_run {
+        return declined;
     }
+    let open = accounts.iter().filter(|account| {
+        declined.contains(&account.id) && !account.claimed && !account.access.disabled
+    });
+    let closing = open.map(|account| (account.clone(), Back::SwitchedOff));
+    let taken = closed(server, closing.collect()).await;
+    findings.extend(taken.left.iter().map(|one| {
+        format!(
+            "{} declined their invitation and the account could not be switched off: {}",
+            one.name,
+            one.opens()
+        )
+    }));
     declined
 }
 

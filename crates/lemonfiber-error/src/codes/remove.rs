@@ -57,8 +57,8 @@ codes! {
         severity: Error,
         status: 500,
         since: "0.11.0",
-        meaning: "The media server would not remove that account, so nothing was removed. \
-            Nothing else was touched: the request service is only asked once the media server's \
+        meaning: "The media server still holds that account after it was asked twice to remove \
+            it, or could not be read afterwards. Nothing else was touched: the request service is only asked once the media server's \
             account is gone.",
         remedy: "Check the media server is running, then run this again.",
         household: fault,

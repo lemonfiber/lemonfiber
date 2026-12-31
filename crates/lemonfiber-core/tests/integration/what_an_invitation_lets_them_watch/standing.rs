@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use super::{a_household_of, a_server_holding_nobody, answering, driving, losing};
+use super::{a_household_of, a_server_holding_nobody, answering, driving};
 use lemonfiber_core::app::{Allowance, Outcome};
 use lemonfiber_core::model::{Applied, LimitPart, LimitStands};
 use lemonfiber_core::ports::http::Http as _;
@@ -38,7 +38,7 @@ fn applied(made: Option<Outcome>) -> Option<Applied> {
 /// A limit the media server lost is written once more, and the invitation says it stands.
 #[tokio::test]
 async fn a_limit_that_was_lost_once_is_written_again() {
-    let server = losing(a_server_holding_nobody(), "claimable", 1);
+    let server = media::losing(a_server_holding_nobody(), "claimable", 1);
 
     let (sent, made) = driving("lost-once", server, twelve(&["Films"])).await;
 
@@ -55,7 +55,7 @@ async fn a_limit_that_was_lost_once_is_written_again() {
 /// handed out, and its account is taken back.
 #[tokio::test]
 async fn an_invitation_is_not_handed_out_while_its_limit_does_not_stand() {
-    let lost = losing(a_server_holding_nobody(), "claimable", usize::MAX);
+    let lost = media::losing(a_server_holding_nobody(), "claimable", usize::MAX);
     let unread = {
         let server = a_server_holding_nobody();
         let refusing = Fake::always(media::refusing());
@@ -83,7 +83,7 @@ async fn an_invitation_is_not_handed_out_while_its_limit_does_not_stand() {
 /// Where no limit was asked for nothing is read back, and nothing holds the invitation up.
 #[tokio::test]
 async fn an_invitation_without_a_limit_waits_for_nothing() {
-    let server = losing(a_server_holding_nobody(), "claimable", usize::MAX);
+    let server = media::losing(a_server_holding_nobody(), "claimable", usize::MAX);
 
     let (sent, made) = driving("no-limit", server, Allowance::default()).await;
 
@@ -96,7 +96,7 @@ async fn an_invitation_without_a_limit_waits_for_nothing() {
 async fn an_account_that_was_off_is_off_again_where_its_limit_does_not_stand() {
     let mut ana = media::member("9", "ana", false);
     ana.access.disabled = true;
-    let server = losing(a_household_of(&[ana]), "claimable", usize::MAX);
+    let server = media::losing(a_household_of(&[ana]), "claimable", usize::MAX);
 
     let (sent, made) = driving("off-again", server, twelve(&[])).await;
 
@@ -122,7 +122,7 @@ async fn what_a_member_may_watch_is_what_the_server_holds() {
 /// server holds instead and which parts it did not keep.
 #[tokio::test]
 async fn a_members_limit_that_does_not_stand_is_said_with_what_is_held() {
-    let server = losing(a_household_of(&[ana_at_home()]), "allow", usize::MAX);
+    let server = media::losing(a_household_of(&[ana_at_home()]), "allow", usize::MAX);
 
     let (sent, made) = driving("not-held", server, twelve(&["Shows"])).await;
 

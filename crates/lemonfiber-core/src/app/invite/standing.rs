@@ -115,17 +115,19 @@ pub(crate) async fn take_back(
     server: &dyn crate::ports::service::Household,
     spent: &Spent,
 ) -> Taken {
-    let mut taken = Taken::default();
     if spent.every().next().is_none() {
-        return taken;
+        return Taken::default();
     }
     let read = (server.household().await, crate::invitation::on_record(ctx));
     let (Ok(household), Ok(offers)) = read else {
-        taken.left = spent
+        let left = spent
             .every()
             .map(|gone| not_taken_back(&gone.member, false))
             .collect();
-        return taken;
+        return Taken {
+            left,
+            ..Taken::default()
+        };
     };
     let judged = judged(ctx, server, household, &offers).await;
     let due: Vec<_> = offered(&judged, &offers)
@@ -133,24 +135,45 @@ pub(crate) async fn take_back(
         .filter(|one| spent.every().any(|gone| gone.member.id == one.member.id))
         .collect();
     let now = run_out(&due, ctx.hours_ago(HOURS_TO_CLAIM));
-    let removing = now.withdrawn.into_iter().map(|one| (one.member, true));
-    let closing = now.suspended.into_iter().map(|one| (one.member, false));
-    let mut waiting: Vec<(Member, bool)> = removing.chain(closing).collect();
+    let removing = now.withdrawn.into_iter();
+    let closing = now.suspended.into_iter();
+    let waiting = removing
+        .map(|one| (one.member, Back::Removed))
+        .chain(closing.map(|one| (one.member, Back::SwitchedOff)))
+        .collect();
+    closed(server, waiting).await
+}
+
+/// How an account is taken back.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Back {
+    /// It is removed.
+    Removed,
+    /// It is switched off and kept.
+    SwitchedOff,
+}
+
+/// Take each account in `waiting` back, and name what became of it by what the media server
+/// holds afterwards: one that is still there is taken back once more before it is said to be.
+pub(crate) async fn closed(
+    server: &dyn crate::ports::service::Household,
+    mut waiting: Vec<(Member, Back)>,
+) -> Taken {
+    let mut taken = Taken::default();
     let mut stands = None;
     for _ in 0..TRIES {
         if waiting.is_empty() {
             break;
         }
-        for (member, remove) in &waiting {
-            let _ = if *remove {
-                server.withdraw(&member.id).await
-            } else {
-                server.suspend(&member.id).await
+        for (member, back) in &waiting {
+            let _ = match back {
+                Back::Removed => server.withdraw(&member.id).await,
+                Back::SwitchedOff => server.suspend(&member.id).await,
             };
         }
         stands = server.household().await.ok();
         if let Some(household) = &stands {
-            waiting.retain(|(member, _)| !filed(member, household, &mut taken));
+            waiting.retain(|(member, back)| !filed(member, *back, household, &mut taken));
         }
     }
     let known = stands.is_some();
@@ -162,11 +185,13 @@ pub(crate) async fn take_back(
 }
 
 /// File `member` under what became of it as `household` has it now, and answer whether it was
-/// taken back: gone, or there and switched off.
-fn filed(member: &Member, household: &[Member], taken: &mut Taken) -> bool {
+/// taken `back`: gone, or switched off where that was asked.
+fn filed(member: &Member, back: Back, household: &[Member], taken: &mut Taken) -> bool {
     match household.iter().find(|one| one.id == member.id) {
         None => taken.withdrawn.push(member.name.clone()),
-        Some(one) if one.access.disabled => taken.suspended.push(member.name.clone()),
+        Some(one) if back == Back::SwitchedOff && one.access.disabled => {
+            taken.suspended.push(member.name.clone());
+        }
         Some(_) => return false,
     }
     true

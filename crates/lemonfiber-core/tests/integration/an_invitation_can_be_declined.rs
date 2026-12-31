@@ -54,7 +54,7 @@ fn a_server_holding(members: &[Member], suspending: Answer) -> Arc<Fake> {
         (media::identity("suspend"), vec![suspending]),
     ];
     routes.extend(media::household(members, &ana(false), &[]));
-    Fake::by_path_in_turn(routes)
+    media::keeping(Fake::by_path_in_turn(routes))
 }
 
 /// A media server holding nobody, which takes the account it is given.
@@ -353,6 +353,43 @@ async fn a_declined_account_that_cannot_be_switched_off_is_said() {
             .any(|finding| finding.starts_with("ana declined their invitation")),
         "{findings:?}"
     );
+}
+
+/// A declined account is switched off once the media server holds it so: one lost once is off at
+/// a second try, and one that stays on is said to open still.
+#[tokio::test]
+async fn a_declined_account_is_off_once_the_media_server_holds_it_so() {
+    for (tag, times, said) in [("lost-once", 1, false), ("lost-always", 9, true)] {
+        let env = recorded_admin(&format!("declined-{tag}"));
+        let stack_dir = stack_with_decline(&format!("declined-{tag}"));
+        let stack = stack_dir.leaked();
+        let decline = offered_and_maybe_refused(&env, "ana-token", true);
+        let server = a_server_holding(&[ana(false)], media::taken());
+        let http = media::losing(server, "suspend", times);
+        let ctx = over(&env, stack, http.clone(), Some(&decline));
+
+        let read = dispatch(Command::Household { member: None }, &ctx).await;
+        gone(&env, stack);
+
+        let Ok(Outcome::Household(report)) = read else {
+            unreachable!("the household was read");
+        };
+        assert_eq!(
+            media::asked_about(&http.requests(), "suspend"),
+            ["9", "9"],
+            "{tag}"
+        );
+        assert_eq!(
+            report
+                .noted
+                .iter()
+                .any(|note| note.starts_with("ana declined their invitation")
+                    && note.ends_with("the account can still be opened")),
+            said,
+            "{tag}: {:?}",
+            report.noted
+        );
+    }
 }
 
 /// Without a refusal, an offer out is an invitation, as it always was.
