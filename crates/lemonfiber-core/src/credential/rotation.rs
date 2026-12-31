@@ -36,14 +36,15 @@ pub enum Settled {
         /// Why nothing could be concluded.
         detail: String,
     },
-    /// The replacement is in force, and did not reach everything that reads it: the
-    /// service replaced the credential itself and the replacement did not answer, or a
-    /// file that names it could not be written.
+    /// The replacement is in force and did not reach everything that reads it, or it may be
+    /// in force: the service replaced the credential itself and the replacement did not
+    /// answer, a file that names it could not be written, or the service was given one and
+    /// did not say whether it took it.
     ///
-    /// The one way of not landing that keeps nothing: a service asked to replace its
-    /// own key drops the old one the moment it makes the new one, and a value already
-    /// held cannot be called replaced while a copy of it was never written. What is owed
-    /// is the command that hands the new one out.
+    /// The one way of not landing that leaves the old one uncertain: a service asked to
+    /// replace its own key drops the old one the moment it makes the new one, and a value
+    /// already held cannot be called replaced while a copy of it was never written. What is
+    /// owed is what settles it, or the command that hands the new one out.
     ReplacedUnproven {
         /// What did not answer, and what to run once it does.
         detail: String,
@@ -261,8 +262,8 @@ impl Rotation {
     /// Whether the credential that was in force before this rotation is still the
     /// one in force.
     ///
-    /// True for every outcome but a landed replacement and a service's own replacement
-    /// that did not answer, and that is the guarantee: a replacement that was refused,
+    /// True for every outcome but a landed replacement and one of which it is not known
+    /// whether the service took it, and that is the guarantee: a replacement that was refused,
     /// that could not be proven, or that named nothing leaves the operator exactly where
     /// they were rather than with nothing working.
     #[must_use]

@@ -342,7 +342,10 @@ async fn changed_after_setup(ctx: &Ctx, server: &MediaServer) -> crate::seed::Wi
             format!("{} refused the password lemonfiber holds", server.name())
         }
         Err(
-            Replacing::Closed(detail) | Replacing::Unproven(detail) | Replacing::Unkept(detail),
+            Replacing::Closed(detail)
+            | Replacing::Unproven(detail)
+            | Replacing::NotKnown(detail)
+            | Replacing::Unkept(detail),
         ) => detail,
     };
     let mut wiring = crate::seed::Wiring::settled(

@@ -88,8 +88,12 @@ async fn a_limit_that_could_not_be_taken_off_is_said() {
     let unsupported = media::refused(lemonfiber_contract::wire::Kind::Unsupported);
     let (cannot, _) = seeded(&[own(LIMITED)], unsupported, false).await;
     assert!(
-        matches!(&cannot, Some(State::Unmatched { reason }) if reason.contains("still lock")),
-        "{cannot:?}"
+        matches!(
+            &cannot,
+            Some(State::Unmatched { reason })
+                if reason.contains("still lock") && !reason.contains("lemonfiber update")
+        ),
+        "a newer plugin does not help where the server cannot do it: {cannot:?}"
     );
 
     let http = Fake::by_path_in_turn(vec![(

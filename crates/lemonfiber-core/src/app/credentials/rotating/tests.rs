@@ -478,7 +478,14 @@ async fn a_replacement_the_adapter_cannot_settle_is_kept_pending_as_it_was_sent(
     )
     .await;
 
-    assert!(matches!(over.rotated, Err(super::Replacing::Unproven(_))));
+    assert!(
+        matches!(
+            &over.rotated,
+            Err(super::Replacing::NotKnown(said))
+                if said.contains("not known") && said.contains("keeps both")
+        ),
+        "an answer that never came says nothing of which password is in force"
+    );
     assert!(over.recorded.is_empty(), "the password in force moved");
     assert!(!over.pending.is_empty());
     assert_eq!(

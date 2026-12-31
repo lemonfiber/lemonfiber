@@ -61,7 +61,14 @@ async fn taken_off(name: &str, client: &dyn source::Fills, rehearsing: bool) -> 
     }
     match client.never_lock(&own.id).await {
         Ok(()) => {}
-        Err(Failure::Unsupported { .. }) => return Some(cannot(name)),
+        Err(Failure::Unsupported { .. }) => {
+            return Some(State::Unmatched {
+                reason: format!(
+                    "wrong passwords can still lock lemonfiber out of {name} for a while: {name} \
+                     has no way to take that limit off one account"
+                ),
+            })
+        }
         Err(failure) => return Some(unreached(&failure)),
     }
     let now = match ours(client).await {

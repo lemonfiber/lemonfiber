@@ -64,9 +64,19 @@ pub(crate) async fn replace_admin_password(
                 closed.opening(&service).action
             )))
         }
+        Err(failure @ Failure::Unsupported { .. }) => {
+            forgotten(ctx, setting);
+            Err(Replacing::Unproven(said(&failure)))
+        }
         Err(failure) => {
             kept(ctx, setting, &replacement);
-            Err(Replacing::Unproven(said(&failure)))
+            Err(Replacing::NotKnown(crate::config::store::withheld_text(
+                &format!(
+                    "whether {} took the new password is not known: {failure}. lemonfiber keeps \
+                     both, and the next command settles which of the two opens the account.",
+                    server.name()
+                ),
+            )))
         }
     }
 }
