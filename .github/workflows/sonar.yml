@@ -266,7 +266,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: write
-    uses: lemonfiber/spec/.github/workflows/sonar-gate.yml@fde719a3ebb0a24c136ae9d1f4d1a05ae9e40022 # v1.0.227
+    uses: lemonfiber/spec/.github/workflows/sonar-gate.yml@c3e224f3b477a67460b2609ff2e868bdc56d1808 # v1.0.235
     with:
       # What this repository carries, declared here so it can be read without a
       # SonarCloud login. A ceiling rather than an allowance: it may not rise past

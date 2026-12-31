@@ -35,7 +35,7 @@ jobs:
   tell:
     permissions:
       contents: read
-    uses: lemonfiber/spec/.github/workflows/tell.yml@fde719a3ebb0a24c136ae9d1f4d1a05ae9e40022 # v1.0.227
+    uses: lemonfiber/spec/.github/workflows/tell.yml@c3e224f3b477a67460b2609ff2e868bdc56d1808 # v1.0.235
     with:
       repos: sdk-ts sdk-php sdk-python sdk-rust
       workflow: contract-bump.yml
