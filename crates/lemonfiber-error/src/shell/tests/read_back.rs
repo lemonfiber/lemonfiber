@@ -11,8 +11,9 @@ use super::super::POSIX;
 use super::super::{offer, Shell, ANY, WINDOWS};
 use crate::problem::Remedy;
 
-/// What says back the arguments it was started with.
-const SAID: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/src/shell/tests/said.py");
+/// What says back the arguments it was started with, from the directory of this crate: a whole
+/// path on Windows holds what a POSIX shell reads, and stands in no line for every shell.
+const SAID: &str = "src/shell/tests/said.py";
 
 /// Whether this machine runs Windows.
 const ON_WINDOWS: bool = matches!(HOST_OS, HostOs::Windows);
@@ -101,7 +102,10 @@ type Line = (String, Vec<String>);
 fn lines(shells: &[Shell]) -> Vec<Line> {
     let mut names = Names(2_463_534_242);
     let mut lines = Vec::new();
-    while lines.len() < LINES {
+    for _ in 0..LINES * 100 {
+        if lines.len() == LINES {
+            break;
+        }
         let words = [names.name(), names.name(), names.name()];
         let mut command = vec![PYTHON, SAID];
         command.extend(words.iter().map(String::as_str));
@@ -112,6 +116,7 @@ fn lines(shells: &[Shell]) -> Vec<Line> {
         assert_eq!(remedy.detail.as_deref(), Some(line.as_str()));
         lines.push((line, words.to_vec()));
     }
+    assert_eq!(lines.len(), LINES, "too few names stand in a line");
     lines
 }
 
@@ -166,7 +171,8 @@ fn read_back(lines: &[Line], file: &Path, run: &mut Command) {
     let Ok(out) = std::fs::File::create(&heard) else {
         unreachable!("the directory was just made")
     };
-    run.arg(file).stdin(Stdio::null()).stdout(out);
+    run.arg(file).current_dir(env!("CARGO_MANIFEST_DIR"));
+    run.stdin(Stdio::null()).stdout(out);
     let Ok(mut shell) = run.spawn() else {
         assert!(
             std::env::var_os("CI").is_none(),
