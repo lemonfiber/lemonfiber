@@ -1,6 +1,6 @@
 //! What undoing an update of a plugin is refused with.
 
-use crate::app::engine::held_back;
+use crate::app::engine::shortfalls;
 use crate::error::codes::undo::CANNOT_SUCCEED;
 use crate::error::{Problem, Remedy};
 use crate::journal::Change;
@@ -132,7 +132,7 @@ pub(super) fn unheld(
         let install = &account.install;
         format!(
             "a proof it declares, or a check of the stack, did not hold on it: {}",
-            held_back(&install.proofs, install.verified.as_ref()).join("; ")
+            shortfalls(&install.proofs, install.verified.as_ref()).join("; ")
         )
     });
     let plugin = &account.plugin;
