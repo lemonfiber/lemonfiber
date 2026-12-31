@@ -52,8 +52,8 @@ async fn held_against(decline: &Arc<Decline>, wrong: bool) -> (Option<Vec<String
 }
 
 /// The check of locked accounts alone, held against the plugin.
-fn counted() -> Option<Vec<String>> {
-    Some(vec![locked_out::CHECK.to_owned()])
+fn counted() -> Vec<String> {
+    vec![locked_out::CHECK.to_owned()]
 }
 
 #[tokio::test(start_paused = true)]
@@ -74,7 +74,7 @@ async fn a_media_server_that_is_never_looked_at_again_counts() {
 
     let (broke, took) = held_against(&decline, false).await;
 
-    assert_eq!(broke, counted());
+    assert_eq!(broke, Some(counted()));
     assert!(took > LOOKS_AGAIN);
 }
 
@@ -84,7 +84,7 @@ async fn a_decline_service_that_stays_silent_counts() {
 
     let (broke, took) = held_against(&decline, false).await;
 
-    assert_eq!(broke, counted());
+    assert_eq!(broke, Some(counted()));
     assert!(took > LOOKS_AGAIN);
 }
 
