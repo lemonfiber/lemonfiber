@@ -1,6 +1,6 @@
 //! What each step's recording shows, and what a later case has to show for it.
 
-use super::Owed;
+use super::{Owed, Read, Stated};
 use crate::recording;
 
 /// What the recording of a step shows.
@@ -26,6 +26,65 @@ impl Shown {
             stands: held.and_then(|(json, shows)| json.pointer(shows.pointer).cloned()),
         }
     }
+}
+
+/// What a step that was refused comes to, its operation being offered.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) enum Undone {
+    /// It had to be done.
+    Refused,
+    /// There was nothing to do it to: the step it builds on is not offered in its case, and the
+    /// manifest says so.
+    Baseless {
+        /// Why no recording shows that step, as the manifest says.
+        why: String,
+    },
+}
+
+/// Each step of `owed` whose recording in `read` refuses it, its operation being offered, by its
+/// place, with what that comes to.
+pub(super) fn undone_steps(owed: &[Owed<'_>], read: &[Read]) -> Vec<(usize, Undone)> {
+    owed.iter()
+        .zip(read)
+        .enumerate()
+        .filter(|(_, (_, read))| read.is_undone)
+        .map(|(at, _)| {
+            let ground = built_on(owed, at).and_then(|at| owed.get(at).zip(read.get(at)));
+            let undone = match ground {
+                Some((
+                    Owed {
+                        stated: Stated::Unshown { why },
+                        ..
+                    },
+                    Read {
+                        answers: Some(false),
+                        ..
+                    },
+                )) => Undone::Baseless { why: why.clone() },
+                _ => Undone::Refused,
+            };
+            (at, undone)
+        })
+        .collect()
+}
+
+/// The place in `owed` of the step the one at `at` builds on: the one whose doing the nearest
+/// step before it looks for in its answer. None builds on nothing, and neither does one that
+/// looks for something itself, since asking how things stand needs nothing done before.
+fn built_on(owed: &[Owed<'_>], at: usize) -> Option<usize> {
+    let one = owed.get(at).filter(|one| one.case.shows.is_none())?;
+    let is_beside = |other: &Owed<'_>| {
+        other.case.step && other.service == one.service && other.contract == one.contract
+    };
+    let looked_for = owed
+        .iter()
+        .take(at)
+        .rev()
+        .filter(|other| is_beside(other))
+        .find_map(|other| other.case.shows)?
+        .once;
+    owed.iter()
+        .position(|other| is_beside(other) && other.case.case == looked_for)
 }
 
 /// Each case of `owed` that looks for something its answer in `came` does not hold, by its

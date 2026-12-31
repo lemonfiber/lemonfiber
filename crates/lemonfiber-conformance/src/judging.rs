@@ -18,7 +18,7 @@ mod stepping;
 
 pub use stating::Stated;
 use stating::{offered_and_refused, REFUSED};
-use stepping::{unshown_by_steps, Shown};
+use stepping::{undone_steps, unshown_by_steps, Shown, Undone};
 
 /// Where a plugin's conformance recordings sit, beneath its source.
 pub const RECORDINGS: &str = "conformance";
@@ -213,6 +213,7 @@ pub async fn judged(root: &Path, speakers: &[Speaker], published: &[Capability])
     }
     let refused = offered_and_refused(&owed, &read);
     let shown: Vec<Shown> = read.iter().map(|one| one.shown.clone()).collect();
+    let undone = undone_steps(&owed, &read);
     let mut judged: Vec<Judged> = owed
         .iter()
         .zip(read)
@@ -232,6 +233,15 @@ pub async fn judged(root: &Path, speakers: &[Speaker], published: &[Capability])
             },
         })
         .collect();
+    for (at, undone) in undone {
+        let Some(one) = judged.get_mut(at) else {
+            continue;
+        };
+        match undone {
+            Undone::Refused => one.verdict = faulted(one.verdict.clone(), NOT_DONE),
+            Undone::Baseless { why } => one.unshown = Some(why),
+        }
+    }
     for (at, fault) in unshown_by_steps(&owed, &shown) {
         if let Some(one) = judged.get_mut(at) {
             one.verdict = faulted(one.verdict.clone(), &fault);
@@ -250,6 +260,8 @@ struct Read {
     answers: Option<bool>,
     /// What a step's recording shows, where it is one.
     shown: Shown,
+    /// Whether it is a step whose operation is offered, refused.
+    is_undone: bool,
 }
 
 impl Read {
@@ -259,6 +271,7 @@ impl Read {
             verdict,
             answers: None,
             shown: Shown::Nothing,
+            is_undone: false,
         }
     }
 }
@@ -467,11 +480,11 @@ fn answering(
     let against = one.stated.against_an_answer().filter(|_| answers);
     faults.extend(against.map(str::to_owned));
     let is_done = SUCCEEDED.contains(&response.status);
-    faults.extend((one.case.step && answers && !is_done).then_some(NOT_DONE.to_owned()));
     Read {
         verdict: verdict(faults),
         answers: Some(answers),
         shown: Shown::of(one, response, answers && is_done),
+        is_undone: one.case.step && answers && !is_done,
     }
 }
 

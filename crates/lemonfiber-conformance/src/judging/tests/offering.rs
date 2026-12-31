@@ -1,7 +1,7 @@
 use lemonfiber_contract::{Offered, Offers};
 
 use super::super::stating::{REFUSED, SHOWN, UNOFFERED};
-use super::super::{judged, recording_of, Speaker, Verdict, NOT_DONE, UNKNOWN};
+use super::super::{judged, recording_of, Judged, Speaker, Verdict, NOT_DONE, UNKNOWN};
 use super::{conforming, fetch_adding, of, recording, source, speaker, CONTRACT, PINNED, WATCH};
 
 /// What an adapter speaking `contract` says it offers of it: each of `operations`, and each of
@@ -205,70 +205,183 @@ async fn a_case_not_known_is_refused_beside_one_that_is_answered() {
     }
 }
 
+/// The contract each step below is a case of.
+const CURATING: &str = "books.curate@1";
+
+/// Each step of it, with the operation it asks.
+const STEPS: [(&str, &str); 4] = [
+    ("request-wants", "request"),
+    ("candidate-wanted", "candidate"),
+    ("remove-forgets", "remove"),
+    ("candidate-forgotten", "candidate"),
+];
+
+/// What each of [`STEPS`] is recorded as answered with.
+type Answers<'a> = [&'a str; 4];
+
+/// Each fault a step fails for, by the step.
+type Faults<'a> = &'a [(&'a str, &'a str)];
+
+/// A refusal for another reason than that the operation is not offered.
+const DECLINED: &str = r#"{"status": 500, "headers": {"content-type": "application/problem+json"}, "json": {"type": "refused", "detail": "no"}}"#;
+
+/// An answer that holds nothing.
+const NOTHING: &str = r#"{"status": 200, "body_starts_with": "null"}"#;
+
+/// An answer that says how a candidate stands.
+fn stands(state: &str) -> String {
+    format!(
+        r#"{{"status": 200, "json": {{"reference": "a", "name": "b", "by": null, "year": null, "cover": null, "format": null, "state": "{state}"}}}}"#
+    )
+}
+
+/// What every case comes to where `answers` are what the steps are recorded as answered with, and
+/// the manifest states `offers`.
+async fn stepped(named: &str, offers: &Offers, answers: Answers<'_>) -> Vec<Judged> {
+    let root = source(named, &[]);
+    let _ = std::fs::create_dir_all(root.join("conformance").join(CURATING));
+    for ((case, operation), response) in STEPS.iter().zip(answers) {
+        let path = format!("/lemonfiber/books.curate/v1/{operation}");
+        let at = root.join(recording_of(CURATING, case));
+        assert!(std::fs::write(at, recording(PINNED, &path, response)).is_ok());
+    }
+    let speakers = vec![Speaker {
+        speaks: vec![CURATING.to_owned()],
+        offers: offers.clone(),
+        ..speaker(Some(PINNED)).remove(0)
+    }];
+    let published = vec![lemonfiber_contract::capabilities::books::capability()];
+    judged(&root, &speakers, &published).await
+}
+
+/// Hold each step of `judged` to failing for its `faults` alone, and to passing where it has none.
+fn assert_faults(judged: &[Judged], faults: Faults<'_>) {
+    for (case, _) in STEPS {
+        let found: Vec<String> = faults
+            .iter()
+            .filter(|(at, _)| *at == case)
+            .map(|(_, fault)| (*fault).to_owned())
+            .collect();
+        let expected = if found.is_empty() {
+            Verdict::Passed
+        } else {
+            Verdict::Failed { faults: found }
+        };
+        assert_eq!(of(judged, case), Some(&expected), "{case}: {faults:?}");
+    }
+}
+
 /// A step proves its operation only where it is done, and what an answer has to show is held
 /// to it where the step that brings it about is done: a title removed may be asked for again.
 #[tokio::test]
 async fn a_step_is_done_and_what_follows_it_stands() {
-    let contract = "books.curate@1";
-    let published = vec![lemonfiber_contract::capabilities::books::capability()];
-    let root = source("steps", &[]);
-    let _ = std::fs::create_dir_all(root.join("conformance").join(contract));
-    let refused = r#"{"status": 500, "headers": {"content-type": "application/problem+json"}, "json": {"type": "refused", "detail": "no"}}"#;
-    let nothing = r#"{"status": 200, "body_starts_with": "null"}"#;
-    let stands = |state: &str| {
-        format!(
-            r#"{{"status": 200, "json": {{"reference": "a", "name": "b", "by": null, "year": null, "cover": null, "format": null, "state": "{state}"}}}}"#
-        )
-    };
     let (asked, may_ask) = (stands("asked"), stands("may-ask"));
     let (asked, may_ask) = (asked.as_str(), may_ask.as_str());
-    let named = [
-        ("request-wants", "request"),
-        ("candidate-wanted", "candidate"),
-        ("remove-forgets", "remove"),
-        ("candidate-forgotten", "candidate"),
+    let still_asked =
+        "answered \"asked\" at /state, and it is \"may-ask\" once remove-forgets was answered";
+    let not_asked = "answered null at /state, and it is \"asked\" once request-wants was answered";
+    let rows: [(Answers<'_>, Faults<'_>); 8] = [
+        ([asked, asked, NOTHING, may_ask], &[]),
+        (
+            [asked, asked, DECLINED, may_ask],
+            &[("remove-forgets", NOT_DONE)],
+        ),
+        (
+            [DECLINED, NOTHING, NOTHING, may_ask],
+            &[("request-wants", NOT_DONE)],
+        ),
+        (
+            [asked, asked, NOTHING, asked],
+            &[("candidate-forgotten", still_asked)],
+        ),
+        (
+            [asked, NOTHING, NOTHING, may_ask],
+            &[("candidate-wanted", not_asked)],
+        ),
+        ([asked, asked, NOT_OFFERED, asked], &[]),
+        ([asked, NOT_OFFERED, NOTHING, may_ask], &[]),
+        (
+            [NOT_OFFERED, NOTHING, DECLINED, may_ask],
+            &[("remove-forgets", NOT_DONE)],
+        ),
     ];
 
-    for (answers, failing, said) in [
-        ([asked, asked, nothing, may_ask], "", ""),
-        ([asked, asked, refused, may_ask], "remove-forgets", NOT_DONE),
+    for (answers, faults) in rows {
+        let judged = stepped("steps", &Offers::new(), answers).await;
+        assert_faults(&judged, faults);
+    }
+}
+
+/// A removal refused passes only where the manifest says that no recording shows the ask before
+/// it, and that ask is recorded as not offered. The removal is then named as one no recording
+/// shows, and nothing after it is held to it.
+#[tokio::test]
+async fn a_refused_removal_passes_only_where_the_manifest_says_nothing_was_asked_for() {
+    let (asked, may_ask) = (stands("asked"), stands("may-ask"));
+    let (asked, may_ask) = (asked.as_str(), may_ask.as_str());
+    let every = offering(CURATING, &["request", "candidate", "remove"], &[]);
+    let no_ask_shown = offering(CURATING, &["candidate", "remove"], &["request"]);
+    let no_ask = offering(CURATING, &["candidate", "remove"], &[]);
+    let no_removal = offering(CURATING, &["request", "candidate"], &[]);
+    let nothing_asked = [NOT_OFFERED, may_ask, DECLINED, may_ask];
+    let nothing_removed = [asked, asked, DECLINED, asked];
+    let undone = ("remove-forgets", NOT_DONE);
+    let rows: [(&Offers, Answers<'_>, Faults<'_>, bool); 11] = [
+        (&no_ask_shown, nothing_asked, &[], true),
         (
-            [refused, nothing, nothing, may_ask],
-            "request-wants",
-            NOT_DONE,
+            &no_ask_shown,
+            [NOT_OFFERED, may_ask, DECLINED, asked],
+            &[],
+            true,
         ),
         (
-            [asked, asked, nothing, asked],
-            "candidate-forgotten",
-            "answered \"asked\" at /state, and it is \"may-ask\" once remove-forgets was answered",
+            &every,
+            nothing_asked,
+            &[("request-wants", REFUSED), undone],
+            false,
+        ),
+        (&no_ask, nothing_asked, &[undone], false),
+        (
+            &no_ask_shown,
+            nothing_removed,
+            &[("request-wants", SHOWN), undone],
+            false,
         ),
         (
-            [asked, nothing, nothing, may_ask],
-            "candidate-wanted",
-            "answered null at /state, and it is \"asked\" once request-wants was answered",
+            &no_ask_shown,
+            [DECLINED, may_ask, DECLINED, may_ask],
+            &[
+                ("request-wants", SHOWN),
+                ("request-wants", NOT_DONE),
+                undone,
+            ],
+            false,
         ),
-        ([asked, asked, NOT_OFFERED, asked], "", ""),
-        ([asked, NOT_OFFERED, nothing, may_ask], "", ""),
-    ] {
-        for ((case, operation), response) in named.iter().zip(answers) {
-            let path = format!("/lemonfiber/books.curate/v1/{operation}");
-            let at = root.join(recording_of(contract, case));
-            assert!(std::fs::write(at, recording(PINNED, &path, response)).is_ok());
-        }
-        let speakers = vec![Speaker {
-            speaks: vec![contract.to_owned()],
-            ..speaker(Some(PINNED)).remove(0)
-        }];
-        let judged = judged(&root, &speakers, &published).await;
-        for (case, _) in named {
-            let expected = if case == failing {
-                Verdict::Failed {
-                    faults: vec![said.to_owned()],
-                }
-            } else {
-                Verdict::Passed
-            };
-            assert_eq!(of(&judged, case), Some(&expected), "{case}: {answers:?}");
-        }
+        (
+            &no_ask_shown,
+            [NOT_OFFERED, DECLINED, DECLINED, may_ask],
+            &[("candidate-wanted", NOT_DONE)],
+            true,
+        ),
+        (
+            &no_ask_shown,
+            [NOT_OFFERED, may_ask, DECLINED, DECLINED],
+            &[("candidate-forgotten", NOT_DONE)],
+            true,
+        ),
+        (&every, nothing_removed, &[undone], false),
+        (&no_removal, [asked, asked, NOT_OFFERED, asked], &[], false),
+        (&every, [asked, asked, NOTHING, may_ask], &[], false),
+    ];
+
+    for (offers, answers, faults, is_unshown) in rows {
+        let judged = stepped("undone-steps", offers, answers).await;
+        assert_faults(&judged, faults);
+        let removal = judged.iter().find(|one| one.case == "remove-forgets");
+        assert_eq!(
+            removal.map(|one| one.unshown.is_some()),
+            Some(is_unshown),
+            "{faults:?}"
+        );
     }
 }
