@@ -3,15 +3,15 @@
 use super::*;
 
 /// Where the data location was mounted is kept over a restore that leaves it where it was, as it
-/// names it or once it is re-pointed, and forgotten where the restored settings move it.
+/// names it or once it is re-pointed, and over one refused for naming it elsewhere.
 #[tokio::test]
-async fn a_restore_forgets_the_mount_only_where_it_moves_the_location() {
-    for (root, repoint, kept_mount) in [
+async fn a_restore_that_leaves_the_location_where_it_was_keeps_its_mount() {
+    for (root, repoint, lands) in [
         ("/srv/media", false, true),
         ("/mnt/elsewhere", true, true),
         ("/mnt/elsewhere", false, false),
     ] {
-        let dir = scratch(&format!("restore-mount-{repoint}-{kept_mount}"));
+        let dir = scratch(&format!("restore-mount-{repoint}-{lands}"));
         let _ = std::fs::remove_dir_all(&dir);
         assert!(std::fs::create_dir_all(&dir).is_ok());
         let vault = Arc::new(FakeArchive::holding(CURRENT, SCHEMA));
@@ -21,8 +21,8 @@ async fn a_restore_forgets_the_mount_only_where_it_moves_the_location() {
 
         let said = run(&ctx, &kept(), repoint, &Consent::Standing).await;
 
-        assert!(said.is_ok());
-        assert_eq!(mount.exists(), kept_mount, "{root}, re-pointed: {repoint}");
+        assert_eq!(said.is_ok(), lands, "{root}, re-pointed: {repoint}");
+        assert!(mount.exists(), "{root}, re-pointed: {repoint}");
     }
 }
 

@@ -255,6 +255,8 @@ fn going(name: &str, back: Option<usize>) -> (Ctx, Arc<Recording>) {
         .mounting(&[("/Volumes/Media", "/data")]);
     let mut ctx = ctx_at(name, plugged_in(1_000), Arc::new(engine));
     ctx.settings.data_root = Some("/Volumes/Media".into());
+    let beside = ctx.settings.env_file.as_ref();
+    ctx.settings.stack_dir = beside.map(|env| env.with_file_name("stack"));
     let mounts = Arc::new(Mounts::default()).mounted("/Volumes/Media", Presence::On(9));
     let (goes, returns) = (Arc::clone(&mounts), Arc::clone(&mounts));
     let (went, stops) = (AtomicUsize::new(0), AtomicUsize::new(0));
