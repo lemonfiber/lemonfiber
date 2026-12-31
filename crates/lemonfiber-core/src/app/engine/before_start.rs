@@ -104,3 +104,24 @@ pub(super) async fn created_again(
         Vec::new()
     }
 }
+
+/// Say in `report` what `action`, which starts or restarts `addressed` and stops
+/// `leaving_behind`, would do besides: what it first starts, whom it keeps out after a restore,
+/// and what the outside watcher loses to it.
+pub(super) async fn rehearsed(
+    ctx: &Ctx,
+    forms: &[String],
+    action: &Action,
+    (addressed, leaving_behind): (&[String], &[String]),
+    report: &mut LifecycleReport,
+) {
+    if starts(action) {
+        report.after_restore = crate::app::restore::owing::rehearsed(ctx);
+    }
+    if action == &Action::Up {
+        report.watched = crate::seed::run::unwatching(ctx, forms, leaving_behind).await;
+    }
+    if starts(action) || matches!(action, Action::Restart(_)) {
+        report.first = super::first::rehearsed(ctx, addressed).await;
+    }
+}

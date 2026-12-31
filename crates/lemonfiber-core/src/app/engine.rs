@@ -410,14 +410,8 @@ async fn worked(
     if ctx.dry_run {
         if starts(action) {
             report.fencing = unheld::rehearsed(ctx, forms, action);
-            report.after_restore = crate::app::restore::owing::rehearsed(ctx);
         }
-        if action == &Action::Up {
-            report.watched = crate::seed::run::unwatching(ctx, forms, &[]).await;
-        }
-        if starts(action) || matches!(action, Action::Restart(_)) {
-            report.first = first::rehearsed(ctx, &addressed).await;
-        }
+        before_start::rehearsed(ctx, forms, action, (&addressed, &[]), &mut report).await;
         return Ok(report);
     }
 

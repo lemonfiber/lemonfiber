@@ -272,9 +272,8 @@ async fn moving(
     };
 
     if ctx.dry_run {
-        report.first = super::first::rehearsed(ctx, &addressed).await;
-        report.after_restore = crate::app::restore::owing::rehearsed(ctx);
-        report.watched = crate::seed::run::unwatching(ctx, forms, &leaving_behind).await;
+        let services = (addressed.as_slice(), leaving_behind.as_slice());
+        super::before_start::rehearsed(ctx, forms, &Action::Up, services, &mut report).await;
         return Ok(report);
     }
     super::before(ctx, &Action::Up, &addressed)?;
@@ -290,10 +289,7 @@ async fn moving(
     let held = renewal.carried_out(ctx).await?.installing(installed);
     let ran = super::registry::ran(ctx.narrator.as_ref(), &|| ctx.seams.runner.run(&command)).await;
     let started = super::first::ran_or_judged(ctx, ran, Some((&held, &addressed))).await?;
-    report.status = started.status;
-    report.compose_said = super::failing::said(ctx, &started);
-    crate::app::autostart::noted(ctx, &Action::Up, forms, &report);
-    crate::app::scheduled::started(ctx, &Action::Up, &report);
+    noted(ctx, forms, &started, &mut report);
     report.outside_fence = crate::app::project::outside::left_outside(ctx, &manifest).await;
     if !started.succeeded() {
         report.first = super::first::started(ctx, &held, &addressed).await;
@@ -305,6 +301,19 @@ async fn moving(
     let settling = (&Action::Up, addressed.as_slice(), &held);
     settled_into(ctx, &manifest, &mut report, settling).await?;
     Ok(report)
+}
+
+/// Keep in `report` what starting `forms` `came` to, and write down that they were started.
+fn noted(
+    ctx: &Ctx,
+    forms: &[String],
+    came: &crate::ports::process::Output,
+    report: &mut LifecycleReport,
+) {
+    report.status = came.status;
+    report.compose_said = super::failing::said(ctx, came);
+    crate::app::autostart::noted(ctx, &Action::Up, forms, report);
+    crate::app::scheduled::started(ctx, &Action::Up, report);
 }
 
 /// Each service the new closure holds: each in `addressed`, which the switch starts, and
