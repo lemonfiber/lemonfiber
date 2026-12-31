@@ -5,7 +5,7 @@ use axum::routing::get;
 use axum::Router;
 
 use super::fake::{tls, tls12};
-use super::{client, is_pin, presented, presents, sha256};
+use super::{client, presented, presents};
 
 /// Long enough for a loopback server, short enough that a test never hangs.
 const WITHIN: Duration = Duration::from_secs(10);
@@ -20,14 +20,6 @@ fn answering() -> Router {
             )
         }),
     )
-}
-
-#[test]
-fn a_pin_is_the_sha256_of_the_whole_certificate_in_lower_case_hex() {
-    assert_eq!(
-        sha256(b"abc"),
-        "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
-    );
 }
 
 #[tokio::test]
@@ -105,13 +97,4 @@ async fn the_certificate_pinned_is_handed_back_whole_and_no_other_is() {
         );
         assert_eq!(presented(&served.base, &"0".repeat(64), WITHIN).await, None);
     }
-}
-
-#[test]
-fn a_pin_is_a_sha_256_in_lower_case_hexadecimal_and_nothing_else() {
-    assert!(is_pin(&sha256(b"a certificate")));
-    assert!(!is_pin(&sha256(b"a certificate").to_uppercase()));
-    assert!(!is_pin(&"a".repeat(63)));
-    assert!(!is_pin(&"g".repeat(64)));
-    assert!(!is_pin(""));
 }

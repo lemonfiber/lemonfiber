@@ -9,13 +9,7 @@
 //! Nothing else is trusted: no public root, no proxy named in the environment, and no
 //! redirect to anywhere else.
 
-use std::sync::Arc;
 use std::time::Duration;
-
-use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
-use rustls::crypto::{verify_tls12_signature, verify_tls13_signature, CryptoProvider};
-use rustls::pki_types::{CertificateDer, ServerName, UnixTime};
-use rustls::{CertificateError, DigitallySignedStruct, SignatureScheme};
 
 #[cfg(any(test, feature = "certificate"))]
 pub mod certificate;
@@ -24,95 +18,7 @@ pub mod fake;
 mod https;
 
 pub use https::Https;
-
-/// How many lower-case hexadecimal digits a certificate's SHA-256 is written in.
-const DIGITS: usize = 64;
-
-/// The SHA-256 of `der`, a certificate's DER encoding, in lower-case hexadecimal: the form
-/// a pin is written in.
-#[must_use]
-pub fn sha256(der: &[u8]) -> String {
-    ring::digest::digest(&ring::digest::SHA256, der)
-        .as_ref()
-        .iter()
-        .fold(String::with_capacity(DIGITS), |mut out, byte| {
-            use std::fmt::Write as _;
-            let _ = write!(out, "{byte:02x}");
-            out
-        })
-}
-
-/// Whether `text` is written as a pin is: a SHA-256 in lower-case hexadecimal.
-#[must_use]
-pub fn is_pin(text: &str) -> bool {
-    text.len() == DIGITS
-        && text
-            .bytes()
-            .all(|digit| digit.is_ascii_digit() || (b'a'..=b'f').contains(&digit))
-}
-
-/// A verifier accepting only a certificate among `pins`, and checking every signature the
-/// handshake makes with it with the provider's own algorithms.
-#[derive(Debug)]
-struct Pinned {
-    /// The SHA-256 of each certificate accepted.
-    pins: Vec<String>,
-    /// Whose algorithms check the handshake's signatures.
-    provider: Arc<CryptoProvider>,
-}
-
-impl ServerCertVerifier for Pinned {
-    fn verify_server_cert(
-        &self,
-        end_entity: &CertificateDer<'_>,
-        _intermediates: &[CertificateDer<'_>],
-        _server_name: &ServerName<'_>,
-        _ocsp_response: &[u8],
-        _now: UnixTime,
-    ) -> Result<ServerCertVerified, rustls::Error> {
-        if self.pins.contains(&sha256(end_entity.as_ref())) {
-            Ok(ServerCertVerified::assertion())
-        } else {
-            Err(rustls::Error::InvalidCertificate(
-                CertificateError::ApplicationVerificationFailure,
-            ))
-        }
-    }
-
-    fn verify_tls12_signature(
-        &self,
-        message: &[u8],
-        cert: &CertificateDer<'_>,
-        dss: &DigitallySignedStruct,
-    ) -> Result<HandshakeSignatureValid, rustls::Error> {
-        verify_tls12_signature(
-            message,
-            cert,
-            dss,
-            &self.provider.signature_verification_algorithms,
-        )
-    }
-
-    fn verify_tls13_signature(
-        &self,
-        message: &[u8],
-        cert: &CertificateDer<'_>,
-        dss: &DigitallySignedStruct,
-    ) -> Result<HandshakeSignatureValid, rustls::Error> {
-        verify_tls13_signature(
-            message,
-            cert,
-            dss,
-            &self.provider.signature_verification_algorithms,
-        )
-    }
-
-    fn supported_verify_schemes(&self) -> Vec<SignatureScheme> {
-        self.provider
-            .signature_verification_algorithms
-            .supported_schemes()
-    }
-}
+pub use lemonfiber_pin::{is_pin, sha256};
 
 /// A client reaching only HTTPS, accepting only a certificate among `pins`, following no
 /// redirect, taking no proxy from the environment, and giving the server `within` to
@@ -125,19 +31,7 @@ pub fn client(pins: &[String], within: Option<Duration>) -> Option<reqwest::Clie
 
 /// What [`client`] builds its client from; nothing where it builds none.
 fn building(pins: &[String], within: Option<Duration>) -> Option<reqwest::ClientBuilder> {
-    if pins.is_empty() {
-        return None;
-    }
-    let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
-    let config = rustls::ClientConfig::builder_with_provider(Arc::clone(&provider))
-        .with_safe_default_protocol_versions()
-        .ok()?
-        .dangerous()
-        .with_custom_certificate_verifier(Arc::new(Pinned {
-            pins: pins.to_vec(),
-            provider,
-        }))
-        .with_no_client_auth();
+    let config = lemonfiber_pin::config(pins)?;
     let builder = reqwest::Client::builder()
         .tls_backend_preconfigured(config)
         .https_only(true)

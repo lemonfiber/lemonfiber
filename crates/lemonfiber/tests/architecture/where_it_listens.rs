@@ -114,6 +114,11 @@ const LISTENS: &[(&str, &str)] = &[
          every query it was not given, for as long as that recording runs",
     ),
     (
+        "crates/lemonfiber-far/src/code.rs",
+        "nothing: it takes an address with a socket that is let go of at once, to learn whether \
+         that address is this machine's, and reads and sends nothing on it",
+    ),
+    (
         "crates/lemonfiber-pinned/src/fake.rs",
         "a TLS server on loopback presenting a certificate made for one test, built only into \
          tests and the test-support feature that crates reaching a pinned service test with, \

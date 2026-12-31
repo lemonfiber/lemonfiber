@@ -15,13 +15,13 @@ publish = false
 certificate = ["dep:base64", "dep:x509-parser"]
 # A TLS server on loopback presenting a certificate made for one test, for every crate
 # that reaches a pinned service to test against.
-test-support = ["dep:axum", "dep:futures-util", "dep:hyper", "dep:hyper-util", "dep:rcgen", "dep:tokio", "dep:tokio-rustls"]
+test-support = ["dep:axum", "dep:futures-util", "dep:hyper", "dep:hyper-util", "dep:rcgen", "dep:rustls", "dep:tokio", "dep:tokio-rustls"]
 
 [dependencies]
 base64 = { workspace = true, optional = true }
+lemonfiber-pin = { workspace = true }
 reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider"] }
-ring = { workspace = true }
-rustls = { workspace = true, features = ["std", "tls12"] }
+rustls = { workspace = true, optional = true, features = ["std", "tls12"] }
 x509-parser = { workspace = true, optional = true }
 axum = { workspace = true, optional = true }
 futures-util = { workspace = true, optional = true }
@@ -38,6 +38,7 @@ futures-util = { workspace = true }
 hyper = { workspace = true }
 hyper-util = { workspace = true }
 rcgen = { workspace = true }
+rustls = { workspace = true, features = ["std", "tls12"] }
 tokio = { workspace = true, features = ["macros", "net", "rt", "rt-multi-thread"] }
 tokio-rustls = { workspace = true }
 x509-parser = { workspace = true }

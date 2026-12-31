@@ -1,0 +1,17 @@
+[package]
+name = "lemonfiber-pin"
+description = "A certificate judged by its SHA-256 alone, and how a connection that accepts no other is encrypted."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+authors.workspace = true
+license-file = "../../LICENSE"
+publish = false
+
+[dependencies]
+ring = { workspace = true }
+rustls = { workspace = true, features = ["std", "tls12"] }
+
+[lints]
+workspace = true

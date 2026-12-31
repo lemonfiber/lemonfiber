@@ -30,6 +30,7 @@ lemonfiber-contract = { path = "crates/lemonfiber-contract" }
 lemonfiber-core = { path = "crates/lemonfiber-core" }
 lemonfiber-error = { path = "crates/lemonfiber-error" }
 lemonfiber-examples = { path = "crates/lemonfiber-examples" }
+lemonfiber-far = { path = "crates/lemonfiber-far" }
 lemonfiber-fixtures = { path = "crates/lemonfiber-fixtures" }
 lemonfiber-manifest = { path = "crates/lemonfiber-manifest" }
 lemonfiber-metrics = { path = "crates/lemonfiber-metrics" }
@@ -37,6 +38,7 @@ lemonfiber-outward = { path = "crates/lemonfiber-outward" }
 lemonfiber-platform = { path = "crates/lemonfiber-platform" }
 lemonfiber-plugin = { path = "crates/lemonfiber-plugin" }
 lemonfiber-ports = { path = "crates/lemonfiber-ports" }
+lemonfiber-pin = { path = "crates/lemonfiber-pin" }
 lemonfiber-pinned = { path = "crates/lemonfiber-pinned" }
 lemonfiber-random = { path = "crates/lemonfiber-random" }
 lemonfiber-sidecar = { path = "crates/lemonfiber-sidecar" }
@@ -115,6 +117,9 @@ hyper-util = { version = "0.1", default-features = false, features = ["tokio", "
 # The connector trait the ssh:// engine's bridged `ssh` is handed to hyper's client
 # through. Already in the tree via hyper-util.
 tower-service = "0.3"
+# Reading a request's head, before what carries it opens on to the server. Already in the
+# tree via hyper.
+httparse = "1"
 # The body trait hyper reads a request through, taken directly so the web surface can
 # give a request's body a deadline to arrive by. Already in the tree via hyper.
 http-body = "1"

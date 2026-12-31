@@ -1998,6 +1998,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "lemonfiber-far"
+version = "0.19.2"
+dependencies = [
+ "httparse",
+ "lemonfiber-fixtures",
+ "lemonfiber-pin",
+ "lemonfiber-platform",
+ "lemonfiber-ports",
+ "lemonfiber-random",
+ "rcgen",
+ "ring",
+ "rustls",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tokio-rustls",
+]
+
+[[package]]
 name = "lemonfiber-fixtures"
 version = "0.19.2"
 dependencies = [
@@ -2049,6 +2068,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "lemonfiber-pin"
+version = "0.19.2"
+dependencies = [
+ "ring",
+ "rustls",
+]
+
+[[package]]
 name = "lemonfiber-pinned"
 version = "0.19.2"
 dependencies = [
@@ -2057,9 +2084,9 @@ dependencies = [
  "futures-util",
  "hyper",
  "hyper-util",
+ "lemonfiber-pin",
  "rcgen",
  "reqwest",
- "ring",
  "rustls",
  "tokio",
  "tokio-rustls",
