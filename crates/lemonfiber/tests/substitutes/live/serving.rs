@@ -16,9 +16,10 @@ use lemonfiber_error::codes::config::PART_UNCLAIMED;
 use lemonfiber_error::codes::wire::MEDIA_UNSERVED;
 
 use super::core::{strings_under, Core};
+use super::kept_out::keys;
 use super::{
-    fixture, providing, started, step, undone, waited_every, Substitution, IDENTIFIES, LOOKING,
-    MEMBER,
+    fixture, household_answered, providing, started, step, substituted, trees, undone,
+    waited_every, Substitution, IDENTIFIES, LOOKING, MEMBER,
 };
 
 /// What setup is told to fetch over: nothing, which makes it a stack serving a library
@@ -54,21 +55,34 @@ fn holds(core: &Core, whom: &[&str]) -> bool {
 
 /// Run `substitution`, a media server, live through a stack this build sets up beneath
 /// `root` with `forms`, serving `media`, the household signing in through it too where it is
-/// an identity source, with no choice of its own.
+/// an identity source, with no choice of its own. The keys lemonfiber makes at the server it
+/// stands in for, and then at it, are tried through every change that moves one.
 ///
 /// # Panics
 ///
 /// At the first step that does not come to what it should, naming it and what was said.
 pub fn run(root: &Path, media: &str, forms: &[&str], substitution: &Substitution) {
     let identifies = providing(&substitution.plugin, IDENTIFIES);
-    let Some(core) = started(
-        root,
-        forms,
-        NOTHING_FETCHED,
-        std::slice::from_ref(substitution),
-    ) else {
+    let one = std::slice::from_ref(substitution);
+    let Some(core) = started(root, forms, NOTHING_FETCHED, &[]) else {
         return;
     };
+    let mut keys = identifies
+        .as_ref()
+        .and_then(|_| keys(&core, forms, trees(one)));
+    if let Some(keys) = &mut keys {
+        keys.through_every_change();
+    }
+    substituted(&core, one);
+    household_answered(&core, forms, &trees(one));
+    if let Some(keys) = &mut keys {
+        keys.through_every_change();
+        let before = providing(&substitution.stands_in_for, &substitution.capability);
+        assert!(before.is_some(), "{substitution:?}");
+        for before in before {
+            keys.through_a_choice_undone(&substitution.capability, &before);
+        }
+    }
     if let Some(service) = &identifies {
         let signed_in = super::door::settled(&core.run(&["wiring"], ""), None, IDENTIFIES);
         assert_eq!(
@@ -110,8 +124,7 @@ pub fn run(root: &Path, media: &str, forms: &[&str], substitution: &Substitution
             "{MEMBER} never held {written:?} in {}",
             substitution.plugin
         );
-        let trees = super::trees(std::slice::from_ref(substitution));
-        if let Some(behind) = super::door::Behind::of(&core, forms, &trees) {
+        if let Some(behind) = super::door::Behind::of(&core, forms, &trees(one)) {
             behind.signs_in(&core, MEMBER, Some(fixture::TITLE));
         }
     }

@@ -73,13 +73,13 @@ pub(super) fn settled(wiring: &Ran, by: Option<&str>, capability: &str) -> Optio
 }
 
 /// The id a service of a manifest declares.
-fn id(service: &toml::Value) -> Option<&str> {
+pub(super) fn id(service: &toml::Value) -> Option<&str> {
     service.get("id").and_then(toml::Value::as_str)
 }
 
 /// The plugin's directory declaring the service `named`, among `trees` and every plugin the
 /// bundle holds a copy of.
-fn declaring(trees: &[PathBuf], named: &str) -> Option<PathBuf> {
+pub(super) fn declaring(trees: &[PathBuf], named: &str) -> Option<PathBuf> {
     let bundle = std::fs::read_dir(root().join(BUNDLED)).ok()?;
     trees
         .iter()
@@ -254,6 +254,25 @@ impl Behind {
         })
     }
 
+    /// The server the household is answered by: its id, the API it answers in and the port
+    /// it publishes itself.
+    ///
+    /// # Panics
+    ///
+    /// Where its plugin declares one of them not at all.
+    pub(super) fn itself(&self) -> (String, String, u16) {
+        let text = |field: &str| Some(self.server.get(field)?.as_str()?.to_owned());
+        let port = self
+            .server
+            .get("port")
+            .and_then(toml::Value::as_integer)
+            .and_then(|port| u16::try_from(port).ok());
+        let (Some(id), Some(api), Some(port)) = (text("id"), text("native"), port) else {
+            unreachable!("{:?} declares no id, API or port", self.server);
+        };
+        (id, api, port)
+    }
+
     /// Hold the household's address to being answered by that very server: every question it
     /// answers anybody, asked through the guard, gets that answer.
     ///
@@ -338,7 +357,7 @@ impl Behind {
 
     /// `method` on `path` of the household's address, presenting `headers`, each ending its
     /// line, and sending `body` as JSON.
-    fn asked(
+    pub(super) fn asked(
         &self,
         (method, path): (&str, &str),
         headers: &str,
