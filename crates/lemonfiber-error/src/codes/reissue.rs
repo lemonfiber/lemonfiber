@@ -117,9 +117,11 @@ codes! {
         status: 500,
         since: "0.20.0",
         meaning: "The account named is switched off and administers the media server still. \
-            Nothing was reset: a new way in would let them administer it again.",
-        remedy: "Take that role away on the media server's own page first, then reset them. Where \
-            they are to administer it, switch them on there instead.",
+            Nothing was reset: a new way in would let them administer it again, and lemonfiber \
+            cannot tell whether they are meant to.",
+        remedy: "If they are not to administer it any more, take that right away on the media \
+            server's own page, then reset them. If you switched them off yourself and want them \
+            back as an administrator, switch the account on there first, then reset them.",
         household: fault,
     }
 }

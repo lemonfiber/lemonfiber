@@ -55,12 +55,19 @@ pub(super) fn still_administers(name: &str) -> Problem {
     Problem::new(
         codes::reissue::STILL_ADMINISTERS,
         format!("{name} is switched off and still administers the media server"),
-        "Nothing was reset. A new way in would let them administer it again, and whoever switched \
-         them off may not have wanted that",
-        Remedy::new(
-            "Take that role away on the media server's own page first, then run this again. Where \
-             they are to administer it, switch them on there instead",
-        )
+        "Nothing was reset. A new way in would let them administer it again, and lemonfiber cannot \
+         tell whether they are meant to",
+        Remedy::new(format!(
+            "If {name} is not to administer it any more, take that right away on the media \
+             server's own page, then run this again"
+        ))
+        .with_detail(reissue(name)),
+    )
+    .or_try(
+        Remedy::new(format!(
+            "If you switched {name} off yourself and want them back as an administrator, switch \
+             the account on there first, then run this again"
+        ))
         .with_detail(reissue(name)),
     )
 }
