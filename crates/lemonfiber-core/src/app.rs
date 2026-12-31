@@ -72,6 +72,7 @@ mod household_commands;
 use household_commands::removed;
 pub(crate) mod import;
 pub(crate) mod invite;
+pub(crate) mod keys_handed;
 pub(crate) mod letting;
 pub(crate) mod materialise;
 pub mod member_faults;

@@ -138,6 +138,8 @@ pub(crate) const STACK_LISTENER: &str = "stack-listener.json";
 pub const KEYS: &str = "keys.json";
 /// When each of those keys was last used.
 pub const KEYS_USED: &str = "keys-used.json";
+/// Which media server holds the decline service's key, until it is seen to be gone.
+pub(crate) const KEYS_HANDED: &str = "keys-handed.json";
 /// Whose asking was taken away while the disk had no room.
 pub(crate) const HELD_BACK: &str = "held-back.json";
 /// Every repair lemonfiber carried out.
@@ -343,6 +345,12 @@ impl Paths {
     #[must_use]
     pub fn unconnected(&self) -> PathBuf {
         self.config.join(UNCONNECTED)
+    }
+
+    /// Which media server holds the decline service's key, until it is seen to be gone.
+    #[must_use]
+    pub fn keys_handed(&self) -> PathBuf {
+        self.config.join(KEYS_HANDED)
     }
 
     /// The public halves of the keys a phone proves the operator with.

@@ -59,6 +59,8 @@ pub const BUNDLED_CHECKS: &[&str] = &[
     "services.browser-playing",
     "services.core-reached",
     "services.decline-key",
+    "services.decline-key-left",
+    "services.decline-key-left.",
     "services.egress",
     "services.fence",
     "services.household-asking",

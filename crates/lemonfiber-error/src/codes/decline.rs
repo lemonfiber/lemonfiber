@@ -14,4 +14,18 @@ codes! {
             what the decline service is running.",
         household: fault,
     }
+    /// Raised where a key of the decline service's may still work at a media server it does not
+    /// act on any more.
+    KEY_LEFT = "DECLINE-2" {
+        severity: Warning,
+        status: 500,
+        since: "0.20.0",
+        meaning: "The decline service had a key at a media server it does not act on any more, \
+            and that key is not known to be gone. It administers that whole server for whoever \
+            holds it. The message names the server.",
+        remedy: "Run lemonfiber seed while that server answers, which takes the key away. \
+            Otherwise remove the key called lemonfiber-decline from that server's own list of \
+            API keys, then say so with lemonfiber doctor --accept and the name of the finding.",
+        household: fault,
+    }
 }

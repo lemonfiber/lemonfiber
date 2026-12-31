@@ -1,20 +1,69 @@
 //! The media server a household moved away from holds no key of the decline service's any more.
 
 use super::*;
+use crate::app::keys_handed::{on_record, Handed, KeysHanded};
+use crate::config::paths::KEYS_HANDED;
+use crate::ports::service::Astray;
+use crate::seed::Wiring;
 use crate::test_support::{first_party, CONTRACTED_PORT, MEDIA_ADAPTER};
+use lemonfiber_sidecar::TokenHash;
 
 /// The loopback port the adapter of the media server the household moved to is published on.
 const ELSEWHERE: u16 = 9090;
 
-/// What a seed says and revokes in a household that moved to another plugin's media server,
-/// which files the service's own key: the server it left is administered where `reached`, files
-/// `filed` under the service's name and answers a revocation with `revoking`.
-async fn moved_away(
-    name: &str,
+/// The keys `http` was asked to revoke.
+pub(super) fn revoked_on(http: &Fake) -> Vec<String> {
+    http.requests()
+        .into_iter()
+        .filter(|asked| asked.url.ends_with(media::serve("revoke")))
+        .filter_map(|asked| serde_json::from_str::<serde_json::Value>(asked.body.as_deref()?).ok())
+        .filter_map(|asked| asked.get("key")?.as_str().map(str::to_owned))
+        .collect()
+}
+
+/// The server the household left, as its adapter answers.
+struct Before<'b> {
+    /// Whether lemonfiber can administer it.
     reached: bool,
-    filed: &[&str],
+    /// What it files under the service's name, each time it is asked.
+    filed: &'b [&'b [&'b str]],
+    /// What it answers a revocation with.
     revoking: Answer,
-) -> (Option<State>, Vec<String>) {
+    /// What it answers when asked what else it holds under that name.
+    astray: Answer,
+    /// Whether the key was on record as handed out there.
+    recorded: bool,
+    /// Whether its plugin was taken out of the stack since.
+    removed: bool,
+}
+
+impl Before<'_> {
+    /// One that files the key `before`, which is on record, and gives it up.
+    fn giving_up() -> Self {
+        Self {
+            reached: true,
+            filed: &[&["before"], &[]],
+            revoking: media::taken(),
+            astray: media::answered::<Vec<Astray>>(&Vec::new()),
+            recorded: true,
+            removed: false,
+        }
+    }
+}
+
+/// What a seed came to in a household that moved to another plugin's media server, which files
+/// the service's own key.
+struct Moved {
+    /// What it says, the server it acts on now first.
+    said: Vec<Wiring>,
+    /// The keys it revoked.
+    revoked: Vec<String>,
+    /// The names of the servers a key is on record at afterwards.
+    on_record: Vec<String>,
+}
+
+/// The seed of a household that moved away from `before`.
+async fn moved_away(name: &str, before: Before<'_>) -> Moved {
     let left = |operation| media::MOVED.at("media.serve", 1, operation);
     let here = |operation| {
         let served = crate::test_support::adapted::Adapted {
@@ -23,12 +72,14 @@ async fn moved_away(
         };
         served.at("media.serve", 1, operation)
     };
-    let http = Fake::by_path(vec![
-        (left("filed_as"), media::answered(&filed)),
-        (left("revoke"), revoking),
-        (here("filed_as"), media::answered(&["kept"])),
+    let filed = before.filed.iter().map(media::answered).collect();
+    let http = Fake::by_path_in_turn(vec![
+        (left("filed_as"), filed),
+        (left("revoke"), vec![before.revoking]),
+        (left("astray"), vec![before.astray]),
+        (here("filed_as"), vec![media::answered(&["kept"])]),
     ]);
-    let (mut ctx, at, _) = decline_ctx(name, reached, Some("kept"), http.clone());
+    let (mut ctx, at, _) = decline_ctx(name, before.reached, Some("kept"), http.clone());
     ctx.seams.engine = Arc::new(
         Reporting::holding(&[MEDIA_ADAPTER], Lifecycle::Running, Health::Healthy)
             .forwarding(&[(MEDIA_ADAPTER, "127.0.0.1", ELSEWHERE, CONTRACTED_PORT)])
@@ -40,6 +91,7 @@ async fn moved_away(
     );
     let installed: Vec<_> = media::moved()
         .into_iter()
+        .filter(|_| !before.removed)
         .chain(REQUESTS.installed())
         .chain([
             crate::test_support::a_contracted_media_server(None),
@@ -56,36 +108,159 @@ async fn moved_away(
         (Some(&at), &super::super::beside_the_bundle(&trusted)),
         &crate::wiring::Chosen::read(Some(&format!("identity.source={MEDIA_ADAPTER}"))),
     );
-    seeded_over(&ctx, &http, true, &fillers).await
+    if before.recorded {
+        let handed = Handed {
+            server: media::PLUGIN.to_owned(),
+            name: "Jellyfin".to_owned(),
+            hash: TokenHash::of("before").as_str().to_owned(),
+            at: crate::instant::Instant::EPOCH,
+        };
+        let held = KeysHanded { keys: vec![handed] };
+        crate::app::record::keep_beside(&ctx, KEYS_HANDED, &held);
+    }
+
+    let said = super::super::super::decline::seed_decline_key(&ctx, &stack(true), &fillers).await;
+
+    Moved {
+        said,
+        revoked: revoked_on(&http),
+        on_record: on_record(&ctx)
+            .unwrap_or_default()
+            .into_iter()
+            .map(|one| one.name)
+            .collect(),
+    }
 }
 
-/// Its key is taken off the server the household left, and the one it holds stays.
+/// Whether `moved` left a key at Jellyfin that is said under that server's own name, for a
+/// reason holding `why`, with how it is taken out there by hand.
+fn says_what_was_left(moved: &Moved, why: &str) -> bool {
+    let [now, left] = moved.said.as_slice() else {
+        return false;
+    };
+    let words = format!("{left:?}");
+    now.state == State::AlreadyWired
+        && left.connection == "The decline service's own Jellyfin key"
+        && matches!(&left.state, State::Failed { detail } if detail.contains(why))
+        && words.contains("remove the key called lemonfiber-decline")
+        && moved.on_record.contains(&"Jellyfin".to_owned())
+}
+
+/// Its key is taken off the server the household left, which is read back, and the one the
+/// service holds stays and is on record where it is now.
 #[tokio::test]
 async fn the_key_is_taken_off_the_server_the_household_left() {
-    let (state, revoked) = moved_away("decline-left", true, &["before"], media::taken()).await;
+    let moved = moved_away("decline-left", Before::giving_up()).await;
 
-    assert_eq!(state, Some(State::AlreadyWired));
-    assert_eq!(revoked, ["before"]);
+    let states: Vec<_> = moved.said.iter().map(|one| one.state.clone()).collect();
+    assert_eq!(states, [State::AlreadyWired]);
+    assert_eq!(moved.revoked, ["before"]);
+    assert_eq!(moved.on_record.len(), 1);
+    assert!(!moved.on_record.contains(&"Jellyfin".to_owned()));
 }
 
-/// A server that will not give the key up is said, not called done.
+/// A server that does not give the key up, in whichever way, is said by its own name, and the
+/// key stays on record.
 #[tokio::test]
-async fn a_server_that_keeps_the_key_is_said() {
-    let (state, _) = moved_away("decline-left-kept", true, &["before"], media::refusing()).await;
-
-    assert!(matches!(state, Some(State::Failed { .. })), "{state:?}");
-}
-
-/// A server with nothing filed, and one lemonfiber does not administer, have nothing to give up.
-#[tokio::test]
-async fn a_server_with_no_key_or_no_administrator_has_nothing_to_give_up() {
-    for (name, reached, filed) in [
-        ("decline-left-none", true, &[][..]),
-        ("decline-left-unreached", false, &["before"][..]),
+async fn a_key_left_behind_is_said_under_the_server_it_is_at() {
+    let astray = Astray {
+        id: "7".to_owned(),
+        name: APP.to_owned(),
+        removed_in: "its keys".to_owned(),
+    };
+    for (case, before, why) in [
+        (
+            "refuses",
+            Before {
+                filed: &[&["before"]],
+                revoking: media::refusing(),
+                ..Before::giving_up()
+            },
+            "",
+        ),
+        (
+            "keeps",
+            Before {
+                filed: &[&["before"]],
+                ..Before::giving_up()
+            },
+            "Jellyfin still holds it",
+        ),
+        (
+            "unknown",
+            Before {
+                filed: &[&[]],
+                astray: media::answered(&vec![astray]),
+                ..Before::giving_up()
+            },
+            "does not know any more",
+        ),
+        (
+            "untold",
+            Before {
+                astray: media::refusing(),
+                ..Before::giving_up()
+            },
+            "does not say whether it holds a key",
+        ),
+        (
+            "unreached",
+            Before {
+                reached: false,
+                ..Before::giving_up()
+            },
+            "cannot read the keys of Jellyfin",
+        ),
+        (
+            "removed",
+            Before {
+                removed: true,
+                ..Before::giving_up()
+            },
+            "not part of the stack any more",
+        ),
     ] {
-        let (state, revoked) = moved_away(name, reached, filed, media::taken()).await;
+        let moved = moved_away(&format!("decline-left-{case}"), before).await;
 
-        assert_eq!(state, Some(State::AlreadyWired), "{name}");
-        assert!(revoked.is_empty(), "{name}: {revoked:?}");
+        assert!(says_what_was_left(&moved, why), "{case}: {:?}", moved.said);
     }
+}
+
+/// A server that was never handed a key has nothing to give up, whether or not it is reached.
+#[tokio::test]
+async fn a_server_that_was_never_handed_a_key_is_not_named() {
+    for (name, reached, filed) in [
+        ("decline-left-none", true, &[&[][..]][..]),
+        ("decline-left-unread", false, &[&["before"][..]][..]),
+    ] {
+        let before = Before {
+            reached,
+            filed,
+            recorded: false,
+            ..Before::giving_up()
+        };
+
+        let moved = moved_away(name, before).await;
+
+        assert_eq!(moved.said.len(), 1, "{name}: {:?}", moved.said);
+        assert!(moved.revoked.is_empty(), "{name}");
+    }
+}
+
+/// Where the key is held cannot be written down, so a later move could forget it: that is said.
+#[tokio::test]
+async fn a_key_whose_place_cannot_be_written_down_is_said() {
+    let http = serving(&["kept"], "fresh", true);
+    let (ctx, at, _) = decline_ctx("decline-unrecorded", true, Some("kept"), http.clone());
+    let _ = std::fs::write(at.join(KEYS_HANDED), "not a record");
+
+    let said = super::super::super::decline::seed_decline_key(
+        &ctx,
+        &stack(true),
+        &guarded(stack(true), &at),
+    )
+    .await;
+
+    let words = format!("{said:?}");
+    assert!(words.contains("could not be written down"), "{words}");
 }

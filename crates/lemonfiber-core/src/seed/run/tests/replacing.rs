@@ -264,7 +264,7 @@ fn replacing_the_media_server_moves_the_decline_service_with_the_household() {
     );
     let left: Vec<String> = declined
         .iter()
-        .flat_map(|now| crate::app::targets::declined_before(&after, now))
+        .flat_map(|now| crate::app::targets::declined_before(&after, Some(now)))
         .map(|one| one.filler.id)
         .collect();
     assert_eq!(left, [crate::test_support::media::ADAPTER]);

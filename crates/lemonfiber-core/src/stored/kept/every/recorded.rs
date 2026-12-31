@@ -340,6 +340,14 @@ pub(super) const RECORDED: &[Entry] = &[
         at: Paths::unconnected,
     },
     Entry {
+        accessor: "keys_handed",
+        what: "which media server holds the decline service's key, as its SHA-256",
+        why: "A key left at a media server the household moved away from may go on working \
+              there, so it stays here until it is seen to be gone.",
+        secret: false,
+        at: Paths::keys_handed,
+    },
+    Entry {
         accessor: "repairs",
         what: "every repair lemonfiber carried out",
         why: "Each repair and what it came to, the ones that changed nothing included, so a \
