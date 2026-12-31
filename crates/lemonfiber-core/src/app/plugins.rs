@@ -33,6 +33,7 @@ use crate::error::{Problem, Remedy, State};
 use crate::plugin::{Installs, Register};
 
 mod absent;
+pub(crate) mod beginning;
 mod bringing_back;
 mod reversing;
 pub(crate) use reversing::{left_behind, still_running};

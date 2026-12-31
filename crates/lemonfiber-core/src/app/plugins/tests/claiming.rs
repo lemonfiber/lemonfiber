@@ -70,6 +70,16 @@ const CLAIM: &str = "/lemonfiber/owner.claim/v1/claim";
 /// one as a call without the key is refused, `claimed` to the claim, and `handed` to the
 /// curator handed the token.
 fn answering_claims(owner: &[&str], claimed: &str, handed: u16) -> Arc<Fake> {
+    claiming_with(owner, (200, &format!("\"{claimed}\"")), handed)
+}
+
+/// The same, nobody holding the part and every claim of it refused.
+fn declining_claims() -> Arc<Fake> {
+    claiming_with(&["open"], (403, ""), 200)
+}
+
+/// The same, a claim answered with `claims`, its status and its body.
+fn claiming_with(owner: &[&str], claims: (u16, &str), handed: u16) -> Arc<Fake> {
     let reply = |status: u16, body: &str| vec![Answer::reply(status, body.to_owned())];
     let (at, declared) = declares();
     Fake::by_path_in_turn(vec![
@@ -95,7 +105,7 @@ fn answering_claims(owner: &[&str], claimed: &str, handed: u16) -> Arc<Fake> {
                 })
                 .collect(),
         ),
-        (CLAIM, reply(200, &format!("\"{claimed}\""))),
+        (CLAIM, reply(claims.0, claims.1)),
         ("/api/token", reply(200, r#"{"token":"t0k3n"}"#)),
         (FURNISHED, reply(200, "")),
         (HANDED, reply(handed, "")),

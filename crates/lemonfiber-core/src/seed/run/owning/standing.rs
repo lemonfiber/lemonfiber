@@ -58,6 +58,7 @@ pub(crate) async fn unowned(
     let (baseline, _) = super::super::load_baseline(ctx).starting();
     let theirs = super::super::unmanaged(ctx, manifest, installed);
     let closed = unopened(&fillers, (&manifest.services, installed), &baseline);
+    let elsewhere = super::elsewhere(ctx);
     let reached = still_reached(ctx, (&closed, &theirs), running).await;
     let mut seen: BTreeSet<&str> = BTreeSet::new();
     let asked = first_come(&fillers)
@@ -68,15 +69,22 @@ pub(crate) async fn unowned(
             let recorded = ours(&baseline, &part.id, speaker.installed_at);
             let shut = closed.contains(&part.id) && !unmanaged;
             let still = reached.contains(&part.id);
+            let disputed = elsewhere(&part.id);
             async move {
-                let standing = if shut && still {
+                let standing = if shut && disputed {
+                    Some(Ownerless::Elsewhere)
+                } else if shut && still {
                     Some(Ownerless::Reachable)
                 } else if shut {
                     Some(Ownerless::Closed)
                 } else if asking == Asking::BesideTheClaimed && claimed(speaker) {
                     None
                 } else {
-                    standing(said_in_time(ctx, speaker).await, (unmanaged, recorded))
+                    let said = said_in_time(ctx, speaker).await;
+                    match standing(said, (unmanaged, recorded)) {
+                        Some(Ownerless::Refused) if claimed(speaker) => Some(Ownerless::SignedOut),
+                        other => other,
+                    }
                 };
                 standing.map(|standing| Unowned::of(&part.id, &part.name, standing))
             }
@@ -187,7 +195,9 @@ pub(crate) async fn unsure(ctx: &Ctx) -> Vec<Wiring> {
         .filter_map(|one| {
             let state = match one.standing {
                 Ownerless::Nobodys | Ownerless::Unguarded => return None,
-                Ownerless::Refused => State::Refused { reason: one.why },
+                Ownerless::Refused | Ownerless::Elsewhere | Ownerless::SignedOut => {
+                    State::Refused { reason: one.why }
+                }
                 Ownerless::Reachable => State::Failed { detail: one.why },
                 Ownerless::Closed | Ownerless::Lost | Ownerless::Silent => {
                     State::Skipped { reason: one.why }

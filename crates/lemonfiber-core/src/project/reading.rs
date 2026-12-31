@@ -23,6 +23,9 @@ pub struct Reading<'a> {
     /// Each service closed to the household until lemonfiber holds it, which publishes
     /// nothing on its network.
     pub unopened: &'a BTreeSet<String>,
+    /// Each service of an install that was begun and is not done, by id: the stack's own of that
+    /// id is held back, and publishes on this machine alone.
+    pub unfinished: &'a BTreeSet<String>,
     /// The project's name, which Compose labels everything it makes for it with.
     pub name: &'a str,
     /// The operator's value for a variable of their environment file, where one is
@@ -56,7 +59,7 @@ pub struct Reading<'a> {
     pub environment: Environment,
 }
 
-/// No service closed to the household.
+/// No service closed to the household, or of an install that is not done.
 static NOTHING_CLOSED: BTreeSet<String> = BTreeSet::new();
 
 /// No network answered by the engine.
@@ -74,6 +77,7 @@ impl Reading<'_> {
             nfs: None,
             moved: &[],
             unopened: &NOTHING_CLOSED,
+            unfinished: &NOTHING_CLOSED,
             name: crate::PRODUCT,
             operator: &|_| None,
             pass: None,

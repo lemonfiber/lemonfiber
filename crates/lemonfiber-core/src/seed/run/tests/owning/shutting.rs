@@ -21,6 +21,8 @@ use crate::seed::run::owning::{
     settled, shut, unopened_now, unowned_here, unrestoring, Asking, FIELD,
 };
 
+mod theirs;
+
 /// The part the household reaches at `asks`.
 const PART: &str = "asker";
 
@@ -105,6 +107,8 @@ struct Answering {
     proxy: Mutex<Answers>,
     /// Whether the part has an owner, who is lemonfiber.
     owned: Mutex<bool>,
+    /// Whether that owner is somebody else.
+    theirs: Mutex<bool>,
     /// How many times the part does not say yet who owns it.
     silent: AtomicUsize,
     /// How the household reached the part when it was claimed.
@@ -200,6 +204,9 @@ fn said(engine: &Created, answering: &Answering, request: &Request) -> (u16, Str
         return (200, "true".to_owned());
     }
     let owned = holds(&answering.owned);
+    if url.ends_with(OWNER) && holds(&answering.theirs) {
+        return (200, "\"theirs\"".to_owned());
+    }
     if url.ends_with(OWNER) {
         return (200, who(owned));
     }
@@ -264,6 +271,7 @@ impl Machine {
             }),
             proxy: Mutex::new(Answers::Well),
             owned: Mutex::new(true),
+            theirs: Mutex::new(false),
             silent: AtomicUsize::new(0),
             claimed: Mutex::new(Vec::new()),
             record: crate::app::targets::beside_env(&ctx, crate::config::paths::BASELINE)

@@ -4,8 +4,8 @@
 
 use super::{
     answered, claimed, claimed_with, closed, closed_unclaimed, connection, not_known, opted, ours,
-    parts, record_not_ours, record_ours, unasked, unchecked, Coded, Left, Reaching, Restarted,
-    FIELD, NOBODY,
+    parts, record_not_ours, record_ours, record_theirs, unasked, unchecked, Coded, Left, Reaching,
+    Restarted, FIELD, NOBODY,
 };
 use crate::app::Ctx;
 use crate::baseline::Baseline;
@@ -105,6 +105,7 @@ fn kept(
     match state {
         State::Wired | State::AlreadyWired => record_ours(records, (id, installed_at), at),
         State::WouldWire { .. } => {}
+        State::Refused { .. } => record_theirs(records, (id, installed_at), at),
         _ => record_not_ours(records, id, at),
     }
 }

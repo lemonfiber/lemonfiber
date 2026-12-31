@@ -86,3 +86,34 @@ async fn a_removal_of_the_settings_forgets_who_holds_each_part() {
 
     assert_eq!(recorded(), None);
 }
+
+/// Where who holds each part cannot be forgotten, the settings stay.
+#[cfg(unix)]
+#[test]
+fn a_record_of_who_holds_each_part_that_cannot_be_written_refuses_the_removal() {
+    use std::os::unix::fs::PermissionsExt as _;
+    let env = crate::test_support::env_at("uninstall-unforgotten", "");
+    let beside = env.parent().map(std::path::Path::to_path_buf);
+    let ctx = crate::test_support::a_context()
+        .settings(crate::config::Settings {
+            env_file: Some(env.to_path_buf()),
+            ..crate::config::Settings::default()
+        })
+        .holding(env)
+        .build();
+    let mut baseline = crate::baseline::Baseline::new();
+    let field = crate::seed::run::owning::FIELD;
+    baseline.record("seerr", field, "ours", ctx.stamp());
+    crate::seed::run::save_baseline(&ctx, &baseline);
+    let allow = |mode| {
+        let mode = std::fs::Permissions::from_mode(mode);
+        std::fs::set_permissions(beside.clone().unwrap_or_default(), mode).is_ok()
+    };
+    assert!(allow(0o500));
+
+    let refused = super::super::removing::forgotten(&ctx);
+
+    assert!(allow(0o700));
+    assert!(refused.is_err());
+    assert!(super::super::removing::forgotten(&ctx).is_ok());
+}

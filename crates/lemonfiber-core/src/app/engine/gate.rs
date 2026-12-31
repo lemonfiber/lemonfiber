@@ -2,6 +2,7 @@
 //! service it names to run, refused where the stack holds it back, for whichever reason.
 
 use super::registry::GivenUp;
+use crate::error::codes::life::OFFLINE_INSTALL_UNANSWERED;
 use crate::error::codes::stack::{
     SERVICE_OWED, SERVICE_UNEGRESSED, SERVICE_UNFENCED, SERVICE_WAITING,
 };
@@ -16,6 +17,8 @@ pub(crate) enum Hold<'a> {
     /// A proof its plugin owes was asked of it and did not hold, or it runs with one that
     /// owes one.
     Owed,
+    /// It is the stack's own while an install of a part of its id was cut off.
+    Unfinished,
     /// It waits for what only the operator gives, or runs through or beside one that does.
     Waiting,
     /// No fence can be written for it, and why.
@@ -29,7 +32,8 @@ impl<'a> Hold<'a> {
     /// refused for them.
     pub(crate) fn of(project: &'a Project, service: &str) -> Vec<Self> {
         let owed = project.owing.iter().any(|one| one == service);
-        let waiting = !owed && project.waiting.iter().any(|one| one == service);
+        let unfinished = project.unfinished.iter().any(|one| one == service);
+        let waiting = !owed && !unfinished && project.waiting.iter().any(|one| one == service);
         let unfenced = project
             .unfenced
             .iter()
@@ -40,8 +44,12 @@ impl<'a> Hold<'a> {
             .iter()
             .find(|(one, _)| one == service)
             .map(|(_, why)| Self::Unegressed(why));
-        [owed.then_some(Self::Owed), waiting.then_some(Self::Waiting)]
-            .into_iter()
+        let held = [
+            owed.then_some(Self::Owed),
+            unfinished.then_some(Self::Unfinished),
+            waiting.then_some(Self::Waiting),
+        ];
+        held.into_iter()
             .chain([unfenced, unegressed])
             .flatten()
             .collect()
@@ -65,7 +73,7 @@ impl<'a> Hold<'a> {
     /// Whether it is for want of what the engine answers a run of the fence's image.
     const fn unanswered(self) -> bool {
         match self {
-            Self::Owed | Self::Waiting => false,
+            Self::Owed | Self::Unfinished | Self::Waiting => false,
             Self::Unfenced(why) => why.unanswered(),
             Self::Unegressed(why) => why.unanswered(),
         }
@@ -76,6 +84,7 @@ impl<'a> Hold<'a> {
     fn refusal(self, service: &str, wanting: impl FnOnce() -> Vec<Waiting>) -> Box<Problem> {
         match self {
             Self::Owed => owed(service),
+            Self::Unfinished => unfinished(service),
             Self::Waiting => waiting(service, wanting),
             Self::Unfenced(why) => super::fenced::refused(service, *why),
             Self::Unegressed(why) => super::egressed::refused(service, *why),
@@ -158,6 +167,7 @@ pub(super) fn gated(
 /// one saying the project could not be read.
 pub(crate) fn holds(refused: &Problem) -> bool {
     [
+        OFFLINE_INSTALL_UNANSWERED,
         SERVICE_OWED,
         SERVICE_WAITING,
         SERVICE_UNFENCED,
@@ -176,6 +186,18 @@ fn owed(service: &str) -> Box<Problem> {
             "Give it what it waits for with lemonfiber settings secret, or change what it reads \
              with lemonfiber settings set: either starts it and asks every proof owed it again",
         ),
+    ))
+}
+
+/// The refusal of an action naming `service`, the stack's own, while an install of the part of
+/// that id was cut off.
+fn unfinished(service: &str) -> Box<Problem> {
+    Box::new(Problem::new(
+        OFFLINE_INSTALL_UNANSWERED,
+        format!("{service} waits for its install, which was cut off, so it was not started"),
+        "What that install left belongs to whoever comes to it first, so nothing starts it until \
+         it is installed again.",
+        Remedy::new("Start the stack, which offers the install again").with_detail("lemonfiber up"),
     ))
 }
 

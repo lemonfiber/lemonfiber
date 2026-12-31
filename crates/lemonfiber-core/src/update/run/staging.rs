@@ -285,9 +285,9 @@ async fn moved(
 ) -> Result<Ran, Box<Problem>> {
     fetched(ctx, taking).await;
     let _rested = crate::app::scheduled::rested(ctx, claim, OPERATION, None).await?;
+    crate::app::plugins::beginning::begun(ctx).await?;
     let before = engine::Containers::read(ctx).await;
     let interrupts = stopping::every(&before);
-    crate::app::plugins::cut_off::stopped(ctx).await?;
     let edits = whole(ctx, &Action::Stop(Vec::new())).await?;
     // The safety net, and a precondition rather than an offer: a capture that will
     // not write is a refusal here, so nothing opens its state on a newer binary

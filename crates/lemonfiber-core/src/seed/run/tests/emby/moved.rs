@@ -64,7 +64,7 @@ fn but(
         (
             requests::intake("media_server_link"),
             vec![
-                linked(from, "a-former-token".to_owned()),
+                linked(from, lemonfiber_fixtures::passwords::another_password()),
                 linked(
                     here(),
                     crate::secret::render(&[0xab; crate::secret::SECRET_BYTES]),
@@ -181,7 +181,7 @@ async fn the_request_service_is_pointed_at_the_chosen_server_and_its_owner_signe
     let wirings = seeded(&ctx, &at).await;
 
     assert_eq!(identity(&wirings), Some(&State::Wired), "{wirings:?}");
-    assert_eq!(password(&wirings), Some(&State::Wired), "{wirings:?}");
+    assert_eq!(password(&wirings), Some(&State::Wired));
     assert_eq!(
         handed(&http),
         [
@@ -327,7 +327,7 @@ async fn a_password_owed_another_is_replaced_by_the_next_seed() {
     let ctx = crate::test_support::gated(ctx.with_http(replacing.clone()), &at, &gate);
     let next = seeded(&ctx, &at).await;
 
-    assert_eq!(password(&next), Some(&State::Wired), "{next:?}");
+    assert_eq!(password(&next), Some(&State::Wired));
     assert_eq!(
         handed(&replacing).first().map(String::as_str),
         Some("replace_admin_password")
@@ -433,7 +433,7 @@ async fn a_request_service_that_refuses_the_chosen_server_fails_naming_it() {
                 && detail.contains("lemonfiber wiring fill")),
         "{wirings:?}"
     );
-    assert_eq!(password(&wirings), Some(&State::Wired), "{wirings:?}");
+    assert_eq!(password(&wirings), Some(&State::Wired));
 }
 
 /// A request service that refuses lemonfiber's key as it is asked whether it is set up is
@@ -459,7 +459,7 @@ async fn a_request_service_that_refuses_the_key_is_signed_in_as_a_fresh_one() {
     let wirings = seeded(&ctx, &at).await;
 
     assert_eq!(identity(&wirings), Some(&State::Wired), "{wirings:?}");
-    assert_eq!(password(&wirings), Some(&State::Wired), "{wirings:?}");
+    assert_eq!(password(&wirings), Some(&State::Wired));
     assert_eq!(
         handed(&http),
         ["link_media_server", "establish", "replace_admin_password"]

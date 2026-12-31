@@ -128,7 +128,7 @@ pub(crate) use withholding::{
 /// answers `Ours` and that has not held since its plugin was installed or updated runs. The
 /// listener the stack's services reach the core at is served throughout.
 pub(crate) async fn seed(ctx: &Ctx, adopt: bool) -> Result<crate::seed::Report, Box<Problem>> {
-    let mut closed = crate::app::plugins::cut_off::stopped(ctx).await?;
+    let mut closed = crate::app::plugins::beginning::begun(ctx).await?;
     let served = Box::pin(listening::served(ctx, Drawing::Afresh)).await;
     closed.extend(Box::pin(owning::shut(ctx, &|_| false)).await);
     closed.extend(Box::pin(crate::app::engine::first::uncoded_judged(ctx)).await);
@@ -316,10 +316,15 @@ async fn pass(ctx: &Ctx, adopt: bool) -> Result<crate::seed::Report, Box<Problem
     if keeps {
         save_baseline(ctx, &baseline);
     }
-    wirings.extend(
-        fronting::seed_routes(ctx, &manifest.services, &installed, &fillers, &baseline).await,
-    );
-    let unopened = owning::unopened(&fillers, (&manifest.services, &installed), &baseline);
+    let unrecorded = crate::baseline::Baseline::new();
+    let stands = if lost && !adopt {
+        &unrecorded
+    } else {
+        &baseline
+    };
+    wirings
+        .extend(fronting::seed_routes(ctx, &manifest.services, &installed, &fillers, stands).await);
+    let unopened = owning::unopened(&fillers, (&manifest.services, &installed), stands);
     wirings
         .extend(showing::seed_page(ctx, &manifest.services, &installed, &fillers, &unopened).await);
     wirings.extend(watching::seed_watcher(ctx, &watched, &fillers).await);
@@ -328,18 +333,9 @@ async fn pass(ctx: &Ctx, adopt: bool) -> Result<crate::seed::Report, Box<Problem
     wirings.extend(recounting::seed_events(ctx, &fillers, told_at).await);
     wirings.extend(outside::kept(ctx));
 
-    // Persist what this pass recorded as the baseline a later run compares against —
-    // unless the record was lost and this is not an adopt pass, in which case the
-    // lost record is left as it is rather than silently replaced, and re-baselining is
-    // left to the deliberate `adopt`.
-    //
-    // And unless this run only said what it would do. The baseline is the only memory
-    // of what lemonfiber wrote, so a rehearsal that saved one would have the next real
-    // run compare against a record of connections nobody made — which is the drift
-    // question answered wrong in the one direction that silently overwrites an
-    // operator's own value. The whole pass records into `baseline` in memory either
-    // way, because that is what the comparison is made from; this is the line that
-    // makes the difference between a question and an answer.
+    // Persist what this pass recorded as the baseline a later run compares against, unless
+    // the record was lost and this is not an adopt pass, which leaves the lost record as it
+    // is, or this run only said what it would do.
     if keeps {
         save_baseline(ctx, &baseline);
     }

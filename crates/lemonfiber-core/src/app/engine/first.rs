@@ -57,6 +57,7 @@ pub(crate) async fn halting(
     addressed: &[String],
 ) -> (FirstStart, BTreeSet<String>) {
     let mut opened = crate::app::plugins::cut_off::said(ctx).await;
+    opened.extend(owning::lapsed(ctx));
     opened.extend(crate::seed::run::left::brought_up(ctx, before).await);
     opened.extend(Box::pin(owning::shut(ctx, &|part| before.installed(part))).await);
     let unopened = owning::unopened_now(ctx);

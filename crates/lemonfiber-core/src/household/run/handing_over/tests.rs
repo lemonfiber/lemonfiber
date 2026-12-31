@@ -278,8 +278,8 @@ fn a_request_with_no_title_is_named_without_its_number() {
         ] {
             let said = to_hand_over(&member(None, vec![asked]), None, false);
 
-            assert!(said.iter().any(|line| line.contains(called)), "{said:?}");
-            assert!(!said.iter().any(|line| line.contains("41")), "{said:?}");
+            assert!(said.iter().any(|line| line.contains(called)));
+            assert!(!said.iter().any(|line| line.contains("41")));
         }
     }
 }

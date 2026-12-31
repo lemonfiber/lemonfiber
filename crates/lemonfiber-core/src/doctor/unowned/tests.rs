@@ -35,6 +35,16 @@ async fn a_closed_service_and_one_nobody_owns_are_each_warned_of_with_what_to_do
         (Ownerless::Closed, NOT_OPENED, Some("lemonfiber seed")),
         (Ownerless::Reachable, OWNERLESS, Some("lemonfiber up")),
         (Ownerless::Lost, OWNERLESS, Some("lemonfiber seed")),
+        (
+            Ownerless::Elsewhere,
+            PART_UNCLAIMED,
+            Some("lemonfiber seed"),
+        ),
+        (
+            Ownerless::SignedOut,
+            PART_UNCLAIMED,
+            Some("lemonfiber seed"),
+        ),
         (Ownerless::Nobodys, OWNERLESS, None),
     ] {
         let said = found(vec![Unowned::of("seerr", "Seerr", standing)]).await;

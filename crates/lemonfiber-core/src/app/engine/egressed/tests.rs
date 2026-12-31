@@ -13,6 +13,7 @@ fn project() -> Project {
         unrendered: Vec::new(),
         routes_out: std::collections::BTreeMap::new(),
         owing: Vec::new(),
+        unfinished: Vec::new(),
         waiting: Vec::new(),
     }
 }

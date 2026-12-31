@@ -28,9 +28,20 @@ pub(crate) const UNKNOWN: &str = "holder-unknown";
 /// What [`UNKNOWN`] records of such a part.
 const TO_ASK: &str = "to-ask";
 
+/// The field of the baseline that records that a part somebody else holds stays open to the
+/// household, as it was when lemonfiber held it. One lemonfiber holds is open, and any other
+/// is closed.
+pub(crate) const OPEN: &str = "left-open";
+
+/// What [`OPEN`] records of such a part.
+const TO_THE_HOUSEHOLD: &str = "to-the-household";
+
+/// Every field that says who holds a part and whether it is open.
+const FIELDS: [&str; 5] = [FIELD, UNDER, ELSEWHERE, UNKNOWN, OPEN];
+
 /// Forget who holds the part `id`, and record at `at` that it is to be asked again.
 pub(super) fn record_unknown(baseline: &mut Baseline, id: &str, at: Instant) {
-    for field in [FIELD, UNDER, ELSEWHERE] {
+    for field in FIELDS {
         baseline.forget(id, field);
     }
     baseline.record(id, UNKNOWN, TO_ASK, at);
@@ -51,10 +62,23 @@ fn stamp(installed_at: Option<Instant>) -> Option<String> {
 /// install of its plugin made at `installed_at`. A record that names no install holds for
 /// every install.
 pub(crate) fn ours(baseline: &Baseline, id: &str, installed_at: Option<Instant>) -> bool {
-    let under = baseline
+    recorded_ours(baseline, id) && under(baseline, id, installed_at)
+}
+
+/// Whether what the baseline records of the part `id` speaks for the install of its plugin made
+/// at `installed_at`.
+fn under(baseline: &Baseline, id: &str, installed_at: Option<Instant>) -> bool {
+    baseline
         .expected(id, UNDER)
-        .is_none_or(|under| stamp(installed_at).as_deref() == Some(under));
-    recorded_ours(baseline, id) && under
+        .is_none_or(|under| stamp(installed_at).as_deref() == Some(under))
+}
+
+/// Whether the baseline records the part `id`, of the install of its plugin made at
+/// `installed_at`, as open to the household: lemonfiber holds it, or it was open when somebody
+/// else came to hold it.
+pub(crate) fn open(baseline: &Baseline, id: &str, installed_at: Option<Instant>) -> bool {
+    ours(baseline, id, installed_at)
+        || (baseline.expected(id, OPEN).is_some() && under(baseline, id, installed_at))
 }
 
 /// Whether the baseline records lemonfiber holding the part `id`, under whichever
@@ -77,15 +101,63 @@ pub(crate) fn record_ours(
 ) {
     baseline.record(id, FIELD, OURS, at);
     baseline.forget(id, UNKNOWN);
+    baseline.forget(id, OPEN);
+    record_under(baseline, (id, installed_at), at);
+}
+
+/// Record at `at` that what the baseline says of the part `id` speaks for the install of its
+/// plugin made at `installed_at`, where one is known, and for every install otherwise.
+pub(super) fn record_under(
+    baseline: &mut Baseline,
+    (id, installed_at): (&str, Option<Instant>),
+    at: Instant,
+) {
     match stamp(installed_at) {
         Some(under) => baseline.record(id, UNDER, &under, at),
         None => baseline.forget(id, UNDER),
     }
 }
 
-/// Record at `at` that the part `id` lemonfiber claimed is not lemonfiber's.
+/// Record at `at` that the part `id` lemonfiber claimed is not lemonfiber's, and closed to the
+/// household.
 pub(crate) fn record_not_ours(baseline: &mut Baseline, id: &str, at: Instant) {
     baseline.record(id, FIELD, NOT_OURS, at);
+    baseline.forget(id, OPEN);
+}
+
+/// Record at `at` that the part `id` lemonfiber claimed under the install of its plugin made at
+/// `installed_at` is somebody else's: open to the household where it was, and closed where it
+/// was not.
+pub(crate) fn record_theirs(
+    baseline: &mut Baseline,
+    (id, installed_at): (&str, Option<Instant>),
+    at: Instant,
+) {
+    let open = open(baseline, id, installed_at);
+    record_not_ours(baseline, id, at);
+    if open {
+        baseline.record(id, OPEN, TO_THE_HOUSEHOLD, at);
+    }
+}
+
+/// Write down that each of `parts` is closed to the household; nothing where none was left open.
+///
+/// # Errors
+///
+/// Why it could not be written.
+pub(crate) fn closing(ctx: &Ctx, parts: &[String]) -> Result<(), crate::config::store::Failure> {
+    let (mut baseline, lost) = super::super::load_baseline(ctx).starting();
+    let open: Vec<&String> = parts
+        .iter()
+        .filter(|id| baseline.expected(id, OPEN).is_some())
+        .collect();
+    if lost || open.is_empty() {
+        return Ok(());
+    }
+    for id in open {
+        baseline.forget(id, OPEN);
+    }
+    super::super::written_baseline(ctx, &baseline)
 }
 
 /// That the record of who holds each part is there and could not be read, naming it; nothing
@@ -146,8 +218,9 @@ pub(super) fn claimed_now(ctx: &Ctx, (id, installed_at): (&str, Option<Instant>)
 /// under the install of its plugin made at `installed_at`: recorded as lemonfiber's under
 /// that install where it says lemonfiber holds it and the baseline does not already record
 /// exactly that, a record naming no install included, and as not lemonfiber's where the
-/// baseline recorded it as lemonfiber's under any install and it says for certain anybody
-/// or somebody else holds it; and somebody else recorded as holding it, or no longer, where it
+/// baseline recorded it as lemonfiber's under any install, or left open, and it says for certain
+/// anybody may take it, or somebody else holds it; and somebody else recorded as holding it, or
+/// no longer, where it
 /// says so for certain.
 pub(crate) fn reread(
     baseline: &mut Baseline,
@@ -155,6 +228,7 @@ pub(crate) fn reread(
     owner: Option<&Result<Owner, Failure>>,
 ) -> bool {
     let under = baseline.expected(id, UNDER) == stamp(installed_at).as_deref();
+    let left_open = baseline.expected(id, OPEN).is_some();
     let elsewhere = match owner {
         Some(Ok(owner @ (Owner::Ours | Owner::Open | Owner::Theirs))) => {
             record_elsewhere(baseline, id, *owner == Owner::Theirs, at)
@@ -166,8 +240,12 @@ pub(crate) fn reread(
             record_ours(baseline, (id, installed_at), at);
             true
         }
-        Some(Ok(Owner::Open | Owner::Theirs)) if recorded_ours(baseline, id) => {
+        Some(Ok(Owner::Open)) if recorded_ours(baseline, id) || left_open => {
             record_not_ours(baseline, id, at);
+            true
+        }
+        Some(Ok(Owner::Theirs)) if recorded_ours(baseline, id) => {
+            record_theirs(baseline, (id, installed_at), at);
             true
         }
         _ => false,
@@ -187,7 +265,7 @@ pub(crate) fn forgotten(ctx: &Ctx, installed: &Installed) -> Result<(), Box<Prob
     }
     let (mut baseline, lost) = super::super::load_baseline(ctx).starting();
     let held = |baseline: &Baseline, id: &str| {
-        [FIELD, UNDER, ELSEWHERE, UNKNOWN]
+        FIELDS
             .iter()
             .any(|field| baseline.expected(id, field).is_some())
     };
@@ -201,7 +279,7 @@ pub(crate) fn forgotten(ctx: &Ctx, installed: &Installed) -> Result<(), Box<Prob
         return Ok(());
     }
     for id in services {
-        for field in [FIELD, UNDER, ELSEWHERE, UNKNOWN] {
+        for field in FIELDS {
             baseline.forget(id, field);
         }
     }

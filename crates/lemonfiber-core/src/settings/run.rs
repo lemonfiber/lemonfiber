@@ -193,6 +193,22 @@ pub(super) fn waiting_after(
     held_back_once(ctx, manifest, installed, changing, None)
 }
 
+/// The services [`waiting`] holds back while the secret `missing` holds no value.
+pub(super) fn waiting_without(
+    ctx: &Ctx,
+    manifest: &lemonfiber_manifest::Manifest,
+    installed: &[Installed],
+    missing: &str,
+) -> Vec<crate::model::Waiting> {
+    held_back_once(
+        ctx,
+        manifest,
+        installed,
+        &std::collections::BTreeMap::new(),
+        Some((missing, false)),
+    )
+}
+
 /// The services [`waiting`] holds back once the secret `entered` holds a value.
 pub(super) fn waiting_entered(
     ctx: &Ctx,
@@ -205,18 +221,18 @@ pub(super) fn waiting_entered(
         manifest,
         installed,
         &std::collections::BTreeMap::new(),
-        Some(entered),
+        Some((entered, true)),
     )
 }
 
-/// The services held back once `changing` is recorded and `entered`, where a secret is
-/// named, holds a value.
+/// The services held back once `changing` is recorded and `one`, where a secret is named, holds
+/// a value or holds none, as it says.
 fn held_back_once(
     ctx: &Ctx,
     manifest: &lemonfiber_manifest::Manifest,
     installed: &[Installed],
     changing: &std::collections::BTreeMap<&str, Option<&str>>,
-    entered: Option<&str>,
+    one: Option<(&str, bool)>,
 ) -> Vec<crate::model::Waiting> {
     let stores = super::Stores::of(ctx);
     let setting = |name: &str| match changing.get(name) {
@@ -231,8 +247,9 @@ fn held_back_once(
         &setting,
     );
     let codes = Codes::of(ctx, installed);
-    let held = |name: &str| {
-        entered == Some(name) || codes.held(name, || stores.secrets.value(name).is_some())
+    let held = |name: &str| match one {
+        Some((named, holds)) if named == name => holds || codes.settled(name),
+        _ => codes.held(name, || stores.secrets.value(name).is_some()),
     };
     let mut waiting = super::held_back(manifest, installed, &setting, &held, &topology);
     for want in waiting.iter_mut().flat_map(|one| &mut one.wants) {
@@ -251,13 +268,12 @@ fn recoded(ctx: &Ctx, installed: &[Installed], want: &mut crate::model::Wanted) 
         return;
     };
     let stack = crate::app::project::directory(ctx);
+    let declared = |one: &Installed, id: &str| *secret == super::named(&one.plugin, id);
     let freed = installed.iter().find_map(|one| {
-        one.declared.secrets.iter().find_map(|declared| {
-            let part = one.services.iter().find(|placed| {
-                placed.service == declared.of && *secret == super::named(&one.plugin, &declared.id)
-            })?;
-            crate::plugin::Accounts::of(one, part, stack.as_deref()?)?.recoded(part.called())
-        })
+        let mut codes = one.declared.secrets.iter();
+        let part = &codes.find(|code| declared(one, &code.id))?.of;
+        let placed = one.services.iter().find(|placed| placed.service == *part)?;
+        crate::plugin::Accounts::of(one, placed, stack.as_deref()?)?.recoded(placed.called())
     });
     shown.extend(freed.map(|freed| format!(": {freed}")));
 }

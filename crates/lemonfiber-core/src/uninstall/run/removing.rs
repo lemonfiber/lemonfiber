@@ -57,6 +57,22 @@ impl Went {
     }
 }
 
+/// Forget who holds each part before the settings that say so go; one that cannot be read says
+/// nothing of any part, and goes with them.
+///
+/// # Errors
+///
+/// Where it could not be written.
+pub(super) fn forgotten(ctx: &Ctx) -> Result<(), Box<Problem>> {
+    let Ok(Some(held)) = crate::seed::run::owning::unrestoring(ctx, None) else {
+        return Ok(());
+    };
+    match held.done() {
+        Err(crate::seed::run::owning::Unforgotten::Unwritten(why)) => Err(Box::new(why.problem())),
+        Ok(_) | Err(crate::seed::run::owning::Unforgotten::Unread) => Ok(()),
+    }
+}
+
 /// Carry out the removal this manifest describes.
 ///
 /// A tier that destroys configuration takes a backup first, and takes it here rather
@@ -119,9 +135,7 @@ async fn removed(
             went.not_backed_up = !copied.inspect_err(|_| halted(ctx))?;
             if tier == Tier::Configuration {
                 unhosted(ctx, &mut went).await;
-                if let Ok(Some(held)) = crate::seed::run::owning::unrestoring(ctx, None) {
-                    let _ = held.done();
-                }
+                forgotten(ctx).inspect_err(|_| halted(ctx))?;
             }
             drop(rested);
             paths(ctx, claim, manifest, alone, &mut went).await;

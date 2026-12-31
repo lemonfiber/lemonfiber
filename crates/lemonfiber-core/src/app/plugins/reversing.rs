@@ -13,6 +13,11 @@ use super::super::Ctx;
 mod emptied;
 pub(super) use emptied::naming;
 
+/// Why the stack's own service may start over what an install that was cut off left.
+const UNKEPT: &str = "an install of it that was cut off before left something here, and its \
+                      record could not be kept, so the next start may take what is there for the \
+                      stack's own";
+
 /// Put an install back as [`reversing`] does, forgetting first every record that
 /// lemonfiber holds one of its services. One that could not be forgotten speaks for this install
 /// alone, so it opens nothing of a later one.
@@ -59,6 +64,10 @@ pub(super) async fn unupdated(
 /// What the reversal could not take away because something was put inside it, the run
 /// having made it for its own services, goes after the files with what it holds, before
 /// the stack's own services are brought back ([`emptied`]).
+///
+/// **An install before this one that was cut off stays one that was.** What it made is on the
+/// record under its own run and stays, so its record is kept again, and the stack's own service
+/// of that id is started by nothing until the plugin is installed or that run is put back.
 pub(super) async fn reversing(
     ctx: &Ctx,
     would: &Installed,
@@ -76,9 +85,21 @@ pub(super) async fn reversing(
     emptied::emptied(ctx, would, stack, stamp)
         .await
         .into(&mut back);
+    let kept = crate::settings::before::kept_again(ctx);
+    back.left.extend(unkept(would, kept));
     back.left
         .extend(super::bringing_back::brought_back(ctx, would).await);
     back
+}
+
+/// What is left standing where the record an earlier install of `would` kept, which was cut off,
+/// could not be `kept` again.
+pub(super) fn unkept(would: &Installed, kept: std::io::Result<()>) -> Option<Left> {
+    let why = kept.err()?;
+    Some(Left {
+        target: would.plugin.clone(),
+        because: format!("{UNKEPT}: {why}"),
+    })
 }
 
 /// What a reversal of `would` that was `refused` came to: nothing to put back where its run

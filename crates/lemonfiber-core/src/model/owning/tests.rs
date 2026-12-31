@@ -12,6 +12,18 @@ fn each_way_it_stands_is_said_by_name_and_with_what_to_do() {
             Some("lemonfiber seed"),
         ),
         (
+            Ownerless::Elsewhere,
+            "Somebody else holds Seerr",
+            "comes to hold it again",
+            Some("lemonfiber seed"),
+        ),
+        (
+            Ownerless::SignedOut,
+            "does not sign in to Seerr any more",
+            "comes to hold it again",
+            Some("lemonfiber seed"),
+        ),
+        (
             Ownerless::Lost,
             "Nobody owns Seerr now",
             "keeps it closed to the household",

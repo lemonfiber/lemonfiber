@@ -545,34 +545,6 @@ async fn an_install_of_a_part_claimed_with_a_code_leaves_it_waiting_and_never_ru
     assert!(document(&ctx).contains(crate::project::WAITING));
 }
 
-/// At a keyboard the install asks for the code once the image is here, and a part whose code was
-/// given waits no longer.
-#[tokio::test]
-async fn an_install_of_a_part_claimed_with_a_code_asks_for_it_at_a_keyboard() {
-    for (name, typed, waits) in [("coded-given", "4321", false), ("coded-blank", "", true)] {
-        let runner = Arc::new(Recording::answering(Ok(spoke(""))));
-        let typing = crate::test_support::Typing::answering(typed);
-        let ctx = proving(name, runner.clone(), Fake::silent()).with_asking(typing.clone());
-
-        let installed = installing(&ctx, &source(name, &coded())).await;
-
-        let install = report(installed).and_then(|installs| installs.install);
-        assert_eq!(install.as_ref().map(|one| one.recorded), Some(true));
-        assert_eq!(
-            install.map(|one| one.waiting.iter().any(|one| one.service == "komga")),
-            Some(waits),
-            "{name}"
-        );
-        assert!(runner.ran("pull"), "{name}: {:?}", runner.seen());
-        let asked = typing.asked();
-        assert!(
-            matches!(asked.as_slice(), [(question, true)]
-                if question.contains("The code the account shows (komga:claim-code)")),
-            "{name}: {asked:?}"
-        );
-    }
-}
-
 #[tokio::test]
 async fn an_install_whose_claim_is_taken_on_restart_starts_the_upstream_again_and_asks_again() {
     let reply = |status: u16, body: &str| {

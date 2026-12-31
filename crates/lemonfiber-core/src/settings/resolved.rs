@@ -20,6 +20,7 @@ pub(crate) struct Resolved {
     owner: Option<(u32, u32)>,
     moved: Vec<crate::model::MovedReport>,
     unopened: BTreeSet<String>,
+    unfinished: BTreeSet<String>,
     codes: Codes,
     name: String,
     pass: Option<String>,
@@ -67,6 +68,7 @@ impl Resolved {
             .unwrap_or_default();
         Self {
             unopened,
+            unfinished: crate::app::plugins::cut_off::unfinished(ctx),
             codes: Codes::of(ctx, installed),
             render_group: crate::app::project::render_group(ctx),
             owner: crate::app::project::directory(ctx)
@@ -209,6 +211,7 @@ impl Resolved {
             nfs: self.nfs.as_ref(),
             moved: &self.moved,
             unopened: &self.unopened,
+            unfinished: &self.unfinished,
             name: &self.name,
             operator: &operator,
             pass: self.pass.as_deref(),

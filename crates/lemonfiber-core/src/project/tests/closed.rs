@@ -107,3 +107,42 @@ fn a_request_service_that_speaks_for_itself_keeps_the_port_it_speaks_on() {
         "{closed:?}"
     );
 }
+
+/// **What closes a part closes it under the id it really has**, whether it runs in the place of the
+/// stack's service of that id or an install of it was cut off and the stack's own stands there: no
+/// port of it is on the network.
+#[test]
+fn a_part_of_the_bundle_is_closed_under_the_id_the_stack_has_too() {
+    for part in ["audiobookshelf", "seerr"] {
+        let every = crate::test_support::adapted::installed_parts();
+        let installed: Vec<_> = every.into_iter().filter(|one| one.plugin == part).collect();
+        let named = BTreeSet::from([part.to_owned()]);
+        let written = |installed: &[crate::plugin::Installed], reading: &Reading<'_>| {
+            let chosen = crate::wiring::Chosen::read(None);
+            let project = super::generated(&carried(), installed, &chosen, reading);
+            (ports(&entry(&project, part)), project.unfinished)
+        };
+        let lan = |ports: &[String]| ports.iter().any(|one| !one.starts_with("127.0.0.1:"));
+
+        let (open, _) = written(&[], &Reading::bare());
+        assert!(lan(&open), "{part}: {open:?}");
+
+        let closed = Reading {
+            unopened: &named,
+            ..Reading::bare()
+        };
+        let (closed, unfinished) = written(&installed, &closed);
+        assert!(!lan(&closed), "{part}: {closed:?}");
+        assert!(unfinished.is_empty());
+
+        let cut_off = Reading {
+            unfinished: &named,
+            ..Reading::bare()
+        };
+        let (held, unfinished) = written(&[], &cut_off);
+        assert!(!lan(&held) && !held.is_empty(), "{part}: {held:?}");
+        assert_eq!(unfinished, [part]);
+        let (_, unfinished) = written(&installed, &cut_off);
+        assert!(unfinished.is_empty(), "the part itself is no stack service");
+    }
+}

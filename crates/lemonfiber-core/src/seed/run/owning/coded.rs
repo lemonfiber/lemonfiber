@@ -10,6 +10,7 @@ use std::path::PathBuf;
 
 use crate::app::Ctx;
 use crate::plugin::{Installed, Placed};
+use crate::seed::{State, Wiring};
 use crate::wiring::Filler;
 
 /// The codes one speaker's part is claimed with, and where they are written.
@@ -189,6 +190,26 @@ impl<'i> Coded<'i> {
         let stack = crate::app::project::directory(ctx).ok_or_else(nowhere)?;
         crate::app::credentials::upstream_anew(ctx, self.installed, &stack, self.placed)
     }
+}
+
+/// Each code entered that no longer holds dropped, whatever its part waits for; each that could
+/// not be, said. Nothing on a rehearsal.
+pub(crate) fn lapsed(ctx: &Ctx) -> Vec<Wiring> {
+    if ctx.dry_run {
+        return Vec::new();
+    }
+    let register = crate::app::plugins::read_or_empty(ctx);
+    let mut kept = Vec::new();
+    for one in register.installed() {
+        for placed in &one.services {
+            let dropped = Coded::placed(one, placed).map(|coded| coded.lapse(ctx));
+            if let Some(Err(detail)) = dropped {
+                let connection = format!("{}'s code dropped once it lapsed", placed.called());
+                kept.push(Wiring::settled(connection, State::Failed { detail }));
+            }
+        }
+    }
+    kept
 }
 
 /// The secret store as it is now; empty where there is none.

@@ -6,7 +6,7 @@ use std::sync::Arc;
 use async_trait::async_trait;
 
 use super::{Category, Check, Finding, Verdict};
-use crate::error::codes::config::{NOT_OPENED, OWNERLESS};
+use crate::error::codes::config::{NOT_OPENED, OWNERLESS, PART_UNCLAIMED};
 use crate::error::{Problem, State};
 use crate::model::{Ownerless, Unowned};
 
@@ -76,17 +76,26 @@ fn findings(unowned: &[Unowned]) -> Vec<Finding> {
 
 /// What an operator is told of `one`.
 fn problem(one: &Unowned) -> Problem {
-    let (code, meaning) = if one.standing == Ownerless::Closed {
-        (
+    let (code, meaning) = match one.standing {
+        Ownerless::Closed => (
             NOT_OPENED,
             "It runs, and it is published to nobody at home until lemonfiber holds it. \
              Everything else runs on.",
-        )
-    } else {
-        (
+        ),
+        Ownerless::Elsewhere | Ownerless::SignedOut => (
+            PART_UNCLAIMED,
+            "What lemonfiber does there as its administrator does not happen until lemonfiber \
+             holds it again. Everything else runs on.",
+        ),
+        Ownerless::Reachable
+        | Ownerless::Lost
+        | Ownerless::Refused
+        | Ownerless::Silent
+        | Ownerless::Nobodys
+        | Ownerless::Unguarded => (
             OWNERLESS,
             "Its owner can change everything in it, and whoever reaches it can become that.",
-        )
+        ),
     };
     Problem::new(code, one.why.clone(), meaning, one.remedy.clone()).in_state(State::Guided)
 }

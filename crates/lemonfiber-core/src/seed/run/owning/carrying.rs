@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use lemonfiber_contract::capabilities::owner::claim;
 use lemonfiber_manifest::container::{Fields, Mount, Rehearsal, UserMode, Value};
 
-use super::recording::{ours, record_ours, record_unknown, unstamped};
+use super::recording::{open, ours, record_ours, record_under, record_unknown, unstamped};
 use super::Ctx;
 use crate::plugin::{Installed, Placed, Proving, Verdict};
 
@@ -274,7 +274,8 @@ pub(crate) fn read_open(would: &Installed, proofs: &[Proving]) -> Vec<String> {
 /// who holds each service of either, where it is not a rehearsal and the baseline reads:
 /// one recorded lemonfiber's under `was`'s install, or under none, is recorded so under
 /// `would`'s where `would` brings it [`unchanged`] and its update did not read it open, as
-/// each of `opened` was; any other recorded so under none is to be asked again.
+/// each of `opened` was, and so is one somebody else holds that was left open; any other
+/// recorded lemonfiber's under none is to be asked again.
 pub(crate) fn carried(ctx: &Ctx, (was, would): (&Installed, &Installed), opened: &[String]) {
     if ctx.dry_run {
         return;
@@ -288,7 +289,7 @@ pub(crate) fn carried(ctx: &Ctx, (was, would): (&Installed, &Installed), opened:
                 .iter()
                 .map(|placed| placed.service.as_str())
         })
-        .filter(|id| ours(&baseline, id, was.installed_at))
+        .filter(|id| open(&baseline, id, was.installed_at))
         .collect();
     services.sort_unstable();
     services.dedup();
@@ -298,7 +299,11 @@ pub(crate) fn carried(ctx: &Ctx, (was, would): (&Installed, &Installed), opened:
     let at = ctx.stamp();
     for id in services {
         if unchanged(was, would, id) && !opened.iter().any(|one| one == id) {
-            record_ours(&mut baseline, (id, would.installed_at), at);
+            if ours(&baseline, id, was.installed_at) {
+                record_ours(&mut baseline, (id, would.installed_at), at);
+            } else {
+                record_under(&mut baseline, (id, would.installed_at), at);
+            }
         } else if unstamped(&baseline, id) {
             record_unknown(&mut baseline, id, at);
         }

@@ -30,6 +30,11 @@ pub enum Ownerless {
     /// To be closed to the household until lemonfiber holds it, while a port or a name of it is
     /// still served to the household, or may be.
     Reachable,
+    /// Closed to the household, and somebody else holds it.
+    Elsewhere,
+    /// Open to the household as it was, while somebody else holds it, so lemonfiber no longer
+    /// signs in to it.
+    SignedOut,
     /// Not closed, and it says itself that nobody owns it.
     Lost,
     /// Not closed, and it does not take the key lemonfiber holds for it.
@@ -72,6 +77,14 @@ impl Ownerless {
                 "The household may still reach {name}, though lemonfiber does not hold it yet: \
                  whoever signs in to it first becomes its owner"
             ),
+            Self::Elsewhere => format!(
+                "Somebody else holds {name}, so lemonfiber does not sign in to it and keeps it \
+                 closed to the household"
+            ),
+            Self::SignedOut => format!(
+                "lemonfiber does not sign in to {name} any more: somebody else holds it, or its \
+                 password was changed there. The household still reaches it"
+            ),
             Self::Lost => {
                 format!("Nobody owns {name} now, so whoever signs in first becomes its owner")
             }
@@ -105,6 +118,9 @@ impl Ownerless {
                 "Run the seed now, which sets it up again and keeps it closed to the household \
                  until lemonfiber holds it"
             }
+            Self::Elsewhere | Self::SignedOut => {
+                "Run the seed, which says how lemonfiber comes to hold it again"
+            }
             Self::Refused => "Run the seed, and do what it says of it",
             Self::Silent => "Look at whether it runs, and run the seed once it answers",
             Self::Nobodys => "Sign in to it now, so that it is yours",
@@ -115,7 +131,9 @@ impl Ownerless {
     /// The command that goes with [`Self::remedy`], where there is one.
     const fn command(self) -> Option<&'static str> {
         match self {
-            Self::Closed | Self::Lost | Self::Refused => Some("lemonfiber seed"),
+            Self::Closed | Self::Elsewhere | Self::SignedOut | Self::Lost | Self::Refused => {
+                Some("lemonfiber seed")
+            }
             Self::Reachable => Some("lemonfiber up"),
             Self::Silent => Some("lemonfiber status"),
             Self::Nobodys | Self::Unguarded => None,

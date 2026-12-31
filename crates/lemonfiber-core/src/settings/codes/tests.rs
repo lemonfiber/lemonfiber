@@ -65,7 +65,8 @@ fn waiting(ctx: &Ctx) -> Vec<String> {
 /// Enter the code at `ctx` now.
 fn entered(ctx: &Ctx) {
     let store = crate::settings::secrets_at(ctx).unwrap_or_default();
-    assert!(crate::settings::lapsing(&store, CODE, "4321", ctx.seconds()).is_ok());
+    let typed = lemonfiber_fixtures::passwords::a_password();
+    assert!(crate::settings::lapsing(&store, CODE, &typed, ctx.seconds()).is_ok());
 }
 
 /// Record in the baseline at `ctx` that `field` of the part holds `value`.

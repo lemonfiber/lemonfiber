@@ -73,7 +73,7 @@ async fn answered(
     forms: &[String],
     agreed: Option<&super::InstallsAgreed>,
 ) -> Result<LifecycleReport, Box<Problem>> {
-    crate::app::plugins::cut_off::stopped(ctx).await?;
+    crate::app::plugins::beginning::begun(ctx).await?;
     let mut installed = super::installing::Brought::default();
     if !ctx.dry_run {
         if let Some(offline) = Box::pin(super::installing::pending(ctx, forms)).await {
