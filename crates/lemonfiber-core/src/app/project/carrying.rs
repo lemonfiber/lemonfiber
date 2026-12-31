@@ -760,8 +760,8 @@ pub(crate) async fn into_their_trees(
         let own = homes(ctx, service, (mounts(service), &[])).await?;
         places.insert(service.clone(), own);
     }
-    let placed = |service: &str| places.get(service).cloned().unwrap_or_default();
-    let mut over = carried_over(ctx, (services, &[]), &placed).await;
+    let homes = |service: &str| places.get(service).cloned().unwrap_or_default();
+    let mut over = carried_over(ctx, (services, &[]), &homes).await;
     if !over.uncarried.is_empty() {
         return Err(over.uncarried.swap_remove(0));
     }

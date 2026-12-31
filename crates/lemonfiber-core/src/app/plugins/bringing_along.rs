@@ -160,6 +160,34 @@ pub(super) async fn before_it_goes(
     Ok((over, left(ctx, going, true).await?))
 }
 
+/// Before the containers of `going`, which stays installed, come off: carry over what its
+/// services kept in volumes nobody named into what it mounts there, and write every other such
+/// volume down, for whatever takes the plugin away later.
+///
+/// # Errors
+///
+/// Why the files of one of them could not be carried over, with what to do: what ran of them
+/// runs again.
+pub(crate) async fn before_it_comes_off(
+    ctx: &Ctx,
+    going: &Installed,
+    stack: &Path,
+) -> Result<(), String> {
+    let names = services(going);
+    let running = living(ctx, &names).await;
+    let mounts = |service: &str| declared(going, stack, service);
+    let over = carried_over(ctx, (&names, &[]), &mounts).await;
+    let Some(refused) = over.uncarried.first() else {
+        return Ok(());
+    };
+    started_again(ctx, &running).await;
+    Err(format!(
+        "its containers stay, since the files {} keeps in a Docker volume without a name could \
+         not be copied out first: {}. {}",
+        refused.service, refused.why, refused.remedy
+    ))
+}
+
 /// What `was` is once its files came along into what `would` mounts, the register that says so,
 /// and each service whose container is only stopped, for `would` to take its volumes over.
 ///

@@ -240,11 +240,6 @@ pub(super) fn make(path: &Path, within: &Path) -> Result<(), Fault> {
     faulted(beneath::make(path, within), path, within)
 }
 
-/// The names `path` steps through beneath `within`.
-pub(super) fn steps<'a>(path: &'a Path, within: &Path) -> Result<Vec<&'a std::ffi::OsStr>, Fault> {
-    faulted(beneath::steps(path, within), path, within)
-}
-
 /// What a refusal beneath `within` means for `path`, in the port's words.
 fn fault(refusal: Refusal, path: &Path, within: &Path) -> Fault {
     match refusal {

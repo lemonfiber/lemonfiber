@@ -46,6 +46,7 @@ pub(crate) use reversing::{left_behind, still_running};
 use reversing::{uninstalled, unupdated};
 mod demanding;
 mod proving;
+pub(crate) use bringing_along::before_it_comes_off;
 pub(crate) use proving::removed as containers_off;
 // Asking the stack's own checks what they make of the machine, before the writes and
 // again after them. Apart from the proving because the two answer different
