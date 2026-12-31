@@ -29,6 +29,10 @@ pub struct CrossSeedReport {
     /// What asking a pass came to; absent where none was asked.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub searched: Option<Searched>,
+    /// Whether the proof asked for did not run, because another one was running: the proof
+    /// answered is the last one kept.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub testing: bool,
     /// Whether this was a rehearsal: a pass asked adds nothing, and answers what it would.
     pub rehearsed: bool,
 }

@@ -34,7 +34,7 @@ use refusing::Fault;
 pub(crate) use carried::refused_over;
 pub use carried::Carried;
 pub use journal::{journal_at, journalled, unrecorded};
-pub(crate) use journal::{unwatched, watched};
+pub(crate) use journal::{unwatched, unwatched_until, watched};
 pub(crate) use reseeding::{read_by, unseedable};
 
 /// Put back the changes that live inside a service, answering with the ones left for

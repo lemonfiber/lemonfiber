@@ -7,25 +7,32 @@
 //! what was played or by the media server's session, so nothing kept says of two plays that
 //! they were one member's.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::path::{Path, PathBuf};
 
 use lemonfiber_manifest::Date;
 use serde::{Deserialize, Serialize};
 
 use super::super::Proved;
+use super::listening::Unheard;
 use crate::app::Ctx;
 use crate::config::held::Hold;
 use crate::error::{Diagnose as _, Problem};
 use crate::instant::{Instant, DAY};
 use crate::model::PlaybackReporting;
-use crate::ports::service::PlayedItem;
+use crate::ports::service::{PlayedItem, Streaming};
 
 /// The directory each day's file is in, under the playback directory.
 const DAYS: &str = "days";
 
 /// What a day's file is named after its day.
 const DAY_FILE: &str = "json";
+
+/// What a day's file that cannot be read is called after its own name, once put aside.
+const ASIDE: &str = "unread";
+
+/// What a day's file is called after its own name while it is written.
+const WRITING: &str = "writing";
 
 /// What the recorder keeps of itself.
 pub(super) const RECORDER: &str = "recorder.json";
@@ -50,6 +57,10 @@ pub(super) struct Play {
     pub(super) account: String,
     /// What it played.
     pub(super) item: PlayedItem,
+    /// The catalogue reference of the film, or of the series an episode is of, as the media
+    /// server placed it when it played; none where it did not say.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) reference: Option<i64>,
     /// The furthest position heard, in whole seconds.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(super) furthest: Option<u64>,
@@ -72,7 +83,7 @@ pub(super) struct Totals {
 
 /// One day's file.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(from = "Written")]
+#[serde(try_from = "Written")]
 pub(super) struct Day {
     /// Each play kept under a member that started on it, by its row.
     pub(super) plays: BTreeMap<String, Play>,
@@ -105,13 +116,24 @@ impl Day {
         self.unnamed = self.unnamed.max(Some(day_of(at)));
     }
 
-    /// The same day with nothing left of it but its totals.
-    pub(super) fn forgotten(mut self) -> Self {
-        for play in std::mem::take(&mut self.plays).into_values() {
-            self.heard_unnamed(play.heard);
+    /// The same day with each play `goes` picks left in its totals alone, and how many did.
+    pub(super) fn without(mut self, goes: &dyn Fn(&Play) -> bool) -> (Self, u64) {
+        let mut gone = 0;
+        for (row, play) in std::mem::take(&mut self.plays) {
+            if goes(&play) {
+                self.heard_unnamed(play.heard);
+                gone += 1;
+            } else {
+                self.plays.insert(row, play);
+            }
         }
-        self.reported = None;
-        self
+        (self, gone)
+    }
+
+    /// When a play counted into it was last heard, to the day where that play names nobody.
+    pub(super) fn last_heard(&self) -> Option<Instant> {
+        let named = self.plays.values().map(|play| play.heard).max();
+        named.max(self.unnamed.map(|day| day.later(DAY - 1)))
     }
 }
 
@@ -144,8 +166,10 @@ struct Heard {
     heard: Instant,
 }
 
-impl From<Written> for Day {
-    fn from(written: Written) -> Self {
+impl TryFrom<Written> for Day {
+    type Error = String;
+
+    fn try_from(written: Written) -> Result<Self, String> {
         let mut day = Self {
             plays: BTreeMap::new(),
             totals: written.totals,
@@ -155,11 +179,13 @@ impl From<Written> for Day {
         for play in written.plays.into_values() {
             if let Ok(play) = Play::deserialize(&play) {
                 day.keep(play);
-            } else if let Ok(play) = Heard::deserialize(&play) {
+            } else {
+                let play = Heard::deserialize(&play)
+                    .map_err(|why| format!("a play in it does not say when it was heard: {why}"))?;
                 day.heard_unnamed(play.heard);
             }
         }
-        day
+        Ok(day)
     }
 }
 
@@ -174,9 +200,19 @@ pub(super) struct Running {
     /// Since when it has been paused, while it is.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(super) paused_since: Option<Instant>,
+    /// How long what it plays runs, in whole seconds.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) runtime: Option<u64>,
     /// The row it is kept under; none where it is kept under nobody.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(super) row: Option<String>,
+}
+
+impl Running {
+    /// Whether `session` may play what this is of, going by how long both run.
+    pub(super) fn may_be(&self, session: &Streaming) -> bool {
+        self.runtime.is_none() || session.runtime.is_none() || self.runtime == session.runtime
+    }
 }
 
 /// The play recorded last, and what the media server said of it when it was. One written
@@ -212,22 +248,45 @@ pub(super) struct Recorder {
     /// When it first listened.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(super) listening_since: Option<Instant>,
+    /// When it last woke.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) woken: Option<Instant>,
+    /// When the media server last answered what is playing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) answered: Option<Instant>,
     /// When a session was last heard.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(super) last_heard: Option<Instant>,
     /// Whether the media server did not answer at the last wake.
     #[serde(default)]
     pub(super) unanswered: bool,
+    /// Each stretch nobody listened in that the backfill has not filled, oldest first.
+    #[serde(default, skip_serializing_if = "VecDeque::is_empty")]
+    pub(super) unheard: VecDeque<Unheard>,
+    /// When the clock was found to have jumped ahead, until a day has passed since.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) jumped: Option<Instant>,
     /// The play recorded last.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(super) recorded: Option<Recorded>,
     /// When the history kept per member was last deleted.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(super) deleted: Option<Instant>,
-    /// The start of the last day a deletion could not read, whose plays name no title to
-    /// library cleanup once its file is gone.
+    /// How many times it was deleted.
+    #[serde(default)]
+    pub(super) deletions: u64,
+    /// Whether the last deletion is not finished.
+    #[serde(default)]
+    pub(super) forgetting: bool,
+    /// When each member taken out lately was, by a digest of their account.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub(super) left: BTreeMap<String, Instant>,
+    /// The last moment on which a play may have been missed or lost.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub(super) unread: Option<Instant>,
+    pub(super) unsure: Option<Instant>,
+    /// When a play counted into each day was last heard, by the day.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub(super) heard: BTreeMap<String, Instant>,
     /// Each session playing now, by its id, until it is gone.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub(super) running: BTreeMap<String, Running>,
@@ -237,7 +296,8 @@ pub(super) struct Recorder {
     /// The start of the newest play the backfill has taken.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(super) reached: Option<Instant>,
-    /// Whether the backfill has reached the newest play before the recorder listened.
+    /// Whether the backfill has nothing left to ask the server for: every stretch is filled,
+    /// or the server keeps no playback reporting.
     #[serde(default)]
     pub(super) done: bool,
 }
@@ -329,6 +389,82 @@ pub(super) fn held(ctx: &Ctx) -> Result<Hold, Box<Problem>> {
 /// The file of `day`, or an empty day where there is none.
 pub(super) fn day(ctx: &Ctx, day: Date) -> Result<Day, Box<Problem>> {
     crate::app::record::read(day_file(ctx, day).as_deref())
+}
+
+/// The file of the day `on`; one that cannot be read is put aside under another name, what was
+/// played on it noted as not known, and an empty day answered.
+///
+/// # Errors
+///
+/// Where it cannot be read nor put aside.
+pub(super) fn day_or_aside(
+    ctx: &Ctx,
+    recorder: &mut Recorder,
+    on: Date,
+) -> Result<Day, Box<Problem>> {
+    let unread = match day(ctx, on) {
+        Ok(day) => return Ok(day),
+        Err(unread) => unread,
+    };
+    let path = day_file(ctx, on).unwrap_or_default();
+    std::fs::rename(&path, beside(&path, ASIDE)).map_err(|_| unread)?;
+    let heard = recorder.last_heard_on(on).unwrap_or_default();
+    recorder.doubted(heard.max(ctx.stamp()));
+    Ok(Day::default())
+}
+
+/// The file beside `path` that is called `ending` after its name.
+fn beside(path: &Path, ending: &str) -> PathBuf {
+    let mut name = path.file_name().unwrap_or_default().to_os_string();
+    name.push(".");
+    name.push(ending);
+    path.with_file_name(name)
+}
+
+/// Each file beside the days that is no day's own and ends in one of `endings`.
+fn strays(ctx: &Ctx, endings: &[&str]) -> Vec<PathBuf> {
+    let listed = at(ctx).map(|dir| std::fs::read_dir(dir.join(DAYS)));
+    listed
+        .and_then(Result::ok)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|path| {
+            path.extension()
+                .is_some_and(|ending| endings.iter().any(|one| ending == *one))
+        })
+        .collect()
+}
+
+/// Remove what a write that was cut off left beside the days, and each day put aside that is
+/// `old`.
+pub(super) fn tidied(ctx: &Ctx, old: &dyn Fn(Date) -> bool) {
+    let aside = strays(ctx, &[ASIDE]).into_iter().filter(|path| {
+        let day = path.file_stem().map(Path::new).and_then(dated);
+        day.is_some_and(old)
+    });
+    for path in strays(ctx, &[WRITING]).into_iter().chain(aside) {
+        let _ = std::fs::remove_file(path);
+    }
+}
+
+/// Remove each file beside the days that may hold one: what a write that was cut off left,
+/// and each put aside. Answers those that could not be removed.
+pub(super) fn cleared(ctx: &Ctx) -> Vec<PathBuf> {
+    strays(ctx, &[WRITING, ASIDE])
+        .into_iter()
+        .filter(|path| std::fs::remove_file(path).is_err())
+        .collect()
+}
+
+/// Remove what the recorder keeps of itself.
+///
+/// # Errors
+///
+/// Where it is there and cannot be removed.
+pub(super) fn drop_recorder(ctx: &Ctx) -> std::io::Result<()> {
+    std::fs::remove_file(file(ctx, RECORDER).unwrap_or_default())
 }
 
 /// Keep the file of `day`.

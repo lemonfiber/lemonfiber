@@ -26,6 +26,7 @@ use crate::test_support::adapted::Adapted;
 use crate::test_support::{curators, media, requests};
 
 mod applying;
+mod judging;
 mod proving;
 
 /// The media server's id of the film played.
@@ -118,10 +119,12 @@ fn played(ctx: &Ctx, ago: u64) {
         .map(|day| day.to_string())
         .unwrap_or_default();
     let _ = std::fs::create_dir_all(at.join("days"));
-    let _ = std::fs::write(at.join("recorder.json"), "{}");
+    let now = ctx.stamp().seconds();
+    let recorder = serde_json::json!({ "answered": now, "done": true });
+    let _ = std::fs::write(at.join("recorder.json"), recorder.to_string());
     let _ = std::fs::write(
         at.join("proved.json"),
-        format!(r#"{{"checked":{heard},"came_to":{{"state":"working"}}}}"#),
+        format!(r#"{{"checked":{now},"came_to":{{"state":"working"}}}}"#),
     );
     let _ = std::fs::write(
         at.join("days").join(format!("{day}.json")),
@@ -131,6 +134,7 @@ fn played(ctx: &Ctx, ago: u64) {
                 "heard": heard,
                 "account": "ana",
                 "item": { "id": PLAYED, "title": "The Matrix", "medium": "film" },
+                "reference": REFERENCE,
                 "furthest": 8000,
                 "runtime": 8160,
                 "seconds": 8000,
@@ -440,7 +444,7 @@ async fn a_day_a_deletion_could_not_read_holds_cleanup_back_after_its_file_is_go
     ));
     assert!(std::fs::write(&file, "not a day").is_ok());
     let idle = u64::from(crate::settings::cleanup_idle_days(&ctx));
-    let from = crate::instant::Instant::from_seconds(on + (idle + 1) * DAY).said();
+    let from = crate::instant::Instant::from_seconds(on + (idle + 2) * DAY).said();
 
     let forget = crate::app::PlaybackStatsAction::Forget { confirm: true };
     let refused = crate::automations::playback::answered(&ctx, forget)
@@ -543,30 +547,14 @@ async fn a_journal_that_cannot_be_rewritten_leaves_a_deletion_refused_with_the_p
     );
 }
 
-#[tokio::test]
-async fn a_file_deleted_after_the_history_was_is_journalled_without_its_last_play() {
-    let http = holding(8_000_000_000, Deletion::Deleted);
-    let (_project, ctx) = stack("cleanup-journal-after", http, 200);
-    let recorder = crate::app::targets::layout(&ctx).map(|paths| paths.playback());
-    let deleted = format!(r#"{{"deleted":{}}}"#, ctx.stamp().seconds());
-    let recorder = recorder.unwrap_or_default().join("recorder.json");
-    assert!(std::fs::write(recorder, deleted).is_ok());
-    let id = drawn(&ctx).await;
-    assert!(asked(&ctx, CleanupAction::Apply { id }).await.is_ok());
-    let journal = journalled(&ctx);
-    assert!(journal.contains("The Matrix") && !journal.contains("last_played"));
-}
-
-/// A media server that has the history of `ctx` deleted while it is asked of a title.
-fn deleting_meanwhile(ctx: &Ctx) -> Ctx {
-    let (inner, deleting) = (
-        holding(8_000_000_000, Deletion::Deleted),
-        ctx.clone().with_http(Fake::by_path(Vec::new())),
-    );
+/// The curators and the request service, answering as `inner` does, of which the first asked
+/// `route` has the history of `ctx` deleted before it answers.
+fn deleting_meanwhile(ctx: &Ctx, inner: Arc<Fake>, route: &'static str) -> Ctx {
+    let deleting = ctx.clone().with_http(Fake::by_path(Vec::new()));
     ctx.clone().with_http(Fake::handing(move |request| {
         let (inner, deleting) = (Arc::clone(&inner), deleting.clone());
         Box::pin(async move {
-            if request.url.ends_with(media::serve("title")) {
+            if request.url.ends_with(route) {
                 let forget = crate::app::PlaybackStatsAction::Forget { confirm: true };
                 let _ = crate::automations::playback::answered(&deleting, forget).await;
             }
@@ -577,18 +565,40 @@ fn deleting_meanwhile(ctx: &Ctx) -> Ctx {
 
 #[tokio::test]
 async fn a_plan_is_not_kept_from_a_history_deleted_while_it_was_drawn_or_applied() {
-    let http = holding(8_000_000_000, Deletion::Deleted);
-    let (_project, ctx) = stack("cleanup-deleted-meanwhile", http, 200);
+    let route = requests::intake("requests");
+    let http = || holding(8_000_000_000, Deletion::Deleted);
+    let (_project, ctx) = stack("cleanup-deleted-meanwhile", http(), 200);
     let id = drawn(&ctx).await;
-    let applied = asked(&deleting_meanwhile(&ctx), CleanupAction::Apply { id }).await;
+    let meanwhile = deleting_meanwhile(&ctx, http(), route);
+    let applied = asked(&meanwhile, CleanupAction::Apply { id }).await;
     assert_eq!(applied.err(), Some(NO_SUCH_PLAN));
 
     played(&ctx, 200);
-    let refused = cleaned(&deleting_meanwhile(&ctx), CleanupAction::Plan).await;
+    let refused = cleaned(&meanwhile, CleanupAction::Plan).await;
     let why = refused.err().and_then(|problem| problem.detail);
     assert!(why.is_some_and(|why| why.contains("deleted while")));
     let shown = asked(&ctx, CleanupAction::Show).await.ok();
     assert!(shown.is_some_and(|report| report.plan.is_none()));
+}
+
+/// The history deleted while a curator deletes the plan's files: what the apply came to names
+/// none of them afterwards, nor does the journal say when they were last played.
+#[tokio::test]
+async fn an_apply_the_history_is_deleted_during_keeps_no_title_of_what_it_removed() {
+    let http = holding(8_000_000_000, Deletion::Deleted);
+    let (_project, ctx) = stack("cleanup-deleted-in-apply", Arc::clone(&http), 200);
+    let id = drawn(&ctx).await;
+    let route = curators::curating(curators::FILM, "delete_files");
+    let meanwhile = deleting_meanwhile(&ctx, http, route);
+
+    let applied = asked(&meanwhile, CleanupAction::Apply { id }).await.ok();
+
+    let applied = applied.and_then(|report| report.applied);
+    assert!(applied.is_some_and(|applied| applied.files.is_empty()));
+    let kept = crate::app::targets::layout(&ctx).map(|paths| paths.cleanup().join("plans.json"));
+    let kept = std::fs::read_to_string(kept.unwrap_or_default()).unwrap_or_default();
+    assert!(!kept.contains("The Matrix"), "{kept}");
+    assert!(!journalled(&ctx).contains("last_played"));
 }
 
 #[tokio::test]

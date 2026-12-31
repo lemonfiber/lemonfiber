@@ -138,6 +138,8 @@ fn statistics(
         stale: true,
         history_unread: Some("the settings could not be read".to_owned()),
         forgetting: None,
+        deleted: None,
+        unfinished: false,
         rehearsed: false,
     }
 }
@@ -254,6 +256,14 @@ fn playback_statistics_say_each_state_where_the_backfill_came_to_and_that_a_rehe
                 });
             },
             "were last played: 2. That went too; the title, its path and the rule that chose it stay",
+        ),
+        (
+            |report| report.deleted = Some(Instant::from_seconds(0)),
+            "The viewing history was last deleted ",
+        ),
+        (
+            |report| report.unfinished = true,
+            "That deletion was cut off",
         ),
         (
             |report| report.backfill.reporting = PlaybackReporting::Kept,

@@ -350,6 +350,7 @@ pub(crate) fn crossing(state: CrossSeedState) -> CrossSeedReport {
         client: ClientStanding::Accepted,
         indexers: Vec::new(),
         searched: None,
+        testing: false,
         rehearsed: false,
     }
 }

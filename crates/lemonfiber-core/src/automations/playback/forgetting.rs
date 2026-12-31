@@ -1,9 +1,11 @@
 //! The viewing history kept per member, deleted on the operator's yes, each day's totals kept.
 
+use std::path::PathBuf;
+
 use lemonfiber_manifest::Date;
 
-use super::record;
-use crate::app::recover::{journal_at, unwatched, watched};
+use super::record::{self, Play, Recorder};
+use crate::app::recover::{journal_at, unwatched, unwatched_until, watched};
 use crate::app::Ctx;
 use crate::config::store;
 use crate::error::codes::automation::HISTORY_LEFT;
@@ -26,57 +28,187 @@ use crate::model::{Forgetting, HistoryForgetting};
 pub(super) fn forgotten(ctx: &Ctx, confirm: bool) -> Result<HistoryForgetting, Box<Problem>> {
     let deletes = confirm && !ctx.dry_run;
     let _held = deletes.then(|| record::held(ctx)).transpose()?;
-    let mut recorder = record::recorder(ctx)?;
-    if deletes {
-        recorder.unname();
-        recorder.deleted = Some(ctx.stamp());
-        record::keep_recorder(ctx, &recorder)?;
-        super::super::cleanup::forgotten(ctx)?;
+    let mut recorder = if deletes {
+        begun(ctx)?
+    } else {
+        record::recorder(ctx)?
+    };
+    let gone = taken_out(ctx, deletes, None)?;
+    doubted(ctx, &mut recorder, &gone);
+    let there = record::days(ctx)?;
+    let unsure = gone.unnamed.max(recorder.unsure_until(&there));
+    let cleanup_from = super::super::cleanup::unplaceable_until(ctx, unsure);
+    if !deletes {
+        let cleaned = gone
+            .journal
+            .map_err(|failure| Box::new(failure.problem()))?;
+        return Ok(HistoryForgetting {
+            state: Forgetting::Unconfirmed,
+            plays: gone.plays,
+            cleaned,
+            cleanup_from,
+        });
     }
-    let journal = journalled(ctx, deletes);
-    let mut plays = 0;
-    let mut unnamed = recorder.unread;
-    let mut left = Vec::new();
+    recorder.forgetting = false;
+    record::keep_recorder(ctx, &recorder)?;
+    gone.answered(cleanup_from)
+}
+
+/// Note that the history is deleted from here on, naming nothing any more and remembered until
+/// it is finished. What the recorder keeps of itself is dropped where it cannot be read.
+///
+/// # Errors
+///
+/// Where what the recorder keeps can neither be read nor dropped, or cannot be written.
+fn begun(ctx: &Ctx) -> Result<Recorder, Box<Problem>> {
+    let mut recorder = match record::recorder(ctx) {
+        Ok(recorder) => recorder,
+        Err(unread) => {
+            record::drop_recorder(ctx).map_err(|_| unread)?;
+            let mut recorder = Recorder::default();
+            recorder.doubted(ctx.stamp());
+            recorder
+        }
+    };
+    recorder.unname();
+    recorder.deleted = Some(ctx.stamp());
+    recorder.deletions += 1;
+    recorder.forgetting = true;
+    record::keep_recorder(ctx, &recorder)?;
+    Ok(recorder)
+}
+
+/// Finish a deletion that was cut off, where one was: everything from before it goes, and
+/// nothing recorded since. One that leaves something is tried again at the next wake.
+///
+/// # Errors
+///
+/// Where the record cannot be read, listed or written.
+pub(super) fn finished(ctx: &Ctx) -> Result<(), Box<Problem>> {
+    let mut recorder = record::recorder(ctx)?;
+    let Some(deleted) = recorder.deleted.filter(|_| recorder.forgetting) else {
+        return Ok(());
+    };
+    let gone = taken_out(ctx, true, Some(deleted))?;
+    doubted(ctx, &mut recorder, &gone);
+    recorder.forgetting = gone.answered(None).is_err();
+    record::keep_recorder(ctx, &recorder)
+}
+
+/// What a deletion took out, and what it could not.
+struct Gone {
+    /// How many plays kept under a member.
+    plays: u64,
+    /// The start of the last day on which a play that names no title was heard.
+    unnamed: Option<Instant>,
+    /// Each day that cannot be read.
+    days: Vec<Date>,
+    /// Each file beside the days that could not be removed.
+    files: Vec<PathBuf>,
+    /// Why what cleanup keeps could not be let go of, where it could not.
+    plans: Option<Box<Problem>>,
+    /// Of how many titles the change journal said when they were last played, or why that
+    /// could not be read or taken out.
+    journal: Result<u64, store::Failure>,
+}
+
+impl Gone {
+    /// What the deletion answers, where library cleanup can draw a plan again `cleanup_from`.
+    ///
+    /// # Errors
+    ///
+    /// Where anything was left: each named, the first with the rest beneath it.
+    fn answered(self, cleanup_from: Option<Instant>) -> Result<HistoryForgetting, Box<Problem>> {
+        let mut left = Vec::new();
+        if !self.days.is_empty() {
+            left.push(still_kept(&self.days, self.plays, cleanup_from));
+        }
+        if !self.files.is_empty() {
+            left.push(still_there(&self.files, self.plays));
+        }
+        left.extend(self.plans.map(|unforgotten| *unforgotten));
+        let cleaned = match self.journal {
+            Ok(cleaned) => cleaned,
+            Err(failure) => {
+                left.push(still_journalled(self.plays, &failure));
+                0
+            }
+        };
+        let refused = left
+            .into_iter()
+            .rev()
+            .reduce(|beneath, one| one.caused_by(beneath));
+        match refused {
+            Some(refused) => Err(Box::new(refused)),
+            None => Ok(HistoryForgetting {
+                state: Forgetting::Done,
+                plays: self.plays,
+                cleaned,
+                cleanup_from,
+            }),
+        }
+    }
+}
+
+/// Take out every play kept under a member, or where a deletion made at `until` is finished
+/// each from before it, with what else names what was played; only counted unless `deletes`.
+///
+/// # Errors
+///
+/// Where the days cannot be listed or one cannot be written.
+fn taken_out(ctx: &Ctx, deletes: bool, until: Option<Instant>) -> Result<Gone, Box<Problem>> {
+    let now = ctx.stamp();
+    let goes = |play: &Play| until.is_none_or(|at| play.started <= at || play.started > now);
+    let mut gone = Gone {
+        plays: 0,
+        unnamed: None,
+        days: Vec::new(),
+        files: Vec::new(),
+        plans: None,
+        journal: journalled(ctx, deletes, until),
+    };
+    if deletes {
+        gone.plans = super::super::cleanup::forgotten(ctx, until).err();
+        gone.files = record::cleared(ctx);
+    }
     for on in record::days(ctx)? {
         let Ok(day) = record::day(ctx, on) else {
-            left.push(on);
+            gone.days.push(on);
             continue;
         };
-        plays += u64::try_from(day.plays.len()).unwrap_or(u64::MAX);
-        let day = day.forgotten();
-        unnamed = unnamed.max(day.unnamed);
+        let (day, plays) = day.without(&goes);
+        gone.plays += plays;
+        gone.unnamed = gone.unnamed.max(day.unnamed);
         if deletes {
             record::keep_day(ctx, on, &day)?;
         }
     }
-    let unread = left.iter().filter_map(|on| starting(*on)).max();
-    let cleanup_from = super::super::cleanup::unplaceable_until(ctx, unnamed.max(unread));
-    if deletes && !left.is_empty() {
-        recorder.unread = recorder.unread.max(unread);
-        record::keep_recorder(ctx, &recorder)?;
-        let left = still_kept(&left, plays, cleanup_from);
-        return Err(Box::new(match &journal {
-            Ok(_) => left,
-            Err(failure) => left.caused_by(still_journalled(plays, failure)),
-        }));
+    Ok(gone)
+}
+
+/// Note what was played on each day `gone` left as not known.
+fn doubted(ctx: &Ctx, recorder: &mut Recorder, gone: &Gone) {
+    for on in &gone.days {
+        let heard = recorder.last_heard_on(*on);
+        recorder.doubted(heard.unwrap_or_else(|| ctx.stamp()));
     }
-    let cleaned = journal.map_err(|failure| {
-        Box::new(if deletes {
-            still_journalled(plays, &failure)
-        } else {
-            failure.problem()
-        })
-    })?;
-    Ok(HistoryForgetting {
-        state: if deletes {
-            Forgetting::Done
-        } else {
-            Forgetting::Unconfirmed
-        },
-        plays,
-        cleaned,
-        cleanup_from,
-    })
+}
+
+/// The refusal of a deletion that `deleted` so many plays and left the files `left`.
+fn still_there(left: &[PathBuf], deleted: u64) -> Problem {
+    let files: Vec<String> = left.iter().map(|one| one.display().to_string()).collect();
+    let files = files.join(", ");
+    Problem::new(
+        HISTORY_LEFT,
+        format!("Part of the viewing history could not be deleted: {files}"),
+        format!(
+            "Plays deleted for good: {deleted}. Each file named was put aside because it could \
+             not be read, or left by a write that was cut off, and may still say what members \
+             watched."
+        ),
+        Remedy::new("Remove each file named, then delete the history again")
+            .with_detail("lemonfiber playback-stats forget --confirm"),
+    )
 }
 
 /// How many titles the change journal says were played before cleanup deleted them, taken
@@ -85,14 +217,15 @@ pub(super) fn forgotten(ctx: &Ctx, confirm: bool) -> Result<HistoryForgetting, B
 /// # Errors
 ///
 /// Where the journal cannot be read or written.
-fn journalled(ctx: &Ctx, deletes: bool) -> Result<u64, store::Failure> {
+fn journalled(ctx: &Ctx, deletes: bool, until: Option<Instant>) -> Result<u64, store::Failure> {
     let Some(paths) = crate::app::targets::layout(ctx) else {
         return Ok(0);
     };
-    if deletes {
-        return unwatched(&paths.journal());
+    match until {
+        _ if !deletes => journal_at(&paths.journal()).map(|journal| watched(journal.changes())),
+        None => unwatched(&paths.journal()),
+        Some(until) => unwatched_until(&paths.journal(), until),
     }
-    journal_at(&paths.journal()).map(|journal| watched(journal.changes()))
 }
 
 /// The refusal of a deletion that `deleted` so many plays and left what the change journal
@@ -110,11 +243,6 @@ fn still_journalled(deleted: u64, failure: &store::Failure) -> Problem {
             .with_detail("lemonfiber playback-stats forget --confirm"),
     )
     .caused_by(failure.problem())
-}
-
-/// When the day `on` starts.
-fn starting(on: Date) -> Option<Instant> {
-    Instant::from_service_text(&format!("{on}T00:00:00Z"))
 }
 
 /// The refusal of a deletion that `deleted` so many plays and left the days `left`, with when

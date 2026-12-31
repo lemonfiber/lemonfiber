@@ -96,10 +96,22 @@ pub(crate) async fn reshown(ctx: &Ctx) -> Option<Unsettled> {
 }
 
 /// Hand each cross-seed tool the indexers left after a change of which are left out, and what
-/// that left unsettled; nothing where the stack cannot be read.
-pub(crate) async fn rehanded(ctx: &Ctx) -> Option<Vec<Unsettled>> {
-    let (_, _, fillers) = super::managed(ctx)?;
-    Some(unfed(automating::hand_indexers(ctx, &fillers).await))
+/// that left unsettled; where the stack cannot be read, that none was handed.
+pub(crate) async fn rehanded(ctx: &Ctx) -> Vec<Unsettled> {
+    let Some((_, _, fillers)) = super::managed(ctx) else {
+        return vec![Unsettled {
+            step: "the indexers cross-seeding searches".to_owned(),
+            why: "the stack could not be read, so a cross-seed tool goes on searching the \
+                  indexers it was handed before"
+                .to_owned()
+                .into(),
+            remedy: Remedy::new(
+                "Put right what keeps the stack from being read, then hand them over",
+            )
+            .with_detail(AGAIN),
+        }];
+    };
+    unfed(automating::hand_indexers(ctx, &fillers).await)
 }
 
 /// Each hand-over of `handed` that did not come through, and each name left out that no

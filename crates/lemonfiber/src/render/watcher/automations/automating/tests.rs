@@ -97,6 +97,7 @@ fn a_rehearsed_pass_says_each_match_each_failure_and_what_halts_additions() {
             },
         ],
         searched: Some(Searched::Started),
+        testing: true,
         rehearsed: true,
         ..crossing(CrossSeedState::Seeding)
     };
@@ -118,6 +119,7 @@ fn a_rehearsed_pass_says_each_match_each_failure_and_what_halts_additions() {
         "  alpha: partial, missing e01, e02",
         "  alpha: skipped: excluded",
         "  alpha: refused: /a and /b are not on one filesystem",
+        "Another test is running, so this one did not run",
     ] {
         assert!(said.contains(expected), "{expected} in {said}");
     }
