@@ -7,6 +7,7 @@ pub mod kept;
 use lemonfiber_manifest::schedule::{Cron, Schedule};
 use lemonfiber_manifest::Manifest;
 
+use crate::app::outcome::unquoted;
 use crate::app::Ctx;
 
 use crate::condition::Fault;
@@ -179,6 +180,18 @@ pub(crate) fn fault(problem: &Problem, exit: Option<i32>) -> Fault {
     Fault::of(problem).exited(exit)
 }
 
+/// `$outcome` as whoever is not the operator is handed it: each answer `cut` names through what
+/// takes a service's lines out of it, and each `whole` names as it is, since none of them holds
+/// one or it is given only where the logs are read. An answer neither names does not compile.
+macro_rules! handed {
+    ($outcome:expr, cut { $($cut:ident => $by:path,)* } whole { $($whole:ident)* }) => {
+        match $outcome {
+            $(crate::app::Outcome::$cut(report) => crate::app::Outcome::$cut($by(report)),)*
+            whole @ ($(crate::app::Outcome::$whole(_))|*) => whole,
+        }
+    };
+}
+
 impl crate::app::Outcome {
     /// The outcome as a key that is no member's is answered with it: every run it carries,
     /// and every doctor finding on one, without the lines the run wrote, which only the
@@ -187,47 +200,60 @@ impl crate::app::Outcome {
     /// without the proofs it names or why it could not be stopped.
     #[must_use]
     pub fn for_a_key(self) -> Self {
-        use crate::app::outcome::unquoted;
-
-        match self {
-            Self::Status(report) => Self::Status(crate::model::StatusReport {
-                scheduled: unlogged(report.scheduled),
-                marked: crate::plugin::undetailed(report.marked),
-                ..report
-            }),
-            Self::Plugins(installs) => Self::Plugins(unquoted::plugins(installs)),
-            Self::Substitution(report) => Self::Substitution(unquoted::substitution(report)),
-            Self::Settings(report) => Self::Settings(unquoted::settings(report)),
-            Self::Reset(report) => Self::Reset(unquoted::reset(report)),
-            Self::Config(report) => Self::Config(unquoted::config(report)),
-            Self::Credentials(inventory) => Self::Credentials(unquoted::credentials(inventory)),
-            Self::Undo(reversal) => Self::Undo(unquoted::undo(reversal)),
-            Self::Ran(report) => Self::Ran(report.unlogged()),
-            Self::Boot(report) => Self::Boot(unquoted::boot(report)),
-            Self::Lifecycle(report) => Self::Lifecycle(Box::new(unquoted::lifecycle(*report))),
-            Self::Update(report) => Self::Update(Box::new(unquoted::update(*report))),
-            Self::Copying(copying) => Self::Copying(copying.for_a_key()),
-            Self::Doctor(report) => Self::Doctor(crate::model::DoctorReport {
-                findings: report.findings.into_iter().map(unlogged_finding).collect(),
-                ..report
-            }),
-            other => other,
+        handed! {
+            self,
+            cut {
+                Status => unquoted::status,
+                Plugins => unquoted::plugins,
+                PluginRecording => unquoted::recording,
+                Substitution => unquoted::substitution,
+                Settings => unquoted::settings,
+                Reset => unquoted::reset,
+                Config => unquoted::config,
+                Credentials => unquoted::credentials,
+                Undo => unquoted::undo,
+                Ran => crate::model::RunReport::unlogged,
+                Boot => unquoted::boot,
+                Lifecycle => unquoted::lifecycle,
+                Update => unquoted::update,
+                Copying => crate::copying::Copying::for_a_key,
+                Doctor => unquoted::doctor,
+                Seed => unquoted::seed,
+                Walkthrough => unquoted::walkthrough,
+            }
+            whole {
+                Version Forms Preview Quality Subtitles CrossSeed Announce PlaybackStats Cleanup
+                Metrics MetricsDashboard ViewingHistory SubtitleLanguages Alerts History Migration
+                Adoption Beside Replacement Import Upgrade Music Trace Household Held Playing Title
+                PartWay Granted Watched Channels Guide Tuned Play SubtitleFlagged Approved Renewed
+                Askable AskableKinds Asked Hosting FrontDoor Stack Settled News Stuck Automations
+                Watcher Queue Word Glossary Clients Invitation Handoff Pairing Certificate Minted
+                KeyClaim Keys DeviceKey DeviceKeys DeviceKeyMetadata PushEndpoint PushEndpoints
+                PushKey Wake Notify NotifyMine Removal Catalogue Wiring Outbound Password
+                PluginCatalogue PluginClaims PluginConformance PluginProvenance Provenance Stored
+                SelfUpdate Space StopSeeding Bandwidth Pausing Repair Uninstall Wizard Backup Bundle
+                Archives Restore Watch Upkeep WalkthroughOffer Surfaced Admitting Logs InFlight
+                Served
+            }
         }
     }
 }
 
-/// `finding` without what its service said for itself, nor the lines a run-and-exit service's
-/// last run wrote, where it is one of theirs.
-fn unlogged_finding(mut finding: crate::doctor::Finding) -> crate::doctor::Finding {
+/// Take out of `finding` what its service said for itself and each line of a service its problem
+/// quotes, and the lines a run-and-exit service's last run wrote, where it is one of theirs.
+pub(crate) fn unlogged_finding(finding: &mut crate::doctor::Finding) {
     finding.said = None;
-    if finding.check.starts_with(CHECK) {
-        if let crate::doctor::Verdict::Warn(problem) | crate::doctor::Verdict::Fail(problem) =
-            &mut finding.verdict
-        {
+    unlogged_verdict(&finding.check, &mut finding.verdict);
+}
+
+/// Take each line of a service out of `verdict`, what `check` came to.
+pub(crate) fn unlogged_verdict(check: &str, verdict: &mut crate::doctor::Verdict) {
+    if let crate::doctor::Verdict::Warn(problem) | crate::doctor::Verdict::Fail(problem) = verdict {
+        *problem = problem.for_a_key();
+        if check.starts_with(CHECK) {
             problem.detail = None;
         }
     }
-    finding
 }
 
 /// Each of `services` without the lines its last run wrote.

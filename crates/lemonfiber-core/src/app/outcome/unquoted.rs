@@ -8,15 +8,55 @@ use crate::app::putting_back::Reversal;
 use crate::credential::{Inventory, Propagation, Reach, Settled};
 use crate::error::Reason;
 use crate::model::{
-    BootReport, ConfigReport, FirstStart, LifecycleReport, ResetReport, SettingsReport,
-    SubstitutionReport, Unchecked, Unran, Unsettled,
+    BootReport, ConfigReport, DoctorReport, FirstStart, LifecycleReport, ResetReport,
+    SettingsReport, StatusReport, SubstitutionReport, Unchecked, Unran, Unsettled,
+    WalkthroughReport,
 };
-use crate::plugin::{Install, Installed, Installs, Proving};
+use crate::plugin::{Install, Installed, Installs, Proving, Recorded};
+use crate::scheduled::{unlogged, unlogged_finding, unlogged_verdict};
 use crate::update::run::{Moved, Report};
+
+/// `report` without the lines a service's last run wrote, each mark without the proofs it names
+/// or why its service could not be stopped.
+pub(crate) fn status(report: StatusReport) -> StatusReport {
+    StatusReport {
+        scheduled: unlogged(report.scheduled),
+        marked: crate::plugin::undetailed(report.marked),
+        ..report
+    }
+}
+
+/// `report` without what any service said for itself, nor any line of one a problem quotes.
+pub(crate) fn doctor(mut report: DoctorReport) -> DoctorReport {
+    report.findings.iter_mut().for_each(unlogged_finding);
+    report
+}
+
+/// `report` without any line of a service it quotes.
+pub(crate) fn seed(mut report: crate::seed::Report) -> crate::seed::Report {
+    each(report.stopped.iter_mut().map(|one| &mut one.why));
+    report
+}
+
+/// `report` without what the services were saying where it stopped.
+pub(crate) fn walkthrough(mut report: WalkthroughReport) -> WalkthroughReport {
+    if let Some(stopped) = &mut report.stopped {
+        stopped.logs.clear();
+    }
+    report
+}
+
+/// `recorded` without the last lines the container of a service that failed wrote.
+pub(crate) fn recording(mut recorded: Recorded) -> Recorded {
+    for one in &mut recorded.failed {
+        one.log.clear();
+    }
+    recorded
+}
 
 /// `report` without the last lines of each service that did not stay up, nor any line it
 /// quotes.
-pub(crate) fn lifecycle(mut report: LifecycleReport) -> LifecycleReport {
+pub(crate) fn lifecycle(mut report: Box<LifecycleReport>) -> Box<LifecycleReport> {
     for down in &mut report.down {
         down.said.clear();
     }
@@ -26,7 +66,7 @@ pub(crate) fn lifecycle(mut report: LifecycleReport) -> LifecycleReport {
 }
 
 /// `report` without any line of a service it quotes.
-pub(crate) fn update(mut report: Report) -> Report {
+pub(crate) fn update(mut report: Box<Report>) -> Box<Report> {
     first(&mut report.first);
     after(&mut report.unsettled, &mut report.guards);
     after(&mut [], &mut report.moved);
@@ -128,6 +168,14 @@ pub(crate) fn plugins(mut installs: Installs) -> Installs {
 /// `install` without any line of a service it quotes.
 fn install(install: &mut Install) {
     proofs(&mut install.proofs);
+    if let Some(verified) = &mut install.verified {
+        for one in verified.broke.iter_mut().chain(&mut verified.unsettled) {
+            unlogged_finding(&mut one.now);
+            if let Some(before) = &mut one.before {
+                unlogged_verdict(&one.now.check, before);
+            }
+        }
+    }
     if let Some(reversed) = &mut install.reversed {
         noted(reversed);
     }

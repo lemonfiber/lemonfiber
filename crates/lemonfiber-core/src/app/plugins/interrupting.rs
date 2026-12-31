@@ -1,6 +1,6 @@
 //! What installing or updating a plugin, a start that installs several, or a choice of what
-//! fills a capability starts again of the other parts here: named in the answer it is agreed to, and said before that with how many
-//! downloads it interrupts.
+//! fills a capability starts again of the other parts here: named in the answer it is agreed
+//! to, and said before that with how many downloads it interrupts.
 
 use futures_util::future::BoxFuture;
 use lemonfiber_manifest::Manifest;

@@ -1,4 +1,5 @@
 mod changing;
+mod checking;
 
 use crate::app::Outcome;
 use crate::error::{Reason, Remedy};
