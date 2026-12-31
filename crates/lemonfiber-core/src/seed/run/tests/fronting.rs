@@ -567,14 +567,44 @@ async fn a_proxy_that_could_not_be_created_again_is_said() {
     assert_eq!(left.remedy.detail.as_deref(), Some("lemonfiber up"));
 }
 
-/// The proxy keeps another table than the one it was handed, and says so in its own words.
+/// The proxy does not say what it serves, and why in its own words.
 fn refusing() -> Arc<Fake> {
-    let refusal = Answer::served(
-        500,
-        lemonfiber_contract::wire::PROBLEM,
-        r#"{"type":"refused","detail":"its table was changed by hand"}"#,
-    );
+    answering(500, "refused", "its table could not be read")
+}
+
+/// A proxy that answers what it serves with a problem of `kind`, saying `detail`.
+fn answering(status: u16, kind: &str, detail: &str) -> Arc<Fake> {
+    let problem = format!(r#"{{"type":"{kind}","detail":"{detail}"}}"#);
+    let refusal = Answer::served(status, lemonfiber_contract::wire::PROBLEM, problem);
     proxying(vec![refusal], Answer::reply(204, ""))
+}
+
+/// A proxy whose configuration somebody changed keeps it: a seed is whole, an act that the
+/// routes follow leaves nothing unsettled, and both say what to do and where.
+#[tokio::test]
+async fn a_proxy_whose_file_somebody_changed_is_left_alone_and_said_and_fails_nothing() {
+    let on = "routes.json was changed. Move it aside, then run `lemonfiber seed`.";
+    let changed = answering(400, "disallowed", on);
+    let project = lemonfiber_fixtures::scratch::Scratch::new("front-changed");
+    let heard = Arc::new(lemonfiber_fixtures::heard::Heard::default());
+    let ctx = proxied_beside(&project, changed.clone(), installed(true))
+        .with_narrator(heard.clone() as Arc<dyn crate::ports::Narrator>);
+    let at = crate::app::project::directory(&ctx).unwrap_or_default();
+    let reason = format!("{on} The stack directory is {}.", at.display());
+
+    let state = seeded(&ctx, &project, true).await;
+    assert_eq!(
+        state,
+        Some(State::LeftOff {
+            reason: reason.clone()
+        })
+    );
+    assert!(state.is_some_and(|state| state.is_settled()));
+
+    assert_eq!(reinstalled(&ctx).await.unsettled, Vec::new());
+    let said = heard.said().join("\n");
+    assert!(said.contains(&reason), "{said}");
+    assert!(applied(&changed).is_empty(), "nothing was handed over");
 }
 
 /// What a proxy does not take is left with the proxy's own words, and one that takes its
@@ -594,7 +624,7 @@ async fn routes_a_proxy_refuses_are_left_in_its_own_words_and_none_where_it_take
     assert_eq!(left.len(), 1, "{left:?}");
     assert!(
         left.iter().all(|one| one.step == "The proxy's routes"
-            && one.why.why().contains("its table was changed by hand")),
+            && one.why.why().contains("its table could not be read")),
         "{left:?}"
     );
     assert_eq!(reinstalled(&taken).await.unsettled, Vec::new());

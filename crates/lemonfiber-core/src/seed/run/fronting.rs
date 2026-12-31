@@ -16,7 +16,7 @@ use crate::baseline::Baseline;
 use crate::error::Remedy;
 use crate::model::Unsettled;
 use crate::plugin::Installed;
-use crate::ports::service::{Proxying, Route, Routing};
+use crate::ports::service::{Failure, Proxying, Route, Routing};
 use crate::seed::{State, Wiring};
 use crate::wiring::Fillers;
 
@@ -44,11 +44,18 @@ pub(super) async fn seed_routes(
     Some(settled(routed(ctx, &proxy, routes).await))
 }
 
-/// Apply `routes` to the proxy, keeping the TLS it holds, where it serves anything else.
+/// Apply `routes` to the proxy, keeping the TLS it holds, where it serves anything else. One
+/// whose configuration somebody changed answers `disallowed` with how to go on, and is left as
+/// they made it.
 async fn routed(ctx: &Ctx, proxy: &Restarting, routes: Vec<Route>) -> State {
     let fronting = front::Adapter(proxy.adapter().clone());
     let served = match fronting.routing().await {
         Ok(served) => served,
+        Err(Failure::Disallowed { detail, .. }) => {
+            return State::LeftOff {
+                reason: beneath(ctx, &detail),
+            }
+        }
         Err(failure) => return crate::seed::unreached(&failure),
     };
     let wanted = Routing {
@@ -62,6 +69,12 @@ async fn routed(ctx: &Ctx, proxy: &Restarting, routes: Vec<Route>) -> State {
         return proxy.would(Some(said(&served)), &said(&wanted));
     }
     proxy.taken_up(ctx, fronting.apply(&wanted).await).await
+}
+
+/// `said`, which names files beneath the stack directory, with where that is.
+fn beneath(ctx: &Ctx, said: &str) -> String {
+    let at = crate::app::project::directory(ctx).unwrap_or_default();
+    format!("{said} The stack directory is {}.", at.display())
 }
 
 /// The filler of `proxy.front`, where it speaks the contract, and the id of the proxy

@@ -62,9 +62,18 @@ async fn regated(ctx: &Ctx) -> Option<Unsettled> {
     })
 }
 
-/// Hold the proxy to its routes: why it did not come through, where it did not.
+/// Hold the proxy to its routes: why it did not come through, where it did not. One whose
+/// configuration somebody changed is left as it is, which is said aloud and fails nothing.
 pub(crate) async fn rerouted(ctx: &Ctx) -> Option<Unsettled> {
     let state = fronting::refront(ctx).await;
+    if let Some(State::LeftOff { reason }) = &state {
+        ctx.narrator
+            .say(&format!(
+                "{} are left as they are: {reason}",
+                fronting::CONNECTION
+            ))
+            .await;
+    }
     followed(
         ctx,
         fronting::CONNECTION,
