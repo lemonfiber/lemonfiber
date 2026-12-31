@@ -6,6 +6,7 @@
 
 use std::path::Path;
 
+use crate::config::held::Hold;
 use crate::config::store;
 use crate::error::{Diagnose as _, Problem, Remedy};
 use crate::instant::Instant;
@@ -105,11 +106,7 @@ pub fn journalled(path: &Path, changes: &[Change]) -> Result<(), store::Failure>
     if changes.is_empty() {
         return Ok(());
     }
-    let _hold =
-        crate::config::held::Hold::taken(path).map_err(|why| store::Failure::NotWritten {
-            path: path.to_path_buf(),
-            reason: why.to_string(),
-        })?;
+    let _hold = holding(path)?;
     let mut held: Vec<Change> = journal_at(path)?.changes().to_vec();
     held.extend(changes.iter().cloned());
     written(path, &held)
@@ -134,8 +131,10 @@ pub(crate) fn unwatched_until(path: &Path, until: Instant) -> Result<u64, store:
     without(path, &|change| change.at <= until)
 }
 
-/// Take what the household watched out of each change `goes` picks in the journal at `path`.
+/// Take what the household watched out of each change `goes` picks in the journal at `path`,
+/// held from the reading to the writing, so a change recorded meanwhile stays in it.
 fn without(path: &Path, goes: &dyn Fn(&Change) -> bool) -> Result<u64, store::Failure> {
+    let _hold = holding(path)?;
     let held = journal_at(path)?;
     let titles = watched(held.changes().iter().filter(|change| goes(change)));
     if titles > 0 {
@@ -164,6 +163,18 @@ pub(crate) fn watched<'a>(changes: impl IntoIterator<Item = &'a Change>) -> u64 
         .map(|(curator, title)| (curator, title.to_string()))
         .collect();
     u64::try_from(titles.len()).unwrap_or(u64::MAX)
+}
+
+/// The journal at `path`, held from its reading to its writing.
+///
+/// # Errors
+///
+/// Where it cannot be held.
+fn holding(path: &Path) -> Result<Hold, store::Failure> {
+    Hold::taken(path).map_err(|why| store::Failure::NotWritten {
+        path: path.to_path_buf(),
+        reason: why.to_string(),
+    })
 }
 
 /// Write `held` as the journal at `path`, within the bound.
