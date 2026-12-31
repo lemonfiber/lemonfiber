@@ -357,14 +357,9 @@ pub(super) async fn conforming(
 }
 
 /// Every way an adapter's account of itself and its live cases depart from what its
-/// plugin declares: the contracts it speaks, a release at the digest the upstream it
-/// fronts is pinned by and none at any other, since that digest is the one its recordings
-/// were taken from, and each live case of each contract answered as the contract says.
-///
-/// A service that speaks for itself is its own upstream, and an image cannot name its own
-/// digest, so it may list no release; one it does list is held to its own pin. Where the
-/// upstream is built on another's image, the release listed at its pin is the release it
-/// was built from.
+/// plugin declares: the contracts it speaks, the releases it lists as
+/// [`crate::plugin::unlisted`] holds them, and each live case of each contract answered as
+/// the contract says.
 async fn departing(
     adapter: &lemonfiber_contract::Contracted,
     (installed, placed): (&Installed, &crate::plugin::Placed),
@@ -374,45 +369,11 @@ async fn departing(
         lemonfiber_plugin::conformance::departs(&placed.speaks, &about.speaks)
             .into_iter()
             .collect();
-    let upstream = installed.upstream_of(placed);
-    if let Some(upstream) = upstream.filter(|upstream| {
-        placed.fronts.is_some()
-            && !about
-                .releases
-                .iter()
-                .any(|release| release.digest == upstream.digest)
-    }) {
-        faults.push(format!(
-            "it lists no release recorded at {}, the digest {} is pinned by",
-            upstream.digest, upstream.service
-        ));
-    }
-    faults.extend(about.releases.iter().filter_map(|release| {
-        let pinned = upstream.filter(|pinned| pinned.digest != release.digest)?;
-        Some(format!(
-            "it lists release {} at {}, and its recordings were taken from {} alone",
-            release.version, release.digest, pinned.digest
-        ))
-    }));
-    faults.extend(upstream.and_then(|upstream| {
-        let built_on = upstream.built_on.as_ref()?;
-        about
-            .releases
-            .iter()
-            .find(|release| {
-                release.digest == upstream.digest && release.version != built_on.release
-            })
-            .map(|release| {
-                format!(
-                    "it lists release {} at {}, and {} is built on {} {}",
-                    release.version,
-                    release.digest,
-                    upstream.service,
-                    built_on.image,
-                    built_on.release
-                )
-            })
-    }));
+    faults.extend(crate::plugin::unlisted(
+        about,
+        placed,
+        installed.upstream_of(placed),
+    ));
     let spoken: Vec<_> = lemonfiber_contract::capabilities::all()
         .into_iter()
         .filter(|one| placed.answers(one.name, one.major))

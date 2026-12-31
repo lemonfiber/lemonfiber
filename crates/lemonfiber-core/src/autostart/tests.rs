@@ -183,3 +183,25 @@ fn a_machine_that_started_every_form_is_told_apart_from_one_that_never_started_a
     let read = serde_json::from_str::<Returning>(&kept).unwrap_or_default();
     assert_eq!(read.last_started(), Some([].as_slice()), "{kept}");
 }
+
+#[test]
+fn forms_stand_once_somebody_s_start_of_them_came_up_whole_until_others_are_started() {
+    let mut returning = Returning::default();
+    assert!(
+        returning.stands(),
+        "nothing was started, so nothing fell short"
+    );
+
+    returning.started(&["library".to_owned()]);
+    assert!(!returning.stands());
+    returning.fell_short(&["seerr".to_owned()]);
+    assert_eq!(returning.short(), ["seerr"]);
+    returning.stood();
+    assert!(returning.stands());
+    assert!(returning.short().is_empty());
+
+    returning.started(&["library".to_owned()]);
+    assert!(returning.stands(), "the same forms again change nothing");
+    returning.started(&["auto".to_owned()]);
+    assert!(!returning.stands());
+}

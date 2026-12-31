@@ -40,6 +40,7 @@ pub fn recorded(ctx: &Ctx) -> Result<Installs, Box<Problem>> {
         unvetted: None,
         guards: Vec::new(),
         unsettled: Vec::new(),
+        watched: None,
         unproxied: unproxied(ctx),
     })
 }

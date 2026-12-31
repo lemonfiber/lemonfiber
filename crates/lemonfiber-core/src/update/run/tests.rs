@@ -61,6 +61,7 @@ fn a_stack_with_anything_on_offer_is_never_current() {
                 taken: *taken,
                 why: (!taken).then(|| "it did not hold".into()),
                 unsettled: Vec::new(),
+                watched: None,
             })
             .collect()
     };

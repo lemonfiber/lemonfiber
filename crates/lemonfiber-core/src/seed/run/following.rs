@@ -9,7 +9,7 @@ use lemonfiber_contract::capabilities::status::watch;
 use super::{fronting, gate, showing, watching, Ctx};
 use crate::app::engine::Containers;
 use crate::app::plugins::conformance;
-use crate::error::Remedy;
+use crate::error::{Problem, Remedy};
 use crate::model::Unsettled;
 use crate::seed::State;
 use crate::update::run::Moved;
@@ -21,14 +21,35 @@ const HELD_TO_WHAT_IS_INSTALLED: [&str; 3] =
 /// The command that tries a step again.
 const AGAIN: &str = "lemonfiber seed";
 
+/// What the steps after an act came to.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct Followed {
+    /// Each step that did not come through.
+    pub(crate) unsettled: Vec<Unsettled>,
+    /// What is said of each monitor the outside watcher lost, its history with it, or kept.
+    pub(crate) watched: Option<String>,
+}
+
+impl From<Followed> for crate::plugin::Installs {
+    fn from(followed: Followed) -> Self {
+        Self {
+            unsettled: followed.unsettled,
+            watched: followed.watched,
+            ..Self::default()
+        }
+    }
+}
+
 /// Hold the proxy's routes, the outside watcher's monitors and the request gate's routes to
-/// what is installed now, as installing, updating or removing a plugin owes them: each that
-/// did not come through.
-pub(crate) async fn reinstalled(ctx: &Ctx) -> Vec<Unsettled> {
+/// what is installed now, as installing, updating or removing a plugin owes them.
+pub(crate) async fn reinstalled(ctx: &Ctx) -> Followed {
     let routes = rerouted(ctx).await;
-    let monitors = rewatched(ctx).await;
+    let (monitors, watched) = rewatched(ctx).await;
     let gated = regated(ctx).await;
-    routes.into_iter().chain(monitors).chain(gated).collect()
+    Followed {
+        unsettled: routes.into_iter().chain(monitors).chain(gated).collect(),
+        watched,
+    }
 }
 
 /// Hold the request gate to its routes: why it did not come through, where it did not.
@@ -53,16 +74,13 @@ pub(crate) async fn rerouted(ctx: &Ctx) -> Option<Unsettled> {
     .await
 }
 
-/// Hold the outside watcher to its monitors: why it did not come through, where it did not.
-pub(crate) async fn rewatched(ctx: &Ctx) -> Option<Unsettled> {
-    let state = watching::remonitor(ctx).await;
-    followed(
-        ctx,
-        watching::CONNECTION,
-        state,
-        (watch::CAPABILITY, watch::MAJOR),
-    )
-    .await
+/// Hold the outside watcher to its monitors: why it did not come through, where it did not,
+/// and what is said of each monitor it lost or kept back.
+pub(crate) async fn rewatched(ctx: &Ctx) -> (Option<Unsettled>, Option<String>) {
+    let (state, watched) = watching::remonitor(ctx).await.unzip();
+    let asked = (watch::CAPABILITY, watch::MAJOR);
+    let unsettled = followed(ctx, watching::CONNECTION, state, asked).await;
+    (unsettled, watched.flatten())
 }
 
 /// Hold the dashboard to what it shows: why it did not come through, where it did not.
@@ -91,6 +109,17 @@ pub(crate) fn left<'a>(
     earlier
 }
 
+/// What the outside watcher lost in an act that lost `earlier` before it `moved` plugins,
+/// each act's own said in turn.
+pub(crate) fn lost<'a>(
+    earlier: Option<String>,
+    moved: impl Iterator<Item = &'a Moved>,
+) -> Option<String> {
+    moved.fold(earlier, |said, one| {
+        watching::joined(said, one.watched.clone())
+    })
+}
+
 /// Say each of `steps`, which an act left that was refused after it changed what is installed:
 /// its refusal is its answer, and names none of them.
 pub(crate) async fn aloud(ctx: &Ctx, steps: &[Unsettled]) {
@@ -110,6 +139,30 @@ pub(crate) async fn aloud(ctx: &Ctx, steps: &[Unsettled]) {
 /// Say what each step an act refused after it `moved` plugins still owes, as [`left`] says it.
 pub(crate) async fn moved_aloud(ctx: &Ctx, moved: &[Moved]) {
     aloud(ctx, &left(Vec::new(), moved.iter())).await;
+}
+
+/// `outcome`, with what the outside watcher lost before it said aloud where it is a refusal,
+/// which names none of it.
+///
+/// # Errors
+///
+/// The refusal `outcome` is.
+pub(crate) async fn or_aloud<T>(
+    ctx: &Ctx,
+    outcome: Result<T, Box<Problem>>,
+    watched: Option<&str>,
+) -> Result<T, Box<Problem>> {
+    if outcome.is_err() {
+        lost_aloud(ctx, watched).await;
+    }
+    outcome
+}
+
+/// Say `watched`, what the outside watcher lost to one part of a larger act, as it happens.
+pub(crate) async fn lost_aloud(ctx: &Ctx, watched: Option<&str>) {
+    if let Some(said) = watched {
+        ctx.narrator.say(said).await;
+    }
 }
 
 /// What `step` left, resting in `state`: nothing where it came through, or where nothing that

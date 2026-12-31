@@ -35,4 +35,17 @@ codes! {
             for the removal again.",
         household: fault,
     }
+    /// Raised when everything kept was to be removed while nothing said whether a service runs.
+    USE_UNKNOWN = "KEPT-4" {
+        severity: Error,
+        status: 409,
+        since: "0.20.0",
+        meaning: "Docker does not answer, so whether a service still runs is not known. One that \
+            does would go on writing to files that are being removed. What goes is lost for good. \
+            Nothing was removed.",
+        remedy: "Start Docker, then ask for the removal again. Removing everything without that \
+            is an answer of its own: lemonfiber forget --unseen with the name the listing gives, \
+            or unseen over the web API.",
+        household: fault,
+    }
 }

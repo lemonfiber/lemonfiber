@@ -34,39 +34,37 @@ pub(crate) fn guards(plugin: &str) -> bool {
         .any(|pinned| pinned.first_party.plugin == plugin && is_guard(pinned))
 }
 
-/// Whether the operator has given a capability `pinned` fills to another filler, which
-/// leaves that guard where it is.
-fn given_away(pinned: &Pinned, chosen: &crate::wiring::Chosen) -> bool {
-    pinned.fills.iter().any(|capability| {
-        chosen
-            .filler(capability)
-            .is_some_and(|filler| filler != pinned.first_party.plugin)
-    })
-}
-
-/// Whether the guard `plugin` is left where it is by every act but an update of the stack,
-/// the operator having given its capability to another filler.
-pub(super) fn left_to_an_update(plugin: &str, chosen: &crate::wiring::Chosen) -> bool {
+/// The guards the operator left where they are on this machine: each whose capability they
+/// gave to another filler that provides it here.
+pub(super) fn given_away(ctx: &Ctx, manifest: &Manifest) -> Vec<&'static str> {
+    let chosen = crate::app::targets::chosen_fillers(ctx);
+    let held = super::read_or_empty(ctx);
     PINNED
         .iter()
-        .any(|pinned| pinned.first_party.plugin == plugin && given_away(pinned, chosen))
+        .filter(|pinned| is_guard(pinned))
+        .filter(|pinned| {
+            pinned.fills.iter().any(|capability| {
+                crate::wiring::given_from(
+                    manifest,
+                    held.installed(),
+                    &chosen,
+                    (capability, pinned.first_party.plugin),
+                )
+            })
+        })
+        .map(|pinned| pinned.first_party.plugin)
+        .collect()
 }
 
 /// The guard moves on offer against `manifest`: each guard the stack still runs as its
 /// own service or that is installed at another copy than this build's, unless its
 /// capability was given to another filler.
 pub(crate) async fn on_offer(ctx: &Ctx, manifest: &Manifest) -> Vec<MoveOffered> {
-    let chosen = crate::app::targets::chosen_fillers(ctx);
+    let left = given_away(ctx, manifest);
     super::moving_in::all_on_offer(ctx, manifest)
         .await
         .into_iter()
-        .filter(|offered| {
-            PINNED.iter().any(|pinned| {
-                pinned.first_party.plugin == offered.plugin
-                    && is_guard(pinned)
-                    && !given_away(pinned, &chosen)
-            })
-        })
+        .filter(|offered| guards(&offered.plugin) && !left.contains(&offered.plugin.as_str()))
         .collect()
 }
 
@@ -100,6 +98,7 @@ pub(crate) async fn rehearsed(ctx: &Ctx, manifest: &Manifest) -> Vec<Moved> {
             taken: false,
             why: one.agreement.err().map(Into::into),
             unsettled: Vec::new(),
+            watched: one.watched,
         })
         .collect()
 }

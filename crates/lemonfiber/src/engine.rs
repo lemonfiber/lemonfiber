@@ -425,7 +425,8 @@ async fn answered_installs(
         return Ok(offer);
     }
     let interactive = !json && Console.interactive();
-    match crate::installing::agreed(ctx, forms, interactive, &|asked| Keyboard.ask(asked)).await {
+    let ask = |asked: &str| Keyboard.ask(asked);
+    match crate::installing::agreed(ctx, forms, &unanswered, interactive, &ask).await {
         Ok(Agreed::Nothing) => Ok(None),
         Ok(Agreed::Yes(offer)) => Ok(Some(offer)),
         Ok(Agreed::No) => Err(unstarted(ctx, unanswered, json).await),

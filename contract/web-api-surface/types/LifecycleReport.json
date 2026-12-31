@@ -30,6 +30,12 @@
       ],
       "required": false
     },
+    "created_again": {
+      "type": [
+        "array[ref:CreatedAgain]"
+      ],
+      "required": false
+    },
     "down": {
       "type": [
         "array[ref:Down]"
@@ -81,6 +87,12 @@
     "moves": {
       "type": [
         "array[ref:MoveOffered]"
+      ],
+      "required": false
+    },
+    "narrowed": {
+      "type": [
+        "null|string"
       ],
       "required": false
     },

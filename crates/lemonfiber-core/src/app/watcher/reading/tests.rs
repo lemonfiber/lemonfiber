@@ -2,13 +2,17 @@ use std::sync::Arc;
 
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::scratch::Scratch;
+use lemonfiber_fixtures::support::Reporting;
 
 use super::super::fixtures::{bare, installed, PLUGIN};
 use super::super::kept::{self, Kept, Made};
 use super::watcher;
+use crate::app::engine::halted;
 use crate::app::Ctx;
 use crate::model::{Unconfigured, WatchPath, WatchState, WatcherReport};
+use crate::ports::docker::{Health, Lifecycle};
 use crate::ports::service::{Covers, MonitorKind, Provision};
+use crate::stack::compose::Action;
 
 /// Where the watcher is asked whether it answers.
 const REACHABLE: &str = "/lemonfiber/status.watch/v1/reachable";
@@ -289,4 +293,62 @@ async fn a_record_or_a_stack_that_cannot_be_read_is_refused_never_answered_as_no
     );
     stackless.stack = crate::test_support::nowhere();
     assert!(watcher(&stackless).await.is_err());
+}
+
+#[tokio::test]
+async fn a_service_stopped_alone_is_expected_down_and_one_beside_it_is_not() {
+    let project = Scratch::new("watcher-read-alone");
+    let (alone, beside) = ("jellyfin".to_owned(), "navidrome".to_owned());
+    let covers = [
+        Covers::Service(alone.clone()),
+        Covers::EntryPoint(alone.clone()),
+        Covers::Service(beside),
+    ];
+    let monitors = serde_json::json!([
+        monitor("1", None, "down", Some(1_000)),
+        monitor("2", None, "down", Some(1_000)),
+        monitor("3", None, "down", Some(1_000)),
+    ]);
+    let mut ctx = installed(&project, true, holding(&monitors));
+    let stopped = Reporting::holding(&["jellyfin"], Lifecycle::Exited, Health::None).exiting(0);
+    ctx.seams.engine =
+        Arc::new(crate::test_support::contracted_engine(&[PLUGIN]).alongside(stopped));
+    let named = [alone];
+    halted::after(&ctx, &Action::Stop(named.to_vec()), &named).await;
+    let mut record = Kept::default();
+    record.made.extend(
+        ["1", "2", "3"]
+            .iter()
+            .zip(&covers)
+            .map(|(id, covers)| made(id, covers)),
+    );
+    kept::keep(&ctx, &record);
+
+    let states: Vec<WatchState> = read(&ctx)
+        .await
+        .monitors
+        .iter()
+        .map(|one| one.state)
+        .collect();
+
+    assert_eq!(
+        states,
+        [
+            WatchState::ExpectedDown,
+            WatchState::ExpectedDown,
+            WatchState::NotReporting
+        ]
+    );
+}
+
+#[tokio::test]
+async fn what_no_started_form_holds_is_not_said_uncovered() {
+    let project = Scratch::new("watcher-read-library");
+    let ctx = installed(&project, true, holding(&serde_json::json!([])));
+    crate::test_support::started_whole(&ctx, &["library"]);
+
+    let uncovered = read(&ctx).await.uncovered;
+
+    assert!(uncovered.contains(&Covers::EntryPoint("door".to_owned())));
+    assert!(!uncovered.contains(&Covers::Service("sonarr".to_owned())));
 }

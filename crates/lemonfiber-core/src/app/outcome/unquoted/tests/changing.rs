@@ -100,6 +100,7 @@ fn a_setting_or_a_secret_reaches_a_key_without_the_lines_it_quotes() {
         unvetted: None,
         unsettled,
         guards,
+        watched: None,
     };
 
     assert_operators(&Outcome::Settings(report), 8);
@@ -177,10 +178,13 @@ fn a_part_chosen_a_reset_and_an_undo_reach_a_key_without_the_lines_they_quote() 
             was: None,
             now: "server".to_owned(),
             asked_by: Vec::new(),
+            along: Vec::new(),
             leaves_unfilled: Vec::new(),
             leaves_behind: Vec::new(),
             stops: Vec::new(),
             starts: Vec::new(),
+            stops_called: Vec::new(),
+            starts_called: Vec::new(),
             setting: "FILLS_INDEXER_SEARCH".to_owned(),
             why: None,
         },
@@ -196,6 +200,8 @@ fn a_part_chosen_a_reset_and_an_undo_reach_a_key_without_the_lines_they_quote() 
         guards: guards.clone(),
         ended: Vec::new(),
         signing_in: None,
+        created_again: Vec::new(),
+        watched: None,
     };
     let reset = ResetReport {
         unsettled,
@@ -220,6 +226,7 @@ fn a_plugins_answer_reaches_a_key_without_the_lines_it_quotes() {
         against: None,
         verified: None,
         contests: Vec::new(),
+        standing_by: Vec::new(),
         asks: Vec::new(),
         overrides: Vec::new(),
         reversed: Some(reversal()),

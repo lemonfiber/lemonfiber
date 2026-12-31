@@ -11,6 +11,13 @@
       "description": "Whether it was written, or only worked out.\n\nA run that only says what it would do writes nothing and reports the same\nanswer, so the two are told apart here rather than by the caller remembering\nwhich flags it passed.",
       "type": "boolean"
     },
+    "created_again": {
+      "description": "Each stopped part the change starts whose container is created again first, because a\nnetwork of the project it was on is gone or was made anew, or on a reading would be:\nwhat it keeps in its volumes stays.",
+      "type": "array",
+      "items": {
+        "$ref": "CreatedAgain.json"
+      }
+    },
     "ended": {
       "description": "Every grant to a third-party plugin of the credential of a service the change passes\nover, ended by it or on a reading that it would end; each says the plugin may still\nhold the credential.",
       "type": "array",
@@ -63,6 +70,13 @@
         {
           "type": "null"
         }
+      ]
+    },
+    "watched": {
+      "description": "What is said of each monitor the outside watcher lost to the act, its history with it,\nor would lose on a reading, or why it kept one back. Absent where it lost none.",
+      "type": [
+        "string",
+        "null"
       ]
     }
   },

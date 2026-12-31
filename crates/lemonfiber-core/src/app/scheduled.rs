@@ -228,6 +228,7 @@ pub(crate) fn started(ctx: &Ctx, action: &Action, report: &crate::model::Lifecyc
         Action::Down
         | Action::Stop(_)
         | Action::Remove(_)
+        | Action::Create(_)
         | Action::Pull(_)
         | Action::Once(_)
         | Action::Config => return,

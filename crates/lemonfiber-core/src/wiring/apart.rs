@@ -19,15 +19,37 @@ impl Apart<'_> {
     /// What it means for whoever lives here, in one sentence for each thing.
     #[must_use]
     pub(crate) fn said(&self) -> String {
-        let watched = &self.watched.name;
+        self.opening("The household")
+    }
+
+    /// [`Self::said`] of a household a choice would leave so.
+    #[must_use]
+    pub(crate) fn chosen(&self) -> String {
+        self.opening("With this choice the household")
+    }
+
+    /// What it means, `household` opening it. Two services called the same are each named
+    /// with their id.
+    fn opening(&self, household: &str) -> String {
+        let alike = self
+            .accounts
+            .is_some_and(|accounts| accounts.name == self.watched.name);
+        let called = |one: &Filler| {
+            if alike {
+                format!("{} ({})", one.name, one.id)
+            } else {
+                one.name.clone()
+            }
+        };
+        let watched = called(self.watched);
         let signing = format!(
-            "The household watches from {watched} and signs in there with an account made in \
+            "{household} watches from {watched} and signs in there with an account made in \
              {watched} itself, so nobody can be invited from lemonfiber"
         );
-        match self.accounts {
+        match self.accounts.map(called) {
             Some(accounts) => format!(
-                "{signing}. Whoever has an account in {} keeps it",
-                accounts.name
+                "{signing}. lemonfiber signs the household in through {accounts}. Whoever has \
+                 an account in {accounts} keeps it"
             ),
             None => signing,
         }

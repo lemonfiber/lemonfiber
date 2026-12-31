@@ -6,7 +6,7 @@ use lemonfiber_fixtures::ports::Stopped;
 use lemonfiber_fixtures::scratch::Scratch;
 use lemonfiber_fixtures::support::Reporting;
 
-use super::{Check, ReturnCheck, Verdict, WakingCheck};
+use super::{guard, Check, ReturnCheck, Verdict, WakingCheck};
 use crate::app::{boot, Ctx};
 use crate::config::paths::{BOOT, WAKES};
 use crate::doctor::{Category, Finding, Narrowing};
@@ -307,4 +307,101 @@ async fn a_boot_still_going_or_not_to_be_told_is_not_a_failed_one() {
     unheard.seams.engine = Arc::new(Reporting::absent());
     let finding = one(&unheard).await;
     assert_eq!(warned(&finding).map(|said| said.0), Some("HOST-11"));
+}
+
+/// A machine with a data location that hosts nothing.
+fn unwatched(case: &str) -> Ctx {
+    let mut ctx = machine(case, ("metrics", Held::absent()), &[], &[]);
+    ctx.settings.data_root = Some(std::path::PathBuf::from("/srv/media"));
+    ctx
+}
+
+/// The note a finding passes with.
+fn noted(finding: &Finding) -> &str {
+    match &finding.verdict {
+        Verdict::Pass { note: Some(note) } => note,
+        _ => "",
+    }
+}
+
+#[tokio::test]
+async fn what_does_not_happen_without_the_guard_is_said_as_information() {
+    let mut ctx = unwatched("unwatched");
+    ctx.stack = crate::test_support::nowhere();
+    let finding = one(&ctx).await;
+    assert_eq!(finding.check, "hosting.watch");
+    let note = noted(&finding);
+    assert!(
+        note.starts_with("If your data drive goes, nothing stops the stack"),
+        "{note}"
+    );
+    assert!(
+        note.ends_with("lemonfiber hosting install watch <form>"),
+        "{note}"
+    );
+    for not_here in ["VPN", "Subtitles", "queue heal"] {
+        assert!(!note.contains(not_here), "{note}");
+    }
+
+    let mut returning = crate::autostart::run::load(&ctx);
+    returning.started(&["library".to_owned(), "tv".to_owned()]);
+    crate::autostart::run::save(&ctx, &returning);
+    assert!(noted(&one(&ctx).await).ends_with("hosting install watch library tv"));
+
+    let hosted = Fake::installed("watch", Standing::Running);
+    let guarded =
+        ctx.with_hosting(Fake::holding(Manager::Systemd, "watch", hosted) as Arc<dyn Host>);
+    let finding = one(&guarded).await;
+    assert!(!noted(&finding).contains("nothing stops the stack"));
+}
+
+#[tokio::test]
+async fn what_the_stack_and_the_settings_add_to_it_is_said_too() {
+    let ctx = unwatched("unwatched-whole");
+    let env = ctx.settings.env_file.clone().unwrap_or_default();
+    let on = crate::config::STUCK_SEARCH_AGAIN_KEY;
+    assert!(crate::config::store::set(&env, on, "true").is_ok());
+    crate::test_support::adapted::parts_recorded(&ctx);
+    let unset = noted(&one(&ctx).await).to_owned();
+    assert!(!unset.contains("VPN"), "no tunnel is set up: {unset}");
+    let mut register = crate::plugin::Register::empty();
+    let tunnel = crate::test_support::contracted("tunnel", "tunnel", guard::CAPABILITY);
+    let others = crate::test_support::adapted::installed_parts()
+        .into_iter()
+        .filter(|one| one.plugin != "gluetun");
+    for one in others.chain([tunnel]) {
+        assert!(register.record(one).is_ok());
+    }
+    let kept = crate::app::plugins::kept_at(&ctx);
+    assert!(crate::app::record::keep(kept.as_deref(), &register).is_ok());
+
+    let finding = one(&ctx).await;
+
+    let note = noted(&finding);
+    for said in ["VPN", "Subtitles of titles you delete", "queue heal"] {
+        assert!(note.contains(said), "{said}: {note}");
+    }
+}
+
+#[tokio::test]
+async fn a_yes_to_starting_with_the_machine_that_installed_nothing_is_said() {
+    let ctx = machine("yes", ("metrics", Held::absent()), &[], &[]);
+    let answered = |yes: bool| {
+        let returning = crate::autostart::run::load(&ctx).answering(yes);
+        crate::autostart::run::save(&ctx, &returning);
+    };
+    answered(false);
+    assert!(ReturnCheck::new(ctx.clone()).run().await.is_empty());
+
+    answered(true);
+    let finding = one(&ctx).await;
+
+    assert_eq!(finding.check, boot::CHECK);
+    assert!(
+        matches!(&finding.verdict, Verdict::Unverified { reason, remedy }
+            if reason.contains("nothing of lemonfiber's runs then")
+                && remedy.detail.as_deref() == Some("lemonfiber hosting install boot")),
+        "{:?}",
+        finding.verdict
+    );
 }

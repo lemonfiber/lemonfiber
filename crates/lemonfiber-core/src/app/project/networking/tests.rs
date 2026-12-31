@@ -221,11 +221,11 @@ async fn a_network_that_cannot_be_created_refuses_the_start() {
 }
 
 /// Every network a start of the indexer's form creates on an engine holding none, in the
-/// order it creates them.
-async fn every_network() -> Vec<Network> {
+/// order it creates them, on a machine for the test of `asking` alone.
+async fn every_network(asking: &str) -> Vec<Network> {
     let networks = Networked::none();
-    let (_dir, ctx) = machine("every", &networks);
-    let _ = started(&ctx).await;
+    let (_dir, ctx) = machine(&format!("every-{asking}"), &networks);
+    assert!(started(&ctx).await.is_ok());
     ctx.seams
         .networks
         .networks(crate::PRODUCT)
@@ -235,7 +235,7 @@ async fn every_network() -> Vec<Network> {
 
 #[tokio::test]
 async fn a_network_held_on_the_subnet_another_is_given_is_taken_away_before_any_is_created() {
-    let every = every_network().await;
+    let every = every_network("moved").await;
     assert!(every.len() > 1, "{every:?}");
     let first = every.first().cloned().unwrap_or_default();
     let last = every.last().cloned().unwrap_or_default();
@@ -261,7 +261,7 @@ async fn a_network_held_on_the_subnet_another_is_given_is_taken_away_before_any_
 
 #[tokio::test]
 async fn a_network_held_on_the_subnet_another_s_name_gives_keeps_it_and_the_other_takes_another() {
-    let every = every_network().await;
+    let every = every_network("kept-where-held").await;
     let first = every.first().cloned().unwrap_or_default();
     let last = every.last().cloned().unwrap_or_default();
     let mut kept = last.clone();
@@ -346,7 +346,7 @@ async fn a_network_coming_to_a_held_ones_slot_creates_no_held_network_again() {
 
 #[tokio::test]
 async fn a_network_the_project_no_longer_declares_gives_up_its_subnet_before_any_is_created() {
-    let every = every_network().await;
+    let every = every_network("undeclared").await;
     assert!(!every.is_empty());
     let first = every.first().cloned().unwrap_or_default();
     let gone = Network {
@@ -386,7 +386,7 @@ async fn a_start_whose_networks_cannot_be_kept_for_the_fence_is_refused() {
 
 #[tokio::test]
 async fn a_network_another_program_holds_on_the_subnet_one_is_given_refuses_the_start() {
-    let every = every_network().await;
+    let every = every_network("elsewhere").await;
     let first = every.first().cloned().unwrap_or_default();
     let elsewhere = Network {
         name: "elsewhere_bridge".to_owned(),

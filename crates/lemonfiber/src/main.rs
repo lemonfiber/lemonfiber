@@ -347,7 +347,7 @@ async fn main() -> ExitCode {
         Request::Invite { name, allowance } => invitation(name, allowance),
         Request::Reissue { name } => Command::Reissue { name },
         Request::Remove { name, offer } => taking_out(name, offer),
-        Request::Forget { confirm } => Command::Forget { confirm },
+        Request::Forget { confirm, unseen } => translate::forgetting(confirm, unseen),
         Request::Uninstall(asked) => removing(asked),
         Request::Space(RawSpace { offer, only }) => spaced(offer, only),
         Request::StopSeeding(RawStopSeeding { download, offer }) => letting(download, offer),

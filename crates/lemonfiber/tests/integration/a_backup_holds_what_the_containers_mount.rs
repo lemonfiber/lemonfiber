@@ -467,7 +467,15 @@ async fn forgetting_after_a_removal_names_the_backups_as_all_there_is_and_takes_
 
     let mut said = Vec::new();
     for confirm in [false, true] {
-        match dispatch(Command::Forget { confirm }, &machine.ctx).await {
+        match dispatch(
+            Command::Forget {
+                confirm,
+                unseen: None,
+            },
+            &machine.ctx,
+        )
+        .await
+        {
             Ok(Outcome::Stored(report)) => said.push(report),
             other => unreachable!("forgetting was refused: {other:?}"),
         }

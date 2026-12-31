@@ -282,3 +282,24 @@ fn a_part_a_later_pass_stopped_is_said_stopped_not_unchecked() {
     assert_eq!(found.wirings, [stopped]);
     assert_eq!(unanswering.wirings, [unsure]);
 }
+
+/// What a later pass took away is reported beside what the first came to, once however often
+/// it is told.
+#[test]
+fn what_a_later_pass_took_away_is_reported() {
+    let gone = || one("The monitor of sonarr", State::TakenBack);
+    let first = passed(vec![silent("The outside watcher's monitors")]);
+    let later = passed(vec![
+        one("The outside watcher's monitors", State::Wired),
+        gone(),
+    ]);
+
+    let reported = retried(first, &later);
+    let again = retried(reported.clone(), &later);
+
+    assert_eq!(
+        reported.wirings,
+        [one("The outside watcher's monitors", State::Wired), gone()]
+    );
+    assert_eq!(again.wirings, reported.wirings);
+}

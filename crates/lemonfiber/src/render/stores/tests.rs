@@ -81,6 +81,7 @@ fn listing() -> SettingsReport {
         waiting: Vec::new(),
         guards: Vec::new(),
         unsettled: Vec::new(),
+        watched: None,
     }
 }
 

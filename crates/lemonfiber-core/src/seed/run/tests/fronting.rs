@@ -589,7 +589,7 @@ async fn routes_a_proxy_refuses_are_left_in_its_own_words_and_none_where_it_take
     );
     let taken = proxied_beside(&project, taking, installed(true));
 
-    let left = reinstalled(&refused).await;
+    let left = reinstalled(&refused).await.unsettled;
 
     assert_eq!(left.len(), 1, "{left:?}");
     assert!(
@@ -597,7 +597,7 @@ async fn routes_a_proxy_refuses_are_left_in_its_own_words_and_none_where_it_take
             && one.why.why().contains("its table was changed by hand")),
         "{left:?}"
     );
-    assert_eq!(reinstalled(&taken).await, Vec::new());
+    assert_eq!(reinstalled(&taken).await.unsettled, Vec::new());
 }
 
 /// A proxy that runs and is not asked is no proxy that is not there: it is left with why,
