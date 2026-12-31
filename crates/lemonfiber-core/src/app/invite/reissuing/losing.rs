@@ -133,6 +133,7 @@ pub(super) async fn ended(ctx: &Ctx, fillers: &Fillers, filler: &Filler) -> Rese
             | Some(Err(
                 Failure::Refused { .. }
                 | Failure::Disallowed { .. }
+                | Failure::LeftToOperator { .. }
                 | Failure::Unauthorised { .. },
             )),
             _,

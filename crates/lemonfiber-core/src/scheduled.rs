@@ -233,7 +233,7 @@ impl crate::app::Outcome {
                 Askable AskableKinds Asked Hosting FrontDoor Stack Settled News Stuck Automations
                 Watcher Queue Word Glossary Clients Invitation Handoff Pairing Certificate Minted
                 KeyClaim Keys DeviceKey DeviceKeys DeviceKeyMetadata PushEndpoint PushEndpoints
-                PushKey Wake Notify NotifyMine Removal Catalogue Wiring Outbound Password
+                PushKey Wake Notify NotifyMine Removal Catalogue Wiring Connection Outbound Password
                 PluginCatalogue PluginClaims PluginConformance PluginProvenance Provenance Stored
                 SelfUpdate Space StopSeeding Bandwidth Pausing Repair Uninstall Wizard Backup Bundle
                 Archives Restore Watch Upkeep WalkthroughOffer Surfaced Admitting Logs InFlight

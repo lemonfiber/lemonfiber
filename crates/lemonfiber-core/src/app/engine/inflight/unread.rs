@@ -27,7 +27,8 @@ impl Because {
             Failure::Unauthorised { .. }
             | Failure::Refused { .. }
             | Failure::Unsupported { .. }
-            | Failure::Disallowed { .. } => Self::Refused,
+            | Failure::Disallowed { .. }
+            | Failure::LeftToOperator { .. } => Self::Refused,
         }
     }
 

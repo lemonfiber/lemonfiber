@@ -37,7 +37,7 @@ use crate::error::Code;
 /// an operator searching for the code reads what else that command refuses. Letting a
 /// download go raises the disk account's, because its offer is one line of that
 /// account.
-pub const MOVED: [Code; 17] = [
+pub const MOVED: [Code; 18] = [
     repair::STALE,
     restore::MOVED_ON,
     migrate::OFFER_MOVED,
