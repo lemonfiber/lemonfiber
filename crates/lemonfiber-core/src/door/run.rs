@@ -77,7 +77,7 @@ pub(crate) async fn front_door(
         None,
     )
     .numbered(crate::app::targets::ordinals(ctx));
-    let report = assembled(
+    let mut report = assembled(
         &crate::door::candidates(&manifest.services, register.installed(), &fillers),
         Running {
             surveyed: &surveyed,
@@ -87,11 +87,22 @@ pub(crate) async fn front_door(
         ctx.settings.front_door.as_deref(),
         whence(doorway.from),
     );
+    cautioned(ctx, &mut report, named.as_deref()).await;
     Ok(if doorway.household {
         household::told(report)
     } else {
         report
     })
+}
+
+/// Say beside each address of `report` under `named`, the name this machine has now, that the
+/// service there refuses it, where it does.
+pub(crate) async fn cautioned(ctx: &Ctx, report: &mut FrontDoorReport, named: Option<&str>) {
+    let untold = crate::app::project::untold(ctx, named).await;
+    let beside = report.beside.iter_mut().map(|one| &mut one.address);
+    for address in std::iter::once(&mut report.address).chain(beside) {
+        *address = address.take().map(|address| address.told_beside(&untold));
+    }
 }
 
 /// Where this machine is, as the settings and its own name say, for every address the

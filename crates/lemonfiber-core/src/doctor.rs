@@ -56,6 +56,7 @@ pub(crate) mod proved;
 pub mod providers;
 pub(crate) mod proxying;
 pub mod releases;
+pub(crate) mod renamed;
 pub(crate) mod requested;
 pub(crate) mod rerouting;
 pub mod scheduled;

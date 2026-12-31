@@ -29,6 +29,7 @@ mod plex_link;
 mod reaching;
 mod recording_own;
 mod refusing_reach;
+mod renamed;
 mod scheduling;
 mod stacked;
 mod typing;

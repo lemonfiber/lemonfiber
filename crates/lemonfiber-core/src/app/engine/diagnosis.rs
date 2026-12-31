@@ -435,6 +435,7 @@ pub(crate) fn assembling(ctx: &Ctx, stack: &Stack, disruptive: bool) -> Vec<Box<
     checks.push(Box::new(crate::doctor::answering::AddressesCheck::new(
         crate::settings::answering::unread(ctx, manifest, &stack.installed),
     )));
+    checks.push(Box::new(deferring::renamed(ctx)));
     checks.extend(declared_by_plugins(ctx, stack));
     checks
 }

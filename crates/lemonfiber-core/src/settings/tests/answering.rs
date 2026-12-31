@@ -13,7 +13,7 @@ use crate::platform::Environment;
 const HOSTS: &str = "comics:hosts";
 
 /// A plugin whose service is told the addresses it answers at.
-const PLUGIN: &str = r#"
+pub(super) const PLUGIN: &str = r#"
 schema_version = 1
 
 [plugin]

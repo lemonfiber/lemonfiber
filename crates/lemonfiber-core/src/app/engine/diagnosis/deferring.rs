@@ -22,6 +22,7 @@ use crate::doctor::playing::{Household, PlayingCheck};
 use crate::doctor::plex_link::{Linked, PlexLinkCheck};
 use crate::doctor::providers::ProvidersCheck;
 use crate::doctor::releases::ReleasesCheck;
+use crate::doctor::renamed::RenamedCheck;
 use crate::doctor::rerouting::ReroutingCheck;
 use crate::doctor::seasons::SeasonsCheck;
 use crate::doctor::storage::StorageCheck;
@@ -128,6 +129,19 @@ pub(super) fn rerouted(ctx: &Ctx) -> Deferred {
         async move {
             let changed = crate::seed::run::found_changed(&ctx).await;
             Box::new(ReroutingCheck::new(changed)) as Box<dyn Check>
+        }
+    })
+}
+
+/// Whether every service was told the name this machine has now, built when it runs, so the
+/// machine is asked its name.
+pub(super) fn renamed(ctx: &Ctx) -> Deferred {
+    let ctx = ctx.clone();
+    Deferred::new(Category::Services, CHECK_BUDGET, move || {
+        let ctx = ctx.clone();
+        async move {
+            let misnamed = crate::app::project::misnamed(&ctx).await;
+            Box::new(RenamedCheck::new(misnamed)) as Box<dyn Check>
         }
     })
 }

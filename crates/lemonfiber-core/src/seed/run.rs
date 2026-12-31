@@ -74,6 +74,7 @@ use fulfilment::{fulfilling, seed_fulfilment_targets};
 pub(crate) mod identity;
 mod reset;
 pub(crate) mod restarting;
+mod retelling;
 mod routing_out;
 mod securing;
 mod solvers;
@@ -104,6 +105,9 @@ pub(crate) use quality::{explained, proved, reapplied, reconciled, reprofile};
 pub(crate) use rendering::{follow, rerender};
 pub(crate) use reset::reset_connections;
 pub(crate) use restarting::answering;
+pub(crate) use retelling::retold;
+#[cfg(test)]
+pub(crate) use retelling::seed_names;
 pub(crate) use securing::{secured, secured_by, securing_installed, would_restart, Secured};
 #[cfg(test)]
 pub(crate) use subtitles::television_at;
@@ -302,6 +306,7 @@ async fn pass(ctx: &Ctx, adopt: bool) -> Result<crate::seed::Report, Box<Problem
     let told_at = crate::notify::events::address(ctx);
     wirings.extend(recounting::seed_events(ctx, &fillers, told_at).await);
     wirings.extend(outside::kept(ctx));
+    wirings.extend(retelling::seed_names(ctx).await);
 
     // Persist what this pass recorded as the baseline a later run compares against —
     // unless the record was lost and this is not an adopt pass, in which case the

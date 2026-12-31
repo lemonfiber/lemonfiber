@@ -169,7 +169,10 @@ pub(super) async fn assembled(
         egress(vpn.as_ref()),
         &mut conditions,
     );
-    let door = front_door(ctx, manifest, &services, &undeclared, named.as_deref());
+    let mut door = front_door(ctx, manifest, &services, &undeclared, named.as_deref());
+    if let Panel::Ready(door) = &mut door {
+        crate::door::run::cautioned(ctx, door, named.as_deref()).await;
+    }
 
     let storage = if answers.space == Asked::Pending
         && root.is_some()

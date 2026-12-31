@@ -203,4 +203,16 @@ codes! {
             name or an IP address, with or without a port, and a comma between them.",
         household: fault,
     }
+    /// Raised where a service that answers only the addresses it is told was not told the name
+    /// this machine has now.
+    OLD_NAME = "SETTING-17" {
+        severity: Warning,
+        status: 409,
+        since: "0.20.0",
+        meaning: "This machine was renamed, and a service that answers only the addresses it is \
+            told was told the name it had before, so it refuses a link under the new one. The \
+            message names each such service and the address it refuses.",
+        remedy: "Run lemonfiber up once, which tells each service the name this machine has now.",
+        household: fault,
+    }
 }

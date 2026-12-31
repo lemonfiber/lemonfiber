@@ -367,7 +367,10 @@ pub(crate) async fn update(ctx: &Ctx, asked: Asked) -> Result<Report, Box<Proble
     } else {
         Vec::new()
     };
-    let ports = Box::pin(crate::seed::run::republished_since(ctx, &installed)).await;
+    let mut ports = Box::pin(crate::seed::run::republished_since(ctx, &installed)).await;
+    if asked.confirm && !ctx.dry_run && ports.is_empty() {
+        ports.extend(Box::pin(crate::seed::run::retold(ctx)).await);
+    }
     let mut unsettled =
         crate::seed::run::left(report.unsettled.clone(), guards.iter().chain(&moved));
     unsettled.extend(ports);
