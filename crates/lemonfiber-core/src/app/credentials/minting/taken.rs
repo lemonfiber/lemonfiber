@@ -19,7 +19,7 @@ use lemonfiber_contract::capabilities::release::announce;
 use lemonfiber_contract::capabilities::request::intake;
 use lemonfiber_contract::capabilities::subtitles::fetch;
 use lemonfiber_contract::Contracted;
-use lemonfiber_manifest::Value;
+use lemonfiber_manifest::container::Value;
 
 use super::{copies, Amid};
 use crate::app::targets::{spoken, Spoken};
@@ -61,6 +61,8 @@ enum Read {
     Filters,
     Account,
     Guard,
+    /// Asked by lemonfiber itself, which signs in to the household's own ntfy.
+    Ntfy,
 }
 
 /// Each capability an adapter is asked over, with the read and the fields it presents.
@@ -123,33 +125,43 @@ pub(super) fn proof(installed: &Installed, secret: &Secret) -> Option<Proof> {
             }
         })
     });
-    handed.or_else(|| {
-        let sharing =
-            installed.services.iter().filter(|placed| {
+    handed
+        .or_else(|| {
+            let sharing = installed.services.iter().filter(|placed| {
                 placed.service != secret.of
                     && placed.fields.env.values().any(
                         |value| matches!(value, Value::Secret(read) if read.secret == secret.id),
                     )
             });
-        sharing
-            .flat_map(|sharing| {
-                installed
-                    .services
-                    .iter()
-                    .filter(|one| one.fronts.as_deref() == Some(sharing.service.as_str()))
-                    .map(move |adapter| (sharing, adapter))
-            })
-            .find_map(|(sharing, adapter)| {
-                read(adapter, |_| true).map(|(capability, read)| Proof {
-                    adapter: adapter.service.clone(),
-                    running: sharing.service.clone(),
-                    capability,
-                    read,
-                    afresh: true,
-                    shared: true,
+            sharing
+                .flat_map(|sharing| {
+                    installed
+                        .services
+                        .iter()
+                        .filter(move |one| one.fronts.as_deref() == Some(sharing.service.as_str()))
+                        .map(move |adapter| (sharing, adapter))
                 })
+                .find_map(|(sharing, adapter)| {
+                    read(adapter, |_| true).map(|(capability, read)| Proof {
+                        adapter: adapter.service.clone(),
+                        running: sharing.service.clone(),
+                        capability,
+                        read,
+                        afresh: true,
+                        shared: true,
+                    })
+                })
+        })
+        .or_else(|| {
+            crate::notify::bundled::signs_in_with(&installed.plugin, &secret.id).then(|| Proof {
+                adapter: secret.of.clone(),
+                running: secret.of.clone(),
+                capability: ("", 0),
+                read: Read::Ntfy,
+                afresh: false,
+                shared: false,
             })
-    })
+        })
 }
 
 /// The first read `adapter` answers whose fields `presents` takes.
@@ -360,6 +372,15 @@ async fn once(ctx: &Ctx, made: &Made<'_>, proof: &Proof, amid: &Amid<'_>) -> Ans
     let Some(filler) = amid.fillers.service(&proof.adapter) else {
         return unanswering();
     };
+    if matches!(proof.read, Read::Ntfy) {
+        return match crate::notify::bundled::signed_in(ctx, filler).await {
+            Some(true) => Answer::Taken(None),
+            Some(false) => {
+                Answer::Refused(format!("{} does not sign lemonfiber in", proof.running).into())
+            }
+            None => unanswering(),
+        };
+    }
     let (capability, major) = proof.capability;
     let Spoken::Over(adapter) = spoken(ctx, filler, capability, major).await else {
         return unanswering();
@@ -388,7 +409,7 @@ async fn presented(adapter: Contracted, read: Read) -> Result<Option<Owner>, Fai
         Read::Providers => fetch::Adapter(adapter).providers().await.map(|_| None),
         Read::Filters => announce::Adapter(adapter).filters().await.map(|_| None),
         Read::Account => intake::Adapter(adapter).answers().await.map(unowned),
-        Read::Guard => Ok(None),
+        Read::Guard | Read::Ntfy => Ok(None),
     }
 }
 

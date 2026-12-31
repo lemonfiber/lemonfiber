@@ -196,8 +196,8 @@ async fn a_replacement_a_contracted_server_takes_is_handed_to_its_adapter() {
     let settled = settled_over_its_contract(
         "pending-contracted-taken",
         vec![
-            Answer::reply(200, "null"),
             Answer::reply(200, r#"{"id":"admin","token":"granted"}"#),
+            Answer::reply(200, "null"),
         ],
     )
     .await;
@@ -210,13 +210,30 @@ async fn a_replacement_a_contracted_server_takes_is_handed_to_its_adapter() {
     );
 }
 
-/// Where the contracted server still takes the password in force, the replacement is
+/// A server that takes both keeps the replacement: the one before it may stop opening
+/// anything at any moment, and the replacement would be on record nowhere.
+#[tokio::test]
+async fn a_server_that_takes_both_keeps_the_replacement_on_record() {
+    let settled = settled_over_its_contract(
+        "pending-contracted-both",
+        vec![Answer::reply(200, r#"{"id":"admin","token":"granted"}"#)],
+    )
+    .await;
+
+    assert_eq!(settled.recorded.as_deref(), Some("replacement"));
+    assert_eq!(settled.left_pending, None);
+}
+
+/// Where the contracted server takes the password in force alone, the replacement is
 /// forgotten and the adapter is handed nothing.
 #[tokio::test]
 async fn a_contracted_server_still_taking_the_one_in_force_forgets_the_replacement() {
     let settled = settled_over_its_contract(
         "pending-contracted-kept",
-        vec![Answer::reply(200, r#"{"id":"admin","token":"granted"}"#)],
+        vec![
+            Answer::reply(200, "null"),
+            Answer::reply(200, r#"{"id":"admin","token":"granted"}"#),
+        ],
     )
     .await;
 

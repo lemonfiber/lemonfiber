@@ -35,6 +35,7 @@ async fn installed(name: &str, manifest: &str, starting: Option<&str>) -> Ctx {
 /// Whether `one` is `other`, so that an assertion of it prints neither.
 fn same<T: PartialEq>(one: &T, other: &T) -> bool {
     one == other
+}
 
 /// `ctx` with Komga and its adapter running, the adapter answering `owner` in turn to who
 /// holds the part.
@@ -49,7 +50,11 @@ fn answering(ctx: &mut Ctx, owner: &[&str]) {
         )
         .publishing(&[("komga-adapter", "127.0.0.1", 8080)]),
     );
+}
 
+/// Whether `one` is `other`, so that an assertion of it prints neither.
+fn same<T: PartialEq>(one: &T, other: &T) -> bool {
+    one == other
 }
 
 /// The password the store holds.
@@ -144,11 +149,20 @@ async fn a_password_whose_starting_files_cannot_be_read_is_refused_saying_so() {
         rotated.as_ref().is_some_and(|one| matches!(
             &one.settled,
             Settled::Refused { detail } if detail.why().contains("could not be read")
+                && detail.why().contains("lemonfiber plugin update komga")
                 && !detail.why().contains("in its own data")
         )),
         "{rotated:?}"
     );
     assert!(same(&held(&ctx), &before));
+
+    let again = source("claimed-unreplaced-unread-again", &administered());
+    let updated = updating(&ctx, &again).await;
+    assert!(updated.is_ok(), "{updated:?}");
+    assert!(
+        stopped(rotating(&ctx).await.as_ref()),
+        "they are kept again"
+    );
 }
 
 #[tokio::test(start_paused = true)]

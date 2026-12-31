@@ -71,7 +71,8 @@ pub(super) fn forgotten(ctx: &Ctx, setting: &str) {
 }
 
 /// Settle every replacement a run left pending: whichever of the two the service takes
-/// stays, under the credential's own name, and the pending copy goes.
+/// stays, under the credential's own name, and the pending copy goes. Where it takes both,
+/// the replacement stays, since the one before it is on its way out.
 ///
 /// Nothing is asked of any service where nothing is pending, which is every run but the
 /// one after a rotation or a first run that stopped part-way. Where the service will not
@@ -116,9 +117,9 @@ pub(crate) fn is_refused(ctx: &Ctx, setting: &str) -> bool {
 }
 
 /// Settle the administrator's password of whatever media server fills the identity
-/// source, kept under that server's own setting: the one in force stays where the server
-/// takes it, and the replacement moves into place, and to the server's adapter, where
-/// the server takes that instead.
+/// source, kept under that server's own setting: the replacement moves into place, and to
+/// the server's adapter, where the server takes it, whether or not it takes the one in force
+/// too, and the one in force stays where the server takes that alone.
 pub(crate) async fn settle(ctx: &Ctx, server: &MediaServer) {
     if ctx.dry_run {
         return;
@@ -130,18 +131,22 @@ pub(crate) async fn settle(ctx: &Ctx, server: &MediaServer) {
     if is_refused(ctx, &server.setting) {
         return;
     }
-    if let Some(current) = recorded_secret(ctx, &server.setting) {
-        match taken(ctx, server, &current).await {
-            Some(true) => return forgotten(ctx, &server.setting),
-            Some(false) => {}
-            None => return,
-        }
-    }
     match taken(ctx, server, &replacement).await {
         Some(true) => {
             let _ = promoted(ctx, &server.setting, &replacement, super::OPERATION)
                 .and_then(|()| server.hand_upstream(ctx, &replacement));
+            return;
         }
+        Some(false) => {}
+        None => return,
+    }
+    let current = recorded_secret(ctx, &server.setting);
+    let is_taken = match &current {
+        Some(current) => taken(ctx, server, current).await,
+        None => Some(false),
+    };
+    match is_taken {
+        Some(true) => forgotten(ctx, &server.setting),
         Some(false) => refused_now(ctx, &replacing),
         None => {}
     }

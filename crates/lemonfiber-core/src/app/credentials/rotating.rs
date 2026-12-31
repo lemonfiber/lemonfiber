@@ -195,7 +195,7 @@ async fn administrator(ctx: &Ctx, held: &Held, fillers: &crate::wiring::Fillers)
             },
         ),
         Err(Replacing::Unproven(detail)) => unproven(held, &detail),
-        Err(Replacing::Unkept(detail)) => {
+        Err(Replacing::Unkept(detail) | Replacing::Unknown(detail)) => {
             Rotation::stopped(&held.name, Settled::ReplacedUnproven { detail })
         }
     }
@@ -215,6 +215,9 @@ pub(crate) enum Replacing {
     Refused,
     /// Nothing usable answered, or there was nothing to replace with; why, in words.
     Unproven(String),
+    /// The media server was given the replacement and did not say whether it took it; what
+    /// is on record, in words.
+    Unknown(String),
     /// The media server took the replacement and it could not be moved into place; why, in
     /// words.
     Unkept(String),
@@ -238,8 +241,8 @@ pub(super) fn unproven(held: &Held, detail: &str) -> Rotation {
 /// withheld — the same rule every other sentence a service produces goes through.
 pub(super) fn said(failure: &Failure) -> String {
     crate::config::store::withheld_text(&format!(
-        "the replacement could not be proven: {failure}. Nothing was written; the existing \
-         credential is the one still in force."
+        "the replacement could not be proven: {failure}. lemonfiber did not take the \
+         existing credential out of force."
     ))
 }
 

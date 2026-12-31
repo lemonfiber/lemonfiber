@@ -48,7 +48,10 @@ pub(super) fn stopped(
             detail: format!(
                 "the starting files lemonfiber keeps of {plugin} could not be read, so it is \
                  not known whether a new one can be set on {service}: {why}. Nothing was \
-                 replaced."
+                 replaced. {product} plugin update {word} keeps them again, also where the \
+                 version stays the same.",
+                product = crate::PRODUCT,
+                word = crate::shell::typed(plugin, crate::platform::HOST_OS),
             )
             .into(),
         },

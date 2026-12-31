@@ -152,8 +152,8 @@ fn not_handed_yet() -> String {
 /// What a rotation the request service stopped with `said` says.
 fn not_proven(said: &str) -> String {
     format!(
-        "the replacement could not be proven: {said}. Nothing was written; the existing \
-         credential is the one still in force."
+        "the replacement could not be proven: {said}. lemonfiber did not take the \
+         existing credential out of force."
     )
 }
 

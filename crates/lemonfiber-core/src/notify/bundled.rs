@@ -1,9 +1,15 @@
 //! The household's own ntfy, which lemonfiber signs in to with the account its plugin
 //! configured rather than with a token the operator hands over.
 
+use base64::engine::general_purpose::STANDARD;
+use base64::Engine as _;
 use url::{Host, Url};
 
 use crate::app::Ctx;
+use crate::endpoint::AUTHORIZATION;
+use crate::ports::http::{Method, Request};
+use crate::project::entry::LOOPBACK;
+use crate::wiring::Filler;
 
 use super::backends::{Backend, Held};
 use crate::model::BackendKind;
@@ -44,6 +50,33 @@ fn login(ctx: &Ctx, backend: &Backend) -> Option<String> {
     let password =
         crate::app::targets::stored_secret(ctx, &crate::settings::named(NTFY, PASSWORD))?;
     Some(format!("{ACCOUNT}:{password}"))
+}
+
+/// Whether lemonfiber signs in to the household's own ntfy with `secret` of `plugin`.
+pub(crate) fn signs_in_with(plugin: &str, secret: &str) -> bool {
+    plugin == NTFY && secret == PASSWORD
+}
+
+/// Whether `ntfy` lets lemonfiber read its topics with the password the secret store holds:
+/// nothing where it publishes no port here, does not answer, or answers neither.
+pub(crate) async fn signed_in(ctx: &Ctx, ntfy: &Filler) -> Option<bool> {
+    let port = ntfy.published?;
+    let password =
+        crate::app::targets::stored_secret(ctx, &crate::settings::named(NTFY, PASSWORD))?;
+    let login = STANDARD.encode(format!("{ACCOUNT}:{password}"));
+    let asked = Request {
+        method: Method::Get,
+        url: format!("http://{LOOPBACK}:{port}/{ALERTS}/auth"),
+        headers: vec![(AUTHORIZATION.to_owned(), format!("Basic {login}"))],
+        body: None,
+        pinned: None,
+        deadline: None,
+    };
+    let answer = ctx.seams.http.send(&asked).await.ok()?;
+    match answer.status {
+        401 | 403 => Some(false),
+        _ => answer.is_success().then_some(true),
+    }
 }
 
 /// Whether a back-end speaking `kind` at `url` is the household's own ntfy: ntfy at a

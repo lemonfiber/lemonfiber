@@ -36,8 +36,9 @@ pub enum Settled {
         /// Why nothing could be concluded.
         detail: String,
     },
-    /// The replacement is in force, and it is not known whether its service takes it: the
-    /// service has not answered since, or a file that names it could not be written.
+    /// It is not known whether the service takes the replacement: it was given it or
+    /// started on it and has not said since, or a file that names it could not be written.
+    /// The detail says what is on record.
     ReplacedUnproven {
         /// What did not answer, and what to run once it does.
         detail: String,

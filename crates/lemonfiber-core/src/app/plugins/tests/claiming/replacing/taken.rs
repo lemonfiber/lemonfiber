@@ -61,9 +61,9 @@ async fn a_password_the_service_does_not_take_is_put_back_everywhere_and_not_cal
                     .contains("The old value is back and komga takes it. Nothing was replaced.")),
         "{said:?}"
     );
-    assert_eq!(held(&ctx), before);
-    assert_eq!(upstream(&ctx), handed);
-    assert_eq!(starting(&ctx), started);
+    assert!(same(&held(&ctx), &before));
+    assert!(same(&upstream(&ctx), &handed));
+    assert!(same(&starting(&ctx), &started));
     assert!(!store(&ctx).contains("unproven"), "it is not left in doubt");
 }
 
@@ -79,7 +79,7 @@ async fn a_password_put_back_that_the_service_does_not_take_either_is_said_so() 
             Settled::Refused { detail } if detail.why().contains("does not take that one either"))),
         "{rotated:?}"
     );
-    assert_eq!(held(&ctx), before);
+    assert!(same(&held(&ctx), &before));
 }
 
 #[tokio::test(start_paused = true)]
@@ -110,7 +110,7 @@ async fn a_password_the_service_takes_is_replaced_and_left_in_no_doubt() {
             .is_some_and(|one| matches!(one.settled, Settled::Replaced { .. })),
         "{rotated:?}"
     );
-    assert_ne!(held(&ctx), before);
+    assert!(!same(&held(&ctx), &before));
     let store = store(&ctx);
     assert!(!store.contains("unproven") && !store.contains("unwritten"));
 }
@@ -130,12 +130,12 @@ async fn a_service_that_does_not_answer_leaves_the_new_password_in_force_and_in_
         "{rotated:?}"
     );
     let after = held(&ctx);
-    assert_ne!(after, before);
+    assert!(!same(&after, &before));
     assert!(store(&ctx).contains("unproven"));
 
     answering(&mut ctx, &["ours"]);
     assert_eq!(settling(&ctx).await, [State::Wired]);
-    assert_eq!(held(&ctx), after);
+    assert!(same(&held(&ctx), &after));
     assert!(!store(&ctx).contains("unproven"));
     assert!(settling(&ctx).await.is_empty(), "it is settled once");
 }
@@ -145,7 +145,7 @@ async fn a_later_seed_puts_back_a_password_the_service_turns_out_not_to_take() {
     let mut ctx = standing("claimed-unanswered-refused", &["quiet"]).await;
     let before = held(&ctx);
     let _ = rotating(&ctx).await;
-    assert_ne!(held(&ctx), before);
+    assert!(!same(&held(&ctx), &before));
 
     answering(&mut ctx, &["theirs", "ours"]);
     let settled = settling(&ctx).await;
@@ -155,7 +155,7 @@ async fn a_later_seed_puts_back_a_password_the_service_turns_out_not_to_take() {
             if detail.contains("Nothing was replaced")),
         "{settled:?}"
     );
-    assert_eq!(held(&ctx), before);
+    assert!(same(&held(&ctx), &before));
 }
 
 /// A run cut off once the store held the new password and before any file did: the adapter
@@ -166,7 +166,7 @@ async fn a_replacement_cut_off_before_its_files_were_written_is_written_before_i
     let (before, handed, started) = (held(&ctx), upstream(&ctx), starting(&ctx));
     let _ = rotating(&ctx).await;
     let after = held(&ctx).unwrap_or_default();
-    assert_ne!(Some(&after), before.as_ref());
+    assert!(!same(&Some(&after), &before.as_ref()));
     let _ = std::fs::write(
         stack_of(&ctx).join("config/komga-adapter/upstream.json"),
         &handed,
@@ -182,7 +182,7 @@ async fn a_replacement_cut_off_before_its_files_were_written_is_written_before_i
     answering(&mut ctx, &["ours"]);
     assert_eq!(settling(&ctx).await, [State::Wired]);
 
-    assert_eq!(held(&ctx).as_ref(), Some(&after));
+    assert!(same(&held(&ctx).as_ref(), &Some(&after)));
     assert!(upstream(&ctx).contains(&after), "the adapter is handed it");
     assert!(starting(&ctx).contains(&after), "the file holds it");
     let store = store(&ctx);

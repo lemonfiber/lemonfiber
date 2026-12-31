@@ -221,3 +221,39 @@ async fn another_ntfy_keeps_the_topic_it_was_given() {
         Ok(Some("stack".to_owned()))
     );
 }
+
+/// What the household's ntfy says of lemonfiber's sign-in where it answers `status`, and
+/// what it was asked with.
+async fn signed_in_to(status: u16) -> (Option<bool>, String) {
+    let http = lemonfiber_fixtures::http::Fake::always(lemonfiber_fixtures::http::Answer::reply(
+        status, "",
+    ));
+    let ctx = a_machine(&format!("signs-in-{status}"), true).with_http(http.clone());
+    let manifest = ctx.stack.checked_manifest(ctx.today()).ok();
+    let fillers = manifest.map(|manifest| crate::app::targets::fillers_here(&ctx, &manifest));
+    let said = match fillers.as_ref().and_then(|fillers| fillers.service("ntfy")) {
+        Some(ntfy) => super::signed_in(&ctx, ntfy).await,
+        None => None,
+    };
+    let asked = http
+        .requests()
+        .first()
+        .map(|request| request.url.clone())
+        .unwrap_or_default();
+    (said, asked)
+}
+
+#[tokio::test]
+async fn ntfy_says_whether_it_lets_lemonfiber_read_its_topics() {
+    for (status, said) in [
+        (200, Some(true)),
+        (401, Some(false)),
+        (403, Some(false)),
+        (500, None),
+    ] {
+        let (answered, asked) = signed_in_to(status).await;
+
+        assert_eq!(answered, said, "{status}");
+        assert_eq!(asked, "http://127.0.0.1:2586/lemonfiber-alerts/auth");
+    }
+}

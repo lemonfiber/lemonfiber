@@ -452,7 +452,14 @@ async fn a_replacement_the_adapter_cannot_settle_is_kept_pending_as_it_was_sent(
     )
     .await;
 
-    assert!(matches!(over.rotated, Err(super::Replacing::Unproven(_))));
+    assert!(
+        matches!(&over.rotated, Err(super::Replacing::Unknown(detail))
+            if detail.contains("it is not known whether it took it")
+                && detail.contains("kept on record")
+                && !detail.contains("still in force")
+                && !detail.contains(&over.pending)),
+        "what is said claims more than was read"
+    );
     assert!(over.recorded.is_empty(), "the password in force moved");
     assert!(!over.pending.is_empty());
     assert_eq!(

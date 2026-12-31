@@ -54,11 +54,25 @@ pub(crate) async fn replace_admin_password(
             forgotten(ctx, setting);
             Err(Replacing::Refused)
         }
-        Err(failure) => {
-            kept(ctx, setting, &replacement);
+        Err(failure @ (Failure::Unsupported { .. } | Failure::Disallowed { .. })) => {
+            forgotten(ctx, setting);
             Err(Replacing::Unproven(said(&failure)))
         }
+        Err(failure) => {
+            kept(ctx, setting, &replacement);
+            Err(Replacing::Unknown(unknown(server.name(), &failure)))
+        }
     }
+}
+
+/// What is said where `name` was given a replacement and `failure` does not say whether it
+/// took it.
+fn unknown(name: &str, failure: &Failure) -> String {
+    crate::config::store::withheld_text(&format!(
+        "{name} was given the new password, and it is not known whether it took it: {failure}. \
+         Both the new one and the one before it are kept on record. The next command asks \
+         {name} which one it takes, and that one stays."
+    ))
 }
 
 /// The media server as its administrator's password is changed on it, over
