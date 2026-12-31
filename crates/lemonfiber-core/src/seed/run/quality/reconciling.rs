@@ -9,7 +9,7 @@ use lemonfiber_contract::capabilities::library::curate;
 use lemonfiber_contract::capabilities::quality::sync;
 
 use super::proving::{
-    held_to, keyless, previewed, read_kept, read_one, unasked, unmasked, unproved, written,
+    failed, held_to, keyless, previewed, read_kept, read_one, unasked, unmasked, unproved, written,
 };
 use super::{holding, keyed, syncer, Ctx};
 use crate::journal::{Change, Kind};
@@ -51,6 +51,7 @@ pub(crate) async fn reconciled(
             continue;
         };
         let adapter = sync::Adapter(syncer.adapter().clone());
+        let failed = failed(ctx, &syncer);
         let (mut ours, mut restart) = (Vec::new(), false);
         for (curator, which, at) in &holding.curators {
             let media_type = which.media_type().to_owned();
@@ -65,7 +66,8 @@ pub(crate) async fn reconciled(
                 Ok(Catalogued::Unreadable { why }) => Some(why.clone()),
                 _ => None,
             };
-            let read = match accounted(ctx, fillers, curator, &asked, catalogued, &masking).await {
+            let read = accounted(ctx, fillers, curator, &asked, catalogued, &masking, failed);
+            let read = match read.await {
                 Ok(read) => read,
                 Err((standing, why)) => {
                     let account = unproved(curator, media_type.clone(), standing, why, ctx);
@@ -121,7 +123,7 @@ pub(crate) async fn reconciled(
             };
             ours.push(QualitySync {
                 applied: Some(applied),
-                ..held_to(ctx, curator, media_type, &held, &intended, kept)
+                ..held_to(ctx, curator, media_type, &held, &intended, kept, failed)
             });
         }
         if restart {
@@ -310,8 +312,8 @@ struct Read {
 }
 
 /// `curator` and the catalogue's answer `catalogued` for the preset `profiled` names,
-/// and where holding one to the other stands, or where the sync stands without them and
-/// why.
+/// and where holding one to the other stands, given when the sync's last run started where
+/// it `failed`, or where the sync stands without them and why.
 async fn accounted(
     ctx: &Ctx,
     fillers: &Fillers,
@@ -319,11 +321,12 @@ async fn accounted(
     profiled: &Profiled,
     catalogued: Result<Catalogued, Failure>,
     masking: &[String],
+    failed: Option<u64>,
 ) -> Result<Read, (SyncState, String)> {
     let (held, intended, curate) = read_one(ctx, fillers, curator, catalogued, masking).await?;
     let mine = read_kept(ctx).get(&curator.id).copied().unwrap_or_default();
     let media_type = profiled.which.media_type().to_owned();
-    let account = held_to(ctx, curator, media_type, &held, &intended, mine);
+    let account = held_to(ctx, curator, media_type, &held, &intended, mine, failed);
     Ok(Read {
         account,
         held,

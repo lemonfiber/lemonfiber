@@ -126,15 +126,30 @@ pub(crate) fn differences(held: &Scored, intended: &Intended) -> Vec<String> {
     found
 }
 
+/// When the sync's last run started, where it `failed` and did not sync the curator the sync
+/// last `ran` against: a run that failed for another curator is no failure of this one.
+pub(crate) fn missed(failed: Option<u64>, ran: Option<u64>) -> Option<u64> {
+    failed.filter(|started| ran.is_none_or(|ran| ran < *started))
+}
+
+/// Whether the run that `missed` a curator started after what lemonfiber last `wrote` for it.
+pub(crate) fn took_up(missed: Option<u64>, written: Option<u64>) -> bool {
+    missed.is_some_and(|started| written.is_none_or(|written| written <= started))
+}
+
 /// Where the sync stands with a curator whose read-back found `differs`, given what was
-/// `kept` of it and when the sync last `ran` against it.
+/// `kept` of it, when the sync last `ran` against it and when a failed run `missed` it.
 ///
 /// One lemonfiber wrote for after the sync last ran is waiting for it, whatever it holds.
-/// Otherwise a curator that matches is in sync. One that diverges after a confirmation
+/// Otherwise a curator that matches is in sync, and one that diverges after a run that
+/// failed for it failed. One that diverges after a confirmation
 /// with no write since is a conflict, one that diverges after the sync took a write up
 /// failed, and otherwise it has drifted, or was previewed where a rehearsal is the newest
 /// thing done to it.
-pub(crate) fn state(differs: bool, kept: Kept, ran: Option<u64>) -> SyncState {
+pub(crate) fn state(differs: bool, kept: Kept, ran: Option<u64>, missed: Option<u64>) -> SyncState {
+    if differs && took_up(missed, kept.written) {
+        return SyncState::Failed;
+    }
     if let Some(written) = kept.written {
         if ran.is_none_or(|ran| ran < written) {
             return SyncState::Waiting;

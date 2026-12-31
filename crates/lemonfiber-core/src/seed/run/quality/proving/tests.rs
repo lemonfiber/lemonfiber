@@ -227,6 +227,91 @@ async fn a_divergence_after_a_confirmed_read_back_is_a_conflict() {
         .all(|state| *state == SyncState::Conflict));
 }
 
+/// Keep that the sync's last run started at `started` and exited with `exit`.
+fn ended(ctx: &Ctx, started: u64, exit: i32) {
+    let run = crate::scheduled::kept::ScheduledRun {
+        started: crate::instant::Instant::from_seconds(started),
+        ended: crate::instant::Instant::from_seconds(started + 1),
+        exit: Some(exit),
+        log: Vec::new(),
+    };
+    let kept = crate::scheduled::kept::Kept {
+        last: Some(run),
+        ..crate::scheduled::kept::Kept::default()
+    };
+    let records = crate::app::scheduled::records(ctx).unwrap_or_default();
+    assert!(crate::scheduled::kept::write(&records, "sync", &kept).is_ok());
+}
+
+#[tokio::test]
+async fn a_divergence_a_failed_run_left_says_so_and_blames_nothing_else() {
+    let confirming = machine(
+        "proving-failed-run",
+        Fake::by_path(vec![
+            ("/intended", Answer::reply(200, catalogue(100))),
+            ("/custom_formats", Answer::reply(200, curator(1_700))),
+        ]),
+    );
+    ended(&confirming, 200, 1);
+    assert!(states(&read(&confirming).await)
+        .iter()
+        .all(|state| *state == SyncState::InSync));
+    let diverged = confirming.with_http(Fake::by_path(vec![
+        ("/intended", Answer::reply(200, catalogue(100))),
+        ("/custom_formats", Answer::reply(200, curator(50))),
+    ]));
+
+    for (started, exit, standing) in [
+        (200, 1, SyncState::Failed),
+        (50, 1, SyncState::Conflict),
+        (200, 0, SyncState::Conflict),
+    ] {
+        ended(&diverged, started, exit);
+        let synced = read(&diverged).await;
+
+        assert!(!synced.is_empty());
+        for one in synced {
+            let why = one.proof.why.unwrap_or_default();
+            assert_eq!(one.state, standing);
+            assert_eq!(
+                why.contains("something else"),
+                standing == SyncState::Conflict
+            );
+            assert_eq!(
+                why.contains("lemonfiber doctor"),
+                standing == SyncState::Failed
+            );
+        }
+    }
+}
+
+#[tokio::test]
+async fn a_write_a_failed_run_took_up_with_no_catalogue_is_a_failure_and_not_waiting() {
+    let ctx = machine(
+        "proving-failed-unfetched",
+        Fake::by_path(vec![
+            (
+                "/intended",
+                Answer::reply(200, r#"{"catalogue":"unreadable","why":"no clone"}"#),
+            ),
+            ("/custom_formats", Answer::reply(200, curator(50))),
+        ]),
+    );
+    for curator in crate::test_support::curators::ALL {
+        written(&ctx, curator.plugin).await;
+    }
+    for (started, standing) in [
+        (ctx.seconds() + 1, SyncState::Failed),
+        (1, SyncState::Waiting),
+    ] {
+        ended(&ctx, started, 1);
+        let synced = read(&ctx).await;
+
+        assert!(!synced.is_empty());
+        assert!(states(&synced).iter().all(|state| *state == standing));
+    }
+}
+
 #[tokio::test]
 async fn a_secret_store_that_cannot_be_read_shows_no_word_of_the_sync() {
     let http = Fake::by_path(vec![

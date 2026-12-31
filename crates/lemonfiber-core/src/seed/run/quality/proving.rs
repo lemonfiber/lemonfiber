@@ -11,13 +11,16 @@ use std::collections::BTreeMap;
 use lemonfiber_contract::capabilities::library::curate;
 use lemonfiber_contract::capabilities::quality::sync;
 
-use super::{holding, keyed, syncer, Ctx, Holding};
+use super::{holding, keyed, syncer, Ctx, Holding, Restarting};
 use crate::instant::Instant;
 use crate::model::{Proof, ProofState, QualitySync, SyncDiff, SyncState};
 use crate::ports::service::{Catalogued, CustomFormats, Failure, Intended, Scored, Syncing};
-use crate::quality::sync::{diff, differences, state, Kept};
+use crate::quality::sync::{diff, differences, missed, state, took_up, Kept};
 use crate::quality::Selection;
 use crate::wiring::{Filler, Fillers};
+
+/// What is said of a curator the sync's last run failed for.
+const FAILED: &str = "the last sync of it failed, and `lemonfiber doctor` says why";
 
 /// What a proof against one curator names it as.
 fn against(curator: &str) -> String {
@@ -48,6 +51,7 @@ pub(crate) async fn proved(
             continue;
         };
         let adapter = sync::Adapter(syncer.adapter().clone());
+        let failed = failed(ctx, &syncer);
         for (curator, which, at) in &holding.curators {
             let media_type = which.media_type().to_owned();
             let Some(asked) = keyed(ctx, curator, *which, at, selection) else {
@@ -59,6 +63,10 @@ pub(crate) async fn proved(
             let account = match (catalogued, unconfirmed(mine)) {
                 (Ok(Catalogued::Unreadable { why }), true) => {
                     match read_curator(ctx, fillers, curator, &secrets).await {
+                        Ok(_) if took_up(failed, mine.written) => {
+                            let why = format!("{FAILED}: {}", unreadable(&why, &secrets));
+                            unproven(curator, media_type, SyncState::Failed, why, ctx)
+                        }
                         Ok(_) => waiting(curator, media_type, &why, &secrets, ctx),
                         Err((standing, why)) => unproved(curator, media_type, standing, why, ctx),
                     }
@@ -66,7 +74,7 @@ pub(crate) async fn proved(
                 (catalogued, _) => {
                     match read_one(ctx, fillers, curator, catalogued, &secrets).await {
                         Ok((held, intended, _)) => {
-                            held_to(ctx, curator, media_type, &held, &intended, mine)
+                            held_to(ctx, curator, media_type, &held, &intended, mine, failed)
                         }
                         Err((standing, why)) => unproved(curator, media_type, standing, why, ctx),
                     }
@@ -85,6 +93,14 @@ pub(crate) async fn proved(
     })
     .await;
     found
+}
+
+/// When the last run of the service `syncer` syncs through started, where that run failed.
+pub(super) fn failed(ctx: &Ctx, syncer: &Restarting) -> Option<u64> {
+    crate::app::scheduled::kept_for(ctx, syncer.upstream())
+        .last
+        .filter(|run| !run.succeeded())
+        .map(|run| run.started.seconds())
 }
 
 /// Whether lemonfiber wrote for a curator, as `mine` keeps it, and no read-back has
@@ -111,7 +127,19 @@ pub(super) fn waiting(
         "the quality sync has not run against it since lemonfiber wrote, and {}",
         unreadable(why, secrets)
     );
-    let account = unproved(curator, media_type, SyncState::Waiting, why, ctx);
+    unproven(curator, media_type, SyncState::Waiting, why, ctx)
+}
+
+/// `curator`, filing `media_type`, standing as `standing` for `why`: proven nothing, since
+/// there is nothing to hold it to.
+fn unproven(
+    curator: &Filler,
+    media_type: String,
+    standing: SyncState,
+    why: String,
+    ctx: &Ctx,
+) -> QualitySync {
+    let account = unproved(curator, media_type, standing, why, ctx);
     QualitySync {
         proof: Proof {
             state: ProofState::Unproven,
@@ -167,7 +195,7 @@ pub(super) fn unmasked(ctx: &Ctx, fillers: &Fillers, why: &str) -> Vec<QualitySy
 }
 
 /// Where the sync stands with `curator`, holding `held` to `intended`, given what was
-/// `mine` kept of it.
+/// `mine` kept of it and when the sync's last run started where it `failed`.
 pub(super) fn held_to(
     ctx: &Ctx,
     curator: &Filler,
@@ -175,17 +203,19 @@ pub(super) fn held_to(
     held: &Scored,
     intended: &Intended,
     mine: Kept,
+    failed: Option<u64>,
 ) -> QualitySync {
     let checked = ctx.seconds();
     let found = differences(held, intended);
     let ran = intended.ran.map(Instant::seconds);
-    let standing = state(!found.is_empty(), mine, ran);
+    let missed = missed(failed, ran);
+    let standing = state(!found.is_empty(), mine, ran, missed);
     QualitySync {
         curator: curator.name.clone(),
         media_type,
         state: standing,
         diff: diff(held, intended, crate::settings::quality_prune(ctx)),
-        proof: proof(&curator.name, standing, checked, &found, ran),
+        proof: proof(&curator.name, standing, checked, &found, (ran, missed)),
         differences: found,
         applied: None,
     }
@@ -294,13 +324,14 @@ pub(super) fn unproved(
     }
 }
 
-/// The proof a read-back at `checked` comes to.
+/// The proof a read-back at `checked` comes to, given when the sync last `ran` against the
+/// curator and when a failed run `missed` it.
 fn proof(
     curator: &str,
     standing: SyncState,
     checked: u64,
     found: &[String],
-    ran: Option<u64>,
+    (ran, missed): (Option<u64>, Option<u64>),
 ) -> Proof {
     let why = match standing {
         SyncState::InSync => None,
@@ -310,6 +341,7 @@ fn proof(
         SyncState::Waiting => {
             Some("the quality sync has not run against it since lemonfiber wrote".to_owned())
         }
+        SyncState::Failed if missed.is_some() => Some(format!("{FAILED}: {}", found.join("; "))),
         SyncState::Conflict => Some(format!(
             "something else writes it: after a read-back confirmed it, {}",
             found.join("; ")

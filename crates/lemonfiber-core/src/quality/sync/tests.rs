@@ -1,4 +1,4 @@
-use super::{diff, differences, state, Kept};
+use super::{diff, differences, missed, state, Kept};
 use crate::instant::Instant;
 use crate::model::{ScoreChange, SyncDiff, SyncState};
 use crate::ports::service::{
@@ -134,8 +134,8 @@ fn a_matching_read_back_is_in_sync_once_the_sync_ran_after_the_last_write() {
         confirmed: None,
         previewed: None,
     };
-    assert_eq!(state(false, kept, Some(200)), SyncState::InSync);
-    assert_eq!(state(false, Kept::default(), None), SyncState::InSync);
+    assert_eq!(state(false, kept, Some(200), None), SyncState::InSync);
+    assert_eq!(state(false, Kept::default(), None, None), SyncState::InSync);
 }
 
 #[test]
@@ -145,8 +145,8 @@ fn a_write_the_sync_has_not_run_since_is_waiting_whatever_the_curator_holds() {
         ..Kept::default()
     };
     for differs in [true, false] {
-        assert_eq!(state(differs, kept, Some(100)), SyncState::Waiting);
-        assert_eq!(state(differs, kept, None), SyncState::Waiting);
+        assert_eq!(state(differs, kept, Some(100), None), SyncState::Waiting);
+        assert_eq!(state(differs, kept, None, None), SyncState::Waiting);
     }
 }
 
@@ -156,7 +156,7 @@ fn a_write_the_sync_ran_after_that_still_differs_failed() {
         written: Some(200),
         ..Kept::default()
     };
-    assert_eq!(state(true, kept, Some(300)), SyncState::Failed);
+    assert_eq!(state(true, kept, Some(300), None), SyncState::Failed);
 }
 
 #[test]
@@ -166,22 +166,65 @@ fn a_divergence_after_a_confirmation_with_no_write_since_is_a_conflict() {
         confirmed: Some(400),
         previewed: None,
     };
-    assert_eq!(state(true, kept, Some(300)), SyncState::Conflict);
+    assert_eq!(state(true, kept, Some(300), None), SyncState::Conflict);
     let never_written = Kept {
         confirmed: Some(400),
         ..Kept::default()
     };
-    assert_eq!(state(true, never_written, Some(300)), SyncState::Conflict);
+    assert_eq!(
+        state(true, never_written, Some(300), None),
+        SyncState::Conflict
+    );
+}
+
+#[test]
+fn a_divergence_a_failed_run_left_is_a_failure_and_no_conflict() {
+    let confirmed = Kept {
+        written: Some(200),
+        confirmed: Some(400),
+        previewed: None,
+    };
+    let written = Kept {
+        written: Some(200),
+        ..Kept::default()
+    };
+    for kept in [confirmed, written, Kept::default()] {
+        for ran in [Some(100), Some(300), None] {
+            assert_eq!(state(true, kept, ran, Some(500)), SyncState::Failed);
+        }
+    }
+    assert_eq!(
+        state(false, confirmed, Some(300), Some(500)),
+        SyncState::InSync
+    );
+    assert_eq!(
+        state(true, written, Some(100), Some(150)),
+        SyncState::Waiting
+    );
+}
+
+#[test]
+fn a_run_that_failed_for_another_curator_missed_only_that_one() {
+    assert_eq!(missed(Some(500), Some(300)), Some(500));
+    assert_eq!(missed(Some(500), None), Some(500));
+    assert_eq!(missed(Some(500), Some(510)), None);
+    assert_eq!(missed(None, Some(300)), None);
 }
 
 #[test]
 fn a_divergence_nothing_wrote_or_rehearsed_is_drift_and_a_rehearsed_one_previewed() {
-    assert_eq!(state(true, Kept::default(), Some(300)), SyncState::Drift);
+    assert_eq!(
+        state(true, Kept::default(), Some(300), None),
+        SyncState::Drift
+    );
     let previewed = Kept {
         previewed: Some(300),
         ..Kept::default()
     };
-    assert_eq!(state(true, previewed, Some(300)), SyncState::Previewed);
+    assert_eq!(
+        state(true, previewed, Some(300), None),
+        SyncState::Previewed
+    );
 }
 
 #[test]
