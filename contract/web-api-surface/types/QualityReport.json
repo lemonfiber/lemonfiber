@@ -36,6 +36,12 @@
       ],
       "required": false
     },
+    "offer": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
     "offered": {
       "type": [
         "ref:QualityOffered"
@@ -45,6 +51,12 @@
     "overwritten": {
       "type": [
         "anyOf(null,ref:StackEdit)"
+      ],
+      "required": false
+    },
+    "proposed": {
+      "type": [
+        "anyOf(null,ref:PresetChoice)"
       ],
       "required": false
     },

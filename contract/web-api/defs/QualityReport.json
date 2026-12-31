@@ -11,7 +11,7 @@
       ]
     },
     "choices": {
-      "description": "The global choice first, then each media type set apart from it.",
+      "description": "The global choice first, then each media type set apart from it. While a choice is\npending, the ones on record.",
       "type": "array",
       "items": {
         "$ref": "PresetChoice.json"
@@ -47,6 +47,13 @@
         }
       ]
     },
+    "offer": {
+      "description": "What agrees to the choice as it is reviewed here: sent back, it is the yes to that\nchoice over the one on record, and to nothing else. Only while the choice is pending.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "offered": {
       "description": "What a choice may be made from.",
       "$ref": "QualityOffered.json"
@@ -56,6 +63,17 @@
       "anyOf": [
         {
           "$ref": "StackEdit.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "proposed": {
+      "description": "The choice asked for, apart from the ones on record. Only while it is pending.",
+      "anyOf": [
+        {
+          "$ref": "PresetChoice.json"
         },
         {
           "type": "null"

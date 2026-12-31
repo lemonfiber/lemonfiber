@@ -18,6 +18,12 @@
       ],
       "required": true
     },
+    "offer": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
     "outcome": {
       "type": [
         "anyOf(null,ref:Triggered)"
@@ -29,6 +35,12 @@
         "boolean"
       ],
       "required": true
+    },
+    "replaces": {
+      "type": [
+        "anyOf(null,ref:MusicChoice)"
+      ],
+      "required": false
     }
   },
   "variants": []

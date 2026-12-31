@@ -15,8 +15,16 @@
         "keeps": [],
         "library": [],
         "opens": [],
+        "restarts": [],
         "stops": []
       }
+    },
+    "offer": {
+      "description": "What agrees to this change as it is reviewed here: sent back, it is the yes to the\nchange, to each service it stops or restarts and to each download it interrupts, and\nto nothing the review does not tell. Only while the change is pending.",
+      "type": [
+        "string",
+        "null"
+      ]
     },
     "proof": {
       "description": "What proving the replacement credential came to, where one was proven.\n\nA replacement is proven against its live service before the credential it\nreplaces is discarded, so this is present for exactly those settings and\nabsent everywhere else.",

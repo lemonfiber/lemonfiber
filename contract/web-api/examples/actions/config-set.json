@@ -156,20 +156,13 @@
           "keeps": [],
           "library": [],
           "opens": [],
+          "restarts": [],
           "stops": []
         },
-        "stance": "applied"
+        "offer": "58f66fed",
+        "stance": "pending"
       },
-      "settings": [
-        {
-          "key": "LEMONFIBER_EXPLANATIONS",
-          "origin": {
-            "origin": "operator"
-          },
-          "secret": false,
-          "value": "off"
-        }
-      ],
+      "settings": [],
       "unmanaged": [],
       "unmanaged_more": 0
     },

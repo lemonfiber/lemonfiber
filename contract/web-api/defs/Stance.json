@@ -8,7 +8,7 @@
       "const": "unchanged"
     },
     {
-      "description": "Staged and not applied: nothing has been written. Either it is consequential\nand nobody has said yes to it yet, or it was rehearsed.\n\nThe default, because nothing having happened yet is what every act starts as,\nand a report built and not filled in should say that rather than claim it acted.",
+      "description": "Staged and not applied: nothing has been written. Either nobody has said a yes\nthat covers it yet, or it was rehearsed.\n\nThe default, because nothing having happened yet is what every act starts as,\nand a report built and not filled in should say that rather than claim it acted.",
       "type": "string",
       "const": "pending"
     },

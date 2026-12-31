@@ -49,6 +49,13 @@
         "$ref": "Opening.json"
       }
     },
+    "restarts": {
+      "description": "Each running service this change stops and starts again, by service name.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
     "stops": {
       "description": "What this change stops running, by service name.",
       "type": "array",
@@ -60,6 +67,7 @@
   "required": [
     "opens",
     "stops",
+    "restarts",
     "keeps",
     "library",
     "active"

@@ -1,6 +1,5 @@
 {
   "arguments": {
-    "confirm": true,
     "media_type": "tv",
     "preset": "balanced"
   },
@@ -20,8 +19,9 @@
         }
       ],
       "customised": false,
-      "disposition": "recorded",
+      "disposition": "pending",
       "music": null,
+      "offer": "36412857",
       "offered": {
         "formats": [
           "compact",
@@ -39,6 +39,15 @@
           "high-quality",
           "maximum"
         ]
+      },
+      "proposed": {
+        "means": "Looks right on a TV, at sensible file sizes.",
+        "needs_transcoding_here": false,
+        "preset": "balanced",
+        "resolution": "1080p, good encodes",
+        "scope": "tv",
+        "size_per_hour": "about 1.9–2.8 GiB per hour",
+        "transcoding": "plays directly on most devices"
       },
       "rehearsed": false
     },

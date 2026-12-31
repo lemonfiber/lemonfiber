@@ -18,9 +18,14 @@
       "const": "rehearsed"
     },
     {
-      "description": "The choice needs transcoding this host cannot do well, so it was held\nrather than recorded without explicit confirmation.",
+      "description": "The choice was reviewed and nothing recorded: it waits for the yes that agrees to it.",
       "type": "string",
-      "const": "held"
+      "const": "pending"
+    },
+    {
+      "description": "The choice is the one on record already, so nothing was recorded.",
+      "type": "string",
+      "const": "unchanged"
     },
     {
       "description": "The recorded preset was re-asserted over the quality sync config, overwriting\na hand-edit where an ordinary run would have preserved it.",

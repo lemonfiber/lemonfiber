@@ -6052,8 +6052,13 @@
             "type": "string"
           },
           {
-            "const": "held",
-            "description": "The choice needs transcoding this host cannot do well, so it was held\nrather than recorded without explicit confirmation.",
+            "const": "pending",
+            "description": "The choice was reviewed and nothing recorded: it waits for the yes that agrees to it.",
+            "type": "string"
+          },
+          {
+            "const": "unchanged",
+            "description": "The choice is the one on record already, so nothing was recorded.",
             "type": "string"
           },
           {
@@ -7463,6 +7468,13 @@
             },
             "type": "array"
           },
+          "restarts": {
+            "description": "Each running service this change stops and starts again, by service name.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "stops": {
             "description": "What this change stops running, by service name.",
             "items": {
@@ -7474,6 +7486,7 @@
         "required": [
           "opens",
           "stops",
+          "restarts",
           "keeps",
           "library",
           "active"
@@ -12825,7 +12838,14 @@
           },
           "disposition": {
             "$ref": "#/components/schemas/Disposition",
-            "description": "Whether the choice was recorded, or only rehearsed."
+            "description": "Whether the choice was recorded, or only reviewed or rehearsed."
+          },
+          "offer": {
+            "description": "What agrees to the choice as it is reviewed here: sent back, it is the yes to that\nchoice over the one on record, and to nothing else. Only while the choice is pending.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "outcome": {
             "anyOf": [
@@ -12841,6 +12861,17 @@
           "rehearsed": {
             "description": "Whether this was a rehearsal: what would have happened, with none of it done.\n\nSaid in a field of its own so that a rehearsal is never told from the real run by\nits wording alone.",
             "type": "boolean"
+          },
+          "replaces": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MusicChoice"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The format on record it takes the place of, where one is."
           }
         },
         "required": [
@@ -18751,7 +18782,7 @@
             ]
           },
           "choices": {
-            "description": "The global choice first, then each media type set apart from it.",
+            "description": "The global choice first, then each media type set apart from it. While a choice is\npending, the ones on record.",
             "items": {
               "$ref": "#/components/schemas/PresetChoice"
             },
@@ -18787,6 +18818,13 @@
             ],
             "description": "The audio-format choice for music, where one is set — media that has no\nresolution, so it is reported apart from the resolution presets rather than\nforced into their shape."
           },
+          "offer": {
+            "description": "What agrees to the choice as it is reviewed here: sent back, it is the yes to that\nchoice over the one on record, and to nothing else. Only while the choice is pending.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "offered": {
             "$ref": "#/components/schemas/QualityOffered",
             "description": "What a choice may be made from."
@@ -18801,6 +18839,17 @@
               }
             ],
             "description": "The hand-edited config a reapply replaced — or, rehearsed, would replace — with\nthe diff of what goes against what lands in its place.\n\nAbsent everywhere else, and absent for a reapply over a config already in\nlemonfiber's own hand. Consent given against a yes-or-no is consent to\nsomething the operator was never shown: they know a file they edited is about\nto go, and not which of their lines is in it. The lines are masked the way\nevery stack-file diff is, so a key that drifted is named without its value."
+          },
+          "proposed": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PresetChoice"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The choice asked for, apart from the ones on record. Only while it is pending."
           },
           "rehearsed": {
             "description": "Whether this was a rehearsal: what would have happened, with none of it done.\n\nSaid in a field of its own so that a rehearsal is never told from the real run by\nits wording alone.",
@@ -20737,9 +20786,17 @@
               "keeps": [],
               "library": [],
               "opens": [],
+              "restarts": [],
               "stops": []
             },
             "description": "What the change comes to on this machine, beyond the value it changes.\n\nFilled by whoever went and asked — the services where they file, the clients\nwhat they are fetching — and empty on every change that comes to nothing\nbeyond its value. Carried on a staged proposal as well as an applied one: a\nreview that withheld this until after the yes would be asking for a yes to\nsomething unstated."
+          },
+          "offer": {
+            "description": "What agrees to this change as it is reviewed here: sent back, it is the yes to the\nchange, to each service it stops or restarts and to each download it interrupts, and\nto nothing the review does not tell. Only while the change is pending.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "proof": {
             "anyOf": [
@@ -25173,7 +25230,7 @@
           },
           {
             "const": "pending",
-            "description": "Staged and not applied: nothing has been written. Either it is consequential\nand nobody has said yes to it yet, or it was rehearsed.\n\nThe default, because nothing having happened yet is what every act starts as,\nand a report built and not filled in should say that rather than claim it acted.",
+            "description": "Staged and not applied: nothing has been written. Either nobody has said a yes\nthat covers it yet, or it was rehearsed.\n\nThe default, because nothing having happened yet is what every act starts as,\nand a report built and not filled in should say that rather than claim it acted.",
             "type": "string"
           },
           {
@@ -38522,14 +38579,17 @@
             "application/json": {
               "schema": {
                 "properties": {
-                  "confirm": {
-                    "default": false,
-                    "description": "Whether a cost the action would incur was agreed to in advance.",
-                    "type": "boolean"
-                  },
                   "key": {
                     "default": null,
                     "description": "The configuration key to change.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "offer": {
+                    "default": null,
+                    "description": "What was read before answering — the offer a repair's yes was read in, the\nlisting a restore's was, what a replacement would stop — as it named itself.",
                     "type": [
                       "string",
                       "null"
@@ -40955,14 +41015,17 @@
             "application/json": {
               "schema": {
                 "properties": {
-                  "confirm": {
-                    "default": false,
-                    "description": "Whether a cost the action would incur was agreed to in advance.",
-                    "type": "boolean"
-                  },
                   "media_type": {
                     "default": null,
                     "description": "The media type a quality choice applies to, or the one item a subtitle fetch is for\nis filed as.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "offer": {
+                    "default": null,
+                    "description": "What was read before answering — the offer a repair's yes was read in, the\nlisting a restore's was, what a replacement would stop — as it named itself.",
                     "type": [
                       "string",
                       "null"

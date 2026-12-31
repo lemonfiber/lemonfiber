@@ -12,8 +12,15 @@
       "$ref": "MusicChoice.json"
     },
     "disposition": {
-      "description": "Whether the choice was recorded, or only rehearsed.",
+      "description": "Whether the choice was recorded, or only reviewed or rehearsed.",
       "$ref": "Disposition.json"
+    },
+    "offer": {
+      "description": "What agrees to the choice as it is reviewed here: sent back, it is the yes to that\nchoice over the one on record, and to nothing else. Only while the choice is pending.",
+      "type": [
+        "string",
+        "null"
+      ]
     },
     "outcome": {
       "description": "What became of applying it to the music service, or `None` for a rehearsal\nthat applied nothing.",
@@ -29,6 +36,17 @@
     "rehearsed": {
       "description": "Whether this was a rehearsal: what would have happened, with none of it done.\n\nSaid in a field of its own so that a rehearsal is never told from the real run by\nits wording alone.",
       "type": "boolean"
+    },
+    "replaces": {
+      "description": "The format on record it takes the place of, where one is.",
+      "anyOf": [
+        {
+          "$ref": "MusicChoice.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
     }
   },
   "required": [

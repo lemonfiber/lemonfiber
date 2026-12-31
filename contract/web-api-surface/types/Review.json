@@ -12,6 +12,12 @@
       ],
       "required": false
     },
+    "offer": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
     "proof": {
       "type": [
         "anyOf(null,ref:Validation)"

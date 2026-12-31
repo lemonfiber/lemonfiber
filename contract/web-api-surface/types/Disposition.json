@@ -1,12 +1,13 @@
 {
   "fields": {},
   "variants": [
-    "\"held\"",
+    "\"pending\"",
     "\"reapplied\"",
     "\"recorded\"",
     "\"rehearsed\"",
     "\"shown\"",
     "\"synced\"",
+    "\"unchanged\"",
     "\"would-reapply\"",
     "\"would-sync\""
   ]

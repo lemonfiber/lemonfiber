@@ -36,6 +36,12 @@
       ],
       "required": true
     },
+    "restarts": {
+      "type": [
+        "array[string]"
+      ],
+      "required": true
+    },
     "stops": {
       "type": [
         "array[string]"

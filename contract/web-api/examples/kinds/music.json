@@ -10,10 +10,9 @@
       "size_per_hour": "about 286.1–572.2 MiB per hour",
       "targets": "FLAC or ALAC, CD quality (16-bit)"
     },
-    "disposition": "recorded",
-    "outcome": {
-      "state": "not-started"
-    },
+    "disposition": "pending",
+    "offer": "ce4a891b",
+    "outcome": null,
     "rehearsed": false
   },
   "kind": "music"
