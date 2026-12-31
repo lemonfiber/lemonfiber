@@ -29,7 +29,7 @@ use built::{
     a_stack, a_substitution, a_word, manifest, what_is_wired, what_leaves,
 };
 use installed::what_is_installed;
-use invited::{an_administrator_reset, an_invitation};
+use invited::{a_device_shut_out, an_administrator_reset, an_invitation};
 use keys::{
     a_device_key, a_key_claim, a_minted_key, every_device_key, every_key, metadata_imported,
 };
@@ -204,6 +204,7 @@ fn household() -> Vec<Outcome> {
         Outcome::Queue(healing::a_queue()),
         Outcome::Invitation(an_invitation()),
         Outcome::AdministratorReset(an_administrator_reset()),
+        Outcome::DeviceShutOut(a_device_shut_out()),
         Outcome::Handoff(lemonfiber_core::model::Handoff {
             name: "ana".to_owned(),
             state: lemonfiber_core::model::HandoffState::Connected,

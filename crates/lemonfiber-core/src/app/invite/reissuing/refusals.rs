@@ -255,11 +255,15 @@ pub(super) enum Unswitched {
     RunsIt {
         /// Whether its devices were signed out.
         devices: bool,
+        /// Whether its sessions at lemonfiber were ended.
+        here: bool,
     },
     /// The media server did not say that it did.
     Tried {
         /// Whether its devices were signed out.
         devices: bool,
+        /// Whether its sessions at lemonfiber were ended.
+        here: bool,
     },
     /// Which account it is could not be told, so nothing was asked about it.
     Untold,
@@ -311,23 +315,20 @@ pub(super) fn still_on(name: &str, why: Problem, (how, requests): (Unswitched, S
         }
     };
     let devices = match how {
-        Unswitched::RunsIt { devices: true } | Unswitched::Tried { devices: true } => {
-            "Every device it named for them is signed out of it and of lemonfiber. One that was \
-             not used lately may not be among them, and whoever knows the password can sign in \
-             again."
+        Unswitched::RunsIt { devices: true, .. } | Unswitched::Tried { devices: true, .. } => {
+            "Every device it named for them is signed out of it. One that was not used lately \
+             may not be among them, and whoever knows the password can sign in again."
         }
         Unswitched::Remembered(_) | Unswitched::Several => {
             "Nothing was done at the media server, so the lost device may still be signed in there."
         }
-        _ => {
-            "The lost device could not be signed out of it or of lemonfiber, and may still be \
-             signed in there."
-        }
+        _ => "The lost device could not be signed out of it, and may still be signed in there.",
     };
     let (here, summary) = match how {
-        Unswitched::RunsIt { .. } | Unswitched::Tried { .. } => {
-            (None, format!("{name}'s account is still switched on"))
-        }
+        Unswitched::RunsIt { here, .. } | Unswitched::Tried { here, .. } => (
+            Some(Here::of(here).said(name)),
+            format!("{name}'s account is still switched on"),
+        ),
         Unswitched::Remembered(ended) => (Some(by_record(ended)), not_shut_out(name)),
         Unswitched::Several => (Some(SEVERAL.to_owned()), not_shut_out(name)),
         Unswitched::Untold => (None, not_shut_out(name)),

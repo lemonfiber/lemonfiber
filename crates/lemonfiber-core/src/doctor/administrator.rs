@@ -252,7 +252,9 @@ fn refused(administrator: &Administrator) -> Problem {
                 "lemonfiber signs in to {name} as {account}, and {name} does not take the \
                  password it holds. Until it holds one that works it cannot invite anybody, \
                  show the household or connect the request service there. {name} itself keeps \
-                 running: whoever has an account signs in and watches as before.{}",
+                 running: whoever has an account signs in and watches as before. It may also have \
+                 locked that account after somebody's wrong passwords, or somebody may have \
+                 switched it off: not every version tells that apart from a wrong password.{}",
                 if administrator.on_record == OnRecord::Refused {
                     " This is what it answered when it was last asked: lemonfiber doctor asks \
                      it again."

@@ -316,6 +316,25 @@ impl Home {
             .is_some_and(|held| held.get(member).is_some())
     }
 
+    /// Ana's reset asked over the web API, `lost` where a device of theirs is, with `offer` as
+    /// the yes.
+    pub async fn reset_over_the_web(
+        &self,
+        lost: bool,
+        offer: Option<&str>,
+    ) -> Result<Invitation, Box<Problem>> {
+        let asked = Reissuing {
+            lost,
+            agreement: offer.map(str::to_owned),
+            asked: lemonfiber_core::app::AskedWhere::Surface,
+            ..Reissuing::at_the_terminal("ana".to_owned())
+        };
+        match self.run(Command::Reissue(asked)).await? {
+            Outcome::Invitation(said) => Ok(said),
+            other => unreachable!("a member's reset is an invitation: {other:?}"),
+        }
+    }
+
     /// The same house, `plugin`'s adapter declaring `spoken` in place of what it declares for
     /// that contract.
     pub fn speaking(self, plugin: Adapted, spoken: &str) -> Self {

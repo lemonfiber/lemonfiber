@@ -176,6 +176,9 @@ pub struct Invitation {
     /// the one asked for, the address is the stack's, and what has run out has just
     /// been read — so the only thing separating it from the real run is this.
     pub rehearsed: bool,
+    /// The name of this reading, which the reset it describes takes as its yes over the web API.
+    /// Absent from every other answer.
+    pub offer: Option<String>,
     /// What was found where this was going.
     pub standing: InvitationStanding,
     /// What this offer wrote on the account, where it wrote anything.
@@ -204,6 +207,7 @@ impl std::fmt::Debug for Invitation {
             .field("withdrawn", &self.withdrawn)
             .field("suspended", &self.suspended)
             .field("rehearsed", &self.rehearsed)
+            .field("offer", &self.offer)
             .field("standing", &self.standing)
             .field("applied", &self.applied)
             .field("linked", &self.linked)

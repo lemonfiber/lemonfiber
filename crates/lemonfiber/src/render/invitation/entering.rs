@@ -2,8 +2,8 @@
 //! reset signed them out, and another administrator's new password.
 
 use lemonfiber_core::model::{
-    AdministratorReset, Invitation, InvitationEntry, InvitationStanding, ResetSignedOut,
-    SignedOutHow,
+    AdministratorReset, DeviceShutOut, Invitation, InvitationEntry, InvitationStanding,
+    ResetSignedOut, SignedOutHow,
 };
 
 use super::Lines;
@@ -98,6 +98,20 @@ pub(super) fn signed_out(
         };
         lines.put(format!("  {lead}: {command}"));
     }
+}
+
+/// A lost device kept out, or what doing that would come to.
+pub(super) fn shut_out(report: &DeviceShutOut) -> Lines {
+    let mut lines = Lines::default();
+    if report.rehearsed {
+        lines.put("Nothing was changed.".to_owned());
+    }
+    lines.put(format!(
+        "{} gets no new way in now: {}",
+        report.name, report.why
+    ));
+    lines.put(report.said.clone());
+    lines
 }
 
 /// Another administrator's new password, shown this once.

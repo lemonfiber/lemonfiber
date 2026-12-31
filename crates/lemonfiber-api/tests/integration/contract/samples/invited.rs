@@ -18,6 +18,7 @@ pub(super) fn an_invitation() -> lemonfiber_core::model::Invitation {
         withdrawn: Vec::new(),
         suspended: Vec::new(),
         rehearsed: false,
+        offer: None,
         standing: lemonfiber_core::model::InvitationStanding::Made,
         linked: lemonfiber_core::model::Linked::Made,
         entry: lemonfiber_core::model::InvitationEntry {
@@ -60,5 +61,17 @@ pub(super) fn an_administrator_reset() -> lemonfiber_core::model::AdministratorR
         restored: false,
         signed_out: an_invitation().entry.signed_out,
         rehearsed: false,
+    }
+}
+
+/// A lost device that could be kept out, nothing done about it yet.
+pub(super) fn a_device_shut_out() -> lemonfiber_core::model::DeviceShutOut {
+    lemonfiber_core::model::DeviceShutOut {
+        name: "ana".to_owned(),
+        why: "the page an invitation is answered on is not served".to_owned(),
+        does: lemonfiber_core::model::ShutOutBy::SwitchOff,
+        said: "ana's account is switched off, so nobody gets in with it.".to_owned(),
+        rehearsed: true,
+        offer: Some("1a2b3c4d-5e6f7a8b".to_owned()),
     }
 }

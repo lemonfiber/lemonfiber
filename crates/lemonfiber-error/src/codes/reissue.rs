@@ -111,4 +111,15 @@ codes! {
             with lemonfiber remove and their name.",
         household: fault,
     }
+    /// Said where a reset is agreed to by the name of a reading that has since moved.
+    REISSUE_MOVED = "REISSUE-13" {
+        severity: Error,
+        status: 400,
+        since: "0.20.0",
+        meaning: "That agreement was given for a different reading of what the reset comes to: \
+            since it was read, the account, what was asked or where its person would be signed \
+            out changed. Nothing was reset; the message names what moved.",
+        remedy: "Read what the reset comes to again, and answer the offer it gives.",
+        household: fault,
+    }
 }

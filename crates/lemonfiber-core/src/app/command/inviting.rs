@@ -28,8 +28,11 @@ pub struct Reissuing {
     /// A device of theirs is lost, so everybody is signed out of the request service too.
     pub lost: bool,
     /// Go ahead for a lost device; unconfirmed, what it comes to is said and nothing is done.
-    /// Where none is lost there is nothing to confirm.
+    /// Where none is lost there is nothing to confirm. Read at the command line alone.
     pub confirm: bool,
+    /// The offer a reading gave, which asked over the web API is the only yes: without it what
+    /// the reset comes to is said and nothing is done.
+    pub agreement: Option<String>,
     /// Where it was asked.
     pub asked: AskedWhere,
 }
@@ -52,6 +55,7 @@ impl Reissuing {
             with_code: false,
             lost: false,
             confirm: false,
+            agreement: None,
             asked: AskedWhere::Terminal,
         }
     }

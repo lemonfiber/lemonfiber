@@ -7,6 +7,7 @@ mod a_hung_job_is_started_again;
 mod a_lost_device_is_kept_out;
 mod a_phone_handed_over;
 mod a_reset_is_an_invitation;
+mod a_reset_over_the_web_is_agreed_to;
 mod a_restart_claims_only_what_it_first_starts;
 mod a_service_this_build_has_never_heard_of;
 mod a_start_that_fell_short;

@@ -1,5 +1,6 @@
 use lemonfiber_core::model::{
-    AdministratorReset, InvitationEntry, OncePassword, ResetSignedOut, SignedOutHow, SignedOutOf,
+    AdministratorReset, DeviceShutOut, InvitationEntry, OncePassword, ResetSignedOut, ShutOutBy,
+    SignedOutHow, SignedOutOf,
 };
 
 use super::{administrator, code, link, signed_out, Lines};
@@ -119,4 +120,28 @@ fn an_administrators_new_password_is_shown_with_what_to_do_with_it() {
     let told = administrator(&rehearsed).text();
     assert!(told.contains("Nothing was changed"), "{told}");
     assert!(!told.contains("administrator again"), "{told}");
+}
+
+/// A lost device kept out says why there is no new way in and what was done, and a reading says
+/// first that nothing was.
+#[test]
+fn a_lost_device_kept_out_says_why_and_what_was_done() {
+    let report = |rehearsed| {
+        let outcome = lemonfiber_core::app::Outcome::DeviceShutOut(DeviceShutOut {
+            name: "ana".to_owned(),
+            why: "nothing serves the page".to_owned(),
+            does: ShutOutBy::SwitchOff,
+            said: "The account is switched off.".to_owned(),
+            rehearsed,
+            offer: None,
+        });
+        super::super::offered(&outcome).text()
+    };
+
+    for rehearsed in [true, false] {
+        let said = report(rehearsed);
+        assert!(said.contains("nothing serves the page"), "{said}");
+        assert!(said.contains("The account is switched off."), "{said}");
+        assert_eq!(said.contains("Nothing was changed"), rehearsed, "{said}");
+    }
 }

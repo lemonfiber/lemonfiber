@@ -376,7 +376,14 @@ const fn described(command: &Command) -> Asked {
         Command::Expiring(_) => reports("expiring", HOUSEHOLD),
         Command::Hosting(_) => reports("hosting", &[kind::HOSTING]),
         Command::Invite(_) => reports("invite", &[kind::INVITATION]),
-        Command::Reissue(_) => reports("reissue", &[kind::INVITATION, kind::ADMINISTRATOR_RESET]),
+        Command::Reissue(_) => reports(
+            "reissue",
+            &[
+                kind::INVITATION,
+                kind::ADMINISTRATOR_RESET,
+                kind::DEVICE_SHUT_OUT,
+            ],
+        ),
         Command::Handoff { .. } => reports("household handoff", &[kind::HANDOFF]),
         Command::Forget { .. } => reports("forget", &[kind::STORED]),
         Command::Space(_) => reports("space", &[kind::SPACE]),

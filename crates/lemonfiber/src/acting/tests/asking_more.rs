@@ -121,6 +121,7 @@ fn an_offer() -> lemonfiber_core::model::Invitation {
         withdrawn: Vec::new(),
         suspended: Vec::new(),
         rehearsed: true,
+        offer: None,
         standing: lemonfiber_core::model::InvitationStanding::Made,
         linked: lemonfiber_core::model::Linked::NotTried,
         entry: lemonfiber_core::model::InvitationEntry::default(),

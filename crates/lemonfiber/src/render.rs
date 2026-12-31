@@ -274,9 +274,10 @@ pub(crate) fn shaped(outcome: &Outcome) -> Lines {
         Outcome::Word(term) => glossary::explanation(term),
         Outcome::Glossary(listed) => glossary::vocabulary(listed),
         Outcome::Clients(all) => clients::guidance(all),
-        Outcome::Invitation(_) | Outcome::AdministratorReset(_) | Outcome::Handoff(_) => {
-            invitation::offered(outcome)
-        }
+        Outcome::Invitation(_)
+        | Outcome::AdministratorReset(_)
+        | Outcome::DeviceShutOut(_)
+        | Outcome::Handoff(_) => invitation::offered(outcome),
         Outcome::Pairing(_) | Outcome::Certificate(_) => companion::paired(outcome),
         Outcome::Minted(_) | Outcome::KeyClaim(_) => keys::made(outcome),
         Outcome::Keys(report) => keys::listing(report),

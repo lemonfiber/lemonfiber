@@ -227,7 +227,7 @@ impl crate::app::Outcome {
             }
             whole {
                 Version Forms Preview Quality Subtitles CrossSeed Announce PlaybackStats Cleanup
-                Metrics MetricsDashboard ViewingHistory SubtitleLanguages Alerts History Migration
+                DeviceShutOut Metrics MetricsDashboard ViewingHistory SubtitleLanguages Alerts History Migration
                 Adoption Beside Replacement Import Upgrade Music Trace Household Held Playing Title
                 PartWay Granted Watched Channels Guide Tuned Play SubtitleFlagged Approved Renewed
                 Askable AskableKinds Asked Hosting FrontDoor Stack Settled News Stuck Automations

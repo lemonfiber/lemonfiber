@@ -139,6 +139,7 @@ pub(crate) async fn offer(
             withdrawn: names(&sweeping.withdrawn),
             suspended: names(&sweeping.suspended),
             rehearsed: true,
+            offer: None,
             standing,
             linked: Linked::NotTried,
             // A rehearsal mints no secret, so there is nothing yet that would open it.
@@ -215,6 +216,7 @@ pub(crate) async fn offer(
         withdrawn: taken.withdrawn,
         suspended: taken.suspended,
         rehearsed: false,
+        offer: None,
         standing,
         linked,
         applied,

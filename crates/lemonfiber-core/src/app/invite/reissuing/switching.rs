@@ -8,15 +8,18 @@
 use lemonfiber_contract::capabilities::identity::source;
 use lemonfiber_manifest::Manifest;
 
+use super::agreeing::{self, Agreed};
+use super::reading::Kept;
 use super::refusals::{
     again, of_keys, share_stays, still_on, switched_off, Ended, Here, Unswitched, NOBODYS_KEYS,
     SEVERAL_KEYS, WATCHING,
 };
-use super::{named, of_the_request_service};
+use super::{named, of_the_request_service, would_be_asked};
 use crate::accesses::{on_record, OnRecord};
 use crate::app::invite::offering;
-use crate::app::Ctx;
+use crate::app::{Ctx, Reissuing};
 use crate::error::{codes, Problem, Remedy};
+use crate::model::{DeviceShutOut, ShutOutBy};
 use crate::ports::service::{Member, TakenOut};
 
 /// Whose device is lost.
@@ -52,74 +55,110 @@ pub(super) struct Shutting<'s> {
     pub(super) rehearsed: bool,
 }
 
+/// A lost device something can still be done about.
+struct Found<'s> {
+    /// The stack.
+    manifest: Manifest,
+    /// The host outside the stack that holds the household's accounts, where one does.
+    host: Option<String>,
+    /// Whose device it is, never nobody's.
+    whose: Whose<'s>,
+}
+
+impl Found<'_> {
+    /// What can be done where no new way in can be made, and nothing for an administrator's
+    /// device, which is dealt with on the command line alone.
+    const fn does(&self) -> Option<ShutOutBy> {
+        match (&self.whose, &self.host) {
+            (Whose::Theirs { runs_it: true, .. }, None) => None,
+            (Whose::Theirs { .. }, None) => Some(ShutOutBy::SwitchOff),
+            _ => Some(ShutOutBy::EndHere),
+        }
+    }
+}
+
 impl Shutting<'_> {
     /// Shut the device out as far as that goes, `why` being what kept the reset from being
     /// finished, and say what was done, what was not and what finishes it.
     ///
     /// `why` alone where there is nobody to shut out, or nothing is to be done yet.
     pub(super) async fn out(&self, ctx: &Ctx, why: Problem) -> Problem {
-        let nothing_to_ask = [codes::invite::NOBODY_NAMED, codes::invite::NO_MEDIA_SERVER];
-        if nothing_to_ask.contains(&why.code) {
-            return why;
-        }
-        let Ok(manifest) = ctx.stack.checked_manifest(ctx.today()) else {
-            return why;
-        };
-        if let Some(host) = crate::app::targets::accounts_at(ctx, &manifest) {
-            return self.held_outside(ctx, &manifest, &host, why).await;
-        }
-        let whose = self.whose(ctx).await;
-        let shut = match &whose {
-            Whose::Nobodys => return why,
-            Whose::Theirs { .. } if self.rehearsed => return would(self.name, why),
-            _ if self.rehearsed => return would_here(ctx, self.name, &whose, why),
-            Whose::Theirs {
-                server,
-                account,
-                runs_it,
-            } => {
-                let shut = switched(ctx, *server, &manifest, (account, *runs_it)).await;
-                crate::screening::leaving(ctx, &manifest, &account.id).await;
-                if shut.is_ok() {
-                    crate::screening::grants::forgotten(ctx, &account.id);
-                    offering::as_it_was(ctx, account, None);
-                }
-                shut
-            }
-            Whose::Remembered(account) => Err(Unswitched::Remembered(ended_here(ctx, account))),
-            Whose::Several => Err(Unswitched::Several),
-            Whose::Untold => Err(Unswitched::Untold),
-        };
-        let keys = keys_of(ctx, &whose).await;
-        let requests = everybody_out(ctx, &manifest, keys).await;
-        match shut {
-            Ok(()) => switched_off(self.name, why, requests),
-            Err(how) => still_on(self.name, why, (how, requests)),
+        match self.found(ctx, &why).await {
+            None => why,
+            Some(found) if self.rehearsed => self.would(ctx, &found, why),
+            Some(found) => self.did(ctx, &found, why).await,
         }
     }
 
-    /// End what can be ended for a device whose person has their account at `host`: nothing of
-    /// that account, so the share stays, and that is said with the ways to end it.
+    /// The same as `asked` over the web API: what can be done, with the offer that agrees to it,
+    /// or that it was done.
     ///
-    /// `why` alone where nobody by that name is here.
-    async fn held_outside(
+    /// # Errors
+    ///
+    /// `why` where nothing can be done or the account administers the media server, that another
+    /// reading was agreed to, and where the media server did not say that it switched the
+    /// account off, with what was done all the same.
+    pub(super) async fn agreed_out(
         &self,
         ctx: &Ctx,
-        manifest: &Manifest,
-        host: &str,
+        asked: &Reissuing,
         why: Problem,
-    ) -> Problem {
-        let whose = self.whose(ctx).await;
-        let theirs = match &whose {
-            Whose::Nobodys => return why,
-            Whose::Theirs { .. } => true,
-            _ => false,
+    ) -> Result<DeviceShutOut, Box<Problem>> {
+        let Some(found) = self.found(ctx, &why).await else {
+            return Err(Box::new(why));
         };
-        if self.rehearsed && !theirs {
-            return would_here(ctx, self.name, &whose, why);
+        let Some(does) = found.does() else {
+            return Err(Box::new(why));
+        };
+        let kept = Kept {
+            name: self.name,
+            host: found.host.as_deref(),
+        };
+        let here = ends_here(ctx, self.name, &found.whose);
+        let requests = would_be_asked(ctx, &found.manifest, true).map(|one| one.said);
+        let report = DeviceShutOut {
+            name: self.name.to_owned(),
+            why: why.summary.clone(),
+            does,
+            said: kept.would(does, &here, requests),
+            rehearsed: true,
+            offer: None,
+        };
+        if let Agreed::Said(offer) = agreeing::to_shut_out(ctx, asked, &report)? {
+            return Ok(DeviceShutOut { offer, ..report });
         }
-        if self.rehearsed {
-            return why.or_try(
+        let done = self.did(ctx, &found, why).await;
+        if does == ShutOutBy::SwitchOff && done.code != codes::reissue::SWITCHED_OFF {
+            return Err(Box::new(done));
+        }
+        Ok(DeviceShutOut {
+            said: kept.did(does, &done),
+            rehearsed: false,
+            ..report
+        })
+    }
+
+    /// What there is to shut out where `why` kept a new way in from being made, or nothing.
+    async fn found(&self, ctx: &Ctx, why: &Problem) -> Option<Found<'_>> {
+        let nothing_to_ask = [codes::invite::NOBODY_NAMED, codes::invite::NO_MEDIA_SERVER];
+        if nothing_to_ask.contains(&why.code) {
+            return None;
+        }
+        let manifest = ctx.stack.checked_manifest(ctx.today()).ok()?;
+        let host = crate::app::targets::accounts_at(ctx, &manifest);
+        let whose = self.whose(ctx).await;
+        (!matches!(whose, Whose::Nobodys)).then_some(Found {
+            manifest,
+            host,
+            whose,
+        })
+    }
+
+    /// `why`, with what running this for the lost device does all the same.
+    fn would(&self, ctx: &Ctx, found: &Found<'_>, why: Problem) -> Problem {
+        match (&found.whose, &found.host) {
+            (Whose::Theirs { .. }, None) => would(self.name, why),
+            (Whose::Theirs { .. }, Some(_)) => why.or_try(
                 Remedy::new(format!(
                     "For the lost device, run this now: it signs {} out of lemonfiber, \
                      revokes every key made for them and asks the request service to sign \
@@ -128,9 +167,56 @@ impl Shutting<'_> {
                     self.name
                 ))
                 .with_detail(again(self.name)),
-            );
+            ),
+            (whose, _) => would_here(ctx, self.name, whose, why),
         }
-        let (here, taken_out) = match &whose {
+    }
+
+    /// Do everything that keeps the device out, and say what came of each.
+    async fn did(&self, ctx: &Ctx, found: &Found<'_>, why: Problem) -> Problem {
+        let Found {
+            manifest,
+            host,
+            whose,
+        } = found;
+        if let Some(host) = host {
+            return self.held_outside(ctx, (manifest, host), whose).await;
+        }
+        let shut = match whose {
+            Whose::Theirs {
+                server,
+                account,
+                runs_it,
+            } => {
+                let shut = switched(ctx, *server, manifest, (account, *runs_it)).await;
+                crate::screening::leaving(ctx, manifest, &account.id).await;
+                if shut.is_ok() {
+                    crate::screening::grants::forgotten(ctx, &account.id);
+                    offering::as_it_was(ctx, account, None);
+                }
+                shut
+            }
+            Whose::Remembered(account) => Err(Unswitched::Remembered(ended_here(ctx, account))),
+            Whose::Several => Err(Unswitched::Several),
+            Whose::Nobodys | Whose::Untold => Err(Unswitched::Untold),
+        };
+        let keys = keys_of(ctx, whose).await;
+        let requests = everybody_out(ctx, manifest, keys).await;
+        match shut {
+            Ok(()) => switched_off(self.name, why, requests),
+            Err(how) => still_on(self.name, why, (how, requests)),
+        }
+    }
+
+    /// End what can be ended for a device whose person has their account at `host`: nothing of
+    /// that account, so the share stays, and that is said with the ways to end it.
+    async fn held_outside(
+        &self,
+        ctx: &Ctx,
+        (manifest, host): (&Manifest, &str),
+        whose: &Whose<'_>,
+    ) -> Problem {
+        let (here, taken_out) = match whose {
             Whose::Theirs { account, .. } => (
                 Here::of(out_of_lemonfiber(ctx, manifest, account).await),
                 account.taken_out,
@@ -142,7 +228,7 @@ impl Shutting<'_> {
             Whose::Several => (Here::Several, TakenOut::NotKnown),
             Whose::Nobodys | Whose::Untold => (Here::Untold, TakenOut::NotKnown),
         };
-        let keys = keys_of(ctx, &whose).await;
+        let keys = keys_of(ctx, whose).await;
         let requests = everybody_out(ctx, manifest, keys).await;
         share_stays(self.name, (host, taken_out), (here, requests))
     }
@@ -205,10 +291,11 @@ async fn switched(
         return Ok(());
     }
     let devices = devices_out(ctx, server, manifest, &account.id).await;
+    let here = sessions_ended(ctx, account);
     Err(if runs_it {
-        Unswitched::RunsIt { devices }
+        Unswitched::RunsIt { devices, here }
     } else {
-        Unswitched::Tried { devices }
+        Unswitched::Tried { devices, here }
     })
 }
 
@@ -224,12 +311,17 @@ async fn out_of_lemonfiber(ctx: &Ctx, manifest: &Manifest, account: &Member) -> 
 fn ended_here(ctx: &Ctx, account: &Member) -> Ended {
     let watching = crate::screening::watching(ctx, &account.id);
     crate::screening::ending(ctx, &account.id);
-    let now = ctx.stamp();
-    let noted = crate::accesses::noted(ctx, account, &mut |access| access.ended = Some(now));
     Ended {
-        sessions: noted.is_ok(),
+        sessions: sessions_ended(ctx, account),
         watching,
     }
+}
+
+/// End every session `account` has at lemonfiber, in this process and in any other on this
+/// machine, and whether they were.
+fn sessions_ended(ctx: &Ctx, account: &Member) -> bool {
+    let now = ctx.stamp();
+    crate::accesses::noted(ctx, account, &mut |access| access.ended = Some(now)).is_ok()
 }
 
 /// Revoke every key made for whoever `whose` names, and what is said of that, or that none was.
@@ -284,9 +376,23 @@ fn would(name: &str, why: Problem) -> Problem {
     )
 }
 
-/// The same where the media server does not say who is in the household: agreeing ends no more
-/// than what lemonfiber's own record holds for `whose` alone, and what the request service holds.
-fn would_here(ctx: &Ctx, name: &str, whose: &Whose<'_>, why: Problem) -> Problem {
+/// What of `name`'s, whose account `whose` tells, is ended at lemonfiber alone, as a reading says
+/// it.
+fn ends_here(ctx: &Ctx, name: &str, whose: &Whose<'_>) -> String {
+    match whose {
+        Whose::Theirs { .. } => {
+            format!("{name} is signed out of lemonfiber, and every key made for them is revoked.")
+        }
+        _ => {
+            let (here, watching) = held_here(ctx, whose);
+            format!("The media server does not say who is in the household, so {here}{watching}.")
+        }
+    }
+}
+
+/// What agreeing ends at lemonfiber where the media server does not say who is in the household,
+/// and what of a live stream goes on.
+fn held_here(ctx: &Ctx, whose: &Whose<'_>) -> (&'static str, String) {
     let watching = match whose {
         Whose::Remembered(account) if crate::screening::watching(ctx, &account.id) => {
             format!(". {WATCHING}")
@@ -307,6 +413,13 @@ fn would_here(ctx: &Ctx, name: &str, whose: &Whose<'_>, why: Problem) -> Problem
               under that name"
         }
     };
+    (here, watching)
+}
+
+/// The same where the media server does not say who is in the household: agreeing ends no more
+/// than what lemonfiber's own record holds for `whose` alone, and what the request service holds.
+fn would_here(ctx: &Ctx, name: &str, whose: &Whose<'_>, why: Problem) -> Problem {
+    let (here, watching) = held_here(ctx, whose);
     why.or_try(
         Remedy::new(format!(
             "For the lost device, run this now. The media server does not say who is in the \

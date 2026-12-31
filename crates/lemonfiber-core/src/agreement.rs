@@ -25,8 +25,8 @@
 //! is declared with, so a code added here reaches a client as a regenerated diff.
 
 use crate::error::codes::{
-    cred, gone, life, migrate, pair, plugin, rate, remove, repair, restore, setting, space, stack,
-    undo, update, wire,
+    cred, gone, life, migrate, pair, plugin, rate, reissue, remove, repair, restore, setting,
+    space, stack, undo, update, wire,
 };
 use crate::error::Code;
 
@@ -37,7 +37,7 @@ use crate::error::Code;
 /// an operator searching for the code reads what else that command refuses. Letting a
 /// download go raises the disk account's, because its offer is one line of that
 /// account.
-pub const MOVED: [Code; 17] = [
+pub const MOVED: [Code; 18] = [
     repair::STALE,
     restore::MOVED_ON,
     migrate::OFFER_MOVED,
@@ -51,6 +51,7 @@ pub const MOVED: [Code; 17] = [
     rate::PAUSING_MOVED,
     setting::SETTINGS_MOVED,
     remove::REMOVAL_MOVED,
+    reissue::REISSUE_MOVED,
     stack::RESET_MOVED,
     cred::REPLACEMENT_MOVED,
     pair::CERTIFICATE_MOVED,

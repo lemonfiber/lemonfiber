@@ -156,7 +156,6 @@ fn carries_agreement(command: &Command) -> bool {
             | Command::QualityUpgrade { confirm: true }
             | Command::Forget { confirm: true, .. }
             | Command::Invite(Inviting { confirm: true, .. })
-            | Command::Reissue(Reissuing { confirm: true, .. })
             | Command::Migrate(MigrateAction::Act {
                 confirmed: true,
                 ..
@@ -262,6 +261,7 @@ fn carries_offer(command: &Command) -> bool {
         // where the offer's own name is the only yes: dropped, nothing could be done; kept
         // silently, one nobody read the cost of.
         Command::Remove { agreement, .. }
+        | Command::Reissue(Reissuing { agreement, .. })
         | Command::Reset { agreement }
         | Command::Wiring(Linking::Fill(Filling { agreement, .. }))
         | Command::Credentials(

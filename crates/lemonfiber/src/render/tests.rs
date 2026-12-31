@@ -446,6 +446,7 @@ fn an_invitation() -> Outcome {
         withdrawn: Vec::new(),
         suspended: Vec::new(),
         rehearsed: false,
+        offer: None,
         standing: lemonfiber_core::model::InvitationStanding::Made,
         linked: lemonfiber_core::model::Linked::Made,
         entry: lemonfiber_core::model::InvitationEntry::default(),
