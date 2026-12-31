@@ -39,6 +39,20 @@ pub(crate) fn standing(ctx: &Ctx) -> bool {
         .is_some_and(|env| crate::config::held::shared_elsewhere(&lock(env)))
 }
 
+/// The lock held from here, where there is a configuration to keep one beside: for a stop
+/// whose containers read as failed until it is written down that lemonfiber stopped them.
+pub(crate) fn begun(ctx: &Ctx) -> Option<Hold> {
+    taken(ctx.settings.env_file.as_deref()?)
+}
+
+/// The lock beside `env`, held, where the directory `env` lies in is there.
+fn taken(env: &Path) -> Option<Hold> {
+    env.parent()
+        .is_some_and(Path::is_dir)
+        .then(|| Hold::shared(&lock(env)))
+        .flatten()
+}
+
 /// Each of `services` whose container is created and not started, read as starting.
 pub(crate) fn starting(services: &mut [Service]) {
     for service in services {
@@ -66,13 +80,9 @@ struct Marking {
 }
 
 impl Marking {
-    /// The lock held for `argv`, where it is such a command and there is a configuration to
-    /// keep one beside.
+    /// The lock held for `argv`, where it is such a command.
     fn held(&self, argv: &[String]) -> Option<Hold> {
-        let configured = self.env.parent().is_some_and(Path::is_dir);
-        (configured && changes(argv))
-            .then(|| Hold::shared(&lock(&self.env)))
-            .flatten()
+        changes(argv).then(|| taken(&self.env)).flatten()
     }
 }
 

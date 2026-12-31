@@ -26,6 +26,7 @@ use crate::ports::docker::Lifecycle;
 use crate::stack::compose::Action;
 
 use super::super::Ctx;
+use crate::config::held::Hold;
 
 use crate::config::paths::HALTED as RECORD;
 
@@ -73,7 +74,11 @@ pub(super) fn before(ctx: &Ctx, action: &Action, addressed: &[String]) {
 /// them under next time. An engine that will not answer leaves the record as it was.
 /// After a stop or a teardown, a service a mark says was left running that is now
 /// stopped is marked as stopped again.
-pub(crate) async fn after(ctx: &Ctx, action: &Action, addressed: &[String]) {
+///
+/// `working` is what [`crate::app::at_work::begun`] answered before the action ran, let go of once this
+/// is written, so no reading made meanwhile takes a container the stop addressed for one
+/// that fell over.
+pub(crate) async fn after(ctx: &Ctx, action: &Action, addressed: &[String], working: Option<Hold>) {
     if matches!(action, Action::Stop(_) | Action::Down) {
         crate::app::plugins::marking::stopped(ctx).await;
     }
@@ -101,6 +106,7 @@ pub(crate) async fn after(ctx: &Ctx, action: &Action, addressed: &[String]) {
         }
     }
     crate::app::record::keep_beside(ctx, RECORD, &record);
+    drop(working);
 }
 
 #[cfg(test)]

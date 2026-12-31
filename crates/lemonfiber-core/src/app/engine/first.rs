@@ -387,8 +387,9 @@ async fn halted_alone(ctx: &Ctx, parts: &[String]) -> Result<Vec<String>, String
     let mut command = ctx.settings.docker.command();
     command.push("stop".to_owned());
     command.extend(ids);
+    let working = crate::app::at_work::begun(ctx);
     let answered = stopping(ctx, &command).await;
-    super::halted::after(ctx, &Action::Stop(alone.clone()), &alone).await;
+    super::halted::after(ctx, &Action::Stop(alone.clone()), &alone, working).await;
     answered.map(|()| alone)
 }
 
@@ -463,10 +464,11 @@ async fn stopped(ctx: &Ctx, parts: &[String]) -> Result<Vec<String>, String> {
     let invocation = super::invocation(ctx, &[], &action)
         .await
         .map_err(|problem| problem.summary)?;
+    let working = crate::app::at_work::begun(ctx);
     let said = stopping(ctx, &invocation.command)
         .await
         .map(|()| invocation.addressed.clone());
-    super::halted::after(ctx, &action, &invocation.addressed).await;
+    super::halted::after(ctx, &action, &invocation.addressed, working).await;
     said
 }
 

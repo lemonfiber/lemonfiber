@@ -151,6 +151,7 @@ async fn stopped(
     leaving_behind: &[String],
     report: &mut LifecycleReport,
 ) -> Result<bool, Box<Problem>> {
+    let working = crate::app::at_work::begun(ctx);
     let output = ctx
         .seams
         .runner
@@ -160,7 +161,7 @@ async fn stopped(
     report.status = output.status;
     report.compose_said = super::failing::said(ctx, &output);
     let stopped = Action::Stop(leaving_behind.to_vec());
-    halted::after(ctx, &stopped, leaving_behind).await;
+    halted::after(ctx, &stopped, leaving_behind, working).await;
     report.still_going =
         crate::app::scheduled::still_going(ctx, &[], &stopped, leaving_behind).await;
     Ok(output.succeeded())
