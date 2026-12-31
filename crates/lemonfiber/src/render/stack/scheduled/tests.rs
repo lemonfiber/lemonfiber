@@ -102,6 +102,7 @@ fn a_plugin_asked_nothing_is_named_with_why_since_when_and_the_command() {
             why: "the answer did not read".to_owned(),
             at,
         }],
+        undecided: None,
     };
 
     let text = status(&report).text();
