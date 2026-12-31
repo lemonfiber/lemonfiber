@@ -62,7 +62,7 @@ async fn routed(ctx: &Ctx, proxy: &Restarting, routes: Vec<Route>) -> State {
     if ctx.dry_run {
         return proxy.would(Some(said(&served)), &said(&wanted));
     }
-    proxy.applying(ctx, fronting.apply(&wanted)).await
+    proxy.applying(ctx, Box::pin(fronting.apply(&wanted))).await
 }
 
 /// The filler of `proxy.front`, where it speaks the contract, and the id of the proxy

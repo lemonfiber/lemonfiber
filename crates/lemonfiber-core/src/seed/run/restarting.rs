@@ -15,6 +15,10 @@ use crate::wiring::{Filler, Fillers};
 
 pub(super) mod owed;
 
+/// Something being applied through an adapter, and how the upstream takes it up.
+pub(super) type Applying<'a> =
+    std::pin::Pin<Box<dyn std::future::Future<Output = Result<Applied, Failure>> + Send + 'a>>;
+
 /// An adapter, the upstream it fronts and the sibling it configures as that upstream's
 /// rehearsal: the services started again where what it applied is in force only once they
 /// restart.
@@ -67,11 +71,7 @@ impl Restarting {
     /// What `apply` comes to once it is made, as [`Self::taken_up`] says it, the restart it
     /// may need noted first and let go of once it came through. An upstream that already owed
     /// one is started again whatever `apply` answers.
-    pub(super) async fn applying(
-        &self,
-        ctx: &Ctx,
-        apply: impl std::future::Future<Output = Result<Applied, Failure>>,
-    ) -> State {
+    pub(super) async fn applying(&self, ctx: &Ctx, apply: Applying<'_>) -> State {
         match owed::noted(ctx, &self.upstream) {
             Ok(owed) => self.applied(ctx, owed, apply.await).await,
             Err(unnoted) => unnoted,

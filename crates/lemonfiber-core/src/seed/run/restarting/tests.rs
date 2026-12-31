@@ -422,8 +422,8 @@ async fn a_stopped_upstream_whose_network_went_is_created_again_before_it_restar
     );
 }
 
-fn applying(answered: Applied) -> impl std::future::Future<Output = Result<Applied, Failure>> {
-    std::future::ready(Ok(answered))
+fn applying(answered: Applied) -> super::Applying<'static> {
+    Box::pin(std::future::ready(Ok(answered)))
 }
 
 /// What the upstream answers after a restart that failed is what was written to it, so only
@@ -472,15 +472,18 @@ async fn nothing_is_applied_where_its_restart_cannot_be_noted() {
     let ctx = machine("restarting-unnoted", ran());
     let at = crate::app::targets::beside_env(&ctx, crate::config::paths::OWED_RESTARTS);
     assert!(at.is_some_and(|at| std::fs::write(at, "not a record").is_ok()));
-    let asked = std::cell::Cell::new(false);
+    let asked = std::sync::atomic::AtomicBool::new(false);
 
     let state = restarting()
-        .applying(&ctx, async {
-            asked.set(true);
-            Ok(Applied::Now)
-        })
+        .applying(
+            &ctx,
+            Box::pin(async {
+                asked.store(true, std::sync::atomic::Ordering::Relaxed);
+                Ok(Applied::Now)
+            }),
+        )
         .await;
 
     assert!(matches!(state, State::Failed { .. }), "{state:?}");
-    assert!(!asked.get());
+    assert!(!asked.into_inner());
 }

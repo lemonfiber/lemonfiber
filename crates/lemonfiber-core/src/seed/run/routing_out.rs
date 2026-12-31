@@ -83,7 +83,7 @@ async fn routed(ctx: &Ctx, restarting: &Restarting, wanted: &RouteOut) -> State 
         let written = intake.set_route_out(wanted).await;
         written.map(|()| Applied::OnRestart)
     };
-    restarting.applying(ctx, writing).await
+    restarting.applying(ctx, Box::pin(writing)).await
 }
 
 #[cfg(test)]
