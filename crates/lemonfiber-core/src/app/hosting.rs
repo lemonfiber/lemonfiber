@@ -343,8 +343,8 @@ async fn remove(ctx: &Ctx, what: Hostable) -> Result<Changed, Box<Problem>> {
     }
     if super::targets::configured(ctx) {
         answered(ctx, what, false);
-        settled_guard(ctx, what);
     }
+    settled_guard(ctx, what);
     if let Some(job) = judging::job(what) {
         waking::forget(ctx, job);
     }

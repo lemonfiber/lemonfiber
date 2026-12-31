@@ -14,40 +14,118 @@ jobs:
       matrix:
         os: [macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    timeout-minutes: 90
     defaults:
       run:
         shell: bash
     steps:
+      - name: The files as they are committed
+        run: git config --global core.longpaths true && git config --global core.autocrlf false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           submodules: recursive
       - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - name: The binary, and a docker that answers everything
+      - name: A guard that ends when it is told to, and the check over this machine's own manager
         run: |
-          RUSTFLAGS=--cap-lints=warn cargo build -p lemonfiber --locked
-          mkdir -p "$HOME/bin" "$RUNNER_TEMP/docker"
-          cp target/debug/lemonfiber* "$HOME/bin/"
-          printf 'fn main() { println!("28.5.0"); }\n' > "$RUNNER_TEMP/docker/docker.rs"
-          rustc -o "$HOME/bin/docker$([ "$RUNNER_OS" = Windows ] && echo .exe)" "$RUNNER_TEMP/docker/docker.rs"
-      - name: The guard ends with the data location, and the next start asked for starts it again
-        run: |
-          set +e -uo pipefail
-          export PATH="$HOME/bin:$PATH"
           at() { if [ "$RUNNER_OS" = Windows ]; then cygpath -w "$1"; else echo "$1"; fi; }
-          state() { lemonfiber hosting --json | python3 -c 'import json,sys; print([one["standing"] for one in json.load(sys.stdin)["data"]["commands"] if one["name"] == "watch"][0])'; }
-          library="$HOME/library"; mkdir -p "$library"
-          lemonfiber config set DATA_ROOT "$(at "$library")"; lemonfiber hosting install watch | head -4
-          sleep 10; echo "installed: $(state)"
-          mv "$library" "$library-gone"
-          for _ in $(seq 60); do sleep 3; [ "$(state)" != hosted ] && break; done
-          echo "after the location went: $(state)"
-          find "$HOME" -name guard-stopped.json -not -path '*/node_modules/*' 2>/dev/null | while read -r one; do echo "$one"; cat "$one"; done
-          find "$HOME" -name watch.log 2>/dev/null | while read -r one; do tail -8 "$one"; done
-          mv "$library-gone" "$library"
-          lemonfiber up tv < /dev/null > said 2>&1; echo "exit $?"; tail -20 said
-          sleep 10; echo "after the start: $(state)"
-          grep -q "was started again" said || { echo "the start does not say so"; exit 1; }
-          [ "$(state)" = hosted ] || { echo "the guard was not started again"; exit 1; }
+          here="$HOME/guarding"; mkdir -p "$here/config" "$here/data/hosted"
+          printf 'fn main() { while !std::path::Path::new(r"%s").exists() { std::thread::sleep(std::time::Duration::from_millis(200)); } std::process::exit(1); }\n' "$(at "$here/end")" > "$here/guard.rs"
+          guard="$here/guard$([ "$RUNNER_OS" = Windows ] && echo .exe || true)"
+          rustc -o "$guard" "$here/guard.rs"
+          { echo "PROBE_HERE=$(at "$here")"; echo "PROBE_GUARD=$(at "$guard")"; echo "PROBE_HOME=$(at "$HOME")"; } >> "$GITHUB_ENV"
+          cat >> crates/lemonfiber-core/src/app/boot/tests.rs <<'RS'
+
+          /// The guard's job over this machine's own service manager.
+          #[tokio::test]
+          async fn probe_a_guard_that_ended_is_started_again_by_this_machine() {
+              use crate::app::command::{Hostable, Keeping};
+              use crate::ports::hosting::{Host, Standing};
+              use std::path::PathBuf;
+              let set = |name: &str| PathBuf::from(std::env::var(name).unwrap());
+              let (here, home) = (set("PROBE_HERE"), set("PROBE_HOME"));
+              let local: Arc<dyn crate::ports::Runner> = Arc::new(lemonfiber_adapters::Local);
+              let host: Arc<dyn Host> = if cfg!(windows) {
+                  Arc::new(lemonfiber_adapters::TaskScheduler::over(here.join("tasks"), local))
+              } else {
+                  Arc::new(lemonfiber_adapters::Launchd::over(home.join("Library/LaunchAgents"), local))
+              };
+              let end = here.join("end");
+              let runs = |wanted: bool| {
+                  let host = host.clone();
+                  async move {
+                      for _ in 0..60 {
+                          let held = host.standing("watch").await.unwrap();
+                          if (held.standing == Standing::Running) == wanted {
+                              return true;
+                          }
+                          tokio::time::sleep(Duration::from_millis(500)).await;
+                      }
+                      false
+                  }
+              };
+              let heard = Arc::new(Heard::default());
+              let ctx = a_context()
+                  .filesystem(Arc::new(lemonfiber_adapters::Disk))
+                  .settings(Settings {
+                      env_file: Some(here.join("config").join(".env")),
+                      stack_dir: Some(here.join("data").join("stack")),
+                      program: Some(set("PROBE_GUARD")),
+                      hosted: Some(here.join("data").join("hosted")),
+                      ..Settings::default()
+                  })
+                  .build()
+                  .with_started(Arc::new(plugged_in(1_000)))
+                  .with_hosting(host.clone())
+                  .with_narrator(heard.clone());
+              let what = Hostable::Watch;
+              let install = Keeping::Install { what, forms: Vec::new() };
+              assert!(crate::app::hosting::hosting(&ctx, install).await.is_ok());
+              assert!(runs(true).await, "installed, and does not run");
+
+              super::guard_stops(&ctx).await;
+              super::guard_ended(&ctx).await;
+              std::fs::write(&end, "").unwrap();
+              assert!(runs(false).await, "it does not end");
+              std::fs::remove_file(&end).unwrap();
+              tokio::time::sleep(Duration::from_secs(20)).await;
+              assert!(runs(false).await, "the manager starts it again by itself");
+              println!("PROBE ended by itself, and stays stopped");
+
+              assert!(super::left_stopped(&ctx.clone().by_itself()).await.is_err());
+              tokio::time::sleep(Duration::from_secs(3)).await;
+              assert!(runs(false).await && heard.said().is_empty(), "a start nobody asked for started it");
+              println!("PROBE a start nobody asked for leaves it stopped");
+
+              assert!(super::left_stopped(&ctx).await.is_ok());
+              println!("PROBE said: {:?}", heard.said());
+              assert!(heard.said().iter().any(|one| one.ends_with("and was started again")));
+              assert!(runs(true).await, "it does not run again");
+              println!("PROBE the next start asked for has it running again");
+
+              std::fs::write(&end, "").unwrap();
+              assert!(runs(false).await);
+              std::fs::remove_file(&end).unwrap();
+              assert!(super::left_stopped(&ctx).await.is_ok());
+              tokio::time::sleep(Duration::from_secs(5)).await;
+              assert!(runs(false).await && heard.said().len() == 1, "one that was stopped was started");
+              println!("PROBE one that did not end by itself stays stopped");
+
+              assert!(crate::app::hosting::hosting(&ctx, Keeping::Remove { what }).await.is_ok());
+          }
+          RS
+      - name: The check
+        run: RUSTFLAGS=--cap-lints=warn cargo test -p lemonfiber-core --lib --locked -- --nocapture --exact app::boot::tests::probe_a_guard_that_ended_is_started_again_by_this_machine
+      - name: The same without the cure, which must fall
+        run: |
+          python3 - <<'PY'
+          path = "crates/lemonfiber-core/src/app/boot/drive.rs"
+          text = open(path, encoding="utf-8").read()
+          cure = "if !ctx.dry_run && kept::taken_up(ctx) {"
+          assert text.count(cure) == 1
+          open(path, "w", encoding="utf-8").write(text.replace(cure, "if false && !ctx.dry_run && kept::taken_up(ctx) {"))
+          PY
+          rm -f "$HOME/guarding/end"
+          if RUSTFLAGS=--cap-lints=warn cargo test -p lemonfiber-core --lib --locked -- --nocapture --exact app::boot::tests::probe_a_guard_that_ended_is_started_again_by_this_machine > told 2>&1; then cat told; echo "it did not fall"; exit 1; fi
+          tail -15 told; grep -q "PROBE a start nobody asked for leaves it stopped" told
