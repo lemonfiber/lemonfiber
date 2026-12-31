@@ -435,10 +435,7 @@ async fn named(ctx: &Ctx) -> (Vec<String>, usize) {
 #[tokio::test]
 async fn an_account_whose_invitation_was_just_over_is_left_to_the_decline_service() {
     let accounts = [account("1", Some(Locks::Never))];
-    for (tag, seconds, repairs) in [
-        ("just-over", SECONDS_TO_PUT_BACK - 1, 0),
-        ("long-over", SECONDS_TO_PUT_BACK, 1),
-    ] {
+    for (tag, seconds, repairs) in [("just-over", 359, 0), ("long-over", 360, 1)] {
         let over = |ctx: &Ctx| ctx.stamp().earlier(seconds);
 
         let (ctx, _) = machine(tag, vec![media::answered(&accounts)], media::taken());

@@ -43,7 +43,7 @@ const SECONDS_TO_SETTLE: u64 = 5 * 60;
 
 /// How long after an invitation is over the decline service may take to put back how many wrong
 /// passwords its account allows, in seconds.
-pub(crate) const SECONDS_TO_PUT_BACK: u64 = 2 * 60;
+pub(crate) const SECONDS_TO_PUT_BACK: u64 = 6 * 60;
 
 pub(crate) use crate::config::paths::INVITATIONS as RECORD;
 
