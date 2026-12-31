@@ -10,7 +10,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  NARROW: "test(restore) | test(restoring) | test(staying) | test(after_restore) | test(admitting) | test(reprov) | test(proving) | test(removal) | test(media::)"
+  NARROW: ""
 
 jobs:
   windows:
