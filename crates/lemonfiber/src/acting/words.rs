@@ -36,7 +36,7 @@ use super::Stage;
 use crate::ui::Asked;
 use lemonfiber_error::plural::s;
 use shapes::{
-    agreed, choosing, dimmed, elsewhere, named, read, setting, shortened, typing, AGREEING,
+    agreed, choosing, dimmed, named, read, setting, shortened, through, typing, AGREEING,
 };
 use titles::{
     asked, changing, keeping, narrowing, righting, sending, titled, ASK, CAME, DOOR, KEEPS_GOING,
@@ -417,17 +417,9 @@ fn beginning(lasting: &Lasting, begun: &Begun, rows: usize, across: usize) -> Ve
 
 /// What a walk has said so far, or that it has not said anything yet.
 fn walking(reading: &Reading, rows: usize, across: usize) -> Vec<Line<'static>> {
-    let (shown, above, below) = reading.window(rows.saturating_sub(2));
-    let mut lines: Vec<Line<'static>> = if shown.is_empty() {
-        vec![dimmed(WALKING, across)]
-    } else {
-        shown
-            .into_iter()
-            .map(|line| Line::raw(shortened(line, across)))
-            .collect()
-    };
-    if let Some(place) = elsewhere(above, below) {
-        lines.push(dimmed(&place, across));
+    let mut lines = through(reading, rows.saturating_sub(2), across);
+    if lines.is_empty() {
+        lines.push(dimmed(WALKING, across));
     }
     lines.push(Line::raw(""));
     lines.push(dimmed(WATCHING, across));

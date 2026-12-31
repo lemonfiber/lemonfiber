@@ -7,7 +7,7 @@ fn nine() -> Reading {
 
 /// What the box shows, as one piece of text.
 fn shown(reading: &Reading, rows: usize) -> String {
-    reading.window(rows).0.join("\n")
+    reading.window(rows, 80).0.join("\n")
 }
 
 /// A reading opens at the first line and says how much is under it.
@@ -15,7 +15,7 @@ fn shown(reading: &Reading, rows: usize) -> String {
 fn a_reading_opens_at_the_beginning() {
     let reading = nine();
 
-    let (shown, above, below) = reading.window(4);
+    let (shown, above, below) = reading.window(4, 80);
 
     assert_eq!(shown, vec!["line 0", "line 1", "line 2", "line 3"]);
     assert_eq!((above, below), (0, 5));
@@ -30,7 +30,10 @@ fn moving_through_it_and_back_lands_where_it_started() {
     reading.forward();
     reading.forward();
     assert_eq!(shown(&reading, 2), "line 2\nline 3");
-    assert_eq!(reading.window(2), (vec!["line 2", "line 3"], 2, 5));
+    assert_eq!(
+        reading.window(2, 80),
+        (vec!["line 2".to_owned(), "line 3".to_owned()], 2, 5)
+    );
 
     reading.back();
     reading.back();
@@ -50,7 +53,7 @@ fn the_ends_of_a_reading_hold() {
         reading.forward();
     }
     assert_eq!(shown(&reading, 3), "line 8");
-    assert_eq!(reading.window(3), (vec!["line 8"], 8, 0));
+    assert_eq!(reading.window(3, 80), (vec!["line 8".to_owned()], 8, 0));
 }
 
 /// A reading with nothing in it is a box that says nothing rather than a move
@@ -63,12 +66,51 @@ fn a_reading_over_nothing_moves_nowhere() {
     reading.forward();
     reading.back();
 
-    assert_eq!(reading.window(5), (Vec::new(), 0, 0));
+    assert_eq!(reading.window(5, 80), (Vec::new(), 0, 0));
 }
 
 /// A box with no room shows nothing and still counts what it has not shown, so
 /// the count under it is never a claim that there is nothing.
 #[test]
 fn a_box_with_no_room_still_counts_what_it_holds() {
-    assert_eq!(nine().window(0), (Vec::new(), 0, 9));
+    assert_eq!(nine().window(0, 80), (Vec::new(), 0, 9));
+}
+
+/// A box is narrower than a personal link on most terminals, and a link that lacks a part
+/// opens nothing: every character of it is on the screen, whatever the width.
+#[test]
+fn a_line_longer_than_the_box_goes_on_in_the_next_row() {
+    let link = format!("  http://192.168.1.20:5056/invitation/{}", "k7Q".repeat(14));
+    let reading = Reading::of(vec![
+        "They choose it at this link:".to_owned(),
+        link.clone(),
+        String::new(),
+        "It works once.".to_owned(),
+    ]);
+    for across in [20, 54, 82, 200] {
+        let (shown, above, below) = reading.window(40, across);
+
+        assert!(
+            shown.iter().all(|row| row.chars().count() <= across),
+            "{across}: {shown:?}"
+        );
+        assert!(shown.concat().contains(&link), "{across}: {shown:?}");
+        assert!(shown.contains(&String::new()), "{across}: {shown:?}");
+        assert_eq!((above, below), (0, 0));
+    }
+}
+
+/// A line the box ends in the middle of is not one that was read.
+#[test]
+fn a_line_that_does_not_fit_whole_is_counted_below() {
+    let reading = Reading::of(vec![
+        "one".to_owned(),
+        "two ".repeat(20),
+        "three".to_owned(),
+    ]);
+
+    let (shown, above, below) = reading.window(3, 20);
+
+    assert_eq!(shown.len(), 3);
+    assert_eq!((above, below), (0, 2));
 }

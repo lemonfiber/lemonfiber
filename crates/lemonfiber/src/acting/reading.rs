@@ -15,6 +15,7 @@
 //! so the two surfaces cannot come to say different things about one stack.
 
 use lemonfiber_error::Problem;
+use lemonfiber_words::text::{plain, wrapped, Overrun};
 
 use super::{Press, Stage, Wanted};
 
@@ -62,20 +63,40 @@ impl Reading {
         }
     }
 
-    /// What the box shows, and how many lines lie either side of it.
-    pub(crate) fn window(&self, rows: usize) -> (Vec<&str>, usize, usize) {
-        let shown: Vec<&str> = self
-            .lines
-            .iter()
-            .skip(self.at)
-            .take(rows)
-            .map(String::as_str)
-            .collect();
+    /// What a box of this many rows, each this many characters across, shows, and how many
+    /// lines lie either side of it.
+    ///
+    /// A line too long for a row goes on in the next one: a personal link or what a yes
+    /// comes to is worth nothing with a part of it left out. One the box ends in the middle
+    /// of is counted among those below it.
+    pub(crate) fn window(&self, rows: usize, across: usize) -> (Vec<String>, usize, usize) {
+        let mut shown: Vec<String> = Vec::new();
+        let mut whole = 0_usize;
+        for line in self.lines.iter().skip(self.at) {
+            let folded = folded(line, across);
+            let left = rows.saturating_sub(shown.len());
+            let ends = folded.len() <= left;
+            shown.extend(folded.into_iter().take(left));
+            if !ends {
+                break;
+            }
+            whole = whole.saturating_add(1);
+        }
         let below = self
             .lines
             .len()
-            .saturating_sub(self.at.saturating_add(shown.len()));
+            .saturating_sub(self.at.saturating_add(whole));
         (shown, self.at, below)
+    }
+}
+
+/// `line` made safe for a terminal, on as many rows of this width as it needs.
+fn folded(line: &str, across: usize) -> Vec<String> {
+    let said = plain(line);
+    if said.chars().count() <= across {
+        vec![said]
+    } else {
+        wrapped(&said, across.max(1), Overrun::Broken)
     }
 }
 
