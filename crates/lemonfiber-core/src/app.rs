@@ -133,9 +133,9 @@ pub use rehearsal::{carried, permitted, Asked, Rehearsal};
 pub use setup::SetupAction;
 
 pub use engine::{
-    claimed, diagnose, in_flight_report, offline, pull_progress, released, start_progress, started,
-    unstarted, Claim, Containers, InFlightReport, InstallOffered, InstallsAgreed, LogsReport,
-    Offline, Unfinished, Waiting, INSTALL_REFUSALS, LOCKFILE,
+    claimed, diagnose, in_flight, offline, pull_progress, released, start_progress, started,
+    unstarted, Because, Claim, Containers, InFlightReport, InstallOffered, InstallsAgreed,
+    LogsReport, Offline, Unfinished, Unread, Waiting, INSTALL_REFUSALS, LOCKFILE,
 };
 pub use notify::{notify, Notified, CHANNEL_CHECK};
 use self_update::standing as stands;
@@ -144,10 +144,8 @@ pub use walkthrough::{walkthrough, worth_offering};
 pub use watch::{supervise, WATCH};
 pub use {invite::REFUSALS as INVITE_REFUSALS, scheduled::REFUSALS as SCHEDULED_REFUSALS};
 
-/// Every refusal a run on the stack answers with, by its code: another run holding it, a
-/// registry refusing it or limiting its rate, a project the operator edited, a data location it
-/// cannot write from, a mount source linked or another user's, and a restart of what waits.
-pub const REFUSALS: [Code; 8] = [
+/// Every refusal a run on the stack answers with, by its code.
+pub const REFUSALS: [Code; 9] = [
     ALREADY_WORKING,
     REGISTRY_REFUSED,
     crate::error::codes::stack::PROJECT_EDITED,
@@ -156,6 +154,7 @@ pub const REFUSALS: [Code; 8] = [
     crate::error::codes::life::MOUNT_UNOWNED,
     crate::error::codes::life::PULL_THROTTLED,
     crate::error::codes::life::RESTART_UNMET,
+    crate::error::codes::life::CLIENT_SILENT,
 ];
 
 /// Ask the engine to act on a set of services, which five commands do identically.
@@ -192,7 +191,7 @@ async fn halted(ctx: &Ctx, halting: &Halting) -> Result<Outcome, Box<Problem>> {
 /// What is still coming down inside what stopping `forms`, or the named `services` of them,
 /// would stop.
 async fn interrupted(ctx: &Ctx, forms: &[String], services: &[String]) -> Outcome {
-    Outcome::InFlight(in_flight_report(ctx, forms, services).await)
+    Outcome::InFlight(in_flight(ctx, forms, services).await)
 }
 
 /// The download queue read, or one healing pass run now.

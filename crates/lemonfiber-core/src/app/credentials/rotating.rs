@@ -190,7 +190,8 @@ async fn administrator(ctx: &Ctx, held: &Held, fillers: &crate::wiring::Fillers)
                      it with. Nothing was written; the recorded password is the one it was \
                      before.",
                     server.name()
-                ),
+                )
+                .into(),
             },
         ),
         Err(Replacing::Unproven(detail)) => unproven(held, &detail),

@@ -510,6 +510,7 @@ async fn explaining(ctx: &Ctx, word: &[String], json: bool, rehearsing: bool) ->
 /// The exit code is the outcome's own, so what a run reports and what it exits with
 /// cannot disagree.
 async fn answered(command: Command, ctx: &Ctx, json: bool) -> ExitCode {
+    engine::name_beforehand(ctx, &command, json).await;
     match dispatch(command, ctx).await {
         Ok(outcome) => {
             if !json {

@@ -108,7 +108,9 @@ async fn a_setting_declared_unmanaged_is_refused_with_the_reason_they_gave() {
     let outcome = set(&context, Setting::to("PUID", "1001")).await;
 
     assert_eq!(stance(&outcome), Some(Stance::Blocked));
-    let why = reviewed(&outcome).and_then(|review| review.refusal);
+    let why = reviewed(&outcome)
+        .and_then(|review| review.refusal)
+        .map(|why| why.why());
     assert!(
         why.is_some_and(|why| why.contains("match my NAS")),
         "the refusal does not carry the reason they gave"
@@ -239,6 +241,26 @@ async fn a_change_asked_to_wait_lets_what_is_coming_down_finish_before_it_weighs
     assert_eq!(
         on_disk(&path, crate::config::TORRENT_KEY).as_deref(),
         Some("off")
+    );
+}
+
+/// A wait asked of a change that drops no way of downloading waits for nothing.
+#[tokio::test]
+async fn a_change_that_drops_no_protocol_waits_for_nothing() {
+    let path = env_at("waited-for-nothing", "DATA_ROOT=/srv/old\n");
+    let ctx = ctx(path.to_path_buf());
+    let outcome = set(
+        &ctx,
+        Setting::to(crate::config::DATA_ROOT_KEY, "/srv/new")
+            .agreed(true)
+            .waiting(Waiting::ForTheDownloads),
+    )
+    .await;
+
+    assert_eq!(stance(&outcome), Some(Stance::Applied));
+    assert_eq!(
+        on_disk(&path, crate::config::DATA_ROOT_KEY).as_deref(),
+        Some("/srv/new")
     );
 }
 
@@ -437,7 +459,9 @@ async fn a_replacement_key_the_indexer_refuses_never_reaches_the_file() {
         on_disk(&path, INDEXER_APIKEY_KEY).as_deref(),
         Some("old-key")
     );
-    let why = reviewed(&outcome).and_then(|review| review.refusal);
+    let why = reviewed(&outcome)
+        .and_then(|review| review.refusal)
+        .map(|why| why.why());
     assert!(
         why.is_some_and(|why| why.contains("the one in force was kept")
             && why.contains("Correct the indexer's API key")),
@@ -512,7 +536,9 @@ async fn a_replacement_nothing_could_prove_is_refused_even_when_confirmed() {
 
         assert_eq!(stance(&held), Some(Stance::Blocked));
         assert_eq!(on_disk(&path, PROVIDER_TLS_KEY).as_deref(), Some("on"));
-        let why = reviewed(&held).and_then(|review| review.refusal);
+        let why = reviewed(&held)
+            .and_then(|review| review.refusal)
+            .map(|why| why.why());
         assert!(
             why.is_some_and(|why| why.contains("the one in force was kept")
                 && why.contains("Reach the Usenet provider over TLS")),
@@ -535,7 +561,9 @@ async fn a_replacement_the_product_cannot_read_leaves_the_file_alone() {
 
     assert_eq!(stance(&outcome), Some(Stance::Blocked));
     assert_eq!(on_disk(&path, PROVIDER_PORT_KEY).as_deref(), Some("563"));
-    let why = reviewed(&outcome).and_then(|review| review.refusal);
+    let why = reviewed(&outcome)
+        .and_then(|review| review.refusal)
+        .map(|why| why.why());
     assert!(
         why.is_some_and(|why| why.contains("1 to 65535")),
         "the refusal says nothing a port could be corrected to"

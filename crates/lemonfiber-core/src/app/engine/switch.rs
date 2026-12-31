@@ -218,6 +218,7 @@ async fn moving(
         rehearsed: ctx.dry_run,
         status: None,
         compose_said: None,
+        down: Vec::new(),
         services: Vec::new(),
         condition: None,
         stack_edits,

@@ -123,6 +123,7 @@ pub(super) fn what_is_installed() -> lemonfiber_core::plugin::Installs {
                 asks: "GET /api/v1/libraries".to_owned(),
                 why: "a plugin whose service does not answer is not installed".to_owned(),
                 came_to: Some(lemonfiber_core::plugin::Verdict::Passed),
+                said: Vec::new(),
             }],
             against: Some(lemonfiber_core::plugin::Evidence::Service),
             verified: Some(lemonfiber_core::plugin::Verification {

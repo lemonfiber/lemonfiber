@@ -59,6 +59,8 @@ pub mod releases;
 pub(crate) mod requested;
 pub mod scheduled;
 pub mod seasons;
+pub(crate) mod services_room;
+pub(crate) mod standing;
 pub mod storage;
 pub(crate) mod stranded;
 pub mod telling;

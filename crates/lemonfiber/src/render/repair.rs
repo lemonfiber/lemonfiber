@@ -124,7 +124,7 @@ pub(crate) fn reversed(report: &Reversal) -> Lines {
     if !report.noted.is_empty() {
         lines.put("Worth knowing:");
         for note in &report.noted {
-            lines.put(format!("  {}", note.because));
+            lines.put(format!("  {}", note.because.to_the_operator()));
         }
     }
     if report.rehearsed {

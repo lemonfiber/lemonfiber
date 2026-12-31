@@ -1,14 +1,14 @@
 use crate::app::Ctx;
 use crate::config::{Protocols, Settings};
-use crate::model::{BootOutcome, BootReport, BootTunnel};
+use crate::model::{BootOutcome, BootReport, BootTunnel, Down, Fell};
 use crate::test_support::spoke;
 use crate::test_support::Holds as _;
 
-use super::super::kept_apart;
 use super::super::tests::{
     asked, asked_for_the_library, awake, ctx_answering, ctx_at, ctx_coming_back, never_there,
     plugged_in, run, settings_at, Machine,
 };
+use super::super::{confirmed, kept_apart};
 use super::{booted, verified};
 
 /// What the read answers for `ctx`, or why it refused.
@@ -229,17 +229,57 @@ async fn what_did_not_follow_a_start_at_boot_is_kept_and_not_answered() {
         .unwrap_or_else(|why| unreachable!("the stack came back: {why:?}"));
     report.unsettled = vec![crate::model::Unsettled {
         step: "The proxy's routes".to_owned(),
-        why: "it did not answer".to_owned(),
+        why: crate::error::Reason::quoting("it did not answer", vec!["a line it wrote".to_owned()]),
         remedy: crate::error::Remedy::new("Try it again").with_detail("lemonfiber seed"),
     }];
 
     let tunnel = BootTunnel::NotChecked;
     verified(&ctx, BootOutcome::Passed, Some(&report), tunnel, None).await;
 
-    let kept = read(&ctx).await.unwrap_or_default().verified;
+    let kept = read(&ctx).await.unwrap_or_default();
     assert_eq!(
-        kept.map(|one| one.unsettled).as_ref(),
+        kept.verified.clone().map(|one| one.unsettled).as_ref(),
         Some(&report.unsettled)
     );
+    let keys = crate::app::outcome::unquoted::boot(kept).verified;
+    assert_eq!(
+        keys.map(|one| {
+            one.unsettled
+                .iter()
+                .map(|left| left.why.to_the_operator())
+                .collect::<Vec<_>>()
+        }),
+        Some(vec!["it did not answer".to_owned()])
+    );
     assert!(kept_apart(report).unsettled.is_empty());
+}
+
+/// **A boot after which a service did not stay up did not come back**, and names it.
+#[tokio::test]
+async fn a_boot_after_which_a_service_did_not_stay_up_is_read_as_failed_naming_it() {
+    let (settings, dir) = settings_at("kept-down");
+    let ctx = ctx_coming_back(settings).holding(dir);
+    asked_for_the_library(&ctx);
+    let mut report = run(&ctx)
+        .await
+        .unwrap_or_else(|why| unreachable!("the stack came back: {why:?}"));
+    report.down = vec![Down {
+        service: "server".to_owned(),
+        name: "The server".to_owned(),
+        how: Fell::KeepsRestarting,
+        said: Vec::new(),
+        because: None,
+    }];
+
+    confirmed(&ctx, &report).await;
+
+    let kept = read(&ctx).await.unwrap_or_default();
+    assert_eq!(
+        kept.verified.map(|one| (one.outcome, one.said)),
+        Some((
+            BootOutcome::Failed,
+            Some("The server did not stay up".to_owned())
+        ))
+    );
+    assert_eq!(kept.failed_boots, Some(0));
 }

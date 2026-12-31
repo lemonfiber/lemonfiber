@@ -218,13 +218,13 @@ pub(crate) async fn propagated(ctx: &Ctx, fillers: &Fillers) -> Vec<Propagation>
     };
     let consumer = consumer(&indexer.name);
     let given = match configured {
-        Err(reason) => return vec![Propagation::failed(&consumer, &reason)],
+        Err(reason) => return vec![Propagation::failed(&consumer, reason)],
         Ok(given) => given,
     };
     if let Some(withheld) = withholds(fillers, indexer) {
         return vec![Propagation::failed(
             &consumer,
-            &withheld.reason(&indexer.name),
+            withheld.reason(&indexer.name),
         )];
     }
     let registered = super::registered_names(fillers);
@@ -237,12 +237,12 @@ pub(crate) async fn propagated(ctx: &Ctx, fillers: &Fillers) -> Vec<Propagation>
     vec![match wiring.state {
         State::Wired | State::AlreadyWired => Propagation::updated(&consumer),
         State::Unmatched { reason } | State::Skipped { reason } | State::Refused { reason } => {
-            Propagation::failed(&consumer, &reason)
+            Propagation::failed(&consumer, reason)
         }
-        State::Failed { detail } => Propagation::failed(&consumer, &detail),
+        State::Failed { detail } => Propagation::failed(&consumer, detail),
         _ => Propagation::failed(
             &consumer,
-            &format!("{} did not say it holds your indexer", indexer.name),
+            format!("{} did not say it holds your indexer", indexer.name),
         ),
     }]
 }

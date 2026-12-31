@@ -33,6 +33,13 @@
       "description": "The proof's id, which its verdict is reported against.",
       "type": "string"
     },
+    "said": {
+      "description": "The last lines the service it asks wrote, where asking it established nothing; the\noperator's alone, and absent to every other credential.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
     "why": {
       "description": "Why it is worth asserting.",
       "type": "string"

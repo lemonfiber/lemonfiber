@@ -170,7 +170,7 @@ fn shared(target: String, others: &BTreeSet<String>) -> Noted {
     let names: Vec<&str> = others.iter().map(String::as_str).collect();
     Noted {
         target,
-        because: format!("files of {} are in it, so it is left", names.join(", ")),
+        because: format!("files of {} are in it, so it is left", names.join(", ")).into(),
     }
 }
 
@@ -181,6 +181,7 @@ fn written(path: &Path, service: &str) -> Noted {
         because: format!(
             "it holds what {service} wrote there itself, so it is left; delete it if you do \
              not want to keep what is in it"
-        ),
+        )
+        .into(),
     }
 }

@@ -203,7 +203,8 @@ async fn a_secret_entered_where_what_runs_cannot_be_read_names_each_reader() {
         assert!(
             entering
                 .as_ref()
-                .and_then(|one| one.unrestarted.as_deref())
+                .and_then(|one| one.unrestarted.as_ref())
+                .map(crate::error::Reason::why)
                 .is_some_and(|said| said.contains("what runs could not be read")
                     && said.contains("lemonfiber up --service console")),
             "{entering:?}"

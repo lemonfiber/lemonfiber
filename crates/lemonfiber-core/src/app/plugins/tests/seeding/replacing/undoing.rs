@@ -39,7 +39,10 @@ async fn replacing_once(mut ctx: Ctx, before: String) -> (Ctx, String, String, O
 
 /// Whether anything `reversal` says beyond what went back contains `words`.
 fn says(reversal: &Reversal, words: &str) -> bool {
-    reversal.noted.iter().any(|one| one.because.contains(words))
+    reversal
+        .noted
+        .iter()
+        .any(|one| one.because.why().contains(words))
 }
 
 #[tokio::test(start_paused = true)]

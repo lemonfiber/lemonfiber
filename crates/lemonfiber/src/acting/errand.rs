@@ -201,7 +201,9 @@ impl Errand {
         let (fills, said) = self.accepts?;
         let called_for = match outcome {
             Outcome::Restore(restoration) => restoration.would.relocation.is_some(),
-            Outcome::Update(report) => !report.in_flight.is_empty(),
+            Outcome::Update(report) => {
+                !report.in_flight.is_empty() || !report.in_flight_unread.is_empty()
+            }
             _ => false,
         };
         called_for.then_some((fills, said))

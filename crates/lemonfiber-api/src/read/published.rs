@@ -67,8 +67,8 @@ pub fn every() -> Vec<Read> {
 /// the ruling its route makes: the logs, which open a stream, and the bundle and the
 /// pictures, which are files.
 pub(crate) const BESIDE: &[(&str, Ruled)] = &[
-    (LOGS, Ruled::AllButAMember),
-    (BUNDLE, Ruled::AllButAMember),
+    (LOGS, Ruled::LogReaders),
+    (BUNDLE, Ruled::LogReaders),
     (POSTER, Ruled::As(TITLE)),
     (BACKDROP, Ruled::As(TITLE)),
     (ASKABLE_POSTER, Ruled::As(ASKABLE)),
@@ -78,8 +78,8 @@ pub(crate) const BESIDE: &[(&str, Ruled)] = &[
 /// Who a read served beside the table is given to, as its route rules.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Ruled {
-    /// Everyone but a member, the one check a route that reaches no command makes.
-    AllButAMember,
+    /// Whoever may read the lines the services wrote, since what it answers holds some.
+    LogReaders,
     /// Whoever the table read named here is given to: the read its route asks about.
     As(&'static str),
 }

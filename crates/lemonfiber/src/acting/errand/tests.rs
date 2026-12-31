@@ -272,7 +272,9 @@ fn an_update(coming: &[&str]) -> Outcome {
         state: lemonfiber_core::update::State::UpdatesAvailable,
         changes: Vec::new(),
         in_flight: coming.iter().map(|one| (*one).to_owned()).collect(),
+        in_flight_unread: Vec::new(),
         interrupted: Vec::new(),
+        interrupted_unread: Vec::new(),
         interrupts: Vec::new(),
         proxy: None,
         backs_up: false,
@@ -322,6 +324,30 @@ fn an_update_with_nothing_coming_down_asks_nobody_to_wait_for_it() {
         matches!(&plain, Some(Stage::Agreeing { given, .. })
             if given.asked().wait == Waiting::Never),
         "a run with nothing to wait for offered the wait anyway"
+    );
+}
+
+/// A download client that did not say what it is downloading calls for the wait as a
+/// transfer does.
+#[test]
+fn an_update_whose_client_did_not_say_offers_the_wait() {
+    let silent = match an_update(&[]) {
+        Outcome::Update(mut report) => {
+            report.in_flight_unread = vec![lemonfiber_core::app::Unread {
+                service: "qbittorrent".to_owned(),
+                protocol: lemonfiber_core::dashboard::Protocol::Torrent,
+                because: lemonfiber_core::app::Because::Silent,
+            }];
+            Outcome::Update(report)
+        }
+        other => other,
+    };
+
+    let accepting = sending("update").and_then(|errand| errand.accepting(&silent));
+
+    assert!(
+        matches!(accepting, Some((Accepts::Wait, _))),
+        "{accepting:?}"
     );
 }
 

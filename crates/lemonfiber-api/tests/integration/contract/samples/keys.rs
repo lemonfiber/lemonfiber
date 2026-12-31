@@ -70,6 +70,7 @@ pub(super) fn a_minted_key() -> lemonfiber_core::keys::Minted {
     Minted {
         name: "ha".to_owned(),
         scope: "act".to_owned(),
+        logs: Some("It reads the logs.".to_owned()),
         purpose: Purpose::HomeAssistant,
         secret,
         address: Some("https://lemonfiber.local:8443".to_owned()),
@@ -83,6 +84,7 @@ pub(super) fn a_key_claim() -> lemonfiber_core::keys::Claimed {
     lemonfiber_core::keys::Claimed {
         name: "ha".to_owned(),
         scope: "read".to_owned(),
+        logs: Some("It reads the logs.".to_owned()),
         purpose: lemonfiber_core::keys::Purpose::HomeAssistant,
         link: format!(
             "lemonfiber://key?address=https%3A%2F%2Flemonfiber.local%3A8443&fingerprint={}&stack=a1b2&expires=1791245400&claim=lfc_{}",

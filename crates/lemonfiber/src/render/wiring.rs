@@ -288,11 +288,22 @@ fn parts(report: &SubstitutionReport) -> Lines {
     for part in &made.starts_called {
         lines.put(format!("{starts}{part}"));
     }
+    for service in &report.restarts {
+        lines.put(if report.applied {
+            format!("  again    {service} was stopped and started again")
+        } else {
+            format!("  again    {service} is stopped and started again")
+        });
+    }
     lines.extend(super::again::said(&report.created_again, !report.applied));
     if !report.unran.is_empty() {
         lines.spaced("These did not stop or start, and the choice stands:");
         for one in &report.unran {
-            lines.put(format!("  {} — {}", one.service, one.because));
+            lines.put(format!(
+                "  {} — {}",
+                one.service,
+                one.because.to_the_operator()
+            ));
         }
     }
     lines

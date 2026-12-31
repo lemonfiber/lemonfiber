@@ -94,7 +94,7 @@ async fn a_guard_whose_new_copy_does_not_hold_keeps_the_one_it_runs() {
             && one
                 .why
                 .as_ref()
-                .is_some_and(|why| why.starts_with("its update was put back"))),
+                .is_some_and(|why| why.why().starts_with("its update was put back"))),
         "{moved:?}"
     );
     assert_eq!(installed(&ctx), vec![DECLINE.to_owned(), GATE.to_owned()]);

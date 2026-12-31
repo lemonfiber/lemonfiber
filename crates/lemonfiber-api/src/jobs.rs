@@ -75,6 +75,7 @@ use tokio::sync::Mutex;
 use tokio::task::AbortHandle;
 
 use crate::admission::Caller;
+use crate::spoken::Audience;
 
 /// Where what became of the work one name stands for is asked, and where it is
 /// released.
@@ -284,7 +285,8 @@ impl Register {
 }
 
 impl Jobs {
-    /// Start a command under a name, and stop holding on to it.
+    /// Start a command under a name, and stop holding on to it. What it comes to is worded for
+    /// `by`, whoever asks afterwards.
     ///
     /// The work is handed to the runtime rather than awaited, which is the whole
     /// point: what happens to the request afterwards — answered, abandoned, a tab
@@ -298,14 +300,18 @@ impl Jobs {
         by: &Caller,
     ) {
         let lease = leased(&command);
+        let audience = Audience::of(by);
         let ctx = Arc::new(Ctx::clone(&ctx).as_job(job.as_str()));
         self.begin(job, action, lease, by, async move {
             // Nothing is invented for a payload that could not be rendered: an
             // outcome is plain owned values, and the empty arm is reached only by
             // being handed one, which nothing here can be.
             match dispatch(command, &ctx).await {
-                Ok(outcome) => Standing::Done(outcome.envelope().to_json().unwrap_or_default()),
-                Err(problem) => Standing::failed(&problem),
+                Ok(outcome) => {
+                    let told = audience.outcome(outcome).outcome;
+                    Standing::Done(told.envelope().to_json().unwrap_or_default())
+                }
+                Err(problem) => Standing::failed(&audience.problem(&problem)),
             }
         })
         .await;

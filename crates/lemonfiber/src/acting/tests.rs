@@ -11,12 +11,16 @@ use lemonfiber_core::walkthrough::Line as Step;
 // reader to guess which `Consent::Given` a line means.
 use lemonfiber_core::app::restore::{self, Kept, Preview, Restoration};
 use lemonfiber_core::app::support::{Bundle, Destination};
-use lemonfiber_core::app::{Allowance, Command, Outcome, QualityAction, Waiting};
+use lemonfiber_core::app::{
+    Allowance, Because, Command, InFlightReport, Outcome, QualityAction, Unfinished, Unread,
+    Waiting,
+};
 use lemonfiber_core::audio::Format;
 use lemonfiber_core::backup::run as backup;
 use lemonfiber_core::backup::{Manifest, Relocation, Scope, SCHEMA};
 use lemonfiber_core::bundle::run::Wanted as Bundled;
 use lemonfiber_core::bundle::{Contents, Filenames};
+use lemonfiber_core::dashboard::Protocol;
 use lemonfiber_core::doctor::{Category, Finding, Narrowing, Overall, Verdict};
 use lemonfiber_core::model::{
     Disposition, DoctorReport, FormsReport, PresetChoice, QualityReport, ResetReport, StackEdit,
@@ -38,6 +42,33 @@ fn choosing(key: char, report: FormsReport) -> (Acting, Wanted) {
     let wanted = acting.pressed(&Press::Typed(key));
     acting.told(Ok(Outcome::Forms(report)));
     (acting, wanted)
+}
+
+/// What is taken off the list: the press, with nothing found to interrupt where it is an act
+/// that asks.
+fn taken(acting: &mut Acting) -> Wanted {
+    let wanted = acting.pressed(&Press::Accept);
+    if !matches!(wanted, Wanted::Weigh(_)) {
+        return wanted;
+    }
+    acting.came_to(Ok(Outcome::InFlight(InFlightReport::default())));
+    Wanted::Nothing
+}
+
+/// One download on its way, and a client that did not say.
+fn coming_down() -> InFlightReport {
+    InFlightReport {
+        downloads: vec![Unfinished {
+            protocol: Protocol::Torrent,
+            name: "Some.Release".to_owned(),
+            progress: 41,
+        }],
+        unread: vec![Unread {
+            service: "sabnzbd".to_owned(),
+            protocol: Protocol::Usenet,
+            because: Because::Silent,
+        }],
+    }
 }
 
 /// The same, with the services the panels are showing in hand.
@@ -246,6 +277,7 @@ mod choosing;
 mod door;
 mod errands;
 mod escaping;
+mod interrupting;
 mod quality_choice;
 mod questions;
 mod repairing;

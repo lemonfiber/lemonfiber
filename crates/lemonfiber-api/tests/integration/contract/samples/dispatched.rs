@@ -56,6 +56,7 @@ fn described() -> Vec<Outcome> {
                 name: "Big.Buck.Bunny.2008.1080p".to_owned(),
                 progress: 42,
             }],
+            unread: super::built::silent(),
         }),
         Outcome::Served(ServedReport {
             port: 8443,

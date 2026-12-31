@@ -55,6 +55,10 @@ pub struct MarkedProof {
     pub of: String,
     /// What asking it came to.
     pub came_to: Verdict,
+    /// The last lines the service it asks wrote, where asking it established nothing; the
+    /// operator's alone, and absent to every other credential.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub said: Vec<String>,
 }
 
 /// Every mark `installed` carries, those on a service left running first, then by service.
@@ -123,6 +127,7 @@ impl MarkedProof {
             establishes: proving.establishes.clone(),
             of: proving.of.clone()?,
             came_to: proving.came_to.clone()?,
+            said: proving.said.clone(),
         })
     }
 }

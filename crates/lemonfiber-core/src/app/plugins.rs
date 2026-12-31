@@ -92,7 +92,7 @@ pub(crate) use following::diagnosed;
 // Installing from a directory: what it settles, its offer, and its writes and proofs.
 mod installing;
 mod interrupting;
-pub(crate) use interrupting::started_again;
+pub(crate) use interrupting::{chosen_again, started_again};
 pub(crate) mod kept;
 // A mark on a service left running, once a stop finds it stopped.
 pub(crate) mod marking;

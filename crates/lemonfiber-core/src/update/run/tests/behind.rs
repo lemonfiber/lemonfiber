@@ -165,6 +165,89 @@ async fn a_plugin_that_is_behind_is_an_update_available_and_names_what_it_would_
     assert!(archive.writes().is_empty());
 }
 
+/// A download client that runs and does not answer counts as one still downloading: the
+/// reading names it, an update told nothing is refused and names it, and one told to
+/// interrupt names it in its report.
+#[tokio::test]
+async fn a_client_that_does_not_answer_is_named_and_refuses_the_update() {
+    let client = [torrent::PLUGIN];
+    let machine = Machine::coming(Coming::Answering).beside(running(&client));
+    let archive = Arc::new(FakeArchive::roomy());
+    let mut ctx = behind("update-behind-silent", (&machine, &archive), |_| ());
+    ctx.settings.protocols = crate::config::Protocols::both();
+    let ctx = ctx.with_http(lemonfiber_fixtures::http::Fake::silent());
+    torrent::moved_in(&ctx);
+    let named = |unread: &[crate::app::Unread]| {
+        unread
+            .iter()
+            .map(|one| one.service.clone())
+            .collect::<Vec<_>>()
+    };
+
+    let read = Box::pin(update(&ctx, asking())).await;
+    let refused = Box::pin(update(&ctx, confirmed())).await.err();
+
+    assert_eq!(
+        read.map(|report| (report.in_flight.len(), named(&report.in_flight_unread))),
+        Ok((0, vec![torrent::PLUGIN.to_owned()]))
+    );
+    assert_eq!(
+        refused.map(|why| (why.code, why.summary.contains(torrent::PLUGIN))),
+        Some((crate::error::codes::update::STILL_TRANSFERRING, true))
+    );
+    assert!(archive.writes().is_empty());
+
+    let interrupting = Asked {
+        underway: Underway::Interrupted,
+        ..confirmed()
+    };
+    let ran = Box::pin(update(&ctx, interrupting)).await;
+    assert_eq!(
+        ran.map(|report| (
+            report.in_flight_unread.len(),
+            named(&report.interrupted_unread)
+        )),
+        Ok((0, vec![torrent::PLUGIN.to_owned()]))
+    );
+}
+
+/// An update told to wait for a client that never answers is refused naming it and both ways
+/// out, with nothing stopped and nothing backed up.
+#[tokio::test(start_paused = true)]
+async fn an_update_whose_wait_ends_on_a_silent_client_stops_nothing() {
+    let machine = Machine::coming(Coming::Answering).beside(running(&[torrent::PLUGIN]));
+    let archive = Arc::new(FakeArchive::roomy());
+    let mut ctx = behind("update-behind-waited", (&machine, &archive), |_| ());
+    ctx.settings.protocols = crate::config::Protocols::both();
+    let ctx = ctx.with_http(lemonfiber_fixtures::http::Fake::silent());
+    torrent::moved_in(&ctx);
+
+    let waiting = Asked {
+        underway: Underway::Finishes,
+        ..confirmed()
+    };
+    let refused = Box::pin(update(&ctx, waiting)).await.err();
+
+    assert_eq!(
+        refused.as_ref().map(|why| why.code),
+        Some(crate::error::codes::life::CLIENT_SILENT),
+        "{refused:?}"
+    );
+    let ways: Vec<String> = refused
+        .map(|why| why.remedies)
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|one| one.detail)
+        .collect();
+    assert!(ways.iter().any(|one| one.contains("--wait")), "{ways:?}");
+    assert!(
+        ways.iter().any(|one| one.contains("--interrupt")),
+        "{ways:?}"
+    );
+    assert!(!ran(&machine, "stop"), "{:?}", machine.asked());
+    assert!(archive.writes().is_empty());
+}
+
 /// Each of `services` running.
 fn running(services: &[&str]) -> Arc<Reporting> {
     Arc::new(Reporting::holding(

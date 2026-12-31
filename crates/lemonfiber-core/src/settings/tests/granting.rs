@@ -661,7 +661,7 @@ async fn a_revoke_that_cannot_read_what_runs_says_nothing_was_restarted_and_why(
     assert!(ended.is_ok_and(|(ended, _)| ended.ended
         && ended
             .unrestarted
-            .is_some_and(|why| why.contains("what runs could not be read"))));
+            .is_some_and(|why| why.why().contains("what runs could not be read"))));
     assert!(std::fs::read_to_string(&file).is_ok_and(|text| !text.contains("series-key")));
 }
 

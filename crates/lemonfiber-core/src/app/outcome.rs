@@ -8,6 +8,8 @@
 //! The variants are tagged by name rather than told apart by which field is present,
 //! because a surface that is not in this process reads them back.
 
+pub(crate) mod unquoted;
+
 use crate::glossary::{Term, Vocabulary};
 use crate::stack::closure::Plan;
 

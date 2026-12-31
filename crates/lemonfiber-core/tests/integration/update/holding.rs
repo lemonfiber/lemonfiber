@@ -71,7 +71,7 @@ async fn an_update_names_each_service_it_stopped_that_the_stack_holds_back_and_w
     assert!(
         stayed
             .iter()
-            .all(|one| one.because.starts_with("gluetun waits for ")),
+            .all(|one| one.because.why().starts_with("gluetun waits for ")),
         "{stayed:?}"
     );
     let brought_back: Vec<Vec<String>> = machine

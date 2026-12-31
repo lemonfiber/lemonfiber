@@ -21,4 +21,5 @@ requirement = [
   { id = "C1-R17", state = "done", evidence = ["crates/lemonfiber-core/src/app/conditions.rs"] },
   { id = "C1-R18", state = "done", evidence = ["crates/lemonfiber-core/src/doctor/seasons.rs", "crates/lemonfiber-core/src/app/engine/diagnosis/deferring.rs", "crates/lemonfiber-contract/src/capabilities/media.rs"] },
   { id = "C1-R19", state = "done", evidence = ["crates/lemonfiber-core/src/doctor/playing.rs", "crates/lemonfiber-core/src/doctor/playing/tests.rs::somebody_who_can_play_nothing_is_a_warning_that_can_be_set_aside", "crates/lemonfiber-core/src/doctor/playing/tests.rs::an_empty_household_is_told_as_information_and_an_unread_one_as_unread", "crates/lemonfiber-core/src/doctor/playing/tests.rs::a_browser_that_plays_passes_whoever_is_there"] },
+  { id = "C1-R20", state = "done", evidence = ["crates/lemonfiber-core/src/doctor/standing.rs", "crates/lemonfiber-core/src/doctor/standing/tests.rs::a_service_that_does_not_stay_up_is_named", "crates/lemonfiber-core/src/doctor/standing/tests.rs::the_engine_is_asked_how_each_service_stands"] },
 ]

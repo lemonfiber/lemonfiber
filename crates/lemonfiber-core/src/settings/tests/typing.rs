@@ -76,7 +76,7 @@ fn stored(machine: &Machine) -> Option<String> {
 fn fell(consumers: &[Propagation], service: &str, words: &str) -> bool {
     consumers.iter().any(|one| {
         one.consumer == service
-            && matches!(&one.reach, Reach::Failed { detail } if detail.contains(words))
+            && matches!(&one.reach, Reach::Failed { detail } if detail.why().contains(words))
     })
 }
 
@@ -169,6 +169,7 @@ async fn a_credential_is_not_written_where_what_reads_it_will_not_stop() {
         .ok()
         .and_then(|report| report.review)
         .and_then(|review| review.refusal)
+        .map(|why| why.why())
         .unwrap_or_default();
     assert!(
         refusal.contains("busy") && refusal.contains("reader: it did not come up again"),

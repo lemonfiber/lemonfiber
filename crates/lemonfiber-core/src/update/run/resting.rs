@@ -73,7 +73,7 @@ fn left_down(ctx: &Ctx, container: &Container, tied: bool) -> Unsettled {
             "starting {} again, which the stack no longer holds",
             container.service
         ),
-        why: why.to_owned(),
+        why: why.into(),
         remedy,
     }
 }
@@ -100,7 +100,7 @@ pub(super) async fn captured(
         Err(cause) => cause,
     };
     for one in &left {
-        let said = format!("{}: {}", one.step, one.why);
+        let said = format!("{}: {}", one.step, one.why.why());
         ctx.narrator.say(&said).await;
     }
     let returning = engine::returning(ctx, manifest, ran.iter().cloned());

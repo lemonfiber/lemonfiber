@@ -267,18 +267,15 @@ async fn an_adapter_never_published_is_unproven_with_what_its_container_last_sai
             .saying("komga-adapter", "bound to nothing"),
     );
     let outcome = installing(&ctx, &source(name, &speaking())).await;
-    let why = verdicts(outcome)
-        .into_iter()
-        .flatten()
-        .find_map(|verdict| match verdict {
-            Verdict::Unproven { why } => Some(why),
-            _ => None,
-        });
+    let proofs = report(outcome)
+        .and_then(|one| one.install)
+        .map(|one| one.proofs)
+        .unwrap_or_default();
     assert!(
-        why.as_deref().is_some_and(
-            |why| why.contains("its container is running, and it last said: bound to nothing")
-        ),
-        "{why:?}"
+        proofs.iter().any(|one| one.said == ["bound to nothing"]
+            && matches!(&one.came_to, Some(Verdict::Unproven { why })
+                if why.ends_with("its container is running"))),
+        "{proofs:?}"
     );
 }
 

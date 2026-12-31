@@ -42,7 +42,6 @@ use crate::read::published::{Ruled, BESIDE};
 use crate::read::table::{self, Wanted};
 use crate::router::Serving;
 use crate::routing::Serves;
-use crate::serve::operator_only;
 
 mod stalled;
 
@@ -171,9 +170,10 @@ pub fn declared(standing: &StackStanding, caller: &Caller) -> Capabilities {
         .iter()
         .filter_map(|(read, ruled)| {
             let standing = match ruled {
-                Ruled::AllButAMember => Some(match operator_only(caller) {
-                    Some(_) => Standing::Unpermitted,
-                    None => Standing::Available,
+                Ruled::LogReaders => Some(if caller.reads_the_logs() {
+                    Standing::Available
+                } else {
+                    Standing::Unpermitted
                 }),
                 Ruled::As(table_read) => capabilities.get(*table_read).copied(),
             };

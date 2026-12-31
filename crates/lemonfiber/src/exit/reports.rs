@@ -183,7 +183,7 @@ pub(super) fn adopting(report: &AdoptReport) -> ExitCode {
 /// the rest running, and exits as the refusal of the act that would have started it,
 /// whatever a proof's stop left running; one that could not stop again a part it could not
 /// claim fails, as does one that claimed every part and could not stop again a service a
-/// proof did not hold for.
+/// proof did not hold for, or whose service did not stay up.
 pub(super) fn lifecycle(report: &LifecycleReport) -> ExitCode {
     if report.first.left_unclaimed() && !report.rehearsed {
         return ExitCode::from(FAILURE);
@@ -194,7 +194,8 @@ pub(super) fn lifecycle(report: &LifecycleReport) -> ExitCode {
                 .exit(),
         );
     }
-    let whole = report.first.unstopped.is_empty() && report.unsettled.is_empty();
+    let whole =
+        report.first.unstopped.is_empty() && report.unsettled.is_empty() && report.down.is_empty();
     if report.rehearsed || (report.status == Some(0) && whole) {
         return ExitCode::SUCCESS;
     }

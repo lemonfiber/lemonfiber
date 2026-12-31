@@ -194,7 +194,9 @@ pub(super) async fn rotate(ctx: &Ctx, held: &Held, fillers: &Fillers) -> Rotatio
 fn retired(taken_out: Result<(), String>) -> Reach {
     match taken_out {
         Ok(()) => Reach::Updated,
-        Err(detail) => Reach::Failed { detail },
+        Err(detail) => Reach::Failed {
+            detail: detail.into(),
+        },
     }
 }
 

@@ -58,10 +58,9 @@ fn answering(machine: &mut Machine, answer: Result<Output, Failure>) {
 
 fn failed(reached: &[Propagation], saying: &str) -> bool {
     reached.len() == 2
-        && reached
-            .iter()
-            .filter(|one| one.consumer == "reader")
-            .all(|one| matches!(&one.reach, Reach::Failed { detail } if detail.contains(saying)))
+        && reached.iter().filter(|one| one.consumer == "reader").all(
+            |one| matches!(&one.reach, Reach::Failed { detail } if detail.why().contains(saying)),
+        )
 }
 
 #[tokio::test]
@@ -113,8 +112,8 @@ async fn a_reader_that_may_run_on_the_old_value_is_named_as_not_reached() {
         reached_now
             .iter()
             .all(|one| matches!(&one.reach, Reach::Failed { detail }
-            if detail.contains("it may still run on the old value")
-                && detail.contains(&format!("lemonfiber up --service {}", one.consumer)))),
+            if detail.why().contains("it may still run on the old value")
+                && detail.why().contains(&format!("lemonfiber up --service {}", one.consumer)))),
         "{reached_now:?}"
     );
     assert!(machine.runner.seen().is_empty());
@@ -218,7 +217,7 @@ async fn a_restart_over_a_stack_that_cannot_be_read_says_why_and_runs_nothing() 
 
     let said = super::super::restarting::restarted(&unread, &["komga".to_owned()]).await;
 
-    assert!(said.is_some_and(|said| !said.is_empty()));
+    assert!(said.is_some_and(|said| !said.why().is_empty()));
     assert!(machine.runner.seen().is_empty());
 }
 
@@ -253,8 +252,8 @@ async fn a_restarted_service_that_never_becomes_healthy_is_named_with_why() {
         crate::patience::RESTART.longest().as_secs()
     );
     assert!(
-        said.as_deref()
-            .is_some_and(|said| said.starts_with(&unrisen)),
+        said.as_ref()
+            .is_some_and(|said| said.why().starts_with(&unrisen)),
         "{said:?}"
     );
 }
@@ -488,7 +487,7 @@ async fn an_entered_secret_and_its_undo_each_reach_the_file_that_reads_it() {
             .iter()
             .any(|one| one.consumer == "holder"
                 && matches!(&one.reach, Reach::Failed { detail }
-                    if detail.contains("it may still run on the old value")))),
+                    if detail.why().contains("it may still run on the old value")))),
         "{answered:?}"
     );
     assert!(holds("entered-key"));
@@ -622,6 +621,7 @@ async fn a_service_credential_is_not_replaced_by_hand_where_what_runs_cannot_be_
             .ok()
             .and_then(|report| report.review)
             .and_then(|review| review.refusal)
+            .map(|why| why.why())
             .unwrap_or_default();
         assert!(refusal.contains("what runs could not be read"), "{refusal}");
         assert_eq!(crossing_of(&machine).as_deref(), Some("replacement-key"));

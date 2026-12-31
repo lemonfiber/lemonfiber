@@ -6445,6 +6445,43 @@
           }
         ]
       },
+      "Down": {
+        "description": "A service a start brought up that did not stay up.",
+        "properties": {
+          "because": {
+            "description": "What the disk it keeps its files on says of it, where that is too full to start on.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "how": {
+            "$ref": "#/components/schemas/Fell",
+            "description": "How it was seen not to stay up."
+          },
+          "name": {
+            "description": "What it is called in front of an operator.",
+            "type": "string"
+          },
+          "said": {
+            "description": "The last lines it wrote, each cut to a length and with each value the secret store holds\nwithheld; none to a key or a member, neither of which is handed them.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "service": {
+            "description": "The service.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "service",
+          "name",
+          "how"
+        ],
+        "type": "object"
+      },
       "Downloader": {
         "description": "One download client, and whether it is paused.",
         "properties": {
@@ -7050,6 +7087,26 @@
         ],
         "type": "object"
       },
+      "Fell": {
+        "description": "How a service was seen not to stay up.",
+        "oneOf": [
+          {
+            "const": "keeps-restarting",
+            "description": "It fell again, or went on waiting to be started again.",
+            "type": "string"
+          },
+          {
+            "const": "stopped",
+            "description": "It failed and is not running.",
+            "type": "string"
+          },
+          {
+            "const": "undecided",
+            "description": "It had not yet stayed up when the wait for it ended.",
+            "type": "string"
+          }
+        ]
+      },
       "FetchOutcome": {
         "description": "What a fetch came to.",
         "oneOf": [
@@ -7364,6 +7421,13 @@
             "description": "What is still coming down, where a reduction would interrupt it.",
             "items": {
               "$ref": "#/components/schemas/Active"
+            },
+            "type": "array"
+          },
+          "active_unread": {
+            "description": "Each download client a reduction would stop that did not say what it is downloading.",
+            "items": {
+              "$ref": "#/components/schemas/Unread"
             },
             "type": "array"
           },
@@ -9452,6 +9516,13 @@
               "$ref": "#/components/schemas/Unfinished"
             },
             "type": "array"
+          },
+          "unread": {
+            "description": "Each client that did not say what it is downloading, where the engine does not say\nthat it is not running.",
+            "items": {
+              "$ref": "#/components/schemas/Unread"
+            },
+            "type": "array"
           }
         },
         "required": [
@@ -10135,6 +10206,13 @@
             "type": "string",
             "x-lemonfiber-secret": true
           },
+          "logs": {
+            "description": "What it reads of the services' logs, in one sentence. Absent for a member's key, which\nreads none.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "name": {
             "description": "The name it was minted under.",
             "type": "string"
@@ -10531,6 +10609,13 @@
             "description": "Each stopped service whose container is created again before it starts, because a\nnetwork of the project it was on is gone or was made anew, or on a rehearsal would be:\nwhat it keeps in its volumes stays. With each, every service inside its network, of\nwhich one may still run. Empty for an action that starts nothing.",
             "items": {
               "$ref": "#/components/schemas/CreatedAgain"
+            },
+            "type": "array"
+          },
+          "down": {
+            "description": "Each service this start brought up that did not stay up. Where one is named, the start\ndid not succeed.",
+            "items": {
+              "$ref": "#/components/schemas/Down"
             },
             "type": "array"
           },
@@ -12418,6 +12503,13 @@
           },
           "caution": {
             "description": "What is worth knowing before handing the key over, where anything is: how to\nserve the stack so another machine can reach it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "logs": {
+            "description": "What it reads of the services' logs, in one sentence. Absent for a member's key, which\nreads none.",
             "type": [
               "string",
               "null"
@@ -16483,6 +16575,13 @@
           "proof": {
             "description": "The proof's id.",
             "type": "string"
+          },
+          "said": {
+            "description": "The last lines the service it asks wrote, where asking it established nothing; the\noperator's alone, and absent to every other credential.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           }
         },
         "required": [
@@ -16881,6 +16980,13 @@
           "proof": {
             "description": "The proof's id, which its verdict is reported against.",
             "type": "string"
+          },
+          "said": {
+            "description": "The last lines the service it asks wrote, where asking it established nothing; the\noperator's alone, and absent to every other credential.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "why": {
             "description": "Why it is worth asserting.",
@@ -24769,10 +24875,24 @@
             },
             "type": "array"
           },
+          "in_flight_unread": {
+            "description": "Each download client that did not say what it is downloading, which counts as one still\ndownloading.",
+            "items": {
+              "$ref": "#/components/schemas/Unread"
+            },
+            "type": "array"
+          },
           "interrupted": {
             "description": "Each download the run interrupted, as it was asked to, named as `in_flight` names\none.",
             "items": {
               "type": "string"
+            },
+            "type": "array"
+          },
+          "interrupted_unread": {
+            "description": "Each download client the run stopped, as it was asked to, that had not said what it was\ndownloading.",
+            "items": {
+              "$ref": "#/components/schemas/Unread"
             },
             "type": "array"
           },
@@ -25191,6 +25311,13 @@
             "description": "The forms asked about; empty means the whole stack was.",
             "items": {
               "type": "string"
+            },
+            "type": "array"
+          },
+          "low": {
+            "description": "Each disk that is low, fullest first: the films', and the one the services keep their\nconfiguration and databases on. One disk holding both is in it once.",
+            "items": {
+              "$ref": "#/components/schemas/Volume"
             },
             "type": "array"
           },
@@ -25944,6 +26071,13 @@
           "rehearsed": {
             "description": "Whether this was a rehearsal: what would have happened, with none of it done.\n\nSaid in a field of its own so that a rehearsal is never told from the real run by\nits wording alone.",
             "type": "boolean"
+          },
+          "restarts": {
+            "description": "Each other running service the change stops and starts again, or on a reading would: one\nwhose entry or network it moves, and one inside the network of such a service.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "signing_in": {
             "description": "What the choice means for inviting and for who signs in now, where the household\nwould watch from a media server that holds none of the accounts lemonfiber makes.",
@@ -28346,6 +28480,13 @@
             },
             "type": "array"
           },
+          "coming_unread": {
+            "description": "Each download client that did not say what it is downloading, which stopping may\ninterrupt.",
+            "items": {
+              "$ref": "#/components/schemas/Unread"
+            },
+            "type": "array"
+          },
           "confidence": {
             "$ref": "#/components/schemas/UninstallConfidence",
             "description": "How much of this was read, and what could not be."
@@ -28666,6 +28807,49 @@
           "why"
         ],
         "type": "object"
+      },
+      "Unread": {
+        "description": "A download client a stop would stop that did not say what it is downloading.",
+        "properties": {
+          "because": {
+            "$ref": "#/components/schemas/UnreadBecause",
+            "description": "Why it did not say."
+          },
+          "protocol": {
+            "$ref": "#/components/schemas/DashboardProtocol",
+            "description": "The kind of client it is."
+          },
+          "service": {
+            "description": "The client, by the service it runs as.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "service",
+          "protocol",
+          "because"
+        ],
+        "type": "object"
+      },
+      "UnreadBecause": {
+        "description": "Why a download client did not say what it is downloading.",
+        "oneOf": [
+          {
+            "const": "silent",
+            "description": "It was asked and did not answer.",
+            "type": "string"
+          },
+          {
+            "const": "refused",
+            "description": "It answered, and what it answered does not say what it is downloading.",
+            "type": "string"
+          },
+          {
+            "const": "unasked",
+            "description": "Nothing here can ask it.",
+            "type": "string"
+          }
+        ]
       },
       "Unready": {
         "description": "An action this machine is not set up for.",
