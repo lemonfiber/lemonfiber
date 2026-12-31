@@ -135,6 +135,22 @@ impl<'i> Coded<'i> {
         self.dropped(ctx, &settings)
     }
 
+    /// Every code held removed as [`Self::removed`] does, where the part it was entered for is
+    /// somebody else's, so that the next one entered is taken.
+    ///
+    /// # Errors
+    ///
+    /// Why the store or `upstream.json` could not be written.
+    pub(super) fn unneeded(&self, ctx: &Ctx) -> Result<(), String> {
+        let secrets = held(ctx);
+        let entered = |code: &Code<'_>| secrets.value(&code.setting).is_some();
+        if self.codes.iter().any(entered) {
+            self.removed(ctx)
+        } else {
+            Ok(())
+        }
+    }
+
     /// Why a part `name` is left open where no code was given, naming each code.
     pub(super) fn unentered(&self, name: &str) -> String {
         let settings: Vec<&str> = self

@@ -508,42 +508,46 @@ recorded_with = "claim-0000"
 }
 
 /// **A part claimed with a code never runs before the code is there**: its install fetches its
-/// image, starts neither it nor its adapter, and says what it waits for, where that is shown
-/// and what enters it.
+/// image, starts neither it nor its adapter, and says what it waits for.
 #[tokio::test]
 async fn an_install_of_a_part_claimed_with_a_code_leaves_it_waiting_and_never_runs_it() {
     let http = Fake::silent();
     let runner = Arc::new(Recording::answering(Ok(spoke(""))));
     let ctx = proving("claimed-uncoded", runner.clone(), http.clone());
 
-    let installed = installing(&ctx, &source("claimed-uncoded", &coded())).await;
-
-    let install = report(installed).and_then(|installs| installs.install);
+    let installed = report(installing(&ctx, &source("claimed-uncoded", &coded())).await);
+    let install = installed.and_then(|installs| installs.install);
     assert_eq!(install.as_ref().map(|one| one.recorded), Some(true));
     let mut waiting = install.map(|one| one.waiting).unwrap_or_default();
     waiting.retain(|one| one.service.starts_with("komga"));
-    let mut held: Vec<&str> = waiting.iter().map(|one| one.service.as_str()).collect();
-    held.sort_unstable();
-    assert_eq!(held, ["komga", "komga-adapter"]);
+    let held: std::collections::BTreeSet<&str> =
+        waiting.iter().map(|one| one.service.as_str()).collect();
+    assert_eq!(held, ["komga", "komga-adapter"].into());
     let wanted = crate::model::Wanted::Secret {
         secret: "komga:claim-code".to_owned(),
-        shown: Some(
-            "The code the account shows. Where the part turns out to be held already, any code \
-             entered starts it and settles that"
-                .to_owned(),
-        ),
+        shown: Some(format!(
+            "The code the account shows. Where the part turns out to be claimed already, any code \
+             entered starts it. Where that claim is somebody else's, it is stopped again: you can \
+             leave Komga out with lemonfiber plugin remove komga. To claim it anew, stop it with \
+             lemonfiber down --service komga where it runs, empty {}, which deletes its settings \
+             and all else it keeps there, run lemonfiber up, then enter a new code with lemonfiber \
+             settings secret komga:claim-code",
+            crate::plugin::configuration(&stack_of(&ctx), "komga").display()
+        )),
     };
     assert!(
         waiting.iter().all(|one| one.wants == [wanted.clone()]),
         "{waiting:?}"
     );
-    assert!(runner.ran("pull"), "{:?}", runner.seen());
-    assert!(!runner.ran("up"), "{:?}", runner.seen());
+    assert!(
+        runner.ran("pull") && !runner.ran("up"),
+        "{:?}",
+        runner.seen()
+    );
     for asked in ["/lemonfiber/", "/api/v1/libraries"] {
         assert!(!http.asked_for(asked), "{asked}: {:?}", http.requests());
     }
-    let written = document(&ctx);
-    assert!(written.contains(crate::project::WAITING), "{written}");
+    assert!(document(&ctx).contains(crate::project::WAITING));
 }
 
 /// At a keyboard the install asks for the code once the image is here, and a part whose code was

@@ -234,7 +234,36 @@ fn held_back_once(
     let held = |name: &str| {
         entered == Some(name) || codes.held(name, || stores.secrets.value(name).is_some())
     };
-    super::held_back(manifest, installed, &setting, &held, &topology)
+    let mut waiting = super::held_back(manifest, installed, &setting, &held, &topology);
+    for want in waiting.iter_mut().flat_map(|one| &mut one.wants) {
+        recoded(ctx, installed, want);
+    }
+    waiting
+}
+
+/// `want`, where it is a code, saying too how a part that is somebody else's is claimed anew.
+fn recoded(ctx: &Ctx, installed: &[Installed], want: &mut crate::model::Wanted) {
+    let crate::model::Wanted::Secret {
+        secret,
+        shown: Some(shown),
+    } = want
+    else {
+        return;
+    };
+    let Some(stack) = crate::app::project::directory(ctx) else {
+        return;
+    };
+    let freed = installed.iter().find_map(|one| {
+        one.declared.secrets.iter().find_map(|declared| {
+            let part = one.services.iter().find(|placed| {
+                placed.service == declared.of && *secret == super::named(&one.plugin, &declared.id)
+            })?;
+            crate::plugin::Accounts::of(one, part, &stack)?.recoded(part.called())
+        })
+    });
+    if let Some(freed) = freed {
+        *shown = format!("{shown}: {freed}");
+    }
 }
 
 pub(crate) async fn crossed(ctx: &Ctx, setting: &str) -> Vec<Propagation> {

@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 use std::path::Path;
 
-use lemonfiber_contract::capabilities::network::egress;
+use lemonfiber_contract::capabilities::{network::egress, owner::claim};
 
 use crate::plugin::{Installed, Mark, MarkedProof, Proving, Stands, Verdict};
 use crate::stack::compose::Action;
@@ -30,6 +30,7 @@ pub(crate) struct Owing {
 /// Ask every proof owed one of `started`, which an act just started, and record each that
 /// held as owed no longer, clearing each mark whose proofs all did. Where one did not hold,
 /// every service of its plugin among `started` is stopped again and its proofs stay owed;
+/// a part somebody else holds that is owed one is stopped whether or not that one holds;
 /// where one cannot be stopped, it is said with why, and so is why none could be asked where
 /// they could not. Each such service is marked in the record with the proofs that did not
 /// hold, as stopped again or as left running and why.
@@ -54,17 +55,27 @@ pub(crate) async fn asked(ctx: &Ctx, started: &[String]) -> Owing {
     };
     let deadline = ctx.seams.clock.now() + ctx.patience;
     let unmanaged = crate::seed::run::unmanaged_here(ctx);
+    let elsewhere = crate::seed::run::owning::elsewhere(ctx);
+    let disputed = |part: &str| elsewhere(part) && !unmanaged.contains(part);
     let (mut kept, mut marked) = (false, false);
     for one in register.installed().to_vec() {
-        let ours: Vec<String> = one
+        let mut ours: Vec<String> = one
             .services
             .iter()
             .map(|placed| placed.service.clone())
             .filter(|service| started.contains(service))
             .collect();
-        let due = due(&one, &ours);
+        let mut due = due(&one, &ours);
         if due.is_empty() {
             continue;
+        }
+        for (part, speaking) in claims(&one, &ours, &disputed) {
+            if !ours.contains(&part) {
+                ours.push(part);
+            }
+            if !due.iter().any(|proof| proof.proof == speaking.proof) {
+                due.push(speaking);
+            }
         }
         let guard_left = one.services.iter().any(|placed| {
             placed.answers(egress::CAPABILITY, egress::MAJOR) && unmanaged.contains(&placed.service)
@@ -104,7 +115,15 @@ pub(crate) async fn asked(ctx: &Ctx, started: &[String]) -> Owing {
                     }
                 }
             };
-            register.changing(&one.plugin, |one| one.mark(marks(&ours, &stands, &proved)));
+            let marks = marks(&ours, &stands, &proved);
+            register.changing(&one.plugin, |one| {
+                for proof in marks.iter().flat_map(|mark| mark.proofs.iter().flatten()) {
+                    if !one.owed.contains(&proof.proof) {
+                        one.owed.push(proof.proof.clone());
+                    }
+                }
+                one.mark(marks);
+            });
             marked = true;
         }
         owing.proved.extend(proved);
@@ -123,6 +142,27 @@ pub(crate) async fn asked(ctx: &Ctx, started: &[String]) -> Owing {
             });
     }
     owing
+}
+
+/// Each part of `one` that is `disputed`, somebody else's, and is among `started` or claimed by
+/// an adapter that is, with the proof that asks that adapter who holds it.
+fn claims(
+    one: &Installed,
+    started: &[String],
+    disputed: &dyn Fn(&str) -> bool,
+) -> Vec<(String, Proving)> {
+    one.services
+        .iter()
+        .filter(|speaker| speaker.answers(claim::CAPABILITY, claim::MAJOR))
+        .filter_map(|speaker| {
+            let part = one.upstream_of(speaker)?;
+            let reached = started.contains(&part.service) || started.contains(&speaker.service);
+            (reached && disputed(&part.service)).then(|| {
+                let speaking = crate::plugin::speaking(&speaker.service);
+                (part.service.clone(), speaking)
+            })
+        })
+        .collect()
 }
 
 /// The mark each of `services` carries, left as `stands` by proofs `proved` asked of their
