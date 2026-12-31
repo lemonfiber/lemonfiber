@@ -58,12 +58,12 @@ fn recorded(stood: Option<Vec<Stood>>) -> Vec<u8> {
 }
 
 /// The container `id` that ran as [`SERVICE`] before a move.
-fn before(id: &str) -> Option<Vec<Stood>> {
-    Some(vec![Stood {
+fn before(id: &str) -> Vec<Stood> {
+    vec![Stood {
         id: id.to_owned(),
         service: SERVICE.to_owned(),
         ran: true,
-    }])
+    }]
 }
 
 /// A runner that refuses `verb` and nothing else.
@@ -260,13 +260,13 @@ fn what_writes_a_record_anew_names_only_a_source_that_is_known() {
 /// take away the new one made beside the one from before; one it does not start again is said.
 #[tokio::test]
 async fn a_move_cut_off_that_cannot_be_undone_is_said() {
-    let record = recorded(before("id-audiobookshelf"));
+    let record = recorded(Some(before("id-audiobookshelf")));
     let mut unheard = cut_off("cut-off-moved-absent", recording(), &record);
     unheard.seams.engine = Arc::new(Reporting::absent());
     let refused = stopped(&unheard).await.err().map(|one| one.code);
     assert_eq!(refused, Some(UNCLAIMED_RUNNING));
 
-    let beside = recorded(before("another"));
+    let beside = recorded(Some(before("another")));
     let mut kept = cut_off("cut-off-moved-kept", refusing("rm"), &beside);
     let made = Reporting::holding(&[SERVICE], Lifecycle::Created, Health::Healthy);
     let mut held = crate::ports::docker::Engine::list(&made, "lemonfiber")
@@ -305,9 +305,13 @@ async fn a_move_over_one_cut_off_keeps_what_stood_before_the_first() {
     for placed in &mut would.services {
         placed.replaces = Some(SERVICE.to_owned());
     }
-    let first = cut_off("cut-off-stood", recording(), &recorded(before("the-first")));
+    let first = cut_off(
+        "cut-off-stood",
+        recording(),
+        &recorded(Some(before("the-first"))),
+    );
     let kept = super::moving::stood(&first, &would).await;
-    assert_eq!(kept, before("the-first"));
+    assert_eq!(kept, Some(before("the-first")));
 
     let unread = cut_off("cut-off-stood-unread", recording(), b"{");
     assert_eq!(super::moving::stood(&unread, &would).await, None);
@@ -315,7 +319,7 @@ async fn a_move_over_one_cut_off_keeps_what_stood_before_the_first() {
     let at = crate::settings::before::record_of(&first, PLUGIN).unwrap_or_default();
     assert!(std::fs::remove_file(at).is_ok());
     let now = super::moving::stood(&first, &would).await;
-    assert_eq!(now, before("id-audiobookshelf"));
+    assert_eq!(now, Some(before("id-audiobookshelf")));
 
     let mut rehearsing = first;
     rehearsing.dry_run = true;
@@ -326,7 +330,7 @@ async fn a_move_over_one_cut_off_keeps_what_stood_before_the_first() {
 #[tokio::test]
 async fn a_service_stopped_on_purpose_since_its_move_was_cut_off_stays_stopped() {
     let runner = recording();
-    let record = recorded(before("id-audiobookshelf"));
+    let record = recorded(Some(before("id-audiobookshelf")));
     let mut ctx = cut_off("cut-off-moved-halted", runner.clone(), &record);
     ctx.seams.engine = Arc::new(Reporting::holding(
         &[SERVICE],

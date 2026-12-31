@@ -80,10 +80,12 @@ async fn brought(ctx: &Ctx, way: &str) -> Option<String> {
             return None;
         }
     };
-    let ours = said
+    let ours: Vec<String> = said
         .into_iter()
-        .filter(|one| one.connection.to_lowercase().starts_with(PART));
-    Some(ours.map(|one| format!("{one:?}")).collect())
+        .filter(|one| one.connection.to_lowercase().starts_with(PART))
+        .map(|one| format!("{one:?}"))
+        .collect();
+    Some(ours.concat())
 }
 
 /// Whether the engine was asked on `serving` to do `verb` with the container it calls `id`.

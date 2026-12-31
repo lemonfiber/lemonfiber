@@ -117,7 +117,7 @@ pub(super) fn stopped(serving: &Serving, part: &str) -> bool {
     serving
         .ran()
         .iter()
-        .any(|argv| argv.iter().any(|word| word == "stop") && argv.iter().any(|word| *word == id))
+        .any(|argv| argv.iter().any(|word| word == "stop") && argv.contains(&id))
 }
 
 /// The machine of `ctx` coming back from a restart with nobody there.
