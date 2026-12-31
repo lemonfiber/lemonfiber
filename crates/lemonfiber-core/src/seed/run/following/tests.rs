@@ -12,6 +12,7 @@ fn unsettled(step: &str, why: &str) -> Unsettled {
         step: step.to_owned(),
         why: why.to_owned().into(),
         remedy: Remedy::new("Try it again"),
+        kept: false,
     }
 }
 

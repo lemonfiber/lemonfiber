@@ -20,8 +20,41 @@ use crate::ports::service::{Failure, Proxying, Route, Routing};
 use crate::seed::{State, Wiring};
 use crate::wiring::Fillers;
 
+mod open;
+
 /// What the report calls this connection.
 pub(super) const CONNECTION: &str = "The proxy's routes";
+
+/// A proxy whose configuration somebody changed, left as they made it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Changed {
+    /// What the proxy says of it with how to go on, where the stack directory is, and each
+    /// address that may be open though it ought not to be.
+    pub(crate) said: String,
+    /// What the addresses lemonfiber had it serve come to.
+    pub(crate) left: Left,
+}
+
+/// What the addresses lemonfiber last had a proxy serve come to, which serves by a
+/// configuration somebody changed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Left {
+    /// Each of them is one it ought to serve.
+    Wanted,
+    /// One of them ought to be closed.
+    Open,
+    /// They are on no record.
+    Unknown,
+}
+
+/// How the proxy stands.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Fronted {
+    /// Its configuration is lemonfiber's own, or it does not say.
+    Held(State),
+    /// Somebody changed its configuration.
+    Changed(Changed),
+}
 
 /// Hold the filler of `proxy.front` to a route for every household service of the stack's
 /// `services` and the `installed` plugins, where it speaks the contract, save each one
@@ -31,50 +64,93 @@ pub(super) async fn seed_routes(
     services: &[Service],
     installed: &[Installed],
     fillers: &Fillers,
-    baseline: &Baseline,
+    baseline: &mut Baseline,
 ) -> Option<Wiring> {
+    let fronted = fronted(ctx, (services, installed), fillers, baseline).await?;
+    Some(settled(match fronted {
+        Fronted::Held(state) => state,
+        Fronted::Changed(changed) => State::LeftOff {
+            reason: changed.said,
+        },
+    }))
+}
+
+/// How the proxy stands once it is held to its routes, what it serves then kept in
+/// `baseline`; nothing where nothing speaks `proxy.front`.
+async fn fronted(
+    ctx: &Ctx,
+    (services, installed): (&[Service], &[Installed]),
+    fillers: &Fillers,
+    baseline: &mut Baseline,
+) -> Option<Fronted> {
     let (proxy, itself) = asked(ctx, fillers).await?;
     let domain = crate::settings::household_domain(ctx);
     let kept_off = super::owning::kept_off(fillers, installed, baseline);
-    let routes = crate::plugin::stack_routes(services, installed, &domain)
+    let routes: Vec<Route> = crate::plugin::stack_routes(services, installed, &domain)
         .into_iter()
         .chain(crate::plugin::household_routes(installed, &domain))
         .filter(|route| route.host != itself && !kept_off.contains(&route.host))
         .collect();
-    Some(settled(routed(ctx, &proxy, routes).await))
+    let (fronted, serves) = match routed(ctx, &proxy, routes.clone()).await {
+        Ok(state) => {
+            let serves = matches!(
+                state,
+                State::Wired | State::Restarted { .. } | State::AlreadyWired
+            );
+            (Fronted::Held(state), serves)
+        }
+        Err(said) => {
+            let open = open::open(baseline, &itself, &routes);
+            let unknown = open.is_none();
+            (Fronted::Changed(changed(ctx, &said, open)), unknown)
+        }
+    };
+    if serves && !ctx.dry_run {
+        open::served(baseline, &itself, &routes, ctx.stamp());
+    }
+    Some(fronted)
 }
 
-/// Apply `routes` to the proxy, keeping the TLS it holds, where it serves anything else. One
-/// whose configuration somebody changed answers `disallowed` with how to go on, and is left as
-/// they made it.
-async fn routed(ctx: &Ctx, proxy: &Restarting, routes: Vec<Route>) -> State {
+/// A changed configuration of which the proxy says `said`, with `open` as the addresses that
+/// ought to be closed, or nothing where none lemonfiber had it serve is on record.
+fn changed(ctx: &Ctx, said: &str, open: Option<Vec<Route>>) -> Changed {
+    let at = crate::app::project::directory(ctx).unwrap_or_default();
+    let mut said = format!("{said} The stack directory is {}.", at.display());
+    let left = match open.as_deref().map(open::said) {
+        None => Left::Unknown,
+        Some(None) => Left::Wanted,
+        Some(Some(still)) => {
+            said = format!("{said} {still}.");
+            Left::Open
+        }
+    };
+    Changed { said, left }
+}
+
+/// Apply `routes` to the proxy, keeping the TLS it holds, where it serves anything else.
+///
+/// # Errors
+///
+/// What the proxy says of its configuration and how to go on, where somebody changed it: it
+/// then answers `disallowed`, and is left as they made it.
+async fn routed(ctx: &Ctx, proxy: &Restarting, routes: Vec<Route>) -> Result<State, String> {
     let fronting = front::Adapter(proxy.adapter().clone());
     let served = match fronting.routing().await {
         Ok(served) => served,
-        Err(Failure::Disallowed { detail, .. }) => {
-            return State::LeftOff {
-                reason: beneath(ctx, &detail),
-            }
-        }
-        Err(failure) => return crate::seed::unreached(&failure),
+        Err(Failure::Disallowed { detail, .. }) => return Err(detail),
+        Err(failure) => return Ok(crate::seed::unreached(&failure)),
     };
     let wanted = Routing {
         tls: served.tls.clone(),
         routes,
     };
     if served == wanted {
-        return State::AlreadyWired;
+        return Ok(State::AlreadyWired);
     }
     if ctx.dry_run {
-        return proxy.would(Some(said(&served)), &said(&wanted));
+        return Ok(proxy.would(Some(said(&served)), &said(&wanted)));
     }
-    proxy.taken_up(ctx, fronting.apply(&wanted).await).await
-}
-
-/// `said`, which names files beneath the stack directory, with where that is.
-fn beneath(ctx: &Ctx, said: &str) -> String {
-    let at = crate::app::project::directory(ctx).unwrap_or_default();
-    format!("{said} The stack directory is {}.", at.display())
+    Ok(proxy.taken_up(ctx, fronting.apply(&wanted).await).await)
 }
 
 /// The filler of `proxy.front`, where it speaks the contract, and the id of the proxy
@@ -92,13 +168,29 @@ async fn asked(ctx: &Ctx, fillers: &Fillers) -> Option<(Restarting, String)> {
 
 /// Apply the proxy the routing table again, as installing, updating or removing a plugin
 /// or changing the domain owes it, and say how that came out: nothing where the stack or
-/// the record of what is installed cannot be read, or nothing speaks `proxy.front`.
-pub(crate) async fn refront(ctx: &Ctx) -> Option<State> {
+/// the record of what is installed cannot be read, or nothing speaks `proxy.front`. A baseline
+/// that was lost is not written over, which the next seed says.
+pub(crate) async fn refront(ctx: &Ctx) -> Option<Fronted> {
     let (services, installed, fillers) = super::managed(ctx)?;
-    let (baseline, _) = super::load_baseline(ctx).starting();
-    seed_routes(ctx, &services, &installed, &fillers, &baseline)
-        .await
-        .map(|wiring| wiring.state)
+    let (mut baseline, lost) = super::load_baseline(ctx).starting();
+    let before = baseline.clone();
+    let fronted = fronted(ctx, (&services, &installed), &fillers, &mut baseline).await;
+    if !lost && baseline != before {
+        super::save_baseline(ctx, &baseline);
+    }
+    fronted
+}
+
+/// The proxy's changed configuration, read and nothing written: nothing where it is
+/// lemonfiber's own, the proxy does not say, or there is none.
+pub(crate) async fn found_changed(ctx: &Ctx) -> Option<crate::doctor::rerouting::Changed> {
+    match refront(&ctx.clone().rehearsing()).await? {
+        Fronted::Changed(changed) => Some(crate::doctor::rerouting::Changed {
+            said: changed.said,
+            open: changed.left == Left::Open,
+        }),
+        Fronted::Held(_) => None,
+    }
 }
 
 /// Bring the ports the proxy publishes up to date, once, where what is installed is no longer
@@ -134,6 +226,7 @@ pub(crate) async fn republished(ctx: &Ctx) -> Option<Unsettled> {
         step: format!("The ports {} publishes", named.concat()),
         why: why.reason(),
         remedy: Remedy::new("Start the stack, which tries it again").with_detail("lemonfiber up"),
+        kept: false,
     })
 }
 

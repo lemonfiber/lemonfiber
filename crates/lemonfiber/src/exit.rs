@@ -25,7 +25,7 @@ pub(crate) use reports::{repairing, reset_exit, seed_exit, unshown, upgrade_exit
 use lemonfiber_core::app::Outcome;
 use lemonfiber_core::doctor::Overall;
 use lemonfiber_core::model::{
-    Disposition, HandoffState, MetricsState, MusicReport, Triggered, WiringReport,
+    failing, Disposition, HandoffState, MetricsState, MusicReport, Triggered, WiringReport,
 };
 use lemonfiber_error::codes::{leaves, Leaves};
 use lemonfiber_error::Problem;
@@ -237,7 +237,7 @@ pub(crate) fn settled(outcome: &Outcome) -> ExitCode {
         Outcome::PluginProvenance(_) | Outcome::PluginRecording(_) => plugin_proved(outcome),
         Outcome::Wiring(report) => wired(report),
         Outcome::Settings(report) => applied(report),
-        Outcome::Substitution(report) => held(report.unran.is_empty() && report.unsettled.is_empty()),
+        Outcome::Substitution(report) => held(report.unran.is_empty() && !failing(&report.unsettled)),
         Outcome::Config(report) => configured(report),
         Outcome::Import(report) => carrying(report),
         Outcome::Seed(report) => seed_exit(report),
@@ -522,7 +522,7 @@ fn applied(report: &lemonfiber_core::model::SettingsReport) -> ExitCode {
         .any(|(unsettled, stopped, unstopped)| {
             unsettled || !stopped.is_empty() || !unstopped.is_empty()
         });
-    if unsettled || !report.unsettled.is_empty() {
+    if unsettled || failing(&report.unsettled) {
         ExitCode::from(FAILURE)
     } else {
         ExitCode::SUCCESS

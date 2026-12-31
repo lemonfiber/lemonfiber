@@ -75,6 +75,7 @@ fn left_down(ctx: &Ctx, container: &Container, tied: bool) -> Unsettled {
         ),
         why: why.into(),
         remedy,
+        kept: false,
     }
 }
 

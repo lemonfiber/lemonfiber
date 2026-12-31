@@ -7,18 +7,23 @@ use lemonfiber_core::app::Outcome;
 use lemonfiber_core::model::{ResetReport, SettingsReport, Unsettled};
 use lemonfiber_core::plugin::Installs;
 
-/// The one step left, where `left`.
+/// The one step left, where `left`, and one left as somebody made it.
 fn steps(left: bool) -> Vec<Unsettled> {
     let step = Unsettled {
         step: "The proxy's routes".to_owned(),
         why: "it did not answer".into(),
         remedy: lemonfiber_error::Remedy::new("Try it again"),
+        kept: false,
     };
-    left.then_some(step).into_iter().collect()
+    let kept = Unsettled {
+        kept: true,
+        ..step.clone()
+    };
+    left.then_some(step).into_iter().chain([kept]).collect()
 }
 
 #[test]
-fn every_act_a_step_did_not_follow_is_a_failure_and_the_same_act_without_one_is_not() {
+fn every_act_a_step_did_not_follow_is_a_failure_and_one_left_as_somebody_made_it_is_not() {
     let acts: [fn(Vec<Unsettled>) -> Outcome; 5] = [
         |unsettled| {
             Outcome::Plugins(Installs {

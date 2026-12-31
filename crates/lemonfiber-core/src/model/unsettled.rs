@@ -13,4 +13,14 @@ pub struct Unsettled {
     pub why: Reason,
     /// What to do about it.
     pub remedy: Remedy,
+    /// Whether what somebody changed by hand was left as they made it, which fails nothing.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub kept: bool,
+}
+
+/// Whether any of `steps` is a failure: one that did not come through and was not left as
+/// somebody made it.
+#[must_use]
+pub fn failing(steps: &[Unsettled]) -> bool {
+    steps.iter().any(|one| !one.kept)
 }

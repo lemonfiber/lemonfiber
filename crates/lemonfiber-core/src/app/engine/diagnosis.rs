@@ -482,6 +482,7 @@ fn reached_through_the_proxy(ctx: &Ctx, stack: &Stack) -> [Box<dyn Check>; 2] {
     [
         Box::new(egressed(ctx, stack)),
         Box::new(proxied(ctx, stack)),
+        Box::new(deferring::rerouted(ctx)),
     ]
 }
 

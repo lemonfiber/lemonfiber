@@ -544,6 +544,7 @@ pub(super) fn what_did_not_follow() -> Vec<lemonfiber_core::model::Unsettled> {
         why: "caddy is not answering".into(),
         remedy: lemonfiber_error::Remedy::new("Try it again once it answers")
             .with_detail("lemonfiber seed"),
+        kept: false,
     }]
 }
 

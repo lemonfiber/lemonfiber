@@ -7,7 +7,7 @@ use super::{own, restarting};
 use crate::app::Ctx;
 use crate::error::Problem;
 use crate::model::SettingChange;
-use crate::seed::run::Followed;
+use crate::seed::run::{Addresses, Followed};
 
 /// Whether an act that moves each setting `moves` answers for moves what the outside watcher's
 /// monitors are made from: the domain or the household's host.
@@ -28,7 +28,7 @@ pub(super) async fn followed(ctx: &Ctx, changing: &BTreeMap<&str, Option<&str>>)
     if changing.contains_key(own::DOMAIN) {
         followed
             .unsettled
-            .extend(crate::seed::run::rerouted(ctx).await);
+            .extend(crate::seed::run::rerouted(ctx, Addresses::Closed).await);
     }
     if moves_monitors(|name| changing.contains_key(name)) {
         let (unsettled, watched) = crate::seed::run::rewatched(ctx).await;

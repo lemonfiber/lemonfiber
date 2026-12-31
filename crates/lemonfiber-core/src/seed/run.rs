@@ -95,9 +95,9 @@ pub(crate) use enveloping::guarding_installed;
 pub(crate) use filing::completed;
 pub(crate) use following::{
     aloud, left, lost, lost_aloud, moved_aloud, or_aloud, reinstalled, rerouted, reshown,
-    rewatched, Followed,
+    rewatched, still_open, Addresses, Followed,
 };
-pub(crate) use fronting::{proxying, republished_since, served};
+pub(crate) use fronting::{found_changed, proxying, republished_since, served};
 use identity::seed_request_identity;
 pub(crate) use managing::{managed_telling, managed_wirings};
 pub(crate) use quality::{explained, proved, reapplied, reconciled, reprofile};
@@ -294,7 +294,7 @@ async fn pass(ctx: &Ctx, adopt: bool) -> Result<crate::seed::Report, Box<Problem
     wirings.extend(routing_out::seed_route_out(ctx, &fillers).await);
 
     wirings.extend(
-        fronting::seed_routes(ctx, &manifest.services, &installed, &fillers, &baseline).await,
+        fronting::seed_routes(ctx, &manifest.services, &installed, &fillers, &mut baseline).await,
     );
     wirings.extend(showing::seed_page(ctx, &manifest.services, &installed, &fillers).await);
     wirings.extend(watching::seed_watcher(ctx, &watched, &fillers).await);

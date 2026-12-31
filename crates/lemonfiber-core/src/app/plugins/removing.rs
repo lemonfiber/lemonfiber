@@ -184,7 +184,7 @@ pub(crate) async fn remove(
     super::granting::ended(ctx, &mut after, &lapsing, ctx.stamp()).await?;
 
     forget_kept(ctx, &going, &kept, &mut went_back.left);
-    let followed = crate::seed::run::reinstalled(ctx).await;
+    let followed = crate::seed::run::reinstalled(ctx, crate::seed::run::Addresses::Closed).await;
 
     Ok(answering(
         after.installed().to_vec(),

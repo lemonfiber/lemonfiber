@@ -57,6 +57,7 @@ pub mod providers;
 pub(crate) mod proxying;
 pub mod releases;
 pub(crate) mod requested;
+pub(crate) mod rerouting;
 pub mod scheduled;
 pub mod seasons;
 pub(crate) mod services_room;

@@ -1,10 +1,12 @@
 //! The household's proxy, applied a route for every household service of every plugin.
 
-use super::super::following::{reinstalled, rerouted, unasked};
-use super::super::fronting::{refront, republished, seed_routes, served};
+use super::super::following::{reinstalled, rerouted, unasked, Addresses};
+use super::super::fronting::{refront, republished, seed_routes, served, Fronted};
 use super::*;
 use crate::instant::Instant;
 use crate::ports::service::{Route, Routing, Tls};
+
+mod changed;
 
 /// Where a proxy is asked what it serves.
 const ROUTING: &str = "/lemonfiber/proxy.front/v1/routing";
@@ -105,7 +107,7 @@ async fn seeded(ctx: &Ctx, project: &std::path::Path, speaking: bool) -> Option<
         &[],
         &installed,
         &filled(project, &installed),
-        &crate::baseline::Baseline::new(),
+        &mut crate::baseline::Baseline::new(),
     )
     .await
     .map(|wiring| wiring.state)
@@ -196,7 +198,7 @@ async fn nothing_is_said_where_nothing_speaks_proxy_front() {
             &[],
             &comics,
             &filled(&project, &comics),
-            &crate::baseline::Baseline::new()
+            &mut crate::baseline::Baseline::new()
         )
         .await,
         None
@@ -241,7 +243,7 @@ async fn the_proxy_is_applied_again_over_what_is_installed_and_read_back() {
     );
     let ctx = proxied_beside(&project, http.clone(), installed(true));
 
-    assert_eq!(refront(&ctx).await, Some(State::Wired));
+    assert_eq!(refront(&ctx).await, Some(Fronted::Held(State::Wired)));
     assert!(applied(&http)
         .iter()
         .all(|table| table.routes.contains(&comics_route())
@@ -335,7 +337,7 @@ async fn a_part_not_yet_the_households_has_no_route_until_its_claim_is_recorded_
             &beside_the_bundle(&trusted),
         );
 
-        let state = seed_routes(&ctx, &[], &installed, &fillers, &claimed(recorded)).await;
+        let state = seed_routes(&ctx, &[], &installed, &fillers, &mut claimed(recorded)).await;
 
         let routes: Vec<Route> = applied(&http)
             .into_iter()
@@ -436,13 +438,13 @@ async fn a_service_waiting_for_its_key_is_given_no_route_and_fronted_nowhere_unt
         "the waiter is managed while it waits"
     );
 
-    assert_eq!(refront(&ctx).await, Some(State::Wired));
+    assert_eq!(refront(&ctx).await, Some(Fronted::Held(State::Wired)));
     assert!(!applied(&http).is_empty());
     assert!(!routed(&http), "{:?}", applied(&http));
 
     crate::test_support::given_secret(&ctx, "waiting", "key");
 
-    assert_eq!(refront(&ctx).await, Some(State::Wired));
+    assert_eq!(refront(&ctx).await, Some(Fronted::Held(State::Wired)));
     assert!(routed(&http), "{:?}", applied(&http));
 }
 
@@ -569,42 +571,12 @@ async fn a_proxy_that_could_not_be_created_again_is_said() {
 
 /// The proxy does not say what it serves, and why in its own words.
 fn refusing() -> Arc<Fake> {
-    answering(500, "refused", "its table could not be read")
-}
-
-/// A proxy that answers what it serves with a problem of `kind`, saying `detail`.
-fn answering(status: u16, kind: &str, detail: &str) -> Arc<Fake> {
-    let problem = format!(r#"{{"type":"{kind}","detail":"{detail}"}}"#);
-    let refusal = Answer::served(status, lemonfiber_contract::wire::PROBLEM, problem);
-    proxying(vec![refusal], Answer::reply(204, ""))
-}
-
-/// A proxy whose configuration somebody changed keeps it: a seed is whole, an act that the
-/// routes follow leaves nothing unsettled, and both say what to do and where.
-#[tokio::test]
-async fn a_proxy_whose_file_somebody_changed_is_left_alone_and_said_and_fails_nothing() {
-    let on = "routes.json was changed. Move it aside, then run `lemonfiber seed`.";
-    let changed = answering(400, "disallowed", on);
-    let project = lemonfiber_fixtures::scratch::Scratch::new("front-changed");
-    let heard = Arc::new(lemonfiber_fixtures::heard::Heard::default());
-    let ctx = proxied_beside(&project, changed.clone(), installed(true))
-        .with_narrator(heard.clone() as Arc<dyn crate::ports::Narrator>);
-    let at = crate::app::project::directory(&ctx).unwrap_or_default();
-    let reason = format!("{on} The stack directory is {}.", at.display());
-
-    let state = seeded(&ctx, &project, true).await;
-    assert_eq!(
-        state,
-        Some(State::LeftOff {
-            reason: reason.clone()
-        })
+    let refusal = Answer::served(
+        500,
+        lemonfiber_contract::wire::PROBLEM,
+        r#"{"type":"refused","detail":"its table could not be read"}"#,
     );
-    assert!(state.is_some_and(|state| state.is_settled()));
-
-    assert_eq!(reinstalled(&ctx).await.unsettled, Vec::new());
-    let said = heard.said().join("\n");
-    assert!(said.contains(&reason), "{said}");
-    assert!(applied(&changed).is_empty(), "nothing was handed over");
+    proxying(vec![refusal], Answer::reply(204, ""))
 }
 
 /// What a proxy does not take is left with the proxy's own words, and one that takes its
@@ -619,7 +591,7 @@ async fn routes_a_proxy_refuses_are_left_in_its_own_words_and_none_where_it_take
     );
     let taken = proxied_beside(&project, taking, installed(true));
 
-    let left = reinstalled(&refused).await.unsettled;
+    let left = reinstalled(&refused, Addresses::Brought).await.unsettled;
 
     assert_eq!(left.len(), 1, "{left:?}");
     assert!(
@@ -627,7 +599,10 @@ async fn routes_a_proxy_refuses_are_left_in_its_own_words_and_none_where_it_take
             && one.why.why().contains("its table could not be read")),
         "{left:?}"
     );
-    assert_eq!(reinstalled(&taken).await.unsettled, Vec::new());
+    assert_eq!(
+        reinstalled(&taken, Addresses::Brought).await.unsettled,
+        Vec::new()
+    );
 }
 
 /// A proxy that runs and is not asked is no proxy that is not there: it is left with why,
@@ -649,7 +624,7 @@ async fn a_proxy_that_runs_and_is_not_asked_is_left_and_one_that_does_not_run_is
     let unanswered = proxied_beside(&project, refusing(), installed(true));
 
     let closed = unasked(&unanswered, "proxy.front", 1).await;
-    let outside = rerouted(&ctx).await;
+    let outside = rerouted(&ctx, Addresses::Closed).await;
 
     assert!(
         closed.as_ref().is_some_and(|(why, remedy)| {
@@ -666,7 +641,7 @@ async fn a_proxy_that_runs_and_is_not_asked_is_left_and_one_that_does_not_run_is
         }),
         "{outside:?}"
     );
-    assert_eq!(rerouted(&stopped).await, None);
+    assert_eq!(rerouted(&stopped, Addresses::Closed).await, None);
 }
 
 /// A change of the household's domain and a removal of a plugin hold all the same where the

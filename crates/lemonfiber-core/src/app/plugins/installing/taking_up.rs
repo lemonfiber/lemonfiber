@@ -38,7 +38,7 @@ pub(super) async fn took_up(
     crate::app::plugins::guarding::journalled(ctx, stack_manifest, would)?;
     crate::app::plugins::kept::kept(ctx, would, &crate::plugin::root(path));
     let _ = crate::app::plugins::conformance::cleared(ctx, &would.plugin);
-    let followed = crate::seed::run::reinstalled(ctx).await;
+    let followed = crate::seed::run::reinstalled(ctx, crate::seed::run::Addresses::Brought).await;
     let awaits = crate::app::plugins::proving::waiting(ctx, stack_manifest, would, stack).await;
     let ran = crate::app::plugins::claimed::recorded(ctx, manifest, would, stack_manifest).await;
     recipes_ran.extend(crate::seed::run::or_aloud(ctx, ran, followed.watched.as_deref()).await?);

@@ -42,4 +42,17 @@ codes! {
             it on this machine only.",
         household: fault,
     }
+    /// Raised where the proxy serves by a configuration somebody changed, and an address
+    /// lemonfiber had it serve ought to be closed now.
+    STILL_OPEN = "BIND-4" {
+        severity: Warning,
+        status: 500,
+        since: "0.20.0",
+        meaning: "Somebody changed the proxy's configuration by hand, so lemonfiber leaves it as \
+            it is. An address lemonfiber had it serve before ought to be closed now, and the \
+            changed file may serve it still. The message names the address and the file.",
+        remedy: "Close it in that file yourself. Or move the proxy's files aside as the message \
+            says and run lemonfiber seed, which writes the routes again and keeps your file.",
+        household: fault,
+    }
 }

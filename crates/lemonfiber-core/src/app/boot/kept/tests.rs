@@ -231,6 +231,7 @@ async fn what_did_not_follow_a_start_at_boot_is_kept_and_not_answered() {
         step: "The proxy's routes".to_owned(),
         why: crate::error::Reason::quoting("it did not answer", vec!["a line it wrote".to_owned()]),
         remedy: crate::error::Remedy::new("Try it again").with_detail("lemonfiber seed"),
+        kept: false,
     }];
 
     let tunnel = BootTunnel::NotChecked;

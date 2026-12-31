@@ -93,7 +93,9 @@ async fn a_media_server_moved_across_a_major_is_forwarded_to_at_once() {
         let held = Gate::admitting(vec![media_route(&[from])]);
         let (ctx, gate, http) = recorded(name, (tag, true), held, Running);
 
-        let left = reinstalled(&ctx).await.unsettled;
+        let left = reinstalled(&ctx, crate::seed::run::Addresses::Brought)
+            .await
+            .unsettled;
 
         assert_eq!(of_the_gate(&left), Vec::new(), "{left:?}");
         assert_eq!(route(&gate, "jellyfin"), Some(media_route(&[to])));
@@ -114,7 +116,9 @@ async fn a_gate_with_no_route_yet_or_that_does_not_run_is_left_as_it_is() {
         let held = Gate::admitting(routes.clone());
         let (ctx, gate, http) = recorded(name, (AFTER, true), held, lifecycle);
 
-        let left = reinstalled(&ctx).await.unsettled;
+        let left = reinstalled(&ctx, crate::seed::run::Addresses::Brought)
+            .await
+            .unsettled;
 
         assert_eq!(of_the_gate(&left), Vec::new(), "{left:?}");
         assert_eq!(gate.routes(), routes);
@@ -147,7 +151,9 @@ async fn routes_that_could_not_follow_are_said_with_what_tries_them_again() {
         let held = refused.iter().fold(held, |held, one| held.refusing(&[one]));
         let (ctx, gate, _) = recorded(name, (AFTER, administered), held, Running);
 
-        let left = reinstalled(&ctx).await.unsettled;
+        let left = reinstalled(&ctx, crate::seed::run::Addresses::Brought)
+            .await
+            .unsettled;
 
         let said = of_the_gate(&left);
         assert!(

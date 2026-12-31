@@ -22,6 +22,7 @@ use crate::doctor::playing::{Household, PlayingCheck};
 use crate::doctor::plex_link::{Linked, PlexLinkCheck};
 use crate::doctor::providers::ProvidersCheck;
 use crate::doctor::releases::ReleasesCheck;
+use crate::doctor::rerouting::ReroutingCheck;
 use crate::doctor::seasons::SeasonsCheck;
 use crate::doctor::storage::StorageCheck;
 use crate::doctor::vpn::{budget_for, Up, VpnCheck};
@@ -115,6 +116,19 @@ async fn administered(
         asked,
         ctx: ctx.clone(),
         earlier: crate::app::targets::replaced_secret(ctx, &server.setting).map(|_| server),
+    })
+}
+
+/// Whether the proxy serves the routes lemonfiber gave it, built when it runs, so the proxy is
+/// asked over its contract.
+pub(super) fn rerouted(ctx: &Ctx) -> Deferred {
+    let ctx = ctx.clone();
+    Deferred::new(Category::Network, CHECK_BUDGET, move || {
+        let ctx = ctx.clone();
+        async move {
+            let changed = crate::seed::run::found_changed(&ctx).await;
+            Box::new(ReroutingCheck::new(changed)) as Box<dyn Check>
+        }
     })
 }
 

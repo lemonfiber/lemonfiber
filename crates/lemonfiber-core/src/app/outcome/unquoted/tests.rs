@@ -23,6 +23,7 @@ fn left() -> (Vec<Unsettled>, Vec<Moved>) {
         step: "a step".to_owned(),
         why: why(),
         remedy: Remedy::new("try again"),
+        kept: false,
     }];
     (
         unsettled.clone(),

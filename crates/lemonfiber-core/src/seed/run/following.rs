@@ -41,9 +41,10 @@ impl From<Followed> for crate::plugin::Installs {
 }
 
 /// Hold the proxy's routes, the outside watcher's monitors and the request gate's routes to
-/// what is installed now, as installing, updating or removing a plugin owes them.
-pub(crate) async fn reinstalled(ctx: &Ctx) -> Followed {
-    let routes = rerouted(ctx).await;
+/// what is installed now, as installing, updating or removing a plugin, which did `did` to the
+/// addresses the proxy serves, owes them.
+pub(crate) async fn reinstalled(ctx: &Ctx, did: Addresses) -> Followed {
+    let routes = rerouted(ctx, did).await;
     let (monitors, watched) = rewatched(ctx).await;
     let gated = regated(ctx).await;
     Followed {
@@ -59,21 +60,59 @@ async fn regated(ctx: &Ctx) -> Option<Unsettled> {
         step: gate::CONNECTION.to_owned(),
         why: why.into(),
         remedy,
+        kept: false,
     })
 }
 
-/// Hold the proxy to its routes: why it did not come through, where it did not. One whose
-/// configuration somebody changed is left as it is, which is said aloud and fails nothing.
-pub(crate) async fn rerouted(ctx: &Ctx) -> Option<Unsettled> {
-    let state = fronting::refront(ctx).await;
-    if let Some(State::LeftOff { reason }) = &state {
-        ctx.narrator
-            .say(&format!(
-                "{} are left as they are: {reason}",
-                fronting::CONNECTION
-            ))
-            .await;
+/// The proxy left as somebody made it, which `why` says, and `kept` where that fails nothing.
+fn left_alone(why: String, kept: bool) -> Unsettled {
+    Unsettled {
+        step: fronting::CONNECTION.to_owned(),
+        why: why.into(),
+        remedy: Remedy::new("Once its files are set aside, have the routes written again")
+            .with_detail(AGAIN),
+        kept,
     }
+}
+
+/// Each address the proxy may serve still though it ought to be closed, where somebody
+/// changed its configuration, for an act that brings none and goes on: nothing written.
+pub(crate) async fn still_open(ctx: &Ctx) -> Option<Unsettled> {
+    let changed = fronting::found_changed(ctx).await.filter(|one| one.open)?;
+    Some(left_alone(changed.said, true))
+}
+
+/// What is said by an act that closes an address where none lemonfiber had the proxy serve is
+/// on record.
+const UNKNOWN: &str = "What lemonfiber last had it serve is on no record, so an address this \
+                       closes may answer still.";
+
+/// What an act does to the addresses the proxy serves, where that follows from it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Addresses {
+    /// It adds or refreshes them: one it leaves open is named and fails nothing.
+    Brought,
+    /// It takes one away, so it is not done while that one may answer still.
+    Closed,
+}
+
+/// Hold the proxy to its routes after an act that did `did` to its addresses: why it did not
+/// come through, where it did not. One whose configuration somebody changed is left as they
+/// made it, which is said and fails no act but one that closes an address that may be open.
+pub(crate) async fn rerouted(ctx: &Ctx, did: Addresses) -> Option<Unsettled> {
+    let state = match fronting::refront(ctx).await {
+        Some(fronting::Fronted::Changed(changed)) => {
+            let kept = did == Addresses::Brought || changed.left == fronting::Left::Wanted;
+            let why = if !kept && changed.left == fronting::Left::Unknown {
+                format!("{} {UNKNOWN}", changed.said)
+            } else {
+                changed.said
+            };
+            return Some(left_alone(why, kept));
+        }
+        Some(fronting::Fronted::Held(state)) => Some(state),
+        None => None,
+    };
     followed(
         ctx,
         fronting::CONNECTION,
@@ -190,6 +229,7 @@ async fn followed(
         step: step.to_owned(),
         why: why.into(),
         remedy,
+        kept: false,
     })
 }
 

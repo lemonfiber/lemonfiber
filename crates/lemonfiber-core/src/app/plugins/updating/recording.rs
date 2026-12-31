@@ -52,7 +52,7 @@ pub(super) async fn recorded(
     super::super::super::scheduled::owe(ctx, std::slice::from_ref(would), None);
     super::super::kept::kept(ctx, would, coming.source);
     let _ = super::super::conformance::cleared(ctx, &would.plugin);
-    let followed = crate::seed::run::reinstalled(ctx).await;
+    let followed = crate::seed::run::reinstalled(ctx, crate::seed::run::Addresses::Brought).await;
     account.install.awaits =
         super::super::proving::waiting(ctx, coming.stack_manifest, would, coming.stack).await;
     Ok((after, followed))
