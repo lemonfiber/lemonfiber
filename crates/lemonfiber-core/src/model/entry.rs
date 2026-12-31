@@ -4,7 +4,7 @@
 use serde::Serialize;
 
 use crate::instant::Instant;
-use crate::ports::service::TakenOut;
+use crate::ports::service::{Entered, TakenOut};
 
 /// A place a reset signs somebody out of.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, schemars::JsonSchema)]
@@ -58,6 +58,38 @@ impl ResetSignedOut {
     }
 }
 
+/// Whether somebody was in an account this act made before its password stood.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[serde(rename_all = "kebab-case")]
+pub enum EnteredBefore {
+    /// Nobody was.
+    Nobody,
+    /// Somebody was. Everything of theirs was ended and the password set anew, so nothing of it
+    /// is left.
+    PutOut,
+    /// The media server does not say.
+    NotKnown,
+}
+
+impl EnteredBefore {
+    /// What the media server `told` of an account it just made.
+    #[must_use]
+    pub const fn told(told: Option<Entered>) -> Self {
+        match told {
+            Some(Entered::Nobody) => Self::Nobody,
+            Some(Entered::PutOut) => Self::PutOut,
+            None => Self::NotKnown,
+        }
+    }
+
+    /// The command that signs out whoever was in `name`'s account, where it is not known whether
+    /// anybody was.
+    #[must_use]
+    pub fn to_be_sure(self, name: &str) -> Option<String> {
+        (self == Self::NotKnown).then(|| crate::commands::reissue(name))
+    }
+}
+
 /// What an invitation hands out for its person to get in with, beside the address they sign
 /// in at afterwards.
 #[derive(Clone, Default, PartialEq, Eq, Serialize, schemars::JsonSchema)]
@@ -85,6 +117,9 @@ pub struct InvitationEntry {
     /// Whether the media server was shared with them already, not accepted yet and not by
     /// lemonfiber. That share is taken back too where they do not accept in time.
     pub shared_before: bool,
+    /// Whether somebody was in the account before its password stood. For the operator, never
+    /// for the person invited. Absent where this act made no account with a password.
+    pub entered: Option<EnteredBefore>,
 }
 
 impl std::fmt::Debug for InvitationEntry {
@@ -97,6 +132,7 @@ impl std::fmt::Debug for InvitationEntry {
             .field("signed_out", &self.signed_out)
             .field("own_account", &self.own_account)
             .field("shared_before", &self.shared_before)
+            .field("entered", &self.entered)
             .finish_non_exhaustive()
     }
 }

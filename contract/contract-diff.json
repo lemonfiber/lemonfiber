@@ -69,6 +69,7 @@
       "DeviceKeyMetadata",
       "DeviceKeyMetadataImported",
       "Down",
+      "EnteredBefore",
       "EpisodeNumbers",
       "Fell",
       "FetchOutcome",

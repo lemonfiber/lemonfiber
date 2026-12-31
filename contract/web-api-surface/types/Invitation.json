@@ -30,6 +30,12 @@
       ],
       "required": false
     },
+    "entered": {
+      "type": [
+        "anyOf(null,ref:EnteredBefore)"
+      ],
+      "required": false
+    },
     "hours": {
       "type": [
         "integer/int64"

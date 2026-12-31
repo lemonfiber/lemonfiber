@@ -6,6 +6,7 @@
     "caution": "That address is a number, and routers hand out different ones — so it can stop working without anything here having changed.",
     "code": null,
     "encrypted": null,
+    "entered": null,
     "hours": 48,
     "join": null,
     "link": null,

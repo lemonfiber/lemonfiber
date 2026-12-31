@@ -42,7 +42,7 @@ use lemonfiber_contract::capabilities::identity::source;
 
 use crate::app::{Allowance, Ctx};
 use crate::invitation::{Spent, HOURS_TO_CLAIM};
-use crate::model::{Applied, Invitation, InvitationEntry, Linked};
+use crate::model::{Applied, EnteredBefore, Invitation, InvitationEntry, Linked};
 use crate::ports::service::{Allowed, Member};
 
 use allowing::{allowing, would_not_allow};
@@ -183,15 +183,15 @@ pub(crate) async fn offer(
             let drawn = handing::drawn(ctx, asked.with_code)?;
             let opening = (&page, &drawn);
             let allowed = allowed.as_ref();
-            let (member, secret) = match already {
+            let (member, secret, before) = match already {
                 Some(member) => {
                     let secret =
                         renewing::renewed(ctx, server, &held, &member, allowed, opening).await?;
-                    (member, secret)
+                    (member, secret, None)
                 }
                 None => making::made(ctx, server, &held, &name, allowed, opening).await?,
             };
-            let entry = entered(opening, &secret);
+            let entry = entered(opening, &secret, before);
             (member, Some(secret), entry)
         }
     };
@@ -222,8 +222,13 @@ pub(crate) async fn offer(
     })
 }
 
-/// What an invitation hands out of what was `drawn` for it, with the `secret` its link opens by.
-fn entered((page, drawn): (&Page, &Drawn), secret: &Secret) -> InvitationEntry {
+/// What an invitation hands out of what was `drawn` for it, with the `secret` its link opens by
+/// and whether somebody was in the account `before` its password stood, where it was just made.
+fn entered(
+    (page, drawn): (&Page, &Drawn),
+    secret: &Secret,
+    before: Option<EnteredBefore>,
+) -> InvitationEntry {
     let code = drawn.code();
     InvitationEntry {
         link: Some(page.link(&secret.value)),
@@ -234,6 +239,7 @@ fn entered((page, drawn): (&Page, &Drawn), secret: &Secret) -> InvitationEntry {
         signed_out: Vec::new(),
         own_account: None,
         shared_before: false,
+        entered: before,
     }
 }
 

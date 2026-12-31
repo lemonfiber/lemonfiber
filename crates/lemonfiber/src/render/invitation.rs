@@ -93,6 +93,7 @@ fn invitation(report: &Invitation) -> Lines {
         &report.name,
         (&report.entry.signed_out, report.rehearsed),
     );
+    entering::before(&mut lines, &report.name, report.entry.entered);
     if let Some(applied) = &report.applied {
         granted(&mut lines, applied);
     }

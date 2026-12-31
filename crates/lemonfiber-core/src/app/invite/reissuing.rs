@@ -186,7 +186,7 @@ impl Renewing<'_> {
         let joining = super::joining::carrying(ctx, member, Some(&secret)).await;
         let entry = InvitationEntry {
             signed_out: signed_out(ctx, manifest, &member.id, asked.lost).await,
-            ..super::entered(opening, &secret)
+            ..super::entered(opening, &secret, None)
         };
         Ok(Invitation {
             join: joining.join,

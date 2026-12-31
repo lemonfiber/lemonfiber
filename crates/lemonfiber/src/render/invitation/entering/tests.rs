@@ -1,8 +1,9 @@
 use lemonfiber_core::model::{
-    AdministratorReset, InvitationEntry, OncePassword, ResetSignedOut, SignedOutHow, SignedOutOf,
+    AdministratorReset, EnteredBefore, InvitationEntry, OncePassword, ResetSignedOut, SignedOutHow,
+    SignedOutOf,
 };
 
-use super::{administrator, code, link, signed_out, Lines};
+use super::{administrator, before, code, link, signed_out, Lines};
 
 /// What `written` puts on the screen.
 fn shown(written: impl FnOnce(&mut Lines)) -> String {
@@ -100,4 +101,20 @@ fn an_administrators_new_password_is_shown_with_what_to_do_with_it() {
     let told = administrator(&rehearsed).text();
     assert!(told.contains("Nothing was changed"), "{told}");
     assert!(!told.contains("administrator again"), "{told}");
+}
+
+/// Whether somebody was in a new account is said in each of the three cases, and a command only
+/// where it is not known. Where no account was made, nothing is said of it.
+#[test]
+fn whether_somebody_was_in_a_new_account_is_said_with_a_command_only_where_it_is_not_known() {
+    for (entered, words, command) in [
+        (EnteredBefore::Nobody, "Nobody was in the account", false),
+        (EnteredBefore::PutOut, "nothing of it is left", false),
+        (EnteredBefore::NotKnown, "does not say whether", true),
+    ] {
+        let said = shown(|lines| before(lines, "ana", Some(entered)));
+        assert!(said.contains(words), "{said}");
+        assert_eq!(said.contains("lemonfiber reissue ana"), command, "{said}");
+    }
+    assert_eq!(shown(|lines| before(lines, "ana", None)), "");
 }

@@ -2,8 +2,8 @@
 //! reset signed them out, and another administrator's new password.
 
 use lemonfiber_core::model::{
-    AdministratorReset, Invitation, InvitationEntry, InvitationStanding, ResetSignedOut,
-    SignedOutHow,
+    AdministratorReset, EnteredBefore, Invitation, InvitationEntry, InvitationStanding,
+    ResetSignedOut, SignedOutHow,
 };
 
 use super::Lines;
@@ -32,6 +32,28 @@ pub(super) fn shared_before(report: &Invitation) -> String {
         "  The media server was shared with them already, and not by lemonfiber. That share is \
          taken back too if they do not accept within {hours} hours."
     )
+}
+
+/// Whether somebody was in the account made for `name` before its password stood, where this act
+/// made one.
+pub(super) fn before(lines: &mut Lines, name: &str, entered: Option<EnteredBefore>) {
+    let Some(entered) = entered else {
+        return;
+    };
+    lines.spaced(match entered {
+        EnteredBefore::Nobody => "Nobody was in the account before its password stood.",
+        EnteredBefore::PutOut => {
+            "Somebody was in the account for a moment, before its password stood. They were \
+             signed out and it got a new password, so nothing of it is left."
+        }
+        EnteredBefore::NotKnown => {
+            "The media server does not say whether somebody was in the account before its password \
+             stood. This signs out whoever was, and gives a new link to send instead:"
+        }
+    });
+    if let Some(command) = entered.to_be_sure(name) {
+        lines.put(format!("  {command}"));
+    }
 }
 
 /// The personal link, with what is worth knowing of it.

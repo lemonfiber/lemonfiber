@@ -1,10 +1,13 @@
 //! `identity.source` across its contract: one script run against an identity source in
 //! process and through the contract, which must answer alike and be told alike.
 
+use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::passwords::{a_password, another_password};
-use lemonfiber_ports::service::{Allowed, HoldAside, Household, MediaServer, Signed, Unrated};
+use lemonfiber_ports::service::{
+    Allowed, Entered, HoldAside, Household, MediaServer, Member, Signed, Unrated,
+};
 
-use super::{crosses_alike, source};
+use super::{contracted, crosses_alike, source};
 
 /// Every operation of the capability, once, each answer written down.
 async fn script<I: MediaServer + Household>(source: &I) -> Vec<String> {
@@ -99,5 +102,41 @@ fn the_invited_account_is_asked_about_before_it_is_switched_off_or_gone() {
                 "{asked} is asked after {over}"
             );
         }
+    }
+}
+
+/// Whether somebody was in a new account before its password stood is one of two words. An answer
+/// without it leaves it not known, and any other word is no answer of the contract.
+#[tokio::test]
+async fn whether_somebody_was_in_a_new_account_is_one_of_two_words_or_not_known() {
+    let capability = source::capability();
+    let invite = capability
+        .operations
+        .iter()
+        .find(|one| one.name == "invite");
+    let Some(invite) = invite else {
+        unreachable!("an identity source is asked to invite")
+    };
+    let member = serde_json::to_value(Member::default()).unwrap_or_default();
+    for (word, read) in [
+        (None, Some(None)),
+        (Some("nobody"), Some(Some(Entered::Nobody))),
+        (Some("put-out"), Some(Some(Entered::PutOut))),
+        (Some("not-known"), None),
+        (Some("somebody"), None),
+    ] {
+        let mut answer = member.clone();
+        if let (Some(fields), Some(word)) = (answer.as_object_mut(), word) {
+            fields.insert("entered".to_owned(), word.into());
+        }
+        let client = contracted(Fake::always(Answer::reply(200, answer.to_string())));
+
+        assert_eq!(
+            invite.judged(&client).await.is_ok(),
+            read.is_some(),
+            "{word:?}"
+        );
+        let made = source::Adapter(client).invite("Sam", None).await;
+        assert_eq!(made.ok().map(|made| made.entered), read, "{word:?}");
     }
 }

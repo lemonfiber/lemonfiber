@@ -37,6 +37,7 @@ pub(super) fn an_invitation() -> lemonfiber_core::model::Invitation {
             }],
             own_account: None,
             shared_before: false,
+            entered: Some(lemonfiber_core::model::EnteredBefore::PutOut),
         },
         applied: Some(lemonfiber_core::model::Applied {
             limit: Some("nothing above about 12".to_owned()),
