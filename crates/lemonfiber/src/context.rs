@@ -105,12 +105,10 @@ pub(crate) async fn context(stack_dir: Option<PathBuf>, dry_run: bool, force: bo
     } else {
         ctx
     };
+    let aside: Arc<dyn Narrator> = Arc::new(crate::engine::Aside);
+    ctx.clone().with_narrator(Arc::clone(&aside)).filed().await;
     if crate::say::for_a_parser() {
-        let aside: Arc<dyn Narrator> = Arc::new(crate::engine::Aside);
-        ctx.clone().with_narrator(Arc::clone(&aside)).filed().await;
         ctx = ctx.with_aside(aside);
-    } else {
-        ctx.filed().await;
     }
     ctx.settings = read_settings(Some(&ctx));
     ctx.surrounded_by(surroundings(here().as_ref()))

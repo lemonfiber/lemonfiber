@@ -160,6 +160,37 @@ impl Ordinals {
             .find(|(id, _)| *id == service)
             .map_or(1, |(_, ordinal)| ordinal)
     }
+
+    /// These ordinals with a number of its own for every service of `services` that holds the
+    /// same one as a service listed before it, for the same capability and qualifier.
+    #[must_use]
+    pub(crate) fn apart(&self, services: &[Naming<'_>]) -> Self {
+        let mut apart = self.clone();
+        for (at, one) in services.iter().enumerate() {
+            for holds in CREDENTIAL_SUFFIXES {
+                let Some(group) = reached(*one, holds) else {
+                    continue;
+                };
+                let numbers = |among: &[Naming<'_>]| -> Vec<u32> {
+                    sharing(among, &group, holds)
+                        .iter()
+                        .filter(|other| other.id != one.id)
+                        .filter_map(|other| apart.of(other.id, &group.0))
+                        .collect()
+                };
+                let before = numbers(services.get(..at).unwrap_or_default());
+                let taken = numbers(services);
+                if apart
+                    .of(one.id, &group.0)
+                    .is_some_and(|ordinal| before.contains(&ordinal))
+                {
+                    let free = (1..).find(|n| !taken.contains(n)).unwrap_or(1);
+                    apart.record(one.id, &group.0, free);
+                }
+            }
+        }
+        apart
+    }
 }
 
 /// The services among `services` a credential ending in `holds` names for `group`.
@@ -229,26 +260,23 @@ fn others<'a>(
         .filter_map(move |(one, ending)| candidate(services, ordinals, *one, ending))
 }
 
-/// Every name two credentials of `services` would both take, which neither is kept
-/// under.
+/// Every name credentials of two or more of `services` would take, which none of them is kept
+/// under, each with the ids of those services.
 #[must_use]
-pub(crate) fn clashing(services: &[Naming<'_>], ordinals: &Ordinals) -> Vec<String> {
-    let mut seen: Vec<String> = Vec::new();
-    let mut clashed: Vec<String> = Vec::new();
-    for name in services.iter().flat_map(|one| {
-        CREDENTIAL_SUFFIXES
-            .iter()
-            .filter_map(move |ending| candidate(services, ordinals, *one, ending))
-    }) {
-        if seen.contains(&name) {
-            if !clashed.contains(&name) {
-                clashed.push(name);
+pub(crate) fn clashing(
+    services: &[Naming<'_>],
+    ordinals: &Ordinals,
+) -> BTreeMap<String, Vec<String>> {
+    let mut taking: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for one in services {
+        for ending in CREDENTIAL_SUFFIXES {
+            if let Some(name) = candidate(services, ordinals, *one, ending) {
+                taking.entry(name).or_default().push(one.id.to_owned());
             }
-        } else {
-            seen.push(name);
         }
     }
-    clashed
+    taking.retain(|_, services| services.len() > 1);
+    taking
 }
 
 #[cfg(test)]

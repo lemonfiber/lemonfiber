@@ -111,30 +111,128 @@ fn a_credential_the_store_cannot_take_is_refused_and_its_line_stays() {
     assert_eq!(line(&ctx, "INDEXER_APIKEY"), Some(indexer));
 }
 
-#[test]
-fn a_credential_the_store_holds_is_kept_and_its_line_still_goes() {
-    let ctx = machine("held", &[("USENET_PASS", "stale")]);
-    let at = crate::settings::secrets_at(&ctx).unwrap_or_default();
-    let kept = value("kept");
+/// `value` kept in the store of `ctx` under `name`, as the operator entered it.
+fn stored(ctx: &Ctx, name: &str, value: &str) {
     let keeping = [crate::settings::Keeping {
-        name: "USENET_PASS",
-        value: &kept,
+        name,
+        value,
         from: crate::settings::Source::Operator,
         at: 1,
     }];
     assert!(crate::settings::kept(
-        &at,
+        &crate::settings::secrets_at(ctx).unwrap_or_default(),
         &keeping,
         &lemonfiber_fixtures::ports::Chance::cycling(),
         &|_| Ok(())
     )
     .is_ok());
+}
 
-    assert!(super::super::filing::credentials(&ctx).is_ok());
+/// A line that says what the store holds goes; one that says something else stays, and the
+/// stored one is in force.
+#[test]
+fn a_line_that_differs_from_the_stored_credential_stays_and_an_equal_one_goes() {
+    let (kept, typed) = (value("kept"), value("typed"));
+    let ctx = machine(
+        "held",
+        &[
+            ("USENET_PASS", &typed),
+            ("INDEXER_APIKEY", &kept),
+            (ADMIN, &typed),
+        ],
+    );
+    stored(&ctx, "USENET_PASS", &kept);
+    stored(&ctx, "INDEXER_APIKEY", &kept);
 
-    assert_eq!(store_of(&ctx).value("USENET_PASS"), Some(kept.as_str()));
-    assert_eq!(line(&ctx, "USENET_PASS"), None);
-    assert!(journal(&ctx).is_empty());
+    for _ in 0..2 {
+        assert!(super::super::filing::credentials(&ctx).is_ok());
+
+        let store = store_of(&ctx);
+        assert_eq!(store.value("USENET_PASS"), Some(kept.as_str()));
+        assert_eq!(store.value(ADMIN), Some(typed.as_str()), "none was stored");
+        assert_eq!(line(&ctx, "USENET_PASS"), Some(typed.clone()));
+        assert_eq!(line(&ctx, "INDEXER_APIKEY"), None);
+        assert_eq!(line(&ctx, ADMIN), None);
+        assert_eq!(journal(&ctx).len(), 1);
+    }
+    let read = crate::settings::legacy::overlaid(&ctx, store::read(&env(&ctx)).unwrap_or_default());
+    assert_eq!(read.get("USENET_PASS"), Some(kept.as_str()));
+}
+
+/// What starting on `ctx` says.
+async fn said(ctx: &Ctx) -> Vec<String> {
+    let heard = std::sync::Arc::new(lemonfiber_fixtures::heard::Heard::default());
+    crate::settings::filing::everything(&ctx.clone().with_narrator(heard.clone())).await;
+    heard.said()
+}
+
+/// The run that finds such a line says so once, and again only where the line or the stored
+/// one has changed since; it never says either value.
+#[tokio::test]
+async fn a_differing_line_is_told_of_once_for_each_value_and_never_by_its_value() {
+    let (kept, typed, again) = (value("kept"), value("typed"), value("again"));
+    let ctx = machine("told", &[("USENET_PASS", &typed)]);
+    stored(&ctx, "USENET_PASS", &kept);
+
+    assert_eq!(said(&ctx.clone().rehearsing()).await.len(), 1);
+    let first = said(&ctx).await;
+    assert_eq!(first.len(), 1, "a rehearsal notes nothing");
+    let words = first.concat();
+    assert!(words.contains("USENET_PASS") && words.contains("the stored one is in force"));
+    assert!(words.contains("lemonfiber config set USENET_PASS"));
+    assert!(![&kept, &typed].iter().any(|one| words.contains(*one)));
+    assert!(said(&ctx).await.is_empty());
+
+    assert!(store::set(&env(&ctx), "USENET_PASS", &again).is_ok());
+    assert_eq!(said(&ctx).await.len(), 1, "another value was typed");
+    assert!(said(&ctx).await.is_empty());
+
+    stored(&ctx, "USENET_PASS", &value("newer"));
+    assert_eq!(said(&ctx).await.len(), 1, "another value was stored");
+    assert!(store_of(&ctx).has_told());
+
+    assert!(store::unset(&env(&ctx), "USENET_PASS").is_ok());
+    assert!(said(&ctx).await.is_empty());
+    assert!(!store_of(&ctx).has_told(), "nothing of a line that is gone");
+}
+
+/// A run that cannot move a credential names it, with what stood in the way and that none is
+/// in force.
+#[tokio::test]
+async fn a_credential_that_cannot_be_moved_is_named_by_the_run_that_finds_it() {
+    let typed = value("typed");
+    let ctx = machine("unmoved", &[("USENET_PASS", &typed)]);
+    let blocked =
+        crate::test_support::blocking(&env(&ctx).with_file_name(crate::config::paths::JOURNAL));
+
+    let words = said(&ctx).await.concat();
+
+    let _ = std::fs::remove_dir_all(&blocked);
+    assert!(words.contains("USENET_PASS (none is in force)"));
+    assert!(words.contains(crate::config::paths::JOURNAL));
+    assert!(!words.contains(&typed));
+    assert_eq!(line(&ctx, "USENET_PASS"), Some(typed));
+}
+
+/// Where a stored one could not be noted as told of, it is told again rather than never; an
+/// environment file nobody can read is said to be in the way.
+#[tokio::test]
+async fn what_cannot_be_noted_or_read_is_still_said() {
+    let ctx = machine("unnoted", &[("USENET_PASS", &value("typed"))]);
+    stored(&ctx, "USENET_PASS", &value("kept"));
+    let secrets = crate::settings::secrets_at(&ctx).unwrap_or_default();
+    let blocked = crate::test_support::blocking(&secrets);
+    for _ in 0..2 {
+        assert_eq!(said(&ctx).await.len(), 1);
+    }
+    let _ = std::fs::remove_dir_all(&blocked);
+
+    assert!(std::fs::remove_file(env(&ctx)).is_ok());
+    assert!(std::fs::create_dir_all(env(&ctx)).is_ok());
+    assert!(said(&ctx)
+        .await
+        .iter()
+        .any(|line| line.contains("could not be moved to lemonfiber's secret store")));
 }
 
 #[test]
@@ -152,8 +250,8 @@ fn a_rehearsal_or_a_machine_with_no_file_files_nothing() {
 /// journalled by its keyed fingerprints, and forgotten the same way.
 #[test]
 fn a_recorded_credential_is_held_in_the_store_and_journalled_keyed() {
-    let ctx = machine("recorded", &[(ADMIN, "stale")]);
     let (first, second) = (value("first"), value("second"));
+    let ctx = machine("recorded", &[(ADMIN, &second)]);
     let record = |value: &str| {
         crate::app::targets::record_secret(&ctx, ADMIN, value, crate::seed::OPERATION)
     };

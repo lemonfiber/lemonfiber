@@ -21,6 +21,7 @@ pub(crate) mod restarting;
 pub(crate) mod run;
 mod secrets;
 pub(crate) mod store;
+pub(crate) mod typed;
 pub(crate) mod undoing;
 mod view;
 pub(crate) mod waiting;

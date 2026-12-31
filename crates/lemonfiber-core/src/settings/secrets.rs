@@ -31,6 +31,10 @@ pub(crate) struct Kept {
     /// neither it nor the one it replaces.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     refused: Option<u64>,
+    /// The keyed fingerprint of the line of the environment file that differs from it and that
+    /// somebody was told of.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    told: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -145,6 +149,11 @@ impl Secrets {
             .is_some_and(|at| self.entered_at(beside).is_none_or(|entered| entered <= at))
     }
 
+    /// Whether somebody was told of a line that differs from what is held.
+    pub(crate) fn has_told(&self) -> bool {
+        self.held.values().any(|kept| kept.told.is_some())
+    }
+
     /// Whether what is held under `name` was marked refused.
     pub(crate) fn is_refused(&self, name: &str) -> bool {
         self.held
@@ -166,6 +175,7 @@ impl Secrets {
                 at,
                 previous,
                 refused: None,
+                told: None,
             },
         );
     }
@@ -314,6 +324,7 @@ pub(crate) fn lapsing(path: &Path, name: &str, value: &str, at: u64) -> Result<(
                 at,
                 previous: None,
                 refused: None,
+                told: None,
             },
         );
         Ok(())
@@ -339,6 +350,40 @@ pub(crate) fn refused(path: &Path, name: &str, at: u64) -> Result<(), Failure> {
         }
         Ok(())
     })
+}
+
+/// Note that somebody is told of each of `lines`, a name and the value the environment file has
+/// for it that differs from the one held, answer the names nobody was told of before, and
+/// forget what was noted of every other name.
+///
+/// # Errors
+///
+/// Where the store cannot be read or written.
+pub(crate) fn told(
+    path: &Path,
+    lines: &[(&str, &str)],
+    random: &dyn Random,
+) -> Result<Vec<String>, Failure> {
+    keyed_at(path, random)?;
+    let mut untold = Vec::new();
+    super::kept::changed(path, &mut |secrets: &mut Secrets| {
+        for (name, kept) in &mut secrets.held {
+            if !lines.iter().any(|(differing, _)| differing == name) {
+                kept.told = None;
+            }
+        }
+        for (name, value) in lines {
+            let mark = secrets.keyed(value);
+            if let Some(kept) = secrets.held.get_mut(*name) {
+                if mark.is_none() || kept.told != mark {
+                    kept.told = mark;
+                    untold.push((*name).to_owned());
+                }
+            }
+        }
+        Ok(())
+    })?;
+    Ok(untold)
 }
 
 /// Take the mark [`refused`] left on what is held under `name` away.
