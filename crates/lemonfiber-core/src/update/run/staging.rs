@@ -149,6 +149,7 @@ pub(super) async fn apply(
         guards: Vec::new(),
         unsettled,
         watched: None,
+        carried_over: crate::model::CarriedOver::default(),
         pulled_into: Some(pulled_into),
         first,
     })
@@ -424,7 +425,7 @@ async fn staged(ctx: &Ctx, manifest: &Manifest, taking: &[Step]) -> (Vec<Applied
     for step in left.by_ref() {
         let (ending, detail) = one(ctx, manifest, step).await;
         applied.push(Applied::ended(&step.change, ending, detail));
-        if ending != Ending::Updated {
+        if !matches!(ending, Ending::Updated | Ending::LeftAsItWas) {
             halted = Some(halt(&step.change));
             break;
         }
@@ -449,12 +450,18 @@ async fn readied(ctx: &Ctx, step: &Step, service: &[String]) -> Result<(), Box<P
     step.renewal.carried_out(ctx).await.map(drop)
 }
 
-/// Move one service onto its pin, and find out whether it came back.
+/// Move one service onto its pin, and find out whether it came back: one whose container could
+/// not go yet is started as it was, which halts nothing.
 async fn one(ctx: &Ctx, manifest: &Manifest, step: &Step) -> (Ending, Option<String>) {
     let service = std::slice::from_ref(&step.change.service);
+    let before = ctx.carrying.left().len();
     if let Err(refused) = readied(ctx, step, service).await {
         return (Ending::NotFetched, Some(refused.summary));
     }
+    let mut since = ctx.carrying.left().into_iter().skip(before);
+    let left = since
+        .find(|one| one.service == step.change.service)
+        .map(|one| one.said());
     match ctx
         .seams
         .runner
@@ -463,6 +470,7 @@ async fn one(ctx: &Ctx, manifest: &Manifest, step: &Step) -> (Ending, Option<Str
     {
         Err(failure) => (Ending::NotFetched, Some(failure.to_string())),
         Ok(output) if !output.succeeded() => (Ending::NotFetched, Some(refusal(&output))),
+        Ok(_) if left.is_some() => (Ending::LeftAsItWas, left),
         Ok(_) => answering(ctx, manifest, &step.change.service).await,
     }
 }

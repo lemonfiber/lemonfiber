@@ -294,6 +294,7 @@ fn an_update(coming: &[&str]) -> Outcome {
         guards: Vec::new(),
         unsettled: Vec::new(),
         watched: None,
+        carried_over: lemonfiber_core::model::CarriedOver::default(),
         pulled_into: None,
         first: lemonfiber_core::model::FirstStart::default(),
     })

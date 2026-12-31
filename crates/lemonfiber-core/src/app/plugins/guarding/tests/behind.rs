@@ -165,3 +165,62 @@ async fn an_act_updating_several_plugins_creates_the_proxy_again_once() {
     crate::seed::run::republished_since(&ctx, &now).await;
     assert_eq!(created(), 1, "nothing changed since");
 }
+
+/// One under a service whose files cannot be copied out first is left as it is, naming that
+/// service and what to do, and the other is updated all the same.
+#[tokio::test]
+async fn a_guard_under_files_that_cannot_come_along_waits_alone() {
+    let mut ctx = both_behind("guards-behind-housing").await;
+    let register = crate::app::plugins::read_or_empty(&ctx);
+    let host = register
+        .installed()
+        .iter()
+        .filter(|one| one.plugin == DECLINE)
+        .flat_map(|one| &one.services)
+        .map(|placed| placed.service.clone())
+        .next()
+        .unwrap_or_default();
+    let project = crate::app::project::directory(&ctx)
+        .unwrap_or_default()
+        .join(crate::project::FILE);
+    let written = std::fs::read_to_string(&project).unwrap_or_default();
+    let beside = format!(
+        "services:\n  reader:\n    image: reader:1\n    network_mode: \"service:{host}\"\n    \
+         volumes:\n      - ./mounts/reader/library:/library\n"
+    );
+    let housing = written.replacen("services:\n", &beside, 1);
+    assert!(housing != written && std::fs::write(&project, housing).is_ok());
+    let volume = lemonfiber_fixtures::volumed::Volumed::given(1);
+    let volumes = lemonfiber_fixtures::volumed::Volumed::holding(&[(
+        volume.as_str(),
+        &[("Author/a.epub", "a book")],
+    )]);
+    volumes.had("id-reader", &volume, "/library");
+    ctx.seams.engine_volumes = volumes;
+    ctx.seams.engine =
+        Arc::new(running(&[GATE, DECLINE, "reader"]).within("reader", &format!("id-{host}")));
+
+    let moved = super::super::taken(&ctx, &manifest(&ctx)).await;
+
+    let taken: Vec<(&str, bool)> = moved
+        .iter()
+        .map(|one| (one.plugin.as_str(), one.taken))
+        .collect();
+    assert_eq!(taken.len(), 2, "{moved:?}");
+    assert!(
+        taken.contains(&(GATE, true)) && taken.contains(&(DECLINE, false)),
+        "{moved:?}"
+    );
+    let why = moved
+        .iter()
+        .filter(|one| !one.taken)
+        .filter_map(|one| one.why.as_ref())
+        .map(|why| why.why().to_owned())
+        .next()
+        .unwrap_or_default();
+    assert!(
+        why.contains("the files reader keeps could not come along")
+            && why.contains("lemonfiber down --service reader"),
+        "{why}"
+    );
+}

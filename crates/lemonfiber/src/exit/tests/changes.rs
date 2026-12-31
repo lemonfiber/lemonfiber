@@ -240,6 +240,7 @@ pub(super) fn a_run(
         guards: Vec::new(),
         unsettled,
         watched: None,
+        carried_over: lemonfiber_core::model::CarriedOver::default(),
         pulled_into: None,
         first,
     }
