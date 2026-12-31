@@ -26,6 +26,9 @@ const RULING: &str = "rosa";
 /// The setting the password of lemonfiber's own account on the media server is held under.
 const OWN: &str = "IDENTITY_SOURCE_ADMIN_PASSWORD";
 
+/// How often the start after the update of the media server's plugin is held to letting them in.
+const TURNS: u32 = 4;
+
 /// The password the member chooses, on a server made for this run.
 const CHOSEN: &str = "chosen-by-the-arm";
 
@@ -225,9 +228,17 @@ fn role_ended(core: &Core, behind: &Behind) {
     step(&core.approved_installs(&UP), "the stack after that");
     behind.answers();
     behind.rules(core, own, (RULING, CHOSEN), false);
-    step(&core.run(&["down", "--yes"], ""), "down");
+    for turn in 1..=TURNS {
+        println!("TURN {turn} of {TURNS}: a role taken since, an update, a start");
+        role_taken(core, behind, &filed(&whole));
+    }
+}
 
-    let restored = core.run(&["restore", &filed(&whole)], "");
+/// Restore `backup`, in which somebody administers the media server who has stopped doing so, hold
+/// the household to being shut out until its plugin is updated, and to being let in after it.
+fn role_taken(core: &Core, behind: &Behind, backup: &str) {
+    step(&core.run(&["down", "--yes"], ""), "down");
+    let restored = core.run(&["restore", backup], "");
     println!("{}", restored.printed);
     assert!(!restored.succeeded, "the role cannot be taken");
     let said = |ran: &Ran, at: &str| {

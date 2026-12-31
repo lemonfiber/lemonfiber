@@ -120,7 +120,7 @@ jobs:
     needs: clippy
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 150
     env:
       RELEASED: v0.19.2
       BUILT_FOR: lemonfiber-x86_64-unknown-linux-gnu
@@ -146,8 +146,22 @@ jobs:
       - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
       - name: Room for the images
         run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc || true
+      - name: What the engine does, told from here on
+        run: |
+          nohup docker events --filter type=container --filter type=network \
+            --filter event=create --filter event=start --filter event=die --filter event=destroy \
+            --filter event=connect --filter event=disconnect --filter event=remove \
+            --format '{{.Time}} {{.Type}} {{.Action}} {{.Actor.Attributes.name}} {{printf "%.12s" .Actor.ID}} {{printf "%.12s" .Actor.Attributes.container}}' \
+            > "${RUNNER_TEMP}/events.txt" 2>&1 &
+          nohup bash probe/looks.sh > "${RUNNER_TEMP}/looks.txt" 2>&1 &
       - name: The upgrade
         run: cargo test -p lemonfiber --test substitutes -- --nocapture
+      - name: What the engine did with the media server
+        if: ${{ !cancelled() }}
+        run: |
+          docker ps -aq --no-trunc --filter name=jellyfin | cut -c1-12
+          grep -E 'jellyfin| network ' "${RUNNER_TEMP}/events.txt" | tail -600
+          cat "${RUNNER_TEMP}/looks.txt"
       - name: What each container said, where the upgrade failed
         if: failure()
         env:
