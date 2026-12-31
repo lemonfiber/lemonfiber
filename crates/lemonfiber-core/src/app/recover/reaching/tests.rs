@@ -226,7 +226,7 @@ fn root_takes_away_no_directory_but_an_empty_one_of_lemonfibers_own() {
         delete(paths.data_dir()),
         delete(&own("going")),
     ];
-    let reach = Reach::of(&paths).beside_what(&[needed]).as_root();
+    let reach = Reach::of(&paths).beside_what(&[needed]).with_root();
 
     let carried = carrying_out(&lemonfiber_adapters::Disk, &undos, &reach, Vec::new());
 

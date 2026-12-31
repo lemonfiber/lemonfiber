@@ -125,8 +125,8 @@ async fn root_runs_nothing_the_operator_puts_in_a_checkout_while_it_is_fetched()
     assert!(std::fs::write(planted.join("config"), held + &filter).is_ok());
     assert!(std::fs::create_dir_all(planted.join("info")).is_ok());
     assert!(std::fs::write(planted.join("info/attributes"), "* filter=x\n").is_ok());
-    let head = std::fs::read_to_string(planted.join("HEAD")).unwrap_or_default();
-    let branch = head.trim().trim_start_matches("ref: ");
+    let named = std::fs::read_to_string(planted.join("HEAD")).unwrap_or_default();
+    let branch = named.trim().trim_start_matches("ref: ");
     assert!(std::fs::copy(planted.join(branch), planted.join("FETCH_HEAD")).is_ok());
 
     let raced = Arc::new(Raced {

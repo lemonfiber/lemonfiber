@@ -118,7 +118,7 @@ impl Reach {
 
     /// The same as root has it.
     #[cfg(test)]
-    pub(crate) const fn as_root(mut self) -> Self {
+    pub(crate) const fn with_root(mut self) -> Self {
         self.root = true;
         self
     }
