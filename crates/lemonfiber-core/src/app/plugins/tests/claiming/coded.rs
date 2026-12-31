@@ -202,8 +202,11 @@ async fn a_part_to_be_asked_again_is_judged_by_the_start_that_runs_it() {
     }
 }
 
+/// Whether a proof, by its id, is owed still.
+type Owed<'a> = &'a dyn Fn(&str) -> bool;
+
 /// The proofs what is installed at `ctx` still owes, made those `kept` keeps.
-fn owing_only(ctx: &crate::app::Ctx, kept: &dyn Fn(&str) -> bool) {
+fn owing_only(ctx: &crate::app::Ctx, kept: Owed<'_>) {
     let mut register = crate::plugin::Register::empty();
     for one in crate::app::plugins::read_or_empty(ctx).installed() {
         let mut one = one.clone();
@@ -222,7 +225,7 @@ async fn a_part_owing_a_proof_that_is_somebody_elses_is_stopped_though_that_proo
     use crate::seed::run::owning::{ELSEWHERE, UNKNOWN};
     let speaking = |proof: &str| proof == "komga-adapter-speaks";
     let keyless = |proof: &str| !speaking(proof);
-    let (speaking, keyless): (&dyn Fn(&str) -> bool, &dyn Fn(&str) -> bool) = (&speaking, &keyless);
+    let (speaking, keyless): (Owed<'_>, Owed<'_>) = (&speaking, &keyless);
     let both = ["komga", "komga-adapter"].as_slice();
     for (name, kept, named, again) in [
         ("claim-owing-speaks", speaking, both, false),
