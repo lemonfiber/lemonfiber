@@ -451,10 +451,7 @@ fn listed(value: &str) -> Vec<&str> {
 
 /// The names of `entries`, in their order, or each that is empty or that `same` finds among
 /// those before it.
-fn named_once<'v>(
-    entries: Vec<&'v str>,
-    same: fn(&str, &str) -> bool,
-) -> Result<Vec<String>, Vec<&'v str>> {
+fn named_once(entries: Vec<&str>, same: fn(&str, &str) -> bool) -> Result<Vec<String>, Vec<&str>> {
     let mut names: Vec<String> = Vec::new();
     let mut wrong = Vec::new();
     for entry in entries {

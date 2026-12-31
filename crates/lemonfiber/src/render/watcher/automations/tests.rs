@@ -139,7 +139,7 @@ fn statistics(
         history_unread: Some("the settings could not be read".to_owned()),
         forgetting: None,
         deleted: None,
-        unfinished: false,
+        deletion: None,
         rehearsed: false,
     }
 }
@@ -262,7 +262,7 @@ fn playback_statistics_say_each_state_where_the_backfill_came_to_and_that_a_rehe
             "The viewing history was last deleted ",
         ),
         (
-            |report| report.unfinished = true,
+            |report| report.deletion = Some(lemonfiber_core::model::HistoryDeletion::CutOff),
             "That deletion was cut off",
         ),
         (
