@@ -13,7 +13,7 @@
 
 use crate::app::targets::recorded_secret;
 use crate::app::Ctx;
-use crate::credential::{Held, Revealed, REVEALED, SHOULDER};
+use crate::credential::{Held, Revealed, State, REVEALED, SHOULDER};
 use crate::wiring::Fillers;
 
 /// One credential, printed or explained.
@@ -77,14 +77,28 @@ pub(crate) async fn reveal(ctx: &Ctx, held: &Held, confirmed: bool, fillers: &Fi
         None => Revealed {
             name: held.name.clone(),
             value: None,
-            warning: format!(
-                "There is nothing recorded under {} for lemonfiber to show. Where a service \
-                 minted its own key, lemonfiber holds a copy only once the stack has been \
-                 seeded; the service's own settings hold it either way.",
-                held.setting
-            ),
+            warning: unshown(held),
         },
     }
+}
+
+/// Why the value of `held` is not shown: a key the media server lists is read back from it, so
+/// one in use is not shown while that server does not answer.
+fn unshown(held: &Held) -> String {
+    let listed = [super::declining::SETTING, super::gating::SETTING];
+    if held.state == State::Active && listed.contains(&held.setting.as_str()) {
+        return format!(
+            "{} is in use, and is read back from the media server, which did not answer with it. \
+             A server just started takes a moment: ask again once it answers.",
+            held.name
+        );
+    }
+    format!(
+        "There is nothing recorded under {} for lemonfiber to show. Where a service minted its \
+         own key, lemonfiber holds a copy only once the stack has been seeded; the service's own \
+         settings hold it either way.",
+        held.setting
+    )
 }
 
 /// What is said where nothing this stack holds answers to the name that was given.

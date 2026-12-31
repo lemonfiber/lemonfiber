@@ -169,3 +169,30 @@ async fn a_plugins_secret_the_store_holds_is_printed_and_one_it_does_not_is_not(
         absent.warning
     );
 }
+
+#[tokio::test]
+async fn a_key_in_use_the_media_server_does_not_answer_with_is_not_called_unrecorded() {
+    let ctx = keeping("unanswered");
+    for setting in [
+        super::super::declining::SETTING,
+        super::super::gating::SETTING,
+    ] {
+        let mut one = line(setting);
+
+        let in_use = reveal(&ctx, &one, true, nowhere()).await;
+        one.state = State::Absent;
+        let absent = reveal(&ctx, &one, true, nowhere()).await;
+
+        assert_eq!((in_use.value, absent.value), (None, None));
+        assert!(
+            in_use.warning.contains("ask again once it answers"),
+            "{}",
+            in_use.warning
+        );
+        assert!(
+            absent.warning.contains("nothing recorded under"),
+            "{}",
+            absent.warning
+        );
+    }
+}
