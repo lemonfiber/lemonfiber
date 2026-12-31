@@ -90,8 +90,9 @@ impl VpnCheck {
     /// What comes of asking `client` to reach each of `aims` in turn.
     pub(super) async fn left(&self, client: &Container, aims: &[(IpAddr, u16)]) -> Left {
         for (address, port) in aims {
-            let asked = self.engine.exec(&client.id, &connect(*address, *port));
-            match asked.await.map(|output| output.status == Some(0)) {
+            let asked = connect(*address, *port);
+            let answered = self.engine.exec(&client.id, &asked).await;
+            match answered.map(|output| output.status == Some(0)) {
                 Ok(true) => return Left::To(*address),
                 Ok(false) => {}
                 Err(_) => return Left::Unasked,
