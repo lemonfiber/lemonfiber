@@ -2,7 +2,8 @@ use std::path::Path;
 
 use lemonfiber_fixtures::scratch::Scratch;
 
-use super::{digest, keep, swept, unlinked, Starting, Throwaway, MOST_BYTES, MOST_FILES};
+use super::super::keeping::keep;
+use super::{digest, swept, unlinked, Starting, Throwaway, MOST_BYTES, MOST_FILES};
 
 const SERVICE: &str = "recyclarr";
 

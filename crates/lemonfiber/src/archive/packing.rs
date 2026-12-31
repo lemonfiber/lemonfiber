@@ -92,9 +92,9 @@ pub(super) fn file_metered(
 }
 
 /// A reader whose bytes are told to a [`Meter`] as they are read.
-struct Metered<'meter, R> {
-    inner: R,
-    meter: &'meter dyn Meter,
+pub(super) struct Metered<'meter, R> {
+    pub(super) inner: R,
+    pub(super) meter: &'meter dyn Meter,
 }
 
 impl<R: Read> Read for Metered<'_, R> {

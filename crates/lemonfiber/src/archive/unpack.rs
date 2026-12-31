@@ -16,7 +16,8 @@ use lemonfiber_core::copying::Meter;
 use lemonfiber_platform::beneath::{drawn, Kind, Source, Tree, Unpacking};
 use lemonfiber_platform::fs::{reading, OWNER_DIRECTORY};
 
-use super::{Metered, MANIFEST, STAGED, STAGING};
+use super::packing::Metered;
+use super::{MANIFEST, STAGED, STAGING};
 
 /// One area of a restore: what the archive names it, where it goes, and its unpacking once an
 /// entry of it is met.

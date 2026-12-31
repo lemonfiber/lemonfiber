@@ -26,7 +26,7 @@
 //! budget is checked against proven to be the bytes really on the disk.
 
 use std::fs::{self, File};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use flate2::write::GzEncoder;

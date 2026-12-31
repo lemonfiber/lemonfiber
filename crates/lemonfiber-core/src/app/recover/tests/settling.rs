@@ -52,7 +52,7 @@ fn a_secret_kept_by_a_change_is_forgotten_when_it_goes_back() {
 }
 
 /// Whether `refused` says the secret `komga:token` must be replaced at the terminal.
-fn to_replace(refused: &Result<(), Box<crate::error::Problem>>) -> bool {
+fn to_replace<T>(refused: &Result<T, Box<crate::error::Problem>>) -> bool {
     matches!(refused, Err(problem) if problem.code == REPLACE_AT_THE_TERMINAL
         && problem.summary.contains("must be replaced at the terminal")
         && problem.detail.as_deref() == Some("komga:token"))

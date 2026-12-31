@@ -29,8 +29,8 @@ pub use begun::{
     written,
 };
 use begun::{held_or_new, new, put, Names, Unopened};
+use owning::own;
 pub use owning::{handed, rooted, temporary};
-use owning::{inherited, own};
 pub(crate) use reached::led;
 use reached::{passing, reached, step};
 use reading::read_in;
