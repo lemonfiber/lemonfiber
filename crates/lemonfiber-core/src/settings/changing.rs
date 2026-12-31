@@ -202,13 +202,13 @@ async fn weighed<'a>(ctx: &Ctx, asked: &Asked<'a>) -> Result<Weighed<'a>, Box<Pr
     };
     following::rehearsed(ctx, &mut change).await;
     Ok(Weighed {
+        manifest,
+        register,
         changing,
         after,
         overwrites,
         change,
         proof,
-        manifest,
-        register,
     })
 }
 

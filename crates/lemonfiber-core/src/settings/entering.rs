@@ -110,12 +110,12 @@ fn weighed(ctx: &Ctx, secret: &str, value: &Entered) -> Result<Weighed, Box<Prob
     }
     writable(secret, value)?;
     Ok(Weighed {
+        manifest,
+        register,
         reading,
         resolved,
         before,
         proof,
-        manifest,
-        register,
     })
 }
 
