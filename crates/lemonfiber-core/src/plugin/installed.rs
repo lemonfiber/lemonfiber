@@ -1,10 +1,8 @@
 //! What survives an install, so nothing later has to read the manifest again.
 //!
 //! Not [`crate::self_update::installed`], which answers how this binary arrived on the
-//! machine. This is the record of what installing somebody else's plugin decided, and it is
-//! the only memory of it: the manifest is the author's file and may be edited, moved or
-//! deleted the moment the install is done, and a run that re-read it would be answering a
-//! question about a document rather than about the machine.
+//! machine. This is the record of what installing somebody else's plugin decided, and the
+//! only memory of it: the manifest may be edited, moved or deleted once the install is done.
 //!
 //! **It holds what was decided, never what can be worked out.** The compose profile is the
 //! plugin's id with a word in front of it; the address behind a published port is the tier
