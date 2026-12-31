@@ -99,6 +99,7 @@ OPENVPN_USER = { secret = "openvpn-user" }
         needed_to_start: false,
         lapses_s: None,
         captured: false,
+        tried: None,
     }];
     let named = |setting: &dyn Fn(&str) -> Option<String>| -> Vec<String> {
         let reading = super::super::Reading {

@@ -407,6 +407,7 @@ fn keeping(plugin: &str, was: &str) -> crate::plugin::Installed {
         needed_to_start: false,
         lapses_s: None,
         captured: false,
+        tried: None,
     }];
     installed
 }

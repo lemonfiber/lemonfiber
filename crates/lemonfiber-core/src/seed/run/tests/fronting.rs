@@ -291,6 +291,7 @@ fn the_coded_comics() -> crate::plugin::Installed {
         needed_to_start: false,
         lapses_s: Some(240),
         captured: false,
+        tried: None,
     }];
     installed
 }

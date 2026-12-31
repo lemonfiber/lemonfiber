@@ -15,6 +15,7 @@
 use std::collections::BTreeSet;
 
 use lemonfiber_manifest::container::choices::Needs;
+use lemonfiber_manifest::container::trying::{Request, Tried};
 use lemonfiber_plugin::Manifest;
 use serde::{Deserialize, Serialize};
 
@@ -55,6 +56,9 @@ pub struct Secret {
     /// Whether a recipe of the plugin's captures the value.
     #[serde(default, skip_serializing_if = "core::ops::Not::not")]
     pub captured: bool,
+    /// The one request that tells whether a value the operator enters is accepted.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tried: Option<Tried>,
 }
 
 impl Secret {
@@ -145,6 +149,20 @@ pub struct Declaration {
 }
 
 impl Declaration {
+    /// The request that tells whether the value of the secret `id` is accepted: the one it
+    /// declares, or the one of the secret it is tried with.
+    #[must_use]
+    pub fn tried(&self, id: &str) -> Option<&Request> {
+        let declared = |id: &str| self.secrets.iter().find(|one| one.id == id)?.tried.as_ref();
+        match declared(id)? {
+            Tried::Asked(request) => Some(request),
+            Tried::With(together) => match declared(&together.with)? {
+                Tried::Asked(request) => Some(request),
+                Tried::With(_) => None,
+            },
+        }
+    }
+
     /// The id of every secret an `upstream.json` leaves out while nothing holds it: a code
     /// a part is claimed with, which lapses, a value a recipe captures, which nothing
     /// holds until the recipe has run, and a value only the operator holds until they give
@@ -217,6 +235,7 @@ impl Declaration {
                     needed_to_start: secret.needed_to_start(),
                     lapses_s: secret.lapses_s,
                     captured: captured(&secret.id),
+                    tried: secret.tried.clone(),
                 })
                 .collect(),
         }

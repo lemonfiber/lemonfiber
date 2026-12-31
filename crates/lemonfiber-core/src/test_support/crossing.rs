@@ -32,6 +32,7 @@ pub(crate) fn a_crossing_reader() -> crate::plugin::Installed {
         needed_to_start: false,
         lapses_s: None,
         captured: false,
+        tried: None,
     }];
     reader
 }

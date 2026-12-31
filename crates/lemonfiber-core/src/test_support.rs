@@ -318,6 +318,7 @@ pub(crate) fn a_minting_curator() -> crate::plugin::Installed {
         needed_to_start: false,
         lapses_s: None,
         captured: false,
+        tried: None,
     }];
     curator
 }

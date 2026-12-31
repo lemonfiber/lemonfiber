@@ -24,6 +24,7 @@ mod routed;
 mod shape;
 mod started;
 mod timed;
+pub mod trying;
 mod user;
 mod values;
 pub mod within;

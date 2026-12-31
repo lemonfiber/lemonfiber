@@ -327,6 +327,13 @@
             {"type": "null"}
           ]
         },
+        "tried": {
+          "description": "The one request that tells whether a value the operator enters is accepted.",
+          "anyOf": [
+            {"$ref": "#/$defs/SecretTried"},
+            {"type": "null"}
+          ]
+        },
         "was": {
           "description": "The variable an earlier release kept its value under in the stack's environment\nfile.",
           "type": ["string", "null"]
@@ -369,6 +376,71 @@
         {"description": "A password: every character class a password rule asks for.", "type": "string", "const": "password"},
         {"description": "An email address at the plugin's own `.invalid` domain.", "type": "string", "const": "email"}
       ]
+    },
+    "SecretTried": {
+      "description": "How a secret the operator enters is tried before it is kept.",
+      "anyOf": [
+        {"description": "By a request of its own.", "$ref": "#/$defs/SecretTriedRequest"},
+        {"description": "By the request another secret of the same service declares.", "$ref": "#/$defs/SecretTriedWith"}
+      ]
+    },
+    "SecretTriedRequest": {
+      "description": "A request whose status tells whether what it presents is accepted: a `POST` where it\nsends `json`, and a `GET` otherwise.",
+      "type": "object",
+      "properties": {
+        "headers": {
+          "description": "Each header it sends, by name.",
+          "type": "object",
+          "additionalProperties": {"$ref": "#/$defs/SecretTriedValue"}
+        },
+        "json": {
+          "description": "The object it sends as `application/json`, by name.",
+          "type": ["object", "null"],
+          "additionalProperties": {"$ref": "#/$defs/SecretTriedValue"}
+        },
+        "refused": {
+          "description": "The statuses that say it is refused.",
+          "type": "array",
+          "items": {"type": "integer", "format": "uint16", "maximum": 65535, "minimum": 0}
+        },
+        "taken": {
+          "description": "The statuses that say the value is accepted.",
+          "type": "array",
+          "items": {"type": "integer", "format": "uint16", "maximum": 65535, "minimum": 0}
+        },
+        "url": {"description": "The one address asked, over `https`, at a DNS name.", "type": "string"}
+      },
+      "additionalProperties": false,
+      "required": ["url", "taken", "refused"]
+    },
+    "SecretTriedSecret": {
+      "description": "A declared secret, as a request presents it.",
+      "type": "object",
+      "properties": {
+        "secret": {"description": "The declared secret's id.", "type": "string"},
+        "within": {
+          "description": "The text the secret stands in, at the one `{secret}`, where it is not sent alone.",
+          "type": ["string", "null"]
+        }
+      },
+      "additionalProperties": false,
+      "required": ["secret"]
+    },
+    "SecretTriedValue": {
+      "description": "One value a request presents.",
+      "anyOf": [
+        {"description": "Written exactly as declared.", "type": "string"},
+        {"description": "A declared secret.", "$ref": "#/$defs/SecretTriedSecret"}
+      ]
+    },
+    "SecretTriedWith": {
+      "description": "The secret whose request this one is part of.",
+      "type": "object",
+      "properties": {
+        "with": {"description": "The id of that secret, of the same service.", "type": "string"}
+      },
+      "additionalProperties": false,
+      "required": ["with"]
     },
     "Service": {
       "description": "One container in the stack.",
