@@ -14,25 +14,16 @@ use crate::settings::before::Stood;
 
 use super::super::putting_back::Left;
 use super::super::Ctx;
-use super::moving_in::Ran;
 
 /// Start each stack service `would` was moving in place of that ran as its install began,
 /// which `stood` says, once the install's own changes have gone back, where the rest of the
 /// stack is running, as every start is made; what could not be started again, and each part
-/// that start left running since who holds it could not be checked, said. Where nothing says
-/// what stood, as at an update, each that has run on this machine. None is started that an
-/// install which was cut off holds back.
-pub(super) async fn brought_back(
-    ctx: &Ctx,
-    would: &Installed,
-    stood: Option<&[Stood]>,
-) -> Vec<Left> {
-    let here = Ran::here(ctx).await;
+/// that start left running since who holds it could not be checked, said. An update that is
+/// put back has nothing in `stood`, since it brings back the version it replaced itself; and
+/// none is started that an install which was cut off holds back.
+pub(super) async fn brought_back(ctx: &Ctx, would: &Installed, stood: &[Stood]) -> Vec<Left> {
     let held = super::cut_off::unfinished(ctx);
-    let ran = |service: &str| match stood {
-        Some(stood) => stood.iter().any(|one| one.ran && one.service == service),
-        None => here.has_run(service),
-    };
+    let ran = |service: &str| stood.iter().any(|one| one.ran && one.service == service);
     let replaced: Vec<String> = would
         .services
         .iter()

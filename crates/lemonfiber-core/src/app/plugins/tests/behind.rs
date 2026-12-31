@@ -6,7 +6,8 @@ use super::fetching::{from_git, Serving};
 use super::*;
 use crate::plugin::first_party::{behind, holds, FirstParty, EMBEDDED, TRUSTED};
 use crate::plugin::Installed;
-use crate::test_support::aged;
+use crate::ports::docker::{Health, Lifecycle};
+use crate::test_support::{aged, Reporting};
 use crate::update::run::moving::{reading, taken};
 
 /// The plugin installed.
@@ -123,12 +124,20 @@ async fn an_approval_the_installed_copy_was_never_given_is_asked_for() {
 }
 
 /// A new copy whose proofs do not hold is put back: the plugin stays at the copy it was at,
-/// and why is said.
+/// and why is said. That copy is started once, by putting it back, beside a stack that runs.
 #[tokio::test]
 async fn an_update_that_does_not_hold_leaves_the_plugin_at_its_copy() {
-    let ctx = machine("behind-unheld", |_| ())
+    let mut ctx = machine("behind-unheld", |_| ())
         .await
         .with_http(Fake::silent());
+    let watching = super::offline::watching();
+    ctx.seams.runner = watching.clone();
+    let running = [PART, "jellyfin-adapter", "sonarr"];
+    ctx.seams.engine = Arc::new(Reporting::holding(
+        &running,
+        Lifecycle::Running,
+        Health::Healthy,
+    ));
     let was = recorded(&ctx);
 
     let read = reading(&ctx, offered(&ctx).await).await;
@@ -142,6 +151,15 @@ async fn an_update_that_does_not_hold_leaves_the_plugin_at_its_copy() {
         "{moved:?}"
     );
     assert_eq!(recorded(&ctx), was);
+    let ran = watching.ran();
+    let after = ran
+        .iter()
+        .rposition(|argv| argv.iter().any(|word| word == "rm"));
+    let started = ran
+        .iter()
+        .skip(after.unwrap_or(ran.len()))
+        .filter(|argv| argv.iter().any(|word| word == "up"));
+    assert_eq!(started.count(), 1, "{ran:?}");
 }
 
 /// Each service whose upstream moves with the plugin is said beside its update, and is no
