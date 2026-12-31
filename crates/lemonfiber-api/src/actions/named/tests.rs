@@ -45,6 +45,7 @@ fn everything(confirm: bool) -> Arguments {
         secret: Some("vpn:private-key".to_owned()),
         value: Some(Handed("/srv".to_owned())),
         values: [("gluetun:countries".to_owned(), "Belgium".to_owned())].into(),
+        secrets: [("vpn:key".to_owned(), Some(Handed("a-key".to_owned())))].into(),
         settings: vec!["gluetun:countries".to_owned()],
         credential: Some("SONARR_API_KEY".to_owned()),
         preset: Some("balanced".to_owned()),
