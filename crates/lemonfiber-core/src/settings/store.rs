@@ -11,7 +11,7 @@ pub(crate) struct Settings {
     #[serde(default)]
     values: BTreeMap<String, String>,
     /// Each line of the environment file that is not in force and that somebody was told of, by
-    /// its key, with what it said then.
+    /// its key, with the keyed fingerprint of what it said then.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     told: BTreeMap<String, String>,
 }
@@ -58,29 +58,29 @@ pub(crate) fn recorded(
     })
 }
 
-/// Note that somebody is told of each of `lines`, a key of the environment file and what its line
-/// says, answer the keys nobody was told of before, and forget what was noted of every other line.
+/// Note that somebody is told of each line of `telling`, a key of the environment file with the
+/// keyed fingerprint of what its line says, answer the keys nobody was told of before, and forget
+/// what was noted of every other line.
 ///
 /// # Errors
 ///
 /// Where the store cannot be read or written.
-pub(crate) fn told(path: &Path, lines: &[(&str, &str)]) -> Result<Vec<String>, Failure> {
+pub(crate) fn told(
+    path: &Path,
+    telling: &BTreeMap<String, String>,
+) -> Result<Vec<String>, Failure> {
     let known = Settings::at(path)?.told;
-    let telling: BTreeMap<String, String> = lines
-        .iter()
-        .map(|(key, value)| ((*key).to_owned(), (*value).to_owned()))
-        .collect();
-    if telling == known {
+    if *telling == known {
         return Ok(Vec::new());
     }
     super::kept::changed(path, &mut |settings: &mut Settings| {
-        settings.told.clone_from(&telling);
+        settings.told.clone_from(telling);
         Ok(())
     })?;
     Ok(telling
-        .into_iter()
-        .filter(|(key, value)| known.get(key) != Some(value))
-        .map(|(key, _)| key)
+        .iter()
+        .filter(|(key, value)| known.get(*key) != Some(*value))
+        .map(|(key, _)| key.clone())
         .collect())
 }
 

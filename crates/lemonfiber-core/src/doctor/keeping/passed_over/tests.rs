@@ -34,5 +34,6 @@ async fn a_setting_typed_into_the_file_is_named_with_what_sets_it() {
         "lemonfiber settings set domain=",
     ]) {
         assert!(said.1.contains("SETTING-17") && said.1.contains(command));
+        assert!(!said.1.contains("Sweden") && !said.1.contains("home.example"));
     }
 }

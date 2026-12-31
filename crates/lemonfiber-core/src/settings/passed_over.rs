@@ -1,8 +1,11 @@
 //! The settings somebody wrote into the environment file that lemonfiber reads from its settings
 //! store alone, and what is said of them.
 
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
+
 use crate::app::Ctx;
-use crate::config::paths::SETTINGS;
+use crate::config::paths::{SECRETS, SETTINGS};
 use crate::config::store;
 
 use super::Settings;
@@ -42,7 +45,7 @@ pub(crate) fn passed_over(ctx: &Ctx) -> Vec<PassedOver> {
     };
     let file = store::read(env).unwrap_or_default();
     let kept = Settings::at(&env.with_file_name(SETTINGS)).unwrap_or_default();
-    let mut named = std::collections::BTreeSet::new();
+    let mut named = BTreeSet::new();
     file.keys()
         .into_iter()
         .filter(|key| named.insert(*key))
@@ -65,14 +68,10 @@ pub(super) fn untold(ctx: &Ctx) -> Vec<String> {
         return Vec::new();
     };
     let lines = passed_over(ctx);
-    let told: Vec<(&str, &str)> = lines
-        .iter()
-        .map(|one| (one.key.as_str(), one.value.as_str()))
-        .collect();
     let new = if ctx.dry_run {
         None
     } else {
-        super::store::told(&env.with_file_name(SETTINGS), &told).ok()
+        noted(ctx, env, &lines)
     };
     lines
         .iter()
@@ -86,6 +85,22 @@ pub(super) fn untold(ctx: &Ctx) -> Vec<String> {
             )
         })
         .collect()
+}
+
+/// Note that somebody is told of `lines`, each by the keyed fingerprint of what it says, and
+/// answer the keys nobody was told of before. Nothing where it could not be noted.
+fn noted(ctx: &Ctx, env: &Path, lines: &[PassedOver]) -> Option<Vec<String>> {
+    let telling = if lines.is_empty() {
+        BTreeMap::new()
+    } else {
+        let random = ctx.seams.random.as_ref();
+        let secrets = super::secrets::keyed_at(&env.with_file_name(SECRETS), random).ok()?;
+        lines
+            .iter()
+            .map(|one| Some((one.key.clone(), secrets.keyed(&one.value)?)))
+            .collect::<Option<_>>()?
+    };
+    super::store::told(&env.with_file_name(SETTINGS), &telling).ok()
 }
 
 #[cfg(test)]

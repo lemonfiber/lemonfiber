@@ -1,5 +1,5 @@
 use crate::app::Ctx;
-use crate::config::paths::SETTINGS;
+use crate::config::paths::{SECRETS, SETTINGS};
 use crate::config::store;
 use crate::test_support::{a_context, env_without_password};
 
@@ -57,6 +57,9 @@ async fn a_setting_typed_into_the_file_is_told_of_once_for_each_value_and_stays(
             "{tag}: {first:?}"
         );
         assert!(said(&ctx).await.is_empty(), "{tag}: it is said once");
+        assert!(first.iter().all(|line| !line.contains("Sweden")), "{tag}");
+        let kept = std::fs::read_to_string(env.with_file_name(SETTINGS)).unwrap_or_default();
+        assert!(kept.contains("VPN_COUNTRIES") && !kept.contains("Sweden"));
         assert!(store::set(&env, "VPN_COUNTRIES", "Norway").is_ok());
         assert_eq!(said(&ctx).await.len(), 1, "{tag}: another value is said");
         let file = store::read(&env).unwrap_or_default();
@@ -111,4 +114,16 @@ fn a_setting_written_twice_is_named_once() {
         .collect();
 
     assert_eq!(values, ["Norway"]);
+}
+
+/// Where no fingerprint can be made of what the line says, it is said and not noted.
+#[tokio::test]
+async fn a_line_nothing_can_be_noted_of_is_said_again() {
+    let ctx = holding("unkeyed", &[("VPN_COUNTRIES", "Sweden")]);
+    let env = ctx.settings.env_file.clone().unwrap_or_default();
+    assert!(std::fs::create_dir_all(env.with_file_name(SECRETS)).is_ok());
+
+    assert_eq!(said(&ctx).await.len(), 1);
+    assert_eq!(said(&ctx).await.len(), 1);
+    assert!(!env.with_file_name(SETTINGS).exists());
 }
