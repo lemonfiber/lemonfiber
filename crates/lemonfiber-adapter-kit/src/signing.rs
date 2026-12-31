@@ -268,6 +268,11 @@ impl Known {
     }
 }
 
+/// What stands for `account` under `marks`, whose parts split otherwise are another.
+fn marked(marks: &RandomState, account: &[&str]) -> u64 {
+    marks.hash_one(account)
+}
+
 /// What an upstream made of each account presented to it since the adapter started.
 pub struct Signing {
     limits: Limits,
@@ -402,7 +407,7 @@ impl Signing {
             CountedBy::WhoeverAsks => None,
         };
         Mark {
-            account: self.marks.hash_one(account),
+            account: marked(&self.marks, account),
             whose: self.marks.hash_one(whose),
         }
     }
