@@ -182,6 +182,21 @@ fn configuring(copy: &str, service: &str) -> Option<String> {
         .map(|one| one.id)
 }
 
+/// The step to another version an update has on offer for the service `asked` stands in front
+/// of, or for `asked` itself where it fronts none: nothing where no plugin of this build's brings
+/// it, this build ships no other version of it, or the step is one no update takes.
+pub(crate) fn step_on_offer(ctx: &Ctx, asked: &str) -> Option<crate::update::Change> {
+    let register = super::read_or_empty(ctx);
+    let named = |one: &&Installed| one.services.iter().any(|placed| placed.service == asked);
+    let installed = register.installed().iter().find(named)?;
+    let of = |service: &str| installed.services.iter().find(|one| one.service == service);
+    let service = of(asked)?.fronts.as_deref().unwrap_or(asked);
+    let ours = super::embedding::pinned(&installed.plugin)?;
+    let shipped = lemonfiber_plugin::Manifest::from_toml(ours.copy).ok()?;
+    let shipped = shipped.services.iter().find(|one| one.id == service)?;
+    crate::update::change(service, &of(service)?.tag, &shipped.tag).filter(|step| !step.refused)
+}
+
 /// The moves on offer on this machine, against the stack `manifest` declares: nothing
 /// where its record of what is installed cannot be read, since a move offered over a
 /// plugin already installed would be one nothing can take.

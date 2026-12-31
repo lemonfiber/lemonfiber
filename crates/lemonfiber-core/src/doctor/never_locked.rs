@@ -8,10 +8,12 @@ use std::sync::OnceLock;
 
 use async_trait::async_trait;
 
+use super::moving::UPDATE;
 use super::{Category, Check, Finding, Mend, Reported, Verdict};
 use crate::accesses::judging::claims_read;
 use crate::accesses::OnRecord;
 use crate::app::members::{self, is_lemonfibers_own};
+use crate::app::plugins::moving_in::step_on_offer;
 use crate::app::Ctx;
 use crate::error::codes::lockout::{LOCKS_NOBODY, NEVER_LOCKED};
 use crate::error::{Problem, Remedy};
@@ -22,6 +24,7 @@ use crate::invitation::{self, Offers, SECONDS_TO_PUT_BACK};
 use crate::origin::Origin;
 use crate::ports::service::{Locks, Member, ASK_FOR_REPAIRS};
 use crate::repair::{Attempt, Repair};
+use crate::update::Change;
 
 /// The name this check reports against, and what each account's finding begins with.
 const CHECK: &str = "services.never-locked";
@@ -79,7 +82,9 @@ impl Check for NeverLockedCheck {
     async fn run(&self) -> Vec<Finding> {
         let verdicts = match accounts(&self.ctx).await {
             Ok((accounts, left_out)) => {
-                let verdicts = judged(&accounts, &left_out);
+                let server = self.server.as_deref();
+                let step = server.and_then(|server| step_on_offer(&self.ctx, server));
+                let verdicts = judged(&accounts, &left_out, step.as_ref());
                 let _ = self.found.set(Found {
                     let_in_again: matches!(locks_here(&self.ctx).await, Asked::Read(_)),
                     never: never(accounts),
@@ -243,8 +248,13 @@ fn reported_as(account: &Member) -> String {
 }
 
 /// What is known of `accounts`, each verdict by the name it is reported under, where those named
-/// in `left_out` are never locked on purpose for now.
-fn judged(accounts: &[Member], left_out: &[String]) -> Vec<(String, Verdict)> {
+/// in `left_out` are never locked on purpose for now and `step` is the update on offer of the
+/// media server.
+fn judged(
+    accounts: &[Member],
+    left_out: &[String],
+    step: Option<&Change>,
+) -> Vec<(String, Verdict)> {
     let mut found: Vec<(String, Verdict)> = never(accounts.to_vec())
         .iter()
         .map(|account| (reported_as(account), Verdict::Warn(guessable(account))))
@@ -259,7 +269,7 @@ fn judged(accounts: &[Member], left_out: &[String]) -> Vec<(String, Verdict)> {
     };
     let unable = standing(Some(Locks::Unable));
     if !unable.is_empty() {
-        found.push((CHECK.to_owned(), Verdict::Warn(locks_nobody(&unable))));
+        found.push((CHECK.to_owned(), Verdict::Warn(locks_nobody(&unable, step))));
     }
     let untold = standing(None);
     if !untold.is_empty() {
@@ -306,8 +316,22 @@ fn guessable(account: &Member) -> Problem {
     )
 }
 
-/// Said where this version of the media server locks nobody, of the accounts `named`.
-fn locks_nobody(named: &str) -> Problem {
+/// Said where this version of the media server locks nobody, of the accounts `named`, with the
+/// update to another where `step` is one on offer.
+fn locks_nobody(named: &str, step: Option<&Change>) -> Problem {
+    let remedy = match step {
+        Some(Change {
+            current, target, ..
+        }) => Remedy::new(format!(
+            "Take the update of the media server from {current} to {target}, look again \
+             afterwards, and give everybody a long password until then"
+        ))
+        .with_detail(UPDATE),
+        None => Remedy::new(
+            "Give everybody a long password. This release of lemonfiber brings no other version \
+             of the media server to update to",
+        ),
+    };
     Problem::new(
         LOCKS_NOBODY,
         format!(
@@ -315,10 +339,7 @@ fn locks_nobody(named: &str) -> Problem {
              number is set: {named}"
         ),
         "Whoever can reach the media server can guess at a password without end",
-        Remedy::new(
-            "Update the media server to its newest version, which does lock, and give everybody a \
-             long password until then",
-        ),
+        remedy,
     )
 }
 
