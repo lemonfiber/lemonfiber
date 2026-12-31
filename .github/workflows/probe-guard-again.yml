@@ -1,0 +1,53 @@
+name: probe-guard-again
+on:
+  push:
+    branches: [probe/guard-again]
+permissions:
+  contents: read
+concurrency:
+  group: probe-guard-again
+  cancel-in-progress: true
+jobs:
+  again:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: The binary, and a docker that answers everything
+        run: |
+          RUSTFLAGS=--cap-lints=warn cargo build -p lemonfiber --locked
+          mkdir -p "$HOME/bin" "$RUNNER_TEMP/docker"
+          cp target/debug/lemonfiber* "$HOME/bin/"
+          printf 'fn main() { println!("28.5.0"); }\n' > "$RUNNER_TEMP/docker/docker.rs"
+          rustc -o "$HOME/bin/docker$([ "$RUNNER_OS" = Windows ] && echo .exe)" "$RUNNER_TEMP/docker/docker.rs"
+      - name: The guard ends with the data location, and the next start asked for starts it again
+        run: |
+          set +e -uo pipefail
+          export PATH="$HOME/bin:$PATH"
+          at() { if [ "$RUNNER_OS" = Windows ]; then cygpath -w "$1"; else echo "$1"; fi; }
+          state() { lemonfiber hosting --json | python3 -c 'import json,sys; print([one["standing"] for one in json.load(sys.stdin)["data"]["commands"] if one["name"] == "watch"][0])'; }
+          library="$HOME/library"; mkdir -p "$library"
+          lemonfiber config set DATA_ROOT "$(at "$library")"; lemonfiber hosting install watch | head -4
+          sleep 10; echo "installed: $(state)"
+          mv "$library" "$library-gone"
+          for _ in $(seq 60); do sleep 3; [ "$(state)" != hosted ] && break; done
+          echo "after the location went: $(state)"
+          find "$HOME" -name guard-stopped.json -not -path '*/node_modules/*' 2>/dev/null | while read -r one; do echo "$one"; cat "$one"; done
+          find "$HOME" -name watch.log 2>/dev/null | while read -r one; do tail -8 "$one"; done
+          mv "$library-gone" "$library"
+          lemonfiber up tv < /dev/null > said 2>&1; echo "exit $?"; tail -20 said
+          sleep 10; echo "after the start: $(state)"
+          grep -q "was started again" said || { echo "the start does not say so"; exit 1; }
+          [ "$(state)" = hosted ] || { echo "the guard was not started again"; exit 1; }
