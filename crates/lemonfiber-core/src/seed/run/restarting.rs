@@ -13,6 +13,8 @@ use crate::stack::closure::Plan;
 use crate::stack::compose::{build, Action};
 use crate::wiring::{Filler, Fillers};
 
+pub(super) mod owed;
+
 /// An adapter, the upstream it fronts and the sibling it configures as that upstream's
 /// rehearsal: the services started again where what it applied is in force only once they
 /// restart.
@@ -55,6 +57,35 @@ impl Restarting {
             Some(rehearsal) => format!("{} and {rehearsal}", self.upstream),
             None => self.upstream.clone(),
         }
+    }
+
+    /// Whether the upstream was handed something it has not started again to read.
+    pub(super) fn owes(&self, ctx: &Ctx) -> bool {
+        owed::owes(ctx, &self.upstream)
+    }
+
+    /// What `apply` comes to once it is made, as [`Self::taken_up`] says it, the restart it
+    /// may need noted first and let go of once it came through. An upstream that already owed
+    /// one is started again whatever `apply` answers.
+    pub(super) async fn applying(
+        &self,
+        ctx: &Ctx,
+        apply: impl std::future::Future<Output = Result<Applied, Failure>>,
+    ) -> State {
+        let owed = self.owes(ctx);
+        if let Err(problem) = owed::noted(ctx, &self.upstream) {
+            return State::Failed {
+                detail: problem.summary,
+            };
+        }
+        let applied = apply
+            .await
+            .map(|applied| if owed { Applied::OnRestart } else { applied });
+        let state = self.taken_up(ctx, applied).await;
+        if matches!(state, State::Wired | State::Restarted { .. }) {
+            owed::settled(ctx, &self.upstream);
+        }
+        state
     }
 
     /// What `applied` comes to: written and in force, or in force once the upstream

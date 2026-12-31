@@ -421,3 +421,66 @@ async fn a_stopped_upstream_whose_network_went_is_created_again_before_it_restar
         "{ran:?}"
     );
 }
+
+fn applying(answered: Applied) -> impl std::future::Future<Output = Result<Applied, Failure>> {
+    std::future::ready(Ok(answered))
+}
+
+/// What the upstream answers after a restart that failed is what was written to it, so only
+/// the note says that it does not run with it.
+#[tokio::test(start_paused = true)]
+async fn a_restart_that_failed_is_owed_until_one_comes_through() {
+    let failing = Output {
+        status: Some(1),
+        stdout: String::new(),
+        stderr: "no such container".to_owned(),
+    };
+    let mut ctx = machine(
+        "restarting-owed",
+        Arc::new(Recording::answering(Ok(failing))),
+    );
+    assert!(!restarting().owes(&ctx));
+
+    let failed = restarting()
+        .applying(&ctx, applying(Applied::OnRestart))
+        .await;
+
+    assert!(matches!(failed, State::Failed { .. }), "{failed:?}");
+    assert!(restarting().owes(&ctx));
+    let runner = ran();
+    ctx.seams.runner = runner.clone();
+    let again = restarting().applying(&ctx, applying(Applied::Now)).await;
+    assert!(matches!(again, State::Restarted { .. }), "{again:?}");
+    assert_eq!(restarts(&runner), 1);
+    assert!(!restarting().owes(&ctx));
+}
+
+#[tokio::test(start_paused = true)]
+async fn what_is_in_force_at_once_owes_no_restart() {
+    let runner = ran();
+    let ctx = machine("restarting-unowed", runner.clone());
+
+    let state = restarting().applying(&ctx, applying(Applied::Now)).await;
+
+    assert_eq!(state, State::Wired);
+    assert!(!restarting().owes(&ctx));
+    assert_eq!(restarts(&runner), 0);
+}
+
+#[tokio::test(start_paused = true)]
+async fn nothing_is_applied_where_its_restart_cannot_be_noted() {
+    let ctx = machine("restarting-unnoted", ran());
+    let at = crate::app::targets::beside_env(&ctx, crate::config::paths::OWED_RESTARTS);
+    assert!(at.is_some_and(|at| std::fs::write(at, "not a record").is_ok()));
+    let asked = std::cell::Cell::new(false);
+
+    let state = restarting()
+        .applying(&ctx, async {
+            asked.set(true);
+            Ok(Applied::Now)
+        })
+        .await;
+
+    assert!(matches!(state, State::Failed { .. }), "{state:?}");
+    assert!(!asked.get());
+}

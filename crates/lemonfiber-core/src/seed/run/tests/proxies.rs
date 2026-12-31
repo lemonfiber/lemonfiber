@@ -77,6 +77,39 @@ async fn a_server_already_trusting_the_door_is_left_running() {
     assert!(!restarted);
 }
 
+/// A server that keeps the door's address and was not started again does not trust it yet:
+/// the next pass starts it, and the one after leaves it running.
+#[tokio::test(start_paused = true)]
+async fn a_server_not_started_again_is_started_by_the_next_pass() {
+    let http = Fake::by_path_in_turn(vec![
+        (
+            media::serve("known_proxies"),
+            vec![media::answered(&NOBODY), media::answered(&THE_DOOR)],
+        ),
+        (media::serve("trust_only"), vec![media::taken()]),
+        (
+            media::serve("restart"),
+            vec![media::unavailable(), media::taken()],
+        ),
+    ]);
+    let ctx = proxies_ctx("proxies-owed", true, http.clone());
+    let mut came = Vec::new();
+    for _ in 0..3 {
+        came.extend(seeded(&ctx, &http, Some(DOOR.to_owned())).await.0);
+    }
+    assert!(
+        !matches!(
+            came.first(),
+            None | Some(State::Wired | State::AlreadyWired)
+        ),
+        "{came:?}"
+    );
+    assert_eq!(
+        came.get(1..),
+        Some(&[State::Wired, State::AlreadyWired][..])
+    );
+}
+
 /// A rehearsal says what it would trust and writes nothing.
 #[tokio::test(start_paused = true)]
 async fn a_rehearsal_says_what_it_would_trust_and_writes_nothing() {

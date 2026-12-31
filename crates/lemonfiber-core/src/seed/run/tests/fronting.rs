@@ -111,6 +111,31 @@ async fn seeded(ctx: &Ctx, project: &std::path::Path, speaking: bool) -> Option<
     .map(|wiring| wiring.state)
 }
 
+/// A proxy that answers the table wanted may not run it yet: one owed a restart is handed the
+/// table again.
+#[tokio::test(start_paused = true)]
+async fn a_proxy_not_started_again_is_applied_the_table_it_answers() {
+    let project = lemonfiber_fixtures::scratch::Scratch::new("front-owed");
+    let http = proxying(
+        vec![Answer::reply(200, table(vec![comics_route()]))],
+        Answer::reply(204, ""),
+    );
+    let ctx = contracted_ctx(&project, "proxy", true, http.clone());
+    assert_eq!(
+        seeded(&ctx, &project, true).await,
+        Some(State::AlreadyWired)
+    );
+    assert!(super::super::restarting::owed::noted(&ctx, "proxy").is_ok());
+
+    let owed = seeded(&ctx, &project, true).await;
+
+    assert!(
+        !matches!(owed, None | Some(State::AlreadyWired)),
+        "{owed:?}"
+    );
+    assert_eq!(applied(&http).len(), 1);
+}
+
 #[tokio::test]
 async fn the_proxy_is_applied_a_route_for_every_household_service_and_then_holds_it() {
     let project = lemonfiber_fixtures::scratch::Scratch::new("front-applied");

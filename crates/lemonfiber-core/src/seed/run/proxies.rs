@@ -4,8 +4,9 @@
 //! Behind the door every request reaches the media server from the door, so unless the
 //! door is trusted to say who the client was, every client looks like one on the
 //! household's own network. The server reads the list when it starts, so a pass that
-//! changes it starts the server again.
+//! changes it starts the server again, and one that finds it was not started again does.
 
+use super::restarting::owed;
 use super::Ctx;
 use crate::app::targets::MediaServer;
 use crate::ports::service::{Failure, Fronted};
@@ -40,14 +41,22 @@ pub(super) async fn seed_proxies(
     };
     let state = match client.known_proxies().await {
         Err(failure) => crate::seed::unreached(&failure),
-        Ok(held) if held == [door.as_str()] => State::AlreadyWired,
+        Ok(held) if held == [door.as_str()] && !owed::owes(ctx, server.id()) => State::AlreadyWired,
         Ok(held) if ctx.dry_run => State::WouldWire {
             yours: Some(held.join(", ")),
             ours: Some(door),
         },
-        Ok(_) => match trusted(client.as_ref(), &door).await {
-            Ok(()) => State::Wired,
-            Err(failure) => crate::seed::unreached(&failure),
+        Ok(_) => match owed::noted(ctx, server.id()) {
+            Err(problem) => State::Failed {
+                detail: problem.summary,
+            },
+            Ok(()) => match trusted(client.as_ref(), &door).await {
+                Ok(()) => {
+                    owed::settled(ctx, server.id());
+                    State::Wired
+                }
+                Err(failure) => crate::seed::unreached(&failure),
+            },
         },
     };
     Some(Wiring::settled(connection(server), state))

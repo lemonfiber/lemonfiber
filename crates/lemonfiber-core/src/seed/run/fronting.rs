@@ -44,7 +44,8 @@ pub(super) async fn seed_routes(
     Some(settled(routed(ctx, &proxy, routes).await))
 }
 
-/// Apply `routes` to the proxy, keeping the TLS it holds, where it serves anything else.
+/// Apply `routes` to the proxy, keeping the TLS it holds, where it serves anything else or
+/// has not started again to serve them.
 async fn routed(ctx: &Ctx, proxy: &Restarting, routes: Vec<Route>) -> State {
     let fronting = front::Adapter(proxy.adapter().clone());
     let served = match fronting.routing().await {
@@ -55,13 +56,13 @@ async fn routed(ctx: &Ctx, proxy: &Restarting, routes: Vec<Route>) -> State {
         tls: served.tls.clone(),
         routes,
     };
-    if served == wanted {
+    if served == wanted && !proxy.owes(ctx) {
         return State::AlreadyWired;
     }
     if ctx.dry_run {
         return proxy.would(Some(said(&served)), &said(&wanted));
     }
-    proxy.taken_up(ctx, fronting.apply(&wanted).await).await
+    proxy.applying(ctx, fronting.apply(&wanted)).await
 }
 
 /// The filler of `proxy.front`, where it speaks the contract, and the id of the proxy

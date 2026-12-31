@@ -116,6 +116,8 @@ pub(crate) const OUTBOX: &str = "outbox.json";
 pub(crate) const HALTED: &str = "halted.json";
 /// How many connections the last wiring of the stack left to be made.
 pub(crate) const UNCONNECTED: &str = "unconnected.json";
+/// Which services were handed something they have not started again to read.
+pub(crate) const OWED_RESTARTS: &str = "owed-restarts.json";
 /// The public halves of the keys a phone proves the operator with.
 pub const DEVICE_KEYS: &str = "device-keys.json";
 /// The authenticator metadata the operator imported, as it was downloaded.
@@ -341,6 +343,12 @@ impl Paths {
     #[must_use]
     pub fn unconnected(&self) -> PathBuf {
         self.config.join(UNCONNECTED)
+    }
+
+    /// Which services were handed something they have not started again to read.
+    #[must_use]
+    pub fn owed_restarts(&self) -> PathBuf {
+        self.config.join(OWED_RESTARTS)
     }
 
     /// The public halves of the keys a phone proves the operator with.

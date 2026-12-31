@@ -10,6 +10,7 @@ use crate::app::Ctx;
 use crate::journal::Kind;
 use crate::plugin::Installed;
 use crate::ports::service::RouteOut;
+use crate::seed::run::restarting::owed;
 use crate::seed::State;
 use crate::test_support::egress::{fillers, ran, recorded, restarts};
 use crate::test_support::CONTRACTED_REQUESTS;
@@ -138,6 +139,24 @@ async fn a_route_that_differs_is_journalled_handed_and_the_service_started_again
     assert!(kept.contains(&Kind::Restarted {
         service: CONTRACTED_REQUESTS.to_owned()
     }));
+}
+
+/// The service answers the route it was handed whether or not it started again to take it,
+/// so one whose restart failed is handed it again and started, once.
+#[tokio::test(start_paused = true)]
+async fn a_service_not_started_again_is_started_by_the_next_pass() {
+    let (http, runner) = (answering(&wanted(), Answer::reply(204, "")), ran());
+    let mut ctx = machine("route-out-owed", Arc::clone(&http), Arc::clone(&runner));
+    assert!(owed::noted(&ctx, CONTRACTED_REQUESTS).is_ok());
+
+    ctx.dry_run = true;
+    assert!(matches!(seeded(&ctx).await, Some(State::WouldWire { .. })));
+    ctx.dry_run = false;
+    let again = seeded(&ctx).await;
+
+    assert!(matches!(again, Some(State::Restarted { .. })), "{again:?}");
+    assert_eq!(seeded(&ctx).await, Some(State::AlreadyWired));
+    assert_eq!((handed(&http).len(), restarts(&runner)), (1, 1));
 }
 
 #[tokio::test(start_paused = true)]
