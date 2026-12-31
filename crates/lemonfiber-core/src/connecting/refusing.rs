@@ -337,19 +337,6 @@ pub(crate) fn not_set_up(address: &str) -> Problem {
     )
 }
 
-/// The refusal where another server answers `from` a place than at `address`.
-pub(crate) fn another(from: Place, address: &str) -> Problem {
-    Problem::new(
-        connect::NOT_ONE_SERVER,
-        format!(
-            "another server answers {} than the one you connected at {address}",
-            place(from)
-        ),
-        format!("Both were asked who they are, and their ids differ. {UNCHANGED}"),
-        Remedy::new("Give an address that opens the same server on every device at home"),
-    )
-}
-
 /// The refusal of the server at `given`, which is not proved for `why` as `own` says which
 /// releases it is connected at.
 pub(crate) fn refused(why: &Unproven, given: &Given, own: &Own) -> Problem {

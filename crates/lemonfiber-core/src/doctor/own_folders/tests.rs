@@ -79,5 +79,9 @@ async fn each_of_the_four_is_told_apart_and_only_one_reads_as_not_seen() {
 
 #[test]
 fn nothing_is_said_of_exact_paths_where_the_server_says_its_system() {
-    assert_eq!(super::as_written(false), "");
+    let said = ConnectionFolder {
+        compared_exactly: false,
+        ..folder(FolderSight::Seen, &[])
+    };
+    assert_eq!(said.as_written(), "");
 }

@@ -128,7 +128,7 @@ pub(crate) use withholding::{
 /// answers `Ours` and that has not held since its plugin was installed or updated runs. The
 /// listener the stack's services reach the core at is served throughout.
 pub(crate) async fn seed(ctx: &Ctx, adopt: bool) -> Result<crate::seed::Report, Box<Problem>> {
-    crate::connecting::run::resumed(ctx).await?;
+    Box::pin(crate::connecting::run::resumed(ctx)).await?;
     Box::pin(crate::connecting::run::started_over(ctx)).await?;
     let served = Box::pin(listening::served(ctx, Drawing::Afresh)).await;
     let first = Box::pin(pass(ctx, adopt)).await;

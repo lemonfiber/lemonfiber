@@ -65,7 +65,7 @@ pub(crate) async fn owning(ctx: &Ctx, asked: &Owning) -> Result<ConnectionReport
         Owning::Move(moving) => moving::moved(ctx, moving).await,
         Owning::LetIn(signing_in) => letting_in::let_in(ctx, signing_in.as_ref()).await,
         Owning::Folder(there) => folders::known_as(ctx, there).await,
-        Owning::Disconnect(leaving) => leaving::disconnected(ctx, leaving).await,
+        Owning::Disconnect(leaving) => Box::pin(leaving::disconnected(ctx, leaving)).await,
     }
 }
 

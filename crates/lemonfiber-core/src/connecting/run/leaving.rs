@@ -33,7 +33,7 @@ pub(super) async fn disconnected(
         one.returning || (one.leaving.is_some() && !asked.forget && asked.remove.is_empty())
     });
     if let Some(half_done) = half_done {
-        return finishing(ctx, &half_done, asked).await;
+        return Box::pin(finishing(ctx, &half_done, asked)).await;
     }
     let connected = standing_now(ctx)?;
     let candidate = Candidate::here(ctx)?;
@@ -110,7 +110,7 @@ async fn finishing(
             ..standing(begun)
         });
     }
-    resumed(ctx).await?;
+    Box::pin(resumed(ctx)).await?;
     Ok(ConnectionReport {
         unwired: wired_again(ctx).await,
         ..none()
