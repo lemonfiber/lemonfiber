@@ -1,0 +1,48 @@
+name: probe-forms-uncured
+on:
+  push:
+    branches: [probe/forms-uncured]
+permissions:
+  contents: read
+concurrency:
+  group: probe-forms-uncured
+  cancel-in-progress: true
+jobs:
+  uncured:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Each test holds with its cure
+        run: |
+          export RUSTFLAGS=--cap-lints=warn
+          cargo test -p lemonfiber-core --locked --lib -- which_forms_run under_plain_compose_only runs_inside_is_kept
+          cargo test -p lemonfiber-core --locked --test '*' -- a_start_naming_a_service_leaves_plain_compose an_update_on_a_stack_with_one_form
+      - name: Each test falls without its cure
+        run: |
+          set -uo pipefail
+          export RUSTFLAGS=--cap-lints=warn
+          fell=0
+          core=crates/lemonfiber-core/src/app
+          # Take one cure away, and see the test named fall in its assertions.
+          without() {
+            local file=$1 change=$2 test=$3; shift 3
+            for one in $file; do
+              perl -0pi -e "$change" "$one"
+              git diff --quiet -- "$one" && { echo "FELL: nothing changed in $one"; fell=1; }
+            done
+            cargo test -p lemonfiber-core --locked "$@" "$test" > /tmp/said 2>&1 || true
+            if grep -q "^test .*$test \.\.\. FAILED" /tmp/said; then echo "red without the cure: $test"; else echo "FELL: $test"; tail -40 /tmp/said; fell=1; fi
+            git checkout -q -- crates
+          }
+          without $core/project/preparing.rs 's/matches!\(action, Action::Up\)\.then_some/starting.then_some/' only_a_start_of_whole_forms_writes_which_forms_run --lib
+          without $core/project/preparing.rs 's/matches!\(action, Action::Up\)\.then_some/starting.then_some/' an_update_on_a_stack_with_one_form_backs_up_that_form_and_keeps_it_the_one_that_runs --test '*'
+          without $core/project/preparing.rs 's/matches!\(action, Action::Up\)\.then_some/starting.then_some/' a_start_naming_a_service_leaves_plain_compose_starting_the_forms_that_ran --test '*'
+          without "$core/plugins/installing.rs $core/plugins/updating/recording.rs" 's/\n[^\n]*plugin_joined\(ctx\);//' a_plugin_starts_under_plain_compose_only_with_a_form_that_ran --lib
+          without $core/project/profiled.rs 's/&hosted\(ctx, stack\)/&stack/' the_profile_of_a_service_another_runs_inside_is_kept_with_it --lib
+          exit $fell
