@@ -62,6 +62,14 @@ pub(crate) async fn filling(ctx: &Ctx, filler: &Filler) -> Result<Contracted, St
     found
 }
 
+/// What this program is called, as the probe tells one build from another.
+fn program() -> String {
+    let at = std::env::current_exe().ok();
+    let name = at.as_deref().and_then(std::path::Path::file_name);
+    name.map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_default()
+}
+
 /// Add `line` to what the probe reads, where it asked for it.
 pub(crate) fn looked(line: &str) {
     use std::io::Write as _;
@@ -71,7 +79,8 @@ pub(crate) fn looked(line: &str) {
         .append(true)
         .open("/tmp/lemonfiber-looks.txt");
     if let Ok(mut into) = into {
-        let _ = into.write_all(format!("{at} {} {line}\n", std::process::id()).as_bytes());
+        let _ = into
+            .write_all(format!("{at} {} {} {line}\n", std::process::id(), program()).as_bytes());
     }
 }
 

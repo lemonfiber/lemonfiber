@@ -282,6 +282,16 @@ fn role_taken(core: &Core, behind: &Behind, backup: &str) {
     };
     shut("after the restore");
 
+    if std::env::var_os("ROLE_STOPPED").is_some_and(|stopped| stopped == "1") {
+        let stopped = Command::new("docker")
+            .args([
+                "stop",
+                "lemonfiber-jellyfin-1",
+                "lemonfiber-jellyfin-adapter-1",
+            ])
+            .status();
+        assert!(stopped.is_ok_and(|status| status.success()), "stopping it");
+    }
     let followed = newer.map(|newer| core.followed_by(Path::new(&newer)));
     let core = followed.as_ref().unwrap_or(core);
     let update = core.approved(&["plugin", "update", SERVER, SERVER]);

@@ -14,11 +14,15 @@ env:
 
 jobs:
   first:
-    name: the start after the update, ${{ matrix.pinned }}
+    name: the start after the update, ${{ matrix.pinned }}, stopped first ${{ matrix.stopped }}
     strategy:
       fail-fast: false
       matrix:
         pinned: [by a build that follows, by the build that restores]
+        stopped: ["0"]
+        include:
+          - pinned: by a build that follows
+            stopped: "1"
     runs-on: ubuntu-latest
     timeout-minutes: 150
     env:
@@ -26,6 +30,7 @@ jobs:
       BUILT_FOR: lemonfiber-x86_64-unknown-linux-gnu
       BACKUP_FIRST: "1"
       ROLE_ALONE: "1"
+      ROLE_STOPPED: ${{ matrix.stopped }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
