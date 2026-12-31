@@ -539,7 +539,7 @@ async fn whom_a_restore_put_back_had_to_keep_out_is_owed_only_where_an_earlier_o
         write(&recorded, &record.to_string());
         machine.cut_off_after(1);
 
-        assert!(put_right(&machine.ctx, &acting()).await.is_ok());
+        assert!(mended(&acting(), &machine.ctx).await.is_ok());
 
         assert_eq!(at.exists(), stood);
     }
