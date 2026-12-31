@@ -118,6 +118,7 @@ async fn a_household_host_changed_names_each_monitor_that_goes_with_it() {
             "192.168.1.20".to_owned(),
         )]
         .into(),
+        secrets: std::collections::BTreeMap::new(),
         agreement,
     };
 

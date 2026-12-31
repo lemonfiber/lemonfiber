@@ -159,6 +159,7 @@ pub(super) async fn asking(
         ctx,
         &Asked {
             changing: changing.iter().copied().collect(),
+            secrets: std::collections::BTreeMap::new(),
             agreement,
         },
     )
@@ -552,6 +553,7 @@ async fn setting_and_clearing_through_the_command_answers_with_the_settings() {
         &machine.ctx,
         &crate::app::Settling::Set {
             values: [(MODE.to_owned(), "fast".to_owned())].into(),
+            secrets: std::collections::BTreeMap::new(),
             agreement: None,
         },
     )

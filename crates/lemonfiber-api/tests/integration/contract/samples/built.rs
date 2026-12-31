@@ -339,6 +339,8 @@ pub(super) fn a_settings_report() -> SettingsReport {
                 consequence: None,
                 default: lemonfiber_core::model::SettingDefault::Nothing,
             }],
+            secrets: Vec::new(),
+            tried: None,
             regenerates: vec!["gluetun".to_owned()],
             restarts: vec!["gluetun".to_owned()],
             applied: true,

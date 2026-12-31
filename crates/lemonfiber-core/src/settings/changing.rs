@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use futures_util::future::OptionFuture;
 
 use crate::app::plugins::writing;
-use crate::app::Ctx;
+use crate::app::{Ctx, Entered};
 use crate::config::paths::SETTINGS;
 use crate::device_keys::run::makers_changed;
 use crate::error::codes::setting::{ALREADY_HOLDS, OWNER_SET_UP, SETTINGS_MOVED};
@@ -18,24 +18,29 @@ use crate::seed::run::Followed;
 
 use super::readers::{self, Readers};
 use super::recorded::Recorded;
-use super::{fences, following, legacy, own, restarting, Resolved};
+use super::secrets::Replacing;
+use super::trying::Given;
+use super::{fences, following, legacy, login, own, restarting};
 
 pub(super) const REFUSING: writing::Refusing = writing::Refusing {
     moved: SETTINGS_MOVED,
     unwritten: crate::error::codes::config::CONFIG_NOT_WRITTEN,
 };
 
-const OFFERED: [&str; 6] = [
+const OFFERED: [&str; 7] = [
     "the change itself",
     "what it holds now",
     "the entries it regenerates",
     "the services it restarts",
     "the services it starts",
     "the defaults it falls back to",
+    "the secrets it takes",
 ];
 
 pub(super) struct Asked<'a> {
     pub(super) changing: BTreeMap<&'a str, Option<&'a str>>,
+    /// Each secret given with the settings, with its value once the offer is answered.
+    pub(super) secrets: BTreeMap<&'a str, Option<&'a Entered>>,
     pub(super) agreement: Option<&'a str>,
 }
 
@@ -49,23 +54,14 @@ pub(super) async fn changed(ctx: &Ctx, asked: &Asked<'_>) -> Result<SettingsRepo
     let recorded = Recorded::of(ctx);
     let held = |name: &str| recorded.value(name).map(str::to_owned);
     let readers = readers::readers(&manifest, installed, &held);
-    let scheduled = crate::scheduled::all(Some(&manifest), installed);
-    for (setting, value) in &asked.changing {
-        named(ctx, setting, &readers)?;
-        if let Some(value) = value {
-            fences::valued(setting, value)?;
-            fences::timed(&scheduled, setting, value)?;
-            fences::opens(&readers, setting, value)?;
-            fences::answers(&readers, setting, value)?;
-        }
-    }
+    fences::allowed(ctx, &asked.changing, (&manifest, installed), &readers)?;
     let changing: BTreeMap<&str, Option<&str>> = asked
         .changing
         .iter()
         .filter(|(setting, value)| recorded.value(setting) != **value)
         .map(|(setting, value)| (*setting, *value))
         .collect();
-    if changing.is_empty() {
+    if changing.is_empty() && asked.secrets.is_empty() {
         return Err(Box::new(already(&asked.changing)));
     }
     if let Some(value) = changing.get(crate::plex_link::SETTING) {
@@ -85,15 +81,22 @@ pub(super) async fn changed(ctx: &Ctx, asked: &Asked<'_>) -> Result<SettingsRepo
         &changing,
         (&readers, held(crate::plex_link::SETTING).as_deref()),
     );
-    let after = Resolved::of(ctx, Some(&manifest), installed).changed(&changing);
+    let (after, proof) = login::proving(ctx, (&manifest, installed), (asked, &changing), &readers)?;
     let chosen = crate::app::targets::chosen_fillers(ctx);
     let overwrites = writing::regenerated(ctx, &manifest, &register, &chosen, &after)?;
-    let waiting = super::run::waiting_after(ctx, &manifest, installed, &changing);
+    let entered: Vec<&str> = asked.secrets.keys().copied().collect();
+    let waiting = super::run::waiting_after(ctx, &manifest, installed, &changing, &entered);
     let (starts, deferred) = starting(ctx, (&manifest, installed), &regenerates, &waiting).await;
-    let (restarts, unread) = restarting::reading(ctx, &unstarted(&regenerates, &starts)).await;
-    let standing = offer(&settings, &regenerates, &restarts, &starts);
+    let (restarts, unread) = restarting::reading(
+        ctx,
+        &unstarted(&login::read_by(&readers, asked, &regenerates), &starts),
+    )
+    .await;
+    let standing = offer(&settings, &regenerates, (&restarts, &starts), &entered);
     let mut change = SettingChange {
         settings,
+        secrets: entered.iter().map(|secret| (*secret).to_owned()).collect(),
+        tried: proof.as_ref().map(|proof| proof.said(ctx, &entered)),
         regenerates,
         restarts,
         starts,
@@ -109,10 +112,7 @@ pub(super) async fn changed(ctx: &Ctx, asked: &Asked<'_>) -> Result<SettingsRepo
         waiting,
         claimed: Vec::new(),
     };
-    let addressed = [change.restarts.clone(), change.starts.clone()].concat();
-    let rehearsed = crate::app::engine::first::rehearsed(ctx, &addressed).await;
-    (change.claimed, change.proved, change.unasked) =
-        (rehearsed.claimed, rehearsed.proved, rehearsed.unasked);
+    following::rehearsed(ctx, &mut change).await;
     let Some(answered) = asked.agreement else {
         return Ok(only_read(ctx, &manifest, &register, change).await);
     };
@@ -123,9 +123,13 @@ pub(super) async fn changed(ctx: &Ctx, asked: &Asked<'_>) -> Result<SettingsRepo
     if ctx.dry_run {
         return Ok(only_read(ctx, &manifest, &register, change).await);
     }
+    let given = login::given(asked)?;
+    if let Some(proof) = &proof {
+        change.tried = Some(proof.tried(ctx, &given).await?);
+    }
     let overwrites =
         writing::answered(ctx, &manifest, &register, &chosen, after, overwrites).await?;
-    let followed = written(ctx, &mut change, &changing, &overwrites).await?;
+    let followed = written(ctx, &mut change, (&changing, &given), &overwrites).await?;
     let guards = crate::app::plugins::guarding::taken(ctx, &manifest).await;
     Ok(SettingsReport {
         unsettled: crate::seed::run::left(followed.unsettled, guards.iter()),
@@ -158,12 +162,13 @@ async fn only_read(
     }
 }
 
-/// Write `change`: journalled, recorded, the entries it regenerates overwritten, and what
-/// reads it restarted. Answers what the steps after it came to.
+/// Write `change`: journalled, recorded together with the secrets given with it, the entries it
+/// regenerates overwritten, and what reads it restarted. Answers what the steps after it came
+/// to.
 async fn written(
     ctx: &Ctx,
     change: &mut SettingChange,
-    changing: &BTreeMap<&str, Option<&str>>,
+    (changing, given): (&BTreeMap<&str, Option<&str>>, &Given<'_>),
     overwrites: &[writing::Overwrite],
 ) -> Result<Followed, Box<Problem>> {
     let (Some(env), Some(paths)) = (
@@ -184,11 +189,23 @@ async fn written(
             .iter()
             .map(|overwrite| overwrite.journalled(super::OPERATION, stamp)),
     );
-    crate::app::recover::journalled(&paths.journal(), &journal)
-        .map_err(|failure| Box::new(failure.problem()))?;
-    super::store::recorded(&env.with_file_name(SETTINGS), changing)
-        .map_err(|failure| Box::new(failure.problem()))?;
+    let journalled = |replaced: &[Replacing]| {
+        let changes: Vec<Change> = journal
+            .iter()
+            .cloned()
+            .chain(super::entering::replacing(replaced, stamp))
+            .collect();
+        crate::app::recover::journalled(&paths.journal(), &changes)
+    };
+    let recorded = if given.is_empty() {
+        journalled(&[])
+            .and_then(|()| super::store::recorded(&env.with_file_name(SETTINGS), changing))
+    } else {
+        login::kept(ctx, env, (given, changing), &journalled)
+    };
+    recorded.map_err(|failure| Box::new(failure.problem()))?;
     writing::overwritten(ctx, overwrites, REFUSING)?;
+    login::reread(ctx, given)?;
     let trusting = change.settings.iter().filter(|one| {
         [
             super::own::DEVICE_KEY_APPS,
@@ -209,14 +226,6 @@ async fn written(
     let started = following::started(ctx, change, changing, &mut came.watched).await;
     crate::seed::run::or_aloud(ctx, started, came.watched.as_deref()).await?;
     Ok(came)
-}
-
-fn named(ctx: &Ctx, setting: &str, readers: &Readers) -> Result<(), Box<Problem>> {
-    let held = super::Stores::of(ctx).secrets.value(setting).is_some();
-    if held || readers.secrets.contains_key(setting) {
-        return Err(Box::new(fences::secret(setting)));
-    }
-    fences::settings_takes(setting, readers.settings.contains_key(setting))
 }
 
 fn journalled(one: &SettingMove, stamp: Instant) -> Change {
@@ -429,8 +438,8 @@ pub(super) fn released(before: &[Waiting], after: &[Waiting]) -> Vec<String> {
 fn offer(
     moves: &[SettingMove],
     regenerates: &[String],
-    restarts: &[String],
-    starts: &[String],
+    (restarts, starts): (&[String], &[String]),
+    secrets: &[&str],
 ) -> String {
     let asked: Vec<&str> = moves
         .iter()
@@ -453,7 +462,15 @@ fn offer(
         .map(|one| serde_json::to_string(&one.default).unwrap_or_default())
         .collect();
     let defaults: Vec<&str> = defaults.iter().map(String::as_str).collect();
-    crate::agreement::parted(&[&asked, &was, &regenerates, &restarts, &starts, &defaults])
+    crate::agreement::parted(&[
+        &asked,
+        &was,
+        &regenerates,
+        &restarts,
+        &starts,
+        &defaults,
+        secrets,
+    ])
 }
 
 /// The names of `changing`'s settings, as one phrase.

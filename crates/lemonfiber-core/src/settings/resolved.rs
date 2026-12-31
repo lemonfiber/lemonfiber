@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use lemonfiber_manifest::Manifest;
@@ -28,7 +28,7 @@ pub(crate) struct Resolved {
     program: crate::fence::Program,
     lifts: BTreeMap<String, crate::fence::lasting::Lifts>,
     coming: Option<crate::topology::Topology>,
-    entering: Option<String>,
+    entering: BTreeSet<String>,
     machine: Option<String>,
     environment: crate::platform::Environment,
 }
@@ -69,7 +69,7 @@ impl Resolved {
             lifts: crate::app::project::lifts_answered(ctx),
             coming: manifest
                 .and_then(|manifest| crate::app::project::coming(ctx, manifest, installed)),
-            entering: None,
+            entering: BTreeSet::new(),
             machine: crate::app::project::machine_name(ctx),
             environment: ctx.environment,
             files: files_of(ctx),
@@ -110,10 +110,10 @@ impl Resolved {
         }
     }
 
-    /// The same, with the secret `secret` holding a value as entering it leaves it.
-    pub(crate) fn entering(self, secret: &str) -> Self {
+    /// The same, with each of `secrets` holding a value as entering it leaves it.
+    pub(crate) fn entering(self, secrets: &[&str]) -> Self {
         Self {
-            entering: Some(secret.to_owned()),
+            entering: secrets.iter().map(|secret| (*secret).to_owned()).collect(),
             ..self
         }
     }
@@ -222,9 +222,7 @@ impl Resolved {
             program: self.program,
             lifts: &self.lifts,
             coming: self.coming.as_ref(),
-            held: &|name| {
-                self.entering.as_deref() == Some(name) || self.recorded.holds_secret(name)
-            },
+            held: &|name| self.entering.contains(name) || self.recorded.holds_secret(name),
             owner: self.owner,
             machine: self.machine.as_deref(),
             environment: self.environment,

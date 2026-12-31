@@ -2,6 +2,8 @@
 //! only what is missing is taken, and what can be tried before it is kept, which may replace a
 //! value held.
 
+use std::collections::BTreeMap;
+
 use lemonfiber_manifest::container::NAMESPACED;
 use lemonfiber_manifest::Manifest;
 
@@ -12,6 +14,7 @@ use crate::error::codes::setting::{
     NOT_ENTERED, NOT_WAITED_FOR, NO_SUCH_SECRET, SECRET_HELD, UNWRITABLE_SECRET,
 };
 use crate::error::{Diagnose, Problem, Remedy};
+use crate::instant::Instant;
 use crate::journal::{Change, Kind};
 use crate::model::{Reader, SecretEntered, SecretFrom, SettingsReport, Wanted};
 use crate::plugin::{Holding, Installed, GIVING};
@@ -19,6 +22,7 @@ use crate::plugin::{Holding, Installed, GIVING};
 use super::changing::{released, REFUSING};
 use super::readers;
 use super::recorded::Recorded;
+use super::secrets::Replacing;
 use super::{listing, restarting, Keeping, Resolved, Source};
 
 /// What holds a declared secret's value, where the operator does not.
@@ -76,19 +80,18 @@ pub(super) async fn entered(
         let wanted = waited_for(&before, secret) || offered(installed, secret, reading);
         only_missing(secret, read.is_some_and(|one| one.held), wanted)?;
     }
-    if value.as_str().is_empty() || !crate::config::env::is_one_line(value.as_str()) {
-        return Err(Box::new(unwritable(secret)));
-    }
+    writable(secret, value)?;
+    let given = BTreeMap::from([(secret, value)]);
     let tried = match &proof {
-        Some(proof) if ctx.dry_run => Some(proof.said(ctx, secret)),
-        Some(proof) => Some(proof.tried(ctx, secret, value).await?),
+        Some(proof) if ctx.dry_run => Some(proof.said(ctx, &[secret])),
+        Some(proof) => Some(proof.tried(ctx, &given).await?),
         None => None,
     };
-    let after = super::run::waiting_entered(ctx, &manifest, installed, secret);
+    let after = super::run::waiting_after(ctx, &manifest, installed, &BTreeMap::new(), &[secret]);
     let (starts, deferred) =
         super::forming::parted(ctx, &manifest, installed, released(&before, &after)).await;
     let chosen = crate::app::targets::chosen_fillers(ctx);
-    let resolved = resolved.entering(secret);
+    let resolved = resolved.entering(&[secret]);
     let overwrites = writing::regenerated(ctx, &manifest, &register, &chosen, &resolved)?;
     let reading_services: Vec<String> = reading
         .iter()
@@ -178,20 +181,7 @@ fn kept(
         }],
         ctx.seams.random.as_ref(),
         &|replaced| {
-            let changes: Vec<Change> = replaced
-                .iter()
-                .map(|one| Change {
-                    at: stamp,
-                    operation: super::OPERATION.to_owned(),
-                    target: one.name.clone(),
-                    kind: Kind::Secret {
-                        name: one.name.clone(),
-                        from: Source::Operator.as_str().to_owned(),
-                        previous: one.previous.clone(),
-                        current: one.current.clone(),
-                        filed: None,
-                    },
-                })
+            let changes: Vec<Change> = replacing(replaced, stamp)
                 .chain(
                     overwrites
                         .iter()
@@ -204,6 +194,38 @@ fn kept(
     .map_err(|failure| Box::new(failure.problem()))?;
     writing::overwritten(ctx, overwrites, REFUSING)?;
     super::files::reread_now(ctx, &Holding::Store(secret.to_owned()))
+}
+
+/// Each of `replaced`, as the journal records it at `stamp`: by the fingerprints of what it
+/// replaces and of itself.
+pub(super) fn replacing(
+    replaced: &[Replacing],
+    stamp: Instant,
+) -> impl Iterator<Item = Change> + '_ {
+    replaced.iter().map(move |one| Change {
+        at: stamp,
+        operation: super::OPERATION.to_owned(),
+        target: one.name.clone(),
+        kind: Kind::Secret {
+            name: one.name.clone(),
+            from: Source::Operator.as_str().to_owned(),
+            previous: one.previous.clone(),
+            current: one.current.clone(),
+            filed: None,
+        },
+    })
+}
+
+/// Refuse `value` for `secret` where it is empty or spans lines.
+///
+/// # Errors
+///
+/// The refusal, which never repeats the value.
+pub(super) fn writable(secret: &str, value: &Entered) -> Result<(), Box<Problem>> {
+    if value.as_str().is_empty() || !crate::config::env::is_one_line(value.as_str()) {
+        return Err(Box::new(unwritable(secret)));
+    }
+    Ok(())
 }
 
 /// Whether a service in `waiting` waits for `secret`.
@@ -254,7 +276,7 @@ pub(super) fn holder(secret: &str, manifest: &Manifest, installed: &[Installed])
 }
 
 /// No installed service's environment names `secret`.
-fn no_such(secret: &str) -> Problem {
+pub(super) fn no_such(secret: &str) -> Problem {
     Problem::new(
         NO_SUCH_SECRET,
         format!("No installed service reads a secret named {secret}"),
@@ -296,9 +318,9 @@ fn held(secret: &str) -> Problem {
     Problem::new(
         SECRET_HELD,
         format!("{secret} already holds a value"),
-        "Nothing was changed. Entering a secret takes only what is missing and replaces \
-         nothing.",
-        Remedy::new("Replace it at the terminal")
+        "Nothing was changed. Nothing tries this one before it is kept, so entering it takes \
+         only what is missing and replaces nothing.",
+        Remedy::new("See how it is replaced, or that nothing replaces it")
             .with_detail(format!("lemonfiber credentials --rotate {secret}")),
     )
 }
@@ -316,7 +338,7 @@ fn not_waited_for(secret: &str) -> Problem {
 }
 
 /// The value entered for `secret` is empty or spans lines.
-fn unwritable(secret: &str) -> Problem {
+pub(super) fn unwritable(secret: &str) -> Problem {
     Problem::new(
         UNWRITABLE_SECRET,
         format!("The value entered for {secret} is empty or spans more than one line"),

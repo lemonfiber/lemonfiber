@@ -124,7 +124,7 @@ fn elsewhere(setting: &str) -> String {
     let (place, afterwards, then) = match setting {
         crate::credential::VPN_PRIVATE_KEY => (
             "your VPN provider's own account page, where a new key is generated",
-            "lemonfiber config set WIREGUARD_PRIVATE_KEY",
+            "lemonfiber settings secret gluetun:wireguard-key",
             "",
         ),
         config::INDEXER_APIKEY_KEY => (

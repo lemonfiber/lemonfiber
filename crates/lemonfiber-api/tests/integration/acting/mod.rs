@@ -12,9 +12,9 @@ pub(crate) use lemonfiber_api::actions::{
     TAKES_INTERRUPTING, TAKES_ITEM, TAKES_ITEM_ID, TAKES_KEPT, TAKES_KEY, TAKES_LANGUAGE,
     TAKES_LINE, TAKES_MEDIA_TYPE, TAKES_NAME, TAKES_NARROWING, TAKES_NOW, TAKES_PASSWORD,
     TAKES_PLUGIN, TAKES_POLICY, TAKES_PRESET, TAKES_PROGRESS, TAKES_REASON, TAKES_RECIPE,
-    TAKES_REQUEST, TAKES_RUN, TAKES_SECRET, TAKES_SELECTING, TAKES_SERVICE, TAKES_SERVICES,
-    TAKES_SETTINGS, TAKES_SHARING, TAKES_SOURCE, TAKES_TERM, TAKES_TIER, TAKES_TITLE,
-    TAKES_TRACKER, TAKES_UNSEEN, TAKES_VALUE, TAKES_VALUES, TAKES_WAITING, TAKES_WISH,
+    TAKES_REQUEST, TAKES_RUN, TAKES_SECRET, TAKES_SECRETS, TAKES_SELECTING, TAKES_SERVICE,
+    TAKES_SERVICES, TAKES_SETTINGS, TAKES_SHARING, TAKES_SOURCE, TAKES_TERM, TAKES_TIER,
+    TAKES_TITLE, TAKES_TRACKER, TAKES_UNSEEN, TAKES_VALUE, TAKES_VALUES, TAKES_WAITING, TAKES_WISH,
 };
 pub(crate) use lemonfiber_core::app::Command;
 use lemonfiber_core::instant::Instant;
@@ -81,6 +81,9 @@ pub(crate) fn exactly_what(action: &str) -> Arguments {
         value: takes(TAKES_VALUE).then(|| Handed("/srv".to_owned())),
         values: settings_for(action, TAKES_VALUES)
             .map(|setting| (setting, "Belgium".to_owned()))
+            .collect(),
+        secrets: settings_for(action, TAKES_SECRETS)
+            .map(|secret| (secret, Some(Handed("a-key".to_owned()))))
             .collect(),
         settings: settings_for(action, TAKES_SETTINGS).collect(),
         credential: takes(TAKES_CREDENTIAL).then(|| CREDENTIAL.to_owned()),

@@ -72,7 +72,7 @@ pub use beside::{
     AnnounceCommand, Beside, CleanupCommand, CrossSeedCommand, MetricsCommand, PlaybackStatsCommand,
 };
 pub use request::Request;
-pub use settings::SettingsCommand;
+pub use settings::{Given, SettingsCommand};
 pub use shelf::RawShelf;
 pub use wiring::WiringCommand;
 

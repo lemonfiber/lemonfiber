@@ -42,17 +42,19 @@ impl Answers for Keyboard {
     }
 }
 
-/// A secret's value, named `secret`: asked for without being shown where a terminal is
-/// there to answer, and otherwise one line read from standard input, its line ending
-/// taken off. Never an argument, so it never reaches a shell's history.
-pub(crate) fn entered(secret: &str) -> String {
+/// The value of each of `secrets`: asked for without being shown where a terminal is there to
+/// answer, and otherwise read from standard input, one to a line in that order. Never an
+/// argument, so none reaches a shell's history.
+pub(crate) fn entered(secrets: &[String]) -> Vec<String> {
     if std::io::stdin().is_terminal() {
-        return Answers::secret(&Keyboard, &format!("The value of {secret}:"));
+        return secrets
+            .iter()
+            .map(|secret| Answers::secret(&Keyboard, &format!("The value of {secret}:")))
+            .collect();
     }
     let mut given = String::new();
     let _ = std::io::Read::read_to_string(&mut std::io::stdin(), &mut given);
-    let line = given.strip_suffix('\n').unwrap_or(&given);
-    line.strip_suffix('\r').unwrap_or(line).to_owned()
+    crate::translate::parted(&given, secrets.len())
 }
 
 /// An act asks the operator through the same keyboard, and only where a terminal is

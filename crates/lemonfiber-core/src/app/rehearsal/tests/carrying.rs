@@ -103,6 +103,7 @@ fn every_command_that_carries_both_is_split_on_which_it_is() {
         (
             Command::Settings(Settling::Set {
                 values: [("domain".to_owned(), "home.example".to_owned())].into(),
+                secrets: std::collections::BTreeMap::new(),
                 agreement: None,
             }),
             Rehearsal::Reports,

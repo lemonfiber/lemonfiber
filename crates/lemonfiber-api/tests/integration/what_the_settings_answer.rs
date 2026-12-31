@@ -197,6 +197,7 @@ fn a_change_carries_its_settings_values_and_offer_into_the_command() {
                 ("gluetun:vpn-type".to_owned(), "openvpn".to_owned()),
             ]
             .into(),
+            secrets: std::collections::BTreeMap::new(),
             agreement: Some("1a2b3c4d".to_owned()),
         }))
     );

@@ -1,20 +1,51 @@
+use std::collections::BTreeMap;
+
+use lemonfiber_manifest::Manifest;
+
+use crate::app::Ctx;
 use crate::error::codes::setting::{A_SECRET, NO_SUCH_SETTING, TAKEN_ELSEWHERE, UNWRITABLE_VALUE};
 use crate::error::{Problem, Remedy};
+use crate::plugin::Installed;
 
 use super::readers::Readers;
 use super::{legacy, own};
+
+/// Refuse `changing` where it names a setting `settings set` does not write, or a value one of
+/// them cannot hold.
+pub(super) fn allowed(
+    ctx: &Ctx,
+    changing: &BTreeMap<&str, Option<&str>>,
+    (manifest, installed): (&Manifest, &[Installed]),
+    readers: &Readers,
+) -> Result<(), Box<Problem>> {
+    let scheduled = crate::scheduled::all(Some(manifest), installed);
+    for (setting, value) in changing {
+        named(ctx, setting, readers)?;
+        if let Some(value) = value {
+            valued(setting, value)?;
+            timed(&scheduled, setting, value)?;
+            opens(readers, setting, value)?;
+            answers(readers, setting, value)?;
+        }
+    }
+    Ok(())
+}
+
+fn named(ctx: &Ctx, setting: &str, readers: &Readers) -> Result<(), Box<Problem>> {
+    let held = super::Stores::of(ctx).secrets.value(setting).is_some();
+    if held || readers.secrets.contains_key(setting) {
+        return Err(Box::new(secret(setting)));
+    }
+    settings_takes(setting, readers.settings.contains_key(setting))
+}
 
 pub(crate) fn secret(name: &str) -> Problem {
     Problem::new(
         A_SECRET,
         format!("{name} is a secret, which is not written as a setting"),
-        "Nothing was changed. A secret is entered where it is first needed and replaced at \
-         the terminal, never repeated back or written here.",
-        Remedy::new("Replace it at the terminal")
-            .with_detail(format!("lemonfiber credentials --rotate {name}")),
-    )
-    .or_try(
-        Remedy::new("Enter it where a service waits for it")
+        "Nothing was changed. What is typed on a command line may stay in the shell's history, \
+         so a secret is given there by its name alone and its value is asked for.",
+        Remedy::new("Enter it, and give its value when it is asked for")
             .with_detail(format!("lemonfiber settings secret {name}")),
     )
 }

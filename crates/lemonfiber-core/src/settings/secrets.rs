@@ -18,7 +18,15 @@ pub(crate) struct Secrets {
     key: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     waking: Option<String>,
+    /// Every setting an act moves together with the secrets it keeps, each with what it is
+    /// to hold, until the settings' own store holds it: written with them in one write, so
+    /// an act cut off keeps all of it or none.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    moving: Moving,
 }
+
+/// Each setting an act moves, with what it is to hold, or nothing where it is cleared.
+pub(crate) type Moving = BTreeMap<String, Option<String>>;
 
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct Kept {
@@ -60,6 +68,11 @@ impl std::fmt::Debug for Secrets {
 impl Secrets {
     pub(crate) fn at(path: &Path) -> Result<Self, Failure> {
         super::kept::read(path)
+    }
+
+    /// Every setting kept here until the settings' own store holds it.
+    pub(crate) const fn moving(&self) -> &Moving {
+        &self.moving
     }
 
     pub(crate) fn value(&self, name: &str) -> Option<&str> {
@@ -256,6 +269,22 @@ pub(crate) fn kept(
     random: &dyn Random,
     journalled: &dyn Fn(&[Replacing]) -> Result<(), Failure>,
 ) -> Result<(), Failure> {
+    kept_moving(path, keeping, &Moving::new(), random, journalled)
+}
+
+/// Keep `keeping` together with the settings `moving` moves, in one write.
+///
+/// # Errors
+///
+/// Where a value spans lines, or the store cannot be read, journalled or written; then none
+/// of it is kept.
+pub(crate) fn kept_moving(
+    path: &Path,
+    keeping: &[Keeping<'_>],
+    moving: &Moving,
+    random: &dyn Random,
+    journalled: &dyn Fn(&[Replacing]) -> Result<(), Failure>,
+) -> Result<(), Failure> {
     if let Some(spanning) = keeping.iter().find(|one| !is_one_line(one.value)) {
         return Err(spans(path, spanning.name));
     }
@@ -273,6 +302,21 @@ pub(crate) fn kept(
         for one in keeping {
             secrets.keep(one.name, one.value, one.from, one.at);
         }
+        secrets.moving.extend(moving.clone());
+        Ok(())
+    })
+}
+
+/// Let go of each setting of `moved` kept here, which the settings' own store holds now.
+///
+/// # Errors
+///
+/// Where the store cannot be read or written.
+pub(crate) fn settled(path: &Path, moved: &Moving) -> Result<(), Failure> {
+    super::kept::changed(path, &mut |secrets: &mut Secrets| {
+        secrets
+            .moving
+            .retain(|name, value| moved.get(name) != Some(value));
         Ok(())
     })
 }

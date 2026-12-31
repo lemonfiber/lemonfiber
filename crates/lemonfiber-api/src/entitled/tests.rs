@@ -558,6 +558,7 @@ fn only_the_operator_reads_or_changes_the_settings() {
     use lemonfiber_core::keys::Scope;
     let set = Settling::Set {
         values: [("gluetun:countries".to_owned(), "Netherlands".to_owned())].into(),
+        secrets: std::collections::BTreeMap::new(),
         agreement: None,
     };
     let clear = Settling::Clear {

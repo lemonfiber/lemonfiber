@@ -37,6 +37,7 @@ pub(super) fn asked_for(action: &str, given: Arguments) -> Result<Command, Refus
         secret,
         value,
         values,
+        secrets,
         settings,
         offer,
         confirm,
@@ -64,10 +65,18 @@ pub(super) fn asked_for(action: &str, given: Arguments) -> Result<Command, Refus
     }
     let agreement = filled(offer);
     let settling = if action == "settings-set" {
-        if values.is_empty() {
+        if values.is_empty() && secrets.is_empty() {
             return Err(needs("values"));
         }
-        Settling::Set { values, agreement }
+        let secrets = secrets
+            .into_iter()
+            .map(|(secret, value)| (secret, value.map(|Handed(value)| Entered::new(value))))
+            .collect();
+        Settling::Set {
+            values,
+            secrets,
+            agreement,
+        }
     } else {
         if settings.is_empty() {
             return Err(needs("settings"));

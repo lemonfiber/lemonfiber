@@ -15,5 +15,8 @@ pub const TAKES_SECRET: &[&str] = &["settings-secret"];
 /// The action whose command carries each setting it changes with the value it is to hold.
 pub const TAKES_VALUES: &[&str] = &["settings-set"];
 
+/// The action whose command carries each secret of a VPN login given with the settings.
+pub const TAKES_SECRETS: &[&str] = &["settings-set"];
+
 /// The action whose command carries the settings it puts back to their defaults.
 pub const TAKES_SETTINGS: &[&str] = &["settings-clear"];

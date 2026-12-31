@@ -687,6 +687,7 @@ async fn a_setting_set_carries_the_guard_moves() {
         &ctx,
         &crate::app::Settling::Set {
             values: [("flaresolverr:log-level".to_owned(), "debug".to_owned())].into(),
+            secrets: std::collections::BTreeMap::new(),
             agreement: None,
         },
     )

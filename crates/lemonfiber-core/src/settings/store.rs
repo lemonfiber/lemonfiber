@@ -3,7 +3,9 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
+use super::secrets::{Moving, Secrets};
 use super::undoing::Undone;
+use crate::config::paths::SECRETS;
 use crate::config::store::Failure;
 
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -17,8 +19,20 @@ pub(crate) struct Settings {
 }
 
 impl Settings {
+    /// The settings at `path`, with each the secret store beside it keeps for them.
     pub(crate) fn at(path: &Path) -> Result<Self, Failure> {
-        super::kept::read(path)
+        let mut settings: Self = super::kept::read(path)?;
+        settings.moved(&moving(path));
+        Ok(settings)
+    }
+
+    fn moved(&mut self, moving: &Moving) {
+        for (name, value) in moving {
+            match value {
+                Some(value) => self.values.insert(name.clone(), value.clone()),
+                None => self.values.remove(name),
+            };
+        }
     }
 
     pub(crate) fn value(&self, name: &str) -> Option<&str> {
@@ -56,11 +70,46 @@ impl Settings {
     }
 }
 
+/// Each setting the secret store beside `path` keeps until this store holds it.
+fn moving(path: &Path) -> Moving {
+    Secrets::at(&path.with_file_name(SECRETS))
+        .map(|secrets| secrets.moving().clone())
+        .unwrap_or_default()
+}
+
+/// Write each setting the secret store beside `path` keeps for this one into it, and let go
+/// of them there. Until then every reading of the settings answers them all the same.
+///
+/// # Errors
+///
+/// Where either store cannot be read or written.
+pub(crate) fn settled(path: &Path) -> Result<(), Failure> {
+    let moving = moving(path);
+    if moving.is_empty() {
+        return Ok(());
+    }
+    super::kept::changed(path, &mut |settings: &mut Settings| {
+        settings.moved(&moving);
+        Ok(())
+    })?;
+    super::secrets::settled(&path.with_file_name(SECRETS), &moving)
+}
+
+/// Carry out `change` on the settings at `path`, once they hold what the secret store beside
+/// them keeps for them.
+fn changed(
+    path: &Path,
+    change: &mut dyn FnMut(&mut Settings) -> Result<(), Failure>,
+) -> Result<(), Failure> {
+    settled(path)?;
+    super::kept::changed(path, change)
+}
+
 pub(crate) fn recorded(
     path: &Path,
     changing: &BTreeMap<&str, Option<&str>>,
 ) -> Result<(), Failure> {
-    super::kept::changed(path, &mut |settings: &mut Settings| {
+    changed(path, &mut |settings: &mut Settings| {
         for (name, value) in changing {
             match value {
                 Some(value) => settings
@@ -74,7 +123,7 @@ pub(crate) fn recorded(
 }
 
 pub(crate) fn marked_filed(path: &Path) -> Result<(), Failure> {
-    super::kept::changed(path, &mut |settings: &mut Settings| {
+    changed(path, &mut |settings: &mut Settings| {
         settings.filed = true;
         Ok(())
     })
@@ -87,7 +136,7 @@ pub(crate) fn filed(
     filing: &[Filing<'_>],
     journalled: &dyn Fn(&[Filing<'_>]) -> Result<(), Failure>,
 ) -> Result<(), Failure> {
-    super::kept::changed(path, &mut |settings: &mut Settings| {
+    changed(path, &mut |settings: &mut Settings| {
         let absent: Vec<Filing<'_>> = filing
             .iter()
             .copied()
@@ -102,14 +151,14 @@ pub(crate) fn filed(
 }
 
 pub(crate) fn marked_stack_filed(path: &Path) -> Result<(), Failure> {
-    super::kept::changed(path, &mut |settings: &mut Settings| {
+    changed(path, &mut |settings: &mut Settings| {
         settings.stack_filed = true;
         Ok(())
     })
 }
 
 pub(crate) fn forgotten(path: &Path, namespace: &str) -> Result<(), Failure> {
-    super::kept::changed(path, &mut |settings: &mut Settings| {
+    changed(path, &mut |settings: &mut Settings| {
         settings.values.retain(|name, _| {
             !super::in_namespace(name, namespace)
                 && crate::outbound::behalf::switched(name)
@@ -127,7 +176,7 @@ pub(crate) fn resettled(
     filed: &dyn Fn(&str) -> Result<(), Failure>,
 ) -> Result<Undone, Failure> {
     let mut undone = Undone::Done;
-    super::kept::changed(path, &mut |settings: &mut Settings| {
+    changed(path, &mut |settings: &mut Settings| {
         let holds = settings.value(name).map(str::to_owned);
         undone = settings.resettled(name, value, wrote);
         if let (Undone::Done, Some(holds), None) = (&undone, holds, value) {

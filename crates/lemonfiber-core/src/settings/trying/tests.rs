@@ -23,7 +23,10 @@ const HELD: &str = "given";
 
 /// A machine whose guard dials a `WireGuard` provider, the engine answering a try as `came_to`,
 /// with every run it was asked for.
-fn dialling(name: &str, came_to: Result<Ran, Unran>) -> (Ctx, Arc<Proving>) {
+pub(in crate::settings) fn dialling(
+    name: &str,
+    came_to: Result<Ran, Unran>,
+) -> (Ctx, Arc<Proving>) {
     let program = Proving::commanded(
         vec![("program", Proving::exited(0, "held\n")), ("try", came_to)],
         Err(Unran::Unreachable {
@@ -158,24 +161,37 @@ async fn a_login_that_opens_no_tunnel_leaves_the_one_in_force() {
 }
 
 /// A machine without the device a tunnel is made with is told so, and not that its login or its
-/// images are at fault.
+/// images are at fault; to load it is said only where the engine runs on the machine itself.
 #[tokio::test]
 async fn a_machine_that_cannot_make_a_tunnel_is_told_what_it_lacks() {
+    use crate::platform::Environment;
+    for (environment, loads) in [
+        (Environment::LinuxNative, true),
+        (Environment::MacOs, false),
+        (Environment::Windows, false),
+        (Environment::LinuxDesktop, false),
+    ] {
+        lacks_a_device(environment, loads).await;
+    }
+}
+
+/// What is said where the engine of a machine in `environment` has no tunnel device, `loads`
+/// saying whether it is told to load it.
+async fn lacks_a_device(environment: crate::platform::Environment, loads: bool) {
     let refused = Err(Unran::Refused {
         reason: "error gathering device information while adding custom device \"/dev/net/tun\": \
                  no such file or directory"
             .to_owned(),
     });
-    let (ctx, _) = dialling("no-device", refused);
+    let (mut ctx, _) = dialling(&format!("no-device-{environment:?}"), refused);
+    ctx.environment = environment;
 
     let problem = entering(&ctx, SECRET).await.err();
 
     assert_eq!(problem.as_ref().map(|one| one.code), Some(GIVEN_UNANSWERED));
     let said = format!("{:?}", problem.map(|one| one.remedies));
-    assert!(
-        said.contains("/dev/net/tun") && said.contains("modprobe tun"),
-        "{said}"
-    );
+    assert!(said.contains("/dev/net/tun"), "{said}");
+    assert_eq!(said.contains("modprobe tun"), loads, "{said}");
     assert_eq!(kept(&ctx), None);
 }
 

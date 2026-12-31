@@ -202,6 +202,14 @@ pub struct Choosable {
 pub struct SettingChange {
     /// Each setting the act moves, in name order.
     pub settings: Vec<SettingMove>,
+    /// Each secret given in the same act, by the name the settings read lists it under, never
+    /// with its value. Absent where none is.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub secrets: Vec<String>,
+    /// What trying them before anything was written was seen to do, or on a reading what would
+    /// be done to try them. Absent where no secret is given.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tried: Option<String>,
     /// Every service whose entry the change regenerates.
     pub regenerates: Vec<String>,
     /// Every running service the change restarts.

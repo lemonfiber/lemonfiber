@@ -649,6 +649,7 @@ async fn an_act_whose_routes_did_not_follow_answers_with_them_and_holds() {
     let settled = |agreement: Option<String>| {
         Command::Settings(crate::app::Settling::Set {
             values: [("domain".to_owned(), "home.example.org".to_owned())].into(),
+            secrets: std::collections::BTreeMap::new(),
             agreement,
         })
     };

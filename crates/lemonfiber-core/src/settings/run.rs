@@ -10,10 +10,18 @@ use super::{restarting, Resolved};
 pub(crate) async fn settings(ctx: &Ctx, asked: &Settling) -> Result<Outcome, Box<Problem>> {
     let asked = match asked {
         Settling::Read => return listing(ctx).map(Outcome::Settings),
-        Settling::Set { values, agreement } => Asked {
+        Settling::Set {
+            values,
+            secrets,
+            agreement,
+        } => Asked {
             changing: values
                 .iter()
                 .map(|(setting, value)| (setting.as_str(), Some(value.as_str())))
+                .collect(),
+            secrets: secrets
+                .iter()
+                .map(|(secret, value)| (secret.as_str(), value.as_ref()))
                 .collect(),
             agreement: agreement.as_deref(),
         },
@@ -30,6 +38,7 @@ pub(crate) async fn settings(ctx: &Ctx, asked: &Settling) -> Result<Outcome, Box
                 .iter()
                 .map(|setting| (setting.as_str(), None))
                 .collect(),
+            secrets: std::collections::BTreeMap::new(),
             agreement: agreement.as_deref(),
         },
     };
@@ -63,7 +72,13 @@ pub(crate) fn waiting(
     manifest: &lemonfiber_manifest::Manifest,
     installed: &[Installed],
 ) -> Vec<crate::model::Waiting> {
-    waiting_after(ctx, manifest, installed, &std::collections::BTreeMap::new())
+    waiting_after(
+        ctx,
+        manifest,
+        installed,
+        &std::collections::BTreeMap::new(),
+        &[],
+    )
 }
 
 /// This machine's services held back, read each time they are asked after.
@@ -108,40 +123,14 @@ pub(crate) fn holdable(
         .collect()
 }
 
-/// The services [`waiting`] holds back once `changing` is recorded.
+/// The services [`waiting`] holds back once `changing` is recorded and each secret of
+/// `entered` holds a value.
 pub(super) fn waiting_after(
     ctx: &Ctx,
     manifest: &lemonfiber_manifest::Manifest,
     installed: &[Installed],
     changing: &std::collections::BTreeMap<&str, Option<&str>>,
-) -> Vec<crate::model::Waiting> {
-    held_back_once(ctx, manifest, installed, changing, None)
-}
-
-/// The services [`waiting`] holds back once the secret `entered` holds a value.
-pub(super) fn waiting_entered(
-    ctx: &Ctx,
-    manifest: &lemonfiber_manifest::Manifest,
-    installed: &[Installed],
-    entered: &str,
-) -> Vec<crate::model::Waiting> {
-    held_back_once(
-        ctx,
-        manifest,
-        installed,
-        &std::collections::BTreeMap::new(),
-        Some(entered),
-    )
-}
-
-/// The services held back once `changing` is recorded and `entered`, where a secret is
-/// named, holds a value.
-fn held_back_once(
-    ctx: &Ctx,
-    manifest: &lemonfiber_manifest::Manifest,
-    installed: &[Installed],
-    changing: &std::collections::BTreeMap<&str, Option<&str>>,
-    entered: Option<&str>,
+    entered: &[&str],
 ) -> Vec<crate::model::Waiting> {
     let stores = super::Stores::of(ctx);
     let setting = |name: &str| match changing.get(name) {
@@ -159,7 +148,7 @@ fn held_back_once(
         manifest,
         installed,
         &setting,
-        &|name| entered == Some(name) || stores.secrets.value(name).is_some(),
+        &|name| entered.contains(&name) || stores.secrets.value(name).is_some(),
         &topology,
     )
 }

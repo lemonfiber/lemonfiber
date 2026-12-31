@@ -96,6 +96,8 @@ fn change(value: Option<&str>, applied: bool) -> SettingChange {
                 value: String::new(),
             },
         }],
+        secrets: Vec::new(),
+        tried: None,
         regenerates: vec!["gluetun".to_owned()],
         restarts: Vec::new(),
         applied,
@@ -708,3 +710,38 @@ fn a_secret_entered_whose_owed_proofs_were_not_settled_or_asked_says_so() {
 
 mod defaulting;
 mod unchecked;
+
+/// A change that takes a login names each secret, never a value, in what it would do and in
+/// the command that answers the offer.
+#[test]
+fn a_change_taking_a_login_names_its_secrets_and_what_trying_them_came_to() {
+    let taking = |applied| SettingChange {
+        secrets: vec!["gluetun:wireguard-key".to_owned()],
+        tried: Some("the tunnel opened".to_owned()),
+        ..change(Some("Belgium"), applied)
+    };
+    let offered = super::changed(&taking(false), false).text();
+    assert!(
+        offered.contains("gluetun:wireguard-key would hold the value you enter when"),
+        "{offered}"
+    );
+    assert!(
+        offered.contains("gluetun:countries=Belgium gluetun:wireguard-key --offer"),
+        "{offered}"
+    );
+    let made = super::changed(&taking(true), false).text();
+    assert!(
+        made.contains("gluetun:wireguard-key now holds the value you entered.")
+            && made.contains("  tried        the tunnel opened"),
+        "{made}"
+    );
+    let alone = SettingChange {
+        settings: Vec::new(),
+        ..taking(false)
+    };
+    let said = super::changed(&alone, false).text();
+    assert!(
+        said.contains("lemonfiber settings set gluetun:wireguard-key --offer"),
+        "{said}"
+    );
+}

@@ -9,6 +9,9 @@ pub enum Settling {
     Set {
         /// Each setting, with the value it is to hold.
         values: BTreeMap<String, String>,
+        /// Each secret of a VPN login given with them, with its value once the offer is
+        /// answered: tried together, and kept together with the settings or not at all.
+        secrets: BTreeMap<String, Option<Entered>>,
         /// The offer being answered, as the reading of this change named it.
         agreement: Option<String>,
     },

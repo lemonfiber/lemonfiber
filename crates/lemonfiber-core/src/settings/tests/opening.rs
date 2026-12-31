@@ -112,6 +112,7 @@ fn handed(machine: &Machine) -> Option<String> {
 async fn set(machine: &Machine, setting: &str, value: &str) -> Option<SettingsReport> {
     let command = Command::Settings(Settling::Set {
         values: BTreeMap::from([(setting.to_owned(), value.to_owned())]),
+        secrets: std::collections::BTreeMap::new(),
         agreement: None,
     });
     match crate::app::dispatch(command, &machine.ctx).await {

@@ -71,10 +71,10 @@ pub use asked::{
     TAKES_HIDDEN, TAKES_INTERRUPTING, TAKES_ITEM, TAKES_ITEM_ID, TAKES_KEPT, TAKES_KEY,
     TAKES_LANGUAGE, TAKES_LINE, TAKES_MEDIA_TYPE, TAKES_NAME, TAKES_NARROWING, TAKES_NOW,
     TAKES_PASS, TAKES_PASSWORD, TAKES_PLUGIN, TAKES_POLICY, TAKES_PRESET, TAKES_PROGRESS,
-    TAKES_REASON, TAKES_RECIPE, TAKES_REQUEST, TAKES_RUN, TAKES_SECRET, TAKES_SELECTING,
-    TAKES_SERVICE, TAKES_SERVICES, TAKES_SETTINGS, TAKES_SHARING, TAKES_SOURCE, TAKES_STREAM,
-    TAKES_TERM, TAKES_TIER, TAKES_TITLE, TAKES_TRACKER, TAKES_UNSEEN, TAKES_VALUE, TAKES_VALUES,
-    TAKES_WAITING, TAKES_WISH,
+    TAKES_REASON, TAKES_RECIPE, TAKES_REQUEST, TAKES_RUN, TAKES_SECRET, TAKES_SECRETS,
+    TAKES_SELECTING, TAKES_SERVICE, TAKES_SERVICES, TAKES_SETTINGS, TAKES_SHARING, TAKES_SOURCE,
+    TAKES_STREAM, TAKES_TERM, TAKES_TIER, TAKES_TITLE, TAKES_TRACKER, TAKES_UNSEEN, TAKES_VALUE,
+    TAKES_VALUES, TAKES_WAITING, TAKES_WISH,
 };
 pub(crate) use named::carried as reached;
 pub use named::{named, ByAKey, KEY_CALLABLE, OFFERED};
@@ -266,12 +266,13 @@ async fn taken(
 /// not read: the value is taken from the request's body alone, so it never sits in an
 /// address something on the way may keep.
 fn queried(action: &str, uri: &Uri) -> Option<Response> {
-    if !TAKES_SECRET.contains(&action) || uri.query().is_none() {
+    let secret = [TAKES_SECRET, TAKES_SECRETS].concat().contains(&action);
+    if !secret || uri.query().is_none() {
         return None;
     }
     let why = Refusal::NotArguments;
     Some(why.answer(why.problem(why.said()).with_detail(
-        "This action reads a secret's value from the request's body alone, so a request \
+        "This action takes a secret's value from the request's body alone, so a request \
          asking it with a query is refused before the query is read.",
     )))
 }

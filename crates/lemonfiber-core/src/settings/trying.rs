@@ -21,6 +21,7 @@ use crate::error::codes::setting::HALF_A_LOGIN;
 use crate::error::{Code, Problem, Remedy, State};
 use crate::fence::trying::{arguments, handed, read, CameTo, OPENS_WITHIN};
 use crate::fence::{WAITING, WAITING_IN};
+use crate::platform::Environment;
 use crate::plugin::{Holding, Installed, Variable};
 use crate::ports::program::{Bound, Ended, Joined, Run};
 use crate::project::entry::{DROPPED, PROCESSES, SECURITY};
@@ -56,14 +57,27 @@ pub(super) struct Dialling {
     secrets: Vec<Variable>,
 }
 
+/// Every value given in one act, by the secret it is given for.
+pub(super) type Given<'a> = BTreeMap<&'a str, &'a Entered>;
+
 /// What `secret` is proven by where it can be tried before it is kept, `resolved` answering the
 /// settings it is tried with; nothing where nothing tries it, and where the guard is handed it
 /// only under settings that do not hold.
 pub(super) fn proven_by(
     ctx: &Ctx,
-    (manifest, installed): (&Manifest, &[Installed]),
+    stack: (&Manifest, &[Installed]),
     resolved: &Resolved,
     secret: &str,
+) -> Option<Proof> {
+    login(ctx, stack, resolved).filter(|proof| proof.parts().contains(&secret))
+}
+
+/// What proves the login of the egress guard in force, `resolved` answering its settings;
+/// nothing where there is no guard, or none that signs in.
+pub(super) fn login(
+    ctx: &Ctx,
+    (manifest, installed): (&Manifest, &[Installed]),
+    resolved: &Resolved,
 ) -> Option<Proof> {
     let project =
         crate::app::targets::project_directory(&ctx.stack, ctx.settings.stack_dir.as_deref());
@@ -73,7 +87,7 @@ pub(super) fn proven_by(
     let (_, _, secrets) = super::files::every_file(Some(manifest), installed, resolved)
         .into_iter()
         .find(|(service, _, _)| *service == guard)?;
-    if !secrets.iter().any(|one| stored(one) == Some(secret)) {
+    if !secrets.iter().any(|one| stored(one).is_some()) {
         return None;
     }
     let alone =
@@ -94,8 +108,14 @@ fn stored(variable: &Variable) -> Option<&str> {
 }
 
 impl Proof {
-    /// What trying `secret` would do, for a rehearsal, which tries nothing.
-    pub(super) fn said(&self, ctx: &Ctx, secret: &str) -> String {
+    /// Every secret the login is made of, by the name each is entered as.
+    pub(super) fn parts(&self) -> Vec<&str> {
+        let Self::Tunnel(dialling) = self;
+        dialling.secrets.iter().filter_map(stored).collect()
+    }
+
+    /// What trying `secrets` together would do, for a reading, which tries nothing.
+    pub(super) fn said(&self, ctx: &Ctx, secrets: &[&str]) -> String {
         let Self::Tunnel(dialling) = self;
         let addresses = &ctx.settings.ip_echo;
         let seen = if addresses.is_empty() {
@@ -104,46 +124,45 @@ impl Proof {
             format!("{} is asked where that comes out", addresses.join(" or "))
         };
         format!(
-            "{secret} would be tried first: {} is started once in a container of its own and \
-             opens the tunnel with it; {seen}",
+            "{} would be tried first: {} is started once in a container of its own and opens \
+             the tunnel with it, which can take up to {}; {seen}",
+            secrets.join(" and "),
             dialling.guard,
+            longest(),
         )
     }
 
-    /// What `value`, tried as `secret` before it is kept, was seen to do; nothing of it is
+    /// What `given`, tried together before any of it is kept, was seen to do; nothing of it is
     /// written anywhere.
     ///
     /// # Errors
     ///
     /// Its refusal, where it did not hold, where nothing answered, or where it could not be
     /// tried.
-    pub(super) async fn tried(
-        &self,
-        ctx: &Ctx,
-        secret: &str,
-        value: &Entered,
-    ) -> Result<String, Box<Problem>> {
+    pub(super) async fn tried(&self, ctx: &Ctx, given: &Given<'_>) -> Result<String, Box<Problem>> {
         let Self::Tunnel(dialling) = self;
-        dialling.tried(ctx, secret, value).await
+        dialling.tried(ctx, given).await
     }
 }
 
 impl Dialling {
-    /// Open the tunnel with `value` as `secret`.
-    async fn tried(
-        &self,
-        ctx: &Ctx,
-        secret: &str,
-        value: &Entered,
-    ) -> Result<String, Box<Problem>> {
-        let settings = self.settings(ctx, secret, value)?;
+    /// Open the tunnel with `given`.
+    async fn tried(&self, ctx: &Ctx, given: &Given<'_>) -> Result<String, Box<Problem>> {
+        let settings = self.settings(ctx, given)?;
+        let secret = &given.keys().copied().collect::<Vec<_>>().join(" and ");
+        ctx.narrator
+            .say(&format!(
+                "Trying the VPN login you entered. This can take up to {}.",
+                longest()
+            ))
+            .await;
         let run = self
             .run(ctx, &settings)
             .await
             .map_err(|why| Box::new(untried(secret, &why)))?;
         let ran = one_off(ctx.seams.program.as_ref(), ctx.fetching(), &run)
             .await
-            .map_err(|why| Box::new(self.unstarted(secret, &why.to_string())))?;
+            .map_err(|why| Box::new(self.unstarted(ctx, secret, &why.to_string())))?;
         let came_to = matches!(ran.ended, Ended::Exited(_))
             .then(|| read(&String::from_utf8_lossy(&ran.stdout)))
             .flatten();
@@ -165,7 +184,7 @@ impl Dialling {
     }
 
     /// The engine did not start the container `secret` was to be tried in, for the reason `why`.
-    fn unstarted(&self, secret: &str, why: &str) -> Problem {
+    fn unstarted(&self, ctx: &Ctx, secret: &str, why: &str) -> Problem {
         let lacking = self
             .alone
             .devices
@@ -175,19 +194,15 @@ impl Dialling {
         let refused = untried(secret, why);
         match lacking {
             Some(device) => Problem {
-                remedies: vec![Remedy::new(format!(
-                    "This machine does not give the container engine {device}, which a VPN \
-                     needs. On Linux, load it, then enter it again"
-                ))
-                .with_detail("sudo modprobe tun")],
+                remedies: vec![undevised(ctx.environment, device)],
                 ..refused
             },
             None => refused,
         }
     }
 
-    /// Every variable the guard is started with, `value` as `secret` and every other secret as
-    /// it is held.
+    /// Every variable the guard is started with, each secret as it is `given`, and as it is held
+    /// where it is not.
     ///
     /// # Errors
     ///
@@ -195,8 +210,7 @@ impl Dialling {
     fn settings(
         &self,
         ctx: &Ctx,
-        secret: &str,
-        value: &Entered,
+        given: &Given<'_>,
     ) -> Result<BTreeMap<String, String>, Box<Problem>> {
         let secrets = super::Stores::of(ctx).secrets;
         let mut settings = self.alone.env.clone();
@@ -205,12 +219,8 @@ impl Dialling {
             let Some(name) = stored(one) else {
                 continue;
             };
-            let held = if name == secret {
-                Some(value.as_str())
-            } else {
-                secrets.value(name)
-            };
-            match held {
+            let entered = given.get(name).map(|value| value.as_str());
+            match entered.or_else(|| secrets.value(name)) {
                 Some(held) => {
                     let text = one
                         .within
@@ -224,7 +234,8 @@ impl Dialling {
         if missing.is_empty() {
             Ok(settings)
         } else {
-            Err(Box::new(half(secret, &missing)))
+            let given: Vec<&str> = given.keys().copied().collect();
+            Err(Box::new(half(&given, &missing, &[])))
         }
     }
 
@@ -281,6 +292,27 @@ impl Dialling {
 const UNCHECKED: &str = "the VPN took the login; which address it gives was not checked, because \
      you switched that off";
 
+/// The longest a try takes, as it is said to whoever waits for it.
+fn longest() -> String {
+    format!("{} minutes", OPENS_WITHIN.as_secs().div_ceil(60))
+}
+
+/// The way on for a machine whose engine has no `device`, which making a tunnel takes: only
+/// where the engine runs on this machine itself is it this machine's to load.
+fn undevised(environment: Environment, device: &str) -> Remedy {
+    if environment == Environment::LinuxNative {
+        Remedy::new(format!(
+            "This machine has no {device}, which a VPN needs. Load it, then enter the login again"
+        ))
+        .with_detail("sudo modprobe tun")
+    } else {
+        Remedy::new(format!(
+            "Your container engine runs in a machine of its own, which has no {device}, and a \
+             VPN needs it. Only the engine can give it: update it, then enter the login again"
+        ))
+    }
+}
+
 /// What is said of every value that was not kept.
 const NOT_KEPT: &str = "It was not kept. Whatever was in force before is still in force.";
 
@@ -325,21 +357,28 @@ fn untried(secret: &str, why: &str) -> Problem {
     .with_detail(why.to_owned())
 }
 
-/// `secret` is one part of a login whose other parts, `missing`, are not held.
-fn half(secret: &str, missing: &[&str]) -> Problem {
-    let every: Vec<&str> = std::iter::once(secret)
-        .chain(missing.iter().copied())
-        .collect();
+/// `given` is one part of a login whose other parts, `missing`, are not given, in an act that
+/// moves each of `values`, as it is written on the command line.
+pub(super) fn half(given: &[&str], missing: &[&str], values: &[String]) -> Problem {
     refusal(
         HALF_A_LOGIN,
         format!(
-            "{secret} is one part of your VPN login, and {} is not given yet",
+            "{} is one part of your VPN login, and {} is not given",
+            given.join(" and "),
             missing.join(" and ")
         ),
         Remedy::new("Give them together, so they can be tried together")
-            .with_detail(format!("lemonfiber settings set {}", every.join(" "))),
+            .with_detail(together(values, &[given, missing].concat())),
     )
 }
 
+/// The act that moves each of `values`, as it is written on the command line, together with
+/// the login made of `secrets`.
+pub(super) fn together(values: &[String], secrets: &[&str]) -> String {
+    let named = secrets.iter().map(|secret| (*secret).to_owned());
+    let words: Vec<String> = values.iter().cloned().chain(named).collect();
+    format!("lemonfiber settings set {}", words.join(" "))
+}
+
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;

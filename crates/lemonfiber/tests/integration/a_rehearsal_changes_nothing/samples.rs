@@ -313,6 +313,7 @@ fn over_the_household() -> Vec<(&'static str, Command)> {
             "settings",
             Command::Settings(Settling::Set {
                 values: [("domain".to_owned(), "home.example".to_owned())].into(),
+                secrets: std::collections::BTreeMap::new(),
                 agreement: None,
             }),
         ),

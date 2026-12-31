@@ -58,6 +58,19 @@ pub(super) fn give_values(given: &mut Arguments) {
     given.values = [(SETTING.to_owned(), VALUE.to_owned())].into();
 }
 
+/// Whether the command has each secret it was given in it, with the value it was given.
+pub(super) fn carries_secrets(command: &Command) -> bool {
+    matches!(
+        command,
+        Command::Settings(Settling::Set { secrets, .. })
+            if secrets.get(SECRET).and_then(Option::as_ref).is_some_and(|one| one.as_str() == VALUE)
+    )
+}
+
+pub(super) fn give_secrets(given: &mut Arguments) {
+    given.secrets = [(SECRET.to_owned(), Some(Handed(VALUE.to_owned())))].into();
+}
+
 /// Whether the command has the settings it was given in it.
 pub(super) fn carries_settings(command: &Command) -> bool {
     matches!(

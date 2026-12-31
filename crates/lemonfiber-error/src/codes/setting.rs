@@ -17,10 +17,10 @@ codes! {
         status: 400,
         leaves: Validation,
         since: "0.18.0",
-        meaning: "That name is a secret's. A secret is entered where it is first needed and \
-            replaced at the terminal, never written as a setting, so nothing was changed.",
-        remedy: "Enter one a service waits for with lemonfiber settings secret <secret>, or \
-            replace one at the terminal with lemonfiber credentials --rotate.",
+        meaning: "That name is a secret's. What is typed on a command line may stay in the \
+            shell's history, so a secret is given there by its name alone, and only the parts \
+            of a VPN login are given together with settings. Nothing was changed.",
+        remedy: "Enter it with lemonfiber settings secret <secret>, which asks for its value.",
         household: fault,
     }
     /// Raised where the name given belongs to the other of the two commands that write
@@ -159,9 +159,10 @@ codes! {
         status: 409,
         leaves: Validation,
         since: "0.20.0",
-        meaning: "That secret already holds a value. Entering one takes only what is missing \
-            and replaces nothing, so nothing was changed.",
-        remedy: "Replace it at the terminal with lemonfiber credentials --rotate.",
+        meaning: "That secret already holds a value, and nothing tries a new one before it is \
+            kept. Entering one takes only what is missing and replaces nothing, so nothing was \
+            changed.",
+        remedy: "lemonfiber credentials --rotate, with its name, says how it is replaced.",
         household: fault,
     }
     /// Raised where no service waits for the secret named.
@@ -203,14 +204,15 @@ codes! {
             name or an IP address, with or without a port, and a comma between them.",
         household: fault,
     }
-    /// Raised where one part of a login is entered while another part of it is not held.
+    /// Raised where one part of a login is given without the rest of it, and where the provider
+    /// moves without the login that goes with it.
     HALF_A_LOGIN = "SETTING-17" {
         severity: Error,
         status: 409,
         since: "0.20.0",
         meaning: "A VPN login is tried before it is kept, and a tunnel opens only with every \
-            part of it. Another part has not been given yet, so this one could not be tried. \
-            Nothing was changed.",
+            part of it, at the provider it is for. A part was not given, or the provider was \
+            to change while the login held is for the one before it. Nothing was changed.",
         remedy: "Give every part in one act: lemonfiber settings set takes the name of each, \
             and asks for the values. The message names them.",
         household: fault,

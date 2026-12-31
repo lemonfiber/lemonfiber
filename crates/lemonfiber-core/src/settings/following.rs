@@ -38,6 +38,15 @@ pub(super) async fn followed(ctx: &Ctx, changing: &BTreeMap<&str, Option<&str>>)
     followed
 }
 
+/// Tell `change` what the first start of each service it restarts or starts would ask, asking
+/// nothing.
+pub(super) async fn rehearsed(ctx: &Ctx, change: &mut SettingChange) {
+    let addressed = [change.restarts.clone(), change.starts.clone()].concat();
+    let rehearsed = crate::app::engine::first::rehearsed(ctx, &addressed).await;
+    (change.claimed, change.proved, change.unasked) =
+        (rehearsed.claimed, rehearsed.proved, rehearsed.unasked);
+}
+
 /// Restart and start what reads the settings `changing` moves, and seed again where one of
 /// them is read by a seed alone, telling `change` what came of it and `watched` what the
 /// outside watcher lost to that seed.

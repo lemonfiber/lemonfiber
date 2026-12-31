@@ -71,6 +71,8 @@ fn a_setting_changed_and_left_unrestarted_is_a_failure_and_a_reading_that_says_s
                         value: "wireguard".to_owned(),
                     },
                 }],
+                secrets: Vec::new(),
+                tried: None,
                 regenerates: vec!["gluetun".to_owned()],
                 restarts: vec!["gluetun".to_owned()],
                 applied,

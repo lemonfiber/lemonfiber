@@ -38,7 +38,7 @@ fn listed(report: &SettingsReport) -> Lines {
         lines.extend(secret_lines(secret));
     }
     lines.extend(super::waiting::waiting(&report.waiting));
-    lines.spaced("Change one with lemonfiber settings set <setting>=<value>; a secret a service waits for is entered with lemonfiber settings secret <secret>, and one held is replaced with lemonfiber credentials --rotate.");
+    lines.spaced("Change one with lemonfiber settings set <setting>=<value>; a secret a service waits for is entered with lemonfiber settings secret <secret>, a VPN login may replace the one held, and lemonfiber credentials --rotate says how any other is replaced.");
     lines
 }
 
@@ -285,16 +285,18 @@ fn changed(change: &SettingChange, rehearsed: bool) -> Lines {
             }
         }
     }
+    lines.extend(given(change));
     let regenerates = format!(
         "  regenerates  {}",
         listed_or(&change.regenerates, "no entry")
     );
-    let unread = if change.settings.len() > 1 {
+    let several = change.settings.len() + change.secrets.len() > 1;
+    let unread = if several {
         "nothing, as nothing running reads them"
     } else {
         "nothing, as nothing running reads it"
     };
-    if change.settings.len() > 1 {
+    if several {
         lines.spaced(regenerates);
     } else {
         lines.put(regenerates);
@@ -337,6 +339,22 @@ fn changed(change: &SettingChange, rehearsed: bool) -> Lines {
     ));
     if !change.applied {
         lines.extend(answering(change, rehearsed));
+    }
+    lines
+}
+
+/// Each secret given with the settings, never with its value, and what trying them came to.
+fn given(change: &SettingChange) -> Lines {
+    let mut lines = Lines::default();
+    for secret in &change.secrets {
+        lines.spaced(if change.applied {
+            format!("{secret} now holds the value you entered.")
+        } else {
+            format!("{secret} would hold the value you enter when you answer the offer.")
+        });
+    }
+    if let Some(tried) = &change.tried {
+        lines.put(format!("  tried        {tried}"));
     }
     lines
 }
@@ -401,8 +419,10 @@ fn answering(change: &SettingChange, rehearsed: bool) -> Lines {
             Some(value) => super::wiring::quoted(&format!("{}={value}", one.setting)),
             None => one.setting.clone(),
         })
+        .chain(change.secrets.iter().cloned())
         .collect();
-    let cleared = change.settings.iter().all(|one| one.value.is_none());
+    let cleared =
+        change.secrets.is_empty() && change.settings.iter().all(|one| one.value.is_none());
     let verb = format!(
         "{} {}",
         if cleared { "clear" } else { "set" },
