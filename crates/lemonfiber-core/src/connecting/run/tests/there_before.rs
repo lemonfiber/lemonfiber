@@ -2,7 +2,7 @@
 
 use super::{machine, serving, who, ID};
 use crate::app::{dispatch, Allowance, AskedWhere, Command, Inviting, Outcome, Reissuing, Viewing};
-use crate::error::codes::seed::SERVICE_LEFT_TO_OPERATOR;
+use crate::error::codes::{reissue::RUNS_THE_SERVER, seed::SERVICE_LEFT_TO_OPERATOR};
 use crate::model::InvitationStanding;
 use crate::test_support::adapted::answered;
 use crate::test_support::media;
@@ -117,4 +117,38 @@ async fn whoever_was_there_before_is_offered_nothing_and_left_as_they_are() {
     ] {
         assert!(!http.asked_for(media::identity(operation)), "{operation}");
     }
+}
+
+/// Somebody there who is called what lemonfiber calls its own administrator is a person who was
+/// there before, and the account lemonfiber made there is the one it signs in as.
+#[tokio::test(start_paused = true)]
+async fn a_person_called_as_lemonfibers_administrator_is_not_taken_for_it() {
+    let http = serving(who(ID, true), &[]);
+    let mut ctx = machine("namesake", &http, &crate::test_support::egress::ran());
+    ctx.settings.household_host = Some("192.168.1.20".to_owned());
+    let service = super::super::Candidate::here(&ctx).map(|one| one.server.id().to_owned());
+    crate::test_support::connected_as(&ctx, &service.unwrap_or_default());
+    http.from_now(
+        media::identity("household"),
+        vec![answered(&[
+            media::member("9", "admin", true),
+            media::member("ours", "lemonfiber-a1b2c3", true),
+        ])],
+    );
+
+    for (name, code) in [
+        ("admin", SERVICE_LEFT_TO_OPERATOR),
+        ("Lemonfiber-a1b2c3", RUNS_THE_SERVER),
+    ] {
+        let again = Command::Reissue(Reissuing {
+            name: name.to_owned(),
+            with_code: true,
+            lost: false,
+            confirm: true,
+            asked: AskedWhere::Terminal,
+        });
+        let refused = dispatch(again, &ctx).await.err().map(|why| why.code);
+        assert_eq!(refused, Some(code), "{name}");
+    }
+    assert!(!http.asked_for(media::identity("reset")));
 }

@@ -50,7 +50,7 @@ pub(crate) async fn reissue(ctx: &Ctx, asked: Reissuing) -> Result<Outcome, Box<
     let name = asked.name.trim().to_owned();
     let rehearsed = ctx.dry_run || (asked.lost && !asked.confirm);
     let hosted = hosting(ctx, &name).await;
-    if crate::app::members::is_lemonfibers_own(&name) {
+    if crate::app::members::is_lemonfibers_own(ctx, &name) {
         return Err(Box::new(itself(&name)));
     }
     let (server, why) = match hosted {
