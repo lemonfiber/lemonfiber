@@ -92,16 +92,18 @@ impl Screen {
     }
 
     /// Give the terminal back with `said` on it, each line whole however long it is, so what is
-    /// there can be selected as text. The keyboard stays this screen's.
-    pub(super) fn aside(&mut self, said: &[String]) -> std::io::Result<()> {
+    /// there can be selected as text, until something is `typed`. The keyboard stays this
+    /// screen's, and every cell of it is drawn afresh afterwards.
+    pub(super) async fn aside<T>(
+        &mut self,
+        said: &[String],
+        typed: &mut tokio::sync::mpsc::Receiver<T>,
+    ) -> std::io::Result<()> {
         stdout().execute(LeaveAlternateScreen)?;
         let said: Vec<String> = said.iter().map(|line| crate::say::rendered(line)).collect();
         write!(stdout(), "\r\n{}", said.join("\r\n"))?;
-        stdout().flush()
-    }
-
-    /// Take the terminal again after [`Self::aside`], and draw every cell of it afresh.
-    pub(super) fn again(&mut self) -> std::io::Result<()> {
+        stdout().flush()?;
+        let _ = typed.recv().await;
         write!(stdout(), "\r\n")?;
         stdout().execute(EnterAlternateScreen)?;
         self.terminal.clear()

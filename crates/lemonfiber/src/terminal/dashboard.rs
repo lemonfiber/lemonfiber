@@ -134,6 +134,25 @@ fn showing<'a>(
     early.or(gathered)
 }
 
+/// A screen that could not be drawn, said on the terminal it leaves behind.
+fn undrawable(err: &std::io::Error) -> ExitCode {
+    complain(&drawing("dashboard", &err.to_string()))
+}
+
+/// What the screen has open as it begins: nothing, explaining its words where that is wanted.
+///
+/// Read here rather than deeper in, because this is the edge: what a run explains is decided
+/// where a test can reach it, and only this knows where the answer came from. The same division
+/// the log viewer makes over the same question.
+fn opened() -> Acting {
+    let acting = Acting::opened();
+    if crate::render::glossary::wanted() {
+        acting
+    } else {
+        acting.without_explanations()
+    }
+}
+
 /// The loop itself, with the terminal already in hand.
 ///
 /// What a key *means* is [`crate::acting`]'s and so is every decision that follows
@@ -158,13 +177,7 @@ async fn run(screen: &mut Screen, ctx: Ctx) -> (ExitCode, Option<Unfinished>, Af
     let mut gathered: Option<Snapshot> = None;
     let (firsts, mut first) = tokio::sync::mpsc::unbounded_channel();
     let mut early: Option<Snapshot> = None;
-    // Read here rather than deeper in, because this is the edge: what a run explains
-    // is decided where a test can reach it, and only this knows where the answer
-    // came from. The same division the log viewer makes over the same question.
-    let mut acting = Acting::opened();
-    if !crate::render::glossary::wanted() {
-        acting = acting.without_explanations();
-    }
+    let mut acting = opened();
     let mut refreshing = gathering(&ctx, false, Duration::ZERO, &firsts);
     // The one thing this screen is waiting on the core for — an action or a read —
     // held rather than sent down a channel for two reasons. One at a time is the
@@ -178,11 +191,7 @@ async fn run(screen: &mut Screen, ctx: Ctx) -> (ExitCode, Option<Unfinished>, Af
     let (outcome, leaving, after) = loop {
         if let Some(snapshot) = showing(early.as_ref(), gathered.as_ref()) {
             if let Err(err) = screen.draw(snapshot, &acting) {
-                break (
-                    complain(&drawing("dashboard", &err.to_string())),
-                    acting.staying_for(),
-                    After::Nothing,
-                );
+                break (undrawable(&err), acting.staying_for(), After::Nothing);
             }
         }
         tokio::select! {
@@ -198,16 +207,8 @@ async fn run(screen: &mut Screen, ctx: Ctx) -> (ExitCode, Option<Unfinished>, Af
                     }
                     Wanted::Nothing => {}
                     Wanted::Aside(said) => {
-                        let shown = screen.aside(&said);
-                        if shown.is_ok() {
-                            let _ = typed.recv().await;
-                        }
-                        if let Err(err) = shown.and_then(|()| screen.again()) {
-                            break (
-                                complain(&drawing("dashboard", &err.to_string())),
-                                acting.staying_for(),
-                                After::Nothing,
-                            );
+                        if let Err(err) = screen.aside(&said, &mut typed).await {
+                            break (undrawable(&err), acting.staying_for(), After::Nothing);
                         }
                     }
                     Wanted::Gather => {
