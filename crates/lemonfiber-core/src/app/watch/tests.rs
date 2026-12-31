@@ -276,6 +276,7 @@ async fn a_guard_keeps_whether_it_could_ask_after_the_drive() {
     }
 }
 
+mod absent;
 mod forwarding;
 mod losing;
 mod moving;
@@ -288,10 +289,20 @@ fn nothing_running() -> Reporting {
     Reporting::holding(&[], Lifecycle::Running, Health::Healthy)
 }
 
-/// A watch over `/data` on such a machine.
-fn over_nothing() -> Ctx {
+/// One over a machine that runs a service of the library, over no location.
+fn a_service_running() -> Reporting {
+    Reporting::holding(&["jellyfin"], Lifecycle::Running, Health::Healthy)
+}
+
+/// One over a machine that runs a service of the library over `/data`.
+fn over_the_location() -> Reporting {
+    a_service_running().mounting(&[("/data", "/data")])
+}
+
+/// A watch over `/data` on a machine that runs a service.
+fn over_a_service() -> Ctx {
     let mut ctx = watching(Ok(spoke("")), Some("/data"));
-    ctx.seams.engine = Arc::new(nothing_running());
+    ctx.seams.engine = Arc::new(a_service_running());
     ctx
 }
 
@@ -312,7 +323,7 @@ fn rereading(ctx: Ctx, named: &str, file: impl FnOnce(&std::path::Path)) -> (Scr
 /// A watch told no form guards the ones last started, read again as it goes.
 #[tokio::test]
 async fn a_watch_told_no_form_guards_the_ones_last_started() {
-    let (_held, ctx) = rereading(over_nothing(), "watch-following", |env| {
+    let (_held, ctx) = rereading(over_a_service(), "watch-following", |env| {
         assert!(std::fs::write(env, format!("{DATA_ROOT_KEY}=/data\n")).is_ok());
         let started = env.with_file_name(crate::config::paths::AUTOSTART);
         assert!(std::fs::write(started, r#"{"last_run":["library"]}"#).is_ok());
@@ -335,7 +346,7 @@ async fn a_data_location_moved_while_it_runs_is_the_one_a_watch_guards() {
         (Presence::On(4), "no longer present"),
         (Presence::Gone, "a different volume"),
     ] {
-        let (_held, ctx) = rereading(over_nothing(), "watch-moved", |env| {
+        let (_held, ctx) = rereading(over_a_service(), "watch-moved", |env| {
             assert!(std::fs::write(env, format!("{DATA_ROOT_KEY}=/moved\n")).is_ok());
         });
         let readings = vec![
@@ -356,7 +367,7 @@ async fn a_data_location_moved_while_it_runs_is_the_one_a_watch_guards() {
 /// Settings that cannot be read stop neither the guarding nor the stop it ends in.
 #[tokio::test]
 async fn a_watch_whose_settings_cannot_be_read_goes_on_guarding() {
-    let (_held, ctx) = rereading(over_nothing(), "watch-unread", |env| {
+    let (_held, ctx) = rereading(over_a_service(), "watch-unread", |env| {
         assert!(std::fs::create_dir_all(env).is_ok());
     });
     let readings = vec![Presence::On(9), Presence::On(9), Presence::Gone];
