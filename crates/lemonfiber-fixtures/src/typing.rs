@@ -1,5 +1,6 @@
 //! Somebody at a keyboard answering whatever an act asks, or nobody there.
 
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use lemonfiber_ports::asking::Asking;
@@ -13,6 +14,10 @@ pub struct Typing {
     answers: Vec<String>,
     /// Every question, and whether it was asked without showing what is typed.
     asked: Mutex<Vec<(String, bool)>>,
+    /// The file looked for at each question.
+    looking: Option<PathBuf>,
+    /// Whether it was there, at each question in turn.
+    seen: Mutex<Vec<bool>>,
 }
 
 impl Typing {
@@ -29,7 +34,30 @@ impl Typing {
             present: true,
             answers,
             asked: Mutex::new(Vec::new()),
+            looking: None,
+            seen: Mutex::new(Vec::new()),
         })
+    }
+
+    /// Somebody typing `answer` to every question, noting at each whether the file `at` is there.
+    #[must_use]
+    pub fn looking_for(at: &Path, answer: &str) -> Arc<Self> {
+        Arc::new(Self {
+            present: true,
+            answers: vec![answer.to_owned()],
+            asked: Mutex::new(Vec::new()),
+            looking: Some(at.to_path_buf()),
+            seen: Mutex::new(Vec::new()),
+        })
+    }
+
+    /// Whether the file looked for was there, at each question asked so far.
+    #[must_use]
+    pub fn seen(&self) -> Vec<bool> {
+        self.seen
+            .lock()
+            .map(|seen| seen.clone())
+            .unwrap_or_default()
     }
 
     /// Nobody at a keyboard: every question is answered with nothing, and still noted,
@@ -40,6 +68,8 @@ impl Typing {
             present: false,
             answers: Vec::new(),
             asked: Mutex::new(Vec::new()),
+            looking: None,
+            seen: Mutex::new(Vec::new()),
         })
     }
 
@@ -56,6 +86,9 @@ impl Typing {
     fn typed(&self, question: &str, secret: bool) -> String {
         let turn = self.asked().len();
         crate::noted(&self.asked, (question.to_owned(), secret));
+        if let Some(at) = &self.looking {
+            crate::noted(&self.seen, at.exists());
+        }
         self.answers
             .get(turn)
             .or_else(|| self.answers.last())

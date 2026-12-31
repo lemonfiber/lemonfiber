@@ -30,8 +30,8 @@ codes! {
             account lemonfiber signs in as, it would leave nothing to sign in with.",
         remedy: "Where they are not to administer it, take that role away on the media server's \
             own page. Where the account is off, switch it on there too, in one save where that \
-            page allows it. Then reset them straight away. To change an administrator's own password, do it in \
-            the media server's settings.",
+            page allows it. Then reset them straight away. To change an administrator's own \
+            password, do it in the media server's settings.",
         household: fault,
     }
     /// Said where the media server refused to make the account claimable again.
