@@ -262,6 +262,57 @@ async fn with_two_guards_and_none_chosen_the_seed_says_neither_was_handed_its_en
     assert!(envelopes(&http).is_empty());
 }
 
+#[tokio::test]
+async fn a_guard_not_read_back_after_taking_a_new_key_stops_the_key() {
+    let held = first("key-unread-first", 1).await;
+    let http = listing(Some("one"), &[media::answered(&held), media::unavailable()]);
+    let (ctx, project) = machine("key-unread", Arc::clone(&http), false);
+
+    let untold = crate::app::keeping_out::kept_out(&ctx, &at_minor(&project, 1), "two").await;
+
+    assert!(
+        untold
+            .as_ref()
+            .is_err_and(|why| why.contains("could not be told to refuse the new key")),
+        "{untold:?}"
+    );
+    let sent: Vec<crate::ports::service::Guarded> = envelopes(&http)
+        .into_iter()
+        .filter_map(|sent| serde_json::from_value(sent).ok())
+        .collect();
+    assert_eq!(sent, vec![beside_two(&held)]);
+}
+
+#[tokio::test]
+async fn a_media_server_that_cannot_be_asked_leaves_its_keys_unknown() {
+    let http = listing(Some("one"), &[Answer::reply(200, "null")]);
+    let (ctx, project) = machine("keys-unasked", Arc::clone(&http), false);
+    let fillers = at_minor(&project, 1);
+    let read = Box::pin(crate::app::keeping_out::filed(&ctx, &fillers)).await;
+    assert!(read.whole && read.everywhere && !read.keys.is_empty());
+
+    let _ = std::fs::remove_file(crate::plugin::key_file(&project, media::ADAPTER));
+    let before = http.requests().len();
+    let unread = Box::pin(crate::app::keeping_out::filed(&ctx, &fillers)).await;
+
+    assert!(unread.keys.is_empty());
+    assert!(!unread.whole && !unread.everywhere);
+    assert_eq!(http.requests().len(), before);
+}
+
+#[tokio::test]
+async fn with_two_guards_and_none_chosen_neither_is_named_as_beside_the_one_in_force() {
+    let held = first("beside-none-first", 1).await;
+    let http = listing(Some("one"), &[media::answered(&held)]);
+    let (ctx, project) = machine("beside-none", Arc::clone(&http), false);
+    let fillers = two(&project, 1);
+
+    let beside = Box::pin(crate::app::keeping_out::beside(&ctx, &fillers)).await;
+
+    assert!(beside.is_empty());
+    assert!(http.requests().is_empty());
+}
+
 /// Two guards, the stack choosing the first, beside the media server.
 fn the_stack_choosing(project: &std::path::Path) -> crate::wiring::Fillers {
     let guard = lemonfiber_contract::capabilities::stream::guard::CAPABILITY;
