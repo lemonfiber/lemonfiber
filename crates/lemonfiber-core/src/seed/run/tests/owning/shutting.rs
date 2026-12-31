@@ -316,18 +316,23 @@ impl Machine {
         crate::seed::run::save_baseline(&self.ctx, &baseline);
     }
 
-    /// Declare that the part is reached as `reached`.
-    fn reached_as(&self, reached: &crate::plugin::Reached) {
+    /// Declare the part as `changing` makes it.
+    fn declared(&self, changing: impl Fn(&mut crate::plugin::Placed)) {
         let mut register = crate::plugin::Register::empty();
         for one in crate::app::plugins::read_or_empty(&self.ctx).installed() {
             let mut one = one.clone();
             for placed in one.services.iter_mut().filter(|one| one.service == PART) {
-                placed.reached = Some(reached.clone());
+                changing(placed);
             }
             assert!(register.record(one).is_ok());
         }
         let kept = crate::app::targets::beside_env(&self.ctx, crate::config::paths::PLUGINS);
         assert!(crate::app::record::keep(kept.as_deref(), &register).is_ok());
+    }
+
+    /// Declare that the part is reached as `reached`.
+    fn reached_as(&self, reached: &crate::plugin::Reached) {
+        self.declared(|placed| placed.reached = Some(reached.clone()));
     }
 
     /// The machine whose part is closed on record and by its port, its name still served by a
@@ -715,4 +720,48 @@ async fn a_part_reached_by_its_name_alone_is_closed_by_its_name() {
 
     assert_eq!(machine.reached(), (false, false), "{said:?}");
     assert_eq!(turned(&said, "closed to"), [&State::Wired]);
+}
+
+/// The port the proxy publishes in the place of a part that declares egress is a way to that
+/// part, for as long as the proxy publishes it.
+#[tokio::test(start_paused = true)]
+async fn a_port_the_proxy_publishes_in_its_place_is_a_way_to_a_part() {
+    use lemonfiber_manifest::container::egressed::{Egress, Host};
+    let machine = Machine::asking("in-its-place").await;
+    make(&machine.answering.owned, false);
+    machine.record("not-ours");
+    machine.declared(|placed| {
+        placed.fields.egress = Some(Egress {
+            hosts: vec![Host {
+                host: "api.example.invalid".to_owned(),
+                read_from: vec!["index.ts:1".to_owned()],
+            }],
+            opens: Vec::new(),
+            read_at: None,
+        });
+    });
+    if let Ok(mut table) = machine.answering.table.lock() {
+        table.routes.clear();
+    }
+    let running = |published: Vec<(String, u16, u16)>| {
+        let part = One {
+            service: PART.to_owned(),
+            ..One::default()
+        };
+        let proxy = One {
+            service: PROXY.to_owned(),
+            entry: None,
+            published: published
+                .into_iter()
+                .chain([("127.0.0.1".to_owned(), 8080, 8080)])
+                .collect(),
+        };
+        machine.engine.create(vec![part, proxy]);
+    };
+
+    running(vec![("0.0.0.0".to_owned(), PORT, PORT)]);
+    assert_eq!(machine.stands().await, Some(Ownerless::Reachable));
+
+    running(Vec::new());
+    assert_eq!(machine.stands().await, Some(Ownerless::Closed));
 }

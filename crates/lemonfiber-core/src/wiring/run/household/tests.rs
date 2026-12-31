@@ -1,6 +1,7 @@
-use super::counted;
+use super::{counted, moved};
 use crate::model::MemberRequests;
 use crate::ports::service::{HouseholdRequest, RequestStatus};
+use crate::wiring::{Along, Substitution};
 
 /// A request `member`, held under `account`, made that came to `status`.
 fn asked(member: &str, account: &str, status: Option<RequestStatus>) -> HouseholdRequest {
@@ -43,4 +44,50 @@ fn each_members_decided_requests_are_counted_by_the_account_that_asked() {
         counted,
         [leaving("ana", 2), leaving("ana", 1), leaving("cas", 1)]
     );
+}
+
+/// A choice of `server` for `capability` in the place of `was`, taking `along` with it.
+fn choosing(capability: &str, was: Option<&str>, along: &[Along]) -> Substitution {
+    Substitution {
+        capability: capability.to_owned(),
+        was: was.map(str::to_owned),
+        now: "server".to_owned(),
+        asked_by: Vec::new(),
+        along: along.to_vec(),
+        leaves_unfilled: Vec::new(),
+        leaves_behind: Vec::new(),
+        stops: Vec::new(),
+        starts: Vec::new(),
+        stops_called: Vec::new(),
+        starts_called: Vec::new(),
+        setting: String::new(),
+        why: None,
+    }
+}
+
+/// **The household moves where what it signs in through changes**, chosen by itself or taken along
+/// with the media server, and from nowhere where nothing filled it.
+#[test]
+fn a_choice_moves_the_household_by_itself_or_along_with_the_media_server() {
+    let along = |was: Option<&str>| Along {
+        capability: "identity.source".to_owned(),
+        was: was.map(str::to_owned),
+        called: "Server".to_owned(),
+    };
+    for (capability, was, along, moves) in [
+        ("identity.source", Some("former"), vec![], Some(true)),
+        ("identity.source", None, vec![], Some(false)),
+        ("media.serve", None, vec![along(Some("former"))], Some(true)),
+        (
+            "media.serve",
+            Some("former"),
+            vec![along(None)],
+            Some(false),
+        ),
+        ("media.serve", Some("former"), vec![], None),
+        ("request.intake", Some("former"), vec![], None),
+    ] {
+        let choice = choosing(capability, was, &along);
+        assert_eq!(moved(&choice), moves, "{choice:?}");
+    }
 }

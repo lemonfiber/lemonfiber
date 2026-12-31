@@ -169,3 +169,25 @@ async fn only_a_choice_of_where_to_watch_or_sign_in_says_a_household_is_between_
     }
     assert_eq!(said("indexer.search"), None);
 }
+
+/// A media server chosen says the same of the household's requests as signing in chosen by itself,
+/// which goes along with it.
+#[tokio::test]
+async fn a_media_server_with_signing_in_along_says_what_the_household_leaves_behind() {
+    let mut said = Vec::new();
+    for capability in ["media.serve", "identity.source"] {
+        let (ctx, _) = beside(&format!("signing-leaves-{capability}"));
+        let read = substituting(&ctx, &fill(capability, "server")).await;
+        let Ok(read) = read else {
+            unreachable!("a choice of a media server is read: {read:?}")
+        };
+        said.push((
+            format!("{:?}", read.requests_left),
+            read.sign_in_unknown.clone(),
+        ));
+    }
+    let [watching, signing_in] = said.as_slice() else {
+        unreachable!("both choices are read")
+    };
+    assert_eq!(watching, signing_in);
+}

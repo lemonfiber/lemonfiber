@@ -28,11 +28,9 @@
 
 use std::path::{Path, PathBuf};
 
-use crate::error::{Problem, Remedy, State};
-
-use crate::plugin::{Installs, Register};
-
 use super::Ctx;
+use crate::error::{Problem, Remedy, State};
+use crate::plugin::{Installs, Register};
 
 // Starting what the writing placed, asking it what the manifest said it would
 // answer, and taking it back where it did not. Its own file because the one thing
@@ -272,8 +270,8 @@ pub(crate) async fn plugins(ctx: &Ctx, action: &Asked) -> Result<Installs, Box<P
     let earlier = std::mem::take(&mut installs.unsettled);
     let watched = crate::seed::run::lost(installs.watched.take(), guards.iter());
     let mut unsettled = crate::seed::run::left(earlier, guards.iter());
-    unsettled.extend(ports);
-    unsettled.extend(Box::pin(crate::seed::run::reopened_since(ctx, &before)).await);
+    let opened = Box::pin(crate::seed::run::reopened_since(ctx, &before)).await;
+    unsettled.extend(ports.into_iter().chain(opened));
     Ok(Installs {
         unsettled,
         watched,

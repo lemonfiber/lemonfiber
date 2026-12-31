@@ -17,11 +17,8 @@ const STACK: &str = lemonfiber_bundled::STACK;
 
 /// The stack this crate is compiled with, if it reads.
 ///
-/// An `Option` rather than a manifest, because the arm for a stack that does not
-/// parse is a line no passing run reaches and the coverage gate counts it — see
-/// `.docs/architecture/error-model.md`. Every case below carries the option to
-/// its assertion instead, so a stack that stopped parsing fails the assertion
-/// rather than a panic.
+/// Every case below carries the option to its assertion, so a stack that stopped parsing fails
+/// that assertion.
 fn stack() -> Option<Manifest> {
     Manifest::from_toml(STACK).ok()
 }
