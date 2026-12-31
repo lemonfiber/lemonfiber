@@ -8,7 +8,7 @@ use lemonfiber_fixtures::ports::Chance;
 use lemonfiber_core::config::Resending;
 
 use super::{Answer, Answered, Asked, Claim, Key, Slot, HEADER, LONGEST};
-use crate::actions::Arguments;
+use crate::actions::{Arguments, Handed};
 use crate::admission::Caller;
 use crate::jobs::Job;
 use crate::read::Reply;
@@ -132,6 +132,42 @@ fn what_an_attempt_asked_for_differs_by_action_and_by_argument() {
     assert_eq!(restarting(), restarting());
     assert_ne!(restarting(), Asked::of("pull", &Arguments::default()));
     assert_ne!(restarting(), Asked::of("restart", &naming));
+}
+
+/// Every argument written masked where it is debugged, each a request of its own.
+#[test]
+fn what_an_attempt_asked_for_differs_by_a_secret_it_carried() {
+    let handed = |text: &str| Some(Handed(text.to_owned()));
+    let with = |text: &str| {
+        [
+            Arguments {
+                value: handed(text),
+                ..Arguments::default()
+            },
+            Arguments {
+                inputs: handed(text).into_iter().collect(),
+                ..Arguments::default()
+            },
+            Arguments {
+                pass: handed(text),
+                ..Arguments::default()
+            },
+            Arguments {
+                password: handed(text),
+                ..Arguments::default()
+            },
+            Arguments {
+                code: handed(text),
+                ..Arguments::default()
+            },
+        ]
+        .map(|given| Asked::of("settings-secret", &given))
+    };
+    let (wrong, right) = (with("a wrong one"), with("the right one"));
+    for (wrong, right) in wrong.iter().zip(&right) {
+        assert_ne!(wrong, right);
+    }
+    assert_eq!(wrong, with("a wrong one"));
 }
 
 #[tokio::test]

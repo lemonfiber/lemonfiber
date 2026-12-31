@@ -60,7 +60,7 @@ use lemonfiber_manifest::Manifest;
 /// in a request body are one word that is there or is not. Named rather than left a
 /// bare boolean because the field it lands on decides how long a teardown takes,
 /// and a `true` at a call site says nothing about which way round that reads.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, serde::Deserialize)]
 #[serde(from = "bool")]
 pub enum Waiting {
     /// Stop now, interrupting whatever is still coming down.
