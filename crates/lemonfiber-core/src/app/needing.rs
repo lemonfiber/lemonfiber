@@ -129,7 +129,7 @@ pub(crate) const OPTING: Needed = whole(claim::CAPABILITY, claim::MAJOR, 2, "opt
 /// Letting a device in by the code it shows.
 pub(crate) const APPROVING: Needed = whole(serve::CAPABILITY, serve::MAJOR, 9, "approve_code");
 /// What is played on a media server.
-pub(crate) const SESSIONS: Needed = whole(serve::CAPABILITY, serve::MAJOR, 10, "sessions");
+pub(crate) const SESSIONS: Needed = whole(serve::CAPABILITY, serve::MAJOR, 11, "sessions");
 
 /// Everything the core asks of a contract that came after its first minor.
 pub const NEEDED: [Needed; 14] = [

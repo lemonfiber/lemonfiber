@@ -266,6 +266,15 @@ fn entries(table: &str) -> Vec<String> {
         .collect()
 }
 
+/// The half of `text` that ships: all of it where its tests stand in a file of their own.
+fn shipped(text: &str) -> &str {
+    if text.contains("mod tests {") {
+        production(text)
+    } else {
+        text
+    }
+}
+
 /// The text a file of the core ships, by its path beneath the core, its lines joined where one
 /// goes on in the next.
 fn shipping() -> std::collections::BTreeMap<String, String> {
@@ -275,10 +284,7 @@ fn shipping() -> std::collections::BTreeMap<String, String> {
         .filter_map(|(path, text)| {
             let path = path.to_string_lossy().replace('\\', "/");
             let beneath = path.strip_prefix(CORE)?.to_owned();
-            let joined: Vec<&str> = production(&text)
-                .split("\\\n")
-                .map(str::trim_start)
-                .collect();
+            let joined: Vec<&str> = shipped(&text).split("\\\n").map(str::trim_start).collect();
             Some((beneath, joined.concat()))
         })
         .collect()
@@ -321,6 +327,12 @@ fn every_entry_of_the_table_is_refused_or_said_wherever_it_is_weighed() {
             );
         }
     }
+}
+
+#[test]
+fn a_file_declaring_its_tests_near_its_top_ships_what_follows() {
+    assert_eq!(shipped("a\nmod tests;\nb"), "a\nmod tests;\nb");
+    assert_eq!(shipped("a\nb\n\nmod tests {\n}"), "a\nb\n");
 }
 
 #[test]
