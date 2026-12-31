@@ -14,6 +14,9 @@ fn claimed(secret: &str, password: &str) -> Claiming {
     match (secret, password.len()) {
         ("used", _) => Claiming::Used,
         ("closed", _) => Claiming::NotOpen,
+        ("beside", _) => Claiming::ClaimedNotAlone,
+        ("doubted", _) => Claiming::NotCertain,
+        ("before", _) => Claiming::Earlier,
         ("unanswered", _) => Claiming::Unchanged,
         (_, 0..8) => Claiming::TooShort { least: 8 },
         _ => Claiming::Claimed,

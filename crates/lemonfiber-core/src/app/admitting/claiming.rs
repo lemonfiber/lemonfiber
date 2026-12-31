@@ -7,7 +7,9 @@
 use lemonfiber_sidecar::TokenHash;
 
 use super::household::opened;
-use super::refused::{claimed_already, not_open, short_choice, unanswered, unheard};
+use super::refused::{
+    claimed_already, earlier_counts, not_open, short_choice, unanswered, uncertain,
+};
 use super::signing_in::device;
 use crate::app::invite::declining;
 use crate::app::Ctx;
@@ -15,8 +17,17 @@ use crate::error::Problem;
 use crate::invitation::on_record;
 use crate::ports::service::{Claiming, Declining, Household, Member, Signed};
 
-/// The member `secret` was meant for, called `name`, signed in with the `password` they chose,
-/// and the name their account has.
+/// Who a claim signed in.
+pub(super) struct Claimed {
+    /// The member, as the media server signed them in.
+    pub(super) signed: Signed,
+    /// The name their account has.
+    pub(super) name: String,
+    /// Whether a device signed in with the password from before may still be.
+    pub(super) not_alone: bool,
+}
+
+/// The member `secret` was meant for, called `name`, signed in with the `password` they chose.
 ///
 /// # Errors
 ///
@@ -26,7 +37,7 @@ pub(super) async fn claimed(
     name: &str,
     secret: &str,
     password: &str,
-) -> Result<(Signed, String), Box<Problem>> {
+) -> Result<Claimed, Box<Problem>> {
     let declining = declining::here(ctx).await.ok_or_else(unanswered)?;
     let hash = TokenHash::of(secret);
     let offers = on_record(ctx).map_err(|_| unanswered())?;
@@ -43,20 +54,28 @@ pub(super) async fn claimed(
     };
     let household = opened(ctx).await.ok_or_else(unanswered)?;
     let member = theirs(household.as_ref(), id, name).await?;
+    let mut not_alone = false;
     match declining.claim(secret, password).await {
         Ok(Claiming::Claimed) => {}
+        Ok(Claiming::ClaimedNotAlone) => not_alone = true,
+        Ok(Claiming::NotCertain) => return Err(uncertain()),
+        Ok(Claiming::Earlier) => return Err(earlier_counts()),
         Ok(Claiming::Used) => return Err(claimed_already()),
         Ok(Claiming::NotOpen) => return Err(not_open()),
         Ok(Claiming::TooShort { .. }) => return Err(short_choice()),
         Ok(Claiming::Unchanged) => return Err(unanswered()),
         Err(_) => match used(declining.as_ref(), &hash).await {
             Some(true) => {}
-            Some(false) | None => return Err(unheard()),
+            Some(false) | None => return Err(uncertain()),
         },
     }
     signed_in(ctx, household.as_ref(), &member, password)
         .await
-        .map(|signed| (signed, member.name))
+        .map(|signed| Claimed {
+            signed,
+            name: member.name,
+            not_alone,
+        })
         .ok_or_else(claimed_already)
 }
 

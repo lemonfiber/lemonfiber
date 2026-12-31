@@ -237,6 +237,9 @@ async fn each_thing_that_comes_of_a_claim_is_answered_under_its_own_code() {
             "ADMIT-14",
         ),
         ("claim-said-unchanged", Claiming::Unchanged, "ADMIT-23"),
+        ("claim-said-not-alone", Claiming::ClaimedNotAlone, ""),
+        ("claim-said-not-certain", Claiming::NotCertain, "ADMIT-25"),
+        ("claim-said-earlier", Claiming::Earlier, "ADMIT-26"),
     ] {
         let decline = Decline::default().claiming(claiming, Claims::default());
 
@@ -272,7 +275,7 @@ async fn a_claim_whose_answer_never_came_is_looked_up_and_never_guessed() {
     );
     assert_eq!(
         refused_under("claim-unheard-not-made", unheard(Claims::default()), true).await,
-        "ADMIT-23"
+        "ADMIT-25"
     );
     assert_eq!(
         refused_under(
@@ -281,8 +284,29 @@ async fn a_claim_whose_answer_never_came_is_looked_up_and_never_guessed() {
             true
         )
         .await,
-        "ADMIT-23"
+        "ADMIT-25"
     );
+}
+
+/// Whoever just chose a password is told where a device may still be signed in, and nobody else.
+#[tokio::test]
+async fn a_session_says_that_another_device_may_still_be_signed_in() {
+    for (named, claiming, said) in [
+        ("claim-beside", Claiming::ClaimedNotAlone, Some(true)),
+        ("claim-alone", Claiming::Claimed, None),
+    ] {
+        let decline = Arc::new(Decline::default().claiming(claiming, Claims::default()));
+        let ctx = with_decline(keeping_offers(named, holding(true), &invited()), &decline);
+
+        let (answer, _) = chosen(&ctx, "Ana", &hers(), SECRET).await;
+
+        assert_eq!(answer.status, StatusCode::OK, "{}", answer.body);
+        let body = serde_json::from_str::<serde_json::Value>(&answer.body).unwrap_or_default();
+        let beside = body
+            .pointer("/data/not_alone")
+            .and_then(serde_json::Value::as_bool);
+        assert_eq!(beside, said, "{}", answer.body);
+    }
 }
 
 /// Where the service, the record or the media server cannot be asked, that is said, and not

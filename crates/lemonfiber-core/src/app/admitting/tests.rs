@@ -1,12 +1,15 @@
 use std::time::Duration;
 
 use super::refused::{
-    choose_first, claimed_already, no_session, not_open, not_the_password, not_waiting,
-    reset_unfinished, short_choice, signs_in_by_password, too_many_codes, unanswered, unheard,
+    choose_first, claimed_already, earlier_counts, no_session, not_open, not_the_password,
+    not_waiting, reset_unfinished, short_choice, signs_in_by_password, too_many_codes, unanswered,
+    uncertain,
 };
 use super::Caller;
 use super::REFUSALS;
-use crate::error::codes::admit::{CLAIMED_ALREADY, CODE_NOT_WAITING, NOT_OPEN, NOT_THE_PASSWORD};
+use crate::error::codes::admit::{
+    CLAIMED_ALREADY, CODE_NOT_WAITING, EARLIER_COUNTS, NOT_OPEN, NOT_THE_PASSWORD,
+};
 use crate::error::{Problem, Severity};
 
 fn every() -> Vec<Problem> {
@@ -25,6 +28,8 @@ fn every() -> Vec<Problem> {
         *choose_first(),
         *unanswered(),
         *reset_unfinished(),
+        *uncertain(),
+        *earlier_counts(),
     ]
     .into()
 }
@@ -48,7 +53,8 @@ fn only_the_door_answers_unauthorized() {
             NOT_THE_PASSWORD,
             NOT_OPEN,
             CODE_NOT_WAITING,
-            CLAIMED_ALREADY
+            CLAIMED_ALREADY,
+            EARLIER_COUNTS
         ]
     );
 }
@@ -68,6 +74,7 @@ fn only_the_refusals_that_are_not_faults_are_warnings() {
             Caller::held(Duration::ZERO).code,
             too_many_codes(Duration::ZERO).code,
             unanswered().code,
+            uncertain().code,
         ]
     );
 }
@@ -75,11 +82,11 @@ fn only_the_refusals_that_are_not_faults_are_warnings() {
 /// Whether nothing changed is said only where it is known.
 #[test]
 fn a_claim_nobody_answered_for_is_not_said_to_have_changed_nothing() {
-    let (unanswered, unheard) = (unanswered(), unheard());
+    let (unanswered, uncertain) = (unanswered(), uncertain());
 
-    assert_eq!(unanswered.code, unheard.code);
+    assert_ne!(unanswered.code, uncertain.code);
     assert!(format!("{unanswered:?}").contains("Nothing was changed"));
-    assert!(!format!("{unheard:?}").contains("Nothing was changed"));
+    assert!(!format!("{uncertain:?}").contains("Nothing was changed"));
 }
 
 #[test]

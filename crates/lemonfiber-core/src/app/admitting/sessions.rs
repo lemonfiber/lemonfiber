@@ -40,6 +40,10 @@ pub struct Admitted {
     /// The member's display name as the media server holds it, where it is a member's.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
+    /// Whether a device signed in to the account with the password it had before may still be,
+    /// said to whoever just chose a password with an invitation.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub not_alone: bool,
     /// The wake secret drawn beside the session, which a browser holds as a cookie and
     /// no envelope carries.
     #[serde(skip)]
@@ -54,6 +58,7 @@ impl std::fmt::Debug for Admitted {
             .field("until", &self.until)
             .field("member", &self.member)
             .field("name", &self.name)
+            .field("not_alone", &self.not_alone)
             .finish_non_exhaustive()
     }
 }
@@ -79,6 +84,12 @@ impl Admitted {
     #[must_use]
     pub fn called(self, name: Option<String>) -> Self {
         Self { name, ..self }
+    }
+
+    /// This session, saying whether a device signed in before may still be.
+    #[must_use]
+    pub fn beside(self, not_alone: bool) -> Self {
+        Self { not_alone, ..self }
     }
 }
 
@@ -125,6 +136,7 @@ impl Sessions {
             until: Instant::of(until),
             member: who.member(),
             name: None,
+            not_alone: false,
             wake: wake.clone(),
         };
         let mut held = self.held.lock().await;

@@ -202,6 +202,12 @@ pub struct Lapsed {
 pub enum Claiming {
     /// The account is theirs, under the password they chose.
     Claimed,
+    /// The same, and a device signed in with the password from before may still be.
+    ClaimedNotAlone,
+    /// Whether the password was set could not be made certain, and the invitation stays open.
+    NotCertain,
+    /// The password was not set: one chosen with this invitation before is the one that counts.
+    Earlier,
     /// The invitation was used already.
     Used,
     /// No invitation is open under that secret.

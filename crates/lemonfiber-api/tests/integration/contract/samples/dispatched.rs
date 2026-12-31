@@ -111,6 +111,7 @@ fn described() -> Vec<Outcome> {
             until: Instant::from_seconds(1_791_223_200),
             member: Some("a7f3".to_owned()),
             name: Some("Ana".to_owned()),
+            not_alone: true,
             wake: "w4".repeat(16),
         })),
         Outcome::Admitting(Answer::SignedOut(SignedOut { ended: true })),
