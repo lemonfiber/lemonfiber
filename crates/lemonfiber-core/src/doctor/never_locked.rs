@@ -9,6 +9,7 @@ use std::sync::OnceLock;
 use async_trait::async_trait;
 
 use super::moving::UPDATE;
+use super::open_accounts::what_to_do;
 use super::{Category, Check, Finding, Mend, Reported, Verdict};
 use crate::accesses::judging::claims_read;
 use crate::accesses::OnRecord;
@@ -172,11 +173,7 @@ impl Inviting {
     ///
     /// Why it cannot be told, where a record cannot be read or the service does not say.
     async fn read(ctx: &Ctx) -> Result<Self, (String, Remedy)> {
-        let unread = |problem: &Problem| {
-            let remedy = problem.remedies.first().cloned();
-            let remedy = remedy.unwrap_or_else(|| Remedy::new("Look at the file it names"));
-            (problem.summary.clone(), remedy)
-        };
+        let unread = |problem: &Problem| (problem.summary.clone(), what_to_do(problem));
         let offers = invitation::on_record(ctx).map_err(|problem| unread(&problem))?;
         match claims_read(ctx).await {
             (OnRecord::Unreadable(problem), _) => Err(unread(&problem)),

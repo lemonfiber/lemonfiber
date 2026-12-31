@@ -277,6 +277,14 @@ async fn a_repair_nothing_answers_to_changes_nothing() {
         fresh.repairs(&found).is_empty(),
         "nothing was looked at yet"
     );
+    let mut settled = found.clone();
+    for finding in &mut settled {
+        finding.verdict = Verdict::Pass { note: None };
+    }
+    assert!(
+        ran.repairs(&settled).is_empty(),
+        "nothing is wrong any more"
+    );
     assert!(matches!(fresh.mend(repair).await, Attempt::Stopped { .. }));
     let gone = super::locking(&a_context().build(), &accounts[0]).await;
     assert!(matches!(gone, Attempt::Stopped { .. }));
