@@ -87,7 +87,7 @@ pub(super) async fn applied(
 async fn removed(ctx: &Ctx, fillers: &Fillers, plan: &CleanupPlan) -> Vec<CleanedFile> {
     let mut files = Vec::new();
     for title in &plan.titles {
-        files.extend(removed_of(ctx, fillers, &plan.id, title).await);
+        files.extend(removed_of(ctx, fillers, plan, title).await);
     }
     files
 }
@@ -96,7 +96,7 @@ async fn removed(ctx: &Ctx, fillers: &Fillers, plan: &CleanupPlan) -> Vec<Cleane
 async fn removed_of(
     ctx: &Ctx,
     fillers: &Fillers,
-    plan: &str,
+    plan: &CleanupPlan,
     title: &CleanupTitle,
 ) -> Vec<CleanedFile> {
     let Some(curator) = super::curator(ctx, fillers, &title.curator).await else {
@@ -120,12 +120,14 @@ async fn removed_of(
     }
 }
 
-/// Journal each candidate of `title`, applied from `plan`, before any is deleted.
+/// Journal each candidate of `title`, applied from `plan`, before any is deleted: without its
+/// evidence where the history it was drawn from was deleted since.
 fn journalled(
     ctx: &Ctx,
-    plan: &str,
+    plan: &CleanupPlan,
     title: &CleanupTitle,
 ) -> Result<(), crate::config::store::Failure> {
+    let forgotten = super::super::playback::deleted(ctx).is_some_and(|at| at >= plan.drawn);
     let changes: Vec<Change> = title
         .candidates
         .iter()
@@ -139,9 +141,9 @@ fn journalled(
                 name: title.title.clone(),
                 episodes: candidate.episodes.clone(),
                 path: candidate.file.path.clone(),
-                plan: plan.to_owned(),
+                plan: plan.id.clone(),
                 rule: candidate.rule,
-                evidence: candidate.evidence,
+                evidence: (!forgotten).then_some(candidate.evidence),
             },
         })
         .collect();

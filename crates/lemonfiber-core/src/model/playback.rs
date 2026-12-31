@@ -47,6 +47,9 @@ pub struct HistoryForgetting {
     pub state: Forgetting,
     /// How many plays kept per member went, or would go.
     pub plays: u64,
+    /// Of how many titles library cleanup deleted the change journal said when they were last
+    /// played, which went or would go too. Their title, path and the rule that chose them stay.
+    pub cleaned: u64,
     /// From when library cleanup can draw a plan again once they are gone; absent where it can
     /// at once.
     #[serde(default, skip_serializing_if = "Option::is_none")]

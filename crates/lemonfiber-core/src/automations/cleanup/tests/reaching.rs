@@ -14,6 +14,7 @@ use crate::app::{CleanupAction, Ctx, Outcome};
 use crate::automations::fixtures::{answered, ready};
 use crate::automations::playback::SESSIONS;
 use crate::config::Settings;
+use crate::error::codes::automation::HISTORY_LEFT;
 use crate::error::codes::cleanup::{HELD, NO_SUCH_PLAN, NO_WATCH_DATA, PLAN_CHANGED};
 use crate::error::Code;
 use crate::instant::DAY;
@@ -280,9 +281,7 @@ async fn a_plan_drawn_is_applied_once_journalling_each_file_before_its_curator_d
     let asked_to_delete: Vec<Vec<i64>> =
         curators::told(&http.requests(), curators::FILM, "delete_files", "files");
     assert_eq!(asked_to_delete, [vec![FILE]]);
-    let journal = crate::app::targets::layout(&ctx)
-        .and_then(|paths| std::fs::read_to_string(paths.journal()).ok())
-        .unwrap_or_default();
+    let journal = journalled(&ctx);
     assert!(journal.contains(r#""action":"cleaned""#), "{journal}");
     assert!(!http.asked_for(curators::curating(curators::FILM, "remove")));
 
@@ -448,9 +447,9 @@ async fn a_day_a_deletion_could_not_read_holds_cleanup_back_after_its_file_is_go
         .await
         .err();
     assert!(
-        refused.as_ref().is_some_and(|problem| problem.code
-            == crate::error::codes::automation::HISTORY_LEFT
-            && problem.meaning.contains(&from)),
+        refused
+            .as_ref()
+            .is_some_and(|problem| problem.code == HISTORY_LEFT && problem.meaning.contains(&from)),
         "{refused:?}"
     );
 
@@ -469,17 +468,93 @@ async fn deleting_the_history_takes_the_plan_and_what_the_last_apply_removed_wit
     let kept = || std::fs::read_to_string(kept.clone().unwrap_or_default()).unwrap_or_default();
     assert!(kept().contains("The Matrix"));
 
-    let forget = crate::app::PlaybackStatsAction::Forget { confirm: true };
-    let forgotten = crate::automations::playback::answered(&ctx, forget).await;
-    assert!(forgotten.is_ok());
+    assert!(journalled(&ctx).contains("last_played"));
+
+    for confirm in [false, true, true] {
+        let held = journalled(&ctx).contains("last_played");
+        assert_eq!(forgetting(&ctx, confirm).await, Ok(u64::from(held)));
+    }
 
     assert!(!kept().contains("The Matrix"), "{}", kept());
+    let journal = journalled(&ctx);
+    assert!(!journal.contains("last_played") && !journal.contains("finished"));
+    for said in ["The Matrix", r#""path":"#, r#""rule":"#, r#""plan":"#] {
+        assert!(journal.contains(said), "{said}: {journal}");
+    }
     let shown = asked(&ctx, CleanupAction::Show).await.ok();
     assert!(shown.is_some_and(|report| report.plan.is_none() && report.applied.is_none()));
     assert_eq!(
         asked(&ctx, CleanupAction::Apply { id }).await.err(),
         Some(NO_SUCH_PLAN)
     );
+}
+
+/// The change journal of `ctx`, as it is on disk.
+fn journalled(ctx: &Ctx) -> String {
+    crate::app::targets::layout(ctx)
+        .and_then(|paths| std::fs::read_to_string(paths.journal()).ok())
+        .unwrap_or_default()
+}
+
+/// Of how many titles deleting the history of `ctx` takes a last play out of the journal.
+async fn forgetting(ctx: &Ctx, confirm: bool) -> Result<u64, Box<crate::error::Problem>> {
+    let forget = crate::app::PlaybackStatsAction::Forget { confirm };
+    let answered = crate::automations::playback::answered(ctx, forget).await?;
+    let Outcome::PlaybackStats(report) = answered else {
+        return Ok(u64::MAX);
+    };
+    Ok(report.forgetting.map_or(u64::MAX, |one| one.cleaned))
+}
+
+#[tokio::test]
+async fn a_journal_that_cannot_be_rewritten_leaves_a_deletion_refused_with_the_plays_gone() {
+    let http = holding(8_000_000_000, Deletion::Deleted);
+    let (_project, ctx) = stack("cleanup-journal-shut", http, 200);
+    let journal = crate::app::targets::layout(&ctx).map(|paths| paths.journal());
+    let broken = "not a change\nnor this\n";
+    assert!(std::fs::write(journal.unwrap_or_default(), broken).is_ok());
+
+    let asked_only = forgetting(&ctx, false).await.err();
+    assert!(asked_only.is_some_and(|problem| problem.code != HISTORY_LEFT));
+    let refused = forgetting(&ctx, true).await.err();
+    assert!(
+        refused.as_ref().is_some_and(|problem| {
+            problem.code == HISTORY_LEFT
+                && problem.meaning.contains("Plays deleted for good: 1.")
+                && problem.cause.is_some()
+        }),
+        "{refused:?}"
+    );
+    assert_eq!(journalled(&ctx), broken);
+
+    let days = crate::app::targets::layout(&ctx).map(|paths| paths.playback().join("days"));
+    let day = days.unwrap_or_default().join("2026-01-01.json");
+    assert!(std::fs::write(day, "not a day").is_ok());
+    let both = forgetting(&ctx, true).await.err();
+    assert!(
+        both.as_ref().is_some_and(|problem| {
+            problem.summary.contains("2026-01-01")
+                && problem
+                    .cause
+                    .as_ref()
+                    .is_some_and(|cause| cause.summary.contains("change journal"))
+        }),
+        "{both:?}"
+    );
+}
+
+#[tokio::test]
+async fn a_file_deleted_after_the_history_was_is_journalled_without_its_last_play() {
+    let http = holding(8_000_000_000, Deletion::Deleted);
+    let (_project, ctx) = stack("cleanup-journal-after", http, 200);
+    let recorder = crate::app::targets::layout(&ctx).map(|paths| paths.playback());
+    let deleted = format!(r#"{{"deleted":{}}}"#, ctx.stamp().seconds());
+    let recorder = recorder.unwrap_or_default().join("recorder.json");
+    assert!(std::fs::write(recorder, deleted).is_ok());
+    let id = drawn(&ctx).await;
+    assert!(asked(&ctx, CleanupAction::Apply { id }).await.is_ok());
+    let journal = journalled(&ctx);
+    assert!(journal.contains("The Matrix") && !journal.contains("last_played"));
 }
 
 /// A media server that has the history of `ctx` deleted while it is asked of a title.

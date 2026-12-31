@@ -205,6 +205,7 @@ fn playback_statistics_say_each_state_where_the_backfill_came_to_and_that_a_rehe
                 report.forgetting = Some(HistoryForgetting {
                     state: Forgetting::Unconfirmed,
                     plays: 3,
+                    cleaned: 2,
                     cleanup_from: None,
                 });
             },
@@ -215,6 +216,7 @@ fn playback_statistics_say_each_state_where_the_backfill_came_to_and_that_a_rehe
                 report.forgetting = Some(HistoryForgetting {
                     state: Forgetting::Done,
                     plays: 3,
+                    cleaned: 2,
                     cleanup_from: Some(Instant::from_seconds(0)),
                 });
             },
@@ -225,10 +227,33 @@ fn playback_statistics_say_each_state_where_the_backfill_came_to_and_that_a_rehe
                 report.forgetting = Some(HistoryForgetting {
                     state: Forgetting::Unconfirmed,
                     plays: 3,
+                    cleaned: 2,
                     cleanup_from: Some(Instant::from_seconds(0)),
                 });
             },
             "Once they are gone, library cleanup draws no plan before ",
+        ),
+        (
+            |report| {
+                report.forgetting = Some(HistoryForgetting {
+                    state: Forgetting::Unconfirmed,
+                    plays: 3,
+                    cleaned: 2,
+                    cleanup_from: None,
+                });
+            },
+            "were last played: 2. That would go too; the title, its path and the rule that chose it stay",
+        ),
+        (
+            |report| {
+                report.forgetting = Some(HistoryForgetting {
+                    state: Forgetting::Done,
+                    plays: 3,
+                    cleaned: 2,
+                    cleanup_from: None,
+                });
+            },
+            "were last played: 2. That went too; the title, its path and the rule that chose it stay",
         ),
         (
             |report| report.backfill.reporting = PlaybackReporting::Kept,
