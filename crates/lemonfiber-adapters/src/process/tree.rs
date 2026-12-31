@@ -5,8 +5,10 @@
 //! is found by the mark alone, and only where it runs as this user.
 
 use std::collections::BTreeMap;
+use std::ffi::OsStr;
 use std::io;
 use std::process::ExitStatus;
+use std::sync::OnceLock;
 use std::time::Duration;
 
 use lemonfiber_platform::ending;
@@ -17,10 +19,10 @@ use lemonfiber_ports::random::Random as _;
 use tokio::process::{ChildStderr, ChildStdin, ChildStdout, Command};
 use tokio::runtime::{Handle, RuntimeFlavor};
 
-use crate::system::{booted, process, processes, Listed, Marked};
+use crate::system::{booted, process, processes, processes_with, Listed, Marked};
 
 /// The variable that carries the mark: the number of the lemonfiber that started the program,
-/// and a value of the program's own.
+/// when that one started, and a value of the program's own.
 pub(super) const MARK: &str = "LEMONFIBER_STARTED";
 
 /// How many random bytes a mark is made of.
@@ -145,20 +147,38 @@ fn blocking<T>(work: impl FnOnce() -> T) -> T {
     }
 }
 
-/// The number of this process and a value no other program was given, where the machine draws
-/// one.
+/// The number of this process, when it started and a value no other program was given, where
+/// the machine draws one.
 fn drawn() -> Option<String> {
     let own = crate::Os.bytes(MARKED_BY).as_deref().map(hex)?;
-    Some(format!("{}.{own}", std::process::id()))
+    Some(format!("{}.{}.{own}", std::process::id(), begun()))
+}
+
+/// When this process started, or nothing of it where the machine does not say.
+fn begun() -> u64 {
+    static BEGUN: OnceLock<u64> = OnceLock::new();
+    *BEGUN.get_or_init(|| process(std::process::id(), "").map_or(0, |own| own.started))
 }
 
 /// What still runs of everything the lemonfiber numbered `run` started from the second `since`
 /// on.
 pub(super) fn started_by(run: u32, since: u64) -> Traced {
-    let listing = processes(&format!("{MARK}={run}."));
-    listing.map_or_else(Traced::default, |listing| {
-        traced(&listing, since, us().as_deref())
-    })
+    let listing = processes_with(&|one| of_run(one, run, since)).unwrap_or_default();
+    traced(&listing, since, us().as_deref())
+}
+
+/// Whether `variable` is the mark of a program that was started by the lemonfiber numbered
+/// `run` that ran at the second `since`, and not by a later one that was given its number.
+fn of_run(variable: &OsStr, run: u32, since: u64) -> bool {
+    let read = || {
+        let value = variable.to_str()?.strip_prefix(MARK)?.strip_prefix('=')?;
+        let mut parts = value.split('.');
+        let (number, begun): (u32, u64) =
+            (parts.next()?.parse().ok()?, parts.next()?.parse().ok()?);
+        parts.next()?;
+        Some(number == run && begun <= since + SLACK)
+    };
+    read().unwrap_or(false)
 }
 
 /// Those of `listing` that carry its mark, run as the user `us` and started from the second

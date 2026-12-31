@@ -36,6 +36,9 @@ pub(crate) fn mounts_of(path: &Path) -> Vec<Mount> {
         .collect()
 }
 
+/// Whether one variable, its name and value, is a mark.
+type Marks<'a> = &'a dyn Fn(&OsStr) -> bool;
+
 /// Whether a process carries a mark in its environment.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Marked {
@@ -69,11 +72,16 @@ pub(crate) fn booted() -> u64 {
     System::boot_time().unwrap_or_default()
 }
 
-/// Every process on this machine that has not ended, and whether it carries what begins with
-/// `mark`; nothing
+/// Every process on this machine that has not ended, and whether it carries `mark`; nothing
 /// where the machine does not say, which a list without this process is too.
 pub(crate) fn processes(mark: &str) -> Option<Vec<Listed>> {
-    let listed = read(ProcessesToUpdate::All, mark);
+    processes_with(&|one| one == OsStr::new(mark))
+}
+
+/// The same, a process carrying the mark where a variable of its environment, its name and
+/// value, is one that `marks`.
+pub(crate) fn processes_with(marks: Marks<'_>) -> Option<Vec<Listed>> {
+    let listed = read(ProcessesToUpdate::All, marks);
     let us = std::process::id();
     listed.iter().any(|one| one.pid == us).then_some(listed)
 }
@@ -81,20 +89,22 @@ pub(crate) fn processes(mark: &str) -> Option<Vec<Listed>> {
 /// The process `pid`, where there is one that has not ended, and whether it carries `mark`.
 pub(crate) fn process(pid: u32, mark: &str) -> Option<Listed> {
     let one = [Pid::from_u32(pid)];
-    read(ProcessesToUpdate::Some(&one), mark)
-        .into_iter()
-        .find(|listed| listed.pid == pid)
+    read(ProcessesToUpdate::Some(&one), &|one| {
+        one == OsStr::new(mark)
+    })
+    .into_iter()
+    .find(|listed| listed.pid == pid)
 }
 
 /// Those of `which` that have not ended.
-fn read(which: ProcessesToUpdate<'_>, mark: &str) -> Vec<Listed> {
+fn read(which: ProcessesToUpdate<'_>, marks: Marks<'_>) -> Vec<Listed> {
     System::new()
-        .map(|system| running(system, which, mark))
+        .map(|system| running(system, which, marks))
         .unwrap_or_default()
 }
 
 /// Those of `which` that `system` says have not ended.
-fn running(mut system: System, which: ProcessesToUpdate<'_>, mark: &str) -> Vec<Listed> {
+fn running(mut system: System, which: ProcessesToUpdate<'_>, marks: Marks<'_>) -> Vec<Listed> {
     let what = ProcessRefreshKind::nothing()
         .without_tasks()
         .with_user(UpdateKind::Always)
@@ -109,12 +119,12 @@ fn running(mut system: System, which: ProcessesToUpdate<'_>, mark: &str) -> Vec<
                 ProcessStatus::Zombie | ProcessStatus::Dead
             )
         })
-        .map(|process| listed(process, mark))
+        .map(|process| listed(process, marks))
         .collect()
 }
 
 /// `process` as it is listed here.
-fn listed(process: &Process, mark: &str) -> Listed {
+fn listed(process: &Process, marks: Marks<'_>) -> Listed {
     let environment = process.environ();
     Listed {
         pid: process.pid().as_u32(),
@@ -124,17 +134,12 @@ fn listed(process: &Process, mark: &str) -> Listed {
         user: process.user_id().map(|user| format!("{user:?}")),
         marked: if environment.is_empty() {
             Marked::Unread
-        } else if environment.iter().any(|one| begins(one, mark)) {
+        } else if environment.iter().any(|one| marks(one)) {
             Marked::Carries
         } else {
             Marked::Without
         },
     }
-}
-
-/// Whether `variable` begins with `mark`, which an empty one begins nothing.
-fn begins(variable: &OsStr, mark: &str) -> bool {
-    !mark.is_empty() && variable.as_encoded_bytes().starts_with(mark.as_bytes())
 }
 
 #[cfg(test)]

@@ -455,3 +455,24 @@ async fn a_program_that_ends_as_this_process_is_told_to_leaves_nothing_running()
     ended(&left);
     assert_eq!(after.is_empty(), told_apart, "{after:?}");
 }
+
+#[test]
+fn a_mark_is_of_the_run_that_had_the_number_as_the_stack_was_taken_and_of_no_later_one() {
+    let of = |variable: &str| of_run(OsStr::new(variable), 7, 1_000);
+    assert!(of("LEMONFIBER_STARTED=7.900.ab"));
+    assert!(of("LEMONFIBER_STARTED=7.1002.ab"));
+    assert!(
+        !of("LEMONFIBER_STARTED=7.1003.ab"),
+        "a later one of that number"
+    );
+    assert!(!of("LEMONFIBER_STARTED=71.900.ab"));
+    for odd in [
+        "LEMONFIBER_STARTED=7",
+        "LEMONFIBER_STARTED=7.900",
+        "LEMONFIBER_STARTED=seven.900.ab",
+        "LEMONFIBER_STARTED_BY=7.900.ab",
+        "OTHER=7.900.ab",
+    ] {
+        assert!(!of(odd), "{odd}");
+    }
+}

@@ -28,11 +28,3 @@ fn the_mount_of_a_path_is_the_one_it_sits_on() {
     assert!(mounts.len() <= 1, "{mounts:?}");
     assert!(mounts_of(Path::new("nowhere at all")).is_empty());
 }
-
-#[test]
-fn a_mark_is_carried_by_what_begins_with_it_and_an_empty_one_by_nothing() {
-    use std::ffi::OsStr;
-    assert!(super::begins(OsStr::new("MARK=7.ab"), "MARK=7."));
-    assert!(!super::begins(OsStr::new("MARK=71.ab"), "MARK=7."));
-    assert!(!super::begins(OsStr::new("MARK=7.ab"), ""));
-}
