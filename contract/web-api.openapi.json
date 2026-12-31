@@ -2034,12 +2034,25 @@
       "BackupReport": {
         "description": "What a capture produced.",
         "properties": {
+          "left_out": {
+            "description": "Each file in a service's directory it left out because another name leads to it as well,\nwhich may be one of the system's.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "missing": {
             "description": "What the backup does not hold because no file of it was there to copy, each part as\na listing names it. For a setup taken over, each is the host path it was looked for\nat.",
             "items": {
               "type": "string"
             },
             "type": "array"
+          },
+          "of_roots": {
+            "description": "How many files of root's it took from the services' directories that belong to somebody\nelse, as a service that runs as root leaves them. None on a run that only said what it\nwould capture.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
           },
           "pace": {
             "$ref": "#/components/schemas/Pace",
@@ -2076,6 +2089,8 @@
           "missing",
           "pruned",
           "pace",
+          "of_roots",
+          "left_out",
           "rehearsed"
         ],
         "type": "object"
@@ -20145,6 +20160,13 @@
             "description": "Whether answering this reading's offer would change anything: an edit or a connection\nreverted, a part stopped, a file written or a guard moved. Never on a reset carried out.",
             "type": "boolean"
           },
+          "records": {
+            "description": "The directory of lemonfiber's own records of what it wrote and changed, which the reset\nwrites too. Absent where it changes nothing.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "rehearsed": {
             "description": "Whether this was a rehearsal: what would have happened, with none of it done.\n\nSaid in a field of its own so that a rehearsal is never told from the real run by\nits wording alone.",
             "type": "boolean"
@@ -20192,7 +20214,7 @@
             ]
           },
           "writes": {
-            "description": "Each file the reset writes beside the edits it reverts, by its path: a file of the stack,\nthe project and the profiles beside it, where it is missing or behind what lemonfiber\nwould write, and a service's secrets file that does not hold what lemonfiber would write\nthere. What lemonfiber records of its own acts is left out, what it made each service\nfrom among it.",
+            "description": "Each file the reset writes beside the edits it reverts, by its path: a file of the stack,\nthe project, the profiles and the labels beside it, where it is missing or behind what\nlemonfiber would write, and a service's secrets file that does not hold what lemonfiber\nwould write there. What lemonfiber records of its own acts is in `records`, as one.",
             "items": {
               "type": "string"
             },

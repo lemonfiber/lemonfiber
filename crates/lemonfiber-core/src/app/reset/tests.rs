@@ -237,7 +237,7 @@ async fn a_confirmed_reset_that_cannot_write_a_secrets_file_is_an_error() {
 }
 
 /// A confirmed reset whose journal cannot be read to journal the overlay is an error,
-/// once the project is written.
+/// and the project is not written.
 #[tokio::test]
 async fn a_confirmed_reset_whose_journal_cannot_be_read_is_an_error() {
     let (into, env) = scratch("unjournalled");
@@ -254,7 +254,7 @@ async fn a_confirmed_reset_whose_journal_cannot_be_read_is_an_error() {
     let confirmed = reset(&ctx, Some(offer)).await;
 
     assert!(confirmed.is_err(), "{confirmed:?}");
-    assert!(into.join(crate::project::FILE).exists());
+    assert!(!into.join(crate::project::FILE).exists());
 }
 
 /// Each way a part a reset could not put back stands is named by its own word in the
@@ -359,8 +359,8 @@ async fn a_reading_names_the_project_the_profiles_and_the_labels_a_reset_writes(
     assert!(read.reverted.is_empty(), "{:?}", read.reverted);
 }
 
-/// Each secrets file a reset would write is in the reading and in the offer it makes, and is
-/// written by the reset that answers it.
+/// Each secrets file a reset would write is in the reading and in the offer it makes, the labels
+/// that name what it holds with it, and is written by the reset that answers it.
 #[tokio::test]
 async fn a_reading_names_each_secrets_file_a_reset_writes() {
     let (into, env) = scratch("writes");
@@ -383,7 +383,11 @@ async fn a_reading_names_each_secrets_file_a_reset_writes() {
 
     let read = reset(&carried(&into, &env), None).await.unwrap_or_default();
 
-    assert_eq!(read.writes, [file.display().to_string()]);
+    let labels = into.join(crate::project::LABELS);
+    assert_eq!(
+        read.writes,
+        [&labels, &file].map(|at| at.display().to_string())
+    );
     assert!(read.pending);
     assert_ne!(read.offer, before.offer);
     let done = reset(&carried(&into, &env), Some(read.offer)).await;

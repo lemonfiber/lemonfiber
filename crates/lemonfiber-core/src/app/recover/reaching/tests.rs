@@ -247,6 +247,87 @@ fn root_takes_away_no_directory_but_an_empty_one_of_lemonfibers_own() {
     assert!(!own("going").exists());
 }
 
+/// A directory stays where any change that is not reversed is about a file in it, and one no
+/// such change is about goes.
+#[test]
+fn root_leaves_a_directory_any_standing_change_is_about() {
+    let dir = Scratch::unmade("root-needed");
+    let paths = Paths::rooted(&dir.join("config"), &dir.join("data"));
+    let own = |name: &str| paths.data_dir().join(name);
+    let within = |name: &str| said(&own(name).join("file"));
+    let standing = [
+        Action::Rewind {
+            path: within("rewound"),
+            previous: String::new(),
+            written: 0,
+        },
+        Action::Withdraw {
+            path: within("withdrawn"),
+            key: "file".to_owned(),
+            owner: "plugin komga".to_owned(),
+            written: 0,
+        },
+        Action::Reseed {
+            path: within("reseeded"),
+            plugin: "komga".to_owned(),
+            secret: "one".to_owned(),
+            written: 0,
+        },
+        Action::MoveBack {
+            from: within("from"),
+            to: within("to"),
+        },
+        Action::Restore {
+            key: "PORT".to_owned(),
+            value: None,
+            wrote: within("set"),
+        },
+    ]
+    .map(undoing);
+    let reach = Reach::of(&paths).beside_what(&standing).with_root();
+
+    for (name, stays) in [
+        ("rewound", true),
+        ("withdrawn", true),
+        ("reseeded", true),
+        ("from", true),
+        ("to", true),
+        ("set", false),
+    ] {
+        assert!(std::fs::create_dir_all(own(name)).is_ok());
+        let undo = undoing(Action::Delete {
+            path: said(&own(name)),
+        });
+        let carried = carrying_out(&lemonfiber_adapters::Disk, &[undo], &reach, Vec::new());
+        assert!(carried.is_ok(), "{name}");
+        assert_eq!(own(name).is_dir(), stays, "{name}");
+    }
+}
+
+/// A file of lemonfiber's own that is gone has nothing to be written back to.
+#[test]
+fn a_file_of_lemonfibers_own_that_is_gone_is_not_brought_back() {
+    let dir = Scratch::unmade("own-gone");
+    let paths = Paths::rooted(&dir.join("config"), &dir.join("data"));
+    let gone = paths.config_dir().join("gone");
+    assert!(std::fs::create_dir_all(paths.config_dir()).is_ok());
+    let rewind = undoing(Action::Rewind {
+        path: said(&gone),
+        previous: "before".to_owned(),
+        written: 0,
+    });
+
+    let carried = carrying_out(
+        &lemonfiber_adapters::Disk,
+        &[rewind],
+        &Reach::of(&paths),
+        Vec::new(),
+    );
+
+    assert!(carried.is_ok());
+    assert!(!gone.exists());
+}
+
 /// A file the journal names outside lemonfiber's own directories is not opened to be told from
 /// what a reversal would write.
 #[cfg(unix)]

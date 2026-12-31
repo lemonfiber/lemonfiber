@@ -78,6 +78,8 @@ fn a_file_created_beneath_is_made_with_the_directories_above_it() {
 
     assert!(file.is_ok(), "{file:?}");
     assert!(at.is_file());
+    let over = created(&within.join("config"), within, OWNER_FILE);
+    assert!(matches!(over, Err(Refusal::Said(_))), "{over:?}");
 }
 
 #[test]

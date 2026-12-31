@@ -160,7 +160,8 @@ fn a_name_no_shell_reads_safely_stands_on_a_line_of_its_own() {
         said,
         [
             "  lemonfiber remove, then by hand, as one word, the text on the next line, which is \
-             no part of a command",
+             no part of a command and holds letters that are not drawn, each written there by \
+             its number",
             r"    ana\u{3}; id",
             "then --offer 1a2b",
         ]

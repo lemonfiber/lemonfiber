@@ -99,6 +99,9 @@ fn root_reads_no_file_of_roots_in_the_operators_directory_that_it_did_not_make()
     assert_eq!(refused.is_some(), as_root);
     assert!(refused.is_none_or(|why| why.contains("this run did not make it")));
     assert_eq!(held(&at("home/ours")).as_deref(), Some("ours"));
+    let beneath = |name: &str| super::super::bytes(&at(name), &real, 64);
+    assert_eq!(beneath("home/left").is_err(), as_root);
+    assert_eq!(beneath("home/ours"), Ok(Some(b"ours".to_vec())));
     let Ok(Source::Directory(tree)) = Source::at(&at("home")) else {
         unreachable!("the directory was just made");
     };

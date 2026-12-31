@@ -2,87 +2,35 @@
 
 use std::os::unix::fs::chown;
 use std::os::unix::process::CommandExt as _;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::Command;
 
-use async_trait::async_trait;
+use lemonfiber_fixtures::git::raced::Raced;
 
 use super::*;
-use crate::ports::process::{Output, Runner};
 
 /// The user and group the data directory belongs to.
 const OPERATOR: (u32, u32) = (1000, 1001);
-
-/// Git itself, fetching from the repository `from` on this machine, and, once it has fetched,
-/// the operator putting `planted` in the place of the repository it fetched into.
-struct Raced {
-    from: PathBuf,
-    planted: PathBuf,
-    outcome: std::sync::Mutex<Vec<bool>>,
-}
 
 /// Whether `program` ended well.
 fn ran(program: &mut Command) -> bool {
     program.output().is_ok_and(|ended| ended.status.success())
 }
 
-/// Git as the operator starts it with sudo, which has it take a directory of theirs for one it
-/// may work in.
-fn by_sudo() -> Command {
-    let mut git = Command::new("git");
-    git.env("SUDO_UID", OPERATOR.0.to_string());
-    git
-}
-
-/// What a program that ended well, or badly, comes to.
-fn ended(well: bool) -> Output {
-    Output {
-        status: Some(i32::from(!well)),
-        stdout: String::new(),
-        stderr: String::new(),
+/// The operator moves the repository in `at` away and puts the one at `planted` there; whether
+/// they could.
+fn replaced(at: &Path, planted: &Path) -> bool {
+    let program = format!(
+        "mv '{at}/.git' '{at}/away' && cp -R '{planted}' '{at}/.git'",
+        at = at.display(),
+        planted = planted.display()
+    );
+    let mut shell = Command::new("/bin/sh");
+    shell.args(["-c", &program]);
+    if as_root() {
+        shell.uid(OPERATOR.0).gid(OPERATOR.1);
     }
-}
-
-impl Raced {
-    /// The operator moves the repository in `at` away and puts their own there.
-    fn replaced(&self, at: &Path) -> bool {
-        let program = format!(
-            "mv '{at}/.git' '{at}/away' && cp -R '{planted}' '{at}/.git'",
-            at = at.display(),
-            planted = self.planted.display()
-        );
-        let mut shell = Command::new("/bin/sh");
-        shell.args(["-c", &program]);
-        if as_root() {
-            shell.uid(OPERATOR.0).gid(OPERATOR.1);
-        }
-        ran(&mut shell)
-    }
-}
-
-#[async_trait]
-impl Runner for Raced {
-    async fn run(&self, _argv: &[String]) -> Result<Output, Failure> {
-        Ok(ended(true))
-    }
-
-    async fn run_with(&self, argv: &[String], env: &[(String, String)]) -> Result<Output, Failure> {
-        let asked = lemonfiber_fixtures::git::asked_of(argv);
-        let words: Vec<&str> = asked.iter().map(String::as_str).collect();
-        if let ["-C", at, "fetch", ..] = words.as_slice() {
-            let from = self.from.display().to_string();
-            let mut git = by_sudo();
-            let fetched = ran(git.args(["-C", at, "fetch", "-q", &from, "HEAD"]));
-            assert!(fetched, "git fetches from the repository this test made");
-            let replaced = self.replaced(Path::new(at));
-            let _ = self.outcome.lock().map(|mut held| held.push(replaced));
-            return Ok(ended(true));
-        }
-        let mut git = by_sudo();
-        git.args(argv.iter().skip(1));
-        git.envs(env.iter().map(|(name, value)| (name, value)));
-        Ok(ended(ran(&mut git)))
-    }
+    ran(&mut shell)
 }
 
 /// A repository at `at` holding a plugin's manifest in one commit.
@@ -129,11 +77,9 @@ async fn root_runs_nothing_the_operator_puts_in_a_checkout_while_it_is_fetched()
     let branch = named.trim().trim_start_matches("ref: ");
     assert!(std::fs::copy(planted.join(branch), planted.join("FETCH_HEAD")).is_ok());
 
-    let raced = Arc::new(Raced {
-        from,
-        planted,
-        outcome: std::sync::Mutex::new(Vec::new()),
-    });
+    let raced = Arc::new(Raced::from(from, OPERATOR.0, move |at| {
+        replaced(at, &planted)
+    }));
     let mut ctx = ctx("git-raced-home");
     ctx.seams.runner = raced.clone();
     if let Some(paths) = crate::app::targets::layout(&ctx) {
@@ -145,14 +91,11 @@ async fn root_runs_nothing_the_operator_puts_in_a_checkout_while_it_is_fetched()
 
     let _ = from_git(&ctx, &format!("https://example.org/plugin-komga@{HEAD}")).await;
 
-    let replaced = raced
-        .outcome
-        .lock()
-        .map(|held| held.clone())
-        .unwrap_or_default();
+    let replaced = raced.outcome();
     assert!(!replaced.is_empty(), "nothing was fetched");
+    assert!(replaced.iter().all(|(fetched, _)| *fetched), "{replaced:?}");
     if as_root() {
-        assert!(replaced.iter().all(|one| !one), "{replaced:?}");
+        assert!(replaced.iter().all(|(_, one)| !one), "{replaced:?}");
         assert!(!marker.exists());
     }
 }

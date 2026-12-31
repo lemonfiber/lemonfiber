@@ -7,7 +7,7 @@ use lemonfiber_fixtures::scratch::Scratch;
 use super::kept::Kept;
 use super::pacing::Stopwatch;
 use super::run::{read, Starting};
-use super::{Copied, Copying, Meter as _, Running, State, What, EXISTING_PART};
+use super::{Copied, Copying, Meter, Running, State, What, EXISTING_PART};
 use crate::backup::{self, Grounds, Scope};
 use crate::config::paths::Paths;
 use crate::instant::{Instant, MINUTE};
@@ -460,4 +460,42 @@ fn the_backup_limit_is_whole_mebibytes_a_second_or_off() {
             "{refused} was taken"
         );
     }
+}
+
+/// What of root's a copy met is kept for whoever answers the backup.
+#[test]
+fn a_copy_keeps_what_of_roots_it_took_and_what_it_left_out() {
+    let stopwatch = Waited::started();
+    let meter = starting(&stopwatch, None).begin(What::Backup, Scope::WholeStack, 0, vec![]);
+    assert_eq!(meter.roots(), super::run::Roots::default());
+    meter.took_roots();
+    meter.took_roots();
+    meter.left_out(std::path::Path::new("/srv/player/second"));
+    let met = meter.roots();
+    assert_eq!(met.taken, 2);
+    assert_eq!(met.left_out, ["/srv/player/second"]);
+}
+
+/// A meter that counts bytes alone is told of root's files all the same.
+#[test]
+fn a_meter_that_counts_bytes_alone_takes_what_it_is_told_of_roots() {
+    #[derive(Default)]
+    struct Counted(std::sync::atomic::AtomicU64);
+    impl Meter for Counted {
+        fn whole(&self, bytes: u64) {
+            self.wrote(bytes);
+        }
+        fn writing(&self, entry: &str) {
+            assert!(!entry.is_empty());
+        }
+        fn wrote(&self, bytes: u64) {
+            self.0.fetch_add(bytes, std::sync::atomic::Ordering::SeqCst);
+        }
+    }
+    let counted = Counted::default();
+    counted.whole(3);
+    counted.writing("services/player");
+    counted.took_roots();
+    counted.left_out(std::path::Path::new("/srv/player/second"));
+    assert_eq!(counted.0.into_inner(), 3);
 }

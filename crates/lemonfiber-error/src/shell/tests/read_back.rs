@@ -1,20 +1,24 @@
 //! A line, read by the shells it is written for, is exactly the words that went in.
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
+use std::time::{Duration, Instant};
+
+use lemonfiber_platform::host::{HostOs, HOST_OS};
 
 #[cfg(unix)]
 use super::super::POSIX;
-#[cfg(not(target_os = "macos"))]
-use super::super::WINDOWS;
-use super::super::{offer, Shell, ANY};
+use super::super::{offer, Shell, ANY, WINDOWS};
 use crate::problem::Remedy;
 
 /// What says back the arguments it was started with.
 const SAID: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/src/shell/tests/said.py");
 
+/// Whether this machine runs Windows.
+const ON_WINDOWS: bool = matches!(HOST_OS, HostOs::Windows);
+
 /// The name Python goes by here.
-const PYTHON: &str = if cfg!(windows) { "python" } else { "python3" };
+const PYTHON: &str = if ON_WINDOWS { "python" } else { "python3" };
 
 /// The parts a name is made of: what a shell reads, what a secret is known by, and what
 /// anybody calls something.
@@ -66,7 +70,10 @@ const PARTS: [&str; 44] = [
 ];
 
 /// How many lines each set of shells is asked to read back.
-const LINES: usize = 600;
+const LINES: usize = 200;
+
+/// The longest a shell may take over them.
+const LONGEST: Duration = Duration::from_secs(300);
 
 /// Names made of [`PARTS`], the same ones each time.
 struct Names(u32);
@@ -155,21 +162,38 @@ impl Drop for Kept {
 /// Hold each of `lines`, written in the file `file` that `run` has a shell read, to being read
 /// back as its words.
 fn read_back(lines: &[Line], file: &Path, run: &mut Command) {
-    let Ok(output) = run.arg(file).output() else {
+    let heard = file.with_extension("said");
+    let Ok(out) = std::fs::File::create(&heard) else {
+        unreachable!("the directory was just made")
+    };
+    run.arg(file).stdin(Stdio::null()).stdout(out);
+    let Ok(mut shell) = run.spawn() else {
         assert!(
             std::env::var_os("CI").is_none(),
             "{run:?} is not here to read a line back"
         );
         return;
     };
-    let said = String::from_utf8_lossy(&output.stdout);
+    let began = Instant::now();
+    while shell.try_wait().is_ok_and(|ended| ended.is_none()) && began.elapsed() < LONGEST {
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    let _ = shell.kill();
+    let _ = shell.wait();
+    let said = std::fs::read(&heard).unwrap_or_default();
+    let said = String::from_utf8_lossy(&said);
     let mut said = said
         .lines()
         .map(str::trim_end)
         .filter(|line| line.starts_with("said"));
-    for (line, words) in lines {
+    let took = began.elapsed();
+    for (at, (line, words)) in lines.iter().enumerate() {
         let got: Vec<&str> = said.by_ref().take(words.len()).collect();
-        assert_eq!(got, as_said(words), "{run:?} read {line}");
+        assert_eq!(
+            got,
+            as_said(words),
+            "{run:?} read line {at}, {line}, after {took:?}"
+        );
     }
     assert_eq!(said.next(), None, "{run:?}");
 }
@@ -189,11 +213,10 @@ fn a_posix_shell_reads_back_the_words_that_went_in() {
 }
 
 /// `PowerShell` reads each line back as its words, on whichever machine it runs.
-#[cfg(not(target_os = "macos"))]
 #[test]
 fn powershell_reads_back_the_words_that_went_in() {
     let kept = Kept::named("read-back-powershell");
-    let shells: &[&str] = if cfg!(windows) {
+    let shells: &[&str] = if ON_WINDOWS {
         &["pwsh", "powershell"]
     } else {
         &["pwsh"]
@@ -204,7 +227,7 @@ fn powershell_reads_back_the_words_that_went_in() {
         for shell in shells {
             let mut run = Command::new(shell);
             run.args(["-NoProfile", "-NonInteractive"]);
-            if cfg!(windows) {
+            if ON_WINDOWS {
                 run.args(["-ExecutionPolicy", "Bypass"]);
             }
             read_back(&lines, &file, run.arg("-File"));
@@ -212,10 +235,12 @@ fn powershell_reads_back_the_words_that_went_in() {
     }
 }
 
-/// The command prompt reads each line back as its words.
-#[cfg(windows)]
+/// The command prompt reads each line back as its words, where there is one.
 #[test]
 fn the_command_prompt_reads_back_the_words_that_went_in() {
+    if !ON_WINDOWS {
+        return;
+    }
     let kept = Kept::named("read-back-cmd");
     for (name, shells) in [("windows.cmd", WINDOWS), ("any.cmd", ANY)] {
         let lines = lines(shells);

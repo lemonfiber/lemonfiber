@@ -1,7 +1,7 @@
 //! A reversal says each grant it ends or gives again in the shape every grant is said in,
 //! and a stamp names one run.
 
-use super::{would_reverse, Reversal};
+use super::{standing_after, would_reverse, Reversal};
 use crate::credential::{Ended, Granted};
 use crate::instant::Instant;
 use crate::journal::{Action, Change, Kind, Undo};
@@ -154,4 +154,22 @@ async fn an_undo_that_starts_a_service_waits_for_the_data_location() {
         let held = crate::app::recover::journal_at(&paths.journal());
         assert!(held.is_ok_and(|held| held.changes().len() == 1 + usize::from(there)));
     }
+}
+
+/// A directory root left where it is stands among what a reversal left, with why.
+#[test]
+fn a_directory_root_left_where_it_is_is_named_with_why() {
+    let carried = crate::app::recover::Carried {
+        staying: vec![crate::app::recover::Staying {
+            at: "/srv/lemonfiber".to_owned(),
+            because: "it stays",
+        }],
+        ..crate::app::recover::Carried::default()
+    };
+    let left = standing_after(&[], &carried);
+    let left: Vec<(&str, &str)> = left
+        .iter()
+        .map(|one| (one.target.as_str(), one.because.as_str()))
+        .collect();
+    assert_eq!(left, [("/srv/lemonfiber", "it stays")]);
 }

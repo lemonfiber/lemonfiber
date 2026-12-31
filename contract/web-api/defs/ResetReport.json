@@ -29,6 +29,13 @@
       "description": "Whether answering this reading's offer would change anything: an edit or a connection\nreverted, a part stopped, a file written or a guard moved. Never on a reset carried out.",
       "type": "boolean"
     },
+    "records": {
+      "description": "The directory of lemonfiber's own records of what it wrote and changed, which the reset\nwrites too. Absent where it changes nothing.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "rehearsed": {
       "description": "Whether this was a rehearsal: what would have happened, with none of it done.\n\nSaid in a field of its own so that a rehearsal is never told from the real run by\nits wording alone.",
       "type": "boolean"
@@ -76,7 +83,7 @@
       ]
     },
     "writes": {
-      "description": "Each file the reset writes beside the edits it reverts, by its path: a file of the stack,\nthe project and the profiles beside it, where it is missing or behind what lemonfiber\nwould write, and a service's secrets file that does not hold what lemonfiber would write\nthere. What lemonfiber records of its own acts is left out, what it made each service\nfrom among it.",
+      "description": "Each file the reset writes beside the edits it reverts, by its path: a file of the stack,\nthe project, the profiles and the labels beside it, where it is missing or behind what\nlemonfiber would write, and a service's secrets file that does not hold what lemonfiber\nwould write there. What lemonfiber records of its own acts is in `records`, as one.",
       "type": "array",
       "items": {
         "type": "string"

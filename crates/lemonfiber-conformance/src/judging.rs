@@ -224,8 +224,8 @@ fn held(root: &Path) -> Vec<String> {
         let entries = std::fs::symlink_metadata(&at)
             .ok()
             .filter(std::fs::Metadata::is_dir)
-            .and_then(|_| std::fs::read_dir(&at).ok());
-        for entry in entries.into_iter().flatten().flatten() {
+            .and_then(|_| lemonfiber_platform::fs::listing(&at).ok());
+        for entry in entries.into_iter().flatten() {
             let name = entry.file_name();
             let named = if dir.is_empty() {
                 name.to_string_lossy().into_owned()

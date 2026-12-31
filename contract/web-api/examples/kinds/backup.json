@@ -1,7 +1,9 @@
 {
   "api_version": 1,
   "data": {
+    "left_out": [],
     "missing": [],
+    "of_roots": 0,
     "pace": {
       "brisk": true,
       "budget": 629145600,

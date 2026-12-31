@@ -10,6 +10,8 @@ use lemonfiber_ports::process::{Failure, Output, Runner};
 
 use crate::support::{refused, spoke};
 
+pub mod raced;
+
 /// The file a start writes into the directory [`Remote::filling`] names.
 pub const FILLED: &str = "written.db";
 
@@ -266,12 +268,10 @@ pub fn asked_of(argv: &[String]) -> Vec<String> {
         }
         rest = after;
     }
-    if let [_, _, nowhere, after @ ..] = rest {
-        if nowhere.starts_with("--git-dir=") {
-            rest = after;
-        }
+    match rest {
+        [_, _, nowhere, after @ ..] if nowhere.starts_with("--git-dir=") => after.to_vec(),
+        _ => rest.to_vec(),
     }
-    rest.to_vec()
 }
 
 /// What a lock holds, or nothing where a test already failed holding it.

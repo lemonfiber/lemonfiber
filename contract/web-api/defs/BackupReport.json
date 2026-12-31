@@ -3,12 +3,25 @@
   "description": "What a capture produced.",
   "type": "object",
   "properties": {
+    "left_out": {
+      "description": "Each file in a service's directory it left out because another name leads to it as well,\nwhich may be one of the system's.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
     "missing": {
       "description": "What the backup does not hold because no file of it was there to copy, each part as\na listing names it. For a setup taken over, each is the host path it was looked for\nat.",
       "type": "array",
       "items": {
         "type": "string"
       }
+    },
+    "of_roots": {
+      "description": "How many files of root's it took from the services' directories that belong to somebody\nelse, as a service that runs as root leaves them. None on a run that only said what it\nwould capture.",
+      "type": "integer",
+      "format": "uint64",
+      "minimum": 0
     },
     "pace": {
       "description": "What the capture moved, against what a capture is meant to stay inside.\n\nRead off the room check that already ran, so saying it costs nothing: the trees\nwere walked to decide whether the archive would fit, and this is the same number\nput to a second use.",
@@ -45,6 +58,8 @@
     "missing",
     "pruned",
     "pace",
+    "of_roots",
+    "left_out",
     "rehearsed"
   ]
 }

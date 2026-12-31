@@ -324,3 +324,19 @@ async fn a_rehearsed_apply_is_refused_before_review_the_way_a_real_one_is() {
         "a rehearsal judging this for itself would be a second judgement to keep true"
     );
 }
+
+/// Each directory a reversal by root left is said as setup goes on, with why it stays.
+#[tokio::test]
+async fn a_directory_a_recovery_left_is_said_with_why() {
+    let (_scratch, paths) = scratch("staying");
+    let heard = Arc::new(lemonfiber_fixtures::heard::Heard::default());
+    let context = ctx(&paths).with_narrator(heard.clone());
+    let left = crate::app::recover::Staying {
+        at: "/srv/media".to_owned(),
+        because: "it is needed",
+    };
+
+    super::super::said_to_stay(&context, &[left]).await;
+
+    assert_eq!(heard.said(), ["/srv/media stays: it is needed"]);
+}
