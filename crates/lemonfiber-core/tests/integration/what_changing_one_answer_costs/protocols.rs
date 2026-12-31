@@ -409,7 +409,7 @@ impl lemonfiber_core::ports::narration::Narrator for Meanwhile {
 /// settings file it reads.
 fn taking_turns(
     name: &str,
-    turns: Vec<Vec<lemonfiber_core::ports::service::Download>>,
+    turns: &[Vec<lemonfiber_core::ports::service::Download>],
 ) -> (lemonfiber_fixtures::scratch::Scratch, Ctx) {
     let from = PathBuf::from("/srv/media");
     let env = env_at(name, &from);
@@ -456,7 +456,7 @@ async fn an_offer_still_fits_once_what_it_interrupts_has_finished() {
             Waiting::ForTheDownloads,
         ),
     ] {
-        let (env, ctx) = taking_turns(name, turns);
+        let (env, ctx) = taking_turns(name, &turns);
         let review = dropping(&ctx, None, Waiting::Never).await;
         let named = review.as_ref().map(|review| review.findings.active.len());
         assert_eq!(named, Some(1), "{name}: {review:?}");
@@ -482,7 +482,7 @@ async fn an_offer_does_not_fit_a_download_that_started_since() {
     };
     let (env, ctx) = taking_turns(
         "offered-new",
-        vec![
+        &[
             vec![torrent::carrying()],
             vec![torrent::carrying(), another],
         ],
@@ -505,7 +505,7 @@ async fn a_setting_changed_during_the_wait_is_not_written_over() {
     let coming = || vec![torrent::carrying()];
     let (env, ctx) = taking_turns(
         "offered-changed",
-        vec![coming(), coming(), coming(), vec![torrent::finished()]],
+        &[coming(), coming(), coming(), vec![torrent::finished()]],
     );
     let ctx = ctx.with_narrator(Arc::new(Meanwhile(env.to_path_buf())));
     let first = dropping(&ctx, None, Waiting::Never).await;

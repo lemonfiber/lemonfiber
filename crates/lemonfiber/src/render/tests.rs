@@ -318,15 +318,7 @@ fn the_first_of_them() -> Vec<Outcome> {
             confirmed: true,
             media: Vec::new(),
         }),
-        Outcome::Music(MusicReport {
-            offer: None,
-            replaces: None,
-            rehearsed: false,
-            choice: music_pick(),
-            disposition: Disposition::Recorded,
-            outcome: None,
-            changes: lemonfiber_core::quality::CHANGES.to_owned(),
-        }),
+        a_music_choice(),
         Outcome::Trace(a_trace()),
         Outcome::Household(HouseholdReport {
             rehearsed: false,
@@ -386,6 +378,19 @@ fn the_first_of_them() -> Vec<Outcome> {
         Outcome::from(a_lifecycle("up", a_plan("media", Vec::new()))),
         Outcome::Credentials(lemonfiber_core::credential::Inventory::of(Vec::new())),
     ]
+}
+
+/// The format music is asked for in, recorded.
+fn a_music_choice() -> Outcome {
+    Outcome::Music(MusicReport {
+        offer: None,
+        replaces: None,
+        rehearsed: false,
+        choice: music_pick(),
+        disposition: Disposition::Recorded,
+        outcome: None,
+        changes: lemonfiber_core::quality::CHANGES.to_owned(),
+    })
 }
 
 /// How a shipped stack runs without lemonfiber.

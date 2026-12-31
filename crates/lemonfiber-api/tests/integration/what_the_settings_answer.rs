@@ -370,6 +370,12 @@ fn holding_settings(named: &str) -> (Ctx, std::path::PathBuf, std::path::PathBuf
     (ctx, env, at)
 }
 
+/// What `said` tells at `path`, null where it holds nothing there.
+fn told<'a>(said: &'a serde_json::Value, path: &str) -> &'a serde_json::Value {
+    static NOTHING: serde_json::Value = serde_json::Value::Null;
+    said.pointer(path).unwrap_or(&NOTHING)
+}
+
 /// Every setting lemonfiber or the stack reads, asked for without the yes, by the operator
 /// however they are known: each answers its review, and no file is written or changed.
 #[tokio::test]
@@ -387,20 +393,20 @@ async fn a_change_nobody_said_yes_to_leaves_every_file_as_it_was() {
         for caller in [Caller::Machine, Caller::Operator] {
             let asked = serde_json::json!({ "key": key, "value": "1", "wait": true });
             let (status, said) = changing(&ctx, caller, &asked).await;
-            if said["kind"] == "config" {
-                let review = &said["data"]["review"];
-                let stance = review["stance"].as_str().unwrap_or_default();
+            if told(&said, "/kind") == "config" {
+                let review = told(&said, "/data/review");
+                let stance = told(review, "/stance").as_str().unwrap_or_default();
                 assert_eq!(status, 200, "{key}: {said}");
                 assert!(["pending", "blocked"].contains(&stance), "{key}: {said}");
                 assert_eq!(
-                    review["offer"].is_string(),
+                    told(review, "/offer").is_string(),
                     stance == "pending",
                     "{key}: {said}"
                 );
                 offered += usize::from(stance == "pending");
             } else {
                 let taken = lemonfiber_core::error::codes::setting::TAKEN_ELSEWHERE.as_str();
-                assert_eq!(said["data"]["code"], taken, "{key}: {said}");
+                assert_eq!(told(&said, "/data/code"), taken, "{key}: {said}");
             }
             assert_eq!(everything(&at), before, "{key}");
         }
@@ -436,12 +442,19 @@ async fn a_change_is_written_once_the_offer_of_its_review_is_sent_back() {
         asked
     };
     let (_, read) = changing(&ctx, Caller::Operator, &asking(serde_json::json!({}))).await;
-    let review = &read["data"]["review"];
-    let offer = review["offer"].as_str().unwrap_or_default().to_owned();
-    assert_eq!(review["findings"]["stops"], serde_json::json!([]), "{read}");
+    let review = told(&read, "/data/review");
+    let offer = told(review, "/offer")
+        .as_str()
+        .unwrap_or_default()
+        .to_owned();
     assert_eq!(
-        review["findings"]["restarts"],
-        serde_json::json!([]),
+        told(review, "/findings/stops"),
+        &serde_json::json!([]),
+        "{read}"
+    );
+    assert_eq!(
+        told(review, "/findings/restarts"),
+        &serde_json::json!([]),
         "{read}"
     );
     assert!(!offer.is_empty() && held("on"), "{read}");
@@ -457,16 +470,16 @@ async fn a_change_is_written_once_the_offer_of_its_review_is_sent_back() {
     ] {
         let (status, said) = changing(&ctx, Caller::Operator, &asking(more)).await;
         assert_eq!(status, 200, "{said}");
-        assert_eq!(said["data"]["review"]["stance"], "pending", "{said}");
-        assert_eq!(said["data"]["review"]["offer"], offer.as_str(), "{said}");
+        assert_eq!(told(&said, "/data/review/stance"), "pending", "{said}");
+        assert_eq!(told(&said, "/data/review/offer"), offer.as_str(), "{said}");
         assert!(held("on"), "{said}");
     }
 
     let agreed = asking(serde_json::json!({ "offer": offer }));
     let (status, said) = changing(&ctx, Caller::Operator, &agreed).await;
     assert_eq!(status, 200, "{said}");
-    assert_eq!(said["data"]["review"]["stance"], "applied", "{said}");
-    assert!(said["data"]["review"]["offer"].is_null(), "{said}");
+    assert_eq!(told(&said, "/data/review/stance"), "applied", "{said}");
+    assert!(told(&said, "/data/review/offer").is_null(), "{said}");
     assert!(held("off"), "{said}");
 }
 
@@ -497,7 +510,7 @@ async fn a_credential_no_service_accepts_is_not_written_with_the_offer_that_stan
         let asked = serde_json::json!({ "key": "INDEXER_APIKEY", "value": "m1styped" });
 
         let (status, read) = changing(&ctx, Caller::Operator, &asked).await;
-        let offer = &read["data"]["review"]["offer"];
+        let offer = told(&read, "/data/review/offer");
         assert_eq!(status, 200, "{named}: {read}");
         assert!(offer.is_string(), "{named}: {read}");
         assert!(
@@ -510,11 +523,11 @@ async fn a_credential_no_service_accepts_is_not_written_with_the_offer_that_stan
             "key": "INDEXER_APIKEY", "value": "m1styped", "offer": offer,
         });
         let (status, said) = changing(&ctx, Caller::Operator, &agreed).await;
-        let review = &said["data"]["review"];
+        let review = told(&said, "/data/review");
         assert_eq!(status, 200, "{named}: {said}");
-        assert_eq!(review["stance"], "blocked", "{named}: {said}");
-        assert!(review["offer"].is_null(), "{named}: {said}");
-        let why = review["refusal"].to_string();
+        assert_eq!(told(review, "/stance"), "blocked", "{named}: {said}");
+        assert!(told(review, "/offer").is_null(), "{named}: {said}");
+        let why = told(review, "/refusal").to_string();
         assert!(
             why.contains(said_so) && why.contains("the one in force was kept"),
             "{named}: {said}"
