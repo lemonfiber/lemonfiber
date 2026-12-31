@@ -432,9 +432,7 @@ async fn routed(command: Command, ctx: &Ctx) -> Result<Outcome, Box<Problem>> {
         Command::Alerts(action) => appetite::alerts(ctx, action).map(Outcome::Alerts),
         Command::History => history::history(ctx).map(Outcome::History),
         Command::Migrate(action) => migration::migrate(ctx, action).await,
-        Command::QualityMusic { format, yes } => {
-            music::music(ctx, format, &yes).await.map(Outcome::Music)
-        }
+        Command::QualityMusic { format, yes } => music::chosen(ctx, format, &yes).await,
         Command::Trace(tracing) => traced(ctx, tracing).await,
         Command::Held(shelf) => held::asked(ctx, shelf).await,
         Command::Playing { member } => playing::asked(ctx, member.as_deref()).await,

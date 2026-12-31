@@ -450,14 +450,8 @@ async fn offered(
         ..review.findings.clone()
     };
     let findings = serde_json::to_string(&findings).unwrap_or_default();
-    let stranding = super::project::changing(ctx, key, value, false).await;
-    let read = [
-        key,
-        &wanted,
-        &was,
-        &findings,
-        &stranding.unwrap_or_default(),
-    ];
+    let moved = super::project::changing(ctx, key, value, false).await;
+    let read = [key, &wanted, &was, &findings, &moved.unwrap_or_default()];
     let coming = review
         .findings
         .active

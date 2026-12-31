@@ -22,6 +22,15 @@ use crate::reconfigure::Yes;
 const AGAIN: &str = "This format is the one on record already, so nothing on record changes: \
                      it is only applied to the music service again.";
 
+/// [`music`], as the outcome a command answers with.
+pub(super) async fn chosen(
+    ctx: &Ctx,
+    format: Format,
+    yes: &Yes,
+) -> Result<super::Outcome, Box<Problem>> {
+    music(ctx, format, yes).await.map(super::Outcome::Music)
+}
+
 /// Record the audio format for music and apply it to the music service, reporting what
 /// became of both.
 ///
