@@ -47,6 +47,7 @@ pub(super) async fn installed(
             installing::Answered::Unanswered(offline) => {
                 let mut unstarted = installing::unstarted(action.name(), report.plan, offline);
                 unstarted.watched = crate::seed::run::unwatching(ctx, forms, &[]).await;
+                unstarted.first.opened = crate::app::plugins::cut_off::said(ctx).await;
                 return Ok(ControlFlow::Break(unstarted));
             }
             installing::Answered::Installed(brought) => installed = brought,
