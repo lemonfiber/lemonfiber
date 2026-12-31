@@ -333,7 +333,21 @@ async fn an_update_on_a_stack_with_one_form_backs_up_that_form_and_keeps_it_the_
     let machine = running(Machine::coming(Coming::Answering), &["sonarr"]);
     let archive = Kept::writing(true);
     let (context, journal) = recording(&machine, &archive, "one-form");
-    let beside = journal.with_file_name("data").join("stack").join(".env");
+    let stack = journal.with_file_name("data").join("stack");
+    let beside = stack.join(".env");
+    for ran in [
+        "bazarr",
+        "caddy",
+        "flaresolverr",
+        "nzbhydra2",
+        "prowlarr",
+        "sonarr",
+        "trackarr",
+    ] {
+        let kept = stack.join("config").join(ran);
+        assert!(std::fs::create_dir_all(&kept).is_ok());
+        assert!(std::fs::write(kept.join("kept"), ran).is_ok());
+    }
     let up = Command::Up {
         forms: vec!["tv".to_owned()],
         offer: None,
