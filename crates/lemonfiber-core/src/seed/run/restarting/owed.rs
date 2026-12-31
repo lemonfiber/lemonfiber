@@ -6,28 +6,29 @@
 use std::collections::BTreeSet;
 
 use crate::app::record::{beside, changed};
-use crate::app::targets::beside_env;
 use crate::app::Ctx;
 use crate::config::paths::OWED_RESTARTS as RECORD;
-use crate::error::Problem;
+use crate::seed::State;
 
 /// Whether `service` is owed a restart.
 pub(in crate::seed::run) fn owes(ctx: &Ctx, service: &str) -> bool {
     beside::<BTreeSet<String>>(ctx, RECORD).contains(service)
 }
 
-/// Note that `service` is owed a restart, where there is anywhere to keep it.
+/// Note that `service` is owed a restart: whether it already was.
 ///
 /// # Errors
 ///
-/// Where the note cannot be written.
-pub(in crate::seed::run) fn noted(ctx: &Ctx, service: &str) -> Result<(), Box<Problem>> {
-    if beside_env(ctx, RECORD).is_none() {
-        return Ok(());
-    }
+/// What a connection rests in where the note cannot be written, so nothing is handed over.
+pub(in crate::seed::run) fn noted(ctx: &Ctx, service: &str) -> Result<bool, State> {
+    let before = owes(ctx, service);
     changed(ctx, RECORD, &mut |owed: &mut BTreeSet<String>| {
         owed.insert(service.to_owned());
     })
+    .map_err(|problem| State::Failed {
+        detail: problem.summary,
+    })?;
+    Ok(before)
 }
 
 /// Let go of the note that `service` is owed a restart. One that cannot be let go of has it

@@ -72,15 +72,16 @@ impl Restarting {
         ctx: &Ctx,
         apply: impl std::future::Future<Output = Result<Applied, Failure>>,
     ) -> State {
-        let owed = self.owes(ctx);
-        if let Err(problem) = owed::noted(ctx, &self.upstream) {
-            return State::Failed {
-                detail: problem.summary,
-            };
+        match owed::noted(ctx, &self.upstream) {
+            Ok(owed) => self.applied(ctx, owed, apply.await).await,
+            Err(unnoted) => unnoted,
         }
-        let applied = apply
-            .await
-            .map(|applied| if owed { Applied::OnRestart } else { applied });
+    }
+
+    /// What `applied` comes to, as [`Self::applying`] says it, the upstream having `owed` a
+    /// restart before it.
+    async fn applied(&self, ctx: &Ctx, owed: bool, applied: Result<Applied, Failure>) -> State {
+        let applied = applied.map(|applied| if owed { Applied::OnRestart } else { applied });
         let state = self.taken_up(ctx, applied).await;
         if matches!(state, State::Wired | State::Restarted { .. }) {
             owed::settled(ctx, &self.upstream);

@@ -397,6 +397,12 @@
         "why": "A start says how many are left and which command makes them, until a wiring leaves none."
       },
       {
+        "at": "/srv/lemonfiber/owed-restarts.json",
+        "secret": false,
+        "what": "which services were handed something they have not started again to read",
+        "why": "A service reads some of what it is handed only as it starts, and answers it as held before that. One named here is handed it and started again by the next wiring, and is let go of once it has started or its container is taken away."
+      },
+      {
         "at": "/srv/lemonfiber/repairs.json",
         "secret": false,
         "what": "every repair lemonfiber carried out",

@@ -47,10 +47,8 @@ pub(super) async fn seed_proxies(
             ours: Some(door),
         },
         Ok(_) => match owed::noted(ctx, server.id()) {
-            Err(problem) => State::Failed {
-                detail: problem.summary,
-            },
-            Ok(()) => match trusted(client.as_ref(), &door).await {
+            Err(unnoted) => unnoted,
+            Ok(_) => match trusted(client.as_ref(), &door).await {
                 Ok(()) => {
                     owed::settled(ctx, server.id());
                     State::Wired

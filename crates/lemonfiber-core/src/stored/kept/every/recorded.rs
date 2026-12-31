@@ -331,6 +331,15 @@ pub(super) const RECORDED: &[Entry] = &[
         at: Paths::unconnected,
     },
     Entry {
+        accessor: "owed_restarts",
+        what: "which services were handed something they have not started again to read",
+        why: "A service reads some of what it is handed only as it starts, and answers it as \
+              held before that. One named here is handed it and started again by the next \
+              wiring, and is let go of once it has started or its container is taken away.",
+        secret: false,
+        at: Paths::owed_restarts,
+    },
+    Entry {
         accessor: "repairs",
         what: "every repair lemonfiber carried out",
         why: "Each repair and what it came to, the ones that changed nothing included, so a \

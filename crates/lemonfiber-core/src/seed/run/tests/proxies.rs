@@ -110,6 +110,22 @@ async fn a_server_not_started_again_is_started_by_the_next_pass() {
     );
 }
 
+/// A server whose restart cannot be noted is told nothing.
+#[tokio::test(start_paused = true)]
+async fn a_server_whose_restart_cannot_be_noted_is_left_as_it_is() {
+    let http = serving(NOBODY, THE_DOOR);
+    let ctx = proxies_ctx("proxies-unnoted", true, http.clone());
+    let at = crate::app::targets::beside_env(&ctx, crate::config::paths::OWED_RESTARTS);
+    assert!(at.is_some_and(|at| std::fs::write(at, "not a record").is_ok()));
+
+    let (state, restarted) = seeded(&ctx, &http, Some(DOOR.to_owned())).await;
+
+    assert!(matches!(state, Some(State::Failed { .. })), "{state:?}");
+    assert!(!restarted);
+    let told = media::serve("trust_only");
+    assert!(!http.requests().iter().any(|one| one.url.ends_with(told)));
+}
+
 /// A rehearsal says what it would trust and writes nothing.
 #[tokio::test(start_paused = true)]
 async fn a_rehearsal_says_what_it_would_trust_and_writes_nothing() {
