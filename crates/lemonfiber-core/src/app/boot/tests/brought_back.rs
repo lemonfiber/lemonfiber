@@ -165,7 +165,8 @@ async fn an_engine_that_answers_late_has_what_it_brought_back_stopped() {
 }
 
 /// A drive that does not answer the first look is looked for again: stopped over where it is
-/// then away, and left alone where it only answered late.
+/// then away, and left alone where it only answered late. On a machine that starts nothing at
+/// boot, where no start asked for after it looks for the drive again.
 #[tokio::test(start_paused = true)]
 async fn a_drive_silent_at_first_is_looked_for_again() {
     for (name, looks, stopped) in [
@@ -173,6 +174,9 @@ async fn a_drive_silent_at_first_is_looked_for_again() {
         ("boot-silent-there", vec![Presence::On(9)], false),
     ] {
         let (ctx, runner) = machine(name, &["jellyfin"], Vec::new(), spoke(""));
+        let mut returning = Returning::default().answering(false);
+        returning.started(&["library".to_owned()]);
+        asked(&ctx, &returning);
         let slow = Drive::settling(looks).starting(Duration::from_secs(60));
         let _ = run(&ctx.with_volume(Arc::new(slow))).await;
         assert_eq!(!told(&runner, "stop").is_empty(), stopped, "{name}");
