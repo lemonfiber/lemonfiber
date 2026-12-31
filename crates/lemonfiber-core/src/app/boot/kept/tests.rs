@@ -277,7 +277,7 @@ async fn a_boot_after_which_a_service_did_not_stay_up_is_read_as_failed_naming_i
         because: None,
     }];
 
-    confirmed(&ctx, &report).await;
+    confirmed(&ctx, &report, None).await;
 
     let kept = read(&ctx).await.unwrap_or_default();
     assert_eq!(

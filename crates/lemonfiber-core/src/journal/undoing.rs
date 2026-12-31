@@ -161,6 +161,13 @@ impl Action {
         }
     }
 
+    /// Revoke the key `name`.
+    fn revoke(name: &str) -> Self {
+        Self::Revoke {
+            name: name.to_owned(),
+        }
+    }
+
     /// Leave the guard that took `service`'s place on its plugin.
     fn unmoved(service: &str) -> Self {
         Self::Unmoved {
@@ -243,9 +250,7 @@ impl Change {
                 previous,
                 ..
             } => Action::reconfigure(resource, id, field, previous.as_deref()),
-            Kind::KeyMinted { name, .. } | Kind::KeyCollected { name, .. } => {
-                Action::Revoke { name: name.clone() }
-            }
+            Kind::KeyMinted { name, .. } | Kind::KeyCollected { name, .. } => Action::revoke(name),
             Kind::KeyRevoked { name, .. } => Action::Reinstate { name: name.clone() },
             Kind::DeviceKeyRegistered { name, .. } => Action::RevokeDevice { name: name.clone() },
             Kind::DeviceKeyRevoked { name } => Action::ReinstateDevice { name: name.clone() },

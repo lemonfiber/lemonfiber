@@ -639,6 +639,7 @@ that it is a fault of the stack.
 | `REISSUE-8` | `STILL_ON` | error | 1 | 500 | 0.20.0 | Said where a device is lost, no new way in could be made and the account is on still. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `REISSUE-9` | `HELD_OUTSIDE` | error | 1 | 500 | 0.20.0 | Said where a service outside the stack holds the account named, and its password. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `REISSUE-10` | `SHARE_STAYS` | error | 1 | 500 | 0.20.0 | Said where a device is lost whose person signs in with an account held outside the stack. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `REISSUE-11` | `STILL_ADMINISTERS` | error | 1 | 500 | 0.20.0 | Said where somebody switched off administers the media server still. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `REMOVE` — taking somebody out of the household
 
