@@ -39,7 +39,6 @@ fn service(id: &str, port: u16) -> lemonfiber_manifest::Service {
         claim: Vec::new(),
         secret: Vec::new(),
         depends_on: Vec::new(),
-        grants: Vec::new(),
         host_managed: false,
         memory_mib: None,
         mem_limit_mib: None,

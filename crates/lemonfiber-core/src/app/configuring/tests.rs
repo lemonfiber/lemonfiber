@@ -466,7 +466,7 @@ async fn setting_the_key_somebody_typed_into_the_file_puts_it_in_force_and_takes
         Some("new-key")
     );
     let file = store::read(&path).unwrap_or_default();
-    assert_eq!(file.written(INDEXER_APIKEY_KEY), None);
+    assert_eq!(file.get(INDEXER_APIKEY_KEY), None);
 }
 
 #[tokio::test]

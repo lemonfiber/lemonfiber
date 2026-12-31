@@ -54,7 +54,6 @@ pub(super) fn manifest_service(id: &str, port: Option<u16>) -> lemonfiber_manife
         claim: Vec::new(),
         secret: Vec::new(),
         depends_on: Vec::new(),
-        grants: Vec::new(),
         host_managed: false,
         memory_mib: None,
         mem_limit_mib: None,
