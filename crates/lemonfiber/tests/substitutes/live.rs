@@ -594,7 +594,11 @@ fn grabbed(core: &Core, site: &Site, asked: &Asked) {
     );
 }
 
-/// The newest change the run made, undone.
+/// The operation history names a change under that lemonfiber saw in the operator's own overlay
+/// and did not make, which no undo puts back.
+const SEEN: &str = "overlay";
+
+/// The newest change lemonfiber made in the run, undone.
 ///
 /// # Panics
 ///
@@ -604,8 +608,12 @@ fn undone(core: &Core) {
     step(&history, "history");
     let stamp = history
         .said
-        .pointer("/data/changes/0/at")
-        .and_then(serde_json::Value::as_u64);
+        .pointer("/data/changes")
+        .and_then(serde_json::Value::as_array)
+        .into_iter()
+        .flatten()
+        .find(|change| change.get("operation").and_then(serde_json::Value::as_str) != Some(SEEN))
+        .and_then(|change| change.get("at")?.as_u64());
     assert!(stamp.is_some(), "nothing to undo:\n{}", history.printed);
     if let Some(stamp) = stamp {
         step(&core.agreed(&["undo", &stamp.to_string()]), "undo");
