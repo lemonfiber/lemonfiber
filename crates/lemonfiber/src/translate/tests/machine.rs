@@ -112,6 +112,7 @@ fn removing_asked(
         confirm: true,
         agreed: agreed.map(str::to_owned),
         wait,
+        leave_volumes: false,
     }
 }
 

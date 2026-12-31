@@ -327,3 +327,21 @@ fn the_project_name_is_what_correlates_containers_back_to_services() {
         Some(true)
     );
 }
+
+#[test]
+fn a_start_creates_no_container_of_a_service_it_leaves_out_and_nothing_else_changes() {
+    let words = |text: &str| -> Vec<String> { text.split(' ').map(str::to_owned).collect() };
+    let left_out = ["books", "tv"].map(str::to_owned).into_iter().collect();
+    let start = words("docker compose up --detach --no-recreate -- web");
+
+    assert_eq!(
+        super::without(&start, &left_out),
+        words("docker compose up --detach --scale=tv=0 --scale=books=0 --no-recreate -- web")
+    );
+    assert_eq!(
+        super::without(&start, &std::collections::BTreeSet::new()),
+        start
+    );
+    let stop = words("docker compose stop -- books");
+    assert_eq!(super::without(&stop, &left_out), stop);
+}

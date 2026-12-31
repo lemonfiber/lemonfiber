@@ -27,6 +27,8 @@ pub struct Removing {
     pub agreement: Option<String>,
     /// Whether anything still coming down is let finish before the services stop.
     pub waiting: Waiting,
+    /// Whether what a service keeps in volumes nobody named is left there.
+    pub leaves_volumes: bool,
 }
 
 impl Removing {
@@ -39,6 +41,7 @@ impl Removing {
             confirm: false,
             agreement: None,
             waiting: Waiting::Never,
+            leaves_volumes: false,
         }
     }
 
@@ -60,6 +63,13 @@ impl Removing {
     #[must_use]
     pub fn waiting(mut self, waiting: Waiting) -> Self {
         self.waiting = waiting;
+        self
+    }
+
+    /// The same request, leaving what a service keeps in volumes nobody named there.
+    #[must_use]
+    pub const fn leaving_volumes(mut self, leaves_volumes: bool) -> Self {
+        self.leaves_volumes = leaves_volumes;
         self
     }
 

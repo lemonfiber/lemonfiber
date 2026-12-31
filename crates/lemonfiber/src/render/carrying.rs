@@ -1,0 +1,80 @@
+//! What became of the files services kept in volumes nobody named, and how to clear the old
+//! copies up.
+
+use lemonfiber_core::bytes::humanize;
+use lemonfiber_core::model::{Carried, CarriedOver};
+
+use super::Lines;
+
+/// How many links left out are named one by one.
+const NAMED: usize = 5;
+
+/// What was carried over, what was not and why, and which volume may go once it was looked at.
+pub(super) fn said(over: &CarriedOver) -> Lines {
+    let mut lines = Lines::default();
+    for one in &over.carried {
+        lines.put(format!(
+            "{}: {} files ({}) were copied to {}.",
+            one.service,
+            one.files,
+            humanize(one.bytes),
+            one.to
+        ));
+        lines.put(format!(
+            "  The old copy is still in the Docker volume {}. Look whether everything is there, \
+             then remove that one volume: docker volume rm {}",
+            one.volume, one.volume
+        ));
+        lines.put("  Do not use docker volume prune for it: that takes other volumes along.");
+        if let Some(aside) = &one.aside {
+            lines.put(format!(
+                "  An earlier copy, made before {} went on in the volume, was kept as {aside}.",
+                one.service
+            ));
+        }
+        if !one.links.is_empty() {
+            lines.put(links(one));
+        }
+    }
+    for one in &over.uncarried {
+        lines.put(format!(
+            "{}: its files could not be copied out of its Docker volume, so it was left as it \
+             was: {}.",
+            one.service, one.why
+        ));
+        lines.put(format!("  {}.", one.remedy));
+    }
+    for one in &over.outside {
+        lines.put(format!(
+            "{}: the Docker volume {} holds files that are not in {}, which held others already. \
+             Nothing was copied, and the volume is as it was.",
+            one.service, one.volume, one.to
+        ));
+    }
+    for one in &over.lost {
+        lines.put(format!(
+            "{}: the Docker volume {} it kept files in is gone, so nothing could be copied to {}.",
+            one.service, one.volume, one.to
+        ));
+    }
+    lines
+}
+
+/// Which links of `one` were left out.
+fn links(one: &Carried) -> String {
+    let named: Vec<&str> = one.links.iter().take(NAMED).map(String::as_str).collect();
+    let more = one.links.len().saturating_sub(NAMED);
+    let more = if more == 0 {
+        String::new()
+    } else {
+        format!(" and {more} more")
+    };
+    format!(
+        "  Links are not copied. Left out: {} ({}{more}).",
+        one.links.len(),
+        named.join(", ")
+    )
+}
+
+#[cfg(test)]
+mod tests;

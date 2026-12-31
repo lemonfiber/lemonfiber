@@ -23,9 +23,10 @@ use crate::app::{Ctx, Waiting};
 use crate::autostart::run::halted;
 use crate::backup::run::spared;
 use crate::error::codes::backup::NOTHING_TO_KEEP;
+use crate::error::codes::gone::FILES_NOT_CARRIED;
 use crate::error::codes::gone::{NOT_BACKED_UP, NOT_MARKED};
 use crate::error::{Problem, Remedy, State};
-use crate::model::StillGoing;
+use crate::model::{CarriedOver, StillGoing, Uncarried};
 use crate::platform::Environment;
 use crate::stack::compose::Action;
 use crate::uninstall::{Backups, Left, Manifest, Removal, Sort, Tier};
@@ -75,7 +76,7 @@ pub(super) async fn remove(
     tier: Tier,
     manifest: &Manifest,
     waiting: Waiting,
-) -> Result<(Removal, Vec<StillGoing>), Box<Problem>> {
+) -> Result<(Removal, Vec<StillGoing>, CarriedOver), Box<Problem>> {
     if waiting == Waiting::ForTheDownloads {
         drained(ctx, Clients::EVERY, &GO_AHEAD).await?;
     }
@@ -96,7 +97,11 @@ async fn removed(
     claim: &Claim,
     tier: Tier,
     manifest: &Manifest,
-) -> Result<(Removal, Vec<StillGoing>), Box<Problem>> {
+) -> Result<(Removal, Vec<StillGoing>, CarriedOver), Box<Problem>> {
+    let over = match tier {
+        Tier::Services => brought_along(ctx).await?,
+        Tier::Stop | Tier::Configuration | Tier::Media => CarriedOver::default(),
+    };
     let mut went = Went::default();
     let alone = backups(ctx).is_some_and(|left| left.alone);
     let rested = match tier {
@@ -142,7 +147,52 @@ async fn removed(
             left: went.left,
         }
     };
-    Ok((removal, went.still_going))
+    Ok((removal, went.still_going, over))
+}
+
+/// Carry over what the services keep in volumes nobody named, since only the containers this
+/// tier takes away point to it. Nothing where the operator said that the files stay there.
+///
+/// # Errors
+///
+/// Where the files of a service could not be carried over. Nothing has been removed then.
+async fn brought_along(ctx: &Ctx) -> Result<CarriedOver, Box<Problem>> {
+    if ctx.carrying.lets_be() {
+        return Ok(CarriedOver::default());
+    }
+    let listed = ctx.seams.engine.list(&ctx.settings.project).await;
+    let mut services: Vec<String> = listed
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|one| !one.one_off)
+        .map(|one| one.service)
+        .collect();
+    services.sort();
+    services.dedup();
+    let mounts = |service: &str| crate::app::project::mounted(ctx, service);
+    crate::app::project::into_their_trees(ctx, &services, &mounts)
+        .await
+        .map_err(|refused| Box::new(not_carried(&refused)))
+}
+
+/// The refusal for a removal that would lose sight of the files of a service.
+fn not_carried(refused: &Uncarried) -> Problem {
+    Problem::new(
+        FILES_NOT_CARRIED,
+        format!("The files {} keeps could not come along", refused.service),
+        format!(
+            "Nothing has been removed. {} keeps files in a Docker volume without a name, and \
+             taking its container away would lose sight of them.",
+            refused.service
+        ),
+        Remedy::new(refused.remedy.clone()),
+    )
+    .or_try(
+        Remedy::new("Leave the files where they are, in a volume only Docker lists")
+            .with_detail("lemonfiber uninstall services --confirm --leave-volumes"),
+    )
+    .with_detail(refused.why.clone())
+    .in_state(State::Actionable)
 }
 
 /// Take the backup that comes before a removal, unless the backups are all there is, and note

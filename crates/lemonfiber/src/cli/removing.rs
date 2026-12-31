@@ -44,4 +44,8 @@ pub struct RawRemoving {
     /// Let anything still coming down finish before the services stop.
     #[arg(long)]
     pub wait: bool,
+    /// Leave what a service keeps in Docker volumes without a name there, instead of copying
+    /// it to a directory first. Only Docker lists those volumes afterwards.
+    #[arg(long)]
+    pub leave_volumes: bool,
 }

@@ -58,6 +58,8 @@ struct Noted {
     /// Each service whose files could not be carried over and that has no container, which a
     /// start leaves out.
     absent: BTreeSet<String>,
+    /// Whether the operator said that such files stay where they are.
+    is_let_be: bool,
 }
 
 impl Carrying {
@@ -72,6 +74,16 @@ impl Carrying {
     /// Note that no start creates a container of `service`.
     fn left_out(&self, service: &str) {
         self.with(|noted| noted.absent.insert(service.to_owned()));
+    }
+
+    /// Leave the files where they are for the rest of this act, as the operator said.
+    pub(crate) fn let_be(&self) {
+        self.with(|noted| noted.is_let_be = true);
+    }
+
+    /// Whether the files are left where they are.
+    pub(crate) fn lets_be(&self) -> bool {
+        self.with(|noted| noted.is_let_be)
     }
 
     /// What was noted, and nothing of it any more.
@@ -163,6 +175,9 @@ pub(crate) async fn carried_over(
     mounts: &(dyn Fn(&str) -> Vec<Mounting> + Send + Sync),
 ) -> CarriedOver {
     let mut over = CarriedOver::default();
+    if ctx.carrying.lets_be() {
+        return over;
+    }
     let containers = match ctx.seams.engine.list(&ctx.settings.project).await {
         Ok(listed) => listed,
         Err(failure) => {
@@ -608,9 +623,75 @@ fn moving(service: &str, load: &Load, runs: bool) -> String {
     )
 }
 
+/// Carry over all that `services`, whose containers go for good, kept in volumes nobody named:
+/// into what `mounts` says they mount there, or into a directory of the service's own tree
+/// named after the path inside its container.
+///
+/// # Errors
+///
+/// The first service whose files could not be carried over, or whose place for them holds
+/// others.
+pub(crate) async fn into_their_trees(
+    ctx: &Ctx,
+    services: &[String],
+    mounts: &(dyn Fn(&str) -> Vec<Mounting> + Send + Sync),
+) -> Result<CarriedOver, Uncarried> {
+    let had = had(ctx, services).await;
+    let places = |service: &str| {
+        let mut places = mounts(service);
+        let more: Vec<Mounting> = had
+            .iter()
+            .filter(|(whose, at)| whose == service && !places.iter().any(|one| one.at == *at))
+            .filter_map(|(_, at)| unmounted(ctx, service, at))
+            .collect();
+        places.extend(more);
+        places
+    };
+    let mut over = carried_over(ctx, (services, &[]), &places).await;
+    if !over.uncarried.is_empty() {
+        return Err(over.uncarried.swap_remove(0));
+    }
+    match over.outside.first() {
+        Some(outside) => Err(occupied(outside)),
+        None => Ok(over),
+    }
+}
+
+/// Each path inside a container of one of `services` a volume nobody named is mounted at, with
+/// the service.
+async fn had(ctx: &Ctx, services: &[String]) -> Vec<(String, String)> {
+    let listed = ctx.seams.engine.list(&ctx.settings.project).await;
+    let mut had = Vec::new();
+    for container in listed.unwrap_or_default() {
+        if container.one_off || !services.contains(&container.service) {
+            continue;
+        }
+        let volumes = ctx.seams.engine_volumes.nameless(&container.id).await;
+        had.extend(
+            volumes
+                .unwrap_or_default()
+                .iter()
+                .map(|one| (container.service.clone(), said(&one.at))),
+        );
+    }
+    had
+}
+
+/// The refusal over `outside`, whose place holds other files.
+fn occupied(outside: &Outside) -> Uncarried {
+    Uncarried {
+        service: outside.service.clone(),
+        why: format!(
+            "{} holds other files already, and those in the volume {} would be left out",
+            outside.to, outside.volume
+        ),
+        remedy: format!("Move what is in {} elsewhere", outside.to),
+    }
+}
+
 /// The directory of `service` its files at `at` go to where the version installed mounts
 /// nothing there, or nothing where `at` is no path a service mounts at.
-pub(crate) fn unmounted(ctx: &Ctx, service: &str, at: &str) -> Option<Mounting> {
+fn unmounted(ctx: &Ctx, service: &str, at: &str) -> Option<Mounting> {
     let inside = at.strip_prefix('/')?;
     lemonfiber_manifest::container::is_source(inside).then_some(())?;
     Some(Mounting {

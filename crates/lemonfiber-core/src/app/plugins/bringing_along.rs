@@ -3,11 +3,11 @@
 
 use std::path::Path;
 
-use super::super::project::{aimed, carried_over, unmounted, Mounting};
+use super::super::project::{aimed, carried_over, into_their_trees, Mounting};
 use super::super::Ctx;
 use crate::error::codes::plugin::FILES_NOT_CARRIED;
 use crate::error::{Problem, Remedy, State};
-use crate::model::{CarriedOver, Outside};
+use crate::model::CarriedOver;
 use crate::plugin::{mount_tree, Installed, Register};
 use crate::ports::docker::Lifecycle;
 use crate::stack::compose::Action;
@@ -87,33 +87,18 @@ pub(super) async fn before_a_removal(
 ) -> Result<CarriedOver, Box<Problem>> {
     let names = services(going);
     let running = living(ctx, &names).await;
-    let had = had(ctx, &names).await;
-    let mounts = |service: &str| {
-        let mut mounts = declared(going, stack, service);
-        let more: Vec<Mounting> = had
-            .iter()
-            .filter(|(whose, at)| whose == service && !mounts.iter().any(|one| one.at == *at))
-            .filter_map(|(_, at)| unmounted(ctx, service, at))
-            .collect();
-        mounts.extend(more);
-        mounts
-    };
-    let over = carried_over(ctx, (&names, &[]), &mounts).await;
-    let refused = over
-        .uncarried
-        .first()
-        .map(|one| (one.service.clone(), one.why.clone(), one.remedy.clone()))
-        .or_else(|| over.outside.first().map(occupied));
-    let Some((service, why, remedy)) = refused else {
-        return Ok(over);
+    let mounts = |service: &str| declared(going, stack, service);
+    let refused = match into_their_trees(ctx, &names, &mounts).await {
+        Ok(over) => return Ok(over),
+        Err(refused) => refused,
     };
     started_again(ctx, &running).await;
     Err(Box::new(
         kept(
             format!("{} was not removed", going.plugin),
-            &service,
-            &why,
-            &remedy,
+            &refused.service,
+            &refused.why,
+            &refused.remedy,
         )
         .or_try(
             Remedy::new("Leave the files where they are, in a volume only Docker lists")
@@ -123,39 +108,6 @@ pub(super) async fn before_a_removal(
                 )),
         ),
     ))
-}
-
-/// Each path inside a container of one of `services` a volume nobody named is mounted at, with
-/// the service.
-async fn had(ctx: &Ctx, services: &[String]) -> Vec<(String, String)> {
-    let listed = ctx.seams.engine.list(&ctx.settings.project).await;
-    let mut had = Vec::new();
-    for container in listed.unwrap_or_default() {
-        if container.one_off || !services.contains(&container.service) {
-            continue;
-        }
-        let volumes = ctx.seams.engine_volumes.nameless(&container.id).await;
-        let at = |one: crate::ports::docker::Nameless| one.at.display().to_string();
-        had.extend(
-            volumes
-                .unwrap_or_default()
-                .into_iter()
-                .map(|one| (container.service.clone(), at(one))),
-        );
-    }
-    had
-}
-
-/// Why the files of `outside` were not carried over: their place holds others.
-fn occupied(outside: &Outside) -> (String, String, String) {
-    (
-        outside.service.clone(),
-        format!(
-            "{} holds other files already, and those in the volume {} would be left out",
-            outside.to, outside.volume
-        ),
-        format!("Move what is in {} elsewhere", outside.to),
-    )
 }
 
 /// Start the containers of `services` again, as they are.

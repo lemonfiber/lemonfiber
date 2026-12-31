@@ -41,6 +41,7 @@ fn every_state_a_removal_ends_in_renders() {
     ] {
         let rendered = answer(
             &Outcome::Uninstall(Uninstall {
+                carried_over: lemonfiber_core::model::CarriedOver::default(),
                 rehearsed: false,
                 manifest: one.manifest.clone(),
                 removal,
@@ -73,6 +74,7 @@ fn a_removal_over_only_the_backups_says_they_are_all_there_was() {
     };
     let rendered = |gone: Vec<String>| {
         let report = Uninstall {
+            carried_over: lemonfiber_core::model::CarriedOver::default(),
             rehearsed: false,
             manifest: Manifest {
                 backups: Some(left.clone()),
@@ -99,6 +101,7 @@ fn a_removal_over_only_the_backups_says_they_are_all_there_was() {
     assert!(nothing.contains("prunes its own: one.tar.gz, made 2026-08-17T00:00:00 UTC"));
     assert!(nothing.contains("There was nothing else of lemonfiber's to remove."));
     let partial = Uninstall {
+        carried_over: lemonfiber_core::model::CarriedOver::default(),
         removal: Removal::Partial {
             gone: Vec::new(),
             credentials: Vec::new(),
@@ -125,6 +128,7 @@ fn a_removal_that_keeps_none_of_what_it_lists_counts_only_what_goes() {
 
     let one = a_removal();
     let whole = Uninstall {
+        carried_over: lemonfiber_core::model::CarriedOver::default(),
         rehearsed: false,
         manifest: Manifest {
             items: one
@@ -154,6 +158,7 @@ fn a_removal_that_found_nothing_says_so() {
     use lemonfiber_core::uninstall::{Confidence, Manifest, Removal, Tier, Uninstall};
 
     let nothing = Uninstall {
+        carried_over: lemonfiber_core::model::CarriedOver::default(),
         rehearsed: false,
         manifest: Manifest {
             tier: Tier::Stop,
@@ -508,6 +513,7 @@ fn a_removal_says_which_of_what_went_was_a_job() {
         secret: false,
     };
     let report = Uninstall {
+        carried_over: lemonfiber_core::model::CarriedOver::default(),
         rehearsed: false,
         manifest: Manifest {
             items: vec![job("boot"), job("watch")],

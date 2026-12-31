@@ -616,6 +616,7 @@ fn a_removal() -> lemonfiber_core::uninstall::Uninstall {
             }],
         },
         still_going: Vec::new(),
+        carried_over: lemonfiber_core::model::CarriedOver::default(),
     }
 }
 

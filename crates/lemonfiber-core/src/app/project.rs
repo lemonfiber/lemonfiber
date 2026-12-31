@@ -51,7 +51,7 @@ use crate::wiring::Chosen;
 
 pub(crate) use alongside::{activating, alongside, fence_beside};
 pub use carrying::Carrying;
-pub(crate) use carrying::{carried_over, mounted, unmounted, Mounting};
+pub(crate) use carrying::{carried_over, into_their_trees, mounted, Mounting};
 use coming::awaited;
 pub(crate) use coming::coming;
 pub(crate) use converging::{

@@ -37,3 +37,6 @@ pub(super) async fn down(ctx: &Ctx, command: &[String]) -> Vec<String> {
     let _ = ctx.seams.runner.run(&stop).await;
     crate::app::project::aimed(ctx, &going, &Action::Remove(going.clone()))
 }
+
+#[cfg(test)]
+mod tests;

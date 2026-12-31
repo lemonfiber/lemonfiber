@@ -44,6 +44,7 @@ pub(super) fn removal(one: &Removal) -> Lines {
         "    ",
     ));
     lines.extend(super::reversal(&one.went_back));
+    lines.extend(crate::render::carrying::said(&one.carried_over));
     lines
 }
 

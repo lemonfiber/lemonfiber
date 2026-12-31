@@ -300,6 +300,7 @@ pub(crate) fn a_lifecycle(action: &str, plan: Plan) -> LifecycleReport {
         unwatched: None,
         left_over: Vec::new(),
         still_going: Vec::new(),
+        carried_over: lemonfiber_core::model::CarriedOver::default(),
         fencing: None,
         unfenced: Vec::new(),
         narrowed: None,

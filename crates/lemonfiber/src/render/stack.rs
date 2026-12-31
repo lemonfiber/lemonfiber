@@ -271,6 +271,7 @@ pub(crate) fn lifecycle(report: &LifecycleReport) -> Lines {
     lines.extend(left_out(&report.plan));
     lines.extend(super::left_over::left_over(report));
     lines.extend(super::left_over::still_going(&report.still_going));
+    lines.extend(super::carrying::said(&report.carried_over));
     for unfenced in report.unfenced.iter().chain(&report.unegressed) {
         lines.put(format!("left out: {unfenced}"));
     }
