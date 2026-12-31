@@ -246,13 +246,9 @@ pub async fn start_progress(
             unsettled: crate::seed::run::left(installed.unsettled, report.guards.iter()),
             watched: crate::seed::run::lost(installed.watched, report.guards.iter()),
         });
-    let progress = ctx
-        .seams
-        .runner
-        .stream(&command)
-        .await
-        .map_err(|err| Box::new(err.problem()))?;
-    Ok((progress, held))
+    let launch = super::launching::Launch::of(ctx, &addressed).beside(&held);
+    let (progress, footing) = launch.streamed(&command).await?;
+    Ok((progress, held.standing_on(footing)))
 }
 
 /// What a start came to, once its command has run and its services have settled.
@@ -293,8 +289,10 @@ pub async fn started(
     report.narrowed = super::super::autostart::narrowed(ctx, &action, forms, &report);
     super::super::autostart::noted(ctx, &action, forms, &report);
     super::super::scheduled::started(ctx, &action, &report);
+    if let Some(lost) = before.footing().gone(ctx, status == Some(0)).await {
+        return Err(super::launching::claimed(ctx, lost, before, &addressed).await);
+    }
     if status == Some(0) {
-        super::grounded::came_up(ctx).await?;
         settled_into(ctx, &manifest, &mut report, (&action, &addressed, before)).await?;
     } else {
         fell_short_into(ctx, &manifest, &mut report, &addressed).await;

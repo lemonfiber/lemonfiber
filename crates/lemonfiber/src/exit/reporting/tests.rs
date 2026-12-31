@@ -36,6 +36,38 @@ fn a_failure_cannot_carry_an_instruction_to_the_terminal() {
     assert!(said.contains("database is locked"), "{said}");
 }
 
+/// What produced a failure is said below its own way out, with how that is put right, and so is
+/// what produced that.
+#[test]
+fn a_failure_says_what_produced_it_and_how_that_is_put_right() {
+    let problem = |code, said: &str, way: &str| {
+        Problem::new(Code::new(code), said, "it cost this.", Remedy::new(way))
+    };
+    let root = problem("TEST-3", "the disk is full", "Make room on it");
+    let cause = problem(
+        "TEST-2",
+        "the archive was not written",
+        "Choose another folder",
+    )
+    .with_detail("wrote 3 of 9 files")
+    .caused_by(root);
+    let failure = problem("TEST-1", "the backup was not made", "Read why").caused_by(cause);
+
+    let said = reported(&failure, false).text();
+
+    let told = [
+        "  → Read why",
+        "",
+        "  Why: the archive was not written",
+        "    → Choose another folder",
+        "    wrote 3 of 9 files",
+        "",
+        "  Why: the disk is full",
+        "    → Make room on it",
+    ];
+    assert!(said.contains(&told.join("\n")), "{said}");
+}
+
 /// The words a failure uses are explained like any other answer’s, which matters
 /// most here: an error is where somebody is least able to go and look one up.
 #[test]

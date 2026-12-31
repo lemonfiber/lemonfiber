@@ -4315,6 +4315,26 @@
         ],
         "type": "object"
       },
+      "Consequences": {
+        "description": "What the answers to a question of setup mean, said beside it before it is answered.",
+        "properties": {
+          "no": {
+            "description": "What does not happen after a no.",
+            "type": "string"
+          },
+          "yes": {
+            "description": "What a yes leaves open, where it leaves anything.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "no"
+        ],
+        "type": "object"
+      },
       "Consumption": {
         "description": "One line of the accounting.",
         "properties": {
@@ -26319,6 +26339,13 @@
             },
             "type": "array"
           },
+          "guards_again": {
+            "description": "The command that starts the guard itself again, where the operator has it installed: it\nends once it stopped them, and the next start they ask for starts it again too.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "outside": {
             "description": "Each service outside the forms that still mounts the lost data location, left running.",
             "items": {
@@ -30748,6 +30775,17 @@
               "$ref": "#/components/schemas/BackgroundJob"
             },
             "type": "array"
+          },
+          "consequences": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Consequences"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What each answer to the question the walk is at means, where a no leaves something out:\nabsent at every other step."
           },
           "disk": {
             "anyOf": [

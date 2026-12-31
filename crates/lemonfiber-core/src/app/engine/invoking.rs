@@ -2,7 +2,7 @@
 //! themselves: a start of services alone, and an invocation as each chooser chose it.
 
 use super::composing::{compose, Composed};
-use super::{before, gate, registry, Renewal};
+use super::{before, gate, Renewal};
 use crate::app::Ctx;
 use crate::error::Problem;
 use crate::model::StackEdit;
@@ -27,11 +27,15 @@ pub(crate) async fn started_alone(
     } = Box::pin(compose(ctx, &[], &action, gate::Chooser::Naming)).await?;
     before(ctx, &action, services)?;
     let held = renewal.carried_out(ctx).await?;
-    let started = registry::ran(ctx.narrator.as_ref(), &|| ctx.seams.runner.run(&command)).await;
+    let launch = super::launching::Launch::of(ctx, services).beside(&held);
+    let launched = launch.tried(&command).await?;
     let first = super::first::started(ctx, &held, services).await;
     super::first::refused(&first)?;
+    if let Some(lost) = launched.lost {
+        return Err(lost);
+    }
     Ok((
-        matches!(started, Ok(output) if output.succeeded()),
+        matches!(launched.ran, Ok(output) if output.succeeded()),
         first.unchecked,
     ))
 }

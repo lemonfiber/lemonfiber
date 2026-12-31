@@ -239,6 +239,7 @@ fn reported(
     let saved = super::progress_at(&paths.setup_progress());
     WizardReport {
         setup: super::set_up(saved.as_ref(), paths),
+        consequences: super::background::consequences(wizard.at()),
         storage: proof.storage,
         disk: None,
         rehearsed: crate::model::Ran::ForReal,

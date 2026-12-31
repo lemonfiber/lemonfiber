@@ -46,11 +46,16 @@ fn a_watch_names_each_service_it_stopped_and_each_it_could_not() {
             command: vec!["docker".to_owned(), "stop".to_owned(), "0f1e2d".to_owned()],
         }],
         starts_again: Some("lemonfiber up media".to_owned()),
+        guards_again: Some("lemonfiber hosting install watch".to_owned()),
         ..a_watch()
     };
     let text = watch(&part).text();
     assert!(
         text.contains("once the drive is back, this starts it: lemonfiber up media"),
+        "{text}"
+    );
+    assert!(
+        text.contains("this does too: lemonfiber hosting install watch"),
         "{text}"
     );
     assert!(text.contains("no longer running: sonarr, radarr"), "{text}");

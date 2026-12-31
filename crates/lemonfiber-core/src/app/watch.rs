@@ -29,11 +29,13 @@ use crate::error::codes::watch::{ALREADY_GONE, NOTHING_TO_WATCH};
 
 mod asking;
 mod held;
+mod locations;
 pub(in crate::app) mod over;
 mod recording;
 
 use asking::{Asking, PATIENCE};
-use held::{guarding, used, Halt, Held};
+use held::{guarding, Halt, Held};
+use locations::{Guarded, Guarding, Look};
 use over::{Ended, Over, Turned};
 
 /// How often a watch re-checks that the data root is still there.
@@ -97,25 +99,8 @@ pub(crate) const SILENT: &str = "The drive your data is on does not answer.";
 /// Why one did where a drive guarded beside it, from before the data moved, does not.
 const SILENT_BEFORE: &str = "The drive your data was on before it moved does not answer.";
 
-/// Why one did while the drive is looked for again as a guard begins.
+/// Why one did while a drive that is not there is looked for again.
 const ABSENT: &str = "The drive your data is on is not there.";
-
-/// A data location a watch guards, and the volume it is held to.
-struct Guarded<'a> {
-    root: PathBuf,
-    volume: u64,
-    looking: Asking<'a, Presence>,
-}
-
-impl Guarded<'_> {
-    const fn new(root: PathBuf, volume: u64) -> Self {
-        Self {
-            root,
-            volume,
-            looking: Asking::new(),
-        }
-    }
-}
 
 /// What a watch does beside guarding, each at its own pace.
 const BESIDE: [Paced; 4] = [
@@ -125,106 +110,8 @@ const BESIDE: [Paced; 4] = [
     Paced::CheckedIn,
 ];
 
-/// Every data location a watch guards, over the drives it asks.
-///
-/// The one the settings name is guarded from the moment it is there. One guarded before it
-/// stays guarded for as long as a running container mounts it.
-struct Guarding<'a> {
-    drives: &'a dyn Volume,
-    guarded: Vec<Guarded<'a>>,
-    /// The location the settings name that is not guarded yet, as it is looked for.
-    coming: Asking<'a, (PathBuf, Presence)>,
-}
-
-/// What a look at every guarded location found.
-enum Look {
-    Holding,
-    /// This machine would not say of one of them whether it is there.
-    Unsaid,
-    /// One of them did not answer in time: the one the settings name, where `named`.
-    Silent {
-        named: bool,
-    },
-    Lost(PathBuf, Loss),
-}
-
-impl Guarding<'_> {
-    /// Look at every location, letting go of one that is lost where another has taken its
-    /// place and nothing runs over it any more.
-    async fn look(&mut self, ctx: &Ctx) -> Look {
-        let named = ctx.settings.data_root.as_deref();
-        let replaced = self.guards(named);
-        let mut look = Look::Holding;
-        let mut kept = Vec::new();
-        for mut one in std::mem::take(&mut self.guarded) {
-            let (drives, root) = (self.drives, one.root.clone());
-            let presence = one
-                .looking
-                .answer(|| async move { drives.presence(&root).await })
-                .await;
-            let unsaid = matches!(presence, Some(Presence::Unknown));
-            match presence.map(|presence| assess(one.volume, presence)) {
-                None => {
-                    let here = named.is_none_or(|named| named == one.root);
-                    let before = matches!(look, Look::Silent { named: true });
-                    look = Look::Silent {
-                        named: here || before,
-                    };
-                }
-                Some(Availability::Holding) => {
-                    if unsaid && matches!(look, Look::Holding) {
-                        look = Look::Unsaid;
-                    }
-                }
-                Some(Availability::Lost(loss)) => {
-                    let here = named == Some(one.root.as_path());
-                    if replaced && !here && !used(ctx, &one.root).await {
-                        continue;
-                    }
-                    return Look::Lost(one.root, loss);
-                }
-            }
-            kept.push(one);
-        }
-        self.guarded = kept;
-        look
-    }
-
-    /// Guard the location the settings name once it is there, and let go of each other one
-    /// nothing runs over any more.
-    async fn follow(&mut self, ctx: &Ctx) {
-        let Some(named) = ctx.settings.data_root.as_deref() else {
-            return;
-        };
-        if !self.guards(Some(named)) {
-            let (drives, root) = (self.drives, named.to_path_buf());
-            let found = self.coming.answer(|| async move {
-                let presence = drives.presence(&root).await;
-                (root, presence)
-            });
-            match found.await {
-                Some((root, Presence::On(volume))) if root == named => {
-                    self.guarded.push(Guarded::new(root, volume));
-                }
-                _ => return,
-            }
-        }
-        for one in std::mem::take(&mut self.guarded) {
-            if one.root == named || used(ctx, &one.root).await {
-                self.guarded.push(one);
-            }
-        }
-    }
-
-    fn guards(&self, root: Option<&Path>) -> bool {
-        self.guarded
-            .iter()
-            .any(|one| Some(one.root.as_path()) == root)
-    }
-}
-
-/// Poll every guarded location until one is lost, and say which and how, passing the
-/// forwarded port on and checking in to its heartbeat each minute while they hold.
+/// Poll every guarded location until one is lost with something over it, and say which and how,
+/// passing the forwarded port on and checking in to its heartbeat each minute until then.
 ///
 /// What it does beside the poll reads the settings again. Where they cannot be read, or a
 /// location does not answer, the guarding goes on and nothing else is done but keeping why the
@@ -237,7 +124,7 @@ async fn watch_until_lost(
     let mut readings = Readings::default();
     loop {
         tokio::time::sleep(interval).await;
-        let unasked = match guarding.look(held.ctx()).await {
+        let unasked = match guarding.look(held.ctx(), held.services()).await {
             Look::Lost(root, loss) => return (root, loss),
             Look::Silent { named } => {
                 let why = if named { SILENT } else { SILENT_BEFORE };
@@ -246,6 +133,7 @@ async fn watch_until_lost(
             }
             Look::Holding => None,
             Look::Unsaid => Some(UNASKED),
+            Look::Absent => Some(ABSENT),
         };
         let now = held.ctx().seams.clock.now();
         let due: Vec<Paced> = BESIDE
@@ -285,12 +173,14 @@ async fn beside(held: &mut Held<'_>, paced: Paced, unasked: Option<&'static str>
 ///
 /// One that begins over a location that is not there looks for it for as long as a start does.
 /// What the engine started over it before then is restarted where it turns up, and stopped where
-/// it does not, which ends the watch.
+/// it does not, which ends the watch. Where nothing runs over it, it goes on looking.
+///
+/// Where the engine runs on another machine, no drive of this one is taken for lost.
 ///
 /// # Errors
 ///
 /// Returns a [`Problem`] where there is no data location configured to watch, or
-/// where it stays away and nothing runs over it.
+/// where a rehearsal finds it away.
 pub async fn supervise(
     ctx: &Ctx,
     volume: &dyn Volume,
@@ -315,14 +205,19 @@ pub async fn supervise(
         };
     }
 
+    super::boot::guard_settled(ctx);
+    let volume: &dyn Volume = if ctx.settings.docker.is_remote() {
+        &Elsewhere
+    } else {
+        volume
+    };
     let found = first_look(ctx, volume, root).await;
     let mut held = Held::of(ctx, forms).await;
     let baseline = match Box::pin(begun(ctx, volume, root, (&mut held, found))).await {
         Ok(baseline) => baseline,
-        Err(Unbegun::Refused) => return Err(Box::new(already_gone(root))),
-        Err(Unbegun::Missing(halt, why)) => {
+        Err(Missing(halt, why)) => {
             let reason = format!("the data drive is missing: {}", why.summary);
-            return Ok(ended(held.forms(), reason, halt));
+            return Ok(ended(ctx, held.forms(), reason, halt).await);
         }
     };
     let locations = Guarding {
@@ -337,11 +232,13 @@ pub async fn supervise(
     // refusing to report the loss at all.
     let halt = Box::pin(held.stop(&gone)).await;
 
-    Ok(ended(held.forms(), describe_loss(&loss), halt))
+    Ok(ended(ctx, held.forms(), describe_loss(&loss), halt).await)
 }
 
-/// A watch over `forms` that ended for `reason`, and what stopping them came to.
-fn ended(forms: &[String], reason: String, halt: Halt) -> SupervisionReport {
+/// A watch over `forms` that ended for `reason`, once that is written down, and what stopping
+/// them came to.
+async fn ended(ctx: &Ctx, forms: &[String], reason: String, halt: Halt) -> SupervisionReport {
+    recording::ended(ctx).await;
     SupervisionReport {
         rehearsed: false,
         forms: forms.to_vec(),
@@ -351,29 +248,37 @@ fn ended(forms: &[String], reason: String, halt: Halt) -> SupervisionReport {
         unstopped: halt.unstopped,
         outside: halt.outside,
         starts_again: Some(over::starts_again(forms)),
+        guards_again: over::installed(ctx).await,
         would: None,
     }
 }
 
-/// Why a watch did not begin.
-enum Unbegun {
-    /// There is nothing to guard, and nothing ran over it.
-    Refused,
-    /// The drive stayed away while services ran over where it was, with what stopping them
-    /// came to and why the location counts as missing.
-    Missing(Halt, Box<Problem>),
+/// The drives of another machine, which holds the data where the engine runs there: nothing here
+/// says of them that they went.
+struct Elsewhere;
+
+#[async_trait::async_trait]
+impl Volume for Elsewhere {
+    async fn presence(&self, _path: &Path) -> Presence {
+        Presence::On(grounded::ELSEWHERE)
+    }
 }
+
+/// The drive stayed away as a watch began while services ran over where it was, with what
+/// stopping them came to and why the location counts as missing.
+struct Missing(Halt, Box<Problem>);
 
 /// The volume a watch over `root` begins on, `found` at the first look, once what the engine
 /// brought back before it is put right: restarted where the drive turned up behind it, and
-/// stopped where the drive stays away for as long as a start looks for it. A drive that does
-/// not answer stops and restarts nothing, and an engine that does not is waited for.
+/// stopped where the drive stays away for as long as a start looks for it. A drive that stays
+/// away with nothing over it is waited for, as one that does not answer is, which stops and
+/// restarts nothing, and as an engine that does not answer.
 async fn begun(
     ctx: &Ctx,
     volume: &dyn Volume,
     root: &Path,
     (held, mut found): (&mut Held<'_>, Standing),
-) -> Result<u64, Unbegun> {
+) -> Result<u64, Missing> {
     let mut away = false;
     loop {
         match found {
@@ -386,11 +291,11 @@ async fn begun(
                 }
                 return Ok(baseline);
             }
-            Standing::Unsaid if !away => return Err(Unbegun::Refused),
             Standing::Unsaid => {}
             Standing::Away(_) => away = true,
         }
-        held.came_to(Some(ABSENT)).await;
+        held.came_to(Some(if away { ABSENT } else { UNASKED }))
+            .await;
         let looks = (grounded::LOOKS, grounded::AGAIN);
         match over::awaited(ctx, volume, root, looks).await {
             Turned::Up { volume, .. } => {
@@ -402,10 +307,11 @@ async fn begun(
                     .stop(volume, grounded::AGAIN)
                     .await
                 {
-                    Ended::Stopped(halt) if halt.found_nothing() => return Err(Unbegun::Refused),
-                    Ended::Stopped(halt) => return Err(Unbegun::Missing(halt, why)),
+                    Ended::Stopped(halt) if !halt.found_nothing() => {
+                        return Err(Missing(halt, why));
+                    }
                     Ended::Back(baseline) => return Ok(baseline),
-                    Ended::Quiet => {}
+                    Ended::Stopped(_) | Ended::Quiet => {}
                 }
             }
             Turned::Away(_) | Turned::Quiet => {}
@@ -459,6 +365,7 @@ async fn would_watch(
         unstopped: Vec::new(),
         outside: Vec::new(),
         starts_again: None,
+        guards_again: None,
         would: Some(Vigil {
             root: root.display().to_string(),
             every: interval.as_secs(),
@@ -494,8 +401,8 @@ fn already_gone(root: &Path) -> Problem {
     Problem::new(
         ALREADY_GONE,
         format!("The data location {} is not available", root.display()),
-        "A watch can only guard a location that is present when it begins; this one is already \
-         gone, so there is nothing running over it to protect.",
+        "A watch that begins now looks for the location until it is there, and guards nothing \
+         before that.",
         Remedy::new("Connect the drive or mount holding the data location, then start the watch"),
     )
     .in_state(State::Guided)

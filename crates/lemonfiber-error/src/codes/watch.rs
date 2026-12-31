@@ -8,14 +8,13 @@ codes! {
         remedy: "Run lemonfiber setup to choose a data location, then start the watch again.",
         household: fault,
     }
-    /// Raised when the data location is already gone when the watch is asked to
-    /// start.
+    /// Raised when a rehearsed watch finds the data location gone.
     ALREADY_GONE = "WATCH-2" {
         severity: Error,
         status: 500,
         since: "0.2.0",
-        meaning: "The data location is already gone when the watch was asked to start. A watch \
-            can only guard a location that is present when it begins.",
+        meaning: "The data location is not there. A watch that begins now looks for it until it \
+            is, and guards nothing before that.",
         remedy: "Connect the drive or mount holding the data location, then start the watch.",
         household: fault,
     }

@@ -6,6 +6,12 @@
       ],
       "required": true
     },
+    "guards_again": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
     "outside": {
       "type": [
         "array[ref:Unguarded]"

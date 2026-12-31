@@ -40,6 +40,12 @@ pub(in crate::render) fn watch(report: &SupervisionReport) -> Lines {
     if let Some(again) = &report.starts_again {
         lines.put(format!("once the drive is back, this starts it: {again}"));
     }
+    if let Some(again) = &report.guards_again {
+        lines.put(format!(
+            "the guard ends here, and the next start you ask for starts it again; this does too: \
+             {again}"
+        ));
+    }
     lines
 }
 

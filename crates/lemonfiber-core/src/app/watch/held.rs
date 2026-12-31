@@ -163,10 +163,7 @@ impl<'a> Held<'a> {
     /// `running` as those of a service the forms come to, or every one where what they come
     /// to was never read, and the others.
     fn guarded(&self, running: Vec<Container>) -> (Vec<Container>, Vec<Container>) {
-        let services = self.last.services.as_ref();
-        running
-            .into_iter()
-            .partition(|one| services.is_none_or(|services| services.contains(&one.service)))
+        parted(self.last.services.as_deref(), running)
     }
 
     async fn brought_down(&self) -> bool {
@@ -182,6 +179,23 @@ impl<'a> Held<'a> {
     pub(super) fn services(&self) -> Option<Vec<String>> {
         self.last.services.clone()
     }
+}
+
+/// `running` as those of `services`, or every one where they are not known, and the others.
+fn parted(
+    services: Option<&[String]>,
+    running: Vec<Container>,
+) -> (Vec<Container>, Vec<Container>) {
+    running
+        .into_iter()
+        .partition(|one| services.is_none_or(|services| services.contains(&one.service)))
+}
+
+/// Whether none of `services` runs, nor anything else of the project over `lost`, or nothing
+/// where the engine does not say.
+pub(super) async fn idle(ctx: &Ctx, services: Option<&[String]>, lost: &Path) -> Option<bool> {
+    let (theirs, beside) = parted(services, running(ctx).await?);
+    Some(theirs.is_empty() && !beside.iter().any(|one| lies_on(one, lost)))
 }
 
 /// Each running container of the project, or nothing where the engine does not say.
@@ -210,6 +224,25 @@ impl Halt {
     /// Whether nothing was found running over what was lost.
     pub(in crate::app) fn found_nothing(&self) -> bool {
         self.services.is_empty() && self.unstopped.is_empty() && self.outside.is_empty()
+    }
+
+    /// What was stopped, what could not be, and what still runs over what was lost, a sentence
+    /// each.
+    pub(in crate::app) fn said(&self) -> Vec<String> {
+        let mut said = Vec::new();
+        if !self.services.is_empty() {
+            said.push(format!("Stopped: {}", self.services.join(", ")));
+        }
+        said.extend(
+            self.unstopped
+                .iter()
+                .map(|one| format!("{} could not be stopped: {}", one.service, one.because)),
+        );
+        said.extend(self.outside.iter().map(|one| {
+            let stops = one.command.join(" ");
+            format!("{} still runs over it; {stops} stops it", one.service)
+        }));
+        said
     }
 }
 
@@ -290,7 +323,7 @@ pub(super) async fn reached(ctx: &Ctx, forms: &[String]) -> Option<Vec<String>> 
         .map(|invocation| invocation.addressed)
 }
 
-const fn runs(container: &Container) -> bool {
+pub(super) const fn runs(container: &Container) -> bool {
     matches!(
         container.lifecycle,
         Lifecycle::Running | Lifecycle::Restarting | Lifecycle::Paused
@@ -302,14 +335,40 @@ const fn runs(container: &Container) -> bool {
 pub(super) fn lies_on(container: &Container, root: &Path) -> bool {
     let named = [Some(root.to_path_buf()), on_a_drive(root)];
     container.mounts.iter().any(|mount| {
-        let source = &mount.source;
-        let inside = DESKTOP
-            .iter()
-            .filter_map(|desktop| source.strip_prefix(desktop).ok())
-            .map(|rest| Path::new("/").join(rest));
-        std::iter::once(source.clone())
-            .chain(inside)
+        said(&mount.source)
             .any(|source| named.iter().flatten().any(|root| source.starts_with(root)))
+    })
+}
+
+/// `source` as the engine says it, and without the name Docker Desktop has for this machine.
+fn said(source: &Path) -> impl Iterator<Item = PathBuf> + '_ {
+    let inside = DESKTOP
+        .iter()
+        .filter_map(|desktop| source.strip_prefix(desktop).ok())
+        .map(|rest| Path::new("/").join(rest));
+    std::iter::once(source.to_path_buf()).chain(inside)
+}
+
+/// Each path of this machine `source` may be, with `/d/Media` as `D:\Media` too.
+pub(super) fn here(source: &Path) -> Vec<PathBuf> {
+    said(source)
+        .flat_map(|one| {
+            let lettered = lettered(&one);
+            std::iter::once(one).chain(lettered)
+        })
+        .collect()
+}
+
+/// `path` as the lettered drive its first directory names, where that is one letter.
+fn lettered(path: &Path) -> Option<PathBuf> {
+    let (letter, rest) = path.to_str()?.strip_prefix('/')?.split_once('/')?;
+    let named = letter.len() == 1 && letter.chars().all(|one| one.is_ascii_alphabetic());
+    named.then(|| {
+        PathBuf::from(format!(
+            "{}:\\{}",
+            letter.to_ascii_uppercase(),
+            rest.replace('/', "\\")
+        ))
     })
 }
 

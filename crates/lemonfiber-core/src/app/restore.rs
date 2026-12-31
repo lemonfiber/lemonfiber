@@ -183,7 +183,9 @@ pub async fn run(
     consent.held(&would)?;
 
     let claim = engine::claimed(ctx, RESTORE).await?;
-    let put_back = put_back(ctx, &claim, archives, (&path, &current_root), repoint).await;
+    let named = data_location.as_ref().map(|one| one.path.as_str());
+    let from = (path.as_path(), current_root.as_path());
+    let put_back = put_back(ctx, &claim, archives, from, (named, repoint)).await;
     engine::released(claim).await;
     let report = put_back?;
     Ok(Restoration {
@@ -195,13 +197,14 @@ pub async fn run(
 }
 
 /// The archive at `path` put back with the stack held, and every device key revoked once
-/// anything was overwritten.
+/// anything was overwritten. Where the data location was mounted is forgotten only where the
+/// restored settings, which name `named`, put it elsewhere than it was.
 async fn put_back(
     ctx: &Ctx,
     claim: &engine::Claim,
     archives: &Archiving,
     (path, current_root): (&Path, &Path),
-    repoint: bool,
+    (named, repoint): (Option<&str>, bool),
 ) -> Result<Report, Box<Problem>> {
     let _rested = super::scheduled::rested(ctx, claim, RESTORE, None).await?;
     quiesced::required(ctx, STILL_RUNNING, RESTORE).await?;
@@ -211,7 +214,10 @@ async fn put_back(
     };
     let revoked = crate::device_keys::run::restored(ctx, archives.paths.config_dir()).await;
     let report = landed.map_err(|refused| refused.problem)?;
-    engine::grounded::mounted::forgotten(&archives.paths);
+    let now = (report.relocated.as_ref()).map_or(named, |moved| Some(moved.now.as_str()));
+    if now.is_some_and(|now| Path::new(now) != current_root) {
+        engine::grounded::mounted::forgotten(&archives.paths);
+    }
     if report.scope == Scope::WholeStack {
         spared::settled(&archives.paths.backups());
     }

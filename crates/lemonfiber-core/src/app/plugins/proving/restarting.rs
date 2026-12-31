@@ -46,9 +46,14 @@ impl crate::seed::run::owning::Restarts for Restarted<'_> {
             .map_err(|refusal| refused(refusal.summary))?;
         let addressed = super::Addressed::of(self.ctx, self.installed);
         let command = super::invocation(self.ctx, &addressed, self.stack, &restart);
-        match self.ctx.seams.runner.run(&command).await {
+        let again = std::slice::from_ref(&upstream);
+        let launch =
+            crate::app::engine::launching::Launch::of_a_plugin(self.ctx, self.installed, again);
+        let ran = (launch.run(&command).await)
+            .and_then(crate::app::engine::launching::Launched::whole)
+            .map_err(|refusal| refused(refusal.summary))?;
+        match ran {
             Ok(output) if output.succeeded() => {
-                let again = std::slice::from_ref(&upstream);
                 crate::app::project::behind::rejoined(self.ctx, again).await;
             }
             Ok(refusing) => {

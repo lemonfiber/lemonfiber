@@ -28,6 +28,7 @@ use crate::journal::{Change as Journalled, Kind};
 use crate::stack::compose::Action;
 use crate::update::{self, Applied, Change, Ending, Reversal};
 
+use crate::app::engine::launching::Launch;
 use crate::app::{engine, Ctx};
 
 use super::{named, resting, still_transferring, stopping, Report, Underway};
@@ -374,11 +375,13 @@ pub(super) async fn whole(
     let invocation = engine::invocation(ctx, &[], action).await?;
     engine::before(ctx, action, &invocation.addressed)?;
     invocation.renewal.carried_out(ctx).await?;
-    ctx.seams
-        .runner
-        .run(&invocation.command)
-        .await
-        .map_err(|err| Box::new(err.problem()))?;
+    let ran = if matches!(action, Action::Start(_)) {
+        let launch = Launch::of(ctx, &invocation.addressed);
+        launch.run(&invocation.command).await?.whole()?
+    } else {
+        ctx.seams.runner.run(&invocation.command).await
+    };
+    ran.map_err(|err| Box::new(err.problem()))?;
     engine::halted::after(ctx, action, &invocation.addressed).await;
     Ok(invocation.stack_edits)
 }
@@ -440,9 +443,11 @@ async fn staged(ctx: &Ctx, manifest: &Manifest, taking: &[Step]) -> (Vec<Applied
 ///
 /// # Errors
 ///
-/// Where what the start addresses could not be let go of, or a container it creates again
+/// Where the service mounts the data location and that is not there, and where what the start
+/// addresses could not be let go of, or a container it creates again
 /// could not be taken away.
 async fn readied(ctx: &Ctx, step: &Step, service: &[String]) -> Result<(), Box<Problem>> {
+    engine::grounded::over(ctx, service).await?;
     engine::before(ctx, &Action::Start(service.to_vec()), service)?;
     step.renewal.carried_out(ctx).await.map(drop)
 }
@@ -453,7 +458,12 @@ async fn one(ctx: &Ctx, manifest: &Manifest, step: &Step) -> (Ending, Option<Str
     if let Err(refused) = readied(ctx, step, service).await {
         return (Ending::NotFetched, Some(refused.summary));
     }
-    match ctx.seams.runner.run(&step.argv).await {
+    let launched = Launch::of(ctx, service).run(&step.argv).await;
+    let ran = match launched.and_then(engine::launching::Launched::whole) {
+        Err(gone) => return (Ending::NotStarted, Some(gone.summary)),
+        Ok(ran) => ran,
+    };
+    match ran {
         Err(failure) => (Ending::NotFetched, Some(failure.to_string())),
         Ok(output) if !output.succeeded() => (Ending::NotFetched, Some(refusal(&output))),
         Ok(_) => answering(ctx, manifest, &step.change.service).await,

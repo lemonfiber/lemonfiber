@@ -3,9 +3,9 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
-use super::{starts_again, Ended, Over};
+use super::{installed, starts_again, Ended, Over};
 use crate::app::engine::grounded::LOOKS;
-use crate::app::watch::{recording, supervise, ALREADY_GONE};
+use crate::app::watch::{recording, supervise};
 use crate::app::Ctx;
 use crate::config::Settings;
 use crate::error::Problem;
@@ -13,11 +13,13 @@ use crate::journal::Kind;
 use crate::model::SupervisionReport;
 use crate::ports::docker::{ExecOutput, Health, Lifecycle};
 use crate::ports::filesystem::Presence;
+use crate::ports::hosting::{Manager, Standing};
 use crate::ports::process::Output;
 use crate::ports::Narrator;
 use crate::test_support::{a_context, refused, spoke, Holds as _, Reporting};
 use lemonfiber_fixtures::heard::Heard;
-use lemonfiber_fixtures::mounted::Drive;
+use lemonfiber_fixtures::hosting::Hosting;
+use lemonfiber_fixtures::mounted::{Drive, Mounts};
 use lemonfiber_fixtures::scratch::Scratch;
 use lemonfiber_fixtures::support::Recording;
 
@@ -131,15 +133,26 @@ async fn a_drive_that_stays_away_stops_what_was_started_over_it() {
     );
 }
 
-/// Where nothing runs over it, a guard that begins over a drive that stays away is refused.
+/// Where nothing runs over it, a guard that begins over a drive that stays away goes on waiting
+/// for it, and guards it once it is there.
 #[tokio::test(start_paused = true)]
-async fn a_drive_that_stays_away_with_nothing_over_it_begins_no_guard() {
+async fn a_drive_that_stays_away_with_nothing_over_it_is_waited_for() {
     let machine = machine("over-nothing", &[], spoke(""), None);
-    let refused = guarding(&machine.ctx, &Drive::playing(Vec::new()))
-        .await
-        .err();
-    assert_eq!(refused.map(|problem| problem.code), Some(ALREADY_GONE));
-    assert!(told(&machine.runner).is_empty());
+    let mut looks = vec![Presence::Gone; 500];
+    looks.push(Presence::On(9));
+    let drive = Drive::playing(looks);
+
+    let waiting = guarding(&machine.ctx, &drive);
+    let ended = tokio::time::timeout(Duration::from_secs(7_200), waiting).await;
+
+    assert!(ended.is_err(), "it goes on");
+    assert!(drive.looked() > 500, "it looked on");
+    let said = machine.heard.said();
+    assert!(
+        said.last()
+            .is_some_and(|one| one.starts_with("nothing runs over it")),
+        "it guarded the drive, and that went again: {said:?}"
+    );
 }
 
 /// A drive that turns up behind what the engine started has each of the guard's own services
@@ -350,6 +363,149 @@ async fn a_drive_that_was_away_and_is_there_again_means_a_restart() {
             Some("docker restart id-jellyfin"),
             "{named}"
         );
+    }
+}
+
+/// A service that takes the library and holds it at a path that is nowhere on this machine is
+/// over the missing drive under a name nothing here knows, and is stopped. One whose path is
+/// here, does not answer or is not its library is left running, and so is one that keeps a
+/// folder of its own where others have the library.
+#[tokio::test(start_paused = true)]
+async fn a_library_at_a_path_nothing_here_knows_counts_as_over_the_missing_drive() {
+    let unheard = "/vm/drives/d/Media";
+    let desktop = "/run/desktop/mnt/host/e/Films/New";
+    for (service, mounted, there, stopped) in [
+        ("jellyfin", (unheard, "/data"), None, true),
+        ("caddy", (unheard, "/data"), None, false),
+        ("jellyfin", (unheard, "/data/own"), None, false),
+        ("jellyfin", (unheard, "/config"), None, false),
+        ("jellyfin", (desktop, "/data"), None, true),
+        (
+            "jellyfin",
+            (desktop, "/data"),
+            Some(("E:\\Films\\New", Presence::On(4))),
+            false,
+        ),
+        (
+            "jellyfin",
+            ("/srv/other", "/data"),
+            Some(("/srv/other", Presence::On(4))),
+            false,
+        ),
+        (
+            "jellyfin",
+            ("/srv/other", "/data"),
+            Some(("/srv/other", Presence::Unknown)),
+            false,
+        ),
+    ] {
+        let mut machine = machine("over-unplaced", &[], spoke(""), None);
+        machine.ctx.seams.engine = Arc::new(
+            Reporting::holding(&[service], Lifecycle::Running, Health::Healthy)
+                .mounting(&[mounted]),
+        );
+        let mounts = Arc::new(Mounts::default());
+        let _ = mounts.mounted("/", Presence::Gone);
+        let _ = mounts.mounted("", Presence::Gone);
+        if let Some((at, found)) = there {
+            let _ = mounts.mounted(at, found);
+        }
+        machine.ctx.seams.volume = mounts;
+
+        let ended = stopping(&machine, vec![Presence::Gone]).await;
+
+        let halt = match ended {
+            Ended::Stopped(halt) => halt,
+            Ended::Back(_) | Ended::Quiet => super::Halt::default(),
+        };
+        assert_eq!(
+            !halt.found_nothing(),
+            stopped,
+            "{service} at {mounted:?}, {there:?}"
+        );
+        assert_eq!(told(&machine.runner).is_empty(), !stopped, "{service}");
+    }
+}
+
+/// A service that has only a folder beneath the location is over it as one that has the whole
+/// library is: at a stop, and among what is made anew; also where the operator's overlay gave it
+/// that folder and Docker names it by a path nothing here knows.
+#[tokio::test(start_paused = true)]
+async fn a_service_over_a_folder_beneath_the_location_counts_as_over_it() {
+    for (source, overlaid) in [("/data/books", false), ("/vm/drives/d/books", true)] {
+        let mut machine = machine("over-beneath", &[], spoke(""), None);
+        let env = machine.ctx.settings.env_file.clone().unwrap_or_default();
+        if overlaid {
+            let written = "services:\n  reader:\n    volumes:\n      - /data/books:/books\n";
+            assert!(std::fs::write(crate::overlay::at(&env), written).is_ok());
+        }
+        let mounts = Arc::new(Mounts::default());
+        let _ = mounts.mounted("/", Presence::Gone);
+        machine.ctx.seams.volume = mounts;
+        let holding = |lifecycle| {
+            let engine = Reporting::holding(&["reader"], lifecycle, Health::None);
+            Arc::new(engine.mounting(&[(source, "/books")]))
+        };
+        machine.ctx.seams.engine = holding(Lifecycle::Running);
+        let mine = Some(vec!["reader".to_owned()]);
+        let theirs = Over::services(&machine.ctx, Path::new("/data"), mine, recording::WATCH);
+        let gone = Drive::settling(vec![Presence::Gone]);
+        let ended = theirs.stop(&gone, Duration::from_secs(2)).await;
+        assert!(
+            matches!(&ended, Ended::Stopped(halt) if halt.services == ["reader"]),
+            "{source}"
+        );
+
+        machine.ctx.seams.engine = holding(Lifecycle::Exited);
+        let theirs = Over::services(&machine.ctx, Path::new("/data"), None, recording::WATCH);
+        theirs.taken_away().await;
+        let told = told(&machine.runner);
+        assert_eq!(
+            told.last().map(String::as_str),
+            Some("docker rm id-reader"),
+            "{source}"
+        );
+    }
+}
+
+/// What stands stopped over the location is taken away, so what starts it makes it anew; what
+/// runs is not, nor is anything where the engine does not answer.
+#[tokio::test]
+async fn what_stands_stopped_over_the_location_is_taken_away() {
+    for (lifecycle, gone) in [(Lifecycle::Exited, true), (Lifecycle::Running, false)] {
+        let mut machine = machine("over-anew", &[], spoke(""), None);
+        machine.ctx.seams.engine =
+            Arc::new(Reporting::holding(&["jellyfin"], lifecycle, Health::None).mounting(&MOUNTS));
+        let root = Path::new("/data");
+        let theirs = Over::services(&machine.ctx, root, None, recording::WATCH);
+        theirs.taken_away().await;
+        let taken = told(&machine.runner) == ["docker rm id-jellyfin"];
+        assert_eq!(taken, gone, "{lifecycle:?}");
+
+        machine.ctx.seams.engine = Arc::new(Reporting::absent());
+        let before = told(&machine.runner).len();
+        let theirs = Over::services(&machine.ctx, root, None, recording::WATCH);
+        theirs.taken_away().await;
+        assert_eq!(told(&machine.runner).len(), before);
+    }
+}
+
+/// A guard that ended names the command that starts it to somebody who has it installed.
+#[tokio::test]
+async fn a_guard_that_ended_is_named_only_to_somebody_who_has_it() {
+    let named = "lemonfiber hosting install watch";
+    for (standing, once_ended) in [
+        (Some(Standing::Stopped), Some(named)),
+        (Some(Standing::Running), Some(named)),
+        (None, None),
+    ] {
+        let manager = Hosting::with(Manager::Systemd);
+        if let Some(standing) = standing {
+            manager.hold("watch", Hosting::installed("watch", standing));
+        }
+        let ctx = machine("over-guard", &[], spoke(""), None).ctx;
+        let ctx = ctx.with_hosting(manager);
+        assert_eq!(installed(&ctx).await.as_deref(), once_ended);
     }
 }
 

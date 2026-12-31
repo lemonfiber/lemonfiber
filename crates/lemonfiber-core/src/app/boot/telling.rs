@@ -55,14 +55,23 @@ fn owed(condition: &Condition) -> Alert {
     }
 }
 
-/// The sentence itself: what happened, and when it started happening.
+/// The sentence itself: what happened, when it started happening, and what puts it right.
 ///
 /// The date is the point. "The stack did not come back" is a thing to look into this
 /// morning; "the stack has not come back since the fourteenth" is a fortnight of
 /// downloads that never happened, and the two lead to different afternoons.
 fn said(condition: &Condition) -> String {
+    let way = condition
+        .remedies
+        .first()
+        .map(|remedy| match &remedy.detail {
+            Some(command) => format!(". {} ({command})", remedy.action),
+            None => format!(". {}", remedy.action),
+        });
     format!(
-        "at the last restart of this machine, {} (first seen {})",
-        condition.summary, condition.since
+        "at the last restart of this machine, {} (first seen {}){}",
+        condition.summary,
+        condition.since,
+        way.unwrap_or_default()
     )
 }

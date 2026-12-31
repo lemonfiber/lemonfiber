@@ -220,6 +220,14 @@ pub(super) const CHOSEN: &[Entry] = &[
         at: Paths::boot,
     },
     Entry {
+        accessor: "guard_stopped",
+        what: "the restart at which the guard stopped the stack",
+        why: "So a data drive that comes back by itself starts nothing the guard stopped, until \
+              you start the stack.",
+        secret: false,
+        at: Paths::guard_stopped,
+    },
+    Entry {
         accessor: "scheduled",
         what: "what each service run on a schedule last did",
         why: "When each run-and-exit service last ran, how it ended and the lines a failed run \

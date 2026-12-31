@@ -238,11 +238,11 @@ async fn restart_as(ctx: &Ctx, id: &str, chooser: Chooser) -> Result<(), String>
         &Action::Restart(vec![id.to_owned()]),
         ctx.environment,
     );
-    let ran = ctx
-        .seams
-        .runner
+    let ran = crate::app::engine::launching::Launch::of(ctx, &[id.to_owned()])
         .run(&command)
         .await
+        .and_then(crate::app::engine::launching::Launched::whole)
+        .map_err(|refused| refused.summary)?
         .map_err(|failure| failure.to_string())?;
     if ran.succeeded() {
         crate::app::project::behind::rejoined(ctx, &[id.to_owned()]).await;

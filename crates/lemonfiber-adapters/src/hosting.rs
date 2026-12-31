@@ -97,8 +97,7 @@ fn put(at: &Path, text: &str) -> Result<(), Failure> {
     std::fs::write(at, text).map_err(|error| unwritable(at, &error))
 }
 
-/// Make the directory `at` goes in, which no manager makes for what a command writes: systemd
-/// starts no command whose output has nowhere to go.
+/// Make the directory `at` goes in: systemd starts no command whose output has nowhere to go.
 ///
 /// A path with no parent at all is the filesystem root, which is there already.
 fn housed(at: &Path) -> Result<(), Failure> {

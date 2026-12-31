@@ -43,12 +43,13 @@ fn kept(held: &Path) -> Paths {
     Paths::rooted(&held.join("config"), &held.join("data"))
 }
 
-/// A project of its own holding `services`, beside one of somebody else's on the same drive.
+/// A project of its own holding `services`, each over a folder beneath the data location, beside one of somebody else's on the same drive.
 fn beside_a_stranger(services: &[&str]) -> Reporting {
     let drive = [("/data", "/data")];
+    let beneath = [("/data/tv", "/tv")];
     services
         .iter()
-        .map(|service| holding(service, "mine", &drive))
+        .map(|service| holding(service, "mine", &beneath))
         .fold(
             holding("jellyfin", "somebodys", &drive),
             Reporting::alongside,
@@ -187,7 +188,7 @@ fn never_answering(env: &Path) {
 async fn settings_that_never_answer_hold_up_neither_the_guarding_nor_the_stop() {
     for from_the_start in [false, true] {
         let mut ctx = watching(Ok(spoke("")), Some("/data"));
-        ctx.seams.engine = Arc::new(super::nothing_running());
+        ctx.seams.engine = Arc::new(super::a_service_running());
         let (held, mut ctx) = rereading(ctx, "watch-never-answers", never_answering);
         let env = kept(&held).env_file();
         ctx.settings.env_file = from_the_start.then(|| env.clone());

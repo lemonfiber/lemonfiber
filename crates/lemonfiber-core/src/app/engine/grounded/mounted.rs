@@ -16,7 +16,7 @@ use crate::ports::filesystem::{Presence, Volume};
 use super::super::super::{record, targets, Ctx};
 
 /// How long finding a mount point may take before it is taken for unknown.
-pub(super) const WITHIN: Duration = Duration::from_secs(5);
+pub(crate) const WITHIN: Duration = Duration::from_secs(5);
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 struct Kept {
@@ -54,7 +54,8 @@ async fn point(volume: &dyn Volume, location: &Path) -> Option<PathBuf> {
     Some(point.to_path_buf())
 }
 
-async fn found(ctx: &Ctx, location: &Path) -> Option<PathBuf> {
+/// [`point`] of `location`, where it is told in time.
+pub(crate) async fn found(ctx: &Ctx, location: &Path) -> Option<PathBuf> {
     let looking = point(ctx.seams.volume.as_ref(), location);
     tokio::time::timeout(WITHIN, looking).await.ok().flatten()
 }
@@ -81,6 +82,30 @@ pub(crate) async fn kept(ctx: &Ctx) {
         point,
     };
     let _ = record::keep(at(ctx).as_deref(), &kept);
+}
+
+/// Keep `before`, where `location` was mounted right before a start, where it is not there any
+/// more or lost that mount since.
+pub(crate) async fn kept_where_it_went(ctx: &Ctx, location: &Path, before: Option<&Path>) {
+    let Some(before) = before else {
+        return;
+    };
+    let held = Kept {
+        location: location.to_path_buf(),
+        point: before.to_path_buf(),
+    };
+    let looking = ctx.seams.volume.presence(location);
+    let went = match tokio::time::timeout(WITHIN, looking).await {
+        Ok(Presence::Gone) => true,
+        Ok(Presence::On(_)) => {
+            let now = found(ctx, location).await;
+            now.is_some_and(|now| held.lost(location, &now))
+        }
+        Ok(Presence::Unknown) | Err(_) => false,
+    };
+    if went {
+        let _ = record::keep(at(ctx).as_deref(), &held);
+    }
 }
 
 /// Whether `location` lost the mount it was on: the volume it is on now is mounted above

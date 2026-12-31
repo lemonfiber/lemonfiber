@@ -48,6 +48,7 @@ fn a_wizard() -> WizardReport {
         plan: Vec::new(),
         written: Vec::new(),
         setup: lemonfiber_core::model::SetUp::None,
+        consequences: None,
         storage: None,
         disk: None,
         proof: None,

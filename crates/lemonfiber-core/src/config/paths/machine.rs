@@ -4,7 +4,7 @@
 
 use std::path::PathBuf;
 
-use super::{Paths, AUTOSTART, BOOT, RUN_LOCKS, SCHEDULED, WAKES};
+use super::{Paths, AUTOSTART, BOOT, GUARD_STOPPED, RUN_LOCKS, SCHEDULED, WAKES};
 
 impl Paths {
     /// The operator's autostart answer: whether they asked for the stack to come
@@ -32,6 +32,13 @@ impl Paths {
     #[must_use]
     pub fn boot(&self) -> PathBuf {
         self.config.join(BOOT)
+    }
+
+    /// At which restart of this machine the guard stopped what ran over a data drive that was
+    /// gone, until somebody starts the stack.
+    #[must_use]
+    pub fn guard_stopped(&self) -> PathBuf {
+        self.config.join(GUARD_STOPPED)
     }
 
     /// What each run-and-exit service's runs left, one record per service. Kept with

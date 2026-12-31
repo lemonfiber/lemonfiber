@@ -3,7 +3,9 @@
 use std::time::Duration;
 
 use super::{kept, reachable, BOOT};
-use crate::app::engine::grounded::Standing;
+use crate::app::command::Hostable;
+use crate::app::engine::grounded::{self, Standing};
+use crate::app::hosting;
 use crate::app::watch::over::{self, Ended, Halt, Over, Turned};
 use crate::app::Ctx;
 use crate::error::{Problem, Remedy, State};
@@ -18,14 +20,14 @@ pub(super) enum Drive {
     Settled,
     /// The drive is missing: what was stopped, and what starts it again.
     Missing(Box<Problem>),
-    /// The drive is missing and the engine never said what runs over it.
-    Unasked,
+    /// The drive is missing and the engine never said what runs over it: what is said of that.
+    Unasked(Box<Problem>),
 }
 
 /// Put right what the engine brought back before the data drive was there: restart it where
 /// the drive turned up behind it, and stop it where the drive stays away.
 pub(super) async fn over_a_missing_drive(ctx: &Ctx, (looks, again): (u32, Duration)) -> Drive {
-    let root = ctx.settings.data_root.as_deref().filter(|_| !ctx.dry_run);
+    let root = grounded::location(ctx).filter(|_| !ctx.dry_run);
     let Some(root) = root else {
         return Drive::Settled;
     };
@@ -74,8 +76,41 @@ pub(super) async fn over_a_missing_drive(ctx: &Ctx, (looks, again): (u32, Durati
     if answered {
         Drive::Settled
     } else {
-        Drive::Unasked
+        Drive::Unasked(Box::new(unasked(&why, &forms)))
     }
+}
+
+/// Take away what stands stopped over the data drive, where that is there, so a start at boot
+/// tried again after the drive went makes those containers anew.
+pub(super) async fn made_anew(ctx: &Ctx, forms: &[String]) {
+    let Some(root) = grounded::location(ctx).filter(|_| !ctx.dry_run) else {
+        return;
+    };
+    let volume = ctx.seams.volume.as_ref();
+    if let Some(Standing::On(_)) = over::looked(ctx, volume, root).await {
+        let theirs = Over::forms(ctx, root, forms, BOOT).await;
+        theirs.taken_away().await;
+    }
+}
+
+/// The problem of a data drive that is missing where the engine never answered, so what it
+/// brings back later runs over the folder that is left.
+fn unasked(why: &Problem, forms: &[String]) -> Problem {
+    Problem::new(
+        why.code,
+        format!(
+            "The data drive is missing: {}. The container engine never answered, so lemonfiber \
+             could stop nothing",
+            why.summary
+        ),
+        "Nothing was started by lemonfiber. What the container engine brings back by itself runs \
+         without the drive and writes to this machine's own disk, also after the drive is back, \
+         until it is stopped and started again.",
+        Remedy::new("Connect the data drive, then take the stack down")
+            .with_detail(format!("{} down", crate::PRODUCT)),
+    )
+    .or_try(Remedy::new("Once it is down, start it again").with_detail(over::starts_again(forms)))
+    .in_state(State::Guided)
 }
 
 /// Write down that the guard stops what runs over a data location that is gone.
@@ -91,8 +126,8 @@ pub(crate) async fn guard_stops(ctx: &Ctx) {
 /// Where nobody asks for it and the guard stopped the stack since this machine started.
 pub(crate) async fn left_stopped(ctx: &Ctx) -> Result<(), Box<Problem>> {
     if !ctx.asker.is_nobody() {
-        if !ctx.dry_run {
-            kept::taken_up(ctx);
+        if !ctx.dry_run && kept::taken_up(ctx) {
+            Box::pin(guarded_again(ctx)).await;
         }
         return Ok(());
     }
@@ -118,26 +153,41 @@ pub(crate) async fn left_stopped(ctx: &Ctx) -> Result<(), Box<Problem>> {
     ))
 }
 
+/// Start the guard again, which ended when it stopped the stack, where the operator has it
+/// installed, and say so, or name the command that starts it where it could not be.
+async fn guarded_again(ctx: &Ctx) {
+    let Some(started) = hosting::started_again(ctx, Hostable::Watch).await else {
+        return;
+    };
+    let ended = "the guard ended when it stopped the stack over the missing data drive";
+    let said = match started {
+        Ok(()) => format!("{ended}, and was started again"),
+        Err(why) => format!(
+            "{ended}, and could not be started again: {why}; this starts it: {}",
+            over::guard_starts()
+        ),
+    };
+    ctx.narrator.say(&said).await;
+}
+
+/// Write down that a guard ended by itself, where it is the one this machine keeps running, so
+/// the next start somebody asks for starts it again.
+pub(crate) async fn guard_ended(ctx: &Ctx) {
+    if hosting::keeping(ctx, Hostable::Watch).await {
+        kept::guard_ended(ctx, true);
+    }
+}
+
+/// Forget that the guard ended by itself: one begins, or somebody installs or removes it.
+pub(crate) fn guard_settled(ctx: &Ctx) {
+    kept::guard_ended(ctx, false);
+}
+
 /// The problem of a data drive that stayed away after a restart while services ran over where
 /// it was.
 fn missing(why: &Problem, halt: &Halt, forms: &[String]) -> Problem {
     let mut said = vec![format!("The data drive is missing: {}", why.summary)];
-    if !halt.services.is_empty() {
-        said.push(format!("Stopped: {}", halt.services.join(", ")));
-    }
-    for one in &halt.unstopped {
-        said.push(format!(
-            "{} could not be stopped: {}",
-            one.service, one.because
-        ));
-    }
-    for one in &halt.outside {
-        said.push(format!(
-            "{} still runs over it; {} stops it",
-            one.service,
-            one.command.join(" ")
-        ));
-    }
+    said.extend(halt.said());
     Problem::new(
         why.code,
         said.join(". "),
@@ -149,6 +199,6 @@ fn missing(why: &Problem, halt: &Halt, forms: &[String]) -> Problem {
 }
 
 /// What services that ran over a missing data drive cost.
-pub(super) const WROTE_ELSEWHERE: &str =
+const WROTE_ELSEWHERE: &str =
     "Docker had started them before lemonfiber could look, so they wrote to this machine's own \
      disk in place of the drive. What they wrote there was left as it is";

@@ -157,6 +157,12 @@
         "why": "So a run can tell a machine that has just restarted from one that has not, and report a boot that failed once rather than every time you type something. It is what this machine did, kept apart from what you asked for."
       },
       {
+        "at": "/srv/lemonfiber/guard-stopped.json",
+        "secret": false,
+        "what": "the restart at which the guard stopped the stack",
+        "why": "So a data drive that comes back by itself starts nothing the guard stopped, until you start the stack."
+      },
+      {
         "at": "/srv/lemonfiber/scheduled",
         "secret": false,
         "what": "what each service run on a schedule last did",

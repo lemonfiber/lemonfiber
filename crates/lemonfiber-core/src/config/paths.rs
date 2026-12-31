@@ -81,6 +81,8 @@ pub(crate) const NOTIFICATIONS: &str = "notifications.json";
 pub(crate) const AUTOSTART: &str = "autostart.json";
 /// Which restart of this machine lemonfiber last acted on.
 pub(crate) const BOOT: &str = "boot.json";
+/// The restart at which the guard stopped what ran over a data location that was gone.
+pub(crate) const GUARD_STOPPED: &str = "guard-stopped.json";
 /// The monitors lemonfiber provisioned in the outside watcher, by tag.
 pub(crate) const WATCHER: &str = "watcher.json";
 /// What the household declared about its line.

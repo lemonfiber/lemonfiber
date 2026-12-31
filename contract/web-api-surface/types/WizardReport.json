@@ -18,6 +18,12 @@
       ],
       "required": true
     },
+    "consequences": {
+      "type": [
+        "anyOf(null,ref:Consequences)"
+      ],
+      "required": false
+    },
     "disk": {
       "type": [
         "anyOf(null,ref:DataDisk)"
