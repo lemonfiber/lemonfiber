@@ -1,6 +1,5 @@
 //! Where a command that only answers says what it has to say beside its answer.
 
-use std::borrow::Cow;
 use std::sync::Arc;
 
 use super::Ctx;
@@ -16,13 +15,12 @@ impl Ctx {
         self
     }
 
-    /// This context as `command` is carried out in it.
-    pub(crate) fn answering(&self, command: &Command) -> Cow<'_, Self> {
-        match &self.aside {
-            Some(aside) if command.only_answers() => {
-                Cow::Owned(self.clone().with_narrator(Arc::clone(aside)))
-            }
-            _ => Cow::Borrowed(self),
-        }
+    /// The context `command` is carried out in where that is another than this one: a command
+    /// that only answers, beside whose answer something may be said.
+    pub(crate) fn answering(&self, command: &Command) -> Option<Box<Self>> {
+        self.aside
+            .as_ref()
+            .filter(|_| command.only_answers())
+            .map(|aside| Box::new(self.clone().with_narrator(Arc::clone(aside))))
     }
 }
