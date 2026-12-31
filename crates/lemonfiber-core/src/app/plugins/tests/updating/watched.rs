@@ -54,6 +54,14 @@ async fn covered(name: &str) -> (Ctx, Arc<Fake>) {
             Answer::reply(200, held.to_string()),
         ),
         (
+            "/lemonfiber/status.watch/v1/provision_all",
+            Answer::served(
+                500,
+                crate::ports::http::PROBLEM,
+                r#"{"type":"unsupported","detail":"it takes one monitor a call"}"#,
+            ),
+        ),
+        (
             "/lemonfiber/status.watch/v1/provision",
             Answer::reply(200, r#"{"id":"7","instead":null}"#),
         ),

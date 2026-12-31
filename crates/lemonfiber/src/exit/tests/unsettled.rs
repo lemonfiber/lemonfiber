@@ -20,7 +20,7 @@ fn steps(left: bool) -> Vec<Unsettled> {
 
 #[test]
 fn every_act_a_step_did_not_follow_is_a_failure_and_the_same_act_without_one_is_not() {
-    let acts: [fn(Vec<Unsettled>) -> Outcome; 5] = [
+    let acts: [fn(Vec<Unsettled>) -> Outcome; 6] = [
         |unsettled| {
             Outcome::Undo(Reversal {
                 unsettled,

@@ -47,6 +47,12 @@
         "anyOf(null,ref:UndoneUpdate)"
       ],
       "required": false
+    },
+    "watched": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
     }
   },
   "variants": []

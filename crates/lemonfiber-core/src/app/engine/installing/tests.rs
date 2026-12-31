@@ -1,6 +1,6 @@
 use lemonfiber_bundled::PINNED;
 
-use super::{answer, held_back, unheld, uninstalled, InstallOffered, Offline};
+use super::{answer, shortfalls, unheld, uninstalled, InstallOffered, Offline};
 use crate::doctor::{Category, Finding, Verdict};
 use crate::error::{Problem, Remedy};
 use crate::plugin::{Changed, Proving, Verdict as ProofVerdict, Verification};
@@ -49,21 +49,23 @@ fn what_held_an_install_back_is_every_proof_that_did_not_hold_and_every_check_it
     );
     let verified = Verification {
         broke: vec![
-            broke("service.jellyfin", Verdict::Fail(failing)),
+            broke("credentials.jellyfin", Verdict::Fail(failing)),
             broke("service.door", Verdict::Pass { note: None }),
         ],
         unsettled: Vec::new(),
     };
 
     assert_eq!(
-        held_back(&proofs, Some(&verified)),
+        shortfalls(&proofs, Some(&verified)),
         [
             "abs.fails: status 502, app is missing",
             "abs.unrun: nothing answered",
-            "service.jellyfin: Jellyfin stopped answering",
-            "service.door: it answers",
+            "Jellyfin stopped answering (credentials.jellyfin)",
+            "it answers (service.door)",
         ]
     );
+    let said = shortfalls(&proofs, Some(&verified)).join("; ");
+    assert_eq!(crate::config::store::withheld_text(&said), said);
 }
 
 #[test]
@@ -73,7 +75,7 @@ fn an_install_that_did_not_hold_says_why_where_it_knows_and_nothing_where_it_doe
         unheld("audiobookshelf", &["abs.fails: status 502".to_owned()]).detail,
         Some("abs.fails: status 502".to_owned())
     );
-    assert!(held_back(&[proof("abs.passes", Some(ProofVerdict::Passed))], None).is_empty());
+    assert!(shortfalls(&[proof("abs.passes", Some(ProofVerdict::Passed))], None).is_empty());
 }
 
 /// The part the bundle installs as `plugin`.

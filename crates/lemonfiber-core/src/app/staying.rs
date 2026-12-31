@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 
 use super::putting_back::Noted;
 use super::Ctx;
-use crate::config::MEDIA_SERVER_ADMIN_USER;
+use crate::config::{MEDIA_SERVER_ADMIN_USER, PROVING_DEVICE};
 use crate::plugin::{Installed, Placed};
 use crate::ports::service::Member;
 
@@ -358,7 +358,7 @@ pub(crate) async fn own_refused(ctx: &Ctx, manifest: &Manifest) -> bool {
     let Some((server, password)) = server.zip(held) else {
         return false;
     };
-    let opened = server.whoever(MEDIA_SERVER_ADMIN_USER, &password, crate::PRODUCT);
+    let opened = server.whoever(MEDIA_SERVER_ADMIN_USER, &password, PROVING_DEVICE);
     matches!(opened.await, Ok(None))
 }
 
