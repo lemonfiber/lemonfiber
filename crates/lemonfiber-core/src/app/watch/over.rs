@@ -15,8 +15,8 @@ use crate::model::{Unguarded, Unstopped};
 use crate::ports::docker::{Container, Mounted};
 use crate::ports::filesystem::{Presence, Volume};
 use crate::ports::hosting::Standing as Hosted;
-use crate::project::entry::LIBRARY_TARGET;
 
+use super::super::command::Hostable;
 use super::super::engine::grounded::{self, Standing};
 use super::super::Ctx;
 use super::asking::PATIENCE;
@@ -122,7 +122,7 @@ impl<'a> Over<'a> {
     }
 
     /// Those of `services`, for `by`.
-    pub(super) const fn services(
+    pub(in crate::app) const fn services(
         ctx: &'a Ctx,
         root: &'a Path,
         services: Option<Vec<String>>,
@@ -277,21 +277,21 @@ impl<'a> Over<'a> {
 
     /// Whether `container` is over the location: by the path the engine says, or, where that is
     /// nowhere on this machine by any name known for it, by the path lemonfiber wrote for it,
-    /// which is the data location for a service that takes the library and none for any other.
+    /// which is the data location for a service that takes the library, by the one the operator's
+    /// overlay gives it at or beneath that location, and none for any other.
     async fn lies_over(&self, container: &Container) -> bool {
         if lies_on(container, self.root) {
             return true;
         }
-        let library = |one: &&Mounted| one.destination == Path::new(LIBRARY_TARGET);
-        let Some(library) = container.mounts.iter().find(library) else {
-            return false;
-        };
         let written = self.ctx.settings.data_root.as_deref();
-        let given = grounded::declared_mounting(self.ctx, &container.service)
-            && written.is_some_and(|written| written.starts_with(self.root));
-        if !given {
+        if !written.is_some_and(|written| written.starts_with(self.root)) {
             return false;
         }
+        let given =
+            |one: &&Mounted| grounded::given(self.ctx, &container.service, &one.destination);
+        let Some(library) = container.mounts.iter().find(given) else {
+            return false;
+        };
         let named = here(&library.source);
         let looks = join_all(named.iter().map(|one| self.presence(one))).await;
         looks.iter().all(|look| *look == Some(Presence::Gone))
@@ -351,21 +351,17 @@ impl<'a> Over<'a> {
     }
 }
 
-/// The command that starts the guard again, where the operator has it installed and it does not
-/// run.
-pub(in crate::app) async fn guards_again(ctx: &Ctx) -> Option<String> {
-    guard(ctx, |standing| standing == Hosted::Stopped).await
-}
-
 /// The command that starts the guard again once it ended, where the operator has it installed.
 pub(super) async fn installed(ctx: &Ctx) -> Option<String> {
-    guard(ctx, |standing| standing != Hosted::Absent).await
+    let name = Hostable::Watch.name();
+    let held = ctx.seams.hosting.standing(name).await.ok()?;
+    (held.standing != Hosted::Absent).then(guard_starts)
 }
 
-async fn guard(ctx: &Ctx, holds: impl Fn(Hosted) -> bool) -> Option<String> {
-    let name = crate::app::command::Hostable::Watch.name();
-    let held = ctx.seams.hosting.standing(name).await.ok()?;
-    holds(held.standing).then(|| format!("{} hosting install {name}", crate::PRODUCT))
+/// The command that installs the guard, which starts it.
+pub(in crate::app) fn guard_starts() -> String {
+    let name = Hostable::Watch.name();
+    format!("{} hosting install {name}", crate::PRODUCT)
 }
 
 /// The command that starts `forms` again once the drive is back.

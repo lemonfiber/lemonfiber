@@ -5,10 +5,12 @@ use std::time::Duration;
 use super::{grounded, once, over as over_the, over_a_plugin, waited, NO_DATA_LOCATION};
 use crate::app::Ctx;
 use crate::config::Settings;
+use crate::ports::docker::{Origin, Target};
 use crate::ports::filesystem::Presence;
 use crate::stack::compose::Action;
 use crate::test_support::{a_context, a_placed, an_installed};
 use lemonfiber_fixtures::mounted::Drive;
+use lemonfiber_fixtures::scratch::Scratch;
 
 /// A context whose data location answers with the given readings in turn.
 fn ctx_reading(readings: Vec<Presence>) -> Ctx {
@@ -171,4 +173,41 @@ async fn a_rehearsal_and_a_machine_with_no_location_are_asked_nothing() {
     assert!(once(&nowhere).await.is_ok());
     assert!(once(&ctx_reading(vec![Presence::Gone])).await.is_err());
     assert!(once(&ctx_reading(vec![Presence::On(7)])).await.is_ok());
+}
+
+/// A service the operator's overlay gives the location or a folder beneath it is held to it as
+/// one that takes the library is, however the overlay writes that; one it gives a folder beside
+/// it is not, and neither is anything where the engine runs elsewhere.
+#[tokio::test]
+async fn a_service_the_overlay_gives_a_folder_beneath_the_location_is_held_to_it() {
+    let ctx = ctx_reading(vec![Presence::Gone]);
+    let service = shipped(false).into_iter().next().unwrap_or_default();
+    let named = std::slice::from_ref(&service);
+    for (volume, held) in [
+        ("/Volumes/media/books:/books", true),
+        ("\"${DATA_ROOT}/books:/books:ro\"", true),
+        ("\"${DATA_ROOT}:/all\"", true),
+        ("$DATA_ROOT/books:/books", true),
+        ("/Volumes/media-elsewhere/books:/books", false),
+    ] {
+        let dir = Scratch::new("grounded-overlay");
+        let env = dir.join(".env");
+        assert!(std::fs::write(&env, "DATA_ROOT=/Volumes/media\n").is_ok());
+        let overlay = format!("services:\n  {service}:\n    volumes:\n      - {volume}\n");
+        assert!(std::fs::write(crate::overlay::at(&env), overlay).is_ok());
+        let mut ctx = ctx.clone();
+        ctx.settings.env_file = Some(env);
+
+        assert_eq!(over_the(&ctx, named).await.is_err(), held, "{volume}");
+        let plugin = an_installed("shelf", vec![a_placed(&service, &[], None)]);
+        let refused = over_a_plugin(&ctx, &plugin, |_| true).await.is_err();
+        assert_eq!(refused, held, "{volume}");
+        let launched = crate::app::engine::launching::Launch::of_a_plugin(&ctx, &plugin, named)
+            .run(&["true".to_owned()])
+            .await;
+        assert_eq!(launched.is_err(), held, "{volume}");
+
+        ctx.settings.docker = Target::at("tcp://192.168.1.9:2376", Origin::Variable);
+        assert!(over_the(&ctx, named).await.is_ok(), "{volume}");
+    }
 }

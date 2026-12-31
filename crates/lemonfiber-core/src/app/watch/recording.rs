@@ -43,6 +43,16 @@ pub(super) async fn guarded(ctx: &Ctx) {
     .await;
 }
 
+/// Write down that the guard ended by itself, so the next start somebody asks for starts the one
+/// this machine keeps running again.
+pub(super) async fn ended(ctx: &Ctx) {
+    let ending = ctx.clone();
+    in_time(ctx, async move {
+        crate::app::boot::guard_ended(&ending).await;
+    })
+    .await;
+}
+
 /// Write down in the journal what `by` did to `services`, each as `kind` has it, as
 /// [`recorded`] does.
 pub(super) async fn noted(

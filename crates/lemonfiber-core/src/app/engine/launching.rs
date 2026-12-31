@@ -89,8 +89,10 @@ impl<'a> Launch<'a> {
             .iter()
             .cloned()
             .partition(|id| installed.services.iter().any(|one| one.service == *id));
+        let overlaid = grounded::overlaid(ctx);
         let takes = |id: &String| {
-            (installed.services.iter()).any(|one| one.service == *id && one.takes_data)
+            overlaid.iter().any(|(one, _)| one == id)
+                || (installed.services.iter()).any(|one| one.service == *id && one.takes_data)
         };
         let mut over = grounded::mounting(ctx, &others);
         over.extend(own.into_iter().filter(takes));

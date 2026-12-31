@@ -42,7 +42,8 @@ pub(in crate::render) fn watch(report: &SupervisionReport) -> Lines {
     }
     if let Some(again) = &report.guards_again {
         lines.put(format!(
-            "the guard ends here and does not start again by itself; this starts it: {again}"
+            "the guard ends here, and the next start you ask for starts it again; this does too: \
+             {again}"
         ));
     }
     lines
