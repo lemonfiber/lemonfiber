@@ -45,27 +45,33 @@ impl Check for PassedOverCheck {
     }
 
     async fn run(&self) -> Vec<Finding> {
-        let lines = passed_over(&self.ctx);
-        if lines.is_empty() {
-            let verdict = Verdict::Pass {
-                note: Some("every setting in the settings file is in force".to_owned()),
-            };
-            return vec![Finding::in_category(
-                Category::Config,
-                CHECK,
-                TITLE,
-                verdict,
-            )];
-        }
-        lines
-            .iter()
-            .map(|one| {
-                let check = format!("config.passed-over.{}", one.key);
-                let verdict = Verdict::Warn(told(one));
-                Finding::in_category(Category::Config, &check, TITLE, verdict)
-            })
-            .collect()
+        found(&self.ctx)
     }
+}
+
+/// The finding on each line of `ctx`'s environment file that is not in force, or that there is
+/// none.
+fn found(ctx: &Ctx) -> Vec<Finding> {
+    let lines = passed_over(ctx);
+    if lines.is_empty() {
+        let verdict = Verdict::Pass {
+            note: Some("every setting in the settings file is in force".to_owned()),
+        };
+        return vec![Finding::in_category(
+            Category::Config,
+            CHECK,
+            TITLE,
+            verdict,
+        )];
+    }
+    lines
+        .iter()
+        .map(|one| {
+            let check = format!("config.passed-over.{}", one.key);
+            let verdict = Verdict::Warn(told(one));
+            Finding::in_category(Category::Config, &check, TITLE, verdict)
+        })
+        .collect()
 }
 
 /// What the operator is told of the line `one`.
