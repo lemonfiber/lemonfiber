@@ -306,13 +306,15 @@ pub fn history_deletions(ctx: &Ctx) -> u64 {
 }
 
 /// The record held until what is answered is let go of, so nothing is recorded or deleted
-/// meanwhile; nothing held on a rehearsal, which writes nothing.
+/// meanwhile; nothing held on a rehearsal, which writes nothing, nor where there is nowhere to
+/// keep it.
 ///
 /// # Errors
 ///
 /// Where it cannot be held.
 pub(crate) fn holding(ctx: &Ctx) -> Result<Option<Hold>, Box<Problem>> {
-    (!ctx.dry_run).then(|| record::held(ctx)).transpose()
+    let writes = !ctx.dry_run && record::at(ctx).is_some();
+    writes.then(|| record::held(ctx)).transpose()
 }
 
 /// Every play kept, read while nothing is recorded or deleted.
@@ -349,17 +351,17 @@ pub(crate) fn plays(ctx: &Ctx) -> Result<Plays, Box<Problem>> {
 
 /// Take the member the media server files under `account` out of every play kept: each stays
 /// in its day's totals alone, and none of theirs from before now is kept under them again.
-/// Nothing on a rehearsal.
+/// Nothing on a rehearsal, nor where there is nowhere to keep one.
 ///
 /// # Errors
 ///
 /// Where the record cannot be held, listed, read or written, or a day of it is left because it
 /// cannot be read.
 pub(crate) fn taken_out(ctx: &Ctx, account: &str) -> Result<(), Box<Problem>> {
-    if ctx.dry_run {
+    let held = holding(ctx)?;
+    if held.is_none() {
         return Ok(());
     }
-    let _held = record::held(ctx)?;
     let mut recorder = record::recorder(ctx)?;
     recorder.took_out(account, ctx.stamp());
     recorder.unname_member(account);

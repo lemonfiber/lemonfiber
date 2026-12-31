@@ -773,6 +773,22 @@ async fn the_indexers_kept_out_of_cross_seeding_are_recorded_where_nothing_cross
     );
 }
 
+/// Where the stack cannot be read, the indexers left out are recorded and handed to nothing, and
+/// that is said.
+#[tokio::test]
+async fn indexers_left_out_that_cannot_be_handed_over_are_said_not_to_be() {
+    let machine = machine("cross-seed-excluded-unread", running(&[]));
+    let register = crate::app::targets::beside_env(&machine.ctx, crate::config::paths::PLUGINS);
+    assert!(std::fs::write(register.unwrap_or_default(), "not a register").is_ok());
+
+    let still = Box::pin(crate::seed::run::rehanded(&machine.ctx)).await;
+
+    assert!(
+        matches!(still.as_slice(), [one] if one.step.contains("cross-seeding searches")),
+        "{still:?}"
+    );
+}
+
 #[tokio::test]
 async fn turning_members_history_off_is_recorded() {
     let machine = machine("member-history", running(&[]));
