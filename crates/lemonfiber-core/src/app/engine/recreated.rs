@@ -9,6 +9,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::super::Ctx;
+use super::launching::Footing;
 use crate::model::Unran;
 use crate::ports::docker::{Container, Health, Lifecycle};
 use crate::ports::service::Failure;
@@ -18,22 +19,29 @@ use crate::wiring::Filler;
 /// The engine's id for every container of each service of the project, and what each was
 /// doing, as it stood before a start ran; whether the engine could not say; each service the
 /// command running the start installed before it; and what the steps after those installs
-/// came to.
+/// came to; and what the start stands on.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Containers(
     BTreeMap<String, Vec<(String, Lifecycle)>>,
     bool,
     BTreeSet<String>,
     Followed,
+    Footing,
 );
 
 impl Containers {
     /// Each service's container as the engine holds it now, and what it is doing: none, and
     /// said unread, where it cannot say.
     pub(crate) async fn read(ctx: &Ctx) -> Self {
-        Self::listed(ctx)
-            .await
-            .unwrap_or_else(|_| Self(BTreeMap::new(), true, BTreeSet::new(), Followed::default()))
+        Self::listed(ctx).await.unwrap_or_else(|_| {
+            Self(
+                BTreeMap::new(),
+                true,
+                BTreeSet::new(),
+                Followed::default(),
+                Footing::default(),
+            )
+        })
     }
 
     /// Whether the engine could not say what it held when these were read.
@@ -52,6 +60,17 @@ impl Containers {
     pub(crate) fn leaving(mut self, followed: Followed) -> Self {
         self.3 = followed;
         self
+    }
+
+    /// These containers, with what the start of them stands on.
+    pub(crate) fn standing_on(mut self, footing: Footing) -> Self {
+        self.4 = footing;
+        self
+    }
+
+    /// What the start of them stands on.
+    pub(crate) const fn footing(&self) -> &Footing {
+        &self.4
     }
 
     /// What the steps after what the command running the start installed came to.
@@ -86,7 +105,13 @@ impl Containers {
                 .or_default()
                 .push((container.id, container.lifecycle));
         }
-        Ok(Self(held, false, BTreeSet::new(), Followed::default()))
+        Ok(Self(
+            held,
+            false,
+            BTreeSet::new(),
+            Followed::default(),
+            Footing::default(),
+        ))
     }
 
     /// Whether a container of `service` was running when these were read.

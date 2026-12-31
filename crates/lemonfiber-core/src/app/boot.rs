@@ -30,9 +30,8 @@
 use std::collections::BTreeSet;
 use std::time::Duration;
 
-use crate::condition::Fault;
 use crate::doctor::{Category, Narrowing, Verdict};
-use crate::error::{Problem, Remedy, Severity};
+use crate::error::Problem;
 use crate::model::{BootOutcome, BootTunnel, LifecycleReport};
 use crate::ports::machine::Power;
 use crate::stack::closure::Plan;
@@ -103,12 +102,14 @@ pub(crate) async fn unlooked(ctx: &Ctx) -> Option<&'static str> {
 }
 
 mod drive;
+mod filing;
 mod kept;
 mod reaching;
 mod telling;
 
 pub(crate) use drive::{guard_stops, left_stopped};
-use drive::{over_a_missing_drive, Drive, WROTE_ELSEWHERE};
+use drive::{over_a_missing_drive, Drive};
+use filing::{failed, observed, raised, told, NOTHING_CAME_BACK, TUNNEL_UNPROVEN};
 pub(crate) use kept::booted;
 pub(super) use reaching::engine_in_time;
 use reaching::reachable;
@@ -153,13 +154,14 @@ async fn waited(
 ) -> Result<LifecycleReport, Box<Problem>> {
     match over_a_missing_drive(ctx, (looks, again)).await {
         Drive::Settled => {}
-        Drive::Unasked => return Ok(engine_never_came(ctx).await),
+        Drive::Unasked(missing) => {
+            told(ctx, &missing);
+            kept::declined(ctx, ENGINE_NEVER_CAME).await;
+            return Ok(nothing_started(ENGINE_NEVER_CAME));
+        }
         Drive::Missing(missing) => {
-            raised(ctx, &missing.summary, WROTE_ELSEWHERE);
             kept::acted(ctx).await;
-            let said = Some(missing.summary.as_str());
-            kept::verified(ctx, BootOutcome::Failed, None, BootTunnel::NotChecked, said).await;
-            return Err(missing);
+            return Err(failed(ctx, missing).await);
         }
     }
     if already(ctx).await {
@@ -181,15 +183,10 @@ async fn waited(
         return Ok(engine_never_came(ctx).await);
     }
 
-    let outcome = tried(ctx, &forms, tries, between).await;
+    let outcome = tried(ctx, &forms, (looks, again), (tries, between)).await;
     kept::acted(ctx).await;
     match outcome {
-        Err(problem) => {
-            raised(ctx, &problem.summary, NOTHING_CAME_BACK);
-            let said = Some(problem.summary.as_str());
-            kept::verified(ctx, BootOutcome::Failed, None, BootTunnel::NotChecked, said).await;
-            Err(problem)
-        }
+        Err(problem) => Err(failed(ctx, problem).await),
         Ok(outcome) if !came_up(&outcome) && !outcome.installing.is_empty() => {
             let said = waits(&outcome);
             raised(ctx, &said, NOTHING_CAME_BACK);
@@ -226,7 +223,8 @@ pub(crate) const ENGINE_NEVER_CAME: &str =
 const COMPOSE_REFUSED: &str = "the stack would not start";
 
 /// What to say where this restart has already been dealt with.
-const ALREADY_DONE: &str = "this machine has not restarted since the stack was last brought back";
+const ALREADY_DONE: &str =
+    "lemonfiber already did what it does at a restart, and this machine has not restarted since";
 
 /// What an operator on a battery is told, and what it takes to change it.
 ///
@@ -285,12 +283,14 @@ async fn on_battery(ctx: &Ctx) -> bool {
 /// The ordinary start, run again rather than a start with a retry built into it: what
 /// fails at a login fails for reasons that clear on their own — an address that has
 /// not arrived, a mount still coming up — and what does not clear on its own fails
-/// the same way five times and is reported.
+/// the same way five times and is reported. A data drive that goes while it starts has what
+/// stands over the folder left stopped after each try, the last one too, and a try once it is
+/// back makes those containers anew.
 async fn tried(
     ctx: &Ctx,
     forms: &[String],
-    tries: u32,
-    between: Duration,
+    looking: (u32, Duration),
+    (tries, between): (u32, Duration),
 ) -> Result<LifecycleReport, Box<Problem>> {
     let ctx = &ctx.clone().by_itself();
     let waiting = super::engine::without_waiting(ctx, forms).await?;
@@ -309,8 +309,14 @@ async fn tried(
         .as_ref()
         .map_or(Action::Up, |(started, _)| Action::Start(started.clone()));
     let mut outcome = super::engine::booted(ctx, forms, &action).await;
-    for attempt in 1..tries {
+    for attempt in 1..=tries {
         if outcome.as_ref().is_ok_and(came_up) || kept::was_left_stopped(ctx).await {
+            break;
+        }
+        if let Drive::Missing(missing) = over_a_missing_drive(ctx, looking).await {
+            outcome = Err(missing);
+        }
+        if attempt == tries {
             break;
         }
         ctx.narrator
@@ -320,6 +326,7 @@ async fn tried(
             ))
             .await;
         tokio::time::sleep(between).await;
+        drive::made_anew(ctx, forms).await;
         let earlier = outcome.map_or_else(|_| Vec::new(), |report| report.unsettled);
         outcome = super::engine::booted(ctx, forms, &action)
             .await
@@ -433,107 +440,6 @@ fn found(findings: &[crate::doctor::Finding]) -> BootTunnel {
         BootTunnel::Held
     } else {
         BootTunnel::NotChecked
-    }
-}
-
-/// Record that this boot did not come back, with the reason and what it costs.
-///
-/// The cost is passed in rather than fixed here: a stack that never started and one
-/// that started without a proven tunnel are the same check and not the same loss,
-/// and one sentence covering both would be true of neither.
-fn raised(ctx: &Ctx, said: &str, means: &str) {
-    let fault = Fault::new(
-        KIND,
-        Severity::Warning,
-        said,
-        means,
-        Remedy::new("Bring it back").with_detail("lemonfiber up"),
-    )
-    .or_else(Remedy::new("See what stopped it").with_detail("lemonfiber doctor"));
-    observed(ctx, Some(&fault));
-}
-
-/// What a machine that restarted without its stack costs the operator.
-const NOTHING_CAME_BACK: &str =
-    "nothing has been running since this machine started — no downloads, no imports, and \
-     nothing to watch";
-
-/// What a stack that came back without a proven tunnel costs.
-const TUNNEL_UNPROVEN: &str =
-    "the stack is back but its tunnel is not established, so the download client's traffic \
-     cannot be assumed to be protected";
-
-/// Put what this boot came to into the store the next interaction reads.
-///
-/// The store keeps `since` untouched while a fault stays raised and counts a
-/// recurrence only when one returns, so a machine that has failed to come back nine
-/// times running holds one condition rather than nine — which is the whole of what
-/// "report a recurring condition once" needs, and the reason this writes a condition
-/// rather than a line somewhere.
-fn observed(ctx: &Ctx, fault: Option<&Fault>) {
-    if ctx.dry_run {
-        return;
-    }
-    let mut conditions = super::conditions::load(ctx);
-    conditions.observe(CHECK, fault, ctx.stamp());
-    super::conditions::save(ctx, &conditions);
-}
-
-/// A report for a run that started nothing, and the reason it did not.
-pub(crate) fn nothing_started(reason: &str) -> LifecycleReport {
-    LifecycleReport {
-        action: BOOT.to_owned(),
-        plan: Plan {
-            forms: Vec::new(),
-            profiles: BTreeSet::new(),
-            services: Vec::new(),
-            dropped: Vec::new(),
-            filtered: Vec::new(),
-            footprint: crate::stack::closure::Footprint::default(),
-            running: crate::stack::closure::Running::Unasked,
-            vanished: Vec::new(),
-            installing: Vec::new(),
-            restarts: Vec::new(),
-            offer: None,
-        },
-        command: Vec::new(),
-        rehearsed: false,
-        status: None,
-        compose_said: None,
-        services: Vec::new(),
-        condition: None,
-        stack_edits: Vec::new(),
-        port_conflicts: Vec::new(),
-        forwarding: None,
-        forwarded: None,
-        secured: None,
-        watched: None,
-        switched: None,
-        held: Some(reason.to_owned()),
-        offer: None,
-        unvetted: None,
-        moves: Vec::new(),
-        guards: Vec::new(),
-        installing: Vec::new(),
-        restarts: Vec::new(),
-        swept: Vec::new(),
-        networks_created: Vec::new(),
-        networks_recreated: Vec::new(),
-        created_again: Vec::new(),
-        passing: None,
-        unwatched: None,
-        left_over: Vec::new(),
-        still_going: Vec::new(),
-        unsettled: Vec::new(),
-        fencing: None,
-        unfenced: Vec::new(),
-        narrowed: None,
-        outside_fence: Vec::new(),
-        unegressed: Vec::new(),
-        waiting: Vec::new(),
-        rendering: None,
-        unrendered: Vec::new(),
-        first: crate::model::FirstStart::default(),
     }
 }
 

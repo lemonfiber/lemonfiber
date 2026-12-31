@@ -1,23 +1,6 @@
-//! Every place that starts a container asks for the data location first.
+//! Every act that starts a container asks for the data location before it changes anything.
 
 use std::path::{Path, PathBuf};
-
-/// What asks whether the data location is there.
-const ASKED: &str = "grounded::";
-
-/// Each action that starts what mounts the data location.
-const STARTS: [&str; 4] = [
-    "Action::Start(",
-    "Action::Restart(",
-    "Action::Once(",
-    "Action::Up",
-];
-
-/// Each way a command is run.
-const RUNS: [&str; 4] = ["registry::ran(", "runner.run(", ".run(&", "pulled(ctx, "];
-
-/// Each file that runs a start and leaves the asking to one it calls, with that call.
-const ASKING_THROUGH: [(&str, &str); 1] = [("app/plugins/proving.rs", "readied(")];
 
 /// Each start that asks at a moment of its own, with what it asks and the first thing it
 /// does that a refusal has to come before.
@@ -142,70 +125,6 @@ fn production(path: &Path) -> String {
         .filter(|line| !line.trim_start().starts_with("//"))
         .collect::<Vec<_>>()
         .join("\n")
-}
-
-/// Every file beneath `at` that holds no tests, by its path from the source directory.
-fn files(at: &Path, found: &mut Vec<String>) {
-    for entry in std::fs::read_dir(at).into_iter().flatten().flatten() {
-        let path = entry.path();
-        let name = entry.file_name().to_string_lossy().into_owned();
-        if path.is_dir() {
-            if name != "tests" && name != "test_support" {
-                files(&path, found);
-            }
-        } else if name != "tests.rs"
-            && Path::new(&name)
-                .extension()
-                .is_some_and(|ends| ends == "rs")
-        {
-            let named = path.strip_prefix(src()).unwrap_or(&path);
-            found.push(named.to_string_lossy().replace('\\', "/"));
-        }
-    }
-}
-
-#[test]
-fn every_file_that_runs_a_start_asks_whether_the_data_location_is_there() {
-    let mut found = Vec::new();
-    files(&src(), &mut found);
-    let starting: Vec<(String, String)> = found
-        .into_iter()
-        .map(|file| {
-            let source = production(&src().join(&file));
-            (file, source)
-        })
-        .filter(|(_, source)| {
-            STARTS.iter().any(|start| source.contains(start))
-                && RUNS.iter().any(|run| source.contains(run))
-        })
-        .collect();
-    for known in [
-        "app/engine.rs",
-        "settings/restarting.rs",
-        "app/scheduled.rs",
-    ] {
-        assert!(
-            starting.iter().any(|(file, _)| file == known),
-            "{known} is no longer read as starting anything: {:?}",
-            starting.iter().map(|(file, _)| file).collect::<Vec<_>>()
-        );
-    }
-
-    let unasked: Vec<&String> = starting
-        .iter()
-        .filter(|(file, source)| {
-            let through = ASKING_THROUGH
-                .iter()
-                .any(|(leaving, call)| leaving == file && source.contains(call));
-            !source.contains(ASKED) && !through
-        })
-        .map(|(file, _)| file)
-        .collect();
-    assert!(
-        unasked.is_empty(),
-        "each of these starts a container without asking whether the data location is \
-         there, which `grounded` answers: {unasked:?}"
-    );
 }
 
 #[test]

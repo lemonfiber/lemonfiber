@@ -211,6 +211,25 @@ impl Halt {
     pub(in crate::app) fn found_nothing(&self) -> bool {
         self.services.is_empty() && self.unstopped.is_empty() && self.outside.is_empty()
     }
+
+    /// What was stopped, what could not be, and what still runs over what was lost, a sentence
+    /// each.
+    pub(in crate::app) fn said(&self) -> Vec<String> {
+        let mut said = Vec::new();
+        if !self.services.is_empty() {
+            said.push(format!("Stopped: {}", self.services.join(", ")));
+        }
+        said.extend(
+            self.unstopped
+                .iter()
+                .map(|one| format!("{} could not be stopped: {}", one.service, one.because)),
+        );
+        said.extend(self.outside.iter().map(|one| {
+            let stops = one.command.join(" ");
+            format!("{} still runs over it; {stops} stops it", one.service)
+        }));
+        said
+    }
 }
 
 /// The services of `containers`, without each that is among `unstopped`.
@@ -290,7 +309,7 @@ pub(super) async fn reached(ctx: &Ctx, forms: &[String]) -> Option<Vec<String>> 
         .map(|invocation| invocation.addressed)
 }
 
-const fn runs(container: &Container) -> bool {
+pub(super) const fn runs(container: &Container) -> bool {
     matches!(
         container.lifecycle,
         Lifecycle::Running | Lifecycle::Restarting | Lifecycle::Paused

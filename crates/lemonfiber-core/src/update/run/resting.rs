@@ -8,6 +8,7 @@ use std::collections::BTreeSet;
 use lemonfiber_manifest::Manifest;
 
 use super::staging::whole;
+use crate::app::engine::launching::Launch;
 use crate::app::{engine, Ctx};
 use crate::backup::run as backup;
 use crate::error::{Problem, Remedy};
@@ -48,14 +49,29 @@ async fn unparked(ctx: &Ctx, parked: &[Container]) -> Vec<Unsettled> {
             Down::Tied
         } else if let Err(away) = engine::grounded::over(ctx, std::slice::from_ref(service)).await {
             Down::Away(away)
-        } else if told(ctx, "start", &container.id).await {
-            continue;
         } else {
-            Down::Refused
+            match started(ctx, container).await {
+                Ok(true) => continue,
+                Ok(false) => Down::Refused,
+                Err(away) => Down::Away(away),
+            }
         };
         down.push(left_down(ctx, container, why));
     }
     down
+}
+
+/// Whether the engine started `container` again.
+///
+/// # Errors
+///
+/// Where it mounts the data location and that is not there, or went meanwhile.
+async fn started(ctx: &Ctx, container: &Container) -> Result<bool, Box<Problem>> {
+    let mut command = ctx.settings.docker.command();
+    command.extend(["start".to_owned(), container.id.clone()]);
+    let launch = Launch::of(ctx, std::slice::from_ref(&container.service));
+    let ran = launch.run(&command).await?.whole()?;
+    Ok(ran.is_ok_and(|output| output.succeeded()))
 }
 
 /// Why a container stopped for the backup does not run again.

@@ -285,12 +285,14 @@ async fn beside(held: &mut Held<'_>, paced: Paced, unasked: Option<&'static str>
 ///
 /// One that begins over a location that is not there looks for it for as long as a start does.
 /// What the engine started over it before then is restarted where it turns up, and stopped where
-/// it does not, which ends the watch.
+/// it does not, which ends the watch. Where nothing runs over it, it goes on looking.
+///
+/// Where the engine runs on another machine, no drive of this one is taken for lost.
 ///
 /// # Errors
 ///
 /// Returns a [`Problem`] where there is no data location configured to watch, or
-/// where it stays away and nothing runs over it.
+/// where a rehearsal finds it away.
 pub async fn supervise(
     ctx: &Ctx,
     volume: &dyn Volume,
@@ -315,14 +317,18 @@ pub async fn supervise(
         };
     }
 
+    let volume: &dyn Volume = if ctx.settings.docker.is_remote() {
+        &Elsewhere
+    } else {
+        volume
+    };
     let found = first_look(ctx, volume, root).await;
     let mut held = Held::of(ctx, forms).await;
     let baseline = match Box::pin(begun(ctx, volume, root, (&mut held, found))).await {
         Ok(baseline) => baseline,
-        Err(Unbegun::Refused) => return Err(Box::new(already_gone(root))),
-        Err(Unbegun::Missing(halt, why)) => {
+        Err(Missing(halt, why)) => {
             let reason = format!("the data drive is missing: {}", why.summary);
-            return Ok(ended(held.forms(), reason, halt));
+            return Ok(ended(ctx, held.forms(), reason, halt).await);
         }
     };
     let locations = Guarding {
@@ -337,11 +343,11 @@ pub async fn supervise(
     // refusing to report the loss at all.
     let halt = Box::pin(held.stop(&gone)).await;
 
-    Ok(ended(held.forms(), describe_loss(&loss), halt))
+    Ok(ended(ctx, held.forms(), describe_loss(&loss), halt).await)
 }
 
 /// A watch over `forms` that ended for `reason`, and what stopping them came to.
-fn ended(forms: &[String], reason: String, halt: Halt) -> SupervisionReport {
+async fn ended(ctx: &Ctx, forms: &[String], reason: String, halt: Halt) -> SupervisionReport {
     SupervisionReport {
         rehearsed: false,
         forms: forms.to_vec(),
@@ -351,29 +357,37 @@ fn ended(forms: &[String], reason: String, halt: Halt) -> SupervisionReport {
         unstopped: halt.unstopped,
         outside: halt.outside,
         starts_again: Some(over::starts_again(forms)),
+        guards_again: over::installed(ctx).await,
         would: None,
     }
 }
 
-/// Why a watch did not begin.
-enum Unbegun {
-    /// There is nothing to guard, and nothing ran over it.
-    Refused,
-    /// The drive stayed away while services ran over where it was, with what stopping them
-    /// came to and why the location counts as missing.
-    Missing(Halt, Box<Problem>),
+/// The drives of another machine, which holds the data where the engine runs there: nothing here
+/// says of them that they went.
+struct Elsewhere;
+
+#[async_trait::async_trait]
+impl Volume for Elsewhere {
+    async fn presence(&self, _path: &Path) -> Presence {
+        Presence::On(grounded::ELSEWHERE)
+    }
 }
+
+/// The drive stayed away as a watch began while services ran over where it was, with what
+/// stopping them came to and why the location counts as missing.
+struct Missing(Halt, Box<Problem>);
 
 /// The volume a watch over `root` begins on, `found` at the first look, once what the engine
 /// brought back before it is put right: restarted where the drive turned up behind it, and
-/// stopped where the drive stays away for as long as a start looks for it. A drive that does
-/// not answer stops and restarts nothing, and an engine that does not is waited for.
+/// stopped where the drive stays away for as long as a start looks for it. A drive that stays
+/// away with nothing over it is waited for, as one that does not answer is, which stops and
+/// restarts nothing, and as an engine that does not answer.
 async fn begun(
     ctx: &Ctx,
     volume: &dyn Volume,
     root: &Path,
     (held, mut found): (&mut Held<'_>, Standing),
-) -> Result<u64, Unbegun> {
+) -> Result<u64, Missing> {
     let mut away = false;
     loop {
         match found {
@@ -386,11 +400,11 @@ async fn begun(
                 }
                 return Ok(baseline);
             }
-            Standing::Unsaid if !away => return Err(Unbegun::Refused),
             Standing::Unsaid => {}
             Standing::Away(_) => away = true,
         }
-        held.came_to(Some(ABSENT)).await;
+        held.came_to(Some(if away { ABSENT } else { UNASKED }))
+            .await;
         let looks = (grounded::LOOKS, grounded::AGAIN);
         match over::awaited(ctx, volume, root, looks).await {
             Turned::Up { volume, .. } => {
@@ -402,10 +416,11 @@ async fn begun(
                     .stop(volume, grounded::AGAIN)
                     .await
                 {
-                    Ended::Stopped(halt) if halt.found_nothing() => return Err(Unbegun::Refused),
-                    Ended::Stopped(halt) => return Err(Unbegun::Missing(halt, why)),
+                    Ended::Stopped(halt) if !halt.found_nothing() => {
+                        return Err(Missing(halt, why));
+                    }
                     Ended::Back(baseline) => return Ok(baseline),
-                    Ended::Quiet => {}
+                    Ended::Stopped(_) | Ended::Quiet => {}
                 }
             }
             Turned::Away(_) | Turned::Quiet => {}
@@ -459,6 +474,7 @@ async fn would_watch(
         unstopped: Vec::new(),
         outside: Vec::new(),
         starts_again: None,
+        guards_again: None,
         would: Some(Vigil {
             root: root.display().to_string(),
             every: interval.as_secs(),
@@ -494,8 +510,8 @@ fn already_gone(root: &Path) -> Problem {
     Problem::new(
         ALREADY_GONE,
         format!("The data location {} is not available", root.display()),
-        "A watch can only guard a location that is present when it begins; this one is already \
-         gone, so there is nothing running over it to protect.",
+        "A watch that begins now looks for the location until it is there, and guards nothing \
+         before that.",
         Remedy::new("Connect the drive or mount holding the data location, then start the watch"),
     )
     .in_state(State::Guided)

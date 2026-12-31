@@ -622,6 +622,10 @@ pub(super) fn a_setup_part_way() -> WizardReport {
         }],
         written: Vec::new(),
         setup: lemonfiber_core::model::SetUp::PartWay,
+        consequences: Some(lemonfiber_core::model::Consequences {
+            no: lemonfiber_core::app::setup::UNWATCHED.to_owned(),
+            yes: Some(lemonfiber_core::app::setup::FIRST_MINUTES.to_owned()),
+        }),
         storage: None,
         disk: Some(lemonfiber_core::model::DataDisk {
             location: "/srv/media".to_owned(),

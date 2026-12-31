@@ -99,10 +99,11 @@ pub(crate) async fn started(
     )
     .await
     {
-        Ok(()) => match pulled(ctx, &command).await {
-            Ok(output) if output.succeeded() => return Ok(()),
-            Ok(refused) => Ok(refused),
-            Err(why) => Err(why.problem()),
+        Ok(()) => match pulled(ctx, (installed, &services), &command).await {
+            Ok(Ok(output)) if output.succeeded() => return Ok(()),
+            Ok(Ok(refused)) => Ok(refused),
+            Ok(Err(why)) => Err(why.problem()),
+            Err(gone) => Err(*gone),
         },
         Err(refused) => Err(*refused),
     };
@@ -152,13 +153,15 @@ pub(crate) async fn up(
     {
         return Some(refused.summary);
     }
-    match pulled(ctx, &invocation(ctx, &addressed, stack, &start)).await {
-        Ok(output) if output.succeeded() => None,
-        Ok(refused) => Some(format!(
+    let command = invocation(ctx, &addressed, stack, &start);
+    match pulled(ctx, (installed, &services), &command).await {
+        Err(gone) => Some(gone.summary),
+        Ok(Ok(output)) if output.succeeded() => None,
+        Ok(Ok(refused)) => Some(format!(
             "the container engine refused to start it: {}",
             refused.stderr.trim()
         )),
-        Err(why) => Some(why.to_string()),
+        Ok(Err(why)) => Some(why.to_string()),
     }
 }
 

@@ -10,19 +10,23 @@ use crate::error::Problem;
 use crate::plugin::Installed;
 use crate::stack::compose::Action;
 
-/// What starting the plugin's services with `command` came to, run again while a registry
+/// What starting `services` of `installed` with `command` came to, run again while a registry
 /// refuses an image for its rate limit.
 ///
 /// # Errors
 ///
-/// Where the program could not be run, or the registry still refused after every try.
+/// Where one of them mounts the data location and that is not there, or went meanwhile.
 pub(super) async fn pulled(
     ctx: &Ctx,
+    (installed, services): (&Installed, &[String]),
     command: &[String],
-) -> Result<crate::ports::process::Output, crate::app::engine::registry::Unrun> {
-    crate::app::engine::registry::ran(ctx.narrator.as_ref(), &|| ctx.seams.runner.run(command))
-        .await
+) -> Result<Pulled, Box<Problem>> {
+    let launch = crate::app::engine::launching::Launch::of_a_plugin(ctx, installed, services);
+    launch.tried(command).await?.whole()
 }
+
+/// What a start came to, or why it could not be run to the end.
+type Pulled = Result<crate::ports::process::Output, crate::app::engine::registry::Unrun>;
 
 /// Pass `start` of `services` of `installed` through the one gate, let go of what it
 /// addresses, give each whose page shows pictures those it shows, bring every container of

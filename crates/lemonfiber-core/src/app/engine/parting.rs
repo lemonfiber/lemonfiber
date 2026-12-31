@@ -64,9 +64,16 @@ pub(crate) async fn ran(
             .await
             .map_err(|refused| refused.summary.clone())?;
     }
-    let ran = match super::registry::ran(ctx.narrator.as_ref(), &|| ctx.seams.runner.run(&command))
-        .await
-    {
+    let (ran, lost) = if running {
+        let launched = super::launching::Launch::of(ctx, &named)
+            .tried(&command)
+            .await;
+        let launched = launched.map_err(|refused| refused.summary)?;
+        (launched.ran, launched.lost)
+    } else {
+        (stopped(ctx, &command).await, None)
+    };
+    let ran = match ran {
         Ok(output) if output.succeeded() => {
             super::halted::after(ctx, &action, &named).await;
             Ok(())
@@ -78,5 +85,14 @@ pub(crate) async fn ran(
         Err(why) => Err(why.to_string()),
     };
     let first = super::first::started(ctx, &before, &named).await;
+    let ran = lost.map_or(ran, |lost| Err(lost.summary));
     super::first::refusal(&first).map_or(ran, Err)
+}
+
+/// What `command`, which stops something, came to.
+async fn stopped(
+    ctx: &Ctx,
+    command: &[String],
+) -> Result<crate::ports::process::Output, super::registry::Unrun> {
+    super::registry::ran(ctx.narrator.as_ref(), &|| ctx.seams.runner.run(command)).await
 }

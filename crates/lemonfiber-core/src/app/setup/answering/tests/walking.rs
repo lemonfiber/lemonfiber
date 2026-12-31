@@ -430,3 +430,36 @@ async fn the_disk_a_data_location_is_on_is_said_when_given_and_at_the_review() {
     let reviewed = reviewed.and_then(|report| report.disk);
     assert_eq!(reviewed.map(|disk| disk.location), given);
 }
+
+/// What a no leaves out, and what a yes leaves open, is said beside the two questions about what
+/// runs in the background, before either is answered, and beside no other.
+#[tokio::test]
+async fn what_the_background_answers_mean_is_said_beside_their_questions() {
+    let (_dir, paths) = scratch("answering-consequences");
+    let ctx = ctx(&paths);
+    let mut said = Vec::new();
+    while let Some(report) = walked(&ctx, SetupAction::Where)
+        .await
+        .filter(|report| report.at != Step::Review)
+    {
+        if let Some(means) = report.consequences {
+            said.push((report.at, means.no, means.yes));
+        }
+        assert!(walked(&ctx, SetupAction::Next).await.is_some());
+    }
+    assert_eq!(
+        said,
+        [
+            (
+                Step::Autostart,
+                crate::autostart::DECLINE_CONSEQUENCE.to_owned(),
+                None
+            ),
+            (
+                Step::Watch,
+                crate::app::setup::UNWATCHED.to_owned(),
+                Some(crate::app::setup::FIRST_MINUTES.to_owned())
+            ),
+        ]
+    );
+}

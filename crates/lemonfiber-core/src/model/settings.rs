@@ -311,6 +311,9 @@ pub struct WizardReport {
     /// Whether this stack is set up: a previous run left setup part-way, nothing is
     /// configured and no setup has begun, or it is configured.
     pub setup: SetUp,
+    /// What each answer to the question the walk is at means, where a no leaves something out:
+    /// absent at every other step.
+    pub consequences: Option<Consequences>,
     /// What testing the data location just given found, where one was given.
     ///
     /// Absent for every other answer. A location that does not hardlink is still kept,
@@ -339,6 +342,15 @@ pub struct WizardReport {
     /// applied; on a rehearsal, how each stands beside the answer it was given. Empty for
     /// every other step.
     pub background: Vec<BackgroundJob>,
+}
+
+/// What the answers to a question of setup mean, said beside it before it is answered.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+pub struct Consequences {
+    /// What does not happen after a no.
+    pub no: String,
+    /// What a yes leaves open, where it leaves anything.
+    pub yes: Option<String>,
 }
 
 /// The disk setup's data location is on, read from its nearest parent that exists where it

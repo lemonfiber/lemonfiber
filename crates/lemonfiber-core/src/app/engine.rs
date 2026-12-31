@@ -39,6 +39,7 @@ mod holding;
 mod inflight;
 mod installing;
 mod invoking;
+pub(crate) mod launching;
 mod lock;
 mod offered;
 mod parting;
@@ -444,19 +445,14 @@ async fn worked(
         super::project::created_anew(ctx, &addressed).await?;
     }
     let command = &command;
-    let ran = registry::ran(ctx.narrator.as_ref(), &|| {
-        Box::pin(async move {
-            if matches!(action, Action::Pull(_)) || starts(action) {
-                streaming::narrated(ctx, command, starts(action)).await
-            } else {
-                ctx.seams.runner.run(command).await
-            }
-        })
-    })
-    .await;
-    let judging = (starts(action) || restarting.is_some())
-        .then(|| (restarting.as_ref().unwrap_or(&held), addressed.as_slice()));
-    let output = first::ran_or_judged(ctx, ran, judging).await?;
+    let before = restarting.as_ref().unwrap_or(&held);
+    let (output, lost) = Box::pin(launching::carried(
+        ctx,
+        action,
+        command,
+        (before, &addressed),
+    ))
+    .await?;
     report.status = output.status;
     report.compose_said = failing::said(ctx, &output);
     halted::after(ctx, action, &addressed).await;
@@ -475,9 +471,11 @@ async fn worked(
     // means "a process exists" is a claim the operator will disprove by opening
     // a browser. Nothing else waits: stopping is done when Compose says so. A start
     // that failed is not waited on, and still says where what it addressed stands.
+    if let Some(lost) = lost {
+        return Err(lost);
+    }
     if starts(action) {
         if output.succeeded() {
-            grounded::came_up(ctx).await?;
             settled_into(ctx, &manifest, &mut report, (action, &addressed, &held)).await?;
         } else {
             fell_short_into(ctx, &manifest, &mut report, &addressed).await;
