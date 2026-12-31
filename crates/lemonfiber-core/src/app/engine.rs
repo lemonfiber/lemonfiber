@@ -62,7 +62,7 @@ mod unmet;
 mod waiting;
 
 pub use diagnosis::diagnose;
-pub(crate) use diagnosis::{assembled, assembling, examined, Stack};
+pub(crate) use diagnosis::{assembled, assembling, examined, locked_out, Stack};
 pub(crate) use erasing::erased;
 pub(crate) use fenced::held_back;
 pub(crate) use holding::{belonging, declaring, held_among, held_now, returning};
