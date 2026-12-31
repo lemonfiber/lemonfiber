@@ -46,20 +46,25 @@ fn machine(name: &str) -> lemonfiber_fixtures::scratch::Scratch {
 /// these commands say is what they say anywhere, and the one that asks about a
 /// daemon reports the same absence every time.
 fn piped(home: &Path, argv: &[&str]) -> Result<(String, String), String> {
-    let ran = std::process::Command::new(BINARY)
+    let ran = on(home, argv).output().map_err(|err| err.to_string())?;
+    Ok((
+        String::from_utf8_lossy(&ran.stdout).into_owned(),
+        String::from_utf8_lossy(&ran.stderr).into_owned(),
+    ))
+}
+
+/// The command on that machine, not run yet.
+fn on(home: &Path, argv: &[&str]) -> std::process::Command {
+    let mut command = std::process::Command::new(BINARY);
+    command
         .args(argv)
         .env_clear()
         .env("PATH", "")
         .env("HOME", home)
         .env("XDG_CONFIG_HOME", home.join("config"))
         .env("XDG_DATA_HOME", home.join("data"))
-        .current_dir(home)
-        .output()
-        .map_err(|err| err.to_string())?;
-    Ok((
-        String::from_utf8_lossy(&ran.stdout).into_owned(),
-        String::from_utf8_lossy(&ran.stderr).into_owned(),
-    ))
+        .current_dir(home);
+    command
 }
 
 /// Every character in this text that a terminal would take as an instruction.
@@ -197,4 +202,64 @@ fn a_run_nobody_is_watching_says_where_to_go_rather_than_taking_the_screen() {
         instructions.is_empty(),
         "it took the screen instead: {instructions:?}"
     );
+}
+
+/// A value left out is read from standard input, its line ending taken off, and nothing sent
+/// changes nothing.
+#[test]
+fn a_setting_whose_value_is_left_out_takes_it_from_standard_input() {
+    let home = machine("entered");
+    let sent = home.join("sent");
+    let changed = |said: &str| {
+        assert!(std::fs::write(&sent, said).is_ok());
+        let given = std::fs::File::open(&sent).ok()?;
+        on(&home, &["config", "set", "LEMONFIBER_EXPLANATIONS"])
+            .stdin(given)
+            .output()
+            .ok()
+    };
+    let holds = || {
+        let read = piped(&home, &["config", "get", "LEMONFIBER_EXPLANATIONS"]);
+        read.map(|(out, _)| out).unwrap_or_default()
+    };
+
+    let nothing = changed("");
+    assert_eq!(nothing.as_ref().and_then(|ran| ran.status.code()), Some(2));
+    let said = nothing.map(|ran| String::from_utf8_lossy(&ran.stderr).into_owned());
+    let said = said.unwrap_or_default();
+    assert!(said.contains("waiting for the value of LEMONFIBER_EXPLANATIONS on standard input"));
+    assert!(said.contains("no value was given for LEMONFIBER_EXPLANATIONS"));
+    let before = holds();
+
+    let read = changed("off\n");
+    assert_eq!(read.as_ref().and_then(|ran| ran.status.code()), Some(0));
+    assert!(holds().contains("off"), "{:?}", holds());
+    assert_ne!(holds(), before);
+}
+
+/// A secret is waited for the same way, beside the answer a script parses, and never repeated.
+#[test]
+fn a_secret_that_is_waited_for_is_named_on_the_error_stream_and_never_repeated() {
+    let home = machine("awaited");
+    let sent = home.join("sent");
+    let secret = lemonfiber_fixtures::passwords::a_password();
+    assert!(std::fs::write(&sent, &secret).is_ok());
+
+    let ran = std::fs::File::open(&sent).ok().and_then(|given| {
+        let asked = ["settings", "secret", "wireguard:private-key", "--json"];
+        on(&home, &asked).stdin(given).output().ok()
+    });
+
+    let said = ran.map(|ran| (ran.stdout, ran.stderr)).unwrap_or_default();
+    let (out, beside) = (
+        String::from_utf8_lossy(&said.0),
+        String::from_utf8_lossy(&said.1),
+    );
+    let waiting = "waiting for the value of wireguard:private-key on standard input";
+    assert!(
+        beside.contains(waiting),
+        "it does not say what it waits for"
+    );
+    assert!(!out.contains(waiting));
+    assert!(!out.contains(&secret) && !beside.contains(&secret));
 }

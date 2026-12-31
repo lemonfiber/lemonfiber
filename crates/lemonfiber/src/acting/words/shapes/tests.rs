@@ -1,4 +1,4 @@
-use super::{elsewhere, read};
+use super::{agreed, elsewhere, read};
 use crate::acting::reading::Reading;
 use ratatui::text::Line;
 
@@ -31,11 +31,11 @@ fn an_answer_longer_than_the_screen_counts_what_is_off_each_end() {
     assert!(opened.contains(&"line 0".to_owned()));
     assert!(opened
         .iter()
-        .any(|line| line.contains("7 more lines below")));
+        .any(|line| line.contains("8 more lines below")));
     assert!(moved.contains(&"line 1".to_owned()));
     assert!(moved
         .iter()
-        .any(|line| line.contains("1 more line above, 6 more lines below")));
+        .any(|line| line.contains("1 more line above, 7 more lines below")));
     assert!(!whole.iter().any(|line| line.contains("more line")));
 }
 
@@ -47,4 +47,31 @@ fn the_end_of_an_answer_says_only_what_is_behind_it() {
     assert_eq!(elsewhere(0, 0), None);
     assert_eq!(elsewhere(8, 0), Some("8 more lines above".to_owned()));
     assert_eq!(elsewhere(1, 0), Some("1 more line above".to_owned()));
+}
+
+/// What is under an account is the question it is for and how to answer it, so neither goes
+/// off the box however long the account is or how narrow each of its lines makes it.
+#[test]
+fn the_question_and_how_to_answer_it_stay_on_the_box() {
+    let account = Reading::of(
+        (0..9)
+            .map(|at| format!("{at} {}", "word ".repeat(30)))
+            .collect(),
+    );
+
+    let rows = 12;
+    let drawn: Vec<String> = agreed("Reset ana", "ends the old one", Some(&account), rows, 54)
+        .iter()
+        .map(text)
+        .collect();
+
+    assert_eq!(drawn.len(), rows);
+    assert!(drawn.contains(&"Reset ana?".to_owned()), "{drawn:?}");
+    assert!(
+        drawn
+            .last()
+            .is_some_and(|hint| hint.contains("y goes ahead")),
+        "{drawn:?}"
+    );
+    assert!(drawn.iter().any(|line| line.contains("more lines below")));
 }

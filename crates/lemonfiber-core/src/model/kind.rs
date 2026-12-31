@@ -83,6 +83,8 @@ kinds! {
     DASHBOARD = "dashboard",
     /// A challenge a phone signs to prove the operator for one mint.
     DEVICE_CHALLENGE = "device-challenge",
+    /// A lost device kept out where its person could be given no new way in.
+    DEVICE_SHUT_OUT = "device-shut-out",
     /// A device key registered, to prove the operator from a phone.
     DEVICE_KEY = "device-key",
     /// Every device key this machine has registered, and what became of a revoke.

@@ -164,6 +164,40 @@ fn open(account: &Member, said: &str) -> Problem {
     Problem::new(TO_ANYBODY, format!("{name} {said}"), means, remedy)
 }
 
+/// Say on the first of `findings` about open accounts that this run tried the accounts called
+/// `names`, on a finding of its own where there is none, and nothing where nobody was tried.
+pub(crate) fn tried(findings: &mut Vec<Finding>, names: &[String]) {
+    if names.is_empty() {
+        return;
+    }
+    let said = format!(
+        "This run tried once without a password, which counts at the media server as a sign-in: {}",
+        names.join(", ")
+    );
+    let Some(finding) = findings.iter_mut().find(|one| one.check.starts_with(CHECK)) else {
+        let verdict = Verdict::Pass { note: Some(said) };
+        findings.push(Finding::in_category(
+            Category::Services,
+            CHECK,
+            TITLE,
+            verdict,
+        ));
+        return;
+    };
+    let after = |before: &str| format!("{}. {said}", before.trim_end_matches('.'));
+    match &mut finding.verdict {
+        Verdict::Pass { note } => {
+            *note = Some(note.as_deref().map_or_else(|| said.clone(), after));
+        }
+        Verdict::Warn(problem) | Verdict::Fail(problem) => {
+            problem.meaning = after(&problem.meaning);
+        }
+        Verdict::Unverified { reason, .. } | Verdict::Skipped { reason } => {
+            *reason = after(reason);
+        }
+    }
+}
+
 /// Said where what says who has a password cannot be read.
 fn unread(problem: &Problem) -> Verdict {
     unknown(

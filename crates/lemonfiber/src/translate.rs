@@ -139,7 +139,6 @@ const fn kept(what: Kept) -> Hostable {
     }
 }
 
-/// Which setting the operator is reading or changing.
 /// What a migration command asks for, with nothing named meaning survey.
 ///
 /// Surveying is the default because it changes nothing, and because an operator who
@@ -162,21 +161,37 @@ pub(crate) fn migrating(action: Option<&MigrateCommand>) -> MigrateAction {
     MigrateAction::Act { mode, confirmed }
 }
 
-pub(crate) fn configuration(action: ConfigAction) -> Command {
-    match action {
+/// Which setting the operator is reading or changing, a value left out read through
+/// `entered`, which is asked with the setting's name. Where nothing is entered, the code to
+/// exit with: only a value given empty on the command line empties a setting.
+pub(crate) fn configuration(
+    action: ConfigAction,
+    entered: &dyn Fn(&str) -> String,
+) -> Result<Command, u8> {
+    Ok(match action {
         ConfigAction::Get { key } => Command::ConfigGet { key },
         ConfigAction::Set {
             key,
             value,
             confirm,
             wait,
-        } => Command::ConfigSet(
-            Setting::to(&key, &value)
-                .agreed(confirm)
-                .waiting(wait.into()),
-        ),
+        } => {
+            let given = value.or_else(|| Some(entered(&key)).filter(|value| !value.is_empty()));
+            let Some(value) = given else {
+                complain!(
+                    "error: no value was given for {key}, so nothing was changed \
+                     (enter it when asked, or send it on standard input)"
+                );
+                return Err(USAGE);
+            };
+            Command::ConfigSet(
+                Setting::to(&key, &value)
+                    .agreed(confirm)
+                    .waiting(wait.into()),
+            )
+        }
         ConfigAction::Show => Command::ConfigShow,
-    }
+    })
 }
 
 /// How much the operator asked to be told, or the code to exit with for a preset this

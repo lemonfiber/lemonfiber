@@ -4,7 +4,7 @@ use async_trait::async_trait;
 use lemonfiber_ports::service::{
     ActedOn, ClaimMade, ClaimedAt, Claiming, Claims, CodeUsed, Declined, Declining, Failure,
     HoldAside, Invitations, KeyHeld, Lapsed, LeftBecause, LockStanding, LockUntold, LockedOut,
-    LockedOuts, LocksOf, TakenBack, UnreadLock,
+    LockedOuts, LocksOf, Reaching, TakenBack, UnreadLock,
 };
 
 use super::Upstream;
@@ -14,6 +14,9 @@ fn claimed(secret: &str, password: &str) -> Claiming {
     match (secret, password.len()) {
         ("used", _) => Claiming::Used,
         ("closed", _) => Claiming::NotOpen,
+        ("beside", _) => Claiming::ClaimedNotAlone,
+        ("doubted", _) => Claiming::NotCertain,
+        ("before", _) => Claiming::Earlier,
         ("unanswered", _) => Claiming::Unchanged,
         (_, 0..8) => Claiming::TooShort { least: 8 },
         _ => Claiming::Claimed,
@@ -91,6 +94,7 @@ impl Declining for Upstream {
                     at: 1_799_500_000,
                     by,
                     finished: by == ClaimedAt::Page,
+                    not_alone: by == ClaimedAt::Page,
                 })
                 .collect(),
             codes: vec![CodeUsed {
@@ -135,5 +139,9 @@ impl Declining for Upstream {
     async fn page(&self) -> Result<String, Failure> {
         self.tell("page".to_owned());
         Ok("/decline/{token}".to_owned())
+    }
+    async fn reaches(&self) -> Result<Reaching, Failure> {
+        self.tell("reaches".to_owned());
+        Ok(Reaching::Silent)
     }
 }

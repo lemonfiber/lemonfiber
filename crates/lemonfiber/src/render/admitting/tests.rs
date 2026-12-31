@@ -34,12 +34,16 @@ fn a_session_is_said_without_its_secret() {
         until: at(),
         member: Some("m1".to_owned()),
         name: Some("Ada".to_owned()),
+        not_alone: false,
         wake: "w4k3".to_owned(),
     };
     let said = admitted(&session).text();
     assert!(said.contains("Ada is signed in until"), "{said}");
     assert!(!said.contains("s3cr3t"), "{said}");
     assert!(!said.contains("w4k3"), "{said}");
+    assert!(!said.contains("may still be"), "{said}");
+    let beside = admitted(&session.clone().beside(true)).text();
+    assert!(beside.contains("may still be"), "{beside}");
     let operator = Admitted {
         member: None,
         name: None,

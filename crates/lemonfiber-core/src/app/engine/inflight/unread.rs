@@ -26,6 +26,7 @@ impl Because {
             Failure::Unavailable { .. } => Self::Silent,
             Failure::Unauthorised { .. }
             | Failure::Remembered { .. }
+            | Failure::Closed { .. }
             | Failure::Refused { .. }
             | Failure::Unsupported { .. }
             | Failure::Disallowed { .. } => Self::Refused,

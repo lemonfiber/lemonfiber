@@ -147,6 +147,19 @@ pub trait Household: Send + Sync {
     /// the accounts.
     async fn lock_after(&self, id: &str, wrong: u32) -> Result<(), Failure>;
 
+    /// Have the server never lock the account `id`, which administers it, for wrong passwords,
+    /// and forget those counted, in one write that changes nothing else of it. Where it has no
+    /// number to lock by, nothing is written.
+    ///
+    /// It does not open an account that is locked already, and switches none on.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Failure`] when the server is unreachable or refuses,
+    /// [`Failure::Disallowed`] where the account does not administer the server, and
+    /// [`Failure::Unsupported`] where the server keeps no such number per account.
+    async fn never_lock(&self, id: &str) -> Result<(), Failure>;
+
     /// Make an account somebody can claim, holding `password` from the moment it can be signed
     /// in to, or as soon after as the server allows; none where no password is asked for.
     ///

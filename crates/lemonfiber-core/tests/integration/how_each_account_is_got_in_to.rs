@@ -141,6 +141,7 @@ fn claimed() -> Decline {
         at: at(-1),
         by: ClaimedAt::Page,
         finished,
+        not_alone: false,
     };
     let claims = Claims {
         claims: vec![claim("1a", "ana", true), claim("3c", "cy", false)],

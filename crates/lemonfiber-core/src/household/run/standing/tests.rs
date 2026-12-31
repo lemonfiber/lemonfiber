@@ -74,6 +74,7 @@ fn an_offer_recorded_between_the_reading_and_the_closing_stays() {
         at: ctx.stamp(),
         by: Way::MediaServer,
         finished: true,
+        not_alone: false,
     };
     let judged = Judged {
         accounts: vec![account("1", true), account("2", false)],
@@ -114,6 +115,7 @@ fn an_offer_whose_claim_cannot_be_written_down_stays() {
         at: ctx.stamp(),
         by: Way::MediaServer,
         finished: true,
+        not_alone: false,
     };
     let judged = Judged {
         accounts: vec![account("1", true)],

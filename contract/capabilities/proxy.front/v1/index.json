@@ -3,7 +3,7 @@
   "files": [
     {
       "path": "proxy.front/v1/openapi.json",
-      "sha256": "3b524ee25eab8d0f0cb93c873e1da9bdb2de9c0de0b209435570ef50399b4cf3"
+      "sha256": "28a12627822daf7fb703b0f31dfcd669c15030bedd7a82cc66384bbcb356e3be"
     },
     {
       "path": "proxy.front/v1/operations/apply.json",

@@ -34,12 +34,13 @@ pub(crate) fn declined_server(fillers: &Fillers) -> Option<super::MediaServer> {
 /// before the household moved, where that is still installed.
 pub(crate) fn declined_before(
     fillers: &Fillers,
-    now: &super::MediaServer,
+    now: Option<&super::MediaServer>,
 ) -> Vec<super::MediaServer> {
     use lemonfiber_contract::capabilities::identity::source;
     fillers
         .services()
-        .filter(|one| one.id != now.filler.id && one.contracted(source::CAPABILITY, source::MAJOR))
+        .filter(|one| now.is_none_or(|now| one.id != now.filler.id))
+        .filter(|one| one.contracted(source::CAPABILITY, source::MAJOR))
         .filter_map(|one| super::MediaServer::at(fillers, one))
         .collect()
 }

@@ -99,6 +99,7 @@ fn a_password_of_their_own_is_said_with_when_and_where_it_was_chosen() {
             at: day(2),
             by,
             finished: true,
+            not_alone: false,
         };
         let entry = told(
             Stand::Theirs(Some(chosen)),
@@ -114,6 +115,31 @@ fn a_password_of_their_own_is_said_with_when_and_where_it_was_chosen() {
             entry.link_until, None,
             "a link somebody used is no longer good"
         );
+    }
+}
+
+/// Where the media server would not end the sessions from before, the operator reads so with what
+/// does.
+#[test]
+fn a_device_that_may_still_be_signed_in_is_said_with_what_signs_it_out() {
+    for not_alone in [false, true] {
+        let chosen = Chosen {
+            at: day(2),
+            by: Way::Page,
+            finished: true,
+            not_alone,
+        };
+        let entry = told(
+            Stand::Theirs(Some(chosen)),
+            Access::default(),
+            false,
+            Some(3),
+        );
+        let (way, line) = said(&entry);
+        assert_eq!(way, Some(WayIn::Password));
+        for words in ["may still be", "lemonfiber reissue ana"] {
+            assert_eq!(line.contains(words), not_alone, "{line}");
+        }
     }
 }
 
@@ -204,6 +230,7 @@ fn what_nothing_tells_is_not_known_and_never_shown_as_safe() {
         at: day(2),
         by: Way::Page,
         finished: false,
+        not_alone: false,
     };
     let reset = Access {
         reset: Some(day(2)),
@@ -258,6 +285,7 @@ fn a_code_used_since_the_password_before_it_is_how_they_got_in() {
             at: day(1),
             by: Way::Page,
             finished: true,
+            not_alone: false,
         }),
         reset: Some(day(2)),
         code_used: Some(day(3)),

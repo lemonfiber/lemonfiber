@@ -212,13 +212,14 @@ pub(super) fn answered(
     mut reading: Reading,
     press: &Press,
 ) -> Wanted {
-    if moved(&mut reading, press) {
+    let alone = reading.alone(press);
+    if alone.is_some() || moved(&mut reading, press) {
         *stage = Stage::Answered {
             question,
             widening,
             reading,
         };
-        return Wanted::Nothing;
+        return alone.map_or(Wanted::Nothing, Wanted::Aside);
     }
     disturbing::answered(stage, widening, press)
 }

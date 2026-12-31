@@ -118,6 +118,20 @@ fn these(locks: Vec<LockedOut>) -> LockedOuts {
     }
 }
 
+/// The account `account`, switched off at `at` to end its sessions and not switched on again.
+fn unfinished(account: &str, at: u64) -> LockedOut {
+    let mut left = lock(
+        account,
+        at,
+        LockStanding::NotTold {
+            why: LockUntold::Unfinished,
+        },
+    );
+    left.until = at;
+    left.aside = None;
+    left
+}
+
 fn ana_held() -> LockedOut {
     lock("a7f3", AT, LockStanding::Held)
 }
@@ -258,6 +272,9 @@ async fn an_account_locked_three_times_within_a_day_may_be_guessed_at() {
                 why: LockUntold::Unrecorded,
             },
         ),
+        unfinished("c9f5", hours(0)),
+        unfinished("c9f5", hours(1)),
+        unfinished("c9f5", hours(2)),
     ]);
 
     let found = found(often, 0).await;
@@ -365,6 +382,40 @@ async fn an_account_the_service_has_not_seen_opened_is_said_as_that() {
         stopped_with(&attempt, "has not seen that yet"),
         "{attempt:?}"
     );
+}
+
+/// A media server that lifts its own locks has nothing to tell, until an account there was left
+/// off. That one is named with what gives its person a way in, and nothing of it is left once it is
+/// on again.
+#[tokio::test]
+async fn an_account_left_off_where_no_locks_are_looked_for_is_named_until_it_is_on() {
+    let service = stood(LockedOuts::default(), true, None);
+    service.decline.now_lifting_its_own();
+    let skipped = |found: &[Finding]| {
+        matches!(found, [one] if one.check == CHECK
+            && matches!(one.verdict, Verdict::Skipped { .. }))
+    };
+    let before = checking(&service, None, 1).run().await;
+    assert!(skipped(&before), "{before:?}");
+
+    service
+        .decline
+        .now_locking(these(vec![unfinished("a7f3", AT)]));
+    let check = checking(&service, None, 1);
+    let found = check.run().await;
+    assert_eq!(
+        codes(&found),
+        vec![("services.locked-out.a7f3", Some(STAYS_CLOSED))]
+    );
+    assert!(found.iter().any(|one| matches!(
+        &one.verdict,
+        Verdict::Warn(problem) if problem.summary.contains("lemonfiber reissue ana")
+    )));
+    assert_eq!(check.repairs(&found), Vec::new());
+
+    service.decline.now_lifting_its_own();
+    let after = checking(&service, None, 1).run().await;
+    assert!(skipped(&after), "{after:?}");
 }
 
 /// Nothing opens an account somebody switched off, one nobody can say that of, or one whose

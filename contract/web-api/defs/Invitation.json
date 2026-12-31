@@ -80,12 +80,23 @@
       "description": "The name they sign in as.",
       "type": "string"
     },
+    "offer": {
+      "description": "The name of this reading, which the reset it describes takes as its yes over the web API.\nAbsent from every other answer.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "own_account": {
       "description": "The host outside the stack that holds the household's accounts, where one does: they\naccept with the account they have there and choose no password here, so there is no link\nand no code. Absent where the stack's own media server holds them.",
       "type": [
         "string",
         "null"
       ]
+    },
+    "reach_unknown": {
+      "description": "Whether it could not be checked that the link's page reaches the media server, where it\nsets the password. A page known not to reach it is never handed out.",
+      "type": "boolean"
     },
     "rehearsed": {
       "description": "Whether the account was made, or only described.\n\nA rehearsal can say the whole answer without writing any of it — the name is\nthe one asked for, the address is the stack's, and what has run out has just\nbeen read — so the only thing separating it from the real run is this.",
@@ -142,6 +153,7 @@
     "standing",
     "linked",
     "with_code",
+    "reach_unknown",
     "signed_out",
     "shared_before"
   ]

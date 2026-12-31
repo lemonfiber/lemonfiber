@@ -341,7 +341,12 @@ async fn changed_after_setup(ctx: &Ctx, server: &MediaServer) -> crate::seed::Wi
         Err(Replacing::Refused) => {
             format!("{} refused the password lemonfiber holds", server.name())
         }
-        Err(Replacing::Unproven(detail) | Replacing::Unkept(detail)) => detail,
+        Err(
+            Replacing::Closed(detail)
+            | Replacing::Unproven(detail)
+            | Replacing::NotKnown(detail)
+            | Replacing::Unkept(detail),
+        ) => detail,
     };
     let mut wiring = crate::seed::Wiring::settled(
         changed(server),
@@ -368,8 +373,8 @@ fn rotated_by(server: &MediaServer) -> String {
         )
     } else {
         format!(
-            "Change the administrator's password in {} itself, then record it with \
-             lemonfiber config set {} <password>.",
+            "Change the administrator's password in {} itself, then run lemonfiber config set {} \
+             and enter it when it asks.",
             server.name(),
             server.setting
         )

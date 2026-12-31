@@ -202,6 +202,12 @@ pub struct Lapsed {
 pub enum Claiming {
     /// The account is theirs, under the password they chose.
     Claimed,
+    /// The same, and a device signed in with the password from before may still be.
+    ClaimedNotAlone,
+    /// Whether the password was set could not be made certain, and the invitation stays open.
+    NotCertain,
+    /// The password was not set: one chosen with this invitation before is the one that counts.
+    Earlier,
     /// The invitation was used already.
     Used,
     /// No invitation is open under that secret.
@@ -246,6 +252,10 @@ pub struct ClaimMade {
     /// Whether it is finished: one that is not was cut off, and whether the password took
     /// is not known.
     pub finished: bool,
+    /// Whether a device signed in before the password was chosen may still be.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[schemars(transform = crate::service::since::<3>)]
+    pub not_alone: bool,
 }
 
 /// One one-time code somebody signed in with.
@@ -272,6 +282,22 @@ pub struct Claims {
     pub codes: Vec<CodeUsed>,
 }
 
+/// Whether the service reaches the media server it acts on.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
+)]
+#[serde(rename_all = "kebab-case")]
+pub enum Reaching {
+    /// The media server answered and took the key.
+    Answered,
+    /// The media server answered and did not take the key.
+    Refused,
+    /// The media server did not answer.
+    Silent,
+    /// The service was handed no key or no media server.
+    Unheld,
+}
+
 /// Why it could not be told whether the media server or somebody switched an account off.
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
@@ -290,6 +316,8 @@ pub enum LockUntold {
     Refused,
     /// No password opens the account, and nothing records why.
     Unrecorded,
+    /// The service switched it off to end its sessions and was cut off before it switched it on.
+    Unfinished,
 }
 
 /// How the lock on an account stands.
@@ -453,4 +481,12 @@ pub trait Declining: Send + Sync {
     ///
     /// Returns [`Failure`] where it is unreachable or answers unreadably.
     async fn page(&self) -> Result<String, Failure>;
+
+    /// Whether it reaches the media server it acts on with the key it holds, asked of that
+    /// server now and changing nothing there.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Failure`] where it is unreachable or answers unreadably.
+    async fn reaches(&self) -> Result<Reaching, Failure>;
 }

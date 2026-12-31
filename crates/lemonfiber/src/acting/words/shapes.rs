@@ -9,8 +9,8 @@
 //! started behaving differently depending on which key opened it.
 //!
 //! Text from somewhere else — a form's own name, another service's account of what
-//! went wrong — reaches the screen through [`shortened`] and never past it, so no
-//! line can be put up by a route that skips being made safe for a terminal.
+//! went wrong — reaches the screen through [`shortened`] or a [`Reading`] and never past
+//! them, so no line can be put up by a route that skips being made safe for a terminal.
 
 use lemonfiber_error::plural::s;
 use lemonfiber_words::text::{fitted, plain};
@@ -245,18 +245,13 @@ fn line(asks: &str, typed: &str, hint: &str, across: usize) -> Vec<Line<'static>
 /// that has stopped moving, because either end of a reading looks the same as a
 /// reading that was short.
 pub(super) fn read(reading: &Reading, rows: usize, across: usize) -> Vec<Line<'static>> {
-    // Two rows are kept back for the blank and the hint under the answer, which is
-    // what tells an operator the box moves at all.
-    let room = rows.saturating_sub(2);
-    let (shown, above, below) = reading.window(room);
-    let mut lines: Vec<Line<'static>> = shown
-        .into_iter()
-        .map(|line| Line::raw(shortened(line, across)))
-        .collect();
-    if let Some(place) = elsewhere(above, below) {
-        lines.push(dimmed(&place, across));
-    }
+    // Rows are kept back for the blank and the hints under the answer, which are what
+    // tells an operator the box moves at all and how a link leaves it whole.
+    let hint = reading.hint();
+    let kept = 2 + usize::from(hint.is_some());
+    let mut lines = through(reading, rows.saturating_sub(kept), across);
     lines.push(Line::raw(""));
+    lines.extend(hint.map(|hint| dimmed(&hint, across)));
     lines.push(dimmed(MOVING, across));
     lines
 }
@@ -281,17 +276,9 @@ pub(super) fn agreed(
 ) -> Vec<Line<'static>> {
     let mut lines: Vec<Line<'static>> = Vec::new();
     if let Some(account) = account {
-        // Three rows are kept back for the question, the blank and the hint under
-        // it, so the account never grows over the thing being agreed to.
-        let (shown, above, below) = account.window(rows.saturating_sub(4));
-        lines.extend(
-            shown
-                .into_iter()
-                .map(|line| Line::raw(shortened(line, across))),
-        );
-        if let Some(place) = elsewhere(above, below) {
-            lines.push(dimmed(&place, across));
-        }
+        // Four rows are kept back for the question, the line under it, the blank and the
+        // hint, so the account never grows over the thing being agreed to.
+        lines.extend(through(account, rows.saturating_sub(4), across));
     }
     lines.push(Line::raw(shortened(
         &format!("{}?", asks.trim_end()),
@@ -308,6 +295,17 @@ pub(super) fn agreed(
         across,
     ));
     lines
+}
+
+/// As much of `reading` as this many rows hold, the last of them saying what is off either
+/// end where anything is.
+pub(super) fn through(reading: &Reading, rows: usize, across: usize) -> Vec<Line<'static>> {
+    let (mut shown, mut above, mut below) = reading.window(rows, across);
+    if above > 0 || below > 0 {
+        (shown, above, below) = reading.window(rows.saturating_sub(1), across);
+    }
+    let place = elsewhere(above, below).map(|place| dimmed(&place, across));
+    shown.into_iter().map(Line::raw).chain(place).collect()
 }
 
 /// What is off the top and off the bottom of the box, or nothing where it holds

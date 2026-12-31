@@ -143,7 +143,8 @@ fn about_a_person(
             name,
             with_code: consent.with_code,
             lost: consent.lost,
-            confirm: consent.confirm,
+            confirm: false,
+            agreement: filled(consent.offer),
             asked: AskedWhere::Surface,
         })),
         "household-handoff" => Ok(Command::Handoff { name }),
@@ -154,8 +155,8 @@ fn about_a_person(
     }
 }
 
-/// What was said to go ahead with: a bare yes, which an invitation and a reset for a lost
-/// device take, and the offer a reading printed, which is the only yes a removal takes.
+/// What was said to go ahead with: a bare yes, which an invitation takes, and the offer a
+/// reading gave, which is the only yes a removal and a reset take.
 struct Consent {
     /// The bare yes.
     confirm: bool,

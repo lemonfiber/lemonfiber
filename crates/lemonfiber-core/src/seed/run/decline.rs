@@ -19,6 +19,7 @@ use lemonfiber_sidecar::TokenHash;
 
 use super::Ctx;
 use crate::app::invite::declining;
+use crate::app::keys_handed::{self, Stands};
 use crate::app::targets::MediaServer;
 use crate::app_keys::DECLINE_APP;
 use crate::ports::service::{ActedOn, AppKeys, Declining, Failure, LocksOf};
@@ -26,19 +27,46 @@ use crate::seed::{State, Wiring};
 
 /// What the report calls this connection, for the media server `server`.
 fn connection(server: &MediaServer) -> String {
-    format!("The decline service's own {} key", server.name())
+    connected(server.name())
+}
+
+/// The same, for the media server called `name`.
+fn connected(name: &str) -> String {
+    format!("The decline service's own {name} key")
 }
 
 /// Hold the decline service to one key of its own, in the server that holds the household's
 /// accounts — or, where the stack no longer runs the service, to none. Where the household
-/// moved, the service is told which server it acts on now, and the one it left holds no key of
-/// its any more.
+/// moved, the service is told which server it acts on now, and its key is taken off the one it
+/// left. Where that server keeps it or cannot be asked, that is said under its own name.
 pub(super) async fn seed_decline_key(
     ctx: &Ctx,
     services: &[lemonfiber_manifest::Service],
     fillers: &crate::wiring::Fillers,
+) -> Vec<Wiring> {
+    let Some(server) = &crate::app::targets::declined_server(fillers) else {
+        return Vec::new();
+    };
+    let declining = declining::service(services).is_some();
+    let held = held_here(ctx, services, fillers, server).await;
+    let stands = held.as_ref().map_or(!declining, |one| {
+        matches!(one.state, State::Wired | State::AlreadyWired)
+    });
+    let mut wirings: Vec<Wiring> = held.into_iter().collect();
+    if stands && !ctx.dry_run {
+        wirings.extend(left(ctx, fillers, (server, declining)).await);
+    }
+    wirings
+}
+
+/// What became of the service's key in `server`, the one it acts on now, or nothing where there
+/// is nothing to say of it.
+async fn held_here(
+    ctx: &Ctx,
+    services: &[lemonfiber_manifest::Service],
+    fillers: &crate::wiring::Fillers,
+    server: &MediaServer,
 ) -> Option<Wiring> {
-    let server = &crate::app::targets::declined_server(fillers)?;
     let declining = declining::service(services).is_some();
     // Minted with the administrator's session, which lemonfiber holds only on a server
     // it set up. A rehearsal before the first run finds none recorded, because the
@@ -105,6 +133,8 @@ pub(super) async fn seed_decline_key(
         .as_ref()
         .is_some_and(|held| held.pins == pins && (acts_on.is_none() || held.server == acts_on));
     let handing = &Handing {
+        ctx,
+        server,
         decline: decline.as_ref(),
         pins,
         acts_on,
@@ -119,16 +149,43 @@ pub(super) async fn seed_decline_key(
         None if ctx.dry_run => return Some(would_mint(server)),
         None => minted(client.as_ref(), &filed, handing).await,
     };
-    let left = match state {
-        State::Wired | State::AlreadyWired if !ctx.dry_run => left(ctx, fillers, server).await,
-        _ => None,
+    let stands = matches!(state, State::Wired | State::AlreadyWired) && !ctx.dry_run;
+    let mut wiring = settled(server, state);
+    if stands {
+        noted(ctx, server, decline.as_ref(), &mut wiring).await;
+    }
+    Some(wiring)
+}
+
+/// Write down that `server` holds the key the service holds now, and say on `wiring` where that
+/// could not be written.
+async fn noted(ctx: &Ctx, server: &MediaServer, decline: &dyn Declining, wiring: &mut Wiring) {
+    let Ok(Some(held)) = decline.held().await else {
+        wiring.escalate(
+            "The decline service does not say which key it holds now, so an earlier one may be \
+             kept on record as well."
+                .to_owned(),
+            "Run lemonfiber seed again once it answers.".to_owned(),
+        );
+        return;
     };
-    let state = left.unwrap_or(state);
-    Some(settled(server, state))
+    if let Err(problem) = keys_handed::noted(ctx, server, &held.key) {
+        wiring.escalate(
+            format!(
+                "Where this key is held could not be written down: {}",
+                problem.summary
+            ),
+            "Put that right, then run lemonfiber seed again.".to_owned(),
+        );
+    }
 }
 
 /// The decline service, with everything it is handed beside a key.
 struct Handing<'h> {
+    /// What it runs in.
+    ctx: &'h Ctx,
+    /// The media server the key is for.
+    server: &'h MediaServer,
     /// The service.
     decline: &'h dyn Declining,
     /// The certificates the media server's internal TLS port presents now, by their SHA-256.
@@ -139,6 +196,17 @@ struct Handing<'h> {
 }
 
 impl Handing<'_> {
+    /// Write down where `key` is held, before it is handed over.
+    fn written(&self, key: &str) -> Result<(), String> {
+        let hash = TokenHash::of(key.trim());
+        keys_handed::added(self.ctx, self.server, hash.as_str()).map_err(|problem| {
+            format!(
+                "it was not handed over, because where it is held could not be written down: {}",
+                problem.summary
+            )
+        })
+    }
+
     /// Hand the service `key`.
     async fn hold(&self, key: &str) -> Result<(), Failure> {
         let acts_on = self.acts_on.clone();
@@ -163,23 +231,75 @@ async fn acted_on(
     })
 }
 
-/// Take the service's key off every other media server here, which it acted on before the
-/// household moved, and answer with what that came to where one would not give it up.
-async fn left(ctx: &Ctx, fillers: &crate::wiring::Fillers, now: &MediaServer) -> Option<State> {
-    for server in crate::app::targets::declined_before(fillers, now) {
+/// Take the service's key off every media server but `server`, whose own was seen to already, and
+/// answer with each where that is not known to be done, under that server's own name. Where the
+/// stack is not `declining` any more, what was handed out at `server` counts as left too.
+async fn left(
+    ctx: &Ctx,
+    fillers: &crate::wiring::Fillers,
+    (server, declining): (&MediaServer, bool),
+) -> Vec<Wiring> {
+    let in_use = declining.then_some(server);
+    let mut wirings: Vec<Wiring> = Vec::new();
+    let mut unread = Vec::new();
+    for server in crate::app::targets::declined_before(fillers, Some(server)) {
         let Some(client) = server.administering(ctx).await else {
             continue;
         };
-        let filed = client.filed_as(DECLINE_APP).await.unwrap_or_default();
-        if filed.is_empty() {
-            continue;
-        }
-        let state = super::minted::revoking(client.as_ref(), &filed).await;
-        if state != State::Wired {
-            return Some(state);
+        let filed = match client.filed_as(DECLINE_APP).await {
+            Ok(filed) => filed,
+            Err(failure) => {
+                unread.push(Wiring::settled(
+                    connected(server.name()),
+                    crate::seed::unreached(&failure),
+                ));
+                continue;
+            }
+        };
+        if let Err(failure) = super::minted::revoked(client.as_ref(), &filed).await {
+            wirings.push(kept_there(server.name(), failure.to_string()));
         }
     }
-    None
+    for one in keys_handed::on_record(ctx).unwrap_or_default() {
+        if in_use.is_some_and(|now| now.id() == one.server) {
+            continue;
+        }
+        match keys_handed::stands(ctx, fillers, &one, in_use).await {
+            Stands::Gone => {
+                let _ = keys_handed::forgotten(ctx, &one.server);
+            }
+            Stands::Left(why) => {
+                let said = connected(&one.name);
+                if !wirings
+                    .iter()
+                    .any(|wiring: &Wiring| wiring.connection == said)
+                {
+                    wirings.push(kept_there(&one.name, why));
+                }
+            }
+        }
+    }
+    for one in unread {
+        if wirings
+            .iter()
+            .all(|wiring| wiring.connection != one.connection)
+        {
+            wirings.push(one);
+        }
+    }
+    wirings
+}
+
+/// The key left at the server called `name`, as `why` says.
+fn kept_there(name: &str, why: String) -> Wiring {
+    let mut wiring = Wiring::settled(connected(name), State::Failed { detail: why });
+    wiring.escalate(
+        format!(
+            "The key the decline service had at {name} may still work there, for whoever holds it."
+        ),
+        format!("{}.", keys_handed::by_hand(name)),
+    );
+    wiring
 }
 
 /// Hand the decline service the key it holds again with everything else it is handed as it
@@ -190,6 +310,9 @@ async fn repinned(
     handing: &Handing<'_>,
     key: &str,
 ) -> State {
+    if let Err(detail) = handing.written(key) {
+        return State::Failed { detail };
+    }
     if let Err(failure) = handing.hold(key).await {
         return crate::seed::unreached(&failure);
     }
@@ -230,6 +353,10 @@ async fn minted(client: &dyn AppKeys, filed: &[String], handing: &Handing<'_>) -
         Ok(key) => key,
         Err(state) => return state,
     };
+    if let Err(detail) = handing.written(&key) {
+        let _ = client.revoke(&key).await;
+        return State::Failed { detail };
+    }
     if let Err(failure) = handing.hold(&key).await {
         let _ = client.revoke(&key).await;
         return State::Failed {

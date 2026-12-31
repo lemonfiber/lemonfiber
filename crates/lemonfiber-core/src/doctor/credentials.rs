@@ -25,7 +25,7 @@ use lemonfiber_contract::capabilities::library::curate;
 
 use super::{Category, Check, Finding, Verdict};
 use crate::error::codes::cred::CREDENTIAL_REJECTED;
-use crate::error::{Problem, Remedy};
+use crate::error::{Diagnose as _, Problem, Remedy};
 use crate::ports::service::{Failure, NOT_ASKED_AGAIN};
 
 /// One curator whose credential is proven: the service that files media, and the adapter
@@ -72,6 +72,7 @@ impl CredentialsCheck {
             Err(Failure::Remembered { .. }) => Verdict::Fail(
                 rejected(target).with_detail(format!("{} {NOT_ASKED_AGAIN}", target.name)),
             ),
+            Err(failure @ Failure::Closed { .. }) => Verdict::Fail(failure.problem()),
             Err(Failure::Unavailable { .. }) => unreachable(target),
             Err(Failure::Refused { detail, .. } | Failure::Disallowed { detail, .. }) => {
                 unusable(target, &detail)

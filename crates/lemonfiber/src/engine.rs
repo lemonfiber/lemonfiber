@@ -160,6 +160,17 @@ impl Narrator for Narrating {
     }
 }
 
+/// What a command that only answers has to say beside its answer, put on the error stream where
+/// that answer is the one document a script reads.
+pub(crate) struct Aside;
+
+#[async_trait::async_trait]
+impl Narrator for Aside {
+    async fn say(&self, said: &str) {
+        complain!("{said}");
+    }
+}
+
 /// Report what stopping would interrupt, and say what the operator decided about it.
 ///
 /// Silent where nothing is coming down, which is the ordinary case — a teardown that

@@ -9,6 +9,7 @@ use crate::app::targets::{last_refused, record_secret, MediaServer};
 use crate::app::Ctx;
 use crate::config::Settings;
 use crate::doctor::{Category, Check, Finding, Verdict};
+use crate::error::codes::seed::SERVICE_CLOSED;
 use crate::repair::{Attempt, Repair};
 use crate::test_support::media;
 
@@ -106,7 +107,9 @@ fn names_the_way_back(machine: &Machine, finding: &Finding) -> bool {
     let said = format!("{finding:?}");
     matches!(finding.verdict, Verdict::Fail(_))
         && said.contains(crate::config::MEDIA_SERVER_ADMIN_USER)
-        && said.contains(&format!("lemonfiber config set {setting} <password>"))
+        && said.contains(&format!(
+            "lemonfiber config set {setting}, which asks for it"
+        ))
         && said.contains("lemonfiber seed")
         && said.contains("signs in and watches as before")
 }
@@ -174,6 +177,28 @@ async fn the_password_held_is_proven_by_asking_as_the_administrator() {
         matches!(unasked.verdict, Verdict::Skipped { .. }),
         "{unasked:?}"
     );
+}
+
+/// An account that is locked or switched off is a fault that blames no password: what opens it is
+/// said, and the password held is not on record as refused.
+#[tokio::test]
+async fn a_closed_account_fails_without_blaming_the_password() {
+    let machine = Machine::answering(
+        "administrator-closed",
+        vec![media::closed("Switch it on under Users")],
+    );
+
+    let finding = machine.found(OnRecord::Nothing).await;
+
+    assert!(
+        matches!(
+            &finding.verdict,
+            Verdict::Fail(problem) if problem.code == SERVICE_CLOSED
+                && problem.remedies.iter().any(|one| one.action == "Switch it on under Users")
+        ),
+        "{finding:?}"
+    );
+    assert!(!last_refused(&machine.ctx, &machine.server.setting));
 }
 
 /// **A refusal is kept with the password it is about**, until the server takes that

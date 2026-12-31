@@ -25,6 +25,7 @@ pub(super) fn offered(outcome: &Outcome) -> Lines {
     match outcome {
         Outcome::Invitation(report) => invitation(report),
         Outcome::AdministratorReset(report) => entering::administrator(report),
+        Outcome::DeviceShutOut(report) => entering::shut_out(report),
         Outcome::Handoff(report) => handoff(report),
         _ => Lines::default(),
     }

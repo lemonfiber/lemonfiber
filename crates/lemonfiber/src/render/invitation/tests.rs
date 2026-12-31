@@ -18,6 +18,7 @@ fn offered(withdrawn: Vec<String>) -> Invitation {
         withdrawn,
         suspended: Vec::new(),
         rehearsed: false,
+        offer: None,
         standing: InvitationStanding::Made,
         linked: Linked::Made,
         entry: InvitationEntry::default(),

@@ -145,11 +145,7 @@ pub(crate) async fn replaced(ctx: &Ctx, stack: Stack<'_>, server: &MediaServer) 
 
 /// Every holder handed every certificate kept for `server`, as the seed hands them.
 async fn handed(ctx: &Ctx, stack: Stack<'_>, server: &MediaServer) -> Vec<Wiring> {
-    let mut wirings: Vec<Wiring> =
-        super::decline::seed_decline_key(ctx, stack.services, stack.fillers)
-            .await
-            .into_iter()
-            .collect();
+    let mut wirings = super::decline::seed_decline_key(ctx, stack.services, stack.fillers).await;
     wirings.extend(
         Box::pin(super::gate::seed_gate_routes(
             ctx,

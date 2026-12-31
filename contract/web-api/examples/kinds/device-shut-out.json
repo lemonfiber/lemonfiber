@@ -1,0 +1,12 @@
+{
+  "api_version": 1,
+  "data": {
+    "does": "switch-off",
+    "name": "ana",
+    "offer": "7757ddf7-27f27b93",
+    "rehearsed": true,
+    "said": "ana's account is switched off: nobody gets in with it, the lost device included, and every device of theirs is signed out of the media server and of lemonfiber. Every key made for them is revoked. Seerr is stopped for a moment and asked to sign everybody out. Where it does, everybody in the household signs in there again. Where it cannot, a lost device stays signed in there, and this says so afterwards. ana cannot watch either until this is done again and a new way in can be made.",
+    "why": "Decline service, which serves the page somebody chooses their password on, does not answer"
+  },
+  "kind": "device-shut-out"
+}

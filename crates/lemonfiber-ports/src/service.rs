@@ -107,11 +107,11 @@ pub use declaring::{
 pub use declining::{
     ActedOn, ClaimMade, Claimed, ClaimedAt, Claiming, Claims, CodeUsed, Declinable, Declined,
     Declining, HoldAside, Invitations, KeyHeld, Lapsed, LeftBecause, LockStanding, LockUntold,
-    LockedOut, LockedOuts, LocksOf, TakenBack, UnreadLock,
+    LockedOut, LockedOuts, LocksOf, Reaching, TakenBack, UnreadLock,
 };
 pub use encrypting::Encrypting;
 pub use extracting::{Curated, Extracting, Extraction};
-pub use failure::{not_yet, updating, Failure, ASK_FOR_REPAIRS, NOT_ASKED_AGAIN};
+pub use failure::{not_yet, updating, Closed, ClosedBy, Failure, ASK_FOR_REPAIRS, NOT_ASKED_AGAIN};
 pub use fetching::{Fetching, Pulling};
 pub use filing::{Filed, Filing};
 pub use fronting::{Allowing, AppKeys, Astray, Dated, Fronted, OutsideAccount, OutsideServer};
@@ -342,7 +342,9 @@ pub trait MediaServer: Send + Sync {
     /// # Errors
     ///
     /// Returns [`Failure`] when the server is unreachable, refuses the password in force
-    /// or the change, or will not take the replacement at a sign-in.
+    /// or the change, or will not take the replacement at a sign-in. [`Failure::Closed`] says that
+    /// the account is locked or switched off and that nothing was changed: once the change was
+    /// sent, whatever becomes of the sign-in that proves it is [`Failure::Unavailable`].
     async fn replace_admin_password(&self, replacement: &str) -> Result<(), Failure>;
 }
 

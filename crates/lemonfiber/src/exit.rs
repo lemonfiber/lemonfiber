@@ -277,14 +277,7 @@ pub(crate) fn settled(outcome: &Outcome) -> ExitCode {
         // could not take everything left something behind, and a script that read
         // that as success would carry on believing the machine was clean.
         Outcome::Uninstall(report) => removing_it(&report.removal),
-        // Accounting for the line is a question too, and one answer to it is a
-        // failure a script has to be able to see: a limit that was handed to a
-        // client and did not take is a setting the operator believes is in force
-        // while the household's evening goes on being ruined.
-        Outcome::Bandwidth(report) => sharing(report),
-        // A client that was asked to pause and read back fetching is a pause the
-        // operator believes is in force while the line is still being taken.
-        Outcome::Pausing(report) => pausing(report),
+        Outcome::Bandwidth(_) | Outcome::Pausing(_) => holding_the_line(outcome),
         // A restore that overwrote nothing listed what it would overwrite and
         // stopped — like an unconfirmed reset, it is waiting on the operator's
         // say-so, so a script sees a non-zero result rather than a false success.
@@ -374,6 +367,7 @@ pub(crate) fn settled(outcome: &Outcome) -> ExitCode {
         // problem, so there is nothing for a code to tell apart here.
         | Outcome::Invitation(_)
         | Outcome::AdministratorReset(_)
+        | Outcome::DeviceShutOut(_)
         // Material was made, or a certificate was replaced or what replacing it costs
         // was said; anything that stopped either comes back as a problem.
         | Outcome::Pairing(_)
@@ -408,6 +402,19 @@ pub(crate) fn settled(outcome: &Outcome) -> ExitCode {
         | Outcome::Surfaced(_)
         | Outcome::Admitting(_)
         | Outcome::Bundle(_) => ExitCode::SUCCESS,
+    }
+}
+
+/// What accounting for the line, or pausing what is fetched over it, comes to.
+///
+/// Asking is never a failure. A limit that was handed to a client and did not take is one a
+/// script has to be able to see, since the operator believes it is in force, and so is a client
+/// that was asked to pause and read back fetching.
+fn holding_the_line(outcome: &Outcome) -> ExitCode {
+    match outcome {
+        Outcome::Bandwidth(report) => sharing(report),
+        Outcome::Pausing(report) => pausing(report),
+        _ => ExitCode::SUCCESS,
     }
 }
 

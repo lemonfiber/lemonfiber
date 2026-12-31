@@ -311,14 +311,11 @@ codes! {
         status: 503,
         since: "0.20.0",
         meaning: "The service that sets an invited person's password, or the media server behind \
-            it, did not answer. The message says whether nothing changed or whether that is not \
-            known.",
-        remedy: "Try again in a few minutes. Where the invitation then reads as used, sign in with \
-            the password that was chosen.",
+            it, did not answer. Nothing was changed, and the invitation still stands.",
+        remedy: "Try again in a few minutes.",
         household: {
-            said: "Your house could not finish setting your password just now.",
-            remedy: "Try again in a moment. If your invitation then reads as used, sign in with \
-                the password you chose.",
+            said: "Your password could not be set just now. Nothing was changed.",
+            remedy: "Try again in a few minutes.",
         },
     }
     /// Raised when somebody signs in to an account whose reset was not finished.
@@ -334,6 +331,37 @@ codes! {
         household: {
             said: "You can't sign in here until your new link is ready.",
             remedy: "Ask whoever invited you to send you a new link, then choose a password with it.",
+        },
+    }
+    /// Raised when nobody can be certain that the password chosen at a claim was set.
+    CLAIM_UNCERTAIN = "ADMIT-25" {
+        severity: Warning,
+        status: 503,
+        since: "0.20.0",
+        meaning: "A password was chosen with an invitation, and whether it was set could not be \
+            made certain: the media server did not answer, or neither password was seen to open \
+            the account. The invitation stays open.",
+        remedy: "Try to sign in with the password that was chosen, and where that does not work, use \
+            the invitation again.",
+        household: {
+            said: "It is not certain that your password is set.",
+            remedy: "First try to sign in with the password you just chose. If that doesn't work, \
+                open your invitation again and type the same password once more.",
+        },
+    }
+    /// Raised when a claim offers another password than the one chosen before it.
+    EARLIER_COUNTS = "ADMIT-26" {
+        severity: Error,
+        status: 401,
+        since: "0.20.0",
+        meaning: "A password was chosen with this invitation before, and that one counts. The one \
+            offered now was not set. Only the invitation's own secret earns this answer.",
+        remedy: "Sign in with the password that was chosen first, or have whoever looks after the \
+            machine run lemonfiber reissue <name> where nobody knows it.",
+        household: {
+            said: "The password you just typed was not set. The one you chose before counts.",
+            remedy: "Sign in with the password you chose before. If you no longer know it, ask \
+                whoever invited you for a new link.",
         },
     }
 }

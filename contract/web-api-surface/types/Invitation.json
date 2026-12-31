@@ -66,11 +66,23 @@
       ],
       "required": true
     },
+    "offer": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
     "own_account": {
       "type": [
         "null|string"
       ],
       "required": false
+    },
+    "reach_unknown": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
     },
     "rehearsed": {
       "type": [

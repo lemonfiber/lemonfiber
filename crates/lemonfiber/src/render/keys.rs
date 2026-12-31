@@ -197,6 +197,15 @@ pub(super) fn devices(report: &lemonfiber_core::device_keys::Listing) -> Lines {
     lines
 }
 
+/// The keys listed, or a device key registered.
+pub(super) fn kept(outcome: &Outcome) -> Lines {
+    match outcome {
+        Outcome::Keys(report) => listing(report),
+        Outcome::DeviceKey(report) => registered(report),
+        _ => Lines::default(),
+    }
+}
+
 /// The device keys listed, or the authenticator metadata imported.
 pub(super) fn device_keyed(outcome: &Outcome) -> Lines {
     match outcome {

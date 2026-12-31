@@ -116,6 +116,11 @@
                       "const": "unrecorded",
                       "description": "No password opens the account, and nothing records why.",
                       "type": "string"
+                    },
+                    {
+                      "const": "unfinished",
+                      "description": "The service switched it off to end its sessions and was cut off before it switched it on.",
+                      "type": "string"
                     }
                   ]
                 },

@@ -7,7 +7,7 @@ use lemonfiber_contract::{Refusal, Served};
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::passwords::a_password;
 use lemonfiber_ports::http::{Method, Request as Sent, Response};
-use lemonfiber_ports::service::Failure;
+use lemonfiber_ports::service::{Closed, ClosedBy, Failure};
 use serde::Deserialize;
 use tower::ServiceExt as _;
 
@@ -61,8 +61,21 @@ fn replied(asked: &str) -> Response {
     }
 }
 
+/// An account locked at the upstream, which `opens` opens.
+fn closed(opens: String) -> Failure {
+    Failure::Closed {
+        service: "upstream".to_owned(),
+        closed: Closed {
+            by: ClosedBy::Locked,
+            until: None,
+            opens,
+        },
+    }
+}
+
 /// Each way an adapter may make a failure of what its upstream said.
-const FAILING: [fn(&str) -> Failure; 5] = [
+const FAILING: [fn(&str) -> Failure; 6] = [
+    |asked| closed(asked.to_owned()),
     |asked| endpoint().refusal(&replied(asked)),
     |asked| endpoint().refused(&describe(&replied(asked))),
     |asked| endpoint().refused(&format!("it answered: {asked}")),
@@ -148,6 +161,27 @@ async fn a_sentence_of_the_adapter_s_own_is_kept() {
         answer.contains("the upstream is claimed already"),
         "{answer}"
     );
+}
+
+/// What opens a closed account is kept where the adapter wrote it, and of any other only that the
+/// account is closed, and by what.
+#[tokio::test]
+async fn what_opens_a_closed_account_is_said_in_the_adapters_own_words_alone() {
+    let by_the_adapter: fn(&str) -> Failure = |_| closed(own("Switch it on under Users"));
+    let by_the_upstream: fn(&str) -> Failure = |asked| closed(asked.to_owned());
+    for (failing, kept) in [(by_the_adapter, true), (by_the_upstream, false)] {
+        let said = "Switch it on under Users";
+        let (_, answer) =
+            answered("identity.source", "replace_admin_password", said, failing).await;
+        assert_eq!(answer.contains(said), kept, "{answer}");
+        assert!(answer.contains(r#""by":"locked""#), "{answer}");
+
+        let outside = unquoted(async { Err::<(), _>(failing(said)) }).await;
+        assert!(
+            matches!(&outside, Err(Failure::Closed { closed, .. }) if closed.opens.is_empty() != kept),
+            "{outside:?}"
+        );
+    }
 }
 
 #[tokio::test]

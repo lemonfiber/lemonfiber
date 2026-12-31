@@ -12,7 +12,7 @@ use async_trait::async_trait;
 use lemonfiber_ports::digest::sha256;
 use lemonfiber_ports::service::{
     ActedOn, Admitted, Claiming, Claims, Declined, Declining, Failure, GateEntry, GateRecord,
-    Gated, Gating, HeldBack, Invitations, KeyHeld, Lapsed, LockedOuts,
+    Gated, Gating, HeldBack, Invitations, KeyHeld, Lapsed, LockedOuts, Reaching,
 };
 
 /// What the request gate's refusals name it as.
@@ -316,6 +316,11 @@ impl Decline {
         write(&self.locks, Some(locks));
     }
 
+    /// Answer from now on that the media server lifts its own locks.
+    pub fn now_lifting_its_own(&self) {
+        write(&self.locks, None);
+    }
+
     /// The secret of each claim it was asked to make, in order.
     #[must_use]
     pub fn presented(&self) -> Vec<String> {
@@ -442,6 +447,11 @@ impl Declining for Decline {
     async fn page(&self) -> Result<String, Failure> {
         refusal(DECLINE, &self.refused, "page")?;
         Ok(self.page.clone())
+    }
+
+    async fn reaches(&self) -> Result<Reaching, Failure> {
+        refusal(DECLINE, &self.refused, "reaches")?;
+        Ok(Reaching::Answered)
     }
 }
 

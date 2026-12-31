@@ -58,6 +58,7 @@ mod showing;
 mod subtitles;
 mod taken_back;
 pub(crate) mod unconnected;
+mod unlocked;
 pub(crate) use unconnected::seeded;
 // The outside watcher's monitors, one under lemonfiber's own tag for each thing it covers.
 mod watching;
@@ -421,6 +422,7 @@ async fn seed_media_server(
     let mut wirings = Vec::new();
     let admin = identity::seed_media_server_admin(ctx, server).await;
 
+    wirings.extend(unlocked::seed_own_account(ctx, server).await);
     wirings.extend(furnishing::seed_furnishing(ctx, fillers, baseline, kept_off, data_root).await);
 
     // Which origins a browser may read the media server from: the front door's alone.

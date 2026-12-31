@@ -55,6 +55,43 @@ pub struct Access {
     pub ended: Option<Instant>,
 }
 
+/// When an account was last given a password, by lemonfiber and by its person, as far as is on
+/// record: every reset and every password chosen moves it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) struct Last {
+    /// The last reset.
+    reset: Option<Instant>,
+    /// The last password its person chose, or began to.
+    chosen: Option<Chosen>,
+    /// The last sign-in with its one-time code.
+    code_used: Option<Instant>,
+}
+
+impl Last {
+    /// Each of its moments, as an offer names them.
+    pub(crate) fn words(self) -> [String; 4] {
+        let at = |one: Option<Instant>| one.map_or_else(String::new, |at| at.seconds().to_string());
+        [
+            at(self.reset),
+            at(self.chosen.map(|chosen| chosen.at)),
+            self.chosen
+                .map_or_else(String::new, |chosen| chosen.finished.to_string()),
+            at(self.code_used),
+        ]
+    }
+}
+
+impl Access {
+    /// When it was last given a password.
+    pub(crate) const fn last(&self) -> Last {
+        Last {
+            reset: self.reset,
+            chosen: self.chosen,
+            code_used: self.code_used,
+        }
+    }
+}
+
 /// A password somebody chose, or began to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -65,6 +102,9 @@ pub struct Chosen {
     pub by: Way,
     /// Whether it is finished: whether one that is not took the password is not known.
     pub finished: bool,
+    /// Whether a device signed in before it was chosen may still be.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub not_alone: bool,
 }
 
 /// By which way somebody chose a password.
@@ -248,6 +288,7 @@ pub fn taken_up(
             at,
             by,
             finished: true,
+            not_alone: false,
         });
     }
     if let Some(begun) = chosen {

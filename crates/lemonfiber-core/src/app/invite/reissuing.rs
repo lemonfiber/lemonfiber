@@ -8,10 +8,11 @@
 
 use lemonfiber_contract::capabilities::identity::source;
 
+use super::renewing::{Password, Unfinished};
 use super::{declining, handing, hosting, renewing, Hosted};
-use crate::accesses::OnRecord;
+use crate::accesses::{Last, OnRecord};
 use crate::app::{AskedWhere, Ctx, Outcome, Reissuing};
-use crate::error::Problem;
+use crate::error::{codes, Problem};
 use crate::invitation::HOURS_TO_CLAIM;
 use crate::model::{
     Invitation, InvitationEntry, InvitationStanding, Linked, ResetSignedOut, SignedOutHow,
@@ -20,10 +21,14 @@ use crate::model::{
 use crate::ports::service::Member;
 
 mod administering;
+mod agreeing;
 mod losing;
+mod reading;
 mod refusals;
 mod switching;
 
+pub(super) use agreeing::given_since;
+use agreeing::{Agreed, Read};
 pub(super) use refusals::would_not_reissue;
 use refusals::{at_the_terminal, held_outside, itself, nobody_here, of_keys, unreadable};
 
@@ -31,6 +36,10 @@ use refusals::{at_the_terminal, held_outside, itself, nobody_here, of_keys, unre
 ///
 /// Asked for a lost device, everybody is signed out of the request service too: it can end no
 /// one person's sessions, so that is said first and done only once it is agreed to.
+///
+/// Asked over the web API nothing is done at all until the offer of a reading comes back: what
+/// the reset comes to is answered with that offer, and where nothing can be reset and a lost device
+/// can still be kept out, what that comes to is answered with an offer of its own.
 ///
 /// # Errors
 ///
@@ -42,30 +51,63 @@ use refusals::{at_the_terminal, held_outside, itself, nobody_here, of_keys, unre
 /// a new password is chosen on, and where the media server would not take the reset. Each but
 /// the last comes before anything is changed. Asked for a lost device, one that stops short of
 /// a new way in keeps the device out by everything else there is instead, and says what of it was
-/// done.
+/// done and what became of the password they had: a yes to the reset is a yes to that too, which
+/// its reading says.
 pub(crate) async fn reissue(ctx: &Ctx, asked: Reissuing) -> Result<Outcome, Box<Problem>> {
     let name = asked.name.trim().to_owned();
-    let rehearsed = ctx.dry_run || (asked.lost && !asked.confirm);
     let hosted = hosting(ctx, &name).await;
     if crate::app::members::is_lemonfibers_own(&name) {
         return Err(Box::new(itself(&name)));
     }
-    let (server, why) = match hosted {
-        Ok(hosted) => match attempted(ctx, &hosted, (&name, &asked), rehearsed).await {
+    let (server, stopped) = match hosted {
+        Ok(hosted) => match attempted(ctx, &hosted, (&name, &asked)).await {
             Ok(outcome) => return Ok(outcome),
-            Err(why) => (Some(hosted.server), why),
+            Err(stopped) => (Some(hosted.server), stopped),
         },
-        Err(why) => (None, why),
+        Err(why) => (None, Stopped::from(why)),
     };
-    if !asked.lost {
+    let Stopped { why, password } = stopped;
+    if !asked.lost || why.code == codes::reissue::REISSUE_MOVED {
         return Err(why);
     }
-    let shut = switching::Shutting {
+    let shutting = |rehearsed| switching::Shutting {
         server: server.as_deref(),
         name: &name,
         rehearsed,
+        password,
     };
-    Err(Box::new(shut.out(ctx, *why).await))
+    if asked.asked == AskedWhere::Terminal {
+        let rehearsed = agreeing::at_the_terminal(ctx, &asked) != Agreed::Yes;
+        return Err(Box::new(shutting(rehearsed).out(ctx, *why).await));
+    }
+    let shut = shutting(false).agreed_out(ctx, &asked, *why).await;
+    shut.map(Outcome::DeviceShutOut)
+}
+
+/// A reset that was not finished.
+struct Stopped {
+    /// Why.
+    why: Box<Problem>,
+    /// What became of the password the account had, where the reset was agreed to and begun.
+    password: Option<Password>,
+}
+
+impl From<Box<Problem>> for Stopped {
+    fn from(why: Box<Problem>) -> Self {
+        Self {
+            why,
+            password: None,
+        }
+    }
+}
+
+impl From<Unfinished> for Stopped {
+    fn from(unfinished: Unfinished) -> Self {
+        Self {
+            why: unfinished.why,
+            password: Some(unfinished.password),
+        }
+    }
 }
 
 /// The reset `asked` for `name`, or what kept it from being finished.
@@ -77,8 +119,7 @@ async fn attempted(
     ctx: &Ctx,
     hosted: &Hosted,
     (name, asked): (&str, &Reissuing),
-    rehearsed: bool,
-) -> Result<Outcome, Box<Problem>> {
+) -> Result<Outcome, Stopped> {
     let Hosted {
         server,
         port,
@@ -87,23 +128,25 @@ async fn attempted(
     let server = server.as_ref();
     let held = super::standing::held(ctx, server).await?;
     let Some(household) = &held.household else {
-        return Err(Box::new(unreadable()));
+        return Err(Box::new(unreadable()).into());
     };
     let member = named(household, name)
         .cloned()
         .ok_or_else(|| Box::new(nobody_here(name)))?;
     if let Some(host) = crate::app::targets::accounts_at(ctx, manifest) {
-        return Err(Box::new(held_outside(&member, &host)));
+        return Err(Box::new(held_outside(&member, &host)).into());
     }
-    let owed = match crate::accesses::on_record(ctx) {
-        OnRecord::Unreadable(problem) => return Err(problem),
-        held => held.of(&member.id).and_then(|access| access.owed),
+    let access = match crate::accesses::on_record(ctx) {
+        OnRecord::Unreadable(problem) => return Err(problem.into()),
+        held => held.of(&member.id).cloned().unwrap_or_default(),
     };
+    let (owed, last) = (access.owed, access.last());
     if member.access.administrator || owed.is_some() {
         if asked.asked != AskedWhere::Terminal {
-            return Err(Box::new(at_the_terminal(&member.name)));
+            return Err(Box::new(at_the_terminal(&member.name)).into());
         }
         super::speaks_passwords(ctx, manifest)?;
+        let rehearsed = agreeing::at_the_terminal(ctx, asked) != Agreed::Yes;
         let reset = administering::Reset {
             server,
             manifest,
@@ -114,17 +157,19 @@ async fn attempted(
         return reset
             .run(ctx, rehearsed)
             .await
-            .map(Outcome::AdministratorReset);
+            .map(Outcome::AdministratorReset)
+            .map_err(Stopped::from);
     }
     let renewing = Renewing {
         server,
         manifest,
         held: &held,
         member: &member,
+        last,
         port: *port,
         asked,
     };
-    renewing.run(ctx, rehearsed).await.map(Outcome::Invitation)
+    renewing.run(ctx).await.map(Outcome::Invitation)
 }
 
 /// Whoever of `household` is called `name`, however either is capitalised.
@@ -145,6 +190,8 @@ struct Renewing<'r> {
     held: &'r super::standing::Held,
     /// Whose account.
     member: &'r Member,
+    /// When it was last given a password.
+    last: Last,
     /// The port a person opens the media server at.
     port: u16,
     /// What was asked.
@@ -152,36 +199,53 @@ struct Renewing<'r> {
 }
 
 impl Renewing<'_> {
-    /// Give the account its new way in, or where `rehearsed` say what would come of it.
+    /// Give the account its new way in, or where that is not agreed to say what would come of
+    /// it.
     ///
     /// # Errors
     ///
     /// Where there is no address to send, where nothing serves the page a new password is
-    /// chosen on, and where the account was not given one.
-    async fn run(&self, ctx: &Ctx, rehearsed: bool) -> Result<Invitation, Box<Problem>> {
+    /// chosen on, where another reading than this one was agreed to, and where the account was
+    /// not given one, with what became of the password it had.
+    async fn run(&self, ctx: &Ctx) -> Result<Invitation, Stopped> {
         let Self {
             server,
             manifest,
             held,
             member,
+            last,
             port,
             asked,
         } = *self;
         let reachable = super::sendable(ctx, port).await?;
         let name = member.name.clone();
         let page = super::served(ctx, manifest, held.offers.keeps(Some(member))).await?;
-        if rehearsed {
+        let places = would_sign_out(ctx, manifest, (asked.lost, false));
+        let read = Read {
+            member,
+            last,
+            offer: held.offers.get(&member.id),
+            places: &places,
+        };
+        let agreed = agreeing::to_reset(ctx, asked, read)?;
+        if let Agreed::Said(offer) = agreed {
             let entry = InvitationEntry {
                 with_code: asked.with_code,
-                signed_out: would_sign_out(ctx, manifest, asked.lost),
+                reach_unknown: page.reach_unknown,
+                signed_out: places,
                 ..InvitationEntry::default()
             };
-            return Ok(renewed(name, reachable, (true, entry)));
+            return Ok(Invitation {
+                offer,
+                ..renewed(name, reachable, (true, entry))
+            });
         }
-        let drawn = handing::drawn(ctx, asked.with_code)?;
+        let drawn =
+            handing::drawn(ctx, asked.with_code).map_err(|why| Password::Kept.after(why))?;
         let opening = (&page, &drawn);
         crate::screening::leaving(ctx, manifest, &member.id).await;
-        let secret = renewing::renewed(ctx, server, held, member, None, opening).await?;
+        let secret =
+            renewing::renewed(ctx, server, held, member, None, opening, Some(last)).await?;
         crate::screening::grants::forgotten(ctx, &member.id);
         let joining = super::joining::carrying(ctx, member, Some(&secret)).await;
         let entry = InvitationEntry {
@@ -226,24 +290,43 @@ async fn of_the_request_service(
     })
 }
 
-/// What [`signed_out`] would answer, before anything is done.
+/// What [`signed_out`] would answer, before anything is done, and where a device is `lost` what
+/// keeps it out should the reset not be finished: an account that `administers` the media server
+/// is never switched off.
 fn would_sign_out(
     ctx: &Ctx,
     manifest: &lemonfiber_manifest::Manifest,
-    lost: bool,
+    (lost, administers): (bool, bool),
 ) -> Vec<ResetSignedOut> {
     let mut places = here(ctx, manifest, true);
-    let fillers = crate::app::targets::fillers_here(ctx, manifest);
-    let requests = crate::app::targets::request_service(&fillers).map(|filler| {
-        let served = fillers.fronted_by(filler).unwrap_or(filler);
-        if lost {
-            losing::would_end(filler, served)
-        } else {
-            losing::left(served)
-        }
-    });
-    places.extend(requests);
+    let otherwise = if administers {
+        " If the reset cannot be finished, that is still tried."
+    } else {
+        " If the reset cannot be finished, their account is switched off instead, so the lost \
+         device is kept out."
+    };
+    if let Some(first) = places.first_mut().filter(|_| lost) {
+        first.said.push_str(otherwise);
+    }
+    places.extend(would_be_asked(ctx, manifest, lost));
     places
+}
+
+/// What the request service would come to, where there is one: asked to sign everybody out where a
+/// device is `lost`, and left as it is otherwise.
+fn would_be_asked(
+    ctx: &Ctx,
+    manifest: &lemonfiber_manifest::Manifest,
+    lost: bool,
+) -> Option<ResetSignedOut> {
+    let fillers = crate::app::targets::fillers_here(ctx, manifest);
+    let filler = crate::app::targets::request_service(&fillers)?;
+    let served = fillers.fronted_by(filler).unwrap_or(filler);
+    Some(if lost {
+        losing::would_end(filler, served)
+    } else {
+        losing::left(served)
+    })
 }
 
 /// The two places a reset always signs its person out of: the media server, and lemonfiber,
@@ -296,6 +379,7 @@ fn renewed(
         withdrawn: Vec::new(),
         suspended: Vec::new(),
         rehearsed,
+        offer: None,
         standing: InvitationStanding::Reset,
         // Whoever it is was already known to the request service, or was never known to
         // it; a new password changes neither.

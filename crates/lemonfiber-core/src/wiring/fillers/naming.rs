@@ -1,6 +1,8 @@
 //! What the credentials of the stack's own services, and of the parts moved in place of
 //! them, are named.
 
+use std::collections::BTreeMap;
+
 use super::{Filler, Fillers, Origin};
 use crate::config::credentials::{Naming, Ordinals};
 
@@ -12,20 +14,12 @@ impl Fillers {
             Origin::Plugin { named } if !keeps_the_stacks_names(filler) => {
                 Some(crate::config::for_plugin(named, &filler.id, holds))
             }
-            _ => {
-                let namings: Vec<Naming<'_>> = self
-                    .services
-                    .iter()
-                    .filter(|one| keeps_the_stacks_names(one))
-                    .map(|one| self.naming(one))
-                    .collect();
-                crate::config::credentials::named(
-                    &namings,
-                    &self.ordinals,
-                    self.naming(filler),
-                    holds,
-                )
-            }
+            _ => crate::config::credentials::named(
+                &self.namings(),
+                &self.ordinals,
+                self.naming(filler),
+                holds,
+            ),
         }
     }
 
@@ -40,12 +34,7 @@ impl Fillers {
     /// qualifier with another's, with that capability and the ordinal it takes there.
     #[must_use]
     pub(crate) fn numbering(&self, holds: &str) -> Vec<(String, String, u32)> {
-        let namings: Vec<Naming<'_>> = self
-            .services
-            .iter()
-            .filter(|one| keeps_the_stacks_names(one))
-            .map(|one| self.naming(one))
-            .collect();
+        let namings = self.namings();
         let groups: Vec<Option<(String, Option<String>)>> = namings
             .iter()
             .map(|one| crate::config::credentials::reached(*one, holds))
@@ -95,16 +84,26 @@ impl Fillers {
         }
     }
 
-    /// Every name two credentials here would both take, which neither is kept under.
+    /// Every name credentials of two or more services here would take, which none of them is
+    /// kept under, each with the ids of those services.
     #[must_use]
-    pub(crate) fn clashing(&self) -> Vec<String> {
-        let namings: Vec<Naming<'_>> = self
-            .services
+    pub(crate) fn clashing(&self) -> BTreeMap<String, Vec<String>> {
+        crate::config::credentials::clashing(&self.namings(), &self.ordinals)
+    }
+
+    /// The ordinals recorded here with a number of its own for each service that shares one.
+    #[must_use]
+    pub(crate) fn apart(&self) -> Ordinals {
+        self.ordinals.apart(&self.namings())
+    }
+
+    /// What naming its credentials reads of each service the stack names, in their order.
+    fn namings(&self) -> Vec<Naming<'_>> {
+        self.services
             .iter()
             .filter(|one| keeps_the_stacks_names(one))
             .map(|one| self.naming(one))
-            .collect();
-        crate::config::credentials::clashing(&namings, &self.ordinals)
+            .collect()
     }
 
     /// The ordinals recorded for these fillers.

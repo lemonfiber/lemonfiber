@@ -94,6 +94,42 @@ async fn each_lock_is_put_on_the_account_it_is_on_and_on_no_other() {
     }
 }
 
+/// A media server that lifts its own locks: an account left off there is shown as that for as long
+/// as the service answers it, and nothing of it is left afterwards.
+#[tokio::test]
+async fn an_account_left_off_where_no_locks_are_looked_for_is_shown_until_it_is_on() {
+    let decline = Arc::new(Decline::default());
+    let ctx = with_decline(a_house(None), &decline);
+    let unfinished = LockStanding::NotTold {
+        why: LockUntold::Unfinished,
+    };
+    let left = LockedOuts {
+        locks: vec![locked(&ctx, unfinished)],
+        ..LockedOuts::default()
+    };
+    for (locks, off, shown) in [
+        (None, false, None),
+        (Some(left.clone()), true, Some(LockedHow::NotTold)),
+        (Some(left), false, None),
+        (None, false, None),
+    ] {
+        match locks {
+            Some(locks) => decline.now_locking(locks),
+            None => decline.now_lifting_its_own(),
+        }
+        let (mut entries, mut noted) = (BTreeMap::new(), Vec::new());
+
+        gathered(&ctx, &[ana(off)], &mut entries, &mut noted).await;
+
+        let how = entries
+            .get("a7f3")
+            .and_then(|entry: &MemberEntry| entry.locked.as_ref())
+            .map(|locked| locked.standing);
+        assert_eq!(how, shown);
+        assert!(noted.is_empty(), "{noted:?}");
+    }
+}
+
 /// What a hold set aside is the media server's own business: neither the provider nor the
 /// number reaches anybody through what the listing says.
 #[tokio::test]

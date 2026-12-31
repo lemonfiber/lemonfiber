@@ -3,7 +3,7 @@
   "files": [
     {
       "path": "indexer.proxy/v1/openapi.json",
-      "sha256": "a6eaf7dca80e9e1430680a4a201eb6a7594f3f101a40f8892597d6eae94785bd"
+      "sha256": "83217e0c072269124b811bbb1275fb820aca34633fae1467e2137d95ff86fb38"
     },
     {
       "path": "indexer.proxy/v1/operations/solve.json",

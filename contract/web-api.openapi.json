@@ -930,6 +930,10 @@
               "null"
             ]
           },
+          "not_alone": {
+            "description": "Whether a device signed in to the account with the password it had before may still be,\nsaid to whoever just chose a password with an invitation.",
+            "type": "boolean"
+          },
           "token": {
             "description": "The secret this session is carried by, sent in the header the per-run token is.",
             "type": "string",
@@ -6033,6 +6037,46 @@
         ],
         "type": "object"
       },
+      "DeviceShutOut": {
+        "description": "A lost device kept out as far as that goes, asked for with a reset that cannot be made now.\nAnswered over the web API alone.",
+        "properties": {
+          "does": {
+            "$ref": "#/components/schemas/ShutOutBy",
+            "description": "What is done instead."
+          },
+          "name": {
+            "description": "Whose device it is.",
+            "type": "string"
+          },
+          "offer": {
+            "description": "The name of this reading, which is the yes to it and to nothing else. Absent once it was\ndone.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rehearsed": {
+            "description": "Whether this is what would be done, nothing having been changed.",
+            "type": "boolean"
+          },
+          "said": {
+            "description": "What that is, what it costs them and everybody else, and what stays open, as it is shown.",
+            "type": "string"
+          },
+          "why": {
+            "description": "Why no new way in can be made for them.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "why",
+          "does",
+          "said",
+          "rehearsed"
+        ],
+        "type": "object"
+      },
       "Disposition": {
         "description": "What a quality command did to the stored choice.",
         "oneOf": [
@@ -9883,12 +9927,23 @@
             "description": "The name they sign in as.",
             "type": "string"
           },
+          "offer": {
+            "description": "The name of this reading, which the reset it describes takes as its yes over the web API.\nAbsent from every other answer.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "own_account": {
             "description": "The host outside the stack that holds the household's accounts, where one does: they\naccept with the account they have there and choose no password here, so there is no link\nand no code. Absent where the stack's own media server holds them.",
             "type": [
               "string",
               "null"
             ]
+          },
+          "reach_unknown": {
+            "description": "Whether it could not be checked that the link's page reaches the media server, where it\nsets the password. A page known not to reach it is never handed out.",
+            "type": "boolean"
           },
           "rehearsed": {
             "description": "Whether the account was made, or only described.\n\nA rehearsal can say the whole answer without writing any of it — the name is\nthe one asked for, the address is the stack's, and what has run out has just\nbeen read — so the only thing separating it from the real run is this.",
@@ -9945,6 +10000,7 @@
           "standing",
           "linked",
           "with_code",
+          "reach_unknown",
           "signed_out",
           "shared_before"
         ],
@@ -24178,6 +24234,21 @@
           }
         ]
       },
+      "ShutOutBy": {
+        "description": "What is done about a lost device.",
+        "oneOf": [
+          {
+            "const": "switch-off",
+            "description": "The person's account is switched off, so nobody gets in with it.",
+            "type": "string"
+          },
+          {
+            "const": "end-here",
+            "description": "Only what lemonfiber itself holds open for the person is ended, and the request service\nis asked to sign everybody out. The media server is asked nothing.",
+            "type": "string"
+          }
+        ]
+      },
       "SignInCode": {
         "description": "A code to sign in by, or the sign-in by a code still waiting.",
         "properties": {
@@ -31924,6 +31995,9 @@
             "$ref": "#/components/schemas/kind-device-keys"
           },
           {
+            "$ref": "#/components/schemas/kind-device-shut-out"
+          },
+          {
             "$ref": "#/components/schemas/kind-doctor"
           },
           {
@@ -33528,6 +33602,46 @@
           },
           "data": {
             "$ref": "#/components/schemas/DeviceKeyListing",
+            "description": "The payload."
+          },
+          "host": {
+            "description": "The machine this answer is about, where it is not the one lemonfiber runs on.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "job": {
+            "description": "The work that said this, by the name its accepting reply gave it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "description": "Which payload this is, so a consumer can branch before parsing `data`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "api_version",
+          "kind",
+          "data"
+        ],
+        "title": "Envelope",
+        "type": "object"
+      },
+      "kind-device-shut-out": {
+        "description": "The wrapper every machine-readable payload arrives in.",
+        "properties": {
+          "api_version": {
+            "description": "The output contract's version.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "data": {
+            "$ref": "#/components/schemas/DeviceShutOut",
             "description": "The payload."
           },
           "host": {
@@ -41121,19 +41235,22 @@
             "application/json": {
               "schema": {
                 "properties": {
-                  "confirm": {
-                    "default": false,
-                    "description": "Whether a cost the action would incur was agreed to in advance.",
-                    "type": "boolean"
-                  },
                   "lost": {
                     "default": false,
-                    "description": "Whether a device of theirs is lost, so the request service is asked to sign everybody\nout too. Unconfirmed, what that comes to is said and nothing is done.",
+                    "description": "Whether a device of theirs is lost, so the request service is asked to sign everybody\nout too.",
                     "type": "boolean"
                   },
                   "name": {
                     "default": null,
                     "description": "Who an action addressed to somebody in the household is for, as they sign in.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "offer": {
+                    "default": null,
+                    "description": "What was read before answering — the offer a repair's yes was read in, the\nlisting a restore's was, what a replacement would stop — as it named itself.",
                     "type": [
                       "string",
                       "null"
@@ -44612,6 +44729,9 @@
                       "$ref": "#/components/schemas/kind-cross-seed"
                     },
                     {
+                      "$ref": "#/components/schemas/kind-device-shut-out"
+                    },
+                    {
                       "$ref": "#/components/schemas/kind-doctor"
                     },
                     {
@@ -44823,6 +44943,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/kind-cross-seed"
+                    },
+                    {
+                      "$ref": "#/components/schemas/kind-device-shut-out"
                     },
                     {
                       "$ref": "#/components/schemas/kind-doctor"
@@ -45038,6 +45161,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/kind-cross-seed"
+                    },
+                    {
+                      "$ref": "#/components/schemas/kind-device-shut-out"
                     },
                     {
                       "$ref": "#/components/schemas/kind-doctor"

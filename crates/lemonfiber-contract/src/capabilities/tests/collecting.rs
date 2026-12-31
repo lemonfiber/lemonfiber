@@ -124,6 +124,23 @@ fn a_request_for_a_book_waits_for_the_curator_to_fetch_its_record() {
     assert_eq!(books::REQUEST_DEADLINE, std::time::Duration::from_secs(60));
 }
 
+/// The decline service answers whoever chose a password within 150 seconds, so whoever asks it
+/// waits longer than that.
+#[test]
+fn a_chosen_password_is_waited_for_longer_than_the_service_takes() {
+    let declared = crate::capabilities::invite::decline::capability()
+        .operations
+        .iter()
+        .map(|operation| (operation.name, operation.bounds.deadline))
+        .filter(|(_, deadline)| *deadline != crate::client::DEADLINE)
+        .collect::<Vec<_>>();
+    assert_eq!(
+        declared,
+        [("claim", crate::capabilities::invite::CLAIM_DEADLINE)]
+    );
+    assert!(crate::capabilities::invite::CLAIM_DEADLINE > std::time::Duration::from_secs(150));
+}
+
 /// Both curators are shown wanting the first candidate their lookup finds, in the first folder
 /// they say they file into, and forgetting it again, after every other case and in that order.
 #[test]

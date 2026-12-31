@@ -3,14 +3,14 @@
 use std::time::Duration;
 
 use crate::error::codes::admit::{
-    CHOOSE_FIRST, CLAIMED_ALREADY, CLAIM_UNANSWERED, CODE_NOT_WAITING, NOT_OPEN, NOT_THE_PASSWORD,
-    NOT_YOURS, NO_SESSION, RESET_UNFINISHED, SHORT_CHOICE, SIGNS_IN_BY_PASSWORD, TOO_MANY_ATTEMPTS,
-    TOO_MANY_CODES, UNCONFIRMED,
+    CHOOSE_FIRST, CLAIMED_ALREADY, CLAIM_UNANSWERED, CLAIM_UNCERTAIN, CODE_NOT_WAITING,
+    EARLIER_COUNTS, NOT_OPEN, NOT_THE_PASSWORD, NOT_YOURS, NO_SESSION, RESET_UNFINISHED,
+    SHORT_CHOICE, SIGNS_IN_BY_PASSWORD, TOO_MANY_ATTEMPTS, TOO_MANY_CODES, UNCONFIRMED,
 };
 use crate::error::{Code, Problem, Remedy};
 
 /// Every code who is asking is refused with.
-pub const REFUSALS: [Code; 14] = [
+pub const REFUSALS: [Code; 16] = [
     NOT_YOURS,
     UNCONFIRMED,
     NOT_THE_PASSWORD,
@@ -25,6 +25,8 @@ pub const REFUSALS: [Code; 14] = [
     CHOOSE_FIRST,
     CLAIM_UNANSWERED,
     RESET_UNFINISHED,
+    CLAIM_UNCERTAIN,
+    EARLIER_COUNTS,
 ];
 
 const AT_THE_DOOR: &str = "Nothing was opened, and no session was begun.";
@@ -218,16 +220,44 @@ pub fn unanswered() -> Box<Problem> {
     ))
 }
 
-/// The claim was asked for and no answer to it came.
+/// Whether the password chosen at a claim was set is not known: nobody could be certain, or no
+/// answer came.
 #[must_use]
-pub fn unheard() -> Box<Problem> {
-    Box::new(Problem::new(
-        CLAIM_UNANSWERED,
-        "Whether the password was set is not known.",
-        "What sets it was asked and did not answer.",
-        Remedy::new(
+pub fn uncertain(is_open: bool) -> Box<Problem> {
+    let (meaning, remedy) = if is_open {
+        (
+            "What sets it could not make certain which password opens the account. The \
+             invitation stays open.",
             "Try to sign in with the password you chose, and if that does not work, use the \
              invitation again",
+        )
+    } else {
+        (
+            "What sets it could not make certain which password opens the account, and the \
+             invitation is not open any more.",
+            "Try to sign in with the password you chose, and if that does not work, ask whoever \
+             invited you for a new link",
+        )
+    };
+    Box::new(Problem::new(
+        CLAIM_UNCERTAIN,
+        "It is not certain that the password was set.",
+        meaning,
+        Remedy::new(remedy),
+    ))
+}
+
+/// The password offered at a claim was not set, since one chosen before counts.
+#[must_use]
+pub fn earlier_counts() -> Box<Problem> {
+    Box::new(Problem::new(
+        EARLIER_COUNTS,
+        "This password was not set. The one chosen before counts.",
+        "Somebody chose a password with this invitation before, and the one offered now does not \
+         open the account.",
+        Remedy::new(
+            "Sign in with the password chosen before, and ask whoever invited you for a new link \
+             if nobody knows it",
         ),
     ))
 }

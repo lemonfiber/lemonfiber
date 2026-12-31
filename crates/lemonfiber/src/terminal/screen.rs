@@ -3,7 +3,7 @@
 //! The half both full-screen views share, and the whole of what neither of them can
 //! be tested through: a real device in raw mode and a blocking read of it.
 
-use std::io::{stdout, Stdout};
+use std::io::{stdout, Stdout, Write as _};
 use std::time::Duration;
 
 use lemonfiber_core::dashboard::Snapshot;
@@ -89,6 +89,24 @@ impl Screen {
         self.terminal
             .draw(|frame| crate::dashboard::draw(frame, snapshot, acting))?;
         Ok(())
+    }
+
+    /// Give the terminal back with `said` on it, each line whole however long it is, so what is
+    /// there can be selected as text, until something is `typed`. The keyboard stays this
+    /// screen's, and every cell of it is drawn afresh afterwards.
+    pub(super) async fn aside<T>(
+        &mut self,
+        said: &[String],
+        typed: &mut tokio::sync::mpsc::Receiver<T>,
+    ) -> std::io::Result<()> {
+        stdout().execute(LeaveAlternateScreen)?;
+        let said: Vec<String> = said.iter().map(|line| crate::say::rendered(line)).collect();
+        write!(stdout(), "\r\n{}", said.join("\r\n"))?;
+        stdout().flush()?;
+        let _ = typed.recv().await;
+        write!(stdout(), "\r\n")?;
+        stdout().execute(EnterAlternateScreen)?;
+        self.terminal.clear()
     }
 
     /// Draw one frame of the log viewer.

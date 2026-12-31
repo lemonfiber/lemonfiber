@@ -107,6 +107,10 @@ pub async fn unquoted<T>(asking: impl Future<Output = Result<T, Failure>>) -> Re
                 service,
                 detail: UNREPEATED.to_owned(),
             },
+            Failure::Closed { service, closed } if !was_said(&closed.opens) => Failure::Closed {
+                service,
+                closed: closed.without_its_words(),
+            },
             failure => failure,
         })
     })
@@ -160,15 +164,20 @@ pub(crate) fn reason(failure: &Failure) -> String {
                 detail.clone()
             }
         }
-        Failure::Unavailable { .. } | Failure::Unauthorised { .. } | Failure::Remembered { .. } => {
-            failure.to_string()
-        }
+        Failure::Unavailable { .. }
+        | Failure::Unauthorised { .. }
+        | Failure::Remembered { .. }
+        | Failure::Closed { .. } => failure.to_string(),
     }
 }
 
 fn is_own(refusal: &Refusal) -> bool {
     match refusal.kind {
         Kind::Unavailable | Kind::Unauthorised => true,
+        Kind::Closed => refusal.closed.as_ref().map_or_else(
+            || was_said(&refusal.detail),
+            |closed| closed.opens.is_empty() || was_said(&closed.opens),
+        ),
         Kind::Refused
         | Kind::Unsupported
         | Kind::NotAsked

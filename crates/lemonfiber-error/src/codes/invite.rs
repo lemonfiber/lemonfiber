@@ -269,4 +269,16 @@ codes! {
         remedy: "Run this again.",
         household: fault,
     }
+    /// Said where the service behind the page cannot reach the media server the account is at.
+    OUT_OF_REACH = "INVITE-22" {
+        severity: Error,
+        status: 500,
+        since: "0.20.0",
+        meaning: "What serves the page somebody chooses their password on cannot reach the media \
+            server, or that server does not take its key, so whoever was invited could not \
+            choose a password. Nothing was made or reset.",
+        remedy: "Start the media server the message names with lemonfiber up --service, naming \
+            it, and run lemonfiber seed. Then run this again.",
+        household: fault,
+    }
 }

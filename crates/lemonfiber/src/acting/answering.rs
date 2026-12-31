@@ -94,12 +94,9 @@ impl Acting {
             // agreeing, so it lands on the question rather than closing over it. A
             // failure ends the errand there: there is nothing to agree to.
             Stage::Weighing { errand, given } => match answer {
-                Ok(outcome) => errand::weighed(
-                    errand,
-                    given,
-                    &outcome,
-                    lines_of(&crate::render::shaped(&outcome)),
-                ),
+                Ok(outcome) => {
+                    errand::weighed(errand, given, &outcome, &crate::render::shaped(&outcome))
+                }
                 Err(problem) => Stage::Came(Reading::of(complaint(&problem))),
             },
             // An errand and the widened diagnosis land the same way. Both were
@@ -110,10 +107,10 @@ impl Acting {
             // before the question rather than reported after it.
             Stage::Looking(mending) => mending::looked(mending, answer),
             Stage::Doing { .. } | Stage::Disturbing(_) | Stage::Putting(_) => {
-                Stage::Came(Reading::of(match answer {
-                    Ok(outcome) => lines_of(&crate::render::shaped(&outcome)),
-                    Err(problem) => complaint(&problem),
-                }))
+                Stage::Came(match answer {
+                    Ok(outcome) => Reading::from(&crate::render::shaped(&outcome)),
+                    Err(problem) => Reading::of(complaint(&problem)),
+                })
             }
             // What a walk came to goes under the steps that were watched on the way,
             // which is the order a shell shows them in. A guard has said nothing

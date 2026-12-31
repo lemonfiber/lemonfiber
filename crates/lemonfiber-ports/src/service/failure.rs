@@ -1,8 +1,12 @@
 //! Why a service would not answer, and what that means for the operator.
 //!
-//! Five causes told apart because their remedies differ — a wrong key, a service that is
-//! not up, one that refused, one speaking a version this build does not, and one refusing
-//! what was asked because what was asked is one it never does.
+//! Six causes told apart because their remedies differ — a wrong key, an account that is locked
+//! or switched off, a service that is not up, one that refused, one speaking a version this
+//! build does not, and one refusing what was asked because what was asked is one it never does.
+
+mod closed;
+
+pub use closed::{Closed, ClosedBy};
 
 /// What an operator types to be offered the repairs.
 ///
@@ -13,8 +17,8 @@ pub const ASK_FOR_REPAIRS: &str = "lemonfiber doctor --fix";
 
 use super::{Diagnose, Problem, Remedy};
 use lemonfiber_error::codes::seed::{
-    SERVICE_BEHIND, SERVICE_DISALLOWED, SERVICE_REFUSED, SERVICE_UNAUTHORISED, SERVICE_UNAVAILABLE,
-    SERVICE_UNSUPPORTED,
+    SERVICE_BEHIND, SERVICE_CLOSED, SERVICE_DISALLOWED, SERVICE_REFUSED, SERVICE_UNAUTHORISED,
+    SERVICE_UNAVAILABLE, SERVICE_UNSUPPORTED,
 };
 use thiserror::Error;
 
@@ -40,6 +44,15 @@ pub enum Failure {
     Remembered {
         /// The service that refused it.
         service: String,
+    },
+    /// The service answered that the account signed in with is locked or switched off, which
+    /// says nothing of the password.
+    #[error("the account at {service} {}", .closed.by.said())]
+    Closed {
+        /// The service that answered.
+        service: String,
+        /// What closed the account, until when, and what opens it.
+        closed: Closed,
     },
     /// The service answered with something unexpected.
     #[error("{service} answered unexpectedly: {detail}")]
@@ -139,6 +152,12 @@ impl Diagnose for Failure {
                 "A service shuts out whoever presents a wrong credential too often, so one it refused is not presented to it again by itself. Whether it would take it now is not known.",
                 Remedy::new("Have lemonfiber check the credentials it holds: it names the one that is refused, and what gives one that works")
                     .with_detail("lemonfiber doctor"),
+            ),
+            Self::Closed { service, closed } => Problem::new(
+                SERVICE_CLOSED,
+                format!("the account at {service} {}", closed.by.said()),
+                closed.meaning(),
+                closed.opening(service),
             ),
             Self::Refused { service, detail } => Problem::unknown(
                 SERVICE_REFUSED,

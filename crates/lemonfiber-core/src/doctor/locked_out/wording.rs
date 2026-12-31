@@ -52,7 +52,7 @@ pub(super) fn verdict(one: &Closed<'_>) -> Verdict {
             STAYS_CLOSED,
             one.dated(),
             "Somebody may have closed it on purpose, so lemonfiber does not open it",
-            if why == LockUntold::Unrecorded {
+            if matches!(why, LockUntold::Unrecorded | LockUntold::Unfinished) {
                 again()
             } else {
                 Remedy::new("Switch the account on at the media server if its person should get in")
@@ -84,7 +84,7 @@ const fn fell(lock: &LockedOut) -> bool {
     !matches!(
         lock.standing,
         LockStanding::NotTold {
-            why: LockUntold::Unrecorded
+            why: LockUntold::Unrecorded | LockUntold::Unfinished
         }
     )
 }

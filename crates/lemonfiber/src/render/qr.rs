@@ -42,27 +42,29 @@ pub(crate) const TOO_LONG: &str =
 
 /// `text` drawn as a code under `label`, or said to be too long for one.
 pub(super) fn labelled(lines: &mut super::Lines, label: &str, text: &str) {
-    match rows(text, crate::say::folding()) {
-        Some(drawn) => {
-            lines.spaced(label);
-            for row in drawn {
-                lines.put(format!("  {row}"));
-            }
-        }
-        None => lines.spaced(TOO_LONG),
+    if let Some(drawn) = indented(text) {
+        lines.spaced(label);
+        lines.coded(Some(label), text, drawn);
+    } else {
+        lines.spaced(TOO_LONG);
+        lines.coded(None, text, Vec::new());
     }
 }
 
 /// `text` drawn as a code, or said to be too long for one.
 pub(super) fn drawn(lines: &mut super::Lines, text: &str) {
-    match rows(text, crate::say::folding()) {
-        Some(drawn) => {
-            for row in drawn {
-                lines.put(format!("  {row}"));
-            }
-        }
-        None => lines.put(format!("  {TOO_LONG}")),
+    if let Some(drawn) = indented(text) {
+        lines.coded(None, text, drawn);
+    } else {
+        lines.put(format!("  {TOO_LONG}"));
+        lines.coded(None, text, Vec::new());
     }
+}
+
+/// The rows of `text`'s code as an answer shows them, or nothing if it will not fit in one.
+fn indented(text: &str) -> Option<Vec<String>> {
+    let drawn = rows(text, crate::say::folding())?;
+    Some(drawn.into_iter().map(|row| format!("  {row}")).collect())
 }
 
 /// Whether the reader should see a dark module here.

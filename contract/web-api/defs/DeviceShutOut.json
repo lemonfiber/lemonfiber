@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "A lost device kept out as far as that goes, asked for with a reset that cannot be made now.\nAnswered over the web API alone.",
+  "type": "object",
+  "properties": {
+    "does": {
+      "description": "What is done instead.",
+      "$ref": "ShutOutBy.json"
+    },
+    "name": {
+      "description": "Whose device it is.",
+      "type": "string"
+    },
+    "offer": {
+      "description": "The name of this reading, which is the yes to it and to nothing else. Absent once it was\ndone.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "rehearsed": {
+      "description": "Whether this is what would be done, nothing having been changed.",
+      "type": "boolean"
+    },
+    "said": {
+      "description": "What that is, what it costs them and everybody else, and what stays open, as it is shown.",
+      "type": "string"
+    },
+    "why": {
+      "description": "Why no new way in can be made for them.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "name",
+    "why",
+    "does",
+    "said",
+    "rehearsed"
+  ]
+}

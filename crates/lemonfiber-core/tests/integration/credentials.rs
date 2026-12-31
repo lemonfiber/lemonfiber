@@ -17,7 +17,7 @@ use lemonfiber_core::error::codes::cred::CREDENTIAL_REJECTED;
 use lemonfiber_core::error::Severity;
 use lemonfiber_core::ports::service::Identity;
 use lemonfiber_fixtures::http::{Answer, Fake};
-use lemonfiber_testing::adapted::{refused, Adapted, KEY};
+use lemonfiber_testing::adapted::{closed, refused, Adapted, KEY};
 use lemonfiber_testing::curators::{answered, curating, unavailable, FILM, TELEVISION};
 
 /// What a healthy curator answers about itself.
@@ -135,6 +135,21 @@ async fn a_service_answering_unusably_carries_its_own_words() {
             "an unusable answer is unverified, carrying the service's own words"
         );
     }
+}
+
+/// An account that is locked or switched off fails with what opens it, and is no refused key.
+#[tokio::test]
+async fn a_closed_account_fails_with_what_opens_it() {
+    let (target, _) = television(closed("Switch it on under Users"));
+
+    let failed = match only(target).await {
+        Verdict::Fail(problem) => Some(problem),
+        _ => None,
+    };
+    assert!(failed.is_some_and(|problem| {
+        let first = problem.remedies.first().map(|one| one.action.as_str());
+        problem.code.as_str() == "SEED-7" && first == Some("Switch it on under Users")
+    }));
 }
 
 #[tokio::test]

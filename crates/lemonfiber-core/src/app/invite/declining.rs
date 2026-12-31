@@ -20,6 +20,8 @@ use crate::ports::service::{
 };
 use crate::wiring::Fillers;
 
+mod reaching;
+
 /// The decline service's id in the stack manifest.
 pub(crate) const SERVICE: &str = "decline";
 
@@ -185,6 +187,8 @@ pub(super) struct Page {
     address: String,
     /// Whether what is typed on it is encrypted on its way.
     pub(super) encrypted: bool,
+    /// Whether it could not be checked that the service reaches the media server.
+    pub(super) reach_unknown: bool,
 }
 
 impl Page {
@@ -211,7 +215,8 @@ const TOKEN: &str = "{token}";
 /// # Errors
 ///
 /// Where nothing serves such a page, where what does cannot be asked, speaks a contract from
-/// before it, or `keeps` an account and speaks one from before it is told of those, where it has
+/// before it, or `keeps` an account and speaks one from before it is told of those, where it
+/// cannot reach the media server, where it has
 /// no address the household could arrive at, and where that address only sends a browser on to
 /// another.
 pub(super) async fn page(
@@ -234,11 +239,13 @@ pub(super) async fn page(
     if !path.starts_with('/') || !path.contains(TOKEN) {
         return Err(unserved());
     }
+    let reach_unknown = reaching::asked(ctx, &fillers, (filler, declining.as_ref())).await?;
     if let Some(named) = under_the_households_name(ctx, &filler.id).await {
         return Ok(Page {
             declining,
             address: format!("{named}{path}"),
             encrypted: true,
+            reach_unknown,
         });
     }
     let port = filler.published.ok_or_else(unserved)?;
@@ -251,6 +258,7 @@ pub(super) async fn page(
         declining,
         address: format!("{base}{path}"),
         encrypted: false,
+        reach_unknown,
     })
 }
 

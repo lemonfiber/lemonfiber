@@ -25,10 +25,11 @@
 //! is declared with, so a code added here reaches a client as a regenerated diff.
 
 use crate::error::codes::{
-    cred, gone, life, migrate, pair, plugin, rate, remove, repair, restore, setting, space, stack,
-    undo, update, wire,
+    cred, gone, life, migrate, pair, plugin, rate, reissue, remove, repair, restore, setting,
+    space, stack, undo, update, wire,
 };
 use crate::error::Code;
+use crate::instant::Instant;
 
 /// Every code an answer is refused with for naming an offer or a listing that has
 /// since moved.
@@ -37,7 +38,7 @@ use crate::error::Code;
 /// an operator searching for the code reads what else that command refuses. Letting a
 /// download go raises the disk account's, because its offer is one line of that
 /// account.
-pub const MOVED: [Code; 17] = [
+pub const MOVED: [Code; 18] = [
     repair::STALE,
     restore::MOVED_ON,
     migrate::OFFER_MOVED,
@@ -51,6 +52,7 @@ pub const MOVED: [Code; 17] = [
     rate::PAUSING_MOVED,
     setting::SETTINGS_MOVED,
     remove::REMOVAL_MOVED,
+    reissue::REISSUE_MOVED,
     stack::RESET_MOVED,
     cred::REPLACEMENT_MOVED,
     pair::CERTIFICATE_MOVED,
@@ -110,6 +112,24 @@ pub fn joined(names: &[String]) -> String {
 
 /// What joins the parts of an offer that names each part it was built from.
 const BETWEEN: char = '-';
+
+/// `offer`, saying that it was read `at` that moment, for one that is good for a while alone.
+///
+/// The moment travels in the offer rather than on a clock kept here: whoever answers it may
+/// reach another process than the one that made it. It decides how old a reading may be and
+/// not who may answer it, so nothing seals it.
+#[must_use]
+pub fn dated(offer: &str, at: Instant) -> String {
+    format!("{offer}{BETWEEN}{:x}", at.seconds())
+}
+
+/// The offer `answered` names and when it was read, or nothing where it does not say.
+#[must_use]
+pub fn undated(answered: &str) -> Option<(&str, Instant)> {
+    let (offer, at) = answered.rsplit_once(BETWEEN)?;
+    let at = u64::from_str_radix(at, 16).ok()?;
+    Some((offer, Instant::from_seconds(at)))
+}
 
 /// An offer named part by part, so a refusal can say which part moved.
 ///

@@ -34,7 +34,7 @@
         "at": "/srv/lemonfiber/secrets.json",
         "secret": true,
         "what": "the secrets lemonfiber holds",
-        "why": "Every credential lemonfiber holds, its own included: each value a plugin's recipe captured, lemonfiber minted or you entered, by its name, with the one earlier value of each that undoing a change puts back, and the key the change journal's fingerprints of them are taken under. It is never written into the stack, and nothing records it anywhere else."
+        "why": "Every credential lemonfiber holds, its own included: each value a plugin's recipe captured, lemonfiber minted or you entered, by its name, with the one earlier value of each that undoing a change puts back, and the key the change journal's fingerprints of them are taken under. While the settings file has another value for one, a fingerprint of that value under the same key is here too, so you are told of it once. It is never written into the stack, and nothing records it anywhere else."
       },
       {
         "at": "/srv/lemonfiber/env",
@@ -401,6 +401,12 @@
         "secret": false,
         "what": "how many connections between the services the last wiring left to be made",
         "why": "A start says how many are left and which command makes them, until a wiring leaves none."
+      },
+      {
+        "at": "/srv/lemonfiber/keys-handed.json",
+        "secret": false,
+        "what": "which media server holds the decline service's key, as its SHA-256",
+        "why": "A key left at a media server the household moved away from may go on working there, so it stays here until it is seen to be gone."
       },
       {
         "at": "/srv/lemonfiber/repairs.json",

@@ -42,8 +42,10 @@ that it is a fault of the stack.
 | `ADMIT-20` | `WAKE_UNASKED` | error | 1 | 403 | 0.20.0 | Raised when a wake is confirmed by the wake cookie without the surface's own header. | That came from somewhere other than this house's own page, so nothing was confirmed. Open the house's page from the address you always use. |
 | `ADMIT-21` | `CLAIMED_ALREADY` | error | 1 | 401 | 0.20.0 | Raised when a claim carries the secret of an invitation somebody used before. | This invitation was used already. If that was you, sign in with the password you chose. If it wasn't you, tell whoever sent it. |
 | `ADMIT-22` | `CHOOSE_FIRST` | error | 1 | 403 | 0.20.0 | Raised when somebody signs in with a one-time code. | This code doesn't work here. Open the link in your invitation and choose a password. Then sign in here with that. |
-| `ADMIT-23` | `CLAIM_UNANSWERED` | warning | 1 | 503 | 0.20.0 | Raised when the service that sets an invited person's password did not answer. | Your house could not finish setting your password just now. Try again in a moment. If your invitation then reads as used, sign in with the password you chose. |
+| `ADMIT-23` | `CLAIM_UNANSWERED` | warning | 1 | 503 | 0.20.0 | Raised when the service that sets an invited person's password did not answer. | Your password could not be set just now. Nothing was changed. Try again in a few minutes. |
 | `ADMIT-24` | `RESET_UNFINISHED` | error | 1 | 403 | 0.20.0 | Raised when somebody signs in to an account whose reset was not finished. | You can't sign in here until your new link is ready. Ask whoever invited you to send you a new link, then choose a password with it. |
+| `ADMIT-25` | `CLAIM_UNCERTAIN` | warning | 1 | 503 | 0.20.0 | Raised when nobody can be certain that the password chosen at a claim was set. | It is not certain that your password is set. First try to sign in with the password you just chose. If that doesn't work, open your invitation again and type the same password once more. |
+| `ADMIT-26` | `EARLIER_COUNTS` | error | 1 | 401 | 0.20.0 | Raised when a claim offers another password than the one chosen before it. | The password you just typed was not set. The one you chose before counts. Sign in with the password you chose before. If you no longer know it, ask whoever invited you for a new link. |
 
 ## `ANNOUNCE` — grabbing a release as it is announced
 
@@ -170,12 +172,15 @@ that it is a fault of the stack.
 | `CRED-6` | `GIVEN_REJECTED` | error | 1 | 400 | 0.19.2 | Raised where a credential given to be kept is refused by the service it is for. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `CRED-7` | `GIVEN_UNANSWERED` | error | 1 | 502 | 0.19.2 | Raised where a credential given to be kept cannot be proven, because nothing answered for the service it is for. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `CRED-8` | `ADMINISTRATOR_REFUSED` | error | 1 | 500 | 0.20.0 | Raised where the media server takes none of the passwords lemonfiber holds for its administrator. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `CRED-11` | `UNFILED` | warning | 1 | 500 | 0.20.0 | Raised where a credential written in the environment file is not in force: it could not be moved to the secret store, or that store holds another value for it. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `CRED-12` | `NAME_SHARED` | warning | 1 | 500 | 0.20.0 | Raised where the credentials of two services would be kept under one name. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `DECLINE` — the service that answers an invitation's decline
 
 | Code | Name | Severity | Exit | Status | Since | Summary | For the household |
 | ---- | ---- | -------- | ---- | ------ | ----- | ------- | ----------------- |
 | `DECLINE-1` | `UNEXPLAINED` | warning | 1 | 500 | 0.17.0 | Raised when the decline service's key was used later than anything the service recorded doing with it. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `DECLINE-2` | `KEY_LEFT` | warning | 1 | 500 | 0.20.0 | Raised where a key of the decline service's may still work at a media server it does not act on any more. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `DEVICE` — the keys a phone proves the operator with
 
@@ -318,6 +323,7 @@ that it is a fault of the stack.
 | `INVITE-19` | `NO_CODE_OUTSIDE` | error | 1 | 500 | 0.20.0 | Said where a one-time code was asked for an account a service outside the stack holds. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `INVITE-20` | `UNDRAWN` | error | 1 | 500 | 0.20.0 | Said where this machine gives no randomness to draw a password from. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `INVITE-21` | `BEFORE_KEEPING` | error | 1 | 500 | 0.20.0 | Said where the decline service's plugin cannot be told that an account is to be kept. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `INVITE-22` | `OUT_OF_REACH` | error | 1 | 500 | 0.20.0 | Said where the service behind the page cannot reach the media server the account is at. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `KEPT` — what lemonfiber keeps here
 
@@ -640,6 +646,7 @@ that it is a fault of the stack.
 | `REISSUE-8` | `STILL_ON` | error | 1 | 500 | 0.20.0 | Said where a device is lost, no new way in could be made and the account is on still. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `REISSUE-9` | `HELD_OUTSIDE` | error | 1 | 500 | 0.20.0 | Said where a service outside the stack holds the account named, and its password. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `REISSUE-10` | `SHARE_STAYS` | error | 1 | 500 | 0.20.0 | Said where a device is lost whose person signs in with an account held outside the stack. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `REISSUE-13` | `REISSUE_MOVED` | error | 1 | 400 | 0.20.0 | Said where a reset is agreed to by the name of a reading that has since moved. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `REMOVE` — taking somebody out of the household
 
@@ -689,6 +696,7 @@ that it is a fault of the stack.
 | `SEED-4` | `SERVICE_UNSUPPORTED` | error | 1 | 500 | 0.4.0 | Raised when a service answers that it does not offer what was asked. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `SEED-5` | `SERVICE_DISALLOWED` | error | 1 | 500 | 0.18.0 | Raised when a service refuses what was asked because it never does what was asked. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `SEED-6` | `SERVICE_BEHIND` | error | 1 | 500 | 0.20.0 | Raised when a plugin was installed before it could do what was asked. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `SEED-7` | `SERVICE_CLOSED` | error | 1 | 500 | 0.20.0 | Raised when the account a service is signed in to with is locked or switched off. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `SERVE` — the web surface
 

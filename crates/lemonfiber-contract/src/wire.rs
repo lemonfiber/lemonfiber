@@ -2,13 +2,13 @@
 //!
 //! A refusal is a problem document whose `type` is one the contract declares, so the core
 //! turns it into its own answer by that word alone and never by reading the prose an
-//! adapter wrote beside it. The five types are the five ways a port already fails
+//! adapter wrote beside it. Six types are the six ways a port already fails
 //! ([`Failure`]), plus three that only a contract can: a call nobody declared, one whose body
 //! did not read, and an operation added after the adapter was built.
 
 use std::any::Any;
 
-use lemonfiber_ports::service::Failure;
+use lemonfiber_ports::service::{Closed, Failure};
 use serde::{Deserialize, Serialize};
 
 pub use lemonfiber_ports::http::{JSON, PROBLEM};
@@ -29,6 +29,10 @@ pub enum Kind {
     Unavailable,
     /// The upstream refused the credential the adapter holds for it.
     Unauthorised,
+    /// The upstream answered that the account asked about, or the one the adapter signs in with,
+    /// is locked or switched off. Answered by a filler of `identity.source` alone, and never
+    /// where the upstream refused the password.
+    Closed,
     /// The upstream answered in a way the adapter did not expect.
     Refused,
     /// The upstream speaks a release the adapter does not support, or cannot perform the
@@ -52,7 +56,7 @@ impl Kind {
     pub const fn status(self) -> u16 {
         match self {
             Self::Unavailable => 503,
-            Self::Unauthorised => 502,
+            Self::Unauthorised | Self::Closed => 502,
             Self::Refused | Self::Unsupported | Self::NotKnown => 500,
             Self::UnknownOperation => 404,
             Self::NotAsked | Self::Disallowed => 400,
@@ -73,10 +77,13 @@ pub struct Refusal {
     /// `unauthorised`, and with nothing else.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub remembered: bool,
-    /// Whether every word of `detail` is the adapter's own and none its upstream's: given by an
+    /// Whether every word of `detail`, and of what opens a closed account, is the adapter's own and none its upstream's: given by an
     /// operation a secret crosses in, whose words are left out without it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub own_words: bool,
+    /// What closed the account and what opens it: given with `closed`, and with nothing else.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub closed: Option<Closed>,
 }
 
 /// What stands in place of what an upstream said of an operation a secret crosses in.
@@ -92,6 +99,7 @@ impl Refusal {
             detail: detail.into(),
             remembered: false,
             own_words: false,
+            closed: None,
         }
     }
 
@@ -113,13 +121,19 @@ impl Refusal {
             Kind::UnknownOperation => Self::unknown_operation(operation).detail,
             _ => UNREPEATED.to_owned(),
         };
-        Self { detail, ..self }
+        Self {
+            detail,
+            closed: self.closed.map(Closed::without_its_words),
+            ..self
+        }
     }
 
-    /// Whether it is one the contract declares: `remembered` stands with `unauthorised` alone.
+    /// Whether it is one the contract declares: `remembered` stands with `unauthorised` alone, and
+    /// what closed an account with `closed` alone.
     #[must_use]
     pub fn is_declared(&self) -> bool {
-        !self.remembered || self.kind == Kind::Unauthorised
+        (!self.remembered || self.kind == Kind::Unauthorised)
+            && (self.closed.is_none() || self.kind == Kind::Closed)
     }
 
     /// The refusal for an operation of a capability or major the adapter does not speak.
@@ -161,6 +175,10 @@ impl Refusal {
                 detail,
             },
             Kind::Disallowed => Failure::Disallowed { service, detail },
+            Kind::Closed => match self.closed.clone() {
+                Some(closed) => Failure::Closed { service, closed },
+                None => Failure::Refused { service, detail },
+            },
             Kind::Refused | Kind::UnknownOperation | Kind::NotAsked => {
                 Failure::Refused { service, detail }
             }
@@ -181,6 +199,10 @@ impl From<&Failure> for Refusal {
             Failure::Remembered { .. } => Self {
                 remembered: true,
                 ..Self::new(Kind::Unauthorised, failure.to_string())
+            },
+            Failure::Closed { closed, .. } => Self {
+                closed: Some(closed.clone()),
+                ..Self::new(Kind::Closed, failure.to_string())
             },
             Failure::Refused { detail, .. } => Self::new(Kind::Refused, detail.clone()),
             Failure::Unsupported { detail, .. } => Self::new(Kind::Unsupported, detail.clone()),

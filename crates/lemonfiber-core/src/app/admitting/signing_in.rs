@@ -58,12 +58,13 @@ pub(super) async fn signed_in(ctx: &Ctx, offered: &Offered) -> Result<Admitted, 
         .await
         .map_err(Caller::held)?;
     let random = ctx.seams.random.as_ref();
-    let (who, name) = if let Some(secret) = offered.claim.as_deref() {
+    let (who, name, not_alone) = if let Some(secret) = offered.claim.as_deref() {
         let name = offered.name.as_deref().unwrap_or_default();
-        let (signed, name) = claimed(ctx, name, secret, &password).await?;
-        let door = Door::Member(name.to_lowercase());
+        let claimed = claimed(ctx, name, secret, &password).await?;
+        let door = Door::Member(claimed.name.to_lowercase());
         admitting.attempts.right(&ticket, door, now).await;
-        (Opened::Member(signed), Some(name))
+        let who = Opened::Member(claimed.signed);
+        (who, Some(claimed.name), claimed.not_alone)
     } else {
         let (who, door) = whoever(ctx, offered.name.as_deref(), &password, &ticket, random)
             .await?
@@ -77,13 +78,13 @@ pub(super) async fn signed_in(ctx: &Ctx, offered: &Offered) -> Result<Admitted, 
             ),
             Opened::Operator(_) => None,
         };
-        (who, name)
+        (who, name, false)
     };
     admitting
         .sessions
         .opened(random, now, who)
         .await
-        .map(|opened| opened.called(name))
+        .map(|opened| opened.called(name).beside(not_alone))
         .ok_or_else(no_session)
 }
 

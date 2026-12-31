@@ -91,8 +91,35 @@ codes! {
             lemonfiber can do nothing there until it holds one that works. The media server \
             keeps playing.",
         remedy: "Set a new password for that account in the media server, record it with \
-            lemonfiber config set, then run lemonfiber seed. The message names the account and \
-            the setting.",
+            lemonfiber config set, which asks for it, then run lemonfiber seed. The message \
+            names the account and the setting.",
+        household: fault,
+    }
+    /// Raised where a credential written in the environment file is not in force: it could not be
+    /// moved to the secret store, or that store holds another value for it.
+    UNFILED = "CRED-11" {
+        severity: Warning,
+        status: 500,
+        since: "0.20.0",
+        meaning: "A credential stands in lemonfiber's settings file and is not used from there: \
+            lemonfiber reads credentials from its secret store alone. Either it could not be \
+            moved to that store, or the store holds another value, which stays in force.",
+        remedy: "Where it could not be moved, do what the message says about the file that stood \
+            in the way, and the next command moves it. Where the store holds another value, take \
+            the new one with lemonfiber config set, which asks for it, or delete the line to \
+            keep the stored one. The message names each setting, never its value.",
+        household: fault,
+    }
+    /// Raised where the credentials of two services would be kept under one name.
+    NAME_SHARED = "CRED-12" {
+        severity: Warning,
+        status: 500,
+        since: "0.20.0",
+        meaning: "Two services hold the same number in LEMONFIBER_CREDENTIAL_ORDINALS, the \
+            setting that tells the credentials of services doing the same work apart. Their \
+            credentials would be kept under one name, so lemonfiber keeps and reads neither.",
+        remedy: "Set LEMONFIBER_CREDENTIAL_ORDINALS to what the message says, which gives each \
+            its own number. The message names the services.",
         household: fault,
     }
 }

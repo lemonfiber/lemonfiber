@@ -133,6 +133,7 @@ fn an_invitation_is_debugged_without_the_links_that_carry_its_tokens() {
         withdrawn: Vec::new(),
         suspended: Vec::new(),
         rehearsed: false,
+        offer: None,
         standing: InvitationStanding::Made,
         applied: None,
         linked: Linked::Made,

@@ -70,7 +70,7 @@ use lemonfiber_error::Problem;
 
 use super::chooser::{Chooser, Listed};
 use super::offer::MARKS;
-use super::reading::{complaint, lines_of, moved, unexpected, Reading};
+use super::reading::{complaint, moved, unexpected, Reading};
 use super::{Press, Stage, Wanted};
 
 pub(crate) use warning::Warning;
@@ -335,7 +335,7 @@ fn offered(mending: &'static Mending, report: &Report, outcome: &Outcome) -> Sta
 
 /// An answer as the command line gives it, in a box to move through.
 fn read(outcome: &Outcome) -> Stage {
-    Stage::Came(Reading::of(lines_of(&crate::render::shaped(outcome))))
+    Stage::Came(Reading::from(&crate::render::shaped(outcome)))
 }
 
 /// Over the repairs offered: move, mark, take the marked, or leave it.

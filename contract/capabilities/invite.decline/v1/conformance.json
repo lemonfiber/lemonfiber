@@ -11,6 +11,7 @@
     {"asked":{"password":"{minted}","secret":"conformance"},"case":"claim-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"claim","since":1},
     {"asked":{},"case":"claims-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"claims","since":1},
     {"asked":{},"case":"locks-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"locks","since":1},
-    {"asked":{},"case":"page-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"page","since":0}
+    {"asked":{},"case":"page-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"page","since":0},
+    {"asked":{},"case":"reaches-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"reaches","since":3}
   ]
 }

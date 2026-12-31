@@ -143,14 +143,10 @@ async fn seeded_over(
     fillers: &crate::wiring::Fillers,
 ) -> (Option<State>, Vec<String>) {
     let wiring = super::super::decline::seed_decline_key(ctx, &stack(declining), fillers).await;
-    let revoked = http
-        .requests()
-        .into_iter()
-        .filter(|asked| asked.url.ends_with(media::serve("revoke")))
-        .filter_map(|asked| serde_json::from_str::<serde_json::Value>(asked.body.as_deref()?).ok())
-        .filter_map(|asked| asked.get("key")?.as_str().map(str::to_owned))
-        .collect();
-    (wiring.map(|one| one.state), revoked)
+    (
+        wiring.into_iter().next().map(|one| one.state),
+        leaving::revoked_on(http),
+    )
 }
 
 /// A stack with no key for the service mints one, files it under the service's name and
@@ -258,7 +254,7 @@ async fn a_stranger_filling_decline_is_handed_no_key() {
 
     assert!(
         matches!(
-            wiring.map(|one| one.state),
+            wiring.into_iter().next().map(|one| one.state),
             Some(State::Skipped { reason }) if reason.contains("may be handed to")
         ),
         "a stranger was not refused the key as a stranger"
@@ -337,7 +333,7 @@ async fn a_decline_service_that_cannot_be_asked_is_handed_no_key() {
 
     assert!(
         matches!(
-            wiring.map(|one| one.state),
+            wiring.into_iter().next().map(|one| one.state),
             Some(State::Skipped { reason }) if reason.contains("cannot be asked over its contract")
         ),
         "a decline service that cannot be asked was not said to be"
@@ -454,7 +450,7 @@ async fn a_stack_without_a_media_server_holds_no_key() {
     )
     .await;
 
-    assert!(wiring.is_none());
+    assert!(wiring.is_empty());
 }
 
 /// The media server refusing the key list, the mint or a revocation is reported, never
@@ -566,6 +562,8 @@ async fn a_key_held_with_other_pins_is_handed_again_with_the_certificate_kept() 
         async move {
             super::super::decline::seed_decline_key(&ctx, &stack(true), &fillers)
                 .await
+                .into_iter()
+                .next()
                 .map(|one| one.state)
         }
     };
@@ -616,6 +614,8 @@ async fn a_key_that_cannot_be_handed_again_with_its_pin_is_reported() {
     let state =
         super::super::decline::seed_decline_key(&ctx, &stack(true), &guarded(stack(true), &at))
             .await
+            .into_iter()
+            .next()
             .map(|one| one.state);
     assert!(matches!(state, Some(State::Failed { .. })), "{state:?}");
     assert!(!http.asked_for(media::serve("revoke")));

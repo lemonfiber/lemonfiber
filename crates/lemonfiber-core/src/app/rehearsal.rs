@@ -143,6 +143,14 @@ const CREDENTIALS: &[Kind] = &[kind::CREDENTIALS];
 /// What changing what the household may ask for, or deciding what it asked, reports under.
 const HOUSEHOLD: &[Kind] = &[kind::HOUSEHOLD];
 
+/// What a reset answers with: a new way in, a password for the administrator, or a lost device
+/// shut out where nothing could be reset.
+const RESETTING: &[Kind] = &[
+    kind::INVITATION,
+    kind::ADMINISTRATOR_RESET,
+    kind::DEVICE_SHUT_OUT,
+];
+
 /// What each way of moving in beside a setup already here reports under.
 const MOVING_IN: &[Kind] = &[
     kind::ADOPTION,
@@ -376,7 +384,7 @@ const fn described(command: &Command) -> Asked {
         Command::Expiring(_) => reports("expiring", HOUSEHOLD),
         Command::Hosting(_) => reports("hosting", &[kind::HOSTING]),
         Command::Invite(_) => reports("invite", &[kind::INVITATION]),
-        Command::Reissue(_) => reports("reissue", &[kind::INVITATION, kind::ADMINISTRATOR_RESET]),
+        Command::Reissue(_) => reports("reissue", RESETTING),
         Command::Handoff { .. } => reports("household handoff", &[kind::HANDOFF]),
         Command::Forget { .. } => reports("forget", &[kind::STORED]),
         Command::Space(_) => reports("space", &[kind::SPACE]),
@@ -464,6 +472,7 @@ pub fn permitted(command: &Command, ctx: &Ctx) -> Result<(), Box<Problem>> {
     verdict(&command.asked())
 }
 
+mod authored;
 mod automating;
 mod choosing;
 mod kept;
@@ -473,6 +482,7 @@ mod surfacing;
 mod viewing;
 mod withheld;
 
+use authored::authored;
 use choosing::held;
 pub use kept::keeps_its_own_record;
 pub use refusing::{not_taught_yet, verdict, REFUSALS};
@@ -488,25 +498,6 @@ pub const fn unsettled(command: &Command) -> bool {
         command,
         Command::Authoring(_) | Command::Admission(_) | Command::Surface(_)
     )
-}
-
-/// What reading a plugin's own source reads and writes: recording writes what it takes,
-/// unless it is holding what it takes to what is there.
-const fn authored(asked: &authoring::Asked) -> Asked {
-    match asked {
-        authoring::Asked::Claims { .. } => reads("plugin claims"),
-        authoring::Asked::Published(authoring::Document::Schema) => reads("plugin schema"),
-        authoring::Asked::Published(authoring::Document::Points) => {
-            reads("plugin extension-points")
-        }
-        authoring::Asked::Published(authoring::Document::Vocabulary) => {
-            reads("plugin capabilities")
-        }
-        authoring::Asked::Conform { .. } => reads("plugin conform"),
-        authoring::Asked::Provenance { .. } => reads("plugin provenance"),
-        authoring::Asked::Record { taking, .. } if taking.check => reads("plugin record --check"),
-        authoring::Asked::Record { .. } => cannot("plugin record", A_RECORDING_IS_THE_RUN),
-    }
 }
 
 /// What a run of a plugin command reads, writes and disturbs.

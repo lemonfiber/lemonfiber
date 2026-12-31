@@ -3,7 +3,7 @@
   "files": [
     {
       "path": "indexer.search/v1/openapi.json",
-      "sha256": "5cfe1720c53fa1dcd177438898f645700ccfab41d5af8581bea9e3102936af21"
+      "sha256": "e0ade3019ba860fd25778f49f76efb266e039a98a123aba66150a953bee212f4"
     },
     {
       "path": "indexer.search/v1/operations/register_application.json",

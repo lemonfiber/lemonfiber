@@ -76,6 +76,9 @@ pub struct InvitationEntry {
     /// Whether what is typed on the link's page is encrypted on its way. Absent where there
     /// is no link.
     pub encrypted: Option<bool>,
+    /// Whether it could not be checked that the link's page reaches the media server, where it
+    /// sets the password. A page known not to reach it is never handed out.
+    pub reach_unknown: bool,
     /// After a reset, where the person was signed out and where not. Empty otherwise.
     pub signed_out: Vec<ResetSignedOut>,
     /// The host outside the stack that holds the household's accounts, where one does: they
@@ -94,6 +97,7 @@ impl std::fmt::Debug for InvitationEntry {
             .field("link_until", &self.link_until)
             .field("with_code", &self.with_code)
             .field("encrypted", &self.encrypted)
+            .field("reach_unknown", &self.reach_unknown)
             .field("signed_out", &self.signed_out)
             .field("own_account", &self.own_account)
             .field("shared_before", &self.shared_before)

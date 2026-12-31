@@ -43,6 +43,21 @@
                   "type": "string"
                 },
                 {
+                  "const": "claimed-not-alone",
+                  "description": "The same, and a device signed in with the password from before may still be.",
+                  "type": "string"
+                },
+                {
+                  "const": "not-certain",
+                  "description": "Whether the password was set could not be made certain, and the invitation stays open.",
+                  "type": "string"
+                },
+                {
+                  "const": "earlier",
+                  "description": "The password was not set: one chosen with this invitation before is the one that counts.",
+                  "type": "string"
+                },
+                {
                   "const": "used",
                   "description": "The invitation was used already.",
                   "type": "string"
@@ -116,7 +131,7 @@
         "key": []
       }
     ],
-    "x-lemonfiber-deadline": 15,
+    "x-lemonfiber-deadline": 160,
     "x-lemonfiber-largest": 1048576,
     "x-lemonfiber-since": 1
   }

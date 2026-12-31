@@ -70,6 +70,7 @@ fn what_is_noted_of_one_account_leaves_every_other_as_it_was() {
         at,
         by: ClaimedAt::Contract.into(),
         finished: true,
+        not_alone: false,
     };
     let first = noted(&house, &member("1"), &mut |access| access.reset = Some(at));
     let second = noted(&house, &member("2"), &mut |access| {
@@ -149,6 +150,7 @@ fn choosing(seconds: u64, by: Way, finished: bool) -> Chosen {
         at: at(seconds),
         by,
         finished,
+        not_alone: false,
     }
 }
 

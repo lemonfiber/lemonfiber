@@ -439,6 +439,32 @@ async fn a_replacement_the_adapter_refuses_leaves_the_password_in_force() {
     assert_eq!(over.sent.len(), 1);
 }
 
+/// An account that is locked or switched off says nothing of the password. A server may have taken
+/// the replacement before it said so, and nobody else knows that one, so both stay on record.
+#[tokio::test]
+async fn a_replacement_a_closed_account_said_nothing_of_is_kept_beside_the_one_before() {
+    let over = rotated_answering(
+        "closed-over-contract",
+        false,
+        true,
+        crate::test_support::media::closed("Switch it on under Users"),
+    )
+    .await;
+
+    assert!(matches!(
+        &over.rotated,
+        Err(super::Replacing::Closed(said))
+            if said.contains("switched off") && said.contains("Switch it on under Users")
+    ));
+    assert!(over.recorded.is_empty(), "the password in force moved");
+    assert!(
+        !over.pending.is_empty(),
+        "the only copy of a password that may be in force was thrown away"
+    );
+    assert!(over.handed.is_empty());
+    assert_eq!(over.sent.len(), 1);
+}
+
 /// A server that could not say whether it took the replacement leaves the password in
 /// force as it was and keeps the replacement it was sent under the pending setting,
 /// which is written before the adapter is asked.
@@ -452,7 +478,14 @@ async fn a_replacement_the_adapter_cannot_settle_is_kept_pending_as_it_was_sent(
     )
     .await;
 
-    assert!(matches!(over.rotated, Err(super::Replacing::Unproven(_))));
+    assert!(
+        matches!(
+            &over.rotated,
+            Err(super::Replacing::NotKnown(said))
+                if said.contains("not known") && said.contains("keeps both")
+        ),
+        "an answer that never came says nothing of which password is in force"
+    );
     assert!(over.recorded.is_empty(), "the password in force moved");
     assert!(!over.pending.is_empty());
     assert_eq!(

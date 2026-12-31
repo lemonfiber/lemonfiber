@@ -24,6 +24,12 @@ fn admitted(session: &Admitted) -> Lines {
         Some(name) => format!("{name} is signed in until {}.", session.until),
         None => format!("Signed in until {}.", session.until),
     });
+    if session.not_alone {
+        lines.put(
+            "A device that was signed in to the account before may still be. Another invitation \
+             for them, used, signs it out.",
+        );
+    }
     lines
 }
 

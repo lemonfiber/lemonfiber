@@ -4,6 +4,7 @@
 //! suite links once and the shared fakes are compiled once.
 
 mod a_backup_holds_what_the_containers_mount;
+mod a_reading_is_one_document;
 mod a_rehearsal_changes_nothing;
 mod a_removal_takes_the_jobs_off;
 mod every_plugin_step_runs_unattended;

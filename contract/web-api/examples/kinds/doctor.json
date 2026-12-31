@@ -433,6 +433,42 @@
       },
       {
         "category": "services",
+        "check": "services.decline-key-left",
+        "origin": {
+          "origin": "bundled"
+        },
+        "title": "Keys left at a media server the household moved away from",
+        "verdict": {
+          "note": "no key is left at another one",
+          "outcome": "pass"
+        }
+      },
+      {
+        "category": "credentials",
+        "check": "credentials.unfiled",
+        "origin": {
+          "origin": "bundled"
+        },
+        "title": "Credentials in the settings file",
+        "verdict": {
+          "note": "the settings file holds none",
+          "outcome": "pass"
+        }
+      },
+      {
+        "category": "credentials",
+        "check": "credentials.sharing-a-name",
+        "origin": {
+          "origin": "bundled"
+        },
+        "title": "Credentials that would share a name",
+        "verdict": {
+          "note": "each service's are kept under names of its own",
+          "outcome": "pass"
+        }
+      },
+      {
+        "category": "services",
         "check": "services.locked-out",
         "origin": {
           "origin": "bundled"

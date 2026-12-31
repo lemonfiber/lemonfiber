@@ -3,7 +3,7 @@
   "files": [
     {
       "path": "status.watch/v1/openapi.json",
-      "sha256": "50908ca7b064ce14df2f9c2de3155a5e51bf9aa645250f2451a77c0e99814fd2"
+      "sha256": "e22cb17afdec9d474f5865ca530bbedd836b6960f8ab9f4f9cddae3c7882ea03"
     },
     {
       "path": "status.watch/v1/operations/reachable.json",

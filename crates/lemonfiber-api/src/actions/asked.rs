@@ -91,7 +91,7 @@ pub struct Arguments {
     #[schemars(with = "bool", extend("default" = false))]
     pub with_code: Coded,
     /// Whether a device of theirs is lost, so the request service is asked to sign everybody
-    /// out too. Unconfirmed, what that comes to is said and nothing is done.
+    /// out too.
     // Read from a bare word, so published as one.
     #[schemars(with = "bool", extend("default" = false))]
     pub lost: Device,

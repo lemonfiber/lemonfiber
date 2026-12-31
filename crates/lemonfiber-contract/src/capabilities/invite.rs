@@ -8,15 +8,23 @@
 //! invitation, which one-time code was used and which accounts the media server locked. From
 //! minor `2` it acts on invitations handed over without how the media server tells a claimed
 //! account, is told which accounts were there before an invitation and removes none of those, and
-//! is told whose locks for wrong passwords it may take over.
+//! is told whose locks for wrong passwords it may take over. From minor `3` it says whether it
+//! reaches that media server, how certain it is of a chosen password, and which account it
+//! switched off to end its sessions and could not switch on again.
 
 use lemonfiber_ports::service::{
     ActedOn, Claimed, Claiming, Claims, Declinable, Declined, Declining, Invitations, KeyHeld,
-    Lapsed, LockedOuts,
+    Lapsed, LockedOuts, Reaching,
 };
+
+use std::time::Duration;
 
 use super::{CERTIFICATE_PIN, NAMED, NOWHERE, TOKEN_HASH};
 use crate::conformance::Placeholder;
+
+/// How long a chosen password may take. The decline service answers whoever chose one within 150
+/// seconds, with what is certain by then, so the core is never the first to stop waiting.
+pub const CLAIM_DEADLINE: Duration = Duration::from_secs(160);
 
 /// When the conformance cases' invitation was issued: the start of 2026, in seconds since
 /// the Unix epoch.
@@ -71,7 +79,7 @@ crate::contract! {
             /// Every invitation it took back, or looked at and left, as its window closed.
             fn lapses() -> Vec<Lapsed> where asks = Asked {};
             /// Choose a password for the account of the invitation a secret opens.
-            fn claim(str secret: &str, str password: &str) -> Claiming where since = 1, asks = Asked {
+            fn claim(str secret: &str, str password: &str) -> Claiming where since = 1, deadline = CLAIM_DEADLINE, asks = Asked {
                 secret: NAMED.to_owned(),
                 password: Placeholder::Minted.written(),
             };
@@ -81,6 +89,8 @@ crate::contract! {
             fn locks() -> LockedOuts where since = 1, asks = Asked {};
             /// Where it serves the page an invitation is answered on, `{token}` in its place.
             fn page() -> String where asks = Asked {};
+            /// Whether it reaches the media server it acts on with the key it holds, changing nothing there.
+            fn reaches() -> Reaching where since = 3, asks = Asked {};
         }
     }
 }

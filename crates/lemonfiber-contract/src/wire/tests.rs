@@ -1,6 +1,66 @@
-use lemonfiber_ports::service::{Applied, Failure};
+use lemonfiber_ports::service::{Applied, Closed, ClosedBy, Failure};
+use lemonfiber_ports::Instant;
 
 use super::{answered, asked, Answer, Kind, Refusal};
+
+/// An account closed, it is not told by what, `until` then.
+fn closed(until: Option<Instant>) -> Closed {
+    Closed {
+        by: ClosedBy::NotTold,
+        until,
+        opens: "Switch it on under Users".to_owned(),
+    }
+}
+
+/// What closed an account crosses whole, with an end only where there is one. Without it the
+/// refusal says nothing of an account and is read as any other.
+#[test]
+fn a_closed_account_crosses_with_all_that_is_known_of_it() {
+    for until in [None, Some(Instant::from_seconds(1_800_000_000))] {
+        let failure = Failure::Closed {
+            service: "upstream".to_owned(),
+            closed: closed(until),
+        };
+        let written = serde_json::to_string(&Refusal::from(&failure)).unwrap_or_default();
+        assert_eq!(written.contains("until"), until.is_some(), "{written}");
+
+        let read = serde_json::from_str::<Refusal>(&written).map(|read| read.failure("adapter"));
+
+        assert!(
+            matches!(
+                &read,
+                Ok(Failure::Closed { service, closed: said })
+                    if service == "adapter" && *said == closed(until)
+            ),
+            "{read:?}"
+        );
+    }
+    let bare = Refusal::new(Kind::Closed, "x").failure("adapter");
+    assert!(matches!(bare, Failure::Refused { .. }));
+}
+
+/// What opens a closed account may be the upstream's own words, so it goes with them. What closed
+/// the account stays, and stands beside no other refusal.
+#[test]
+fn what_opens_a_closed_account_goes_where_its_words_are_left_out() {
+    let refusal = Refusal::from(&Failure::Closed {
+        service: "upstream".to_owned(),
+        closed: closed(None),
+    });
+    assert!(refusal.is_declared());
+    let astray = Refusal {
+        kind: Kind::Refused,
+        ..refusal.clone()
+    };
+    assert!(!astray.is_declared());
+
+    let without = refusal.without_its_words("sign_in");
+
+    assert_eq!(
+        without.closed.map(|closed| (closed.by, closed.opens)),
+        Some((ClosedBy::NotTold, String::new()))
+    );
+}
 
 /// Each way a port fails crosses as its own refusal and is read back as the same way.
 #[test]
@@ -27,6 +87,10 @@ fn a_failure_crosses_and_is_read_back_as_itself() {
         Failure::Disallowed {
             service: "upstream".to_owned(),
             detail: "a closed path".to_owned(),
+        },
+        Failure::Closed {
+            service: "upstream".to_owned(),
+            closed: closed(None),
         },
     ];
     for failure in failures {
@@ -100,6 +164,7 @@ fn every_refusal_has_a_status_of_its_own_kind() {
     let statuses = [
         (Kind::Unavailable, 503),
         (Kind::Unauthorised, 502),
+        (Kind::Closed, 502),
         (Kind::Refused, 500),
         (Kind::Unsupported, 500),
         (Kind::NotKnown, 500),

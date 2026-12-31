@@ -467,6 +467,26 @@ pub fn refused(kind: lemonfiber_contract::wire::Kind) -> Answer {
     )
 }
 
+/// What an adapter answers a call where the account it signs in with is locked or switched off,
+/// and `opens` is what opens it.
+#[must_use]
+pub fn closed(opens: &str) -> Answer {
+    use lemonfiber_core::ports::service::{Closed, ClosedBy, Failure};
+    let refusal = lemonfiber_contract::wire::Refusal::from(&Failure::Closed {
+        service: "upstream".to_owned(),
+        closed: Closed {
+            by: ClosedBy::NotTold,
+            until: None,
+            opens: opens.to_owned(),
+        },
+    });
+    Answer::served(
+        refusal.kind.status(),
+        lemonfiber_contract::wire::PROBLEM,
+        serde_json::to_string(&refusal).unwrap_or_default(),
+    )
+}
+
 /// What an adapter answers a call while its upstream is not answering.
 #[must_use]
 pub fn unavailable() -> Answer {

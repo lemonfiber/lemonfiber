@@ -2,8 +2,8 @@
 //! reset signed them out, and another administrator's new password.
 
 use lemonfiber_core::model::{
-    AdministratorReset, Invitation, InvitationEntry, InvitationStanding, ResetSignedOut,
-    SignedOutHow,
+    AdministratorReset, DeviceShutOut, Invitation, InvitationEntry, InvitationStanding,
+    ResetSignedOut, SignedOutHow,
 };
 
 use super::Lines;
@@ -11,6 +11,10 @@ use super::Lines;
 /// Said under a link whose page is not encrypted on its way.
 const UNENCRYPTED: &str = "  What they type there is not encrypted: anybody listening in on your \
     home network could read it.";
+
+/// Said where it could not be checked that the link's page can do its work.
+const UNCHECKED: &str = "  It could not be checked whether that page reaches the media server. If \
+    choosing a password fails there, run: lemonfiber seed";
 
 /// What is said first of somebody the media server is shared with, who accepts with an account
 /// they have outside the stack.
@@ -36,13 +40,15 @@ pub(super) fn shared_before(report: &Invitation) -> String {
 
 /// The personal link, with what is worth knowing of it.
 pub(super) fn link(lines: &mut Lines, entry: &InvitationEntry) {
-    let Some(link) = &entry.link else {
-        return;
-    };
-    lines.put(format!("  {link}"));
-    lines.put("  It works once. Whoever opens it first can choose the password.".to_owned());
-    if entry.encrypted == Some(false) {
-        lines.put(UNENCRYPTED.to_owned());
+    if let Some(link) = &entry.link {
+        lines.put(format!("  {link}"));
+        lines.put("  It works once. Whoever opens it first can choose the password.".to_owned());
+        if entry.encrypted == Some(false) {
+            lines.put(UNENCRYPTED.to_owned());
+        }
+    }
+    if entry.reach_unknown {
+        lines.put(UNCHECKED.to_owned());
     }
 }
 
@@ -92,6 +98,20 @@ pub(super) fn signed_out(
         };
         lines.put(format!("  {lead}: {command}"));
     }
+}
+
+/// A lost device kept out, or what doing that would come to.
+pub(super) fn shut_out(report: &DeviceShutOut) -> Lines {
+    let mut lines = Lines::default();
+    if report.rehearsed {
+        lines.put("Nothing was changed.".to_owned());
+    }
+    lines.put(format!(
+        "{} gets no new way in now: {}",
+        report.name, report.why
+    ));
+    lines.put(report.said.clone());
+    lines
 }
 
 /// Another administrator's new password, shown this once.

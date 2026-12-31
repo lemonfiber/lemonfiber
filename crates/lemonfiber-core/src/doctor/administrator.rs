@@ -25,7 +25,7 @@ use super::{Category, Check, Finding, Mend, Verdict};
 use crate::app::targets::{last_refused, recorded_secret, MediaServer};
 use crate::app::Ctx;
 use crate::error::codes::cred::ADMINISTRATOR_REFUSED;
-use crate::error::{Problem, Remedy, State};
+use crate::error::{Diagnose as _, Problem, Remedy, State};
 use crate::ports::service::{Failure, NOT_ASKED_AGAIN};
 use crate::repair::{Attempt, Repair, ASK_FOR_REPAIRS};
 
@@ -187,7 +187,7 @@ async fn verdict(administrator: &Administrator) -> Verdict {
             Err(failure) if failure.is_unauthorised() => {
                 return Verdict::Fail(refused(administrator))
             }
-            Err(_) => return unproven(administrator),
+            Err(failure) => return unsaid(administrator, &failure),
         }
     }
     match asked.household().await {
@@ -199,7 +199,16 @@ async fn verdict(administrator: &Administrator) -> Verdict {
         Err(Failure::Remembered { .. }) => Verdict::Fail(
             refused(administrator).with_detail(format!("{} {NOT_ASKED_AGAIN}", administrator.name)),
         ),
-        Err(_) => unproven(administrator),
+        Err(failure) => unsaid(administrator, &failure),
+    }
+}
+
+/// What `failure`, which says nothing of the password held, comes to: an account that is closed
+/// is a fault of its own, and anything else leaves the password unproven.
+fn unsaid(administrator: &Administrator, failure: &Failure) -> Verdict {
+    match failure {
+        Failure::Closed { .. } => Verdict::Fail(failure.problem()),
+        _ => unproven(administrator),
     }
 }
 
@@ -239,7 +248,7 @@ fn refused(administrator: &Administrator) -> Problem {
          lemonfiber hand it on"
     ))
     .with_detail(format!(
-        "lemonfiber config set {setting} <password>, then lemonfiber seed"
+        "lemonfiber config set {setting}, which asks for it, then lemonfiber seed"
     ));
     let raised = |first| {
         Problem::new(
@@ -249,7 +258,9 @@ fn refused(administrator: &Administrator) -> Problem {
                 "lemonfiber signs in to {name} as {account}, and {name} does not take the \
                  password it holds. Until it holds one that works it cannot invite anybody, \
                  show the household or connect the request service there. {name} itself keeps \
-                 running: whoever has an account signs in and watches as before.{}",
+                 running: whoever has an account signs in and watches as before. It may also have \
+                 locked that account after somebody's wrong passwords, or somebody may have \
+                 switched it off: not every version tells that apart from a wrong password.{}",
                 if administrator.on_record == OnRecord::Refused {
                     " This is what it answered when it was last asked: lemonfiber doctor asks \
                      it again."

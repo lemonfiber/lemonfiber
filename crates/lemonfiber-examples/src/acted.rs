@@ -5,7 +5,7 @@ use serde_json::{json, Map, Value};
 use crate::companion;
 use lemonfiber_fixtures::passwords::another_password;
 
-use crate::house::{house, CHANNEL, FOUND, HELD, MEMBER, SEEDED};
+use crate::house::{house, unpaged, CHANNEL, FOUND, HELD, MEMBER, SEEDED};
 use crate::surface::Surface;
 use crate::world::{World, SCHEDULED};
 use crate::Seen;
@@ -20,6 +20,8 @@ enum About {
     Stack,
     /// The household, through its media server and its request service.
     Household,
+    /// The household, the page an invitation is answered on not served.
+    Unpaged,
     /// The stack with nothing running, a backup already taken whose name the action is
     /// sent.
     Archived,
@@ -261,13 +263,20 @@ fn operating() -> Vec<(&'static str, About, Value)> {
 }
 
 /// Each action sent again with what reaches a kind its example does not: music chosen
-/// rather than a resolution.
+/// rather than a resolution, and a lost device whose person can be given no new way in.
 fn beyond() -> Vec<(&'static str, About, Value)> {
-    vec![(
-        "quality-set",
-        About::Stack,
-        json!({ "preset": "lossless", "media_type": "music", "confirm": true }),
-    )]
+    vec![
+        (
+            "quality-set",
+            About::Stack,
+            json!({ "preset": "lossless", "media_type": "music", "confirm": true }),
+        ),
+        (
+            "reissue",
+            About::Unpaged,
+            json!({ "name": MEMBER, "lost": true }),
+        ),
+    ]
 }
 
 /// Every action taken, each in a world of its own, and what each answered and came to
@@ -322,6 +331,7 @@ async fn taken(
     let world = match about {
         About::Stack => world,
         About::Household => world.housing(house()),
+        About::Unpaged => world.housing(unpaged()),
         About::Member => world.housing(house()).passing(),
         About::Stopped | About::Archived => world.stopped(),
         About::Unmounted => world.unmounting(),

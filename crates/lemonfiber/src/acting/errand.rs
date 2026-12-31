@@ -220,6 +220,8 @@ impl Errand {
             (Going::Answered, Outcome::StopSeeding(offer)) => Some(offer.agreement.clone()),
             (Going::Answered, Outcome::Space(reckoned)) => Some(reckoned.agreement.clone()),
             (Going::Answered, Outcome::Reset(report)) => Some(report.offer.clone()),
+            (Going::Answered, Outcome::Removal(report)) => Some(report.offer.clone()),
+            (Going::Answered, Outcome::Invitation(reading)) => reading.offer.clone(),
             _ => None,
         }
     }
@@ -402,7 +404,7 @@ pub(super) fn weighed(
     errand: &'static Errand,
     given: Given,
     outcome: &Outcome,
-    would: Vec<String>,
+    would: impl Into<Reading>,
 ) -> Stage {
     let given = match errand.accepting(outcome) {
         Some((fills, said)) => given.accepted(fills, said),
@@ -415,7 +417,7 @@ pub(super) fn weighed(
     Stage::Agreeing {
         errand,
         given,
-        would: Some(Reading::of(would)),
+        would: Some(would.into()),
     }
 }
 

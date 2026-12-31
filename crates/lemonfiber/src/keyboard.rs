@@ -42,15 +42,18 @@ impl Answers for Keyboard {
     }
 }
 
-/// A secret's value, named `secret`: asked for without being shown where a terminal is
+/// The value of the secret or setting called `secret`: asked for without being shown where a terminal is
 /// there to answer, and otherwise one line read from standard input, its line ending
 /// taken off. Never an argument, so it never reaches a shell's history.
 pub(crate) fn entered(secret: &str) -> String {
     if std::io::stdin().is_terminal() {
         return Answers::secret(&Keyboard, &format!("The value of {secret}:"));
     }
-    let mut given = String::new();
-    let _ = std::io::Read::read_to_string(&mut std::io::stdin(), &mut given);
+    let given = crate::awaited::awaited(
+        &format!("the value of {secret}"),
+        &crate::say::complained,
+        &mut std::io::stdin(),
+    );
     let line = given.strip_suffix('\n').unwrap_or(&given);
     line.strip_suffix('\r').unwrap_or(line).to_owned()
 }

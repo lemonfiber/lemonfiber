@@ -9,9 +9,8 @@ use lemonfiber_contract::capabilities::identity::source;
 use lemonfiber_manifest::Manifest;
 
 use super::refusals::would_not_reset;
-use super::{signed_out, would_sign_out};
+use super::{signed_out, would_sign_out, Password, Unfinished};
 use crate::app::Ctx;
-use crate::error::Problem;
 use crate::instant::Instant;
 use crate::model::{AdministratorReset, OncePassword};
 use crate::ports::service::Member;
@@ -36,12 +35,12 @@ impl Reset<'_> {
     /// # Errors
     ///
     /// Where the account's right cannot be written down as owed, and then nothing changed, and
-    /// where the media server would not finish.
+    /// where the media server would not finish; each with what became of the password it had.
     pub(super) async fn run(
         self,
         ctx: &Ctx,
         rehearsed: bool,
-    ) -> Result<AdministratorReset, Box<Problem>> {
+    ) -> Result<AdministratorReset, Unfinished> {
         let Self {
             server,
             manifest,
@@ -54,16 +53,18 @@ impl Reset<'_> {
                 name: member.name,
                 password: None,
                 restored: false,
-                signed_out: would_sign_out(ctx, manifest, lost),
+                signed_out: would_sign_out(ctx, manifest, (lost, true)),
                 rehearsed,
             });
         }
-        let drawn = super::handing::drawn(ctx, false)?;
+        let before = |why| Password::Kept.after(why);
+        let drawn = super::handing::drawn(ctx, false).map_err(before)?;
         let now = ctx.stamp();
         crate::accesses::noted(ctx, &member, &mut |access| {
             access.owed = access.owed.or(Some(now));
             access.reset = Some(now);
-        })?;
+        })
+        .map_err(before)?;
         crate::screening::leaving(ctx, manifest, &member.id).await;
         let fillers = crate::app::targets::fillers_here(ctx, manifest);
         let declining = super::declining::asked(ctx, &fillers).await;
@@ -77,7 +78,8 @@ impl Reset<'_> {
             if kept {
                 paid(ctx, &member);
             }
-            return Err(Box::new(would_not_reset(&member.name, kept)));
+            let why = would_not_reset(&member.name, kept);
+            return Err(Password::NotKnown.after(Box::new(why)));
         }
         paid(ctx, &member);
         crate::screening::grants::forgotten(ctx, &member.id);

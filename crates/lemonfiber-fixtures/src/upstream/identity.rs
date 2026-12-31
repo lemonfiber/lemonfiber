@@ -2,9 +2,9 @@
 
 use async_trait::async_trait;
 use lemonfiber_ports::service::{
-    Access, Allowed, Certificate, Failure, HoldAside, Household, Invited, Locks, MediaServer,
-    Member, NamedLibrary, Opening, PasswordChanged, PasswordsChanged, Session, SignInCode, Signed,
-    Unrated, Untried,
+    Access, Allowed, Certificate, Closed, ClosedBy, Failure, HoldAside, Household, Invited, Locks,
+    MediaServer, Member, NamedLibrary, Opening, PasswordChanged, PasswordsChanged, Session,
+    SignInCode, Signed, Unrated, Untried,
 };
 
 use super::{Upstream, SERVICE};
@@ -154,6 +154,17 @@ impl Household for Upstream {
     async fn lock_after(&self, id: &str, wrong: u32) -> Result<(), Failure> {
         self.tell(format!("lock {id} {wrong}"));
         Ok(())
+    }
+    async fn never_lock(&self, id: &str) -> Result<(), Failure> {
+        self.tell(format!("never lock {id}"));
+        Err(Failure::Closed {
+            service: SERVICE.to_owned(),
+            closed: Closed {
+                by: ClosedBy::NotTold,
+                until: Some(lemonfiber_ports::Instant::from_seconds(1_800_000_000)),
+                opens: "Switch the account on under Users".to_owned(),
+            },
+        })
     }
     async fn opens_without_password(&self, id: &str) -> Result<Opening, Failure> {
         Ok(opening(id))

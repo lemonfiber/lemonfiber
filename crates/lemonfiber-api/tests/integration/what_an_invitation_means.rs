@@ -144,6 +144,7 @@ fn an_invitation_reaches_a_browser_under_its_own_name() {
         withdrawn: vec!["bo".to_owned()],
         suspended: Vec::new(),
         rehearsed: false,
+        offer: None,
         standing: InvitationStanding::Made,
         linked: Linked::Made,
         entry: lemonfiber_core::model::InvitationEntry::default(),
@@ -186,22 +187,32 @@ fn a_reissue_for_nobody_is_refused_by_the_argument_it_lacks() {
     );
 }
 
-/// A reissue asks for no agreement, unlike the removal it sits beside.
+/// A reissue takes the offer of its reading as its yes, as the removal it sits beside does, and
+/// a bare yes is refused rather than read as one.
 ///
 /// Worth stating from this side because a browser decides whether to put a
-/// confirmation in front of somebody by asking here. Nothing is destroyed and nothing
-/// is listed first, and what ends is a password nobody on this side knew — asking
-/// somebody to agree to that is asking them to weigh a loss they cannot see.
+/// confirmation in front of somebody by asking here. The password their person has now
+/// stops working, so nobody ends it by asking what that would come to.
 #[test]
-fn a_reissue_needs_nobody_to_agree_to_it() {
-    let unconfirmed = Arguments {
+fn a_reissue_carries_the_offer_it_is_agreed_to_by() {
+    let named = |offer: Option<&str>, confirm| Arguments {
         name: Some("ana".to_owned()),
-        confirm: false,
+        offer: offer.map(str::to_owned),
+        confirm,
         ..Arguments::default()
     };
 
-    assert!(
-        matches!(command("reissue", unconfirmed), Some(Command::Reissue(_))),
-        "a reset was withheld until somebody agreed to it"
+    for offer in [None, Some("00000000-00000000-00000000")] {
+        assert!(matches!(
+            command("reissue", named(offer, false)),
+            Some(Command::Reissue(Reissuing { agreement, .. })) if agreement.as_deref() == offer
+        ));
+    }
+    assert_eq!(
+        refusal("reissue", named(None, true)),
+        Some(Refused::Unwanted {
+            action: "reissue".to_owned(),
+            argument: "confirm".to_owned()
+        })
     );
 }

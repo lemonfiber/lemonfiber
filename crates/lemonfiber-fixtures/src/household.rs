@@ -5,8 +5,8 @@ use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use lemonfiber_ports::service::{
-    Access, Allowed, Certificate, Failure, HoldAside, Household, Invited, Member, NamedLibrary,
-    Opening, PasswordsChanged, Session, SignInCode, Signed,
+    Access, Allowed, Certificate, Closed, ClosedBy, Failure, HoldAside, Household, Invited, Member,
+    NamedLibrary, Opening, PasswordsChanged, Session, SignInCode, Signed,
 };
 
 /// The name a household that does not answer, or refuses, is reported under.
@@ -36,6 +36,8 @@ pub struct Recognising {
     withdrawn: AtomicBool,
     /// Whether the account's password has since been changed at the server.
     moved_on: AtomicBool,
+    /// Whether the account it knows is locked or switched off.
+    closed: AtomicBool,
     /// Whether its members sign in by a code an outside service issues.
     by_code: bool,
     /// Whether the member has approved every code issued so far.
@@ -97,6 +99,11 @@ impl Recognising {
         self.moved_on.store(true, Ordering::SeqCst);
     }
 
+    /// Lock the account, or switch it off, without telling which.
+    pub fn close(&self) {
+        self.closed.store(true, Ordering::SeqCst);
+    }
+
     /// Stop answering at all.
     pub fn go_dark(&self) {
         self.unreachable.store(true, Ordering::SeqCst);
@@ -112,6 +119,7 @@ impl Recognising {
             unreachable: AtomicBool::new(unreachable),
             withdrawn: AtomicBool::new(false),
             moved_on: AtomicBool::new(false),
+            closed: AtomicBool::new(false),
             by_code: false,
             approved: AtomicBool::new(false),
             devices: Mutex::new(Vec::new()),
@@ -131,6 +139,22 @@ impl Recognising {
                 behind: None,
             })
         }
+    }
+
+    /// Fails where it has stopped answering, and where the account asked about is closed.
+    fn open(&self) -> Result<(), Failure> {
+        self.answering()?;
+        if self.closed.load(Ordering::SeqCst) {
+            return Err(Failure::Closed {
+                service: SERVICE.to_owned(),
+                closed: Closed {
+                    by: ClosedBy::NotTold,
+                    until: None,
+                    opens: "Switch the account on".to_owned(),
+                },
+            });
+        }
+        Ok(())
     }
 
     /// Fails where it has stopped answering.
@@ -155,7 +179,7 @@ fn unasked<T>() -> Result<T, Failure> {
 #[async_trait]
 impl Household for Recognising {
     async fn whoever(&self, _: &str, _: &str, device: &str) -> Result<Option<Signed>, Failure> {
-        self.answering()?;
+        self.open()?;
         Ok(self.known.clone().map(|id| Signed {
             id,
             token: device.to_owned(),
@@ -230,6 +254,10 @@ impl Household for Recognising {
     }
 
     async fn lock_after(&self, _: &str, _: u32) -> Result<(), Failure> {
+        unasked()
+    }
+
+    async fn never_lock(&self, _: &str) -> Result<(), Failure> {
         unasked()
     }
 
