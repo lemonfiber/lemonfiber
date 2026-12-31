@@ -1906,6 +1906,7 @@ dependencies = [
 name = "lemonfiber-bundle"
 version = "0.19.2"
 dependencies = [
+ "lemonfiber-contract",
  "lemonfiber-manifest",
  "lemonfiber-platform",
  "ring",

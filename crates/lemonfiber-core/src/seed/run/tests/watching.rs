@@ -9,6 +9,8 @@ use crate::ports::service::{Covers, MonitorKind, Provision};
 use lemonfiber_fixtures::hosting::Hosting;
 
 mod at_once;
+mod in_the_stack;
+mod losing;
 
 /// The plugin a contract-speaking watcher is installed as.
 const WATCHER: &str = "watcher";
@@ -63,8 +65,11 @@ fn watching(project: &std::path::Path, http: Arc<Fake>) -> Ctx {
         "watch",
         Hosting::installed("watch", Standing::Running),
     );
-    contracted_ctx(project, WATCHER, true, http)
-        .with_hosting(manager as Arc<dyn crate::ports::Host>)
+    let mut ctx = contracted_ctx(project, WATCHER, true, http)
+        .with_hosting(manager as Arc<dyn crate::ports::Host>);
+    ctx.settings.stack_dir = Some(project.to_path_buf());
+    crate::test_support::started_whole(&ctx, &[]);
+    ctx
 }
 
 /// The carried stack watched as `fillers` settle it, nothing installed.
@@ -160,7 +165,8 @@ fn kept_as(tag: &str) -> Made {
 async fn every_critical_service_entry_point_and_hosted_job_is_given_a_monitor_under_its_tag() {
     let project = lemonfiber_fixtures::scratch::Scratch::new("watcher-provisioned");
     let http = holding("[]");
-    let ctx = watching(&project, http.clone());
+    let mut ctx = watching(&project, http.clone());
+    ctx.settings.protocols = crate::config::Protocols::both();
 
     assert_eq!(seeded(&ctx, &project).await, Some(State::Wired));
 
@@ -451,7 +457,8 @@ const WAITING: &str = "gluetun";
 async fn a_service_waiting_for_its_setup_is_watched_while_it_fills_nothing() {
     let project = lemonfiber_fixtures::scratch::Scratch::new("watcher-waiting");
     let http = holding("[]");
-    let ctx = installed(&project, http.clone());
+    let mut ctx = installed(&project, http.clone());
+    ctx.settings.protocols = crate::config::Protocols::both();
     let names = |services: &[lemonfiber_manifest::Service]| {
         services.iter().any(|service| service.id == WAITING)
     };
@@ -470,7 +477,8 @@ async fn a_service_waiting_for_its_setup_is_watched_while_it_fills_nothing() {
         "{WAITING} is managed while it waits"
     );
 
-    assert_eq!(remonitor(&ctx).await, Some(State::Wired));
+    let came = remonitor(&ctx).await;
+    assert!(matches!(came, Some((State::Wired, None))), "{came:?}");
 
     let tag = Covers::Service(WAITING.to_owned()).tag();
     let asked = provision_of(&http, &tag);

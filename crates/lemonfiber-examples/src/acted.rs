@@ -331,7 +331,7 @@ async fn taken(
         About::Unmounted => world.unmounting(),
         About::Pulling => world.pulling(),
         About::Scheduled => world.scheduling(),
-        About::Automating => crate::automating::running(world),
+        About::Automating => crate::automating::running(world.started()),
         About::Served => {
             companion::serving(&world);
             world

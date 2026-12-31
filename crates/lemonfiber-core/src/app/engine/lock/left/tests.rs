@@ -21,6 +21,9 @@ fn process(pid: u32, name: &str) -> Survivor {
     }
 }
 
+/// Held by each test that gives back every claim this process owes, whichever test owes it.
+static ENDS: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
 /// A machine whose files are held in memory, a stop on it leaving `left`.
 fn machine(left: &[Survivor]) -> (Ctx, Arc<Leaving>) {
     let runner = Arc::new(Leaving::these(left));
@@ -186,6 +189,7 @@ fn let_go(claim: Claim) {
 
 #[tokio::test]
 async fn a_claim_nothing_gave_back_is_given_back_as_this_process_ends() {
+    let _alone = ENDS.lock().await;
     let (ctx, _runner) = machine(&[]);
     let lock = PathBuf::from("/config/lifecycle.lock");
     let claim = claimed(&ctx, "up").await;
@@ -201,6 +205,7 @@ async fn a_claim_nothing_gave_back_is_given_back_as_this_process_ends() {
 
 #[tokio::test]
 async fn a_claim_let_go_of_on_a_runtime_that_ends_is_owed_even_where_it_was_being_given_back() {
+    let _alone = ENDS.lock().await;
     let (ctx, _runner) = machine(&[]);
     let files = Arc::new(Remembering::default());
     let ctx = ctx.with_filesystem(Arc::clone(&files) as Arc<_>);

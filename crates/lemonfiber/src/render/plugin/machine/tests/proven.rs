@@ -29,6 +29,7 @@ fn a_proof_that_settles_no_service_is_shown_without_one() {
         unvetted: None,
         guards: Vec::new(),
         unsettled: Vec::new(),
+        watched: None,
         unproxied: false,
     })
     .text();
@@ -65,6 +66,7 @@ fn an_install_that_asked_says_what_each_proof_came_to_and_what_answered() {
         unvetted: None,
         guards: Vec::new(),
         unsettled: Vec::new(),
+        watched: None,
         unproxied: false,
     })
     .text();
@@ -136,6 +138,7 @@ fn a_proof_that_failed_says_how_and_one_that_established_nothing_says_why() {
         unvetted: None,
         guards: Vec::new(),
         unsettled: Vec::new(),
+        watched: None,
         unproxied: false,
     })
     .text();
@@ -216,6 +219,7 @@ fn an_install_the_checks_were_content_with_says_so_rather_than_showing_nothing()
         unvetted: None,
         guards: Vec::new(),
         unsettled: Vec::new(),
+        watched: None,
         unproxied: false,
     })
     .text();
@@ -282,6 +286,7 @@ fn a_check_the_install_made_worse_is_shown_at_both_readings() {
         unvetted: None,
         guards: Vec::new(),
         unsettled: Vec::new(),
+        watched: None,
         unproxied: false,
     })
     .text();
@@ -363,6 +368,7 @@ fn a_rehearsal_says_nothing_about_the_stacks_own_checks() {
         unvetted: None,
         guards: Vec::new(),
         unsettled: Vec::new(),
+        watched: None,
         unproxied: false,
     })
     .text();
@@ -390,10 +396,11 @@ fn an_install_that_would_contest_an_ask_says_so_and_one_that_would_not_is_silent
         unvetted: None,
         guards: Vec::new(),
         unsettled: Vec::new(),
+        watched: None,
         unproxied: false,
     })
     .text();
-    assert!(!quiet.contains("contested"), "{quiet}");
+    assert!(!quiet.contains("until you choose"), "{quiet}");
 
     let said = installs(&Installs {
         demand: None,
@@ -408,6 +415,12 @@ fn an_install_that_would_contest_an_ask_says_so_and_one_that_would_not_is_silent
                 by: "seerr".to_owned(),
                 capability: "identity.source".to_owned(),
                 claimants: vec!["jellyfin".to_owned(), "komga (plugin komga)".to_owned()],
+                now: Some(candidate("jellyfin", "Jellyfin")),
+                goes_on: false,
+                candidates: vec![
+                    candidate("jellyfin", "Jellyfin"),
+                    candidate("komga", "Komga"),
+                ],
             }],
             ..install(one, false)
         })),
@@ -418,29 +431,124 @@ fn an_install_that_would_contest_an_ask_says_so_and_one_that_would_not_is_silent
         unvetted: None,
         guards: Vec::new(),
         unsettled: Vec::new(),
+        watched: None,
         unproxied: false,
     })
     .text();
     assert!(
-        said.contains("What it would leave contested, and reaches nothing until you choose:"),
+        said.contains("What nothing would do until you choose:"),
         "{said}"
     );
     assert!(
-        said.contains("seerr asks for identity.source — claimed by jellyfin, komga (plugin komga)"),
+        said.contains("identity.source, asked for by seerr"),
         "{said}"
     );
-    assert!(said.contains("lemonfiber wiring fill"), "{said}");
+    assert!(
+        said.contains("Jellyfin does this now and would stop"),
+        "{said}"
+    );
+    for service in ["jellyfin", "komga"] {
+        assert!(
+            said.contains(&format!(
+                "lemonfiber wiring fill identity.source {service}\n"
+            )),
+            "{said}"
+        );
+    }
 
     let done = super::super::contesting(
         &[lemonfiber_core::wiring::Contest {
             by: "seerr".to_owned(),
             capability: "identity.source".to_owned(),
             claimants: Vec::new(),
+            now: Some(candidate("jellyfin", "Jellyfin")),
+            goes_on: false,
+            candidates: Vec::new(),
         }],
         true,
     )
     .text();
-    assert!(done.contains("What is now contested"), "{done}");
+    assert!(
+        done.contains("What nothing does until you choose:"),
+        "{done}"
+    );
+    assert!(done.contains("Jellyfin did this and has stopped"), "{done}");
+}
+
+/// A guard of the media server's streams a second one contests is not said to stop.
+#[test]
+fn a_contested_guard_is_said_to_go_on_and_to_take_no_change() {
+    let contest = lemonfiber_core::wiring::Contest {
+        by: "lemonfiber".to_owned(),
+        capability: "stream.guard".to_owned(),
+        claimants: Vec::new(),
+        now: Some(candidate("door", "The door")),
+        goes_on: true,
+        candidates: vec![candidate("door", "The door"), candidate("gate", "Gate")],
+    };
+    for (recorded, heading) in [
+        (false, "What would take no change until you choose:"),
+        (true, "What takes no change until you choose:"),
+    ] {
+        let said = super::super::contesting(std::slice::from_ref(&contest), recorded).text();
+        assert!(said.contains(heading), "{said}");
+        assert!(
+            said.contains("The door goes on as it was last told"),
+            "{said}"
+        );
+        assert!(said.contains("wiring fill stream.guard gate"), "{said}");
+        for untrue in ["What nothing", "stop"] {
+            assert!(!said.contains(untrue), "{untrue}: {said}");
+        }
+    }
+}
+
+/// `service` as it can be chosen, by what people call it.
+fn candidate(service: &str, called: &str) -> lemonfiber_core::wiring::Candidate {
+    lemonfiber_core::wiring::Candidate {
+        service: service.to_owned(),
+        called: called.to_owned(),
+    }
+}
+
+/// Both sides of what a plugin can do and another goes on doing are said, with the whole
+/// command, and that nothing does it only where the other is known not to run.
+#[test]
+fn what_a_plugin_stands_by_for_names_both_sides_and_the_command_that_chooses_it() {
+    let said = |running: Option<bool>| {
+        super::super::wired::standing_by(&[lemonfiber_core::wiring::StandingBy {
+            capability: "proxy.front".to_owned(),
+            candidate: candidate("traefik-adapter", "Traefik"),
+            filler: candidate("caddy-adapter", "Caddy"),
+            running,
+        }])
+        .text()
+    };
+
+    for running in [None, Some(true)] {
+        let text = said(running);
+        assert!(
+            text.contains("What it can do, and does nothing for until you choose it:"),
+            "{text}"
+        );
+        assert!(
+            text.contains("proxy.front, which Caddy goes on doing"),
+            "{text}"
+        );
+        assert!(
+            text.contains("lemonfiber wiring fill proxy.front traefik-adapter"),
+            "{text}"
+        );
+        assert!(!text.contains("not running"), "{text}");
+    }
+    let stopped = said(Some(false));
+    assert!(
+        stopped.contains(
+            "Caddy is not running, so nothing does this until you start Caddy or choose Traefik"
+        ),
+        "{stopped}"
+    );
+    assert!(super::super::wired::standing_by(&[]).text().is_empty());
 }
 
 /// One ask a plugin's service makes, settled as given and reaching `services`.
@@ -490,6 +598,7 @@ fn an_install_says_what_its_services_would_ask_for_and_one_asking_nothing_is_sil
             unvetted: None,
             guards: Vec::new(),
             unsettled: Vec::new(),
+            watched: None,
             unproxied: false,
         })
         .text()
@@ -564,6 +673,7 @@ fn proved_again(asked: bool, cleared: bool) -> Installs {
         unvetted: None,
         guards: Vec::new(),
         unsettled: Vec::new(),
+        watched: None,
         unproxied: false,
     }
 }

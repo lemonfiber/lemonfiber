@@ -65,6 +65,7 @@ pub(super) async fn demand(
         unvetted: None,
         guards: Vec::new(),
         unsettled: Vec::new(),
+        watched: None,
         unproxied: false,
     })
 }

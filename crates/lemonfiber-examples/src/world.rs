@@ -144,6 +144,24 @@ impl World {
         self
     }
 
+    /// The same world, every form started once and up whole, so each service of the stack has
+    /// run in it.
+    #[must_use]
+    pub(crate) fn started(self) -> Self {
+        let stack = self.root.join(STACK);
+        let services = self.ctx.stack.manifest().map(|stack| stack.services);
+        for service in services.unwrap_or_default() {
+            let kept = configuration(&stack, &service.id);
+            let _ = std::fs::create_dir_all(&kept);
+            let _ = std::fs::write(kept.join("settings"), "kept");
+        }
+        let _ = std::fs::write(
+            Paths::at(&self.root, &self.root).autostart(),
+            json!({ "last_run": [], "stands": true }).to_string(),
+        );
+        self
+    }
+
     /// The same world, its front door serving the household at [`HOUSEHOLD_DOMAIN`] with a
     /// certificate of its own and its pass service holding its key, and every part the
     /// bundle installs recorded, so a title and a channel are located at the door.

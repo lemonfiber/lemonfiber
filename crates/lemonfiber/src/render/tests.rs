@@ -135,6 +135,7 @@ fn every_outcome() -> Vec<Outcome> {
         waiting: Vec::new(),
         guards: Vec::new(),
         unsettled: Vec::new(),
+        watched: None,
     }));
     every
 }

@@ -101,3 +101,15 @@ async fn a_renderer_that_cannot_be_asked_is_held_to_nothing() {
         None
     );
 }
+
+#[tokio::test]
+async fn a_stack_that_cannot_be_read_asks_the_renderer_nothing() {
+    let project = lemonfiber_fixtures::scratch::Scratch::new("rendering-stackless");
+    let http = Fake::by_path(Vec::new());
+    let mut ctx = contracted_ctx(&project, RENDERER, true, http.clone());
+    ctx.stack = crate::test_support::nowhere();
+
+    crate::seed::run::follow(&ctx).await;
+
+    assert!(http.requests().is_empty());
+}

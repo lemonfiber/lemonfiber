@@ -11,7 +11,7 @@ use crate::ports::docker::{Health, Lifecycle};
 use crate::ports::process::Output;
 
 /// A context whose engine answers every command with `status`, and what it was handed.
-fn engine(named: &str, status: i32) -> (crate::app::Ctx, Arc<Recording>) {
+pub(super) fn engine(named: &str, status: i32) -> (crate::app::Ctx, Arc<Recording>) {
     let (mut ctx, _) = ctx(named);
     let runner = Arc::new(Recording::answering(Ok(Output {
         status: Some(status),
@@ -228,4 +228,85 @@ async fn a_part_no_engine_could_be_run_for_is_named_with_why() {
         .unran
         .iter()
         .any(|one| one.service == "prowlarr" && one.because == "docker was not found")));
+}
+
+/// Have the engine hold the part passed over stopped, on a network that went.
+fn severed(ctx: &mut crate::app::Ctx) {
+    let networks = lemonfiber_fixtures::networked::Networked::none();
+    networks.standing(
+        "id-prowlarr",
+        crate::ports::docker::Endpoint {
+            network: "lemonfiber_own__prowlarr".to_owned(),
+            id: "an-earlier-one".to_owned(),
+            address: None,
+            aliases: Vec::new(),
+        },
+    );
+    ctx.seams.networks = networks;
+    ctx.seams.engine = Arc::new(Reporting::holding(
+        &["prowlarr"],
+        Lifecycle::Exited,
+        Health::None,
+    ));
+}
+
+/// Chosen back, a part whose network went while it was stopped is created again before it
+/// starts, and the reading names it.
+#[tokio::test]
+async fn a_part_chosen_back_after_its_network_went_is_created_again_first() {
+    let (mut ctx, runner) = engine("parted-back", 0);
+    let there = agreed(&ctx, fill("indexer.search", "nzbhydra2")).await;
+    assert!(there.is_ok(), "{there:?}");
+    severed(&mut ctx);
+    let before = runner.seen().len();
+
+    let read = super::substituting(&ctx, &fill("indexer.search", "prowlarr")).await;
+    assert_eq!(
+        read.ok().map(|read| (read.applied, read.created_again)),
+        Some((
+            false,
+            vec![crate::model::CreatedAgain {
+                service: "prowlarr".to_owned(),
+                running: false,
+            }]
+        ))
+    );
+    assert_eq!(runner.seen().len(), before, "a reading runs nothing");
+    let back = agreed(&ctx, fill("indexer.search", "prowlarr")).await;
+
+    assert!(back.is_ok(), "{back:?}");
+    let ran = runner.seen();
+    let at = |verb: &str| {
+        ran.iter().skip(before).position(|argv| {
+            argv.iter().any(|word| word == verb) && argv.iter().any(|word| word == "prowlarr")
+        })
+    };
+    assert!(at("rm").is_some() && at("rm") < at("up"), "{ran:?}");
+}
+
+/// One the engine will not take away cannot be created again, so it is not started and that is
+/// said.
+#[tokio::test(start_paused = true)]
+async fn a_part_chosen_back_that_cannot_be_created_again_is_named_and_not_started() {
+    let (mut ctx, _) = engine("parted-stuck", 0);
+    let there = agreed(&ctx, fill("indexer.search", "nzbhydra2")).await;
+    assert!(there.is_ok(), "{there:?}");
+    severed(&mut ctx);
+    let runner = Arc::new(
+        Recording::answering(Ok(lemonfiber_fixtures::support::spoke("")))
+            .but("rm", lemonfiber_fixtures::support::refused("in use")),
+    );
+    ctx.seams.runner = runner.clone();
+
+    let back = agreed(&ctx, fill("indexer.search", "prowlarr")).await;
+
+    assert!(
+        back.as_ref().is_ok_and(|back| back
+            .unran
+            .iter()
+            .any(|one| one.service == "prowlarr" && !one.because.is_empty())),
+        "{back:?}"
+    );
+    assert!(runner.ran("rm"), "{:?}", runner.seen());
+    assert!(!handed(&runner, "up", "prowlarr"), "{:?}", runner.seen());
 }

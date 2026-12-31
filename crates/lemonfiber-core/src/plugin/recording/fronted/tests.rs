@@ -12,6 +12,7 @@ use super::super::{record, Failed, Recorded, Recorder, Took};
 use crate::ports::http::{Http, Request};
 use crate::ports::program::Unran;
 use crate::ports::serving::Served;
+use listed::{listing, UPSTREAM};
 use spoken::{cases, since_published, written};
 
 pub(in crate::plugin::recording) const FRONTED: &str = r#"
@@ -119,6 +120,7 @@ fn settling(ready: Vec<Answer>, watching: Vec<Answer>, watch: Answer) -> Arc<Fak
     Fake::by_path_in_turn(vec![
         ("/health", vec![Answer::reply(200, "ok")]),
         ("/lemonfiber/adapter/v1/ready", ready),
+        listing(UPSTREAM, "10.11.11"),
         (
             "/System/Info/Public",
             vec![Answer::served(
@@ -682,6 +684,7 @@ mod claiming;
 mod fenced;
 mod identity;
 mod internal;
+mod listed;
 mod media_types;
 mod outside;
 mod parties;
