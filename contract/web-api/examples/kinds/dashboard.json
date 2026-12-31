@@ -188,7 +188,7 @@
         {
           "criticality": "enhancing",
           "depends_on": [],
-          "describes": "Lets somebody you invited turn the invitation down, and switches the account off the moment they do",
+          "describes": "Lets somebody you invited choose their own password, or turn the invitation down",
           "exit": null,
           "forms": [],
           "id": "decline",
