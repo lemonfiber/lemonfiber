@@ -505,6 +505,7 @@
       "device-key": "examples/kinds/device-key.json",
       "device-key-metadata": "examples/kinds/device-key-metadata.json",
       "device-keys": "examples/kinds/device-keys.json",
+      "device-shut-out": "examples/kinds/device-shut-out.json",
       "doctor": "examples/kinds/doctor.json",
       "ended": "examples/kinds/ended.json",
       "error": "examples/kinds/error.json",
