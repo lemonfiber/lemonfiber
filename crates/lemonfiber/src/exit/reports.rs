@@ -184,7 +184,13 @@ pub(super) fn adopting(report: &AdoptReport) -> ExitCode {
 /// whatever a proof's stop left running; one that could not stop again a part it could not
 /// claim fails, as does one that claimed every part and could not stop again a service a
 /// proof did not hold for.
+///
+/// A start that declined to run anything did what it is for, and the service manager that
+/// runs the one at boot would otherwise hold it as failed.
 pub(super) fn lifecycle(report: &LifecycleReport) -> ExitCode {
+    if report.declined() {
+        return ExitCode::SUCCESS;
+    }
     if report.first.left_unclaimed() && !report.rehearsed {
         return ExitCode::from(FAILURE);
     }

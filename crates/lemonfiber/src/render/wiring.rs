@@ -209,6 +209,7 @@ pub(crate) fn substituted(report: &SubstitutionReport) -> Lines {
     if let Some(why) = &made.why {
         lines.put(format!("  because  {why}"));
     }
+    lines.extend(signing(made, report.applied));
     lines.extend(cost(&made.leaves_unfilled, report.applied));
     lines.extend(behind(made, report.applied));
     if let Some(signing_in) = &report.signing_in {
@@ -222,6 +223,19 @@ pub(crate) fn substituted(report: &SubstitutionReport) -> Lines {
     lines.extend(super::credentials::ended(&report.ended, report.applied, ""));
     if !report.applied {
         lines.extend(answering(report));
+    }
+    lines
+}
+
+/// What goes along with the choice about signing in.
+fn signing(made: &lemonfiber_core::wiring::Substitution, applied: bool) -> Lines {
+    let mut lines = Lines::default();
+    let moves = if applied { "moved" } else { "moves" };
+    for one in &made.along {
+        lines.put(format!(
+            "  along    signing in {moves} to {} as well ({})",
+            one.called, one.capability
+        ));
     }
     lines
 }

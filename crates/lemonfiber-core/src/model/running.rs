@@ -260,6 +260,20 @@ pub struct Unvetted {
     pub services: Vec<String>,
 }
 
+impl LifecycleReport {
+    /// Whether nothing was run because nothing was to be, which is that run doing what it is
+    /// for: not where the container engine never answered, so that nothing could be, nor where
+    /// what was to run waits for its install.
+    #[must_use]
+    pub fn declined(&self) -> bool {
+        self.installing.is_empty()
+            && self
+                .held
+                .as_deref()
+                .is_some_and(|why| why != crate::app::boot::ENGINE_NEVER_CAME)
+    }
+}
+
 impl Unvetted {
     /// What the overlay changes, said in words: each service by name, or none by name.
     #[must_use]

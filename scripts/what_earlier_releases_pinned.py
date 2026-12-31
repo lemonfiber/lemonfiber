@@ -5,8 +5,7 @@ A plugin installed from an earlier release stays at the copy that release pinned
 the operator updates the stack, and this build trusts it there only because the digests of
 that copy are in `crates/lemonfiber-bundled/earlier.toml`. A digest in that list is trust in
 whatever has it, so nobody types one: this reads the bundle at each `vX.Y.Z` tag, through the
-revision of `assets/plugins` the tag holds, and writes what each pinned. It goes back to
-[`OLDEST`] and no further: a copy only an older release pinned is a stranger's.
+revision of `assets/plugins` the tag holds, and writes what each pinned.
 
 Asked to check, it refuses a list that is not what the tags give. A tag cut after the list
 was last written adds a release to it, which is no fault of the next pull request: while the
@@ -43,9 +42,6 @@ CATALOGUE = "assets/plugins"
 #: The bundle's file, from the root of the submodule.
 BUNDLE = "bundle/bundle.toml"
 
-#: The oldest release whose copies count as lemonfiber's own.
-OLDEST = "0.19.2"
-
 #: The branch a changed list is told from.
 MAIN = "origin/main"
 
@@ -71,14 +67,9 @@ def ordered(release: str) -> tuple[int, ...]:
 
 
 def released(tags: list[str], before: str | None) -> list[str]:
-    """Every release `tags` name from [`OLDEST`] on, oldest first, older than `before` where
-    it is given."""
+    """Every release `tags` name, oldest first, older than `before` where it is given."""
     found = {".".join(at.groups()) for tag in tags if (at := RELEASE_TAG.match(tag.strip()))}
-    kept = [
-        one
-        for one in found
-        if ordered(one) >= ordered(OLDEST) and (before is None or ordered(one) < ordered(before))
-    ]
+    kept = [one for one in found if before is None or ordered(one) < ordered(before)]
     return sorted(kept, key=ordered)
 
 
@@ -171,7 +162,7 @@ def gathered(before: str | None) -> Pins:
     """What each released tag's bundle pinned."""
     releases = released(git("tag", "--list", "v*").split(), before)
     if not releases:
-        raise Unread(f"this checkout holds no release tag from v{OLDEST} on")
+        raise Unread("this checkout holds no release tag, so there is nothing to ask")
     return {
         release: pinned(bundle)
         for release in releases
@@ -196,14 +187,10 @@ def self_test() -> int:
     pins: Pins = {"0.9.0": [old, same], "0.10.0": [new, same]}
     right = written(pins)
 
-    later, latest = "1000.9.0", "1000.10.0"
-    tags = [f"v{latest}", f"v{later}", f"v{latest}-pre.1", "nightly"]
-    if released(tags, None) != [later, latest]:
+    if released(["v0.10.0", "v0.9.0", "v0.10.0-pre.1", "nightly"], None) != ["0.9.0", "0.10.0"]:
         broken.append("the releases are not the plain tags, oldest first")
-    if released(tags, latest) != [later]:
+    if released(["v0.10.0", "v0.9.0"], "0.10.0") != ["0.9.0"]:
         broken.append("the release being cut was read as an earlier one")
-    if released([f"v{OLDEST}", "v0.0.1", f"v{later}"], None) != [OLDEST, later]:
-        broken.append("the releases do not go back to the oldest one named, and no further")
     if pinned('[[plugin]]\nid="a"\nmanifest="m"\ntree="t"\n[[offered]]\nid="b"\nmanifest="n"\n'
               'tree="u"\n[[plugin]]\nid="c"\nmanifest="o"\n') != [("a", "m", "t"), ("b", "n", "u")]:
         broken.append("a bundle's parts and offered plugins pinned by a tree were not all read")

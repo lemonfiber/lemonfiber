@@ -8,7 +8,7 @@ use super::curating::files;
 use super::settling::claimants;
 use crate::door::SHELF_MEDIA;
 use crate::plugin::first_party::TRUSTED;
-use crate::plugin::{Installed, Reached};
+use crate::plugin::{Installed, Placed, Reached};
 
 /// One media server here.
 struct Server<'a> {
@@ -27,13 +27,18 @@ pub(super) fn watched(media: &[String]) -> bool {
         .any(|medium| !SHELF_MEDIA.contains(&medium.as_str()))
 }
 
-/// Whether the service `id`, or the upstream it fronts, is published to the household.
-fn published(manifest: &Manifest, installed: &[Installed], id: &str) -> bool {
-    let brought = installed.iter().find_map(|one| {
+/// The service among `installed` that `id` answers for: the upstream it fronts, where it is
+/// an adapter, and otherwise itself.
+pub(crate) fn behind<'a>(installed: &'a [Installed], id: &str) -> Option<&'a Placed> {
+    installed.iter().find_map(|one| {
         let placed = one.services.iter().find(|placed| placed.service == id)?;
         Some(one.upstream_of(placed).unwrap_or(placed))
-    });
-    brought.map_or_else(
+    })
+}
+
+/// Whether the service `id`, or the upstream it fronts, is published to the household.
+fn published(manifest: &Manifest, installed: &[Installed], id: &str) -> bool {
+    behind(installed, id).map_or_else(
         || {
             manifest
                 .services

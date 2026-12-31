@@ -53,29 +53,31 @@ fn holds(core: &Core, whom: &[&str]) -> bool {
 }
 
 /// Run `substitution`, a media server, live through a stack this build sets up beneath
-/// `root` with `forms`, serving `media`, chosen as the identity source too where it is
-/// one, since installing it contests the stack's.
+/// `root` with `forms`, serving `media`, the household signing in through it too where it is
+/// an identity source, with no choice of its own.
 ///
 /// # Panics
 ///
 /// At the first step that does not come to what it should, naming it and what was said.
 pub fn run(root: &Path, media: &str, forms: &[&str], substitution: &Substitution) {
-    let identifies = providing(&substitution.plugin, IDENTIFIES).is_some();
-    let substitution = Substitution {
-        also: identifies
-            .then(|| IDENTIFIES.to_owned())
-            .into_iter()
-            .collect(),
-        ..substitution.clone()
-    };
+    let identifies = providing(&substitution.plugin, IDENTIFIES);
     let Some(core) = started(
         root,
         forms,
         NOTHING_FETCHED,
-        std::slice::from_ref(&substitution),
+        std::slice::from_ref(substitution),
     ) else {
         return;
     };
+    if let Some(service) = &identifies {
+        let signed_in = super::door::settled(&core.run(&["wiring"], ""), None, IDENTIFIES);
+        assert_eq!(
+            signed_in.as_ref(),
+            Some(service),
+            "the household does not sign in through {}",
+            substitution.plugin
+        );
+    }
 
     for shelf in SHELVES {
         assert!(
@@ -101,14 +103,14 @@ pub fn run(root: &Path, media: &str, forms: &[&str], substitution: &Substitution
         substitution.plugin
     );
 
-    if identifies {
+    if identifies.is_some() {
         step(&core.run(&["invite", MEMBER], ""), "invite");
         assert!(
             waited_every(HELD_WITHIN, LOOKING, || holds(&core, &["--member", MEMBER])),
             "{MEMBER} never held {written:?} in {}",
             substitution.plugin
         );
-        let trees = super::trees(std::slice::from_ref(&substitution));
+        let trees = super::trees(std::slice::from_ref(substitution));
         if let Some(behind) = super::door::Behind::of(&core, forms, &trees) {
             behind.signs_in(&core, MEMBER, Some(fixture::TITLE));
         }

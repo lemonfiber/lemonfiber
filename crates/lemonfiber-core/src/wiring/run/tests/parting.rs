@@ -11,7 +11,7 @@ use crate::ports::docker::{Health, Lifecycle};
 use crate::ports::process::Output;
 
 /// A context whose engine answers every command with `status`, and what it was handed.
-fn engine(named: &str, status: i32) -> (crate::app::Ctx, Arc<Recording>) {
+pub(super) fn engine(named: &str, status: i32) -> (crate::app::Ctx, Arc<Recording>) {
     let (mut ctx, _) = ctx(named);
     let runner = Arc::new(Recording::answering(Ok(Output {
         status: Some(status),

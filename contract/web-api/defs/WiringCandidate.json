@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "A service that can be chosen to fill a capability.",
+  "type": "object",
+  "properties": {
+    "called": {
+      "description": "What people call it.",
+      "type": "string"
+    },
+    "service": {
+      "description": "The service, as a choice of it names it.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "service",
+    "called"
+  ]
+}

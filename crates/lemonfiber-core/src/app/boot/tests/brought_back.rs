@@ -120,10 +120,9 @@ async fn a_drive_that_is_there_or_does_not_say_leaves_what_came_back_alone() {
 async fn a_drive_away_with_no_engine_to_ask_stops_nothing() {
     let (mut ctx, runner) = machine("boot-engineless", &[], vec![Presence::Gone], spoke(""));
     ctx.seams.engine = never_there();
-    assert_eq!(
-        held(&run(&ctx).await).as_deref(),
-        Some(super::super::ENGINE_NEVER_CAME)
-    );
+    let ran = run(&ctx).await;
+    assert_eq!(held(&ran).as_deref(), Some(super::super::ENGINE_NEVER_CAME));
+    assert!(ran.is_ok_and(|report| !report.declined()), "it failed");
     assert!(told(&runner, "stop").is_empty());
 }
 

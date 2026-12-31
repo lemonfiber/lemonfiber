@@ -392,7 +392,7 @@ async fn an_install_says_which_asks_it_would_leave_contested() {
         .ok()
         .zip(would)
         .map(|(manifest, would)| {
-            super::super::standing::standing(&ctx, &manifest, &held, &would).contests
+            super::super::standing::standing(&ctx, &manifest, (&held, &held), &would).contests
         })
         .unwrap_or_default();
 
@@ -436,13 +436,8 @@ async fn an_install_says_what_its_services_would_ask_for_and_reach() {
         .ok()
         .zip(would)
         .map(|(manifest, would)| {
-            super::super::standing::standing(
-                &ctx,
-                &manifest,
-                &crate::plugin::Register::empty(),
-                &would,
-            )
-            .asks
+            let none = crate::plugin::Register::empty();
+            super::super::standing::standing(&ctx, &manifest, (&none, &none), &would).asks
         })
         .unwrap_or_default();
 
