@@ -42,6 +42,7 @@ pub const BUNDLED_CHECKS: &[&str] = &[
     "environment.autostart",
     "environment.compose",
     "environment.engine",
+    "environment.loopback",
     "environment.network-bridge",
     "network.bindings",
     "network.proxy-names",

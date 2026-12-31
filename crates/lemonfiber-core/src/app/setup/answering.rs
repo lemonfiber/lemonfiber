@@ -29,7 +29,7 @@ use crate::error::{Diagnose, Problem, Remedy, State};
 use crate::instant::Instant;
 use crate::model::{SetUp, SettingReport, WizardReport};
 use crate::validate::Validation;
-use crate::wizard::{Answer, Choice, Phase, Progress, Vpn, Wizard};
+use crate::wizard::{Answer, Choice, Phase, Progress, Step, Vpn, Wizard};
 
 /// What a setup request asks of the wizard.
 ///
@@ -169,6 +169,11 @@ pub async fn setup(ctx: &Ctx, action: SetupAction) -> Result<WizardReport, Box<P
     Ok(WizardReport {
         background,
         disk: super::located::told(ctx, &wizard, given).await,
+        engine: if wizard.at() == Step::Review {
+            Box::pin(crate::app::engine::warned(ctx)).await
+        } else {
+            None
+        },
         ..reported(&wizard, &paths, proof, guard.as_ref())
     })
 }
@@ -242,6 +247,7 @@ fn reported(
         consequences: super::background::consequences(wizard.at()),
         storage: proof.storage,
         disk: None,
+        engine: None,
         rehearsed: crate::model::Ran::ForReal,
         // Withheld here as well as where the outcome was made, because a validator is a
         // port and whoever supplies one decides what it says. This is first-run setup —

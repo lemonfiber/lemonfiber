@@ -77,4 +77,17 @@ codes! {
             restart OrbStack.",
         household: fault,
     }
+    /// Raised when Docker names the engine's version as one that may let other machines on the
+    /// local network reach a port published to this machine alone.
+    LOOPBACK_REACHED = "ENV-7" {
+        severity: Warning,
+        status: 500,
+        since: "0.20.0",
+        meaning: "Docker names the version of this engine as one that may let another machine on \
+            the same local network reach ports published to 127.0.0.1, which are meant for this \
+            machine alone. Somebody has to set up a route on that machine on purpose. It is what \
+            Docker says of the version, not something found on this machine.",
+        remedy: "Update Docker to 28.3.3 or later. The message names the services it is about.",
+        household: fault,
+    }
 }

@@ -463,3 +463,37 @@ async fn what_the_background_answers_mean_is_said_beside_their_questions() {
         ]
     );
 }
+
+/// What Docker says of the engine's version is told at the review, before the yes, and at no
+/// step before it.
+#[tokio::test]
+async fn a_version_docker_names_is_told_at_the_review() {
+    use crate::test_support::spoke;
+
+    let (dir, paths) = scratch("setup-engine");
+    let version = r#"{"Version":"27.5.1","Components":[{"Name":"Engine"}]}"#;
+    let info = r#"{"OperatingSystem":"Debian GNU/Linux 12"}"#;
+    let answers = vec![("version", Ok(spoke(version))), ("info", Ok(spoke(info)))];
+    let ctx = a_context()
+        .runner(lemonfiber_fixtures::support::Keyed::answering(
+            answers,
+            Ok(spoke("")),
+        ))
+        .settings(Settings {
+            env_file: Some(paths.env_file()),
+            stack_dir: Some(paths.stack()),
+            ..Settings::default()
+        })
+        .build()
+        .with_validator(proven());
+
+    let begun = walked(&ctx, SetupAction::Where).await;
+    assert!(begun.is_some_and(|report| report.engine.is_none()));
+    answer_everything(&ctx, &dir.join("media")).await;
+
+    let told = walked(&ctx, SetupAction::Where).await;
+    let told = told.filter(|report| report.at == Step::Review);
+    assert!(told
+        .and_then(|report| report.engine)
+        .is_some_and(|problem| problem.meaning.contains("Sonarr")));
+}

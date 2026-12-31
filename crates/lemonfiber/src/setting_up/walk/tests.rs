@@ -11,7 +11,8 @@ use lemonfiber_core::app::Ctx;
 use lemonfiber_core::config::paths::Paths;
 use lemonfiber_core::config::{store, Protocols, Settings};
 use lemonfiber_core::error::codes::cred::{GIVEN_REJECTED, GIVEN_UNANSWERED};
-use lemonfiber_core::error::Problem;
+use lemonfiber_core::error::codes::env::LOOPBACK_REACHED;
+use lemonfiber_core::error::{Problem, Remedy};
 use lemonfiber_core::model::{SettingReport, SetupOutcome, StorageFinding};
 use lemonfiber_core::platform::Environment;
 use lemonfiber_core::ports::filesystem::FileSystem;
@@ -23,7 +24,7 @@ use lemonfiber_core::wizard::Library;
 use lemonfiber_fixtures::heard::Heard;
 use lemonfiber_fixtures::probing::Probing;
 
-use super::{ended, located, standing, walk, walked_to, Ended, Walked};
+use super::{cautioned, ended, located, standing, walk, walked_to, Ended, Walked};
 use crate::setting_up::{CredentialChoice, Prompt, ProviderEntry};
 
 mod logins;
@@ -368,6 +369,36 @@ async fn the_disk_the_data_location_is_on_is_said_before_the_plan_is_agreed_to()
     let said = heard.said();
     let of_it = said.iter().filter(|line| line.contains(&location));
     assert_eq!(of_it.count(), 2, "{said:?}");
+}
+
+/// What Docker says of the engine's version is said with what it means and what to do, and
+/// nothing is where it says nothing.
+#[tokio::test]
+async fn what_docker_says_of_the_engine_is_said_before_the_yes() {
+    let (_dir, paths) = scratch("walk-engine");
+    let heard = Arc::new(Heard::default());
+    let ctx = proving(&paths).with_narrator(heard.clone());
+    let Ok(Some(mut report)) = standing(&ctx).await else {
+        unreachable!("setup stands at its beginning");
+    };
+    cautioned(&ctx, &report).await;
+    assert!(heard.said().is_empty(), "{:?}", heard.said());
+
+    let remedy = Remedy::new("Update Docker").with_detail("where Docker says it");
+    report.engine = Some(
+        Problem::new(LOOPBACK_REACHED, "Docker says so", "It means this", remedy)
+            .or_try(Remedy::new("Or leave it")),
+    );
+    cautioned(&ctx, &report).await;
+
+    let lines = [
+        "! Docker says so",
+        "  It means this",
+        "  → Update Docker",
+        "    where Docker says it",
+        "  → Or leave it",
+    ];
+    assert_eq!(heard.said(), [lines.join("\n")]);
 }
 
 #[tokio::test]

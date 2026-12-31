@@ -30,8 +30,9 @@ pub(crate) use keeping::{service_config_dir, services_config_dir, CONFIGURATION_
 pub use mounting::Library;
 pub(crate) use mounting::{configuration, mounts, tmpfs};
 pub(crate) use publishing::ports;
+pub(super) use publishing::stack_published;
+pub(crate) use publishing::stack_publishes;
 pub use publishing::Tier;
-pub(super) use publishing::{stack_published, stack_publishes};
 pub(crate) use running_as::{operated_ids, OperatedIds};
 use sharing::host_named;
 use valued::valued;

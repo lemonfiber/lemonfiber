@@ -51,6 +51,7 @@ fn a_wizard() -> WizardReport {
         consequences: None,
         storage: None,
         disk: None,
+        engine: None,
         proof: None,
         guard: Vec::new(),
         background: Vec::new(),

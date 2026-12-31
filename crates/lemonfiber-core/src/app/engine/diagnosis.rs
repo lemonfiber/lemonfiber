@@ -12,6 +12,7 @@
 use std::sync::Arc;
 
 mod deferring;
+pub(crate) mod exposing;
 
 use crate::doctor::autostart::AutostartCheck;
 use crate::doctor::bindings::BindingsCheck;
@@ -404,6 +405,7 @@ pub(crate) fn assembling(ctx: &Ctx, stack: &Stack, disruptive: bool) -> Vec<Box<
     let mut checks: Vec<Box<dyn Check>> = vec![
         Box::new(environment),
         Box::new(bridging),
+        Box::new(exposing::exposure(ctx, manifest)),
         Box::new(autostart),
         Box::new(bindings),
         Box::new(storage),

@@ -62,6 +62,7 @@ mod unmet;
 mod waiting;
 
 pub use diagnosis::diagnose;
+pub(crate) use diagnosis::exposing::warned;
 pub(crate) use diagnosis::{assembled, assembling, examined, Stack};
 pub(crate) use erasing::erased;
 pub(crate) use fenced::held_back;

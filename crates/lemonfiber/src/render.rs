@@ -360,6 +360,20 @@ fn standing(report: &WizardReport) -> Lines {
         if let Some(disk) = &report.disk {
             lines.put(disk.said());
         }
+        if let Some(problem) = &report.engine {
+            lines.extend(cautioned(problem));
+        }
+    }
+    lines
+}
+
+/// A warning that stops nothing: what it says, what it means and what to do.
+pub(crate) fn cautioned(problem: &lemonfiber_error::Problem) -> Lines {
+    let mut lines = Lines::default();
+    lines.put(format!("! {}", problem.summary));
+    lines.put(format!("  {}", problem.meaning));
+    for remedy in &problem.remedies {
+        lines.remedy(remedy, "  ");
     }
     lines
 }

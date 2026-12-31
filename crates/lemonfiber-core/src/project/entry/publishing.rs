@@ -48,7 +48,7 @@ pub(in crate::project) fn stack_published(
 }
 
 /// Whether a stack service publishes a port on the host: one of its own, or its exporter's.
-pub(in crate::project) fn stack_publishes(service: &lemonfiber_manifest::Service) -> bool {
+pub(crate) fn stack_publishes(service: &lemonfiber_manifest::Service) -> bool {
     !stack_published(service).is_empty() || (service.egress.is_none() && service.metrics.is_some())
 }
 

@@ -30,6 +30,7 @@ pub(crate) mod deferred;
 pub(crate) mod egressing;
 pub mod environment;
 mod examining;
+pub mod exposure;
 pub(crate) mod faulting;
 pub(crate) mod fencing;
 #[cfg(test)]

@@ -19,6 +19,7 @@ fn part_way() -> WizardReport {
         consequences: None,
         storage: None,
         disk: None,
+        engine: None,
         proof: None,
         guard: Vec::new(),
         background: Vec::new(),
@@ -309,12 +310,21 @@ fn a_complete_set_of_answers_shows_what_applying_would_write() {
             system: false,
             available: None,
         }),
+        engine: Some(lemonfiber_error::Problem::new(
+            lemonfiber_error::codes::env::LOOPBACK_REACHED,
+            "Docker says so",
+            "It means this",
+            lemonfiber_error::Remedy::new("Update Docker"),
+        )),
         ..part_way()
     })
     .text();
     assert!(said.contains("Every question is answered."), "{said}");
     assert!(
-        said.ends_with("The disk /srv/media is on could not be read."),
+        said.ends_with(
+            "The disk /srv/media is on could not be read.\n! Docker says so\n  It means this\n  \
+             → Update Docker"
+        ),
         "{said}"
     );
     assert!(said.contains("INDEXER_APIKEY=(set, not shown)"), "{said}");

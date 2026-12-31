@@ -110,6 +110,7 @@ async fn walking(
         report = match report.at {
             Step::Review => {
                 located(ctx, &report).await;
+                cautioned(ctx, &report).await;
                 if !prompt.confirm(&report.plan) {
                     return Ok(Walked::Abandoned);
                 }
@@ -171,6 +172,14 @@ fn vpn(prompt: &dyn Prompt, report: &WizardReport) -> Vpn {
 async fn located(ctx: &Ctx, report: &WizardReport) {
     if let Some(disk) = &report.disk {
         ctx.narrator.say(&disk.said()).await;
+    }
+}
+
+/// Say what Docker says of the engine's version, where `report` holds it.
+async fn cautioned(ctx: &Ctx, report: &WizardReport) {
+    if let Some(problem) = &report.engine {
+        let said = crate::render::cautioned(problem).text();
+        ctx.narrator.say(&said).await;
     }
 }
 

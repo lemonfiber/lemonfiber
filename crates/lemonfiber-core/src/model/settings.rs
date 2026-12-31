@@ -322,6 +322,9 @@ pub struct WizardReport {
     pub storage: Option<StorageFinding>,
     /// The disk the data location is on, where one was just given and at the review.
     pub disk: Option<DataDisk>,
+    /// What Docker says of the engine's version, at the review, where other machines may reach
+    /// what the stack publishes on this machine alone.
+    pub engine: Option<crate::error::Problem>,
     /// What proving the credential just given came to, where one was given.
     ///
     /// Setup tests an indexer key and a Usenet login against their live services as
