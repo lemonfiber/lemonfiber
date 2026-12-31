@@ -25,16 +25,18 @@ impl Behind {
     /// Where it was given none, or at the first of those that is not so, with where it stands
     /// written and never the code.
     pub fn enters_once(&self, core: &Core, member: &str, invited: &Ran) {
-        let code = invited.said.pointer("/data/code");
-        let code = code.and_then(serde_json::Value::as_str).unwrap_or_default();
-        assert!(!code.is_empty(), "no code given:\n{}", invited.printed);
+        let given = invited.said.pointer("/data/code");
+        let letters = given
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or_default();
+        assert!(!letters.is_empty(), "no code given:\n{}", invited.printed);
         let Some(presented) = self.presented(core, member) else {
             return;
         };
-        let session = self.session(core, member, code);
+        let session = self.session(core, member, letters);
         assert!(session.is_some(), "the code signs nobody in");
         std::thread::sleep(TRIED_AGAIN_AFTER);
-        let again = self.signed(presented, (member, code));
+        let again = self.signed(presented, (member, letters));
         let again = again.map(|answered| answered.status);
         assert_eq!(again, Ok(401), "a code that was used before");
         if let Some(session) = session {
@@ -47,7 +49,11 @@ impl Behind {
             known.as_ref().is_ok_and(|places| !places.is_empty()),
             "nothing read names whoever was invited: {known:?}"
         );
-        assert_eq!(holding(core, code), Ok(Vec::new()), "the code is written");
+        assert_eq!(
+            holding(core, letters),
+            Ok(Vec::new()),
+            "the code is written"
+        );
     }
 }
 
