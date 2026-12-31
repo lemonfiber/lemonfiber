@@ -1,0 +1,80 @@
+name: probe-far-both
+on:
+  push:
+    branches: [probe/far-both]
+concurrency:
+  group: probe-far-both
+  cancel-in-progress: true
+permissions:
+  contents: read
+env:
+  CARGO_PROFILE_DEV_DEBUG: "0"
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Format
+        run: cargo fmt --all --check
+      - name: Compiles, the lock file as committed
+        if: "!cancelled()"
+        run: cargo check -p lemonfiber-far -p lemonfiber-pin -p lemonfiber-pinned --all-targets --locked --keep-going
+      - name: Clippy
+        if: "!cancelled()"
+        run: cargo clippy -p lemonfiber-far -p lemonfiber-pin -p lemonfiber-pinned --all-targets --keep-going -- -D warnings
+      - name: Lock file
+        if: "!cancelled()"
+        run: git diff --exit-code Cargo.lock
+      - uses: taiki-e/install-action@75a348306ce8f67c0b06fc62c32a8546140ba955 # cargo-llvm-cov
+        if: "!cancelled()"
+        with:
+          tool: cargo-llvm-cov,cargo-deny@0.20.2
+      - name: Tests
+        if: "!cancelled()"
+        run: cargo llvm-cov test -p lemonfiber-far -p lemonfiber-pin -p lemonfiber-pinned --no-fail-fast --no-report
+      - name: Lines no test reaches
+        if: "!cancelled()"
+        run: cargo llvm-cov report --show-missing-lines --fail-under-lines 100 --ignore-filename-regex 'crates/lemonfiber-(fixtures|platform|ports|random|manifest|bundled|contract|words|error|outward)/'
+      - name: Ten times over
+        if: "!cancelled()"
+        run: for n in $(seq 10); do cargo test --quiet -p lemonfiber-far || exit 1; done
+      - name: Dependencies
+        if: "!cancelled()"
+        run: cargo deny --log-level warn --all-features check
+      - name: Who uses the pinned client still builds
+        if: "!cancelled()"
+        run: cargo check -p lemonfiber-adapter-kit -p lemonfiber --all-targets --locked
+      - name: Architecture
+        if: "!cancelled()"
+        run: cargo test -p lemonfiber --test architecture --no-fail-fast
+  elsewhere:
+    needs: linux
+    if: ${{ !cancelled() }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - run: |
+          git config --global core.longpaths true
+          git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy
+      - run: cargo test -p lemonfiber-far --no-fail-fast
+      - if: "!cancelled()"
+        run: cargo clippy -p lemonfiber-far --all-targets -- -D warnings
