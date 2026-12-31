@@ -74,6 +74,9 @@ struct Left {
     why: Recorded,
     /// What to do about it.
     remedy: Remedy,
+    /// Whether what somebody changed by hand was left as they made it.
+    #[serde(default)]
+    kept: bool,
 }
 
 impl From<Unsettled> for Left {
@@ -82,6 +85,7 @@ impl From<Unsettled> for Left {
             step: one.step,
             why: one.why.into(),
             remedy: one.remedy,
+            kept: one.kept,
         }
     }
 }
@@ -92,6 +96,7 @@ impl From<Left> for Unsettled {
             step: one.step,
             why: one.why.into(),
             remedy: one.remedy,
+            kept: one.kept,
         }
     }
 }

@@ -227,12 +227,17 @@ async fn what_did_not_follow_a_start_at_boot_is_kept_and_not_answered() {
     let mut report = run(&ctx)
         .await
         .unwrap_or_else(|why| unreachable!("the stack came back: {why:?}"));
-    report.unsettled = vec![crate::model::Unsettled {
+    let failed = crate::model::Unsettled {
         step: "The proxy's routes".to_owned(),
         why: crate::error::Reason::quoting("it did not answer", vec!["a line it wrote".to_owned()]),
         remedy: crate::error::Remedy::new("Try it again").with_detail("lemonfiber seed"),
         kept: false,
-    }];
+    };
+    let left_alone = crate::model::Unsettled {
+        kept: true,
+        ..failed.clone()
+    };
+    report.unsettled = vec![failed, left_alone];
 
     let tunnel = BootTunnel::NotChecked;
     verified(&ctx, BootOutcome::Passed, Some(&report), tunnel, None).await;
@@ -250,7 +255,7 @@ async fn what_did_not_follow_a_start_at_boot_is_kept_and_not_answered() {
                 .map(|left| left.why.to_the_operator())
                 .collect::<Vec<_>>()
         }),
-        Some(vec!["it did not answer".to_owned()])
+        Some(vec!["it did not answer".to_owned(); 2])
     );
     assert!(kept_apart(report).unsettled.is_empty());
 }

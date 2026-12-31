@@ -477,8 +477,8 @@ fn overlaid(ctx: &Ctx) -> crate::doctor::overlay::OverlayCheck {
 }
 
 /// How the household reaches what the stack's proxy fronts: what each service declaring
-/// egress reaches, and whether the proxy publishes its own ports.
-fn reached_through_the_proxy(ctx: &Ctx, stack: &Stack) -> [Box<dyn Check>; 2] {
+/// egress reaches, whether the proxy publishes its own ports, and whether it serves its routes.
+fn reached_through_the_proxy(ctx: &Ctx, stack: &Stack) -> [Box<dyn Check>; 3] {
     [
         Box::new(egressed(ctx, stack)),
         Box::new(proxied(ctx, stack)),
