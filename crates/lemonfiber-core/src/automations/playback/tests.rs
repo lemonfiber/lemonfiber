@@ -1,8 +1,10 @@
 use lemonfiber_fixtures::scratch::Scratch;
 use lemonfiber_fixtures::upstream::Upstream;
 
+use super::backfill::{paged, reported};
+use super::placing::Placed;
 use super::record::{self, Day, Play, Recorded, Recorder, Running, Said};
-use super::recording::{folded, paged, reported, unheard, woke};
+use super::recording::{folded, unheard, woke};
 use super::watched::completion;
 use super::{hidden, proving, state, watched};
 use crate::app::Ctx;
@@ -181,6 +183,7 @@ fn a_play_heard_while_history_is_off_is_in_the_totals_alone() {
             counted: record::day_of(at(0)),
             heard: at(30),
             paused_since: Some(at(30)),
+            runtime: Some(888),
             row: None,
         })
     );
@@ -235,8 +238,13 @@ fn a_reported_play_is_counted_once_and_no_row_says_what_it_was_of() {
     let plays: Vec<&Played> = plays.iter().collect();
     for named in [true, false] {
         let mut day = Day::default();
-        reported(&mut day, &plays, named);
-        reported(&mut day, &plays, named);
+        let placed: Placed = [("sintel".to_owned(), 45_745)].into();
+        reported(&mut day, &plays, &|_| named, &placed);
+        reported(&mut day, &plays, &|_| named, &placed);
+        assert!(day
+            .plays
+            .values()
+            .all(|play| play.reference == Some(45_745)));
         assert_eq!((day.totals.plays, day.totals.seconds), (3, 3 * 444));
         assert_eq!(day.plays.len(), if named { 3 } else { 0 });
         assert!(day.plays.keys().all(|row| !row.contains("sintel")));
@@ -257,7 +265,6 @@ fn a_day_written_with_plays_that_name_nobody_reads_as_its_totals_and_no_row_name
             "ps1": named,
             "unnamed:ps1": unnamed,
             format!("reported:{}:sintel", at(0).seconds()): unnamed,
-            "broken": 7,
         },
         "totals": { "plays": 3, "seconds": 150 },
     });
@@ -265,11 +272,23 @@ fn a_day_written_with_plays_that_name_nobody_reads_as_its_totals_and_no_row_name
     assert_eq!(read.totals.plays, 3);
     assert_eq!(only(&read).map(|play| play.heard), Some(at(30)));
     assert_eq!(read.unnamed, Some(record::day_of(at(90))));
-    let written = written(&read.forgotten());
+    let written = written(&read.without(&|_| true).0);
     assert!(
         !written.contains("sintel") && !written.contains("ps1"),
         "{written}"
     );
+}
+
+/// A play that does not say when it was heard could have been heard at any time, so its day is
+/// one that cannot be read rather than one without it.
+#[test]
+fn a_day_with_a_play_that_does_not_say_when_it_was_heard_is_not_read_as_whole() {
+    for broken in [serde_json::json!(7), serde_json::json!({ "seconds": 60 })] {
+        let day = serde_json::json!({
+            "plays": { "ps1": broken }, "totals": { "plays": 1, "seconds": 60 },
+        });
+        assert!(serde_json::from_value::<Day>(day).is_err());
+    }
 }
 
 #[test]

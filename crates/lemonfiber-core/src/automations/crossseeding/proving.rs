@@ -74,17 +74,17 @@ impl Tested {
 
 /// Run the test against `tool` and keep what it came to, clearing halted additions where it
 /// saw the client take the tool's credential. A test another run is in the middle of is left
-/// to it.
+/// to it, answering that this one did not run.
 pub(super) async fn prove(
     ctx: &Ctx,
     filler: &Filler,
     tool: Option<&crossseed::Adapter>,
     asker: For,
-) {
+) -> bool {
     let held = crate::app::targets::beside_env(ctx, crate::config::paths::CROSS_SEED)
         .and_then(|record| Hold::tried(&beside(&record)));
     if held.is_none() {
-        return;
+        return false;
     }
     let before: Kept = kept::beside(ctx, crate::config::paths::CROSS_SEED);
     let began = ctx.seconds();
@@ -120,6 +120,7 @@ pub(super) async fn prove(
             }
         },
     );
+    true
 }
 
 /// `before`, with what `tested`, begun at `began`, adds to it: none missed once a test holds,

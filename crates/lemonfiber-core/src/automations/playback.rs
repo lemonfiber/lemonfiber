@@ -13,6 +13,7 @@ use crate::app::ctx::Wakes;
 use crate::app::hosting::waking::reason;
 use crate::app::needing::Needed;
 use crate::app::{Ctx, Hostable, Outcome};
+use crate::config::held::Hold;
 use crate::error::Problem;
 use crate::instant::Instant;
 use crate::model::{
@@ -20,7 +21,10 @@ use crate::model::{
     ProofState,
 };
 
+mod backfill;
 mod forgetting;
+mod listening;
+mod placing;
 mod proving;
 mod record;
 mod recording;
@@ -28,6 +32,8 @@ mod recording;
 mod tests;
 mod watched;
 
+pub(crate) use listening::Listening;
+pub(crate) use placing::called;
 pub(crate) use recording::WAKE;
 pub(crate) use watched::{hidden, watched};
 
@@ -154,7 +160,7 @@ async fn rested(last: Option<tokio::time::Instant>) {
 }
 
 /// One wake that began at `began`: the media server asked again, and a page of the backfill
-/// every [`recording::PAGE_PAUSE`] while one is wanted and the wake has time left.
+/// every [`backfill::PAGE_PAUSE`] while one is wanted and the wake has time left.
 ///
 /// # Errors
 ///
@@ -163,10 +169,10 @@ async fn woken(ctx: &Ctx, began: tokio::time::Instant) -> Result<(), Box<Problem
     match reached(ctx).await {
         (_, Some(server)) => {
             recording::woke(ctx, server.as_ref()).await?;
-            while began.elapsed() + recording::PAGE_PAUSE < WAKE
-                && recording::paged(ctx, server.as_ref()).await?
+            while began.elapsed() + backfill::PAGE_PAUSE < WAKE
+                && backfill::paged(ctx, server.as_ref()).await?
             {
-                tokio::time::sleep(recording::PAGE_PAUSE).await;
+                tokio::time::sleep(backfill::PAGE_PAUSE).await;
             }
         }
         (true, None) => recording::unheard(ctx)?,
@@ -211,6 +217,8 @@ async fn report(ctx: &Ctx, runs: bool) -> Result<PlaybackStatsReport, Box<Proble
         stale: runs && recorder.unanswered,
         history_unread: crate::settings::members_history(ctx).err(),
         forgetting: None,
+        deleted: deleted(ctx),
+        unfinished: recorder.forgetting,
         rehearsed: ctx.dry_run,
     })
 }
@@ -261,19 +269,23 @@ pub(crate) struct PlayKept {
     pub(crate) account: String,
     /// What it played.
     pub(crate) item: crate::ports::service::PlayedItem,
+    /// The catalogue reference of the film, or of the series, as the media server placed it
+    /// when it played.
+    pub(crate) reference: Option<i64>,
     /// Whether it was finished.
     pub(crate) finished: bool,
 }
 
-/// Every play kept, as library cleanup reads it.
-#[derive(Default)]
+/// Every play kept, as library cleanup reads it, and how far the record can be gone by.
 pub(crate) struct Plays {
     /// Each kept under a member, oldest day first.
     pub(crate) named: Vec<PlayKept>,
-    /// The start of the last day on which one was heard that names no title.
-    pub(crate) unnamed: Option<Instant>,
-    /// When the history kept per member was last deleted.
-    pub(crate) deleted: Option<Instant>,
+    /// The start of the last day on which one may be missing or names no title.
+    pub(crate) unsure: Option<Instant>,
+    /// Whether the recorder hears everything that is played.
+    pub(crate) listening: Listening,
+    /// How many times the history kept per member was deleted.
+    pub(crate) deletions: u64,
 }
 
 /// When the history kept per member was last deleted, where it was and that can be read.
@@ -281,21 +293,46 @@ pub(crate) fn deleted(ctx: &Ctx) -> Option<Instant> {
     record::recorder(ctx).ok()?.deleted
 }
 
-/// Every play kept, after the record itself was read.
+/// How many times the history kept per member was deleted, where that can be read.
+pub(crate) fn deletions(ctx: &Ctx) -> Option<u64> {
+    Some(record::recorder(ctx).ok()?.deletions)
+}
+
+/// How many times the history kept per member was deleted, for a surface that holds an answer
+/// naming what was played: once this moves, that answer is told no more.
+#[must_use]
+pub fn history_deletions(ctx: &Ctx) -> u64 {
+    deletions(ctx).unwrap_or_default()
+}
+
+/// The record held until what is answered is let go of, so nothing is recorded or deleted
+/// meanwhile; nothing held on a rehearsal, which writes nothing.
 ///
 /// # Errors
 ///
-/// Where the record or a day of it cannot be read.
+/// Where it cannot be held.
+pub(crate) fn holding(ctx: &Ctx) -> Result<Option<Hold>, Box<Problem>> {
+    (!ctx.dry_run).then(|| record::held(ctx)).transpose()
+}
+
+/// Every play kept, read while nothing is recorded or deleted.
+///
+/// # Errors
+///
+/// Where the record or a day of it cannot be held or read.
 pub(crate) fn plays(ctx: &Ctx) -> Result<Plays, Box<Problem>> {
+    let _held = holding(ctx)?;
     let recorder = record::recorder(ctx)?;
+    let days = record::days(ctx)?;
     let mut plays = Plays {
         named: Vec::new(),
-        unnamed: recorder.unread,
-        deleted: recorder.deleted,
+        unsure: recorder.unsure_until(&days),
+        listening: recorder.listening(ctx.stamp()),
+        deletions: recorder.deletions,
     };
-    for on in record::days(ctx)? {
+    for on in days {
         let day = record::day(ctx, on)?;
-        plays.unnamed = plays.unnamed.max(day.unnamed);
+        plays.unsure = plays.unsure.max(day.unnamed);
         plays
             .named
             .extend(day.plays.into_values().map(|play| PlayKept {
@@ -304,9 +341,46 @@ pub(crate) fn plays(ctx: &Ctx) -> Result<Plays, Box<Problem>> {
                     == crate::model::Completion::Finished,
                 account: play.account,
                 item: play.item,
+                reference: play.reference,
             }));
     }
     Ok(plays)
+}
+
+/// Take the member the media server files under `account` out of every play kept: each stays
+/// in its day's totals alone, and none of theirs from before now is kept under them again.
+/// Nothing on a rehearsal.
+///
+/// # Errors
+///
+/// Where the record cannot be held, listed, read or written, or a day of it is left because it
+/// cannot be read.
+pub(crate) fn taken_out(ctx: &Ctx, account: &str) -> Result<(), Box<Problem>> {
+    if ctx.dry_run {
+        return Ok(());
+    }
+    let _held = record::held(ctx)?;
+    let mut recorder = record::recorder(ctx)?;
+    recorder.took_out(account, ctx.stamp());
+    recorder.unname_member(account);
+    record::keep_recorder(ctx, &recorder)?;
+    let mut hidden = record::hidden(ctx)?;
+    if hidden.remove(account) {
+        record::keep_hidden(ctx, &hidden)?;
+    }
+    let mut unread = Ok(());
+    for on in record::days(ctx)? {
+        match record::day(ctx, on) {
+            Ok(day) => {
+                let (day, plays) = day.without(&|play| play.account == account);
+                if plays > 0 {
+                    record::keep_day(ctx, on, &day)?;
+                }
+            }
+            Err(problem) => unread = Err(problem),
+        }
+    }
+    unread
 }
 
 /// The proof of playback statistics, as the last proof left it.

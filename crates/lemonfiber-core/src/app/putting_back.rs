@@ -407,7 +407,7 @@ async fn carried_out(
     };
     if put.is_ok() && undos.iter().any(left_out) {
         let still = Box::pin(crate::seed::run::rehanded(ctx)).await;
-        noted.extend(still.into_iter().flatten().map(|one| Noted {
+        noted.extend(still.into_iter().map(|one| Noted {
             target: one.step,
             because: one.why.followed_by(&format!(". {}", one.remedy.action)),
         }));

@@ -27,12 +27,9 @@ pub(super) async fn followed(ctx: &Ctx, changing: &BTreeMap<&str, Option<&str>>)
             .extend(crate::seed::run::reshown(ctx).await);
     }
     if changing.contains_key(own::CROSS_SEED_EXCLUDED) {
-        followed.unsettled.extend(
-            Box::pin(crate::seed::run::rehanded(ctx))
-                .await
-                .into_iter()
-                .flatten(),
-        );
+        followed
+            .unsettled
+            .extend(Box::pin(crate::seed::run::rehanded(ctx)).await);
     }
     if changing.contains_key(own::DOMAIN) {
         followed

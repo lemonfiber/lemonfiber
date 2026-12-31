@@ -43,6 +43,9 @@ pub(super) fn cleanup(report: &CleanupReport) -> Lines {
             applied.plan,
             applied.at.said()
         ));
+        if applied.files.is_empty() {
+            lines.put("  the viewing history was deleted while it ran, so what became of each file is not kept here: `lemonfiber history` names them.");
+        }
         for file in &applied.files {
             let why = file
                 .why

@@ -7,6 +7,7 @@ use super::super::{Came, Proved};
 use super::record::{self, Recorder};
 use crate::app::Ctx;
 use crate::error::Problem;
+use crate::instant::{Instant, DAY};
 use crate::ports::service::Streaming;
 
 /// Why nothing is proved before a play is recorded.
@@ -79,6 +80,13 @@ pub(super) fn kept(ctx: &Ctx, came_to: Came) -> Result<(), Box<Problem>> {
             came_to,
         },
     )
+}
+
+/// Whether the last proof ran longer ago than a day before `now`, so a wake proves it again
+/// though nothing plays.
+pub(super) fn aged(ctx: &Ctx, now: Instant) -> bool {
+    let last = record::proved(ctx).map(|proved| Instant::from_seconds(proved.checked));
+    last.is_some_and(|last| now.since(last) >= DAY)
 }
 
 /// Run the proof now, asking the media server what is playing.
