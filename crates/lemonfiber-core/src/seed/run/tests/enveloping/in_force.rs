@@ -312,7 +312,7 @@ fn restored(ctx: &Ctx) {
 /// and none after that does.
 #[tokio::test]
 async fn the_first_start_after_a_restore_hands_the_guard_every_key_remembered() {
-    let mut both = vec![listed(), vec![crate::ports::digest::sha256("revoked")]].concat();
+    let mut both = [listed(), vec![crate::ports::digest::sha256("revoked")]].concat();
     both.sort_unstable();
     let enforcing = crate::ports::service::Guarded {
         kept_out: both.clone(),

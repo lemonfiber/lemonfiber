@@ -9,6 +9,11 @@
     "status": 409,
     "description": "Raised where a media server is chosen that would leave media the one filling media.serve serves with nothing to serve them to the household."
   },
+  "WIRE-11": {
+    "name": "UNGUARDED",
+    "status": 409,
+    "description": "Raised where a choice changes what a stream guard enforces while several could be it and none is chosen."
+  },
   "WIRE-2": {
     "name": "CANNOT_FILL",
     "status": 400,

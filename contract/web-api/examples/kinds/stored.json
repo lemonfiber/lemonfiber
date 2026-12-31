@@ -166,7 +166,7 @@
         "at": "/srv/lemonfiber/run-locks",
         "secret": false,
         "what": "which services run on a schedule are kept from running",
-        "why": "Held while such a service runs, so it never runs twice at once, and while its files are copied or replaced, so no run writes them meanwhile. Each says which operation holds it. A backup leaves them out."
+        "why": "Held while such a service runs, so it never runs twice at once, and while its files are copied or replaced, so no run writes them meanwhile, each saying which operation holds it; and one that lets a single run at a time change the media server's keys. A backup leaves them out."
       },
       {
         "at": "/srv/lemonfiber/wakes",
@@ -389,6 +389,12 @@
         "secret": false,
         "what": "which containers lemonfiber stopped itself",
         "why": "Each container lemonfiber stopped, so one that exits with an error when told to stop reads as stopped rather than as a fault. Starting it again lets go of it."
+      },
+      {
+        "at": "/srv/lemonfiber/media-server-keys.json",
+        "secret": false,
+        "what": "the keys lemonfiber made at a media server for its own services",
+        "why": "The SHA-256 of each, never the key, with the server and the service it was made for, so the stream guard goes on refusing one that a restored backup makes valid again."
       },
       {
         "at": "/srv/lemonfiber/unconnected.json",

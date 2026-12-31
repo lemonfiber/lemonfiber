@@ -6,6 +6,12 @@
       ],
       "required": true
     },
+    "closed": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
     "condition": {
       "type": [
         "ref:Condition"

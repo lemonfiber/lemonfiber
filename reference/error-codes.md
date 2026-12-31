@@ -271,6 +271,7 @@ that it is a fault of the stack.
 | `GUARD-1` | `UNREFUSED` | warning | 1 | 500 | 0.20.0 | Raised when the stream guard does not refuse a key lemonfiber made at the media server for a service of its own. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `GUARD-2` | `TRIED` | warning | 1 | 500 | 0.20.0 | Raised when somebody tried a key lemonfiber made at the media server through the stream guard, which refused it. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `GUARD-3` | `BESIDE` | warning | 1 | 500 | 0.20.0 | Raised when a guard beside the one in force still enforces what it was once handed. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `GUARD-4` | `SHUT` | warning | 1 | 500 | 0.20.0 | Raised when the stream guard holds nothing to enforce. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `HANDOFF` — pointing somebody's device at the stack
 
@@ -842,6 +843,7 @@ that it is a fault of the stack.
 | `WIRE-8` | `VPN_DECLINED` | error | 1 | 409 | 0.18.0 | Raised where a choice names what fills the egress guard while torrents run without a VPN. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `WIRE-9` | `MEDIA_SHARED` | error | 1 | 409 | 0.18.0 | Raised where a curator is chosen while another curator files one of its media types and a media type it does not. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `WIRE-10` | `MEDIA_UNSERVED` | error | 1 | 409 | 0.20.0 | Raised where a media server is chosen that would leave media the one filling media.serve serves with nothing to serve them to the household. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `WIRE-11` | `UNGUARDED` | error | 1 | 409 | 0.20.0 | Raised where a choice changes what a stream guard enforces while several could be it and none is chosen. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `WIRING` — drift between services
 

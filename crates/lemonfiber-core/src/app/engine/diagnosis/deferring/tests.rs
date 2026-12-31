@@ -503,6 +503,9 @@ async fn findings_over(
     findings_with(name, minor, chosen, refused, beside, (&|_| (), Vec::new())).await
 }
 
+/// What a test does to the machine before the check runs.
+type Changing = dyn Fn(&mut crate::app::Ctx);
+
 /// [`findings_over`] with `changing` done to the machine first and the guard answering `tries`.
 async fn findings_with(
     name: &str,
@@ -513,10 +516,7 @@ async fn findings_with(
         Vec<crate::plugin::Installed>,
         Vec<lemonfiber_fixtures::http::Answer>,
     ),
-    (changing, tries): (
-        &dyn Fn(&mut crate::app::Ctx),
-        Vec<crate::ports::service::Tried>,
-    ),
+    (changing, tries): (&Changing, Vec<crate::ports::service::Tried>),
 ) -> Vec<crate::doctor::Finding> {
     use crate::test_support::{media, STREAM_GUARD};
     use lemonfiber_contract::capabilities::stream::guard;
