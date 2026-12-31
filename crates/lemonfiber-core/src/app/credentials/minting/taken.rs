@@ -32,6 +32,7 @@ use crate::plugin::{Installed, Placed, Secret};
 use crate::ports::service::{
     Announcing, AppSync, Client, Failure, Finding, Owner, Ownership, Requests, Transfers,
 };
+use crate::seed::run::Secured;
 
 /// The field of `upstream.json` an adapter reads its upstream's key from.
 const API_KEY: &str = "api_key";
@@ -203,7 +204,7 @@ enum Answer {
     Taken(Option<Propagation>),
     Refused(Reason),
     Unanswered(String),
-    /// It says it does not answer what would tell.
+    /// It never answers what would tell, in any release known of.
     Unasked,
 }
 
@@ -436,15 +437,27 @@ async fn once(ctx: &Ctx, made: &Made<'_>, proof: &Proof, amid: &Amid<'_>) -> Ans
         return unanswering();
     };
     if matches!(proof.read, Read::Guard) {
-        return match copies::secured(ctx, made.installed, amid).await {
-            Some(Propagation {
-                reach: Reach::Failed { detail },
-                ..
-            }) => Answer::Refused(detail),
-            held => Answer::Taken(held),
-        };
+        return guarding(copies::guarded(ctx, made.installed, amid).await);
     }
     judged(presented(adapter, proof.read).await, proof)
+}
+
+/// What a guard asked to hold its control server to the credential says of it.
+fn guarding(secured: Option<Secured>) -> Answer {
+    let Some(secured) = secured else {
+        return Answer::Taken(None);
+    };
+    match &secured {
+        Secured::Untaken { why, silent: true } => {
+            Answer::Unanswered(crate::config::store::withheld_text(why))
+        }
+        Secured::Untaken { .. } => {
+            Answer::Refused(crate::config::store::withheld_text(&secured.said()).into())
+        }
+        Secured::Restarted { .. } | Secured::Uncontrolled { .. } => {
+            Answer::Taken(copies::told(&secured))
+        }
+    }
 }
 
 /// What `adapter` answers to `read`: whether the credential it presents is in force.
@@ -478,7 +491,9 @@ fn judged(answer: Result<Option<Owner>, Failure>, proof: &Proof) -> Answer {
         Err(failure @ Failure::Refused { .. }) if proof.shared => {
             Answer::Refused(said(&failure).into())
         }
-        Err(Failure::Unsupported { .. } | Failure::Disallowed { .. }) => Answer::Unasked,
+        Err(Failure::Unsupported { behind: None, .. } | Failure::Disallowed { .. }) => {
+            Answer::Unasked
+        }
         Err(failure) => Answer::Unanswered(said(&failure)),
     }
 }
@@ -501,3 +516,6 @@ pub(super) fn warned(ctx: &Ctx, setting: &str, how: String) -> String {
         how
     }
 }
+
+#[cfg(test)]
+mod tests;

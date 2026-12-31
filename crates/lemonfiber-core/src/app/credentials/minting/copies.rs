@@ -5,6 +5,7 @@ use super::Amid;
 use crate::app::Ctx;
 use crate::credential::{Propagation, Reach};
 use crate::plugin::Installed;
+use crate::seed::run::Secured;
 use crate::seed::State;
 
 /// What the egress guard's hold on its control credential is reported as.
@@ -69,16 +70,26 @@ pub(super) async fn secured(
     installed: &Installed,
     amid: &Amid<'_>,
 ) -> Option<Propagation> {
+    let secured = guarded(ctx, installed, amid).await?;
+    told(&secured)
+}
+
+/// What asking the egress guard among `installed`'s services to hold its control server to
+/// the credential it now holds came to, where it did more than hold it at once.
+pub(super) async fn guarded(ctx: &Ctx, installed: &Installed, amid: &Amid<'_>) -> Option<Secured> {
     let now = ctx.seams.clock.now();
-    let secured = crate::seed::run::secured_by(ctx, amid.fillers, &installed.plugin, now).await?;
-    match &secured {
-        crate::seed::run::Secured::Restarted { service } => Some(Propagation::updated(&format!(
+    crate::seed::run::secured_by(ctx, amid.fillers, &installed.plugin, now).await
+}
+
+/// How far the credential reached a guard that came to `secured`; nothing where it has no
+/// control server to hold.
+pub(super) fn told(secured: &Secured) -> Option<Propagation> {
+    match secured {
+        Secured::Restarted { service } => Some(Propagation::updated(&format!(
             "{service}, restarted to take it up"
         ))),
-        crate::seed::run::Secured::Untaken { .. } => {
-            Some(Propagation::failed(GUARD_CONTROL, secured.said()))
-        }
-        crate::seed::run::Secured::Uncontrolled { .. } => None,
+        Secured::Untaken { .. } => Some(Propagation::failed(GUARD_CONTROL, secured.said())),
+        Secured::Uncontrolled { .. } => None,
     }
 }
 

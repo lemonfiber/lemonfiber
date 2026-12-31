@@ -133,7 +133,8 @@ async fn a_guard_that_does_not_answer_is_asked_again_until_its_time_is_up() {
     assert_eq!(
         came,
         Some(Secured::Untaken {
-            why: UNANSWERED.to_owned()
+            why: UNANSWERED.to_owned(),
+            silent: true,
         })
     );
     assert_eq!(asked(&http), 0);
@@ -213,6 +214,7 @@ fn a_guard_skipped_or_offering_nothing_is_said_not_to_have_taken_it_up() {
     let untaken = |why: &str| {
         Some(Secured::Untaken {
             why: why.to_owned(),
+            silent: true,
         })
     };
 

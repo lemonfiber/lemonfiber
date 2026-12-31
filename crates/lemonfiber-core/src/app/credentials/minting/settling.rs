@@ -74,7 +74,16 @@ async fn finished(
     if !secrets.is_unsettled(&setting) {
         return None;
     }
-    let at = replaced_at(ctx, &setting)?;
+    let Some(at) = replaced_at(ctx, &setting) else {
+        let detail = format!(
+            "it is not known whether {service} takes the value in force, and the record of when \
+             it was replaced could not be read. The value before it is kept. {product} seed asks \
+             {service} once that record can be read.",
+            service = secret.of,
+            product = crate::PRODUCT,
+        );
+        return Some(Rotation::unreached(name, &detail, Vec::new()));
+    };
     let unwritten = secrets
         .value(&setting)
         .filter(|_| secrets.is_unwritten(&setting));

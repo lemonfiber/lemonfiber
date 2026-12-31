@@ -145,7 +145,7 @@ async fn a_service_that_does_not_answer_leaves_the_new_password_in_force_and_in_
 #[tokio::test(start_paused = true)]
 async fn a_password_in_doubt_is_not_replaced_again_and_the_one_before_it_stays_kept() {
     let mut ctx = standing("claimed-unanswered-again", &["quiet"]).await;
-    let before = held(&ctx);
+    let (before, handed, started) = (held(&ctx), upstream(&ctx), starting(&ctx));
     let _ = rotating(&ctx).await;
     let after = held(&ctx);
 
@@ -153,7 +153,9 @@ async fn a_password_in_doubt_is_not_replaced_again_and_the_one_before_it_stays_k
 
     assert!(
         again.as_ref().is_some_and(|one| matches!(&one.settled,
-            Settled::ReplacedUnproven { detail } if detail.contains("was not replaced again"))),
+            Settled::ReplacedUnproven { detail } if detail.contains("was not replaced again")
+                && detail.contains("lemonfiber seed asks komga again")
+                && detail.contains("lemonfiber undo "))),
         "{again:?}"
     );
     assert!(same(&held(&ctx), &after));
@@ -161,6 +163,28 @@ async fn a_password_in_doubt_is_not_replaced_again_and_the_one_before_it_stays_k
     answering(&mut ctx, &["theirs", "ours"]);
     let _ = settling(&ctx).await;
     assert!(same(&held(&ctx), &before));
+    assert!(same(&upstream(&ctx), &handed));
+    assert!(same(&starting(&ctx), &started));
+}
+
+/// Without the record of when it was replaced nothing can be asked or put back, so nothing
+/// is made in its place either.
+#[tokio::test(start_paused = true)]
+async fn a_password_in_doubt_whose_record_is_gone_is_not_replaced_again() {
+    let ctx = standing("claimed-unanswered-unrecorded", &["quiet"]).await;
+    let _ = rotating(&ctx).await;
+    let after = held(&ctx);
+    let journal = crate::app::targets::layout(&ctx).map(|paths| paths.journal());
+    assert!(journal.is_some_and(|at| std::fs::remove_file(at).is_ok()));
+
+    let again = rotating(&ctx).await;
+
+    assert!(
+        again.as_ref().is_some_and(|one| matches!(&one.settled,
+            Settled::ReplacedUnproven { detail } if detail.contains("could not be read"))),
+        "{again:?}"
+    );
+    assert!(same(&held(&ctx), &after));
 }
 
 #[tokio::test(start_paused = true)]

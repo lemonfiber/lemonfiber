@@ -104,6 +104,7 @@ async fn through(
             Spoken::Unanswered if ctx.seams.clock.now() >= until => {
                 return Some(Secured::Untaken {
                     why: UNANSWERED.to_owned(),
+                    silent: true,
                 });
             }
             Spoken::Unanswered => tokio::time::sleep(POLL).await,
@@ -132,6 +133,8 @@ pub(crate) enum Secured {
     Untaken {
         /// Why.
         why: String,
+        /// Whether it said nothing of the credential, rather than refusing it.
+        silent: bool,
     },
     /// The guard runs no control server, its plugin handing its adapter no control
     /// credential.
@@ -148,7 +151,7 @@ impl Secured {
             Self::Restarted { service } => {
                 format!("{service} restarted to take up the control credential it was handed")
             }
-            Self::Untaken { why } => format!("{UNTAKEN}: {why}"),
+            Self::Untaken { why, .. } => format!("{UNTAKEN}: {why}"),
             Self::Uncontrolled { service } => format!("{service} {UNCONTROLLED}"),
         }
     }
@@ -158,9 +161,10 @@ impl Secured {
 fn secured_as(state: State) -> Option<Secured> {
     match state {
         State::Restarted { service, .. } => Some(Secured::Restarted { service }),
-        State::Failed { detail: why }
-        | State::Skipped { reason: why }
-        | State::Unmatched { reason: why } => Some(Secured::Untaken { why }),
+        State::Failed { detail: why } => Some(Secured::Untaken { why, silent: false }),
+        State::Skipped { reason: why } | State::Unmatched { reason: why } => {
+            Some(Secured::Untaken { why, silent: true })
+        }
         _ => None,
     }
 }
