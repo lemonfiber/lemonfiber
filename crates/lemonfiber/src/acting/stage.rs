@@ -77,6 +77,16 @@ pub(super) enum Stage {
         /// What it is about to be taken on: one subject, or the forms marked together.
         taken: Taken,
     },
+    /// Holding the question before what is taken stops, under each download that interrupts.
+    Interrupting {
+        /// The action about to be taken.
+        offer: &'static Offer,
+        /// What it is about to be taken on.
+        taken: Taken,
+        /// Each download it interrupts and each client that did not say, and where in it the
+        /// box is; none while that is read.
+        account: Option<Reading>,
+    },
     /// Holding the question before a start installs the parts this build carries that
     /// what was taken holds and this machine has never run, under what is on offer, or
     /// before it gives one approval those installs list.

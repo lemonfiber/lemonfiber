@@ -258,6 +258,7 @@ pub(super) fn a_substitution() -> SubstitutionReport {
         ended: Vec::new(),
         unvetted: None,
         created_again: Vec::new(),
+        restarts: Vec::new(),
         unran: Vec::new(),
         substitution: Substitution {
             capability: "indexer.search".to_owned(),

@@ -413,7 +413,7 @@ fn an_answer_moves_under_the_arrows_and_closes_under_anything_else() {
 #[test]
 fn what_an_action_came_to_moves_the_same_way() {
     let (mut acting, _) = choosing('t', a_listing());
-    acting.pressed(&Press::Accept);
+    taken(&mut acting);
     acting.pressed(&Press::Typed('y'));
     acting.came_to(Err(Box::new(a_failure())));
     let opened = showing(&acting);

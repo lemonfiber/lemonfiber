@@ -68,6 +68,7 @@ mod disturbing;
 pub(crate) mod door;
 mod errand;
 mod installing;
+mod interrupting;
 mod inviting;
 mod lasting;
 mod mending;
@@ -163,6 +164,9 @@ pub(crate) enum Wanted {
     Ask(Command),
     /// Carry this out, and hand what it came to back through [`Acting::came_to`].
     Carry(Command),
+    /// Read what carrying this out would interrupt, and hand it back through
+    /// [`Acting::came_to`].
+    Weigh(Command),
     /// Record what the pane of words has just explained.
     Words,
     /// Gather afresh now rather than at the next tick.
@@ -413,6 +417,11 @@ impl Acting {
             Stage::Confirming { offer, taken } => {
                 offer::confirming(&mut self.stage, offer, taken, press)
             }
+            Stage::Interrupting {
+                offer,
+                taken,
+                account,
+            } => interrupting::interrupting(&mut self.stage, offer, taken, account, press),
             Stage::Running { offer, taken } => offer::running(&mut self.stage, offer, taken, press),
             Stage::Installing {
                 offer,

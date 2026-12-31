@@ -63,6 +63,12 @@ const WALKING: &str = "asking the services";
 /// What the box says while the core is working out what an errand would do.
 const WEIGHING: &str = "working out what this would do";
 
+/// What the box says while the download clients are asked what a stop would interrupt.
+const INTERRUPTS: &str = "asking the download clients what this would interrupt";
+
+/// What going ahead comes to, under the question over what it interrupts.
+const INTERRUPTS_ABOUT: &str = "going ahead interrupts what is named above";
+
 /// The question before a start installs what it offers from this build.
 const INSTALLS: &str = "Install from this build, offline, and start";
 
@@ -117,6 +123,25 @@ fn on_a_key(stage: &Stage, rows: usize, across: usize) -> Option<(String, Vec<Li
         Stage::Confirming { offer, taken } => {
             (titled(offer), confirming(offer, taken, rows, across))
         }
+        Stage::Interrupting {
+            offer,
+            account: None,
+            ..
+        } => (titled(offer), vec![dimmed(INTERRUPTS, across)]),
+        Stage::Interrupting {
+            offer,
+            taken,
+            account: Some(account),
+        } => (
+            titled(offer),
+            agreed(
+                &format!("{} {}", offer.asks, taken.name()),
+                INTERRUPTS_ABOUT,
+                Some(account),
+                rows,
+                across,
+            ),
+        ),
         Stage::Installing {
             offer,
             account,
