@@ -40,6 +40,14 @@ pub(crate) fn placed(installed: &Installed) -> Vec<&str> {
     services.map(|placed| placed.service.as_str()).collect()
 }
 
+/// The plugin called `plugin`, which may go: it is installed, and nothing it places is what
+/// another media server stands in for.
+fn going(ctx: &Ctx, held: &Register, plugin: &str) -> Result<Installed, Box<Problem>> {
+    let going = super::absent::named(held, plugin, NOTHING_TO_REMOVE, "Nothing was removed.")?;
+    super::super::targets::connected::kept_in_place(ctx, &placed(&going))?;
+    Ok(going)
+}
+
 /// Take a plugin off the machine, or say what taking it off would come to.
 ///
 /// # Errors
@@ -54,8 +62,7 @@ pub(crate) async fn remove(
     plugin: &str,
     consent: &super::Consent,
 ) -> Result<crate::plugin::Installs, Box<Problem>> {
-    let going = super::absent::named(&held, plugin, NOTHING_TO_REMOVE, "Nothing was removed.")?;
-    super::super::targets::connected::kept_in_place(ctx, &placed(&going))?;
+    let going = going(ctx, &held, plugin)?;
 
     // Asked before anything is taken, which is the whole of what *before it happens*
     // means: on a rehearsal there is nothing after this, and on a real run the answer

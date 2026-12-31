@@ -26,7 +26,7 @@ use super::super::Ctx;
 use super::writing::{carry_out, nowhere_to_write};
 use super::{proving, verifying};
 use recording::recorded;
-use refused::{another_plugin, installed_as, stuck, unheld};
+use refused::{another_plugin, replaced, stuck, unheld};
 use restoring::restored;
 
 mod owing;
@@ -67,8 +67,7 @@ pub(crate) async fn update(
     let stack_manifest = super::writing::stack_manifest(ctx)?;
     let (mut would, _) =
         super::installing::settled(&stack_manifest, held.installed(), &read, path, from, stamp);
-    let was = installed_as(&held, &would.plugin)?;
-    super::super::targets::connected::kept_by(ctx, &was, &would)?;
+    let was = replaced(ctx, &held, &would)?;
     let stack = &super::super::project::directory(ctx)
         .ok_or_else(|| Box::new(nowhere_to_write(&would.plugin)))?;
     let mut without = held.clone();

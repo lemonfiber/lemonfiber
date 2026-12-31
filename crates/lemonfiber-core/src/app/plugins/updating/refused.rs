@@ -52,15 +52,29 @@ pub(super) fn stuck(was: &Installed) -> Problem {
     .in_state(State::Guided)
 }
 
+/// The version the record holds now, which an update to `would` replaces and which may be
+/// replaced by it.
+///
+/// # Errors
+///
+/// Where none is held, and where another media server stands in for it that `would` does not
+/// say it can stand for.
+pub(super) fn replaced(
+    ctx: &crate::app::Ctx,
+    held: &crate::plugin::Register,
+    would: &Installed,
+) -> Result<Installed, Box<Problem>> {
+    let was = installed_as(held, &would.plugin)?;
+    crate::app::targets::connected::kept_by(ctx, &was, would)?;
+    Ok(was)
+}
+
 /// The version of `plugin` the record holds now, which an update replaces.
 ///
 /// # Errors
 ///
 /// Where the record holds no plugin by that name, so there is nothing to update.
-pub(super) fn installed_as(
-    held: &crate::plugin::Register,
-    plugin: &str,
-) -> Result<Installed, Box<Problem>> {
+fn installed_as(held: &crate::plugin::Register, plugin: &str) -> Result<Installed, Box<Problem>> {
     held.installed()
         .iter()
         .find(|one| one.plugin == plugin)

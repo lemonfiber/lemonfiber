@@ -23,6 +23,7 @@ const THEIR_KEY: &str = "fedcba9876543210fedcba9876543210";
 /// A connection holding [`OUR_KEY`] where `holding`, as the record holds it.
 fn connection(holding: bool) -> Connected {
     Connected {
+        reach: super::super::Reach::Open,
         service: SERVER.to_owned(),
         mark: "a1b2c3".to_owned(),
         server: super::super::Server {

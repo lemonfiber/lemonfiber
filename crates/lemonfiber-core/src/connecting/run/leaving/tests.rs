@@ -2,8 +2,9 @@ use std::sync::Arc;
 
 use lemonfiber_fixtures::http::{Answer, Fake};
 
+use super::super::left_behind;
 use super::super::tests::{asked, at, kept, machine, ours, told, who, ID};
-use super::{left_behind, resumed};
+use super::resumed;
 use crate::app::targets::connected::{recorded, Account, Connected, Reach};
 use crate::app::{Ctx, Leaving, Owning};
 use crate::config::paths::CONNECTED;

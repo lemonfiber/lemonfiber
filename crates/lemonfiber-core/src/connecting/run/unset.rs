@@ -39,7 +39,7 @@ pub(crate) fn unset(ctx: &Ctx) -> Result<Option<Unset>, Box<Problem>> {
 pub(super) fn owed(ctx: &Ctx, over: &StartingOver) -> Result<(), Box<Problem>> {
     kept(
         ctx,
-        Some(Unset {
+        Some(&Unset {
             over: over.clone(),
             started: false,
         }),
@@ -59,8 +59,8 @@ pub(super) fn whole(ctx: &Ctx) -> Result<(), Box<Problem>> {
 }
 
 /// Keep `unset` as what is written down.
-fn kept(ctx: &Ctx, unset: Option<Unset>) -> Result<(), Box<Problem>> {
-    record::keep(targets::beside_env(ctx, UNSET).as_deref(), &unset)
+fn kept(ctx: &Ctx, unset: Option<&Unset>) -> Result<(), Box<Problem>> {
+    record::keep(targets::beside_env(ctx, UNSET).as_deref(), &unset.cloned())
 }
 
 /// Start the request service that owes being set up, just before the stack is wired to it: why
@@ -85,7 +85,7 @@ async fn started(ctx: &Ctx, over: &StartingOver) -> Result<(), String> {
         Ok(()) => {
             let noted = kept(
                 ctx,
-                Some(Unset {
+                Some(&Unset {
                     over: over.clone(),
                     started: true,
                 }),
