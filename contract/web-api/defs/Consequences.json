@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What the answers to a question of setup mean, said beside it before it is answered.",
+  "type": "object",
+  "properties": {
+    "no": {
+      "description": "What does not happen after a no.",
+      "type": "string"
+    },
+    "yes": {
+      "description": "What a yes leaves open, where it leaves anything.",
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "no"
+  ]
+}

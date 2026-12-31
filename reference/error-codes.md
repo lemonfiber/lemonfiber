@@ -817,7 +817,7 @@ that it is a fault of the stack.
 | Code | Name | Severity | Exit | Status | Since | Summary | For the household |
 | ---- | ---- | -------- | ---- | ------ | ----- | ------- | ----------------- |
 | `WATCH-1` | `NOTHING_TO_WATCH` | error | 1 | 500 | 0.2.0 | Raised when a watch is asked for but no data location is configured to watch. | A fault of the stack: not working right now, with whoever runs the house told. |
-| `WATCH-2` | `ALREADY_GONE` | error | 1 | 500 | 0.2.0 | Raised when the data location is already gone when the watch is asked to start. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `WATCH-2` | `ALREADY_GONE` | error | 1 | 500 | 0.2.0 | Raised when a rehearsed watch finds the data location gone. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `WIRE` — choosing what fills a capability
 
