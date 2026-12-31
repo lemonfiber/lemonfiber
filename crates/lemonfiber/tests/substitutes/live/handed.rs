@@ -20,6 +20,10 @@ pub(super) const HELD: &[&str] = &["wired", "already-wired"];
 /// handed it: held already, or started again for it.
 const TAKEN_UP: &[&str] = &["wired", "already-wired", "restarted"];
 
+/// The state a connection is read back in by a seed that hands nothing over and starts nothing
+/// again.
+const SETTLED: &[&str] = &["already-wired"];
+
 /// How long a part started again may take to answer with what it was handed.
 const UP_WITHIN: Duration = Duration::from_secs(60);
 
@@ -45,17 +49,21 @@ pub(super) fn held(seeded: &Ran, called: &str, held_as: &[&str], ours: impl Fn(&
 }
 
 /// Hold the cross-seed tool of `core` to holding the torrent client and the indexer
-/// `indexer` after the seed `seeded`, each taking the credential it was handed.
+/// `indexer` after the seed `seeded`, each taking the credential it was handed, and to a seed
+/// after that starting nothing again.
 ///
 /// # Panics
 ///
 /// Where the seed reports either as anything else, or the tool reads back another.
 pub(super) fn cross_seeding(core: &Core, seeded: &Ran, indexer: &str) {
-    for ending in [" adding to ", " searching every indexer"] {
-        held(seeded, ending, TAKEN_UP, |named| {
-            named.starts_with(CROSS_SEED) && named.contains(ending)
-        });
-    }
+    let came = |seeded: &Ran, held_as: &[&str]| {
+        for ending in [" adding to ", " searching every indexer"] {
+            held(seeded, ending, held_as, |named| {
+                named.starts_with(CROSS_SEED) && named.contains(ending)
+            });
+        }
+    };
+    came(seeded, TAKEN_UP);
     let searched = BTreeSet::from([indexer.to_owned()]);
     let mut read = String::new();
     let holds = waited(UP_WITHIN, || {
@@ -71,6 +79,9 @@ pub(super) fn cross_seeding(core: &Core, seeded: &Ran, indexer: &str) {
         holds,
         "cross-seed does not hold its torrent client and {searched:?}:\n{read}"
     );
+    let again = core.run(&["seed"], "");
+    step(&again, "a seed once cross-seed holds what it was handed");
+    came(&again, SETTLED);
 }
 
 /// Hold the announce watcher of `core` to delivering to each of `services`, each a plugin's
