@@ -21,6 +21,7 @@ pub mod recounting;
 pub mod running;
 pub mod settings;
 pub mod shared;
+pub mod signing;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
 pub mod web;
