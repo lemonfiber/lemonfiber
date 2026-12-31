@@ -1,0 +1,196 @@
+//! What a plugin's service kept in a volume nobody named through an update, one that does not
+//! hold, and a removal.
+
+use lemonfiber_fixtures::handing::Handing;
+use lemonfiber_fixtures::support::Reporting;
+use lemonfiber_fixtures::volumed::Volumed;
+use lemonfiber_ports::docker::{Health, Lifecycle};
+
+use super::*;
+use crate::app::fixtures::{paths, FakeArchive};
+use crate::archive::{Archiving, Space};
+
+/// The new version, which mounts a directory of its own where the old one had a volume.
+fn mounting() -> String {
+    next().replace(
+        "[[proof]]",
+        "[[service.mount]]\nfrom = \"library\"\nto = \"/library\"\n\n[[proof]]",
+    )
+}
+
+/// The volume the books lie in.
+fn volume() -> String {
+    Volumed::given(1)
+}
+
+/// A machine with the old version installed, a book in its volume, its container doing
+/// `lifecycle`, and `available` bytes free.
+async fn keeping(
+    name: &str,
+    lifecycle: Lifecycle,
+    available: u64,
+) -> (Ctx, Arc<Recording>, Arc<Volumed>) {
+    let runner = Arc::new(Recording::answering(Ok(spoke(""))));
+    let mut ctx = proving(name, runner.clone(), answering(200));
+    let installed = installing(&ctx, &source(name, PROVING)).await;
+    assert_eq!(counted(installed), Some(1));
+    let volumes = Volumed::holding(&[(volume().as_str(), &[("Author/a.epub", "a book")])]);
+    volumes.had("id-komga", &volume(), "/library");
+    ctx.seams.engine = Arc::new(Reporting::holding(&["komga"], lifecycle, Health::None));
+    ctx.seams.engine_volumes = volumes.clone();
+    ctx.archives = Some(Archiving {
+        paths: paths(),
+        vault: Arc::new(FakeArchive {
+            space: Ok(Space {
+                needed: 0,
+                available,
+            }),
+            ..FakeArchive::roomy()
+        }),
+    });
+    (ctx, runner, volumes)
+}
+
+/// Where the book at `inside` of the mount tree is.
+fn book(ctx: &Ctx, inside: &str) -> PathBuf {
+    let stack = crate::app::project::directory(ctx).unwrap_or_default();
+    crate::plugin::mount_tree(&stack, "komga")
+        .join(inside)
+        .join("Author/a.epub")
+}
+
+/// How often `runner` was told `verb`.
+fn told(runner: &Recording, verb: &str) -> usize {
+    let seen = runner.seen();
+    seen.iter()
+        .filter(|command| command.iter().any(|word| word == verb))
+        .count()
+}
+
+#[tokio::test]
+async fn an_update_brings_the_books_along_before_the_container_goes() {
+    let (ctx, _, volumes) = keeping("bringing-held", Lifecycle::Exited, u64::MAX).await;
+
+    let done = update(updating(&ctx, &source("bringing-held-next", &mounting())).await);
+
+    assert_eq!(done.as_ref().map(|one| one.install.recorded), Some(true));
+    let carried: Vec<(usize, u64)> = done
+        .iter()
+        .flat_map(|one| &one.carried_over.carried)
+        .map(|one| (one.files, one.bytes))
+        .collect();
+    assert_eq!(carried, [(1, 6)]);
+    let kept = std::fs::read_to_string(book(&ctx, "library"));
+    assert_eq!(kept.ok().as_deref(), Some("a book"));
+    assert!(document(&ctx).contains("library:/library"));
+    assert!(volumes.handed_over().contains(&volume()));
+}
+
+#[tokio::test]
+async fn an_update_that_does_not_hold_puts_the_old_version_back_on_the_books() {
+    let (ctx, _, _) = keeping("bringing-back", Lifecycle::Exited, u64::MAX).await;
+    let ctx = ctx.with_http(answering(503));
+
+    let failed = update(updating(&ctx, &source("bringing-back-next", &mounting())).await);
+
+    assert!(failed.as_ref().is_some_and(|one| one.restored.is_some()));
+    assert_eq!(on(&ctx).await.as_deref(), Some("1.2.0"));
+    let kept = std::fs::read_to_string(book(&ctx, "library"));
+    assert_eq!(kept.ok().as_deref(), Some("a book"));
+    let now = document(&ctx);
+    assert!(
+        now.contains(PINNED) && now.contains("library:/library"),
+        "{now}"
+    );
+    let register = crate::app::plugins::read(&ctx).unwrap_or_default();
+    let mounts: Vec<String> = register
+        .installed()
+        .iter()
+        .flat_map(|one| &one.services)
+        .flat_map(|placed| &placed.fields.mount)
+        .map(|mount| mount.to.clone())
+        .collect();
+    assert_eq!(mounts, ["/library"]);
+}
+
+#[tokio::test]
+async fn an_update_without_room_for_the_books_is_refused_and_changes_nothing() {
+    let (ctx, runner, _) = keeping("bringing-cramped", Lifecycle::Running, 1).await;
+    let before = document(&ctx);
+    let removed = told(&runner, "rm");
+
+    let refused = updating(&ctx, &source("bringing-cramped-next", &mounting())).await;
+
+    assert_eq!(refusal(refused), "PLUGIN-61");
+    assert_eq!(told(&runner, "rm"), removed, "no container was taken off");
+    assert_eq!(told(&runner, "stop"), 0, "nothing was stopped");
+    assert_eq!(on(&ctx).await.as_deref(), Some("1.2.0"));
+    assert_eq!(document(&ctx), before);
+    assert!(!book(&ctx, "library").exists());
+}
+
+#[tokio::test]
+async fn a_removal_leaves_the_books_in_a_directory_named_after_where_they_were() {
+    let (ctx, _, _) = keeping("bringing-removed", Lifecycle::Exited, u64::MAX).await;
+
+    let done = removal(removing(&ctx, "komga").await);
+
+    let to: Vec<String> = done
+        .iter()
+        .flat_map(|one| &one.carried_over.carried)
+        .map(|one| one.to.clone())
+        .collect();
+    let library = book(&ctx, "library");
+    assert!(library.exists());
+    let named = library
+        .ancestors()
+        .nth(2)
+        .map(|at| at.display().to_string());
+    assert_eq!(to, Vec::from_iter(named));
+}
+
+#[tokio::test]
+async fn a_removal_is_refused_where_the_books_cannot_come_along_unless_they_are_to_stay() {
+    let (ctx, runner, volumes) = keeping("bringing-kept", Lifecycle::Exited, u64::MAX).await;
+    let mut ctx = ctx;
+    ctx.seams.trees = Handing::unpacking_nothing();
+    let removed = told(&runner, "rm");
+
+    let refused = removing(&ctx, "komga").await;
+
+    let said = format!("{refused:?}");
+    assert!(said.contains("--leave-volumes"), "{said}");
+    assert_eq!(refusal(refused), "PLUGIN-61");
+    assert_eq!(told(&runner, "rm"), removed);
+    assert_eq!(on(&ctx).await.as_deref(), Some("1.2.0"));
+
+    let read = volumes.handed_over().len();
+    let left = answered(
+        &ctx,
+        Asked::Remove {
+            plugin: "komga".to_owned(),
+            consent: super::super::Consent::default(),
+            leaves_volumes: true,
+        },
+    )
+    .await;
+
+    assert_eq!(removal(left).map(|one| one.removed), Some(true));
+    assert_eq!(volumes.handed_over().len(), read, "no volume was read");
+}
+
+#[tokio::test]
+async fn a_removal_whose_place_for_the_books_holds_others_is_refused() {
+    let (ctx, _, _) = keeping("bringing-occupied", Lifecycle::Exited, u64::MAX).await;
+    let theirs = book(&ctx, "library");
+    assert!(theirs
+        .parent()
+        .is_some_and(|above| std::fs::create_dir_all(above).is_ok()));
+    assert!(std::fs::write(&theirs, "theirs").is_ok());
+
+    let refused = removing(&ctx, "komga").await;
+
+    assert_eq!(refusal(refused), "PLUGIN-61");
+    let kept = std::fs::read_to_string(&theirs);
+    assert_eq!(kept.ok().as_deref(), Some("theirs"));
+}

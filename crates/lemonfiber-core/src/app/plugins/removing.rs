@@ -46,7 +46,7 @@ pub(crate) async fn remove(
     ctx: &Ctx,
     held: Register,
     plugin: &str,
-    consent: &super::Consent,
+    (consent, leaves_volumes): (&super::Consent, bool),
 ) -> Result<crate::plugin::Installs, Box<Problem>> {
     let going = super::absent::named(&held, plugin, NOTHING_TO_REMOVE, "Nothing was removed.")?;
 
@@ -121,6 +121,7 @@ pub(crate) async fn remove(
                 removed: false,
                 went_back,
                 ended,
+                carried_over: crate::model::CarriedOver::default(),
             },
             (offer, crate::seed::run::Followed::default()),
         ));
@@ -130,6 +131,13 @@ pub(crate) async fn remove(
     ctx.narrator
         .say(&interrupting(&going.plugin, &interrupts))
         .await;
+
+    let over = if leaves_volumes {
+        crate::model::CarriedOver::default()
+    } else {
+        let stack = super::super::project::directory(ctx).unwrap_or_default();
+        super::bringing_along::before_a_removal(ctx, &going, &stack).await?
+    };
 
     // Off the machine before the files that describe it go back.
     let stayed = !taken_off(ctx, &going).await;
@@ -195,6 +203,7 @@ pub(crate) async fn remove(
             removed: true,
             went_back,
             ended,
+            carried_over: over,
         },
         (offer, followed),
     ))

@@ -128,6 +128,7 @@ pub(super) fn asked_for(action: &str, given: Arguments) -> Result<Command, Refus
         _ => Asked::Remove {
             plugin: plugin.ok_or_else(|| needs("plugin"))?,
             consent,
+            leaves_volumes: false,
         },
     };
     Ok(Command::Plugins(asked))

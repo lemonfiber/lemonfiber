@@ -37,9 +37,14 @@ pub(crate) fn plugin(read: PluginCommand) -> Result<Under, u8> {
             },
         },
         PluginCommand::Installed => Plugins::Installed,
-        PluginCommand::Remove { plugin, offer } => Plugins::Remove {
+        PluginCommand::Remove {
+            plugin,
+            offer,
+            leave_volumes,
+        } => Plugins::Remove {
             plugin,
             consent: consented(offer, Vec::new(), &[])?,
+            leaves_volumes: leave_volumes,
         },
         PluginCommand::Prove { plugin, offer } => Plugins::Prove {
             plugin,

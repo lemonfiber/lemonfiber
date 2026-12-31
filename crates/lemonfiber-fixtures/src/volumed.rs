@@ -95,6 +95,11 @@ impl Volumed {
         });
     }
 
+    /// The volume `volume` holds the file `name` with `text` from now on.
+    pub fn wrote(&self, volume: &str, name: &str, text: &str) {
+        self.put(volume, name, Held::File(text.to_owned()));
+    }
+
     /// The volume `volume` holds a link called `name` to `target`.
     pub fn link(&self, volume: &str, name: &str, target: &str) {
         self.put(volume, name, Held::Link(target.to_owned()));

@@ -608,6 +608,7 @@ async fn removing_a_moved_guard_is_refused_naming_the_release() {
         let removed = crate::app::plugins::plugins(
             &ctx,
             &Asked::Remove {
+                leaves_volumes: false,
                 plugin: GATE.to_owned(),
                 consent: crate::app::plugins::Consent {
                     agreement: agreement.map(str::to_owned),

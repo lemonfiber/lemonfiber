@@ -516,6 +516,7 @@ fn taught_to_report() -> Vec<Command> {
             consent: plugins::Consent::default(),
         }),
         Command::Plugins(plugins::Asked::Remove {
+            leaves_volumes: false,
             plugin: "komga".to_owned(),
             consent: plugins::Consent::default(),
         }),

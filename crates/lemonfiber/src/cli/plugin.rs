@@ -171,6 +171,10 @@ pub enum PluginCommand {
         /// The offer being answered, as the run that made it printed it.
         #[arg(long, value_name = "NAME")]
         offer: Option<String>,
+        /// Leave what its services keep in Docker volumes without a name there, instead of
+        /// copying it to a directory first. Only Docker lists those volumes afterwards.
+        #[arg(long)]
+        leave_volumes: bool,
     },
     /// Ask an installed plugin's adapters again whether they speak what they declare, and
     /// run each proof it declares that runs its image's own program again.

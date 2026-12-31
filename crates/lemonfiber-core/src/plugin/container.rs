@@ -289,7 +289,7 @@ pub(super) fn tmpfs(placed: &Placed) -> impl Iterator<Item = &String> {
 
 /// Whether every path the record keeps for the service is one the model allows, and no
 /// two of them land at one target.
-pub(super) fn sound(placed: &Placed) -> bool {
+pub(crate) fn sound(placed: &Placed) -> bool {
     is_target(&placed.config_path, true)
         && mounts(placed).count() == placed.fields.mount.len()
         && placed

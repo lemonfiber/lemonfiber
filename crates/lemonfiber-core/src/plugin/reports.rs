@@ -166,6 +166,10 @@ pub struct Removal {
     /// hold the credential.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub ended: Vec<crate::credential::Ended>,
+    /// What was done with the files its services kept in volumes nobody named, before their
+    /// containers were taken off. Absent where there were none, and on a reading.
+    #[serde(default, skip_serializing_if = "crate::model::CarriedOver::is_empty")]
+    pub carried_over: crate::model::CarriedOver,
 }
 
 /// Where an update did not hold: what putting the version it replaced back came to.
@@ -216,6 +220,10 @@ pub struct Update {
     /// proved and what the stack's checks made of it — the same one an install gives,
     /// because it is the same work. `recorded` is whether the update holds.
     pub install: Install,
+    /// What was done with the files its services kept in volumes nobody named, before their
+    /// containers were taken off. Absent where there were none, and on a reading.
+    #[serde(default, skip_serializing_if = "crate::model::CarriedOver::is_empty")]
+    pub carried_over: crate::model::CarriedOver,
     /// Each starting file whose placeholders the new version changes, as the installed
     /// version shipped it and as the new one ships it. The file on the machine is left as
     /// it is, so this is what it was seeded from set against what the new version would

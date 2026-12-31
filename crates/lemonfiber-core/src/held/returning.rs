@@ -11,7 +11,7 @@ use std::path::{Component, Path, PathBuf};
 
 use tar::EntryType;
 
-use super::entries::{Entry, Metered, Taken, Tree, RAISED};
+use super::entries::{is_reserved, Entry, Metered, Taken, Tree, RAISED};
 use crate::copying::Meter;
 use crate::ports::docker::TREES;
 
@@ -257,6 +257,9 @@ fn engines_name(name: &Path, trees: &[Tree]) -> Result<Option<PathBuf>> {
         .all(|part| matches!(part, Component::Normal(_)))
     {
         return Err(refused(name, "climbs out of its directory"));
+    }
+    if is_reserved(rest) {
+        return Err(refused(name, "has a name only a restore gives"));
     }
     let tree = Path::new(TREES).join(place.to_string());
     Ok(Some(if rest.as_os_str().is_empty() {

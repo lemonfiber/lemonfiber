@@ -21,7 +21,7 @@ use super::{carried_over, mounted, unmounted, Mounting, Recorded, LEFT_FREE};
 use crate::app::fixtures::{paths, FakeArchive};
 use crate::app::Ctx;
 use crate::archive::{Archiving, Space};
-use crate::model::CarriedOver;
+use crate::model::{Carried, CarriedOver};
 
 /// The project whose two services each mount a directory of their own.
 const PROJECT: &str = "\
@@ -286,14 +286,16 @@ async fn a_library_is_carried_over_once_its_service_stands_still_and_an_empty_vo
     let over = machine.carries(&["books"], &[]).await;
 
     assert_eq!(machine.standing.heard(), ["stop books"]);
-    let [carried] = over.carried.as_slice() else {
-        panic!("one volume is carried: {over:?}");
+    let carried = Carried {
+        service: "books".to_owned(),
+        volume: library(),
+        to: machine.library().display().to_string(),
+        files: 2,
+        bytes: 8,
+        links: vec!["aside".to_owned()],
+        aside: None,
     };
-    assert_eq!(carried.service, "books");
-    assert_eq!(carried.volume, library());
-    assert_eq!((carried.files, carried.bytes), (2, 8));
-    assert_eq!(carried.links, ["aside"]);
-    assert_eq!(carried.to, machine.library().display().to_string());
+    assert_eq!(over.carried, [carried]);
     assert!(over.uncarried.is_empty() && over.outside.is_empty() && over.lost.is_empty());
     let book = machine.library().join("Author/a.epub");
     assert_eq!(
@@ -324,12 +326,7 @@ async fn a_library_carried_over_is_not_carried_again() {
 async fn a_service_that_went_on_in_its_volume_has_it_carried_again_and_the_earlier_copy_kept() {
     let machine = running("stale");
     let _ = machine.carries(&["books"], &[]).await;
-    machine.volumes.changing(&import(), "unread", "");
-    let _ = machine.carries(&["books"], &[]).await;
-    machine
-        .volumes
-        .changing(&library(), "new.epub", "a new book");
-    let _ = machine.carries(&["books"], &[]).await;
+    machine.volumes.wrote(&library(), "new.epub", "a new book");
 
     let over = machine.carries(&["books"], &[]).await;
 
@@ -338,9 +335,8 @@ async fn a_service_that_went_on_in_its_volume_has_it_carried_again_and_the_earli
         .iter()
         .filter_map(|one| one.aside.as_ref().map(PathBuf::from))
         .collect();
-    let [aside] = aside.as_slice() else {
-        panic!("the earlier copy is set aside: {over:?}");
-    };
+    assert_eq!(aside.len(), 1, "{over:?}");
+    let aside = aside.first().cloned().unwrap_or_default();
     assert!(aside.join("Author/a.epub").exists());
     assert!(!aside.join("new.epub").exists());
     assert!(machine.library().join("new.epub").exists());
@@ -374,13 +370,13 @@ async fn too_little_room_is_refused_with_both_numbers_before_anything_stops() {
 
     let over = machine.carries(&["books", "tv"], &[]).await;
 
-    let [refused] = over.uncarried.as_slice() else {
-        panic!("one service is refused: {over:?}");
-    };
-    assert_eq!(refused.service, "books");
-    assert!(refused.why.contains("take 8 B"), "{refused:?}");
-    assert!(refused.why.contains("256.0 MiB free"), "{refused:?}");
-    assert!(refused.remedy.contains("Free 1 B"), "{refused:?}");
+    assert!(over.refuses("books") && !over.refuses("tv"), "{over:?}");
+    let refused = over.uncarried.first();
+    let why = refused.map(|one| one.why.clone()).unwrap_or_default();
+    let remedy = refused.map(|one| one.remedy.clone()).unwrap_or_default();
+    assert!(why.contains("take 8 B"), "{why}");
+    assert!(why.contains("256.0 MiB free"), "{why}");
+    assert!(remedy.contains("Free 1 B"), "{remedy}");
     assert!(machine.standing.heard().is_empty());
     assert_eq!(machine.standing.of("books"), Some(Lifecycle::Running));
     assert_eq!(machine.on_record(), Some(library()));

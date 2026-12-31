@@ -578,6 +578,7 @@ fn a_removal_that_left_something_standing_exits_as_a_refusal() {
             installed: Vec::new(),
             install: None,
             removal: Some(lemonfiber_core::plugin::Removal {
+                carried_over: lemonfiber_core::model::CarriedOver::default(),
                 plugin: "komga".to_owned(),
                 ended: Vec::new(),
                 interrupts: vec!["komga".to_owned()],
@@ -644,6 +645,7 @@ fn an_update_that_did_not_hold_exits_as_a_refusal() {
             install: None,
             removal: None,
             update: Some(Box::new(lemonfiber_core::plugin::Update {
+                carried_over: lemonfiber_core::model::CarriedOver::default(),
                 plugin: "komga".to_owned(),
                 from: "1.2.0".to_owned(),
                 to: "1.3.0".to_owned(),

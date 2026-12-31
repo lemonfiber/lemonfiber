@@ -522,6 +522,20 @@ codes! {
             whose image it signs.",
         household: fault,
     }
+    /// Raised where an update or a removal would take off a container whose service keeps
+    /// files in a volume nobody named, and those files could not be carried over.
+    FILES_NOT_CARRIED = "PLUGIN-61" {
+        severity: Error,
+        status: 409,
+        since: "0.20.0",
+        meaning: "A plugin's service keeps files in a Docker volume without a name, which only \
+            its container points to. They could not be copied to a directory of the service's \
+            own, so the plugin was neither updated nor removed: its container and its volume \
+            are as they were.",
+        remedy: "Do what the message says, then ask for the same again. A removal can also \
+            leave the files in the volume, where you ask for that.",
+        household: fault,
+    }
     /// Raised where a plugin is asked nothing of a capability, since it answered outside that
     /// contract.
     OUTSIDE_ITS_CONTRACT = "PLUGIN-60" {

@@ -39,6 +39,7 @@ use super::Ctx;
 // here that reaches a service and a container engine should be the one thing a
 // reader has to hold a seam in mind for.
 mod absent;
+mod bringing_along;
 mod bringing_back;
 mod reversing;
 pub(crate) use reversing::{left_behind, still_running};
@@ -171,6 +172,8 @@ pub enum Asked {
         /// The offer this answers, or nothing for the reading. A removal sends nothing
         /// anywhere, so it approves no pair.
         consent: Consent,
+        /// Whether what its services keep in volumes nobody named is left there.
+        leaves_volumes: bool,
     },
     /// Replace an installed plugin with the version at this source, as one operation
     /// that either holds or leaves the version it replaced in place.
@@ -320,8 +323,18 @@ async fn acted(ctx: &Ctx, action: &Asked) -> Result<Installs, Box<Problem>> {
             ))
             .await
         }
-        Asked::Remove { plugin, consent } => {
-            Box::pin(removing::remove(ctx, held, plugin, consent)).await
+        Asked::Remove {
+            plugin,
+            consent,
+            leaves_volumes,
+        } => {
+            Box::pin(removing::remove(
+                ctx,
+                held,
+                plugin,
+                (consent, *leaves_volumes),
+            ))
+            .await
         }
         Asked::Prove { plugin, consent } => {
             Box::pin(reproving::prove(ctx, held, plugin, consent)).await

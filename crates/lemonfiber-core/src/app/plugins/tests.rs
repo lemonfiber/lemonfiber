@@ -308,7 +308,15 @@ pub(super) async fn answered(
             source,
             consent,
         },
-        Asked::Remove { plugin, .. } => Asked::Remove { plugin, consent },
+        Asked::Remove {
+            plugin,
+            leaves_volumes,
+            ..
+        } => Asked::Remove {
+            plugin,
+            consent,
+            leaves_volumes,
+        },
         Asked::Update {
             plugin,
             source,
@@ -424,6 +432,7 @@ async fn removing(ctx: &Ctx, plugin: &str) -> Result<Installs, Box<crate::error:
         Asked::Remove {
             plugin: plugin.to_owned(),
             consent: super::Consent::default(),
+            leaves_volumes: false,
         },
     )
     .await
@@ -583,6 +592,7 @@ fn entry_in(text: &str) -> String {
 
 mod awaiting;
 mod behind;
+mod bringing;
 mod browsing;
 mod building;
 mod cataloguing;

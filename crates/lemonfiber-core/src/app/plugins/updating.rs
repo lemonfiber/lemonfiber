@@ -132,6 +132,13 @@ pub(crate) async fn update(
         .say(&stopping(&was, &would, &account.interrupts))
         .await;
 
+    // What its services keep in volumes nobody named comes along first, since only their
+    // containers point to it, and stays with the version installed whatever comes next.
+    let over = super::bringing_along::before_an_update(ctx, (&was, &would), stack).await?;
+    let was = super::bringing_along::with_filled(&was, &would, stack, &over);
+    let held = super::bringing_along::on_record(ctx, &held, &was, &over)?;
+    account.carried_over = over;
+
     // The installed version comes off. Where its containers will not, nothing else has
     // been touched yet, and that is the last point at which that can be said.
     if !proving::removed(ctx, &was, stack).await {
@@ -290,6 +297,7 @@ fn started(
             waiting: Vec::new(),
             secured: None,
         },
+        carried_over: crate::model::CarriedOver::default(),
         reshipped: Vec::new(),
         stopped: None,
         restored: None,

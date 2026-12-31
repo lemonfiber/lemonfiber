@@ -18,7 +18,7 @@ use crate::held::entries::{Entry, Measured, Taken, Tree};
 use crate::held::passage::{passage, Entrance, UNREAD};
 use crate::held::returning::{compared, given, Differs};
 use crate::held::switching::Place;
-use crate::held::{deleted, keep, measured, Directory, Refused, Service};
+use crate::held::{deleted, everything, keep, measured, Directory, Refused, Service};
 use crate::ports::docker::{EngineVolumes, Failure, Giving, Owner, Taking, Trees, Unmoved};
 
 /// What a copy on its way into a mount is called, after the mount.
@@ -81,7 +81,7 @@ fn service(owner: &Owner, at: &Path) -> Service {
     Service {
         owner: owner.clone(),
         directories: vec![Directory {
-            place: Place::new(at.to_path_buf(), false),
+            place: Place::new(at.to_path_buf()),
             tree: whole(),
         }],
     }
@@ -112,9 +112,24 @@ pub fn made_beside(mount: &Path) -> [PathBuf; 2] {
 ///
 /// # Errors
 ///
-/// Where the engine does not hand it over.
+/// Where the engine does not hand it over, and where something at the top of it has a name
+/// lemonfiber gives its own copies, which no copy takes.
 pub async fn weighed(volume: &Volume<'_>, owner: &Owner) -> Result<Measured, Unmoved> {
-    measured(volume, &service(owner, Path::new(""))).await
+    let holds = everything(volume, &service(owner, Path::new(""))).await?;
+    let entries = holds.taken.entries.iter().map(|entry| &entry.name);
+    let reserved = entries
+        .chain(&holds.taken.apart)
+        .filter_map(|name| name.components().nth(1))
+        .map(|top| top.as_os_str().to_string_lossy())
+        .find(|top| Place::is_ours(top));
+    match reserved {
+        None => Ok(holds),
+        Some(name) => Err(Unmoved::Here {
+            reason: format!(
+                "it holds {name}, a name lemonfiber gives its own copies, so it would be left out"
+            ),
+        }),
+    }
 }
 
 /// Take away what a copy into `mount` that was cut off left beside it. A link there is taken

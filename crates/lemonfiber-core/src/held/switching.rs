@@ -4,13 +4,20 @@
 //! Renames and nothing else: each works on a directory whoever owns what is in it, since the
 //! directory above it is the operator's. A directory that is a mount point cannot be renamed,
 //! and one that keeps what a copy does not hold must stay, so the entries of either are moved
-//! one by one within it, from a record written before the first.
+//! one by one within it, from a record written before the first and kept where no service can
+//! write.
 
-use std::ffi::OsString;
-use std::io::{Error, ErrorKind, Result, Write};
+use std::ffi::{OsStr, OsString};
+use std::io::{Error, ErrorKind, Result};
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
+
+mod before;
+mod record;
+
+pub use before::{returned, Before};
+use record::Record;
 
 /// What the copy that is to go into a place is called, beside it or in it.
 const RESTORING: &str = "restoring";
@@ -25,8 +32,11 @@ const DISCARDED: &str = "discarded";
 /// found.
 const KEPT: &str = "kept";
 
-/// The record of a switch inside a directory.
+/// The record of a switch inside a directory of lemonfiber's own.
 const RECORD: &str = ".switching";
+
+/// What a record is called while it is written.
+const WRITING: &str = ".switching.writing";
 
 /// Whether `what` is what a switch adds to the name of a directory, a moment included.
 fn is_given(what: &str) -> bool {
@@ -45,21 +55,16 @@ pub struct Place {
 }
 
 /// How a copy takes the place of what is at a directory.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 enum How {
     /// The directory itself is renamed.
     Renamed,
-    /// Every entry of it is, the directory being a mount point.
-    Emptied,
-    /// Each entry the copy has one of is, and any other stays.
+    /// Every entry of it is, the directory being a mount point, as the file named here
+    /// records. Without one it can be copied and not switched.
+    Emptied(Option<PathBuf>),
+    /// Each entry the copy has one of is, and any other stays. The directory is lemonfiber's
+    /// own and holds the record.
     Merged,
-}
-
-/// The entries a switch within a directory takes out of it and puts in it.
-#[derive(Debug, Serialize, Deserialize)]
-struct Record {
-    before: Vec<OsString>,
-    after: Vec<OsString>,
 }
 
 impl Place {
@@ -67,10 +72,18 @@ impl Place {
     /// nothing a service or an operator keeps there.
     #[must_use]
     pub fn is_ours(name: &str) -> bool {
-        name == RECORD
+        Self::is_reserved(OsStr::new(name))
             || name
                 .rsplit_once('.')
                 .is_some_and(|(_, what)| is_given(what))
+    }
+
+    /// Whether `name` is one a switch gives in a directory whose entries it moves: no copy holds
+    /// an entry of that name at its top.
+    #[must_use]
+    pub fn is_reserved(name: &OsStr) -> bool {
+        let name = name.to_string_lossy();
+        name == RECORD || name == WRITING || name.strip_prefix('.').is_some_and(is_given)
     }
 
     /// Put right what an act cut off at any point left at each of `places`: what it had only
@@ -79,14 +92,15 @@ impl Place {
     ///
     /// # Errors
     ///
-    /// What the platform said where one of them cannot be read or renamed.
+    /// What the platform said where one of them cannot be read or renamed, and where something
+    /// that is no directory lies where only a switch puts one.
     pub fn found(places: &[Self], time: u64) -> Result<Found> {
         let mut found = Found::default();
         for place in places {
             let replaced = place.named(REPLACED);
             if let Some(record) = place.recorded()? {
                 place.unwound(&record)?;
-            } else if there(&replaced) {
+            } else if place.stands(&replaced)? {
                 if !there(&place.at) {
                     std::fs::rename(&replaced, &place.at)?;
                 } else if !place.is_within() || std::fs::remove_dir(&replaced).is_err() {
@@ -101,15 +115,27 @@ impl Place {
         Ok(found)
     }
 
-    /// The directory `at`, which is a mount point where `mounted`.
+    /// The directory `at`, which is no mount point.
     #[must_use]
-    pub const fn new(at: PathBuf, mounted: bool) -> Self {
-        let how = if mounted { How::Emptied } else { How::Renamed };
-        Self { at, how }
+    pub const fn new(at: PathBuf) -> Self {
+        Self {
+            at,
+            how: How::Renamed,
+        }
     }
 
-    /// The directory `at`, whose entries are replaced where the copy has one of that name and
-    /// stay where it has none.
+    /// The mount point `at`, a switch of which is recorded in the file `record`, one no service
+    /// can write.
+    #[must_use]
+    pub const fn mounted(at: PathBuf, record: Option<PathBuf>) -> Self {
+        Self {
+            at,
+            how: How::Emptied(record),
+        }
+    }
+
+    /// The directory `at` of lemonfiber's own, whose entries are replaced where the copy has one
+    /// of that name and stay where it has none.
     #[must_use]
     pub const fn merged(at: PathBuf) -> Self {
         Self {
@@ -119,9 +145,9 @@ impl Place {
     }
 
     /// The directory at `path`, or the one it leads to where it is a link: that one is put
-    /// aside and never the link.
+    /// aside and never the link. A switch of a mount point is recorded in the file `record`.
     #[must_use]
-    pub fn of(path: &Path) -> Self {
+    pub fn of(path: &Path, record: Option<PathBuf>) -> Self {
         let linked = std::fs::symlink_metadata(path).is_ok_and(|meta| meta.is_symlink());
         let at = if linked {
             path.canonicalize()
@@ -129,13 +155,41 @@ impl Place {
             std::path::absolute(path)
         };
         let at = at.unwrap_or_else(|_| path.to_path_buf());
-        let mounted = lemonfiber_platform::fs::is_mount_point(&at);
-        Self::new(at, mounted)
+        if lemonfiber_platform::fs::is_mount_point(&at) {
+            Self::mounted(at, record)
+        } else {
+            Self::new(at)
+        }
     }
 
     /// Whether the copy is staged in the directory and its entries are switched one by one.
     fn is_within(&self) -> bool {
         self.how != How::Renamed
+    }
+
+    /// The file a switch within the directory is recorded in, where it has one.
+    fn record(&self) -> Option<PathBuf> {
+        match &self.how {
+            How::Renamed => None,
+            How::Emptied(record) => record.clone(),
+            How::Merged => Some(self.at.join(RECORD)),
+        }
+    }
+
+    /// Whether anything lies at `path`, one of this place's own.
+    ///
+    /// # Errors
+    ///
+    /// Where it lies inside the directory and is no directory itself, a link included: a switch
+    /// made none, and nothing is moved through it.
+    fn stands(&self, path: &Path) -> Result<bool> {
+        match std::fs::symlink_metadata(path) {
+            Ok(meta) if self.is_within() && !meta.is_dir() => Err(Error::new(
+                ErrorKind::InvalidData,
+                format!("{} is no directory lemonfiber made", path.display()),
+            )),
+            found => Ok(found.is_ok()),
+        }
     }
 
     /// The directory itself.
@@ -189,8 +243,12 @@ impl Place {
         };
         let mut found: Vec<PathBuf> = among_them
             .into_iter()
-            .filter(|name| name.to_string_lossy().starts_with(stem.as_ref()))
+            .filter(|name| {
+                let name = name.to_string_lossy();
+                name.starts_with(stem.as_ref()) && Self::is_ours(&name)
+            })
             .map(|name| among.join(name))
+            .filter(|path| self.stands(path).is_ok())
             .collect();
         found.sort();
         Ok(found)
@@ -209,10 +267,7 @@ impl Place {
     fn entries(&self) -> Result<Vec<OsString>> {
         Ok(names(&self.at)?
             .into_iter()
-            .filter(|name| {
-                let name = name.to_string_lossy();
-                name != RECORD && !name.strip_prefix('.').is_some_and(is_given)
-            })
+            .filter(|name| !Self::is_reserved(name))
             .collect())
     }
 
@@ -226,6 +281,7 @@ impl Place {
                 .chain([Rename(staged, self.at.clone())])
                 .collect());
         }
+        self.stands(&staged)?;
         let (mut before, after) = (self.entries()?, names(&staged)?);
         if self.how == How::Merged {
             before.retain(|name| after.contains(name));
@@ -239,21 +295,33 @@ impl Place {
                     .map(|name| Rename(staged.join(name), self.at.join(name))),
             )
             .collect();
+        let file = self.record().ok_or_else(|| {
+            Error::other("lemonfiber has no directory of its own to record the switch in")
+        })?;
         std::fs::create_dir(&replaced)?;
-        self.record(&Record { before, after })?;
+        let _ = lemonfiber_platform::fs::sync_directory(&self.at);
+        record::keep(&file, &self.at, Record { before, after })?;
         Ok(renames)
     }
 
-    /// Write `record` whole before anything it names is moved.
-    fn record(&self, record: &Record) -> Result<()> {
-        let mut file = std::fs::File::create(self.at.join(RECORD))?;
-        file.write_all(&serde_json::to_vec(record)?)?;
-        file.sync_all()
-    }
-
     /// Put every entry a switch cut off inside this directory moved back where it was.
+    ///
+    /// # Errors
+    ///
+    /// Where what it took out is not there, such as on a disk that is not mounted: the record
+    /// stays then.
     fn unwound(&self, record: &Record) -> Result<()> {
         let (staged, replaced) = (self.staged(), self.named(REPLACED));
+        self.stands(&staged)?;
+        if !self.stands(&replaced)? {
+            return Err(Error::new(
+                ErrorKind::NotFound,
+                format!(
+                    "{}, which a restore put aside, is not there",
+                    replaced.display()
+                ),
+            ));
+        }
         for name in &record.after {
             let new = !record.before.contains(name) || there(&replaced.join(name));
             if new && there(&self.at.join(name)) {
@@ -270,24 +338,20 @@ impl Place {
 
     /// Take away what a switch inside this directory needed, once nothing is in it.
     fn closed(&self) -> Result<()> {
-        gone(std::fs::remove_file(self.at.join(RECORD)))?;
+        self.ended()?;
         gone(std::fs::remove_dir(self.named(REPLACED)))
     }
 
-    /// The record of a switch cut off inside this place, where there is one. One that was cut
-    /// off while it was written names nothing yet moved.
+    /// Take away the record of a switch inside this directory.
+    fn ended(&self) -> Result<()> {
+        self.record()
+            .map_or(Ok(()), |file| record::end(&file, &self.at))
+    }
+
+    /// The record of a switch cut off inside this place, where there is one.
     fn recorded(&self) -> Result<Option<Record>> {
-        if !self.is_within() {
-            return Ok(None);
-        }
-        match std::fs::read(self.at.join(RECORD)) {
-            Ok(text) => Ok(Some(serde_json::from_slice(&text).unwrap_or(Record {
-                before: Vec::new(),
-                after: Vec::new(),
-            }))),
-            Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
-            Err(error) => Err(error),
-        }
+        self.record()
+            .map_or(Ok(None), |file| record::of(&file, &self.at))
     }
 }
 
@@ -307,7 +371,7 @@ pub struct Found {
 /// Rename the staged copy of `place` as one nothing needs, where there is one.
 fn dropped(place: &Place, time: u64) -> Result<()> {
     let staged = place.staged();
-    if there(&staged) {
+    if place.stands(&staged)? {
         std::fs::rename(&staged, place.aside(DISCARDED, time))?;
     }
     Ok(())
@@ -410,72 +474,17 @@ pub fn settled(places: &[Place], time: u64) -> Result<Vec<PathBuf>> {
     let mut let_go = Vec::new();
     for place in places {
         if place.is_within() {
-            gone(std::fs::remove_file(place.at.join(RECORD)))?;
+            place.ended()?;
             gone(std::fs::remove_dir(place.staged()))?;
         }
         let replaced = place.named(REPLACED);
-        if there(&replaced) {
+        if place.stands(&replaced)? {
             let discarded = place.aside(DISCARDED, time);
             std::fs::rename(&replaced, &discarded)?;
             let_go.push(discarded);
         }
     }
     Ok(let_go)
-}
-
-/// A place before a switch, and whether anything was there.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Before {
-    /// The place.
-    pub place: Place,
-    /// Whether it was there.
-    pub was_there: bool,
-}
-
-impl Before {
-    /// `place` as it is now.
-    #[must_use]
-    pub fn of(place: &Place) -> Self {
-        Self {
-            was_there: there(&place.at),
-            place: place.clone(),
-        }
-    }
-
-    /// Put the place back as it was, however far a switch of it had come, with the copy that
-    /// was to go there staged again.
-    fn returned(&self) -> Result<()> {
-        let place = &self.place;
-        if place.is_within() {
-            let recorded = place.recorded()?;
-            return recorded.map_or(Ok(()), |record| place.unwound(&record));
-        }
-        let replaced = place.named(REPLACED);
-        let is_new = there(&replaced) || (!self.was_there && !there(&place.staged()));
-        if is_new && there(&place.at) {
-            std::fs::rename(&place.at, place.staged())?;
-        }
-        if there(&replaced) {
-            std::fs::rename(&replaced, &place.at)?;
-        }
-        Ok(())
-    }
-}
-
-/// Put every one of `before` back as it was, whichever of them a switch that was cut off had
-/// reached, and answer what nothing needs any more. Cut off itself, it is asked again.
-///
-/// # Errors
-///
-/// What the platform said where one cannot be read or renamed.
-pub fn returned(before: &[Before], time: u64) -> Result<Vec<PathBuf>> {
-    let mut discarded = Vec::new();
-    for one in before.iter().rev() {
-        one.returned()?;
-        dropped(&one.place, time)?;
-        discarded.extend(one.place.every(DISCARDED)?);
-    }
-    Ok(discarded)
 }
 
 /// Whether anything lies at `path`, a link that leads nowhere included.

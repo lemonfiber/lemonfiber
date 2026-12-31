@@ -454,10 +454,12 @@ fn the_words_about_this_machine_become_commands() {
     );
     assert_eq!(
         door(lemonfiber::cli::PluginCommand::Remove {
+            leave_volumes: false,
             plugin: "komga".to_owned(),
             offer: None,
         }),
         Some(Command::Plugins(plugins::Asked::Remove {
+            leaves_volumes: false,
             plugin: "komga".to_owned(),
             consent: consent(None, &[]),
         })),

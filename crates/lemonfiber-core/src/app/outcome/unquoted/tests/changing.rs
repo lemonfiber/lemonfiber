@@ -250,6 +250,7 @@ fn a_plugins_answer_reaches_a_key_without_the_lines_it_quotes() {
     let installs = Installs {
         install: Some(Box::new(an_install())),
         update: Some(Box::new(Update {
+            carried_over: crate::model::CarriedOver::default(),
             plugin: "reader".to_owned(),
             from: "1.0.0".to_owned(),
             to: "1.1.0".to_owned(),
@@ -261,6 +262,7 @@ fn a_plugins_answer_reaches_a_key_without_the_lines_it_quotes() {
             restored: None,
         })),
         removal: Some(Removal {
+            carried_over: crate::model::CarriedOver::default(),
             plugin: "reader".to_owned(),
             interrupts: Vec::new(),
             leaves: Vec::new(),

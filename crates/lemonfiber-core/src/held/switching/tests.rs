@@ -13,9 +13,24 @@ fn write(path: &Path, text: &str) {
     assert!(std::fs::write(path, text).is_ok(), "{}", path.display());
 }
 
+/// Where a switch of a mount point beside `at` is recorded.
+fn records(at: &Path) -> PathBuf {
+    at.with_file_name("switching.json")
+}
+
+/// The directory at `at`, a mount point where `mounted`.
+fn standing(at: PathBuf, mounted: bool) -> Place {
+    if mounted {
+        let record = records(&at);
+        Place::mounted(at, Some(record))
+    } else {
+        Place::new(at)
+    }
+}
+
 /// A place called `name` beneath `scratch` that holds the old files, with the new ones staged.
 fn place(scratch: &Scratch, name: &str, mounted: bool) -> Place {
-    let place = Place::new(scratch.path().join(name), mounted);
+    let place = standing(scratch.path().join(name), mounted);
     write(&place.at().join("both"), "old");
     write(&place.at().join("before/deep"), "old");
     write(&place.staged().join("both"), "new");
@@ -112,13 +127,13 @@ fn a_switch_taken_back_leaves_each_place_as_it_was() {
         assert_eq!(held(place), old());
         assert_eq!(holds(&place.staged()), new());
     }
-    assert!(!scratch.path().join("two").join(RECORD).exists());
+    assert!(!records(places[1].at()).exists());
 }
 
 #[test]
 fn a_place_that_is_not_there_is_made_and_taken_away_again() {
     let scratch = Scratch::named("not-there");
-    let place = Place::new(scratch.path().join("one"), false);
+    let place = Place::new(scratch.path().join("one"));
     write(&place.staged().join("after"), "new");
 
     let Ok(switched) = switch(vec![place.clone()]) else {
@@ -140,7 +155,7 @@ fn one_place_that_cannot_be_switched_leaves_every_place_as_it_was() {
     let scratch = Scratch::named("one-cannot");
     for mounted in [false, true] {
         let first = place(&scratch, &format!("first-{mounted}"), mounted);
-        let second = Place::new(scratch.path().join(format!("second-{mounted}")), false);
+        let second = Place::new(scratch.path().join(format!("second-{mounted}")));
         write(&second.at().join("both"), "old");
 
         let refused = switch(vec![first.clone(), second.clone()]).err();
@@ -228,22 +243,235 @@ fn a_switch_inside_a_mount_point_cut_off_anywhere_goes_back() {
             assert_eq!(holds(&discarded), new());
             assert_eq!(after.discarded, [discarded]);
         }
-        assert!(!place.at().join(RECORD).exists());
+        assert!(!records(place.at()).exists());
         assert!(!place.at().join(".replaced").exists());
     }
 }
 
+/// Cut off before its record stood, a switch has moved nothing and left an empty directory.
 #[test]
-fn a_record_cut_off_while_it_was_written_moved_nothing() {
-    let scratch = Scratch::named("half-a-record");
+fn a_switch_cut_off_before_its_record_stood_moved_nothing() {
+    let scratch = Scratch::named("before-a-record");
     let place = place(&scratch, "one", true);
-    assert!(std::fs::create_dir(place.at().join(".replaced")).is_ok());
-    write(&place.at().join(RECORD), "{\"before\":[");
+    assert!(std::fs::create_dir(place.replaced()).is_ok());
 
     assert!(Place::found(std::slice::from_ref(&place), TIME).is_ok());
 
     assert_eq!(held(&place), old());
-    assert!(!place.at().join(RECORD).exists());
+    assert!(!place.replaced().exists());
+}
+
+#[test]
+fn a_record_that_cannot_be_read_moves_nothing_and_stays() {
+    let scratch = Scratch::named("half-a-record");
+    let place = place(&scratch, "one", true);
+    write(&records(place.at()), "[{");
+
+    assert!(Place::found(std::slice::from_ref(&place), TIME).is_err());
+
+    assert_eq!(held(&place), old());
+    assert_eq!(holds(&place.staged()), new());
+    assert!(records(place.at()).exists());
+}
+
+/// The old files lie on a disk that is not mounted now: the record that says where they go
+/// waits for it.
+#[test]
+fn a_record_waits_for_what_it_moved() {
+    let scratch = Scratch::named("record-waits");
+    let place = place(&scratch, "one", true);
+    let Ok(cut_off) = switch(vec![place.clone()]) else {
+        unreachable!("nothing stands in its way")
+    };
+    drop(cut_off);
+    let away = scratch.path().join("away");
+    assert!(std::fs::rename(place.at(), &away).is_ok());
+
+    let refused = Place::found(std::slice::from_ref(&place), TIME).err();
+
+    assert!(refused.is_some_and(|why| why.kind() == std::io::ErrorKind::NotFound));
+    assert!(std::fs::rename(&away, place.at()).is_ok());
+    assert!(Place::found(std::slice::from_ref(&place), TIME).is_ok());
+    assert_eq!(held(&place), old());
+}
+
+/// Two switches under way at once are recorded in one file, and one ends without the other.
+#[test]
+fn two_mount_points_share_one_record_file() {
+    let scratch = Scratch::named("one-record-file");
+    let places = [place(&scratch, "one", true), place(&scratch, "two", true)];
+    let Ok(cut_off) = switch(places.to_vec()) else {
+        unreachable!("nothing stands in its way")
+    };
+    drop(cut_off);
+
+    for place in &places {
+        assert!(records(place.at()).exists());
+        assert!(Place::found(std::slice::from_ref(place), TIME).is_ok());
+        assert_eq!(held(place), old());
+    }
+    assert!(!records(places[0].at()).exists());
+}
+
+#[test]
+fn a_mount_point_with_nowhere_to_record_is_not_switched() {
+    let scratch = Scratch::named("nowhere-to-record");
+    let recorded = place(&scratch, "one", true);
+    let place = Place::mounted(recorded.at().to_path_buf(), None);
+
+    let refused = switch(vec![place.clone()]).err();
+
+    assert!(refused.is_some_and(|refused| refused.astray.is_empty()));
+    assert_eq!(held(&place), old());
+    assert!(!place.replaced().exists());
+}
+
+/// A service writes its own directory, and what it writes there as a record is none.
+#[test]
+fn a_record_a_service_planted_in_its_directory_moves_nothing() {
+    let scratch = Scratch::named("planted-record");
+    let place = place(&scratch, "one", true);
+    let victim = scratch.path().join("victim");
+    write(&victim, "ours");
+    assert!(std::fs::create_dir(place.replaced()).is_ok());
+    let planted = planted(place.at(), "../../victim");
+    write(&place.at().join(RECORD), &planted);
+
+    assert!(Place::found(std::slice::from_ref(&place), TIME).is_ok());
+
+    assert_eq!(
+        std::fs::read_to_string(&victim).ok().as_deref(),
+        Some("ours")
+    );
+    assert_eq!(held(&place), old());
+}
+
+/// The record of a switch at `at` that takes `name` out and puts it in.
+fn planted(at: &Path, name: &str) -> String {
+    let names = super::Record {
+        before: vec![name.into()],
+        after: vec![name.into()],
+    };
+    serde_json::json!([{ "at": at, "moves": names }]).to_string()
+}
+
+/// Whatever file a record is read from, a name in it is one plain entry of the directory and
+/// none of the switch's own.
+#[test]
+fn a_record_that_names_anything_but_a_plain_entry_moves_nothing() {
+    let scratch = Scratch::named("record-climbs");
+    let merged = merging(&scratch);
+    let mounted = place(&scratch, "one", true);
+    let victim = scratch.path().join("victim");
+    write(&victim, "ours");
+    for (place, file) in [
+        (&merged, merged.at().join(RECORD)),
+        (&mounted, records(mounted.at())),
+    ] {
+        let before = held(place);
+        assert!(std::fs::create_dir(place.replaced()).is_ok());
+        let absolute = victim.display().to_string();
+        for name in [
+            "../../victim",
+            "..",
+            ".",
+            "",
+            "a/b",
+            "both/",
+            ".kept-7",
+            RECORD,
+            &absolute,
+        ] {
+            write(&file, &planted(place.at(), name));
+
+            let refused = Place::found(std::slice::from_ref(place), TIME).err();
+
+            assert!(
+                refused.is_some_and(|why| why.kind() == std::io::ErrorKind::InvalidData),
+                "{name}"
+            );
+            assert_eq!(held(place), before, "{name}");
+        }
+    }
+    assert_eq!(
+        std::fs::read_to_string(&victim).ok().as_deref(),
+        Some("ours")
+    );
+}
+
+#[test]
+fn a_staged_copy_with_a_reserved_name_is_not_switched() {
+    let scratch = Scratch::named("staged-reserved");
+    for name in [RECORD, ".switching.writing", ".replaced", ".kept-7"] {
+        let place = place(&scratch, name.trim_start_matches('.'), true);
+        write(&place.staged().join(name), "planted");
+
+        let refused = switch(vec![place.clone()]).err();
+
+        assert!(
+            refused.is_some_and(|refused| refused.why.kind() == std::io::ErrorKind::InvalidData),
+            "{name}"
+        );
+        assert_eq!(held(&place), old(), "{name}");
+    }
+}
+
+/// A link where a switch keeps a directory of its own is followed by nothing.
+#[cfg(unix)]
+#[test]
+fn a_link_where_a_switch_keeps_a_directory_moves_nothing() {
+    let refused = |done: std::io::Result<()>| {
+        done.is_err_and(|why| why.kind() == std::io::ErrorKind::InvalidData)
+    };
+    for (which, name) in [("staged", ".restoring"), ("replaced", ".replaced")] {
+        let scratch = Scratch::named(&format!("planted-link-{which}"));
+        let elsewhere = scratch.path().join("elsewhere");
+        write(&elsewhere.join("both"), "theirs");
+        let place = place(&scratch, "one", true);
+        let Ok(cut_off) = switch(vec![place.clone()]) else {
+            unreachable!("nothing stands in its way")
+        };
+        drop(cut_off);
+        let theirs = place.at().join(name);
+        assert!(std::fs::rename(&theirs, scratch.path().join("moved")).is_ok());
+        assert!(std::os::unix::fs::symlink(&elsewhere, &theirs).is_ok());
+        let one = std::slice::from_ref(&place);
+
+        assert!(refused(Place::found(one, TIME).map(drop)), "{which}");
+        assert!(std::fs::remove_file(records(place.at())).is_ok());
+        assert!(refused(Place::found(one, TIME).map(drop)), "{which}");
+        if which == "replaced" {
+            assert!(refused(super::settled(one, TIME).map(drop)));
+        } else {
+            let unswitched = switch(vec![place.clone()]).err();
+            assert!(unswitched.is_some_and(|why| refused(Err(why.why))));
+        }
+
+        let theirs = [("both".to_owned(), "theirs".to_owned())];
+        assert_eq!(holds(&elsewhere), theirs, "{which}");
+        assert_eq!(held(&place), new(), "{which}");
+    }
+}
+
+/// What nothing needs any more is answered for deletion: a directory of a switch's, no link a
+/// service put at such a name and no name that only begins like one.
+#[cfg(unix)]
+#[test]
+fn a_planted_link_is_not_answered_as_something_to_delete() {
+    let scratch = Scratch::named("planted-discarded");
+    let place = Place::mounted(scratch.path().join("one"), None);
+    let elsewhere = scratch.path().join("elsewhere");
+    write(&elsewhere.join("file"), "theirs");
+    write(&place.at().join(".discarded-7/file"), "gone");
+    write(&place.at().join(".discarded-later/file"), "theirs");
+    for name in [".discarded-8", ".kept-8"] {
+        assert!(std::os::unix::fs::symlink(&elsewhere, place.at().join(name)).is_ok());
+    }
+
+    let found = Place::found(std::slice::from_ref(&place), TIME).unwrap_or_default();
+
+    assert_eq!(found.discarded, [place.at().join(".discarded-7")]);
+    assert_eq!(place.kept().ok(), Some(Vec::new()));
 }
 
 #[test]
@@ -261,7 +489,7 @@ fn what_was_replaced_inside_a_mount_point_with_no_record_is_kept() {
 #[test]
 fn what_is_set_aside_at_one_moment_twice_overwrites_nothing() {
     let scratch = Scratch::named("set-aside-twice");
-    let place = Place::new(scratch.path().join("one"), false);
+    let place = Place::new(scratch.path().join("one"));
     for text in ["first", "second", "third"] {
         write(&place.staged().join("file"), text);
         assert!(Place::found(std::slice::from_ref(&place), TIME).is_ok());
@@ -276,17 +504,17 @@ fn what_is_set_aside_at_one_moment_twice_overwrites_nothing() {
 #[test]
 fn a_place_that_cannot_be_read_is_an_error() {
     let scratch = Scratch::named("unread-place");
-    let inside = Place::new(scratch.path().join("one"), true);
-    assert!(std::fs::create_dir_all(inside.at().join(RECORD)).is_ok());
+    let inside = standing(scratch.path().join("one"), true);
+    assert!(std::fs::create_dir_all(records(inside.at())).is_ok());
 
     assert!(inside.recorded().is_err());
     assert!(Place::found(&[inside], TIME).is_err());
-    let missing = Place::new(scratch.path().join("nowhere/one"), false);
+    let missing = Place::new(scratch.path().join("nowhere/one"));
     assert!(missing.kept().is_ok_and(|kept| kept.is_empty()));
     let file = scratch.path().join("a-file");
     assert!(std::fs::write(&file, "in the way").is_ok());
-    assert!(Place::new(file.join("one"), false).kept().is_err());
-    let nameless = Place::new(PathBuf::from("/"), false);
+    assert!(Place::new(file.join("one")).kept().is_err());
+    let nameless = Place::new(PathBuf::from("/"));
     assert!(nameless.every("").is_ok());
 }
 
@@ -298,6 +526,7 @@ fn only_the_names_a_switch_gives_are_ours() {
         "sonarr.kept-7",
         "sonarr.discarded-7-2",
         ".restoring",
+        ".switching.writing",
         RECORD,
     ] {
         assert!(Place::is_ours(ours), "{ours}");
@@ -322,11 +551,11 @@ fn the_directory_a_link_leads_to_is_what_is_switched() {
     let link = scratch.path().join("sonarr");
     assert!(std::os::unix::fs::symlink(&elsewhere, &link).is_ok());
 
-    let led = Place::of(&link);
+    let led = Place::of(&link, None);
 
     assert_eq!(Some(led.at().to_path_buf()), elsewhere.canonicalize().ok());
     assert!(!led.is_within());
-    assert_eq!(Place::of(&elsewhere).at(), elsewhere);
+    assert_eq!(Place::of(&elsewhere, None).at(), elsewhere);
 }
 
 /// A copy beneath `scratch` of one entry that is there and one that is not, to go into a
@@ -393,8 +622,8 @@ fn a_copy_goes_to_a_directory_that_was_not_there() {
     let scratch = Scratch::named("switched-to-nothing");
     let at = scratch.path().join("above/one");
     for place in [
-        Place::new(at.clone(), false),
-        Place::new(at.clone(), true),
+        Place::new(at.clone()),
+        Place::mounted(at.clone(), Some(records(&scratch.path().join("above")))),
         Place::merged(at.clone()),
     ] {
         let found = Place::found(std::slice::from_ref(&place), TIME);
@@ -432,7 +661,7 @@ fn what_is_left_empty_goes_and_settling_again_changes_nothing() {
 
 #[test]
 fn a_place_that_is_no_path_is_kept_as_it_was_given() {
-    assert_eq!(Place::of(Path::new("")).at(), Path::new(""));
+    assert_eq!(Place::of(Path::new(""), None).at(), Path::new(""));
 }
 
 #[test]

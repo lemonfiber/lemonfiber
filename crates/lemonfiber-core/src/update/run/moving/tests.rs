@@ -139,6 +139,7 @@ fn an_update_that_was_stopped_says_why_and_what_does_not_run_again() {
     let mut installs = a_plugin_act("seerr", false);
     installs.update = installs.install.take().map(|install| {
         Box::new(Update {
+            carried_over: crate::model::CarriedOver::default(),
             plugin: "seerr".to_owned(),
             from: "0.18.0".to_owned(),
             to: "0.20.0".to_owned(),
