@@ -1,11 +1,12 @@
 use std::sync::Arc;
 
+use lemonfiber_fixtures::heard::Heard;
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::scratch::Scratch;
 
 use super::asked_for;
 use crate::accesses::{on_record, Accesses, Answered, OnRecord, Tried};
-use crate::app::{Ctx, Diagnosing};
+use crate::app::{dispatch, Command, Ctx, Diagnosing};
 use crate::config::paths::{ACCESSES, INVITATIONS};
 use crate::doctor::{Category, Narrowing};
 use crate::household::run::household;
@@ -255,6 +256,36 @@ async fn an_account_is_tried_again_after_an_hour() {
         kept(&ctx, "1").map(|one| one.answered),
         Some(Answered::Asks)
     );
+}
+
+/// Where the answer has to be one document, that accounts are tried is said beside it.
+#[tokio::test]
+async fn that_accounts_are_tried_is_said_beside_an_answer_that_is_one_document() {
+    let accounts = [somebody("1", 10)];
+    let answer = media::answered(&Opening::Asks);
+    let (ctx, http) = machine("beside", &accounts, &accounts, answer);
+    let (narrated, aside) = (Arc::new(Heard::default()), Arc::new(Heard::default()));
+    let ctx = ctx
+        .with_narrator(narrated.clone())
+        .with_aside(aside.clone());
+    let asked = asked(
+        Narrowing::Check("services.open-accounts.1".to_owned()),
+        true,
+    );
+
+    let told = dispatch(Command::Doctor(asked), &ctx).await;
+
+    assert!(told.is_ok(), "{told:?}");
+    assert_eq!(tried(&http), ["1"]);
+    let said = aside.said();
+    assert!(
+        said.iter().any(
+            |line| line.contains("each account is tried once without one")
+                && line.contains("counts at the media server as a sign-in")
+        ),
+        "{said:?}"
+    );
+    assert!(narrated.said().is_empty(), "{:?}", narrated.said());
 }
 
 /// The household listing says what the newest try came to and when that was, and tries nobody
