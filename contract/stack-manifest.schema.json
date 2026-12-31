@@ -443,7 +443,8 @@
       "description": "A shape a minted value is made in, beyond a key.",
       "oneOf": [
         {"description": "A password: every character class a password rule asks for.", "type": "string", "const": "password"},
-        {"description": "An email address at the plugin's own `.invalid` domain.", "type": "string", "const": "email"}
+        {"description": "An email address at the plugin's own `.invalid` domain.", "type": "string", "const": "email"},
+        {"description": "An account name of 16 lowercase hexadecimal characters.", "type": "string", "const": "name"}
       ]
     },
     "Service": {
