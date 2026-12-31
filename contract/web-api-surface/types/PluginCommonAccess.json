@@ -1,0 +1,23 @@
+{
+  "fields": {
+    "kind": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "said": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "services": {
+      "type": [
+        "array[string]"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

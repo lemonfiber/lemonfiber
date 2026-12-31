@@ -26,6 +26,7 @@ pub(super) fn updated(one: &Update) -> Lines {
     lines.spaced(format!("    The version it replaces, {}:", one.from));
     lines.extend(super::reversal(&one.went_back));
     lines.spaced(format!("    The version it puts on, {}:", one.to));
+    lines.extend(super::getting::at(&one.install, true));
     lines.extend(super::contesting(
         &one.install.contests,
         one.install.recorded,

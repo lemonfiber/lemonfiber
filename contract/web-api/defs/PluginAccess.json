@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "One thing a plugin's service gets at.",
+  "type": "object",
+  "properties": {
+    "before": {
+      "description": "What the version it replaces said it reaches there, where that said something else: a\nnew destination and the same one worded anew read alike.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "kind": {
+      "description": "What kind of access it is: one of those the schema lists as known, or one a later\nversion adds. A reader that does not know a kind shows `said`.",
+      "type": "string",
+      "x-lemonfiber-known": [
+        "library-read",
+        "library-change",
+        "service-files",
+        "machine-port",
+        "household-port",
+        "household-name",
+        "internet",
+        "internet-host",
+        "household-devices",
+        "service-network",
+        "capability-network",
+        "machine",
+        "kernel-capability",
+        "device",
+        "device-group",
+        "rights",
+        "image-user"
+      ]
+    },
+    "said": {
+      "description": "What the service can do with it, in words that follow `can`, `would` or `no longer`.",
+      "type": "string"
+    },
+    "service": {
+      "description": "The service.",
+      "type": "string"
+    },
+    "to": {
+      "description": "Which one of that kind: the service, port, name, host, device or capability, or what\nthe plugin says it reaches; absent where the kind says it all.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "while_on": {
+      "description": "The feature of the plugin that has to be on for it, in the plugin's words; absent\nwhere it is there whenever the service runs.",
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "service",
+    "kind",
+    "said"
+  ]
+}

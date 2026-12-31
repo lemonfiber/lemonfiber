@@ -35,6 +35,13 @@
         "$ref": "PluginChange.json"
       }
     },
+    "common": {
+      "description": "What those of its services that were not there before get at as nearly every service\ndoes, each said once with the services it is true of.",
+      "type": "array",
+      "items": {
+        "$ref": "PluginCommonAccess.json"
+      }
+    },
     "contests": {
       "description": "Every ask of the stack's the install leaves contested that is not contested\nnow, as it would then stand.\n\nA plugin's service that claims what the stack asks for is a candidate like any\nother, so installing it leaves the ask refused until somebody chooses — which is\na change to what the stack does, and stated with the rest before it happens.",
       "type": "array",
@@ -49,11 +56,25 @@
         "$ref": "CredentialGrantEnded.json"
       }
     },
+    "gets": {
+      "description": "What its services get at that they did not before: everything beyond the ordinary of a\nservice that is new, and only what is new of one an update replaces.",
+      "type": "array",
+      "items": {
+        "$ref": "PluginAccess.json"
+      }
+    },
     "granting": {
       "description": "Every credential of another service that would cross to the plugin, each approved\napart from the offer as its `approval` names it.",
       "type": "array",
       "items": {
         "$ref": "PluginGranting.json"
+      }
+    },
+    "loses": {
+      "description": "What an update takes from its services that they got at before.",
+      "type": "array",
+      "items": {
+        "$ref": "PluginAccess.json"
       }
     },
     "overrides": {

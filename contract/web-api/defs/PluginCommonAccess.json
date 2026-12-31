@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "One thing nearly every service gets at, said once for the plugin.",
+  "type": "object",
+  "properties": {
+    "kind": {
+      "description": "What kind of access it is, named as an access's `kind` is and as open.",
+      "type": "string",
+      "x-lemonfiber-known": [
+        "household-devices",
+        "image-user"
+      ]
+    },
+    "said": {
+      "description": "What they can do with it, in words that follow their names.",
+      "type": "string"
+    },
+    "services": {
+      "description": "Every service of the plugin that gets at it and was not there before, at least one.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "kind",
+    "services",
+    "said"
+  ]
+}

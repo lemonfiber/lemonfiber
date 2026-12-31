@@ -162,7 +162,7 @@ fn renders(installed: &Installed, placed: &Placed) -> bool {
 }
 
 /// Every port it publishes, each on its tier.
-fn published(placed: &Placed) -> Vec<(Tier, u16, u16)> {
+pub(super) fn published(placed: &Placed) -> Vec<(Tier, u16, u16)> {
     let Some(reached) = placed.reached.as_ref().filter(|_| !placed.egressed()) else {
         return Vec::new();
     };

@@ -111,6 +111,8 @@
       "PlaybackReporting",
       "PlaybackState",
       "PlaybackStatsReport",
+      "PluginAccess",
+      "PluginCommonAccess",
       "PluginMark",
       "PluginMarkStands",
       "PluginMarkedProof",

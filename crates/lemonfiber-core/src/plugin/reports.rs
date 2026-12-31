@@ -113,6 +113,17 @@ pub struct Install {
     /// services is a guard speaking its contract, and on every rehearsal.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub secured: Option<String>,
+    /// What its services get at that they did not before: everything beyond the ordinary of a
+    /// service that is new, and only what is new of one an update replaces.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub gets: Vec<super::Access>,
+    /// What those of its services that were not there before get at as nearly every service
+    /// does, each said once with the services it is true of.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub common: Vec<super::Common>,
+    /// What an update takes from its services that they got at before.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub loses: Vec<super::Access>,
 }
 
 /// A capability that would have nothing filling it.

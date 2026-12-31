@@ -71,10 +71,15 @@ impl Placed {
     /// Whether it runs behind a fence for what it declares and publishes itself.
     #[must_use]
     pub fn fenced(&self) -> bool {
+        self.rules().is_some()
+    }
+
+    /// The rules the fence it runs behind holds it to, where it runs behind one.
+    pub(crate) fn rules(&self) -> Option<Rules> {
         let network = self.fields.network.as_ref();
         let sharing = network.is_some_and(|network| network.fronted || network.via().is_some());
         let publishing = self.fields.posture == Posture::Confined && self.publishes() && !sharing;
-        Rules::holding(publishing, network.and_then(Rules::declared)).is_some()
+        Rules::holding(publishing, network.and_then(Rules::declared))
     }
 
     /// Every port it publishes on the host: the one it is reached on, then each further one.

@@ -24,6 +24,12 @@
       ],
       "required": true
     },
+    "common": {
+      "type": [
+        "array[ref:PluginCommonAccess]"
+      ],
+      "required": false
+    },
     "contests": {
       "type": [
         "array[ref:WiringContest]"
@@ -36,11 +42,23 @@
       ],
       "required": false
     },
+    "gets": {
+      "type": [
+        "array[ref:PluginAccess]"
+      ],
+      "required": false
+    },
     "granting": {
       "type": [
         "array[ref:PluginGranting]"
       ],
       "required": true
+    },
+    "loses": {
+      "type": [
+        "array[ref:PluginAccess]"
+      ],
+      "required": false
     },
     "overrides": {
       "type": [

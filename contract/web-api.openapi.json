@@ -15461,6 +15461,69 @@
         ],
         "type": "object"
       },
+      "PluginAccess": {
+        "description": "One thing a plugin's service gets at.",
+        "properties": {
+          "before": {
+            "description": "What the version it replaces said it reaches there, where that said something else: a\nnew destination and the same one worded anew read alike.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "description": "What kind of access it is: one of those the schema lists as known, or one a later\nversion adds. A reader that does not know a kind shows `said`.",
+            "type": "string",
+            "x-lemonfiber-known": [
+              "library-read",
+              "library-change",
+              "service-files",
+              "machine-port",
+              "household-port",
+              "household-name",
+              "internet",
+              "internet-host",
+              "household-devices",
+              "service-network",
+              "capability-network",
+              "machine",
+              "kernel-capability",
+              "device",
+              "device-group",
+              "rights",
+              "image-user"
+            ]
+          },
+          "said": {
+            "description": "What the service can do with it, in words that follow `can`, `would` or `no longer`.",
+            "type": "string"
+          },
+          "service": {
+            "description": "The service.",
+            "type": "string"
+          },
+          "to": {
+            "description": "Which one of that kind: the service, port, name, host, device or capability, or what\nthe plugin says it reaches; absent where the kind says it all.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "while_on": {
+            "description": "The feature of the plugin that has to be on for it, in the plugin's words; absent\nwhere it is there whenever the service runs.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "service",
+          "kind",
+          "said"
+        ],
+        "type": "object"
+      },
       "PluginAsking": {
         "additionalProperties": false,
         "description": "One capability a placed service asks for.",
@@ -15663,6 +15726,36 @@
         },
         "required": [
           "now"
+        ],
+        "type": "object"
+      },
+      "PluginCommonAccess": {
+        "description": "One thing nearly every service gets at, said once for the plugin.",
+        "properties": {
+          "kind": {
+            "description": "What kind of access it is, named as an access's `kind` is and as open.",
+            "type": "string",
+            "x-lemonfiber-known": [
+              "household-devices",
+              "image-user"
+            ]
+          },
+          "said": {
+            "description": "What they can do with it, in words that follow their names.",
+            "type": "string"
+          },
+          "services": {
+            "description": "Every service of the plugin that gets at it and was not there before, at least one.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "services",
+          "said"
         ],
         "type": "object"
       },
@@ -16039,6 +16132,13 @@
             },
             "type": "array"
           },
+          "common": {
+            "description": "What those of its services that were not there before get at as nearly every service\ndoes, each said once with the services it is true of.",
+            "items": {
+              "$ref": "#/components/schemas/PluginCommonAccess"
+            },
+            "type": "array"
+          },
           "contests": {
             "description": "Every ask of the stack's the install leaves contested that is not contested\nnow, as it would then stand.\n\nA plugin's service that claims what the stack asks for is a candidate like any\nother, so installing it leaves the ask refused until somebody chooses — which is\na change to what the stack does, and stated with the rest before it happens.",
             "items": {
@@ -16053,10 +16153,24 @@
             },
             "type": "array"
           },
+          "gets": {
+            "description": "What its services get at that they did not before: everything beyond the ordinary of a\nservice that is new, and only what is new of one an update replaces.",
+            "items": {
+              "$ref": "#/components/schemas/PluginAccess"
+            },
+            "type": "array"
+          },
           "granting": {
             "description": "Every credential of another service that would cross to the plugin, each approved\napart from the offer as its `approval` names it.",
             "items": {
               "$ref": "#/components/schemas/PluginGranting"
+            },
+            "type": "array"
+          },
+          "loses": {
+            "description": "What an update takes from its services that they got at before.",
+            "items": {
+              "$ref": "#/components/schemas/PluginAccess"
             },
             "type": "array"
           },

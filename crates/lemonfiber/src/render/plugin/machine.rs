@@ -24,6 +24,7 @@ use super::super::Lines;
 mod answering;
 pub(crate) use answering::taking;
 mod demanded;
+mod getting;
 mod listed;
 mod reaching;
 mod removed;
@@ -61,6 +62,7 @@ pub(crate) fn installs(report: &Installs) -> Lines {
         ));
         lines.put(format!("    from {}", listed::origin(&install.would)));
         lines.extend(services(&install.would, report.unproxied));
+        lines.extend(getting::at(install, false));
         lines.extend(contesting(&install.contests, install.recorded));
         lines.extend(wired::standing_by(&install.standing_by));
         lines.extend(asking(&install.asks, install.recorded));
@@ -458,7 +460,11 @@ fn services(one: &Installed, unproxied: bool) -> Lines {
         lines.put(format!("      config  {}", service.config_path));
         lines.put(format!("      reached {}", reached(service, unproxied)));
         if service.takes_data {
-            lines.put("      library mounted".to_owned());
+            lines.put(if service.fields.data_ro {
+                "      library mounted, read-only"
+            } else {
+                "      library mounted"
+            });
         }
     }
     lines

@@ -175,10 +175,7 @@ pub(super) async fn install(
         super::planned::fenced(ctx, &would, &asked)?;
         asked.let_go(ctx);
         let planned = super::planned::writes(ctx, &would, stack, Some(&crate::plugin::root(path)))?;
-        cleared(ctx, &would, stack, stamp)?;
-        super::minting::minted(ctx, &would, &read.manifest, stamp, TRUSTED)?;
-        carry_out(ctx, &would, stamp, &planned)?;
-        super::granting::journalled(ctx, &would.plugin, &[], &would.granted, stamp)?;
+        put_down(ctx, (&read.manifest, &would), &planned, stack, stamp)?;
 
         // Started before it is registered, which is why the invocation carries this
         // plugin rather than reading it back: the register is what layers a plugin's
@@ -242,6 +239,9 @@ pub(super) async fn install(
             sharing: crate::plugin::sharing(&would),
             waiting: standing::waiting(ctx, &stack_manifest, standing.installed(), &would),
             secured: secured.or_else(|| proving::rehearsed(ctx, &would, acting)),
+            gets: crate::plugin::gets(None, &would),
+            common: crate::plugin::common(None, &would),
+            loses: Vec::new(),
             would,
             recorded,
             changes,
@@ -262,6 +262,21 @@ pub(super) async fn install(
         agreement: Some(offer),
         ..took.followed.into()
     })
+}
+
+/// Clear the way in `stack` for `would`, mint the secrets its `manifest` asks for, make the
+/// `planned` writes and journal what it was granted, all under `stamp`.
+fn put_down(
+    ctx: &Ctx,
+    (manifest, would): (&lemonfiber_plugin::Manifest, &Installed),
+    planned: &[crate::plugin::Write],
+    stack: &Path,
+    stamp: Instant,
+) -> Result<(), Box<Problem>> {
+    cleared(ctx, would, stack, stamp)?;
+    super::minting::minted(ctx, would, manifest, stamp, TRUSTED)?;
+    carry_out(ctx, would, stamp, planned)?;
+    super::granting::journalled(ctx, &would.plugin, &[], &would.granted, stamp)
 }
 
 /// Keep `after`, which holds `would`, as the record, and nothing more of what its install kept

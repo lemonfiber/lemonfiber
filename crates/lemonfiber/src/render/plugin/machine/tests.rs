@@ -78,7 +78,7 @@ pub(super) fn recorded(plugin: &str, reached: Option<Reached>) -> Installed {
 ///
 /// A helper rather than five literals, so that a field added to the report is one
 /// edit here and every case keeps saying what it was written to say.
-fn install(would: Installed, recorded: bool) -> Install {
+pub(super) fn install(would: Installed, recorded: bool) -> Install {
     Install {
         would,
         recorded,
@@ -97,6 +97,9 @@ fn install(would: Installed, recorded: bool) -> Install {
         taking: Vec::new(),
         granting: Vec::new(),
         sharing: Vec::new(),
+        gets: Vec::new(),
+        common: Vec::new(),
+        loses: Vec::new(),
         restarts: Vec::new(),
         waiting: Vec::new(),
         secured: None,
@@ -143,7 +146,11 @@ fn household() -> Reached {
 
 /// An update built for the page: from one version to the next, with whatever it
 /// came to.
-fn moving(recorded: bool, restored: Option<Restored>, stopped: Option<&str>) -> Installs {
+pub(super) fn moving(
+    recorded: bool,
+    restored: Option<Restored>,
+    stopped: Option<&str>,
+) -> Installs {
     let mut next = self::recorded("komga", None);
     next.version = "1.3.0".to_owned();
     Installs {

@@ -1,0 +1,41 @@
+{
+  "fields": {
+    "before": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "kind": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "said": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "service": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "to": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "while_on": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    }
+  },
+  "variants": []
+}

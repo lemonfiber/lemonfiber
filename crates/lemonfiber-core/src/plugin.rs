@@ -18,6 +18,7 @@
 //! one, because a plugin author will trust it.
 
 // The bundled stack's own claims, judged by the reader and the judge a plugin's meet.
+pub mod access;
 pub(crate) mod adapting;
 pub(crate) mod answering;
 pub mod bundled;
@@ -86,6 +87,7 @@ use thiserror::Error;
 
 use crate::doctor::BUNDLED_CHECKS;
 
+pub use access::{common, gets, loses, Access, Common};
 pub(crate) use answering::passes as health_passes;
 pub use claimed::{
     claimed, read, read_digested, root, Asserted, Assertion, Claimed, Claiming, Contributed,
