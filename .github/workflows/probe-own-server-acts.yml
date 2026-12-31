@@ -30,7 +30,7 @@ jobs:
       - name: The tests of the parts this touches
         if: ${{ !cancelled() }}
         run: |
-          cargo test --locked -p lemonfiber-core --lib --no-fail-fast -- app::invite household:: accesses:: plugin::reaching app::restore app::backing app::command connecting:: app::targets::connected project:: topology:: seed::run wiring::run stored:: doctor::own_folders app::held app::playing app::admitting screening::
+          cargo test --locked -p lemonfiber-core --lib --no-fail-fast -- app::invite app::members household:: accesses:: plugin::reaching app::restore app::backing app::command connecting:: app::targets::connected project:: topology:: seed::run wiring::run stored:: doctor::own_folders app::held app::playing app::admitting screening::
       - name: What a restore, a lock and an invitation hold fails without its cure
         if: ${{ !cancelled() }}
         run: |
@@ -108,6 +108,10 @@ jobs:
               ("H2p a reset leaves whoever was there before", [(S + "app/invite/reissuing.rs",
                   "there_before(ctx, &member.id) {", "there_before(ctx, &member.id) && member.id.is_empty() {")],
                ["whoever_was_there_before_is_offered_nothing_and_left_as_they_are"]),
+              ("H2n lemonfiber's own account is the one at the server that is meant", [(S + "app/members.rs",
+                  "        Some(theirs) if !theirs.returning =>", "        Some(theirs) if !theirs.returning && theirs.mark.is_empty() =>")],
+               ["lemonfibers_own_account_is_the_one_it_has_at_the_server_that_is_meant",
+                "a_person_called_as_lemonfibers_administrator_is_not_taken_for_it"]),
               ("E3 a connection ended since the backup stays ended", [(S + "app/restore.rs",
                   "    let stays_ended = if ended {", "    let stays_ended = if ended && !ended {")],
                ["a_connection_ended_since_the_backup_does_not_stand_again"]),

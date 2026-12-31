@@ -3,7 +3,7 @@ use std::sync::Arc;
 use lemonfiber_fixtures::http::{Answer, Fake as Transport};
 use lemonfiber_sidecar::TokenHash;
 
-use super::{household, judged, stands, Stands};
+use super::{household, is_lemonfibers_own, judged, stands, Stands};
 use crate::accesses::{Chosen, TakenUp, Way};
 use crate::app::Ctx;
 use crate::ports::service::{ClaimMade, ClaimedAt, Claiming, Claims, Signed};
@@ -304,4 +304,34 @@ async fn a_household_that_is_not_answered_for_leaves_everybody_not_known() {
 
     assert_eq!(stands(&context, "a7f3").await, Stands::NotKnown);
     assert!(transport.asked_for(media::identity("household")));
+}
+
+/// lemonfiber's own account is the one it made where it is connected to somebody's own server,
+/// nobody's before it is let in, and its own administrator once its own server is the one meant.
+#[test]
+fn lemonfibers_own_account_is_the_one_it_has_at_the_server_that_is_meant() {
+    use crate::app::targets::connected::Connected;
+    let (context, _) = ctx_with("own-account", false);
+    let said =
+        || ["Admin", "Lemonfiber-A1B2C3", "alice"].map(|name| is_lemonfibers_own(&context, name));
+    let kept = |change: &mut dyn FnMut(&mut Connected)| {
+        let written = crate::app::record::changed(
+            &context,
+            crate::config::paths::CONNECTED,
+            &mut |held: &mut Option<Connected>| {
+                if let Some(held) = held {
+                    change(held);
+                }
+            },
+        );
+        assert!(written.is_ok());
+    };
+
+    assert_eq!(said(), [true, false, false], "its own server");
+    crate::test_support::connected_as(&context, "jellyfin");
+    assert_eq!(said(), [false, true, false], "a connected one");
+    kept(&mut |held| held.returning = true);
+    assert_eq!(said(), [true, false, false], "its own, on the way back");
+    kept(&mut |held| (held.returning, held.account) = (false, None));
+    assert_eq!(said(), [false, false, false], "one that has not let it in");
 }

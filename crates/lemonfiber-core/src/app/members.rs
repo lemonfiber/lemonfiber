@@ -42,10 +42,17 @@ pub enum Stands {
     NotKnown,
 }
 
-/// Whether `name` is the account lemonfiber itself signs in to the media server as.
+/// Whether `name` is the account lemonfiber itself signs in to the media server as: the one it
+/// made there where the server is one it is connected to, nobody's until it is let in, and the
+/// one it sets its own server up with otherwise, a server that takes its place again included.
 #[must_use]
-pub(crate) fn is_lemonfibers_own(name: &str) -> bool {
-    name.eq_ignore_ascii_case(crate::config::MEDIA_SERVER_ADMIN_USER)
+pub(crate) fn is_lemonfibers_own(ctx: &Ctx, name: &str) -> bool {
+    let connected = super::targets::connected::recorded(ctx).ok().flatten();
+    let own = match &connected {
+        Some(theirs) if !theirs.returning => theirs.account.as_ref().map(|own| own.name.as_str()),
+        _ => Some(crate::config::MEDIA_SERVER_ADMIN_USER),
+    };
+    own.is_some_and(|own| own.eq_ignore_ascii_case(name))
 }
 
 /// How whoever holds account `id` stands with the household now.
