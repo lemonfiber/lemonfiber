@@ -216,6 +216,57 @@ async fn a_credential_that_cannot_be_moved_is_named_by_the_run_that_finds_it() {
     assert_eq!(line(&ctx, "USENET_PASS"), Some(typed));
 }
 
+/// Each credential typed into the file is named with how the stored one stands to it, where one
+/// of them cannot be moved.
+#[tokio::test]
+async fn each_credential_a_blocked_move_leaves_is_named_with_what_is_in_force() {
+    let (kept, typed) = (value("kept"), value("typed"));
+    let ctx = machine("left", &[("TZ", "UTC")]);
+    assert!(said(&ctx).await.is_empty());
+    stored(&ctx, "USENET_PASS", &kept);
+    stored(&ctx, "INDEXER_APIKEY", &kept);
+    for (key, value) in [
+        ("USENET_PASS", &typed),
+        ("INDEXER_APIKEY", &kept),
+        (ADMIN, &typed),
+    ] {
+        assert!(store::set(&env(&ctx), key, value).is_ok());
+    }
+    let blocked =
+        crate::test_support::blocking(&env(&ctx).with_file_name(crate::config::paths::JOURNAL));
+
+    let words = said(&ctx).await.concat();
+
+    let _ = std::fs::remove_dir_all(&blocked);
+    for named in [
+        "USENET_PASS (the stored one, which differs, is in force)".to_owned(),
+        "INDEXER_APIKEY (the stored one, which is the same, is in force)".to_owned(),
+        format!("{ADMIN} (none is in force)"),
+    ] {
+        assert!(words.contains(&named), "{named} is not said");
+    }
+    assert!(![&kept, &typed].iter().any(|one| words.contains(*one)));
+}
+
+/// A line whose credential the store holds no longer is not noted as told of.
+#[test]
+fn nothing_is_noted_of_a_credential_the_store_does_not_hold() {
+    let ctx = machine("unheld", &[]);
+    stored(&ctx, "INDEXER_APIKEY", &value("kept"));
+    let secrets = crate::settings::secrets_at(&ctx).unwrap_or_default();
+    let typed = value("typed");
+
+    let untold = super::super::secrets::told(
+        &secrets,
+        &[("USENET_PASS", &typed)],
+        &lemonfiber_fixtures::ports::Chance::cycling(),
+    );
+
+    assert!(untold.is_ok_and(|untold| untold.is_empty()));
+    assert!(!store_of(&ctx).has_told());
+    assert_eq!(store_of(&ctx).value("USENET_PASS"), None);
+}
+
 /// Where a stored one could not be noted as told of, it is told again rather than never; an
 /// environment file nobody can read is said to be in the way.
 #[tokio::test]

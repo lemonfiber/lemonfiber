@@ -167,11 +167,14 @@ pub(crate) fn record_secret(
 /// Returns the [`store::Failure`] that stopped it being forgotten, or
 /// [`store::Failure::Nowhere`] where there is no store.
 pub(crate) fn forget_secret(ctx: &Ctx, key: &str, operation: &str) -> Result<(), store::Failure> {
+    let env = ctx
+        .settings
+        .env_file
+        .as_deref()
+        .ok_or(store::Failure::Nowhere)?;
     let (secrets, journal) = held_where(ctx)?;
     let name = stored_as(&secrets, key)?;
-    if let Some(env) = ctx.settings.env_file.as_deref() {
-        crate::settings::legacy::unfiled(env, key)?;
-    }
+    crate::settings::legacy::unfiled(env, key)?;
     if crate::settings::Secrets::at(&secrets)?
         .value(&name)
         .is_none()
