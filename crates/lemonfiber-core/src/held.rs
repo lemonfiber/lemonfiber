@@ -282,9 +282,9 @@ impl Staged {
 /// # Errors
 ///
 /// Where the archive is not one of lemonfiber's or cannot be read, where a container may write a
-/// mount point of the service, where the engine does not unpack it, and where what it unpacked
-/// is not what the archive holds. Nothing of the service
-/// is touched then, and what was staged is taken away again.
+/// mount point of the service, where a directory of it is a link that leads nowhere, where the
+/// engine does not unpack it, and where what it unpacked is not what the archive holds. Nothing
+/// of the service is touched then, and what was staged is taken away again.
 pub async fn stage(
     engine: &dyn Trees,
     service: &Service,
@@ -309,6 +309,12 @@ pub async fn stage(
     staged.service.unwritten(engine).await?;
     for directory in &staged.service.directories {
         let place = &directory.place;
+        if std::fs::symlink_metadata(place.at()).is_ok_and(|meta| meta.is_symlink()) {
+            return Err(Refused::Here {
+                at: place.at().to_path_buf(),
+                why: "it is a link that leads nowhere now".to_owned(),
+            });
+        }
         let left = Place::found(std::slice::from_ref(place), time)
             .map_err(|error| Refused::here(place.at(), &error))?;
         staged.earlier.extend(left.kept);

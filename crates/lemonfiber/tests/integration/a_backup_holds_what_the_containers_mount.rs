@@ -209,6 +209,64 @@ async fn a_backup_of_everything_holds_a_service_whose_directory_is_a_link() {
     );
 }
 
+/// Where the operator keeps a service's directory on another disk through a link, a restore puts
+/// the files on that disk and leaves the link, whether the backup is from before it or not. Where
+/// that disk is not there, nothing is put anywhere.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_restore_puts_files_where_a_link_of_the_operators_leads_and_leaves_the_link() {
+    for is_linked_before in [false, true] {
+        let machine = Machine::laid_out(&format!("restored-linked-{is_linked_before}"), false);
+        let kept = ["config/sonarr/config.xml", "mounts/caddy/site/Caddyfile"];
+        let before = kept.map(|file| machine.read(file));
+        let disk = machine.scratch.path().join("another-disk");
+        assert!(std::fs::create_dir(&disk).is_ok());
+        let links = [("config/sonarr", "sonarr"), ("mounts/caddy", "caddy")];
+        let link = || {
+            for (at, name) in links {
+                let (at, to) = (machine.project.join(at), disk.join(name));
+                assert!(std::fs::rename(&at, &to).is_ok());
+                assert!(std::os::unix::fs::symlink(&to, &at).is_ok());
+            }
+        };
+        if is_linked_before {
+            link();
+        }
+        let taken = machine.taken(None).await;
+        if !is_linked_before {
+            link();
+        }
+        for file in kept {
+            write(&machine.project.join(file), "changed since");
+        }
+
+        machine.put_back(&taken.path).await;
+
+        assert_eq!(kept.map(|file| machine.read(file)), before);
+        for (at, name) in links {
+            let to = std::fs::read_link(machine.project.join(at));
+            assert_eq!(to.ok(), Some(disk.join(name)), "{is_linked_before}");
+        }
+        assert_eq!(beneath(&disk), ["caddy", "sonarr"], "{is_linked_before}");
+
+        let away = machine.scratch.path().join("away");
+        assert!(std::fs::rename(&disk, &away).is_ok());
+        let refused = machine.asked_back(&taken.path).await.err();
+        assert!(
+            refused.is_some_and(|why| {
+                let named = why.detail.unwrap_or_default();
+                named.contains("a link that leads nowhere")
+            }),
+            "{is_linked_before}"
+        );
+        for (at, name) in links {
+            let to = std::fs::read_link(machine.project.join(at));
+            assert_eq!(to.ok(), Some(disk.join(name)), "{is_linked_before}");
+        }
+        assert!(!disk.exists());
+    }
+}
+
 #[tokio::test]
 async fn a_backup_of_a_service_that_keeps_nothing_here_is_refused_and_writes_no_archive() {
     let machine = Machine::laid_out("one-empty", false);
