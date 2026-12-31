@@ -114,7 +114,7 @@ const ALONE: [(&str, &str, &str); 42] = [
 ];
 
 /// The plugin of the media server `id`.
-fn server(id: &str) -> Option<Installed> {
+pub(super) fn server(id: &str) -> Option<Installed> {
     let (_, media, by_itself) = SERVERS.into_iter().find(|(one, ..)| *one == id)?;
     let mut adapter = crate::test_support::a_placed(&format!("{id}-adapter"), &[SERVE], Some(8080));
     adapter.speaks = vec!["media.serve@1".to_owned()];

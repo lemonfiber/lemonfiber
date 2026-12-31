@@ -8,8 +8,8 @@ use serde::Serialize;
 
 use super::settling::claimants;
 use super::{
-    carrying, curating, filled, replaced, serving, settle, unfilled, Chosen, LeftBehind, Reaches,
-    Unfilled, Wired,
+    carrying, curating, filled, replaced, serving, settle, signing, unfilled, Along, Chosen,
+    LeftBehind, Reaches, Unfilled, Wired,
 };
 use crate::plugin::Installed;
 
@@ -80,6 +80,8 @@ pub struct Substitution {
     pub now: String,
     /// Every service that asks for it, so the reach of the change is visible.
     pub asked_by: Vec<String>,
+    /// Each capability `now` fills from then on as well, in the same act.
+    pub along: Vec<Along>,
     /// What this would leave with nothing filling it, each naming what asked.
     ///
     /// The one thing an operator cannot find out afterwards. A service filling two
@@ -111,14 +113,8 @@ pub struct Substitution {
 /// What people call `service`: the upstream it fronts, where it is an adapter, and otherwise
 /// itself; its id where nothing here is called that.
 pub(super) fn name(manifest: &Manifest, installed: &[Installed], service: &str) -> String {
-    let brought = installed.iter().find_map(|one| {
-        let placed = one
-            .services
-            .iter()
-            .find(|placed| placed.service == service)?;
-        Some(one.upstream_of(placed).unwrap_or(placed).called())
-    });
-    brought
+    serving::behind(installed, service)
+        .map(crate::plugin::Placed::called)
         .or_else(|| {
             manifest
                 .services
@@ -251,12 +247,7 @@ pub fn substitute(
         return Err(Refused::NothingAsks(capability.to_owned()));
     }
 
-    let was = filled(&before, installed)
-        .get(capability)
-        .and_then(|held| match held.as_slice() {
-            [only] => Some(only.clone()),
-            _ => None,
-        });
+    let was = signing::only(&filled(&before, installed), capability).map(str::to_owned);
     if was.as_deref() == Some(service) {
         return Err(Refused::AlreadyFills {
             service: service.to_owned(),
@@ -265,8 +256,12 @@ pub fn substitute(
     }
     serving_on(manifest, installed, capability, (service, was.as_deref()))?;
 
-    let setting = chosen.with(capability, service);
-    let choosing = chosen.recorded(&setting);
+    let along = signing::along(
+        (manifest, installed),
+        &before,
+        (capability, service, was.as_deref()),
+    );
+    let choosing = signing::choosing(chosen, (capability, service), &along);
     let after = settle(manifest, installed, &choosing);
     let out = replaced(manifest, installed, chosen);
     let left_out = replaced(manifest, installed, &choosing);
@@ -298,6 +293,7 @@ pub fn substitute(
         was,
         now: service.to_owned(),
         asked_by,
+        along,
         leaves_unfilled: unfilled(&after)
             .into_iter()
             .filter(|one| !standing.contains(&(one.by.clone(), one.capability.clone())))
@@ -307,12 +303,12 @@ pub fn substitute(
         stops,
         starts,
         leaves_behind,
-        setting,
+        setting: choosing.setting().unwrap_or_default(),
         why: None,
     })
 }
 
 /// Whether this link is an ask for that capability.
-fn asks_for(wired: &Wired, capability: &str) -> bool {
+pub(super) fn asks_for(wired: &Wired, capability: &str) -> bool {
     matches!(&wired.reaches, Reaches::Asked { capability: asked, .. } if asked == capability)
 }

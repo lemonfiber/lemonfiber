@@ -339,7 +339,7 @@ async fn an_unanswered_choice_is_its_reading_and_writes_nothing() {
     assert_eq!(report.as_ref().map(|report| report.applied), Some(false));
     assert_eq!(
         report.map(|report| report.agreement.split('-').count()),
-        Some(4),
+        Some(super::OFFERED.len()),
         "named part by part"
     );
     assert_eq!(recorded(&at), None);
@@ -472,14 +472,25 @@ async fn a_reason_that_cannot_be_recorded_is_refused() {
     assert_eq!(recorded(&at), None);
 }
 
-/// An answer carried over to another service is not an answer to this reading.
+/// Each part of the offer of `one` that the offer of `other` differs in.
+fn moved(
+    one: &crate::wiring::Substitution,
+    other: &crate::wiring::Substitution,
+) -> Vec<&'static str> {
+    let [one, other] = [one, other].map(|one| super::offer(one, None));
+    crate::agreement::differs(&one, &other, &super::OFFERED)
+}
+
+/// An answer carried over to another service, or to a choice that stops or starts something
+/// else, is not an answer to this reading.
 #[test]
-fn an_answer_carried_over_to_another_service_names_the_choice_itself() {
+fn an_answer_to_another_service_or_to_what_else_stops_names_what_moved() {
     let one = crate::wiring::Substitution {
         capability: "indexer.search".to_owned(),
         was: Some("prowlarr".to_owned()),
         now: "nzbhydra2".to_owned(),
         asked_by: vec!["bindery".to_owned()],
+        along: Vec::new(),
         leaves_unfilled: Vec::new(),
         leaves_behind: Vec::new(),
         stops: Vec::new(),
@@ -493,10 +504,22 @@ fn an_answer_carried_over_to_another_service_names_the_choice_itself() {
         now: "jackett".to_owned(),
         ..one.clone()
     };
-    assert_eq!(
-        crate::agreement::differs(&super::offer(&one), &super::offer(&other), &super::OFFERED),
-        vec!["the choice itself"]
-    );
+    assert_eq!(moved(&one, &other), vec!["the choice itself"]);
+
+    let stopping = |part: &str| crate::wiring::Substitution {
+        stops: vec![part.to_owned()],
+        ..one.clone()
+    };
+    let starting = crate::wiring::Substitution {
+        starts: vec!["jellyfin".to_owned()],
+        ..one.clone()
+    };
+    for other in [one.clone(), stopping("emby"), starting] {
+        assert_eq!(
+            moved(&stopping("jellyfin"), &other),
+            vec!["what it stops and starts"]
+        );
+    }
 }
 
 /// A record of what is installed that cannot be read refuses the choice, because a
@@ -548,6 +571,7 @@ fn the_listing_carries_an_installed_plugins_ask_after_the_stacks_with_its_origin
 
 mod parting;
 mod regenerating;
+mod signing;
 mod unserved;
 
 /// A curator another files some of its media beside is refused under its own code, naming

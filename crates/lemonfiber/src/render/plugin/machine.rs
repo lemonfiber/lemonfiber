@@ -60,6 +60,7 @@ pub(crate) fn installs(report: &Installs) -> Lines {
         lines.put(format!("    from {}", listed::origin(&install.would)));
         lines.extend(services(&install.would, report.unproxied));
         lines.extend(contesting(&install.contests, install.recorded));
+        lines.extend(wired::standing_by(&install.standing_by));
         lines.extend(asking(&install.asks, install.recorded));
         lines.extend(changes(&install.changes, acted));
         lines.extend(proving(&install.proofs, install.against, acted));

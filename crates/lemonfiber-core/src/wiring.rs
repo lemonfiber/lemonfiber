@@ -32,6 +32,7 @@ use crate::instant::Instant;
 
 mod apart;
 mod carrying;
+mod choosing;
 mod chosen;
 mod curating;
 mod entrusting;
@@ -42,17 +43,21 @@ mod replacing;
 pub(crate) mod run;
 mod serving;
 mod settling;
+mod signing;
 mod substituting;
 
 pub(crate) use apart::{apart, Apart};
 pub use carrying::LeftBehind;
+pub(crate) use choosing::{choice, given_from};
 pub use chosen::{Chosen, REASON_MOST};
 pub use entrusting::{Entrusted, Withheld, ENTRUSTED, INDEXER_KEY, USENET_LOGIN};
 pub use fillers::{crosses, granted, Address, Ask, Filler, Fillers, Holder};
-pub use installing::{asked_by, contested_by};
+pub use installing::{asked_by, contested_by, standing_by, Candidate, StandingBy};
 pub use replacing::replaced;
+pub(crate) use serving::behind;
 pub(crate) use settling::asked_by_the_core;
 pub use settling::{filled, settle, settle_trusting, unfilled};
+pub use signing::Along;
 pub use substituting::{substitute, Refused, Substitution};
 
 /// Every code the wiring, or the record of what is installed, is refused with where
@@ -200,6 +205,13 @@ pub struct Contest {
     pub capability: String,
     /// Every claimant, named — a plugin's with the plugin beside it.
     pub claimants: Vec<String>,
+    /// The one that fills it until then, where one does.
+    pub now: Option<Candidate>,
+    /// Whether what fills it until then goes on as it was last told while nobody is chosen,
+    /// and takes no change: a guard of the media server's streams does.
+    pub goes_on: bool,
+    /// Every service that can be chosen to fill it.
+    pub candidates: Vec<Candidate>,
 }
 
 /// A capability something asks for and nothing fills, and what asked for it.

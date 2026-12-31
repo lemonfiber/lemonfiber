@@ -57,6 +57,9 @@ pub struct Install {
     /// other, so installing it leaves the ask refused until somebody chooses — which is
     /// a change to what the stack does, and stated with the rest before it happens.
     pub contests: Vec<crate::wiring::Contest>,
+    /// Every capability its services provide that another service goes on filling until the
+    /// operator chooses the plugin's.
+    pub standing_by: Vec<crate::wiring::StandingBy>,
     /// Every ask its services would make, each with what it would reach and how that
     /// would be settled.
     pub asks: Vec<crate::wiring::Wired>,

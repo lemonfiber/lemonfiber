@@ -298,6 +298,7 @@ fn substituting(applied: bool, leaves: Vec<Unfilled>) -> SubstitutionReport {
             was: Some("prowlarr".to_owned()),
             now: "nzbhydra2".to_owned(),
             asked_by: vec!["bindery".to_owned()],
+            along: Vec::new(),
             leaves_unfilled: leaves,
             leaves_behind: Vec::new(),
             stops: Vec::new(),
@@ -523,4 +524,31 @@ fn a_substitution_of_what_nothing_filled_names_no_service_it_was() {
         "{said}"
     );
     assert!(!said.contains("was "), "{said}");
+}
+
+/// What goes along is said, and of a household left between two servers one sentence is.
+#[test]
+fn signing_in_that_goes_along_and_two_servers_left_apart_are_said_once() {
+    let sentence = "With this choice the household watches from Emby and signs in there with an \
+                    account made in Emby itself, so nobody can be invited from lemonfiber.";
+    for (applied, moves) in [(false, "moves"), (true, "moved")] {
+        let mut report = substituting(applied, Vec::new());
+        report.substitution.along = vec![lemonfiber_core::wiring::Along {
+            capability: "identity.source".to_owned(),
+            was: Some("jellyfin-adapter".to_owned()),
+            called: "Emby".to_owned(),
+        }];
+        report.signing_in = Some(sentence.to_owned());
+
+        let said = substituted(&report).text();
+
+        assert!(
+            said.contains(&format!(
+                "signing in {moves} to Emby as well (identity.source)"
+            )),
+            "{said}"
+        );
+        assert_eq!(said.matches("household").count(), 1, "{said}");
+        assert!(said.contains("watches from Emby"), "{said}");
+    }
 }
