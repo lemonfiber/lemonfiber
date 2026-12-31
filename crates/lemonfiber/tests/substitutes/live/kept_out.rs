@@ -64,6 +64,9 @@ const ANSWERS_WITHIN: Duration = Duration::from_secs(5 * 60);
 /// How often a wait for either looks again.
 const LOOKING: Duration = Duration::from_millis(200);
 
+/// How often a key is asked for again until lemonfiber reveals it.
+const REVEALING: Duration = Duration::from_secs(5);
+
 /// Why the arm chooses the server before, as the choice records it.
 const BECAUSE: &str = "the arm tries the keys once this choice is undone";
 
@@ -182,16 +185,23 @@ impl Keys<'_> {
             .unwrap_or_else(|| unreachable!("no guard stands before the media server"))
     }
 
-    /// The value of the key `setting` names, as lemonfiber reveals it.
+    /// The value of the key `setting` names, as lemonfiber reveals it once the media server it
+    /// is read back from has started.
+    ///
+    /// # Panics
+    ///
+    /// Where it does not come to reveal it, with what it said last.
     fn revealed(&self, setting: &str) -> String {
-        let revealed = self
-            .core
-            .run(&["credentials", "--reveal", setting, "--confirm"], "");
-        step(&revealed, setting);
-        strings_under(&revealed.said, "value")
-            .into_iter()
-            .next()
-            .unwrap_or_else(|| unreachable!("no {setting} revealed"))
+        let mut value = None;
+        let mut said = String::new();
+        waited_every(ANSWERS_WITHIN, REVEALING, || {
+            let asked = ["credentials", "--reveal", setting, "--confirm"];
+            let revealed = self.core.run(&asked, "");
+            value = strings_under(&revealed.said, "value").into_iter().next();
+            said = revealed.printed;
+            value.is_some()
+        });
+        value.unwrap_or_else(|| unreachable!("no {setting} revealed:\n{said}"))
     }
 
     /// The keys in use now, each known from here on.
