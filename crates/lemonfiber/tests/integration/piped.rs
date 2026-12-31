@@ -210,7 +210,7 @@ fn a_run_nobody_is_watching_says_where_to_go_rather_than_taking_the_screen() {
 fn a_setting_whose_value_is_left_out_takes_it_from_standard_input() {
     let home = machine("entered");
     let sent = home.join("sent");
-    let set = |said: &str| {
+    let changed = |said: &str| {
         assert!(std::fs::write(&sent, said).is_ok());
         let given = std::fs::File::open(&sent).ok()?;
         on(&home, &["config", "set", "LEMONFIBER_EXPLANATIONS"])
@@ -223,7 +223,7 @@ fn a_setting_whose_value_is_left_out_takes_it_from_standard_input() {
         read.map(|(out, _)| out).unwrap_or_default()
     };
 
-    let nothing = set("");
+    let nothing = changed("");
     assert_eq!(nothing.as_ref().and_then(|ran| ran.status.code()), Some(2));
     let said = nothing.map(|ran| String::from_utf8_lossy(&ran.stderr).into_owned());
     let said = said.unwrap_or_default();
@@ -231,7 +231,7 @@ fn a_setting_whose_value_is_left_out_takes_it_from_standard_input() {
     assert!(said.contains("no value was given for LEMONFIBER_EXPLANATIONS"));
     let before = holds();
 
-    let read = set("off\n");
+    let read = changed("off\n");
     assert_eq!(read.as_ref().and_then(|ran| ran.status.code()), Some(0));
     assert!(holds().contains("off"), "{:?}", holds());
     assert_ne!(holds(), before);
