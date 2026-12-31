@@ -1,7 +1,8 @@
 //! The files written beside the project, and what the overlay merged after it comes to.
 
-use super::machine;
+use super::{machine, manifest, plan};
 use crate::instant::Instant;
+use crate::stack::compose::Action;
 
 /// A project holding a stack service of the `dl` profile and a plugin's service.
 const HOLDING: &str =
@@ -245,4 +246,77 @@ fn rewriting_a_project_that_would_not_change_journals_nothing() {
 
     assert!(first.is_ok() && second.is_ok(), "{first:?} {second:?}");
     assert_eq!(super::journal(&ctx).len(), 1);
+}
+
+/// Prepare the project for `action` over a plan of `profiles`.
+async fn prepared(ctx: &crate::app::Ctx, profiles: &[&str], action: &Action) -> bool {
+    let Some(manifest) = manifest() else {
+        return false;
+    };
+    let plan = crate::stack::closure::Plan {
+        profiles: profiles.iter().map(|one| (*one).to_owned()).collect(),
+        ..plan()
+    };
+    super::super::prepared(ctx, &manifest, &plan, action)
+        .await
+        .is_ok()
+}
+
+#[tokio::test]
+async fn only_a_start_of_whole_forms_writes_which_forms_run() {
+    let (ctx, project) = machine("profiled-single");
+    assert!(prepared(&ctx, &["tv"], &Action::Up).await);
+    let started = beside(&project);
+    assert!(started.starts_with("COMPOSE_PROFILES=tv\n"), "{started}");
+
+    let sonarr = || vec!["sonarr".to_owned()];
+    for action in [
+        Action::Start(sonarr()),
+        Action::Restart(sonarr()),
+        Action::Stop(sonarr()),
+        Action::Once("sonarr".to_owned()),
+    ] {
+        assert!(prepared(&ctx, &["media", "tv"], &action).await);
+        assert_eq!(beside(&project), started, "{action:?}");
+    }
+
+    assert!(prepared(&ctx, &["media", "tv"], &Action::Up).await);
+    assert!(beside(&project).starts_with("COMPOSE_PROFILES=media,tv\n"));
+}
+
+#[test]
+fn the_profile_of_a_service_another_runs_inside_is_kept_with_it() {
+    let (ctx, project) = machine("profiled-inside");
+    let mut inside = crate::test_support::a_placed("client", &[], None);
+    inside.fields.network = Some(lemonfiber_manifest::container::Network {
+        via: Some("network.egress-guard".into()),
+        fenced: false,
+        internal: false,
+        egress_for: None,
+        fronted: false,
+    });
+    let mut register = crate::plugin::Register::empty();
+    let _ = register.record(crate::test_support::an_installed("client", vec![inside]));
+    if let Some(kept) = crate::app::plugins::kept_at(&ctx) {
+        let _ = std::fs::write(kept, register.to_json().unwrap_or_default());
+    }
+    let guard = manifest()
+        .and_then(|manifest| {
+            manifest
+                .services
+                .into_iter()
+                .find(|service| service.id == "gluetun")
+        })
+        .map(|service| service.profile)
+        .unwrap_or_default();
+    let text = "services:\n  client:\n    profiles:\n    - plugin-client\n";
+
+    assert!(super::super::kept(&ctx, text).is_ok());
+
+    let written = beside(&project);
+    assert!(!guard.is_empty());
+    assert!(
+        written.contains(&guard) && written.contains("plugin-client"),
+        "{written}"
+    );
 }

@@ -36,7 +36,8 @@ pub(crate) fn started(ctx: &Ctx, started: &BTreeSet<String>, text: &str) -> Resu
 }
 
 /// Write the stack's profiles of the last start beside the project `text`, with the own
-/// profile of every installed plugin joining a form that start ran.
+/// profile of every installed plugin joining a form that start ran and that of each service
+/// one under them runs inside.
 ///
 /// # Errors
 ///
@@ -47,7 +48,30 @@ pub(crate) fn kept(ctx: &Ctx, text: &str) -> Result<(), Failure> {
         .filter(|profile| !crate::plugin::is_a_plugins(profile))
         .chain(joining(ctx))
         .collect();
-    written(ctx, &stack, text)
+    written(ctx, &hosted(ctx, stack), text)
+}
+
+/// Write the profiles again beside the project on disk, for a plugin the record has just
+/// come to hold. Left as they are where nothing is on disk or they cannot be written: the
+/// next act that writes the project writes them.
+pub(crate) fn joined(ctx: &Ctx) {
+    if let Some(text) = super::held(ctx) {
+        let _ = kept(ctx, &text);
+    }
+}
+
+/// `profiles` with that of each service one under them runs inside; as they are where the
+/// stack or the record of plugins cannot be read.
+fn hosted(ctx: &Ctx, profiles: BTreeSet<String>) -> BTreeSet<String> {
+    let (Ok(manifest), Ok(register)) = (
+        ctx.stack.checked_manifest(ctx.today()),
+        crate::app::plugins::read(ctx),
+    ) else {
+        return profiles;
+    };
+    let installed = register.installed();
+    let topology = super::placed_on(ctx, &manifest, installed);
+    crate::project::closed(&manifest, installed, &topology, profiles)
 }
 
 /// The profiles of the last start, none where nothing says there was one.

@@ -13,6 +13,7 @@ use super::{
 use crate::error::{Diagnose, Problem};
 use crate::model::StackEdit;
 use crate::project::Project;
+use crate::stack::compose::Action;
 
 /// The project a lifecycle command runs, and what writing it came to.
 pub(crate) struct Prepared {
@@ -26,13 +27,14 @@ pub(crate) struct Prepared {
     pub(crate) networking: Networking,
 }
 
-/// Generate the project for `manifest` and what is installed here, and write it as a
-/// lifecycle command running `plan` does: previewed by a rehearsal, and otherwise written
-/// with each service's secrets file and the stack's own Compose files retired and, where
-/// `starting`, over every network of the project made first, with the profiles of the
-/// start beside it, each service's state moved into its mount tree and each mount source
-/// not there yet made. Where `DATA_ROOT` is
-/// refused, a start is refused and anything else leaves the project on disk as it stands.
+/// Generate the project for `manifest` and what is installed here, and write it as
+/// `action` running `plan` does: previewed by a rehearsal, and otherwise written with each
+/// service's secrets file and the stack's own Compose files retired and, where it starts
+/// anything, over every network of the project made first, each service's state moved into
+/// its mount tree and each mount source not there yet made. The profiles beside it are the
+/// plan's where the action starts whole forms, and stay those of the last such start
+/// otherwise. Where `DATA_ROOT` is refused, a start is refused and anything else leaves the
+/// project on disk as it stands.
 ///
 /// # Errors
 ///
@@ -43,8 +45,9 @@ pub(crate) async fn prepared(
     ctx: &Ctx,
     manifest: &Manifest,
     plan: &crate::stack::closure::Plan,
-    starting: bool,
+    action: &Action,
 ) -> Result<Prepared, Box<Problem>> {
+    let starting = super::super::engine::starts(action);
     let register = super::super::plugins::read(ctx)?;
     let installed = register.installed();
     let written = current(ctx, manifest, installed);
@@ -83,7 +86,8 @@ pub(crate) async fn prepared(
             })
         };
     }
-    let edits = materialised_with(ctx, &project.text, pass, starting.then_some(&hosting))
+    let started = matches!(action, Action::Up).then_some(&hosting);
+    let edits = materialised_with(ctx, &project.text, pass, started)
         .map_err(|failure| Box::new(failure.problem()))?
         .into_iter()
         .collect();

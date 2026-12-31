@@ -50,6 +50,8 @@ struct Kept {
     writes: bool,
     /// Every destination it was asked to write, in order.
     wrote: Mutex<Vec<PathBuf>>,
+    /// What everything it wrote holds, each by its name.
+    held: Mutex<Vec<String>>,
 }
 
 impl Kept {
@@ -58,7 +60,15 @@ impl Kept {
         Arc::new(Self {
             writes,
             wrote: Mutex::new(Vec::new()),
+            held: Mutex::new(Vec::new()),
         })
+    }
+
+    /// The name of everything the archives it wrote hold.
+    fn holding(&self) -> Vec<String> {
+        self.held
+            .lock()
+            .map_or_else(|_| Vec::new(), |held| held.clone())
     }
 
     /// How many archives it was asked to write.
@@ -82,11 +92,14 @@ impl Archive for Kept {
         &self,
         dest: &Path,
         _manifest: &BackupManifest,
-        _items: &[Item],
+        items: &[Item],
         _meter: std::sync::Arc<dyn lemonfiber_core::copying::Meter>,
     ) -> Result<(), ArchiveFault> {
         if !self.writes {
             return Err(ArchiveFault::new("the disk said no"));
+        }
+        if let Ok(mut held) = self.held.lock() {
+            held.extend(items.iter().map(|item| item.label.clone()));
         }
         if let Ok(mut wrote) = self.wrote.lock() {
             wrote.push(dest.to_path_buf());

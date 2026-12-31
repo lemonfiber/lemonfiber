@@ -2,7 +2,7 @@
 # status_check.py and the release gate.
 
 requirement = [
-  { id = "F1-R1", state = "done", evidence = ["crates/lemonfiber-core/src/app/project/profiled.rs", "crates/lemonfiber-core/src/project/entry.rs", "crates/lemonfiber-core/tests/integration/plain_compose.rs"] },
+  { id = "F1-R1", state = "done", evidence = ["crates/lemonfiber-core/src/app/project/profiled.rs", "crates/lemonfiber-core/src/project/entry.rs", "crates/lemonfiber-core/tests/integration/plain_compose.rs", "crates/lemonfiber-core/src/app/project/tests/profiled.rs::only_a_start_of_whole_forms_writes_which_forms_run", "crates/lemonfiber-core/tests/integration/update/capturing.rs::an_update_on_a_stack_with_one_form_backs_up_that_form_and_keeps_it_the_one_that_runs"] },
   { id = "F1-R2", state = "done", evidence = ["crates/lemonfiber-core/src/app/rehearsal.rs", "crates/lemonfiber-core/src/app.rs", "crates/lemonfiber-core/src/seed.rs", "crates/lemonfiber-core/src/repair/run.rs", "crates/lemonfiber/tests/integration/a_rehearsal_changes_nothing.rs"] },
   { id = "F1-R3", state = "done", evidence = ["crates/lemonfiber-core/src/stack.rs"] },
   { id = "F1-R4", state = "done", evidence = ["crates/lemonfiber-core/src/materialised.rs", "crates/lemonfiber-core/src/app/apply.rs", "crates/lemonfiber-core/src/config/store.rs", "crates/lemonfiber-core/src/reconfigure/review.rs"] },

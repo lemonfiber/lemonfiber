@@ -132,7 +132,7 @@ pub(crate) fn before(ctx: &Ctx, action: &Action, addressed: &[String]) -> Result
 /// Both are a start, and both have to be waited on: "started" that means "a process
 /// exists" is a claim the operator will disprove by opening a browser, and that is no
 /// less true of one service than of eight.
-const fn starts(action: &Action) -> bool {
+pub(crate) const fn starts(action: &Action) -> bool {
     matches!(action, Action::Up | Action::Start(_))
 }
 

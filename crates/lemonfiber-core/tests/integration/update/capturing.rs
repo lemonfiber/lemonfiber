@@ -6,7 +6,7 @@ use super::{
     asking, behind, came_to, ctx, recording, reported, running, Coming, Kept, Machine,
     CURATOR_BEHIND,
 };
-use lemonfiber_core::app::{dispatch, Waiting};
+use lemonfiber_core::app::{dispatch, Command, Waiting};
 use lemonfiber_core::config::{Reaching, REACH_REGISTRY_KEY};
 use lemonfiber_core::ports::process::Failure as RunFailure;
 use lemonfiber_core::update::{Ending, Reversal, State};
@@ -324,4 +324,35 @@ async fn an_update_takes_its_backup_on_the_stack_it_holds_already() {
     assert_eq!(archive.written(), 1);
     let lock = journal.with_file_name(lemonfiber_core::app::LOCKFILE);
     assert_eq!(files.at(&lock), None, "and gives the stack back");
+}
+
+/// A machine that runs one form has no files of the others, so an update asks its backup
+/// for that form's alone and leaves which form runs as it was.
+#[tokio::test]
+async fn an_update_on_a_stack_with_one_form_backs_up_that_form_and_keeps_it_the_one_that_runs() {
+    let machine = running(Machine::coming(Coming::Answering), &["sonarr"]);
+    let archive = Kept::writing(true);
+    let (context, journal) = recording(&machine, &archive, "one-form");
+    let beside = journal.with_file_name("data").join("stack").join(".env");
+    let up = Command::Up {
+        forms: vec!["tv".to_owned()],
+        offer: None,
+    };
+    let started = dispatch(up, &context).await;
+    let forms = std::fs::read_to_string(&beside).unwrap_or_default();
+    assert!(
+        forms.starts_with("COMPOSE_PROFILES=") && !forms.starts_with("COMPOSE_PROFILES=\n"),
+        "{forms} {started:?}"
+    );
+
+    let report = reported(dispatch(asking(true, Waiting::Never), &context).await);
+
+    assert_eq!(
+        report.and_then(|report| came_to(&report.applied, "sonarr")),
+        Some((Ending::Updated, Reversal::Restore))
+    );
+    let held = archive.holding();
+    assert!(held.iter().any(|one| one.contains("sonarr")), "{held:?}");
+    assert!(!held.iter().any(|one| one.contains("jellyfin")), "{held:?}");
+    assert_eq!(std::fs::read_to_string(&beside).unwrap_or_default(), forms);
 }

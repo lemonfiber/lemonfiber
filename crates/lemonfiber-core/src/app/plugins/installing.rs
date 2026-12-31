@@ -268,6 +268,7 @@ pub(super) async fn install(
 /// until then.
 fn registered(ctx: &Ctx, after: &Register, would: &Installed) -> Result<(), Box<Problem>> {
     super::super::record::keep(kept_at(ctx).as_deref(), after)?;
+    super::super::project::plugin_joined(ctx);
     crate::settings::before::discarded(ctx, would);
     Ok(())
 }
