@@ -677,8 +677,8 @@ async fn reviewed(
 /// review comes anew.
 #[tokio::test]
 async fn an_offer_no_longer_fits_once_another_service_would_be_restarted() {
-    let (mut machine, [reader]) = crossed("offered", running(&[]));
-    registered(&machine, reader);
+    let (mut machine, _) = crossed("offered", running(&[]));
+    registered(&machine, crate::test_support::a_trusted_crossing_reader());
 
     let quiet = reviewed(&machine, "typed", None).await;
     let first = quiet.as_ref().and_then(|review| review.offer.clone());

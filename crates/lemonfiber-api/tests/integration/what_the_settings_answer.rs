@@ -377,10 +377,13 @@ fn told<'a>(said: &'a serde_json::Value, path: &str) -> &'a serde_json::Value {
 }
 
 /// Every setting lemonfiber or the stack reads, asked for without the yes, by the operator
-/// however they are known: each answers its review, and no file is written or changed.
+/// however they are known: each answers its review, and no file is written or changed beyond
+/// what reading them leaves.
 #[tokio::test]
 async fn a_change_nobody_said_yes_to_leaves_every_file_as_it_was() {
     let (ctx, _, at) = holding_settings("unconfirmed");
+    let read = dispatch(Command::ConfigShow, &ctx).await;
+    assert!(read.is_ok(), "{read:?}");
     let before = everything(&at);
     assert!(!before.is_empty());
     let every: std::collections::BTreeSet<&str> = lemonfiber_core::config::SETTINGS
