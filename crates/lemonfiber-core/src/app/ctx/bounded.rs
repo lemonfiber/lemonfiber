@@ -16,7 +16,7 @@ const LOOK: Duration = Duration::from_secs(5);
 
 /// When what an act waits for has had its time, and how long that was.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct Bound {
+pub struct Bound {
     whole: Duration,
     until: SystemTime,
 }
