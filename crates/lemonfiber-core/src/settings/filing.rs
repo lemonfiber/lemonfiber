@@ -34,7 +34,9 @@ pub async fn everything(ctx: &Ctx) {
             ))
             .await;
     }
-    for said in super::typed::untold(ctx) {
+    let mut unused = super::typed::untold(ctx);
+    unused.extend(super::passed_over::untold(ctx));
+    for said in unused {
         ctx.narrator.say(&said).await;
     }
 }

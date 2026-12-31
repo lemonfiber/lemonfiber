@@ -10,6 +10,10 @@ use crate::config::store::Failure;
 pub(crate) struct Settings {
     #[serde(default)]
     values: BTreeMap<String, String>,
+    /// Each line of the environment file that is not in force and that somebody was told of, by
+    /// its key, with what it said then.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    told: BTreeMap<String, String>,
 }
 
 impl Settings {
@@ -52,6 +56,31 @@ pub(crate) fn recorded(
         }
         Ok(())
     })
+}
+
+/// Note that somebody is told of each of `lines`, a key of the environment file and what its line
+/// says, and answer the keys nobody was told of before.
+///
+/// # Errors
+///
+/// Where the store cannot be read or written.
+pub(crate) fn told(path: &Path, lines: &[(&str, &str)]) -> Result<Vec<String>, Failure> {
+    let known = Settings::at(path)?.told;
+    let untold: Vec<(&str, &str)> = lines
+        .iter()
+        .copied()
+        .filter(|(key, value)| known.get(*key).map(String::as_str) != Some(*value))
+        .collect();
+    if untold.is_empty() {
+        return Ok(Vec::new());
+    }
+    super::kept::changed(path, &mut |settings: &mut Settings| {
+        for (key, value) in &untold {
+            let _ = settings.told.insert((*key).to_owned(), (*value).to_owned());
+        }
+        Ok(())
+    })?;
+    Ok(untold.iter().map(|(key, _)| (*key).to_owned()).collect())
 }
 
 pub(crate) fn forgotten(path: &Path, namespace: &str) -> Result<(), Failure> {

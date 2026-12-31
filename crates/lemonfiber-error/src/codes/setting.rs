@@ -203,4 +203,15 @@ codes! {
             name or an IP address, with or without a port, and a comma between them.",
         household: fault,
     }
+    /// Raised where a line of the settings file is for a setting read from the settings store.
+    PASSED_OVER = "SETTING-17" {
+        severity: Warning,
+        status: 409,
+        since: "0.20.0",
+        meaning: "A setting written in the settings file is not in force, because lemonfiber \
+            reads that setting from its settings store alone. The message names it.",
+        remedy: "Run lemonfiber settings set with the value the line says, or delete the line to \
+            leave the setting as it is.",
+        household: fault,
+    }
 }
