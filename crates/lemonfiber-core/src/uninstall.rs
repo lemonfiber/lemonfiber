@@ -178,7 +178,8 @@ pub struct Unbacked {
 pub struct Unseen {
     /// What that means for a service that still runs or starts again, in the operator's words.
     pub said: String,
-    /// The command that removes the containers and no volume, to run once Docker answers.
+    /// The command that removes the containers and their networks and no volume, to run in any
+    /// shell once Docker answers, whether or not a container is left.
     pub clean_up: String,
     /// Each file left in the place of a directory of a service's own files, which keeps Docker
     /// from giving the service an empty one. The next change lemonfiber makes takes them away,

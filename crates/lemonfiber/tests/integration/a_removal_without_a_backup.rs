@@ -126,7 +126,7 @@ async fn without_a_yes_of_its_own_it_is_refused_naming_what_is_lost_and_both_way
             "{refused:?}"
         );
         assert!(
-            refused.meaning.contains("docker rm -f $(docker ps -aq"),
+            refused.meaning.contains("docker compose --project-name"),
             "{refused:?}"
         );
         let ways: Vec<&str> = refused

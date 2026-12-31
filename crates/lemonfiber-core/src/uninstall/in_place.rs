@@ -38,9 +38,11 @@ pub(crate) struct Lifted {
     pub(crate) others: Vec<PathBuf>,
 }
 
-/// The command that removes every container of `project` and no volume.
+/// The command that removes every container of `project` and the networks they were on, and no
+/// volume. It reads as itself in every shell, needs no file of the stack's, and ends well where
+/// nothing of the project is left.
 pub(crate) fn clean_up(project: &str) -> String {
-    format!("docker rm -f $(docker ps -aq --filter label=com.docker.compose.project={project})")
+    format!("docker compose --project-name {project} down --remove-orphans")
 }
 
 /// What is said where a container of `project` may be left that lemonfiber cannot see.

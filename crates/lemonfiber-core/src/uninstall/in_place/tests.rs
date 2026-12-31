@@ -151,11 +151,14 @@ fn a_file_that_will_not_go_is_named_and_asked_about_again() {
     assert_eq!(named(lifted(&stack).places), ["config/sonarr"]);
 }
 
-/// The command names the project's containers and nothing that could take a volume.
+/// The command names the project and nothing that could take a volume, and holds no character a
+/// shell reads as anything but itself.
 #[test]
-fn the_command_that_removes_the_containers_takes_no_volume() {
+fn the_command_that_removes_the_containers_takes_no_volume_and_reads_alike_in_every_shell() {
     let said = unseen("lemonfiber").clean_up;
 
-    assert!(said.contains("label=com.docker.compose.project=lemonfiber"));
+    assert!(said.contains("--project-name lemonfiber down"), "{said}");
     assert!(!said.contains(" -v") && !said.contains("volume") && !said.contains("prune"));
+    let is_plain = |one: char| one.is_ascii_alphanumeric() || one == '-' || one == ' ';
+    assert!(said.chars().all(is_plain), "{said}");
 }
