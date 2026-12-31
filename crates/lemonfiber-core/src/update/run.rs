@@ -67,7 +67,7 @@ pub struct Asked {
 ///
 /// Read from the bare flag a surface carries: `--interrupt` on a command line and an
 /// `interrupt` in a request body.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, serde::Deserialize)]
 #[serde(from = "bool")]
 pub enum Interrupting {
     /// It was not told to.

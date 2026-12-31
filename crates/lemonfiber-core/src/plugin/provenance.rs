@@ -117,7 +117,7 @@ pub struct Key {
 }
 
 /// Who a plugin's images are named as signed by: a key or a keyless identity.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, schemars::JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Deserialize, Serialize, schemars::JsonSchema)]
 #[serde(untagged)]
 pub enum Signer {
     /// A P-256 public key, as SPKI PEM, checked by its signature alone.

@@ -18,8 +18,8 @@
 //! an attempt does not outlive the run any more than its work does.
 
 use std::collections::VecDeque;
-use std::hash::{DefaultHasher, Hash, Hasher};
-use std::sync::Arc;
+use std::hash::{BuildHasher as _, RandomState};
+use std::sync::{Arc, LazyLock};
 use std::time::SystemTime;
 
 use axum::http::{HeaderMap, StatusCode};
@@ -80,10 +80,16 @@ impl Key {
     }
 }
 
+/// The key every digest of an attempt is made under: drawn at random, and held in memory
+/// for as long as the run and nowhere else.
+static UNDER: LazyLock<RandomState> = LazyLock::new(RandomState::new);
+
 /// What an attempt asked for, as far as telling it apart from another is concerned.
 ///
 /// A digest rather than the arguments themselves, so what is remembered is the same
-/// size whatever an action was given. The digest is compared only within one
+/// size whatever an action was given and holds no secret it was given. The secrets are in
+/// it, so another password is another request, and it is made under [`UNDER`], so nobody
+/// who reads it can try passwords against it. The digest is compared only within one
 /// caller's own attempts under one key, so a collision is one a caller could only
 /// arrange against itself.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -93,10 +99,7 @@ impl Asked {
     /// The action as it was named, and the arguments as they were read.
     #[must_use]
     pub fn of(action: &str, given: &Arguments) -> Self {
-        let mut digest = DefaultHasher::new();
-        action.hash(&mut digest);
-        format!("{given:?}").hash(&mut digest);
-        Self(digest.finish())
+        Self(UNDER.hash_one((action, given)))
     }
 }
 
