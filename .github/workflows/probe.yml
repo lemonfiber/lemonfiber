@@ -1,0 +1,83 @@
+name: probe
+on:
+  push:
+    branches: ['probe/union-*']
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  generated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Everything generated, once for the whole
+        run: |
+          set -uo pipefail
+          out="$RUNNER_TEMP/generated"; mkdir -p "$out"; failed=0
+          into() { file=$1; shift; cargo run --quiet --locked --example "$@" > "$RUNNER_TEMP/next" && cp "$RUNNER_TEMP/next" "$file" || { failed=1; echo "== $file FAILED"; }; }
+          plain() { cargo run --quiet --locked --example "$@" || { failed=1; echo "== $* FAILED"; }; }
+          into contract/plugin-manifest.schema.json plugin_schema -p lemonfiber-core
+          into contract/stack-manifest.schema.json stack_schema -p lemonfiber-core -- root
+          into contract/stack-service.schema.json stack_schema -p lemonfiber-core -- service
+          into contract/capability-vocabulary.json capabilities -p lemonfiber-core
+          into contract/extension-points.json extension_points -p lemonfiber-core
+          into contract/shapes.json shapes -p lemonfiber-core
+          plain contracts -p lemonfiber-contract
+          into contract/codes.json codes -p lemonfiber -- json
+          into reference/error-codes.md codes -p lemonfiber -- reference
+          plain reference -p lemonfiber
+          plain contract -p lemonfiber-api
+          plain surface -p lemonfiber-api
+          plain bundled_claims -p lemonfiber-core
+          LEMONFIBER_BLESS_GOLDEN=1 cargo test --quiet --locked -p lemonfiber-core --test integration golden || { failed=1; echo "== golden FAILED"; }
+          git add -A contract reference crates/lemonfiber-core/tests/golden
+          git diff --cached --binary > "$out/whole.patch"; git diff --cached --stat | tail -60
+          git diff --cached | cut -c1-400 | head -200
+          [ "$failed" = 0 ] && git diff --cached --quiet
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: "!cancelled()"
+        with:
+          name: generated
+          path: ${{ runner.temp }}/generated
+          retention-days: 3
+  touched:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Format and clippy
+        run: |
+          cargo fmt --all --check
+          cargo clippy --workspace --all-targets --locked --keep-going -- -D warnings
+      - name: What was touched, green, and red without the cure
+        if: "!cancelled()"
+        run: |
+          set -uo pipefail
+          F=crates/lemonfiber-core/src/app/plugins/verifying.rs
+          cargo test --locked -p lemonfiber-core --lib -- app::plugins wiring:: doctor::locked_out plugin::verified || exit 1
+          cargo test --locked -p lemonfiber-testing || exit 1
+          python3 - <<'E'
+          p="crates/lemonfiber-core/src/app/plugins/verifying.rs"; s=open(p).read(); a="if checked.held() ||"
+          assert s.count(a)==1; open(p,"w").write(s.replace(a,"if !checked.held() ||"))
+          E
+          cargo test --locked -p lemonfiber-core --lib app::plugins::verifying 2>&1 | tee red.txt && { echo "green without the cure"; exit 1; }
+          grep -q 'a_look_made_while_the_media_server_was_stopped_is_waited_out ... FAILED' red.txt
