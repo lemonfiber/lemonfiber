@@ -767,7 +767,8 @@ async fn the_operator_uses_no_account_that_was_there_before() {
 
     let http = serving(who(ID, true), &[]);
     let ctx = machine("as-them", &http, &crate::test_support::egress::ran());
-    assert!(agreed(&ctx).await.is_ok());
+    let service = super::Candidate::here(&ctx).map(|one| one.server.id().to_owned());
+    crate::test_support::connected_as(&ctx, &service.unwrap_or_default());
     http.from_now(
         media::identity("household"),
         vec![answered(&[media::member("9", "carol", true)])],
