@@ -21,7 +21,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: lemonfiber/lemonfiber
-          ref: 35928a87e4d6c25dff058b78e3dc880e8478c9d0
+          ref: 2bb71a1e4496338a11f91c34a83421b37f91de26
           path: core
           persist-credentials: false
           submodules: recursive
@@ -79,7 +79,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        how: [moved, update, undo, shut]
+        how: [moved]
+        round: [1, 2, 3]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
