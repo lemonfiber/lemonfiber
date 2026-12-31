@@ -43,7 +43,8 @@
 //! still there and never finishes would otherwise be a terminal that never comes
 //! back — indistinguishable from a hang, and with nothing said about the one thing
 //! that would fix it. The bound is what turns it back into a refusal an operator can
-//! act on.
+//! act on. It counts from the last step the holder said it finished ([`going`]), so
+//! nobody is turned away for work that is slow and still going on.
 //!
 //! **A refusal names the operation, not the process.** A process id is the wrong
 //! noun for the case this feature exists for: two browser tabs on one server share a
@@ -68,11 +69,15 @@ use crate::error::codes::life::UNCLAIMABLE;
 use crate::error::{Problem, Remedy};
 use crate::ports::process::{Stopped, Survivor, Traced};
 
+mod going;
 pub(crate) mod left;
 mod owed;
 mod said;
+mod telling;
+pub use going::Going;
 use owed::Held;
 use said::{abandoned, beside, counted, meanwhile, refusal};
+use telling::Telling;
 
 /// What the claim is called, beside the settings it belongs to.
 pub const LOCKFILE: &str = "lifecycle.lock";
@@ -85,7 +90,7 @@ pub const LOCKFILE: &str = "lifecycle.lock";
 /// bound costs six hundred reads of a small file rather than a spin.
 const AGAIN: Duration = Duration::from_millis(500);
 
-/// How long a run waits for its turn before giving up on it.
+/// How long a run waits behind an operation that finishes no step before giving up on it.
 ///
 /// Five minutes, sized against the operation most likely to be in the way rather
 /// than against a person's patience: a first `up` on a slow disk spends three
@@ -118,15 +123,29 @@ const TOOK_IT: &str = "the other operation finished — taking the stack now";
 pub struct Claim(Option<Arc<Held>>);
 
 impl Claim {
+    /// The claim of an operation that claims nothing of its own.
+    pub(crate) const fn nothing() -> Self {
+        Self(None)
+    }
+
     /// `ctx` as the operation that holds this claim works with it: what may still run of a
-    /// program it stops is what this claim names, and no other one does.
+    /// program it stops is what this claim names, and no other one does; what it carries out
+    /// is part of it, and claims nothing of its own; and each step it finishes is said in the
+    /// claim.
     #[must_use]
     pub fn working(&self, ctx: &Ctx) -> Ctx {
         let mut working = ctx.clone();
-        let own = self.0.as_ref();
-        if let Some(runner) = own.and_then(|held| ctx.seams.runner.under(&held.stopped)) {
+        let Some(own) = self.0.as_ref() else {
+            return working;
+        };
+        if let Some(runner) = ctx.seams.runner.under(&own.stopped) {
             working.seams.runner = runner;
         }
+        working.narrator = Arc::new(Telling {
+            beside: Arc::clone(&ctx.narrator),
+            going: Arc::clone(&own.going),
+        });
+        working.going = Some(Arc::clone(&own.going));
         working
     }
 
@@ -170,9 +189,15 @@ pub struct Share {
 ///
 /// Returns the [`Problem`] naming the operation that still holds the stack once this
 /// one has waited as long as it is going to, with what it would take to overrule it.
+///
+/// An operation carried out within one that holds the stack is part of it, and claims
+/// nothing of its own: it would wait for itself.
 pub async fn claimed(ctx: &Ctx, doing: &str) -> Result<Claim, Box<Problem>> {
+    if ctx.going.as_ref().is_some_and(|going| going.holds()) {
+        return Ok(Claim::nothing());
+    }
     let Some(path) = lockfile(ctx) else {
-        return Ok(Claim(None));
+        return Ok(Claim::nothing());
     };
     if ctx.dry_run {
         if ctx.seams.filesystem.read(&path).await.is_some() {
@@ -180,12 +205,16 @@ pub async fn claimed(ctx: &Ctx, doing: &str) -> Result<Claim, Box<Problem>> {
                 ctx.narrator.say(&said).await;
             }
         }
-        return Ok(Claim(None));
+        return Ok(Claim::nothing());
     }
     if ctx.force {
         taken_away(ctx, &path).await?;
     }
-    queued(ctx, &path, doing).await
+    let turn = queued(ctx, &path, doing).await;
+    if turn.is_err() {
+        ctx.narrator.waits(None).await;
+    }
+    turn
 }
 
 /// Take the stack the moment it is free, or say what still has it when the wait is
@@ -193,11 +222,14 @@ pub async fn claimed(ctx: &Ctx, doing: &str) -> Result<Claim, Box<Problem>> {
 ///
 /// The claim is attempted before anything is said, so the ordinary case — nothing
 /// holds the stack — costs one file write and narrates nothing. Only a run that
-/// actually has to wait says that it is waiting, and it says so once rather than on
-/// every look: a line repeated twice a second is one whoever is reading scrolls past.
+/// actually has to wait says that it is waiting, and it says so once for each operation
+/// it waits for rather than on every look: a line repeated twice a second is one whoever
+/// is reading scrolls past.
 async fn queued(ctx: &Ctx, path: &Path, doing: &str) -> Result<Claim, Box<Problem>> {
     let written = marker(ctx, doing);
     let mut waited = Duration::ZERO;
+    let mut silent = Duration::ZERO;
+    let (mut standing, mut told) = (None, None);
     let mut looks: u32 = 0;
     let mut taken = false;
     let mut unwritten = false;
@@ -221,12 +253,19 @@ async fn queued(ctx: &Ctx, path: &Path, doing: &str) -> Result<Claim, Box<Proble
             // the stack was taken from a run that had gone. Whoever read the waiting
             // line is owed the moment it stopped being true, and whoever never saw one
             // has nothing to be told the end of.
-            if !waited.is_zero() && !taken {
-                ctx.narrator.say(TOOK_IT).await;
+            if told.is_some() {
+                if !taken {
+                    ctx.narrator.say(TOOK_IT).await;
+                }
+                ctx.narrator.waits(None).await;
             }
             return Ok(Claim(Some(Arc::new(Held {
                 path: path.to_path_buf(),
-                written,
+                going: Going::made(
+                    path.to_path_buf(),
+                    written,
+                    Arc::clone(&ctx.seams.filesystem),
+                ),
                 filesystem: Arc::clone(&ctx.seams.filesystem),
                 runner: Arc::clone(&ctx.seams.runner),
                 stopped: Stopped::default(),
@@ -244,15 +283,31 @@ async fn queued(ctx: &Ctx, path: &Path, doing: &str) -> Result<Claim, Box<Proble
             continue;
         }
         looks = looks.saturating_add(1);
-        if waited >= TURN {
-            return Err(Box::new(refusal(ctx, path, waited).await));
+        let stands = ctx.seams.filesystem.read(path).await;
+        let stands = stands.filter(|stands| !stands.is_empty() || waited > AGAIN);
+        if stands.is_some() && stands != standing {
+            standing = stands;
+            silent = Duration::ZERO;
+            told = Some(waiting(ctx, path, told).await);
         }
-        if waited.is_zero() {
-            ctx.narrator.say(&meanwhile(ctx, path).await).await;
+        if silent >= TURN {
+            return Err(Box::new(refusal(ctx, path, waited).await));
         }
         tokio::time::sleep(AGAIN).await;
         waited = waited.saturating_add(AGAIN);
+        silent = silent.saturating_add(AGAIN);
     }
+}
+
+/// What the claim at `path` has whoever waits wait for, said where that is not what was `told`
+/// already.
+async fn waiting(ctx: &Ctx, path: &Path, told: Option<String>) -> String {
+    let now = meanwhile(ctx, path).await;
+    if told.as_ref() != Some(&now) {
+        ctx.narrator.say(&now).await;
+        ctx.narrator.waits(Some(&now)).await;
+    }
+    now
 }
 
 /// Remove the claim at `path`, whoever wrote it.
@@ -511,3 +566,6 @@ fn holding(held: &str) -> Holder {
         left: left::named(held),
     }
 }
+
+#[cfg(test)]
+mod tests;

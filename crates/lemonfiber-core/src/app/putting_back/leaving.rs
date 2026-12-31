@@ -89,7 +89,7 @@ fn recorded(ctx: &Ctx, plugin: &str) -> Result<Option<Installed>, String> {
     let register = crate::app::plugins::read(ctx).map_err(|why| {
         format!(
             "the record of what is installed could not be read: {}",
-            why.summary
+            why.with_why()
         )
     })?;
     match register.holds(plugin) {

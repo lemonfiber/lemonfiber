@@ -344,10 +344,9 @@ fn said_by(serving: &Serving, ctx: &Ctx, job: &Job) -> Arc<Ctx> {
     tokio::spawn(carrying.carrying());
     Arc::new(
         ctx.clone()
-            .with_narrator(Arc::new(Saying::for_job(
-                Arc::clone(&serving.live),
-                job.as_str(),
-            )))
+            .with_narrator(Arc::new(
+                Saying::for_job(Arc::clone(&serving.live), job.as_str()).noting(&serving.jobs),
+            ))
             .with_steps(Arc::new(steps)),
     )
 }

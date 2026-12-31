@@ -1,21 +1,19 @@
-//! A stack the last release set up and runs, carried on by this build: every container the
-//! release created is created again as this build writes it, what a service now behind a
-//! fence published is published by its fence, and everything keeps working at the copies the
-//! release installed; an update of the stack then brings every plugin to this build's copy,
-//! and a second start changes nothing.
+//! A stack the last release set up and runs, carried on by this build: everything keeps
+//! working at the copies the release installed, and an update of the stack then brings every
+//! plugin to this build's copy, after which each container is on its networks alone and a
+//! second start changes nothing. How a stack stands otherwise is [`super::standing`]'s to
+//! hold.
 //!
 //! The release's own stack is held to running and answering first, so what is wrong with it
 //! is not read as the upgrade's.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use lemonfiber_core::ports::docker::ENTRY_LABEL;
-use lemonfiber_core::project::{FILE, LABELS};
 use serde_json::Value;
 
 mod fronted;
@@ -23,8 +21,12 @@ mod fronted;
 use fronted::routes_left;
 
 use super::core::{Core, Ran};
-use super::guarding::{docker, TOOLS};
-use super::{household_answered, http, ports_held, started_by, step, waited, USENET};
+use super::guarding::docker;
+use super::standing::{
+    answers, at, containers, documents, listed, on_its_networks, port_of, published, running,
+    since, started_again, Going, DOOR, FENCE, SETTLES_WITHIN, WAITING,
+};
+use super::{household_answered, ports_held, started_by, step, waited, USENET};
 
 /// The variable naming the released lemonfiber the stack is set up by.
 pub const RELEASE: &str = "UPGRADE_RELEASE";
@@ -40,161 +42,12 @@ const FORMS: [&str; 3] = ["auto", "library", "proxy"];
 /// The start of the stack in them.
 const UP: [&str; 4] = ["up", FORMS[0], FORMS[1], FORMS[2]];
 
-/// The service that publishes a port and keeps an address of its own, behind a fence.
-const DOOR: &str = "door";
-
-/// What the id of the fence of a service ends with after the service's.
-const FENCE: &str = "-fence";
-
 /// What the id of what a newer copy may bring beside a service ends with after the
 /// service's: its egress, its adapter and its fence.
 const BESIDE: [&str; 3] = ["-egress", "-adapter", FENCE];
 
-/// The service a run is going of while the stack is updated.
-const ONCE: &str = "tidying";
-
-/// The container that run goes in.
-const RUN: &str = "lemonfiber-tidying-run";
-
-/// How many seconds that run goes for where nothing ends it.
-const GOES_FOR: &str = "1800";
-
-/// What the update says once it waits for that run.
-const WAITING: &str = "waiting for a run of tidying to end";
-
-/// How long every container may take to run and be healthy.
-const SETTLES_WITHIN: Duration = Duration::from_secs(10 * 60);
-
 /// How often the door is asked while the stack moves.
 const ASKED_EVERY: Duration = Duration::from_millis(250);
-
-/// How long the door may take to answer once asked.
-const ANSWERS_WITHIN: Duration = Duration::from_secs(5);
-
-/// Every container of the stack, by its service, as the engine inspects it.
-fn containers() -> Result<BTreeMap<String, Value>, String> {
-    let listed = docker(&[
-        "ps",
-        "--all",
-        "--quiet",
-        "--filter",
-        "label=com.docker.compose.project=lemonfiber",
-        "--filter",
-        "label=com.docker.compose.oneoff=False",
-    ])?;
-    let mut inspecting = vec!["inspect"];
-    inspecting.extend(listed.split_whitespace());
-    let inspected: Vec<Value> =
-        serde_json::from_str(&docker(&inspecting)?).map_err(|why| why.to_string())?;
-    Ok(inspected
-        .into_iter()
-        .filter_map(|one| Some((label(&one, "com.docker.compose.service")?, one)))
-        .collect())
-}
-
-/// What `container` is labelled with under `name`.
-fn label(container: &Value, name: &str) -> Option<String> {
-    container
-        .pointer("/Config/Labels")?
-        .get(name)?
-        .as_str()
-        .map(str::to_owned)
-}
-
-/// The text `held` holds at `pointer`, or nothing written.
-fn at<'a>(held: &'a Value, pointer: &str) -> &'a str {
-    held.pointer(pointer)
-        .and_then(Value::as_str)
-        .unwrap_or_default()
-}
-
-/// Whether `container` runs, and is healthy where it says.
-fn settled(container: &Value) -> bool {
-    at(container, "/State/Status") == "running"
-        && ["", "healthy"].contains(&at(container, "/State/Health/Status"))
-}
-
-/// Every document `ran` printed.
-fn documents(ran: &Ran) -> impl Iterator<Item = &Value> {
-    std::iter::once(&ran.said).chain(ran.said.as_array().into_iter().flatten())
-}
-
-/// What `ran` lists at `pointer`, in every document it printed.
-fn listed<'a>(ran: &'a Ran, pointer: &'a str) -> impl Iterator<Item = &'a Value> {
-    documents(ran)
-        .filter_map(move |said| said.pointer(pointer)?.as_array())
-        .flatten()
-}
-
-/// Every container of the stack `whose` set up, but one of a service `left_out` of the
-/// project, once each runs and is healthy.
-///
-/// # Panics
-///
-/// Where one does not within [`SETTLES_WITHIN`], naming each.
-fn running(whose: &str, left_out: Option<&str>) -> BTreeMap<String, Value> {
-    let mut held = Err("the engine was not asked".to_owned());
-    let came_up = waited(SETTLES_WITHIN, || {
-        held = containers().map(|mut held| {
-            held.retain(|service, _| left_out != Some(service.as_str()));
-            held
-        });
-        held.as_ref()
-            .is_ok_and(|held| !held.is_empty() && held.values().all(settled))
-    });
-    let unsettled: Vec<(&String, Option<&Value>)> = held
-        .iter()
-        .flatten()
-        .filter(|(_, container)| !settled(container))
-        .map(|(service, container)| (service, container.pointer("/State")))
-        .collect();
-    assert!(
-        came_up,
-        "the stack of {whose} does not run whole: {unsettled:?} {:?}",
-        held.as_ref().err()
-    );
-    held.unwrap_or_default()
-}
-
-/// Every port `container` publishes with where on this machine, or null where it
-/// publishes none.
-fn published(container: &Value) -> Value {
-    container
-        .pointer("/HostConfig/PortBindings")
-        .filter(|ports| ports.as_object().is_some_and(|ports| !ports.is_empty()))
-        .cloned()
-        .unwrap_or_default()
-}
-
-/// Each address `container` was given to keep, by the network it keeps it on.
-fn addressed(container: &Value) -> BTreeMap<String, String> {
-    container
-        .pointer("/NetworkSettings/Networks")
-        .and_then(Value::as_object)
-        .into_iter()
-        .flatten()
-        .map(|(network, held)| {
-            (
-                network.clone(),
-                at(held, "/IPAMConfig/IPv4Address").to_owned(),
-            )
-        })
-        .filter(|(_, address)| !address.is_empty())
-        .collect()
-}
-
-/// The first port on this machine `ports` publish on.
-fn port_of(ports: &Value) -> Option<u16> {
-    ports
-        .as_object()?
-        .values()
-        .find_map(|bound| bound.get(0)?.get("HostPort")?.as_str()?.parse().ok())
-}
-
-/// Whether what listens on `port` of this machine answers over HTTP, whatever it answers.
-fn answers(port: u16) -> bool {
-    http::call_within("GET", port, "/", "", None, ANSWERS_WITHIN).is_ok()
-}
 
 /// A service asked over and over, and how long at most it went without answering.
 struct Watched {
@@ -247,106 +100,6 @@ fn failing(core: &Core) -> BTreeSet<(String, String)> {
         .collect()
 }
 
-/// The document the project holds as `named`, among the files `container` was created from.
-fn document(container: &Value, named: &str) -> Result<Value, String> {
-    let files = label(container, "com.docker.compose.project.config_files").unwrap_or_default();
-    let file = files
-        .split(',')
-        .find(|file| file.ends_with(named))
-        .ok_or_else(|| format!("no {named} among {files}"))?;
-    let written = std::fs::read_to_string(file).map_err(|why| format!("{file}: {why}"))?;
-    serde_norway::from_str(&written).map_err(|why| why.to_string())
-}
-
-/// The digest the project gives each service's entry, from the labels file beside the
-/// project `container` was created from.
-fn entries(container: &Value) -> Result<BTreeMap<String, String>, String> {
-    let read = document(container, LABELS)?;
-    Ok(read
-        .get("services")
-        .and_then(Value::as_object)
-        .into_iter()
-        .flatten()
-        .filter_map(|(service, one)| {
-            let entry = one.get("labels")?.get(ENTRY_LABEL)?.as_str()?;
-            Some((service.clone(), entry.to_owned()))
-        })
-        .collect())
-}
-
-/// Every network the project gives each service, as the engine names it, from the project
-/// `container` was created from: none for one that runs inside another's network or on none.
-fn joined(container: &Value) -> Result<BTreeMap<String, BTreeSet<String>>, String> {
-    let read = document(container, FILE)?;
-    let named = |network: &str| {
-        read.pointer(&format!("/networks/{network}/name"))
-            .and_then(Value::as_str)
-            .unwrap_or(network)
-            .to_owned()
-    };
-    Ok(read
-        .get("services")
-        .and_then(Value::as_object)
-        .into_iter()
-        .flatten()
-        .map(|(service, one)| {
-            let networks = match one.get("networks") {
-                Some(Value::Array(listed)) => {
-                    listed.iter().filter_map(Value::as_str).map(named).collect()
-                }
-                Some(Value::Object(keyed)) => keyed.keys().map(|one| named(one)).collect(),
-                _ => BTreeSet::new(),
-            };
-            (service.clone(), networks)
-        })
-        .collect())
-}
-
-/// Hold every container of `held`, but one of a service `left_out` of the project this build
-/// writes, to standing on exactly the networks the project gives its service.
-///
-/// # Panics
-///
-/// Where one misses a network or stands on one more, naming each service with both.
-fn on_its_networks(held: &BTreeMap<String, Value>, left_out: Option<&str>) {
-    let written = held
-        .get(&format!("{DOOR}{FENCE}"))
-        .ok_or_else(|| format!("no fence of {DOOR}"))
-        .and_then(joined);
-    assert!(
-        written
-            .as_ref()
-            .is_ok_and(|written| written.values().any(|networks| !networks.is_empty())),
-        "no networks read from the project: {written:?}"
-    );
-    let written = written.unwrap_or_default();
-    let astray: Vec<String> = held
-        .iter()
-        .filter(|(service, _)| left_out != Some(service.as_str()))
-        .filter_map(|(service, container)| {
-            let stands: BTreeSet<String> = container
-                .pointer("/NetworkSettings/Networks")
-                .and_then(Value::as_object)
-                .into_iter()
-                .flat_map(|networks| networks.keys().cloned())
-                .filter(|network| network != "none")
-                .collect();
-            let wanted = written.get(service);
-            (wanted != Some(&stands))
-                .then(|| format!("{service} stands on {stands:?} and is written on {wanted:?}"))
-        })
-        .collect();
-    assert!(
-        astray.is_empty(),
-        "not on the networks the project gives them:\n{}",
-        astray.join("\n")
-    );
-    println!(
-        "Each of {} containers is on its networks alone.",
-        held.len()
-    );
-}
-
 /// The service `up` says it left out of the project it wrote, whose container from before
 /// still runs: the pass service, which runs this build's own published image, where none
 /// was published.
@@ -357,54 +110,6 @@ fn left_out(up: &Ran) -> Option<&'static str> {
                 .is_some_and(|why| !why.is_null())
         })
         .then_some(lemonfiber_core::pass::SERVICE)
-}
-
-/// Hold every container of `after`, but one of a service `left_out` of the project this
-/// build writes, to being created as this build writes its service, what
-/// the door published `before` to being published by its fence at every address the door
-/// kept, and each service behind a fence to running inside it and publishing nothing.
-fn behind_fences(before: &Value, after: &BTreeMap<String, Value>, left_out: Option<&str>) {
-    let services: Vec<&String> = after.keys().collect();
-    let fence = after.get(&format!("{DOOR}{FENCE}"));
-    assert!(fence.is_some(), "no fence of {DOOR} among {services:?}");
-    let Some(fence) = fence else {
-        return;
-    };
-    assert_eq!(published(fence), published(before), "the door's ports");
-    let kept = addressed(fence);
-    for (network, address) in addressed(before) {
-        assert_eq!(kept.get(&network), Some(&address), "{network}");
-    }
-    let entries = entries(fence);
-    assert!(entries.is_ok(), "{entries:?}");
-    let entries = entries.unwrap_or_default();
-    assert!(
-        left_out.is_none_or(|service| !entries.contains_key(service)),
-        "{left_out:?} is said to be left out and is written"
-    );
-    let stale: Vec<&String> = after
-        .iter()
-        .filter(|(service, container)| {
-            left_out != Some(service.as_str())
-                && label(container, ENTRY_LABEL).as_ref() != entries.get(*service)
-        })
-        .map(|(service, _)| service)
-        .collect();
-    assert!(
-        stale.is_empty(),
-        "not created as this build writes them: {stale:?}"
-    );
-    for (service, container) in after {
-        let Some(fence) = after.get(&format!("{service}{FENCE}")) else {
-            continue;
-        };
-        assert_eq!(
-            at(container, "/HostConfig/NetworkMode"),
-            format!("container:{}", at(fence, "/Id")),
-            "{service}"
-        );
-        assert_eq!(published(container), Value::Null, "{service}");
-    }
 }
 
 /// Each plugin `ran` names at `pointer` as installed at another copy than this build's, with
@@ -419,41 +124,6 @@ fn behind(ran: &Ran, pointer: &str) -> BTreeMap<String, String> {
             )
         })
         .collect()
-}
-
-/// A run of [`ONCE`] as Compose labels one, going until it is dropped.
-#[derive(Debug)]
-struct Going;
-
-impl Going {
-    /// The run, started.
-    fn started() -> Result<Self, String> {
-        docker(&[
-            "run",
-            "--detach",
-            "--rm",
-            "--name",
-            RUN,
-            "--network",
-            "none",
-            "--label",
-            "com.docker.compose.project=lemonfiber",
-            "--label",
-            &format!("com.docker.compose.service={ONCE}"),
-            "--label",
-            "com.docker.compose.oneoff=True",
-            TOOLS,
-            "sleep",
-            GOES_FOR,
-        ])
-        .map(|_| Self)
-    }
-}
-
-impl Drop for Going {
-    fn drop(&mut self) {
-        let _ = docker(&["rm", "--force", RUN]);
-    }
 }
 
 /// Bring every plugin `up` named as behind to this build's copy with an update of the
@@ -540,69 +210,6 @@ fn kept_whole(after: &BTreeMap<String, Value>, updated: &BTreeMap<String, Value>
     );
 }
 
-/// The directory of the project beneath `root`.
-fn stack_of(root: &Path) -> PathBuf {
-    root.join("data").join("lemonfiber").join("stack")
-}
-
-/// What the project says of `service` beneath `root`: its entry, and the digest a container
-/// of it is labelled with.
-fn written(root: &Path, service: &str) -> [String; 2] {
-    let stack = stack_of(root);
-    [FILE, LABELS].map(|file| {
-        let text = std::fs::read_to_string(stack.join(file)).unwrap_or_default();
-        text.lines()
-            .skip_while(|line| *line != format!("  {service}:"))
-            .enumerate()
-            .take_while(|(at, line)| *at == 0 || line.starts_with("   "))
-            .map(|(_, line)| line)
-            .collect::<Vec<_>>()
-            .join("\n")
-    })
-}
-
-/// What the engine says a container was created from and stands on.
-fn stands(container: &Value) -> String {
-    ["/Config/Labels", "/Image", "/NetworkSettings/Networks"]
-        .map(|pointer| format!("{:?}", container.pointer(pointer)))
-        .join("\n")
-}
-
-/// Start the stack again, holding every container to staying as it is.
-///
-/// # Panics
-///
-/// Where one was created or started again, with what the project and the engine say of it
-/// before and after.
-fn started_again(core: &Core, root: &Path, left_out: Option<&str>) {
-    let first = running("this build", left_out);
-    let before: BTreeMap<&String, [String; 2]> = first
-        .keys()
-        .map(|service| (service, written(root, service)))
-        .collect();
-    step(&core.approved_installs(&UP), "a second up");
-    let second = running("this build", left_out);
-    let (was, is) = (since(&first), since(&second));
-    let moved: Vec<String> = first
-        .iter()
-        .filter(|(service, _)| was.get(service.as_str()) != is.get(service.as_str()))
-        .map(|(service, container)| {
-            format!(
-                "{service} was\n{:?}\n{}\nand is\n{:?}\n{}",
-                before.get(service),
-                stands(container),
-                written(root, service),
-                second.get(service).map(stands).unwrap_or_default()
-            )
-        })
-        .collect();
-    assert!(
-        moved.is_empty() && was.len() == is.len(),
-        "a second up created or started a container again:\n{}",
-        moved.join("\n\n")
-    );
-}
-
 /// Each service of `updated` that another container runs than did in `after`.
 fn created<'a>(
     after: &BTreeMap<String, Value>,
@@ -615,18 +222,6 @@ fn created<'a>(
         .keys()
         .map(String::as_str)
         .filter(|service| id(after, service) != id(updated, service))
-        .collect()
-}
-
-/// Which container runs each service, and since when.
-fn since(held: &BTreeMap<String, Value>) -> BTreeMap<&str, (&str, &str)> {
-    held.iter()
-        .map(|(service, container)| {
-            (
-                service.as_str(),
-                (at(container, "/Id"), at(container, "/State/StartedAt")),
-            )
-        })
         .collect()
 }
 
@@ -669,11 +264,6 @@ pub fn run(release: &Path, root: &Path) {
             && port.is_some_and(|port| waited(SETTLES_WITHIN, || answers(port))),
         "the release's {DOOR} does not answer at a port of its own: {port:?}"
     );
-    println!(
-        "The release's {DOOR} publishes {} and keeps {:?}.",
-        published(&door),
-        addressed(&door)
-    );
     let failed = failing(&released);
     println!("The release's doctor fails {failed:?}.");
 
@@ -702,8 +292,6 @@ pub fn run(release: &Path, root: &Path) {
         containers().is_ok_and(|held| left_out.is_none_or(|service| !held.contains_key(service))),
         "the start left the container of {left_out:?}"
     );
-    behind_fences(&door, &after, left_out);
-    on_its_networks(&after, left_out);
     let named = behind(&up, "/data/moves");
     println!("Behind after the start: {named:?}.");
     let guards: Vec<&Value> = listed(&up, "/data/guards")
@@ -726,14 +314,14 @@ pub fn run(release: &Path, root: &Path) {
     let updated = running("this build, updated", left_out);
     println!("The update created {:?} again.", created(&after, &updated));
     kept_whole(&after, &updated);
-    on_its_networks(&updated, left_out);
+    on_its_networks(&updated);
     household_answered(&core, &FORMS, &[]);
     let fails = failing(&core);
     println!("This build's doctor fails {fails:?}, the release's {failed:?}.");
     let broken: Vec<_> = fails.difference(&failed).collect();
     assert!(broken.is_empty(), "the update broke {broken:?}");
 
-    started_again(&core, root, left_out);
+    started_again(&core, root, &UP);
     assert!(
         behind(&core.run(&["update", "stack"], ""), "/data/moves").is_empty(),
         "a plugin is still behind"

@@ -82,7 +82,7 @@ async fn taken_up(ctx: &Ctx, page: &Given) -> State {
 /// What a dashboard whose pictures could not be read or written rests in.
 fn ungiven(problem: &Problem) -> State {
     State::Failed {
-        detail: problem.summary.clone(),
+        detail: problem.with_why(),
     }
 }
 

@@ -18,6 +18,7 @@ use lemonfiber_core::ports::{Arrival, Narrator};
 
 use super::live::Live;
 use super::wire::{EventKind, Rendered};
+use crate::jobs::Jobs;
 
 /// A wait, speaking onto the one stream this run keeps.
 pub struct Saying {
@@ -25,13 +26,19 @@ pub struct Saying {
     live: Arc<Live>,
     /// The work this wait belongs to, by the name its accepting reply gave it.
     job: Option<String>,
+    /// Where what that work waits for is written down, for whoever asks after it by name.
+    jobs: Option<Jobs>,
 }
 
 impl Saying {
     /// Say onto this stream, for work no job names.
     #[must_use]
     pub const fn onto(live: Arc<Live>) -> Self {
-        Self { live, job: None }
+        Self {
+            live,
+            job: None,
+            jobs: None,
+        }
     }
 
     /// Say onto this stream, for the work this job names.
@@ -43,7 +50,23 @@ impl Saying {
         Self {
             live,
             job: Some(job.to_owned()),
+            jobs: None,
         }
+    }
+
+    /// The same, writing down in `jobs` what the work waits for.
+    #[must_use]
+    pub fn noting(mut self, jobs: &Jobs) -> Self {
+        self.jobs = Some(jobs.clone());
+        self
+    }
+}
+
+/// Write down what the work `saying` belongs to waits for, where it belongs to any whose
+/// waits are written down.
+async fn noted(saying: &Saying, waiting: Option<&str>) {
+    if let (Some(jobs), Some(job)) = (&saying.jobs, &saying.job) {
+        jobs.waits(job, waiting).await;
     }
 }
 
@@ -52,6 +75,11 @@ impl Narrator for Saying {
     /// Say one line to every listener.
     async fn say(&self, said: &str) {
         said_to(&self.live, self.job.as_deref(), EventKind::Start, said).await;
+    }
+
+    /// Write down what the work this belongs to waits for, or that it waits no more.
+    async fn waits(&self, waiting: Option<&str>) {
+        noted(self, waiting).await;
     }
 
     /// Hand one line of a pull to every listener, as the terminal shows it.

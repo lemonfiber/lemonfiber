@@ -622,3 +622,21 @@ fn a_curator_wants_no_root_folder_for_a_media_type_outside_the_vocabulary() {
 
     assert_eq!(wanted, vec![root("tv")]);
 }
+
+/// Two runs that read the same baseline and each write it back keep what the other wrote.
+#[test]
+fn a_baseline_two_runs_write_holds_what_each_of_them_recorded() {
+    let ctx = recorded_ctx(true, None, "baseline-by-two");
+    let (mut one, _) = load_baseline(&ctx).starting();
+    let (mut other, _) = load_baseline(&ctx).starting();
+    one.record("sonarr", "one", "1", ctx.stamp());
+    other.record("radarr", "other", "2", ctx.stamp());
+
+    save_baseline(&ctx, &one);
+    save_baseline(&ctx, &other);
+
+    let (kept, lost) = load_baseline(&ctx).starting();
+    assert!(!lost);
+    assert_eq!(kept.expected("sonarr", "one"), Some("1"));
+    assert_eq!(kept.expected("radarr", "other"), Some("2"));
+}

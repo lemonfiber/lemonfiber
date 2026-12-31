@@ -250,3 +250,35 @@ fn owed_items_are_found_by_their_prefix_and_forgotten_once_done() {
     assert!(baseline.named("nobody", "held-key:").is_empty());
     assert_eq!(baseline.expected("seerr", "telling"), Some("on"));
 }
+
+/// Two runs that read the same baseline each write what they changed: what the other recorded
+/// or forgot in between stands.
+#[test]
+fn what_another_run_wrote_since_it_was_read_stands() {
+    let at = Instant::from_seconds(1);
+    let mut read = Baseline::new();
+    read.record("sonarr", "kept", "one", at);
+    read.record("sonarr", "changed", "one", at);
+    read.record("sonarr", "done", "one", at);
+    read.record("sonarr", "theirs", "one", at);
+    let json = serde_json::to_string(&read).unwrap_or_default();
+    let again = || serde_json::from_str::<Baseline>(&json).unwrap_or_default();
+
+    let mut standing = again();
+    standing.record("radarr", "new", "two", at);
+    standing.record("sonarr", "theirs", "two", at);
+    let mut ours = again();
+    ours.record("sonarr", "changed", "two", at);
+    ours.record("sonarr", "theirs", "one", at);
+    ours.forget("sonarr", "done");
+    ours.record("lidarr", "added", "two", at);
+
+    let kept = ours.over(standing);
+
+    assert_eq!(kept.expected("sonarr", "kept"), Some("one"));
+    assert_eq!(kept.expected("sonarr", "changed"), Some("two"));
+    assert_eq!(kept.expected("sonarr", "done"), None);
+    assert_eq!(kept.expected("sonarr", "theirs"), Some("two"));
+    assert_eq!(kept.expected("radarr", "new"), Some("two"));
+    assert_eq!(kept.expected("lidarr", "added"), Some("two"));
+}

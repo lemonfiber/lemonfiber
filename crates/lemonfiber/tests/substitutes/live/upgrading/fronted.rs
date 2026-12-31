@@ -5,10 +5,8 @@
 //! goes once the last release is 0.20.0.
 
 use super::super::core::Ran;
+use super::super::standing::ROUTES;
 use super::{at, documents, listed};
-
-/// The step that hands the proxy its routes, as an act and a seed name it.
-const ROUTES: &str = "The proxy's routes";
 
 /// Hold `update` to having updated the stack and left the proxy's routes, and no other step,
 /// to the operator: 0.19.2 wrote the proxy a configuration its adapter reads as edited by

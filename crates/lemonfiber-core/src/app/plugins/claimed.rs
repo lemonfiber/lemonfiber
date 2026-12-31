@@ -179,6 +179,17 @@ pub(super) async fn recorded(
     failed.map_or(Ok(held), Err)
 }
 
+/// Whether a plugin among those the record holds, less what the operator declared unmanaged,
+/// declares a claim recipe.
+pub(crate) fn declared(ctx: &Ctx) -> bool {
+    crate::seed::run::managed(ctx).is_some_and(|(_, installed, _)| installed.iter().any(claims))
+}
+
+/// Whether `one` declares a claim recipe.
+fn claims(one: &Installed) -> bool {
+    one.recipes.iter().any(|recipe| recipe.on == On::Claim)
+}
+
 /// Run every claim recipe a seed finds waiting, among the plugins the record holds less
 /// what the operator declared unmanaged and every service held back until it is given what
 /// it needs, and say what each came to; on a run that only says what it would do, say each
@@ -193,10 +204,7 @@ pub(crate) async fn seeded(ctx: &Ctx) -> Vec<Wiring> {
     let (mut baseline, lost) = crate::seed::run::load_baseline(ctx).starting();
     let mut wirings = Vec::new();
     let mut held = false;
-    for one in installed
-        .iter()
-        .filter(|one| one.recipes.iter().any(|recipe| recipe.on == On::Claim))
-    {
+    for one in installed.iter().filter(|one| claims(one)) {
         let seeding = Seeding {
             installed: one,
             services: &services,

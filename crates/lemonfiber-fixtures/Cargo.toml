@@ -35,7 +35,7 @@ base64 = { workspace = true }
 rcgen = { workspace = true }
 ring = { workspace = true }
 async-trait = { workspace = true }
-tokio = { workspace = true, features = ["sync", "time"] }
+tokio = { workspace = true, features = ["rt", "sync", "time"] }
 
 [dev-dependencies]
 # The stub half of the filesystem fake is asserted rather than assumed, and those

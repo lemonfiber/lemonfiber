@@ -35,6 +35,7 @@ mod deleting;
 pub use deleting::{Agreed, Became, Deleting, EVERYTHING};
 mod judging;
 use judging::judged;
+mod holding;
 mod leaving;
 use leaving::Containers;
 mod naming;
@@ -188,7 +189,7 @@ pub async fn undo(
 ) -> Result<Reversal, Box<Problem>> {
     match run {
         None => super::repair::reversing(ctx).await,
-        Some(at) => named(ctx, at, Containers::Standing, agreed).await,
+        Some(at) => holding::held(ctx, at, agreed).await,
     }
 }
 
@@ -316,6 +317,15 @@ pub(crate) fn admitted(
     .map(drop)
 }
 
+/// What putting `run` back does, newest first.
+fn reversing(run: &[&Change]) -> Vec<Undo> {
+    run.iter()
+        .rev()
+        .filter(|change| !change.wrote_nothing())
+        .map(|change| change.undo())
+        .collect()
+}
+
 /// Judge a set of changes whole, then put them back newest first.
 ///
 /// `at` is what a refusal calls the thing being put back: the stamp where an operator
@@ -339,12 +349,7 @@ async fn carried_out(
     // one inside it is put back by removing the inner one first; walking the record
     // forwards would meet the outer directory while its child is still in it, and a
     // directory that will not empty stops the whole reversal.
-    let undos: Vec<Undo> = run
-        .iter()
-        .rev()
-        .filter(|change| !change.wrote_nothing())
-        .map(|change| change.undo())
-        .collect();
+    let undos = reversing(run);
 
     // A rehearsal stops here, and here is where a real run stops being reversible: the
     // judgement above is the whole of what can be known without touching anything, and

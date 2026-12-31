@@ -182,7 +182,7 @@ async fn captured(ctx: &Ctx, claim: &Claim) -> Result<bool, Box<Problem>> {
     match crate::backup::run::behind(ctx, claim, None).await {
         Ok(_) => Ok(true),
         Err(problem) if problem.code == NOTHING_TO_KEEP => Ok(false),
-        Err(problem) => Err(Box::new(not_backed_up(&problem.summary))),
+        Err(problem) => Err(Box::new(not_backed_up(&problem.with_why()))),
     }
 }
 
@@ -282,7 +282,7 @@ async fn stopping(ctx: &Ctx, claim: &Claim, tier: Tier, went: &mut Went) {
     // that read the first as the second would carry on removing a running service's
     // files.
     let failed = match crate::app::engine::within(ctx, claim, &action).await {
-        Err(problem) => Some(problem.summary.clone()),
+        Err(problem) => Some(problem.with_why()),
         Ok(report) => {
             went.still_going = report.still_going;
             (report.status.unwrap_or_default() != 0)

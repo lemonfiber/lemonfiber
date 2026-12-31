@@ -3,7 +3,6 @@ use std::path::Path;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
-use crate::config::held::Hold;
 use crate::config::store::{self, Failure, RUNNING};
 
 const SCHEMA: u32 = 1;
@@ -35,10 +34,7 @@ pub(crate) fn changed<T>(
 where
     T: Serialize + DeserializeOwned + Default,
 {
-    let _hold = Hold::taken(path).map_err(|why| Failure::NotWritten {
-        path: path.to_path_buf(),
-        reason: why.to_string(),
-    })?;
+    let _hold = store::held(path)?;
     let mut body: T = match text_at(path)? {
         Some(text) => {
             let header: Header = serde_json::from_str(&text).map_err(|why| unread(path, &why))?;

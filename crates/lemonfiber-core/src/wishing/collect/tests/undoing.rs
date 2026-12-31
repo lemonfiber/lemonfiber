@@ -6,12 +6,13 @@ use std::sync::Arc;
 
 use lemonfiber_fixtures::http::{Answer, Fake as Transport};
 use lemonfiber_fixtures::ports::Stopped;
+use lemonfiber_fixtures::remembering::Remembering;
 use lemonfiber_fixtures::typing::Typing;
 use lemonfiber_fixtures::walking::Walking;
 
 use super::flows::{asked, candidate, ctx, curator, journalled, kept, sent, the_house, ALBUM};
 use crate::app::putting_back::{Agreed, Became, Reversal, EVERYTHING};
-use crate::app::{dispatch, Command, Ctx, Outcome};
+use crate::app::{claimed, dispatch, released, Command, Ctx, Outcome};
 use crate::collected::store::Standing;
 use crate::error::codes::undo::{DELETES_FILES, DELETION_MOVED};
 use crate::error::Problem;
@@ -198,10 +199,33 @@ async fn a_yes_to_what_has_changed_since_deletes_nothing() {
     assert_eq!(sent(&transport, "remove"), 0);
 }
 
+/// The question is put before the stack is held, so nobody waits for an answer, and nobody who
+/// is to answer waits for the stack.
+#[tokio::test(start_paused = true)]
+async fn whoever_is_present_is_asked_while_another_operation_holds_the_stack() {
+    let disk = vec![holding(12), Vec::new()];
+    let (transport, mut ctx) = asked_for(seen(), disk, "undo-asked-beside").await;
+    ctx.seams.filesystem = Arc::new(Remembering::default());
+    let backup = claimed(&ctx, "backup").await;
+    assert!(backup.is_ok());
+    let typing = Typing::answering("n");
+    let began = tokio::time::Instant::now();
+
+    let answer = undone(&ctx.with_asking(typing.clone()), Agreed::Unasked).await;
+
+    assert_eq!(code_of(&answer), Some(DELETES_FILES.as_str()));
+    assert_eq!(typing.asked().len(), 1);
+    assert_eq!(began.elapsed(), std::time::Duration::ZERO);
+    assert_eq!(sent(&transport, "remove"), 0);
+    if let Ok(backup) = backup {
+        released(backup).await;
+    }
+}
+
 #[tokio::test(start_paused = true)]
 async fn whoever_is_present_is_asked_and_only_a_yes_deletes() {
     for (typed, removed) in [("n", 0), ("", 0), ("y", 1), ("Yes", 1)] {
-        let disk = vec![holding(12), Vec::new()];
+        let disk = vec![holding(12), holding(12), Vec::new()];
         let (transport, ctx) = asked_for(seen(), disk, &format!("undo-typed-{typed}")).await;
         let typing = Typing::answering(typed);
 

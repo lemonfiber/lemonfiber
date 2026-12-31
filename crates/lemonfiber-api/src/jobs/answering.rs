@@ -78,7 +78,7 @@ fn answered(job: &str, work: Option<Work>) -> Response {
 /// Where a piece of work stands, as the answer a caller reads.
 fn stands(job: &str, work: &Work) -> Response {
     match &work.standing {
-        Standing::Running => still(job, &work.action),
+        Standing::Running => still(job, &work.action, work.waiting.clone()),
         Standing::Done(rendered) => enveloped(StatusCode::OK, Some(rendered.clone())),
         // The status the refusal itself warrants, decided where the problem was
         // still in hand rather than again here. A form nothing declares is the same
@@ -101,7 +101,7 @@ fn stands(job: &str, work: &Work) -> Response {
 /// A job accepted, named so that what became of it can be asked.
 #[must_use]
 pub fn accepted(job: &Job, action: &str) -> Response {
-    still(job.as_str(), action)
+    still(job.as_str(), action, None)
 }
 
 /// The name and the action, under the status that means the work is not finished.
@@ -110,10 +110,11 @@ pub fn accepted(job: &Job, action: &str) -> Response {
 /// about work still going have the same thing to be told — that there is a name
 /// and what it was for — so a caller that can read the first can read the second
 /// without learning a second shape.
-fn still(job: &str, action: &str) -> Response {
+fn still(job: &str, action: &str, waiting: Option<String>) -> Response {
     let started = Started {
         job: job.to_owned(),
         action: action.to_owned(),
+        waiting,
     };
     enveloped(StatusCode::ACCEPTED, Envelope::new(JOB, started).to_json())
 }

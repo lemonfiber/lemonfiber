@@ -10,6 +10,7 @@ use crate::error::codes::stack::RESET_MOVED;
 use crate::error::{Diagnose, Problem, Remedy, State};
 use crate::model::{ResetReport, StackEdit, Unstopped};
 
+use super::engine::{claimed, released};
 use super::Ctx;
 
 /// The parts a reset's offer is named over, in the order it is built.
@@ -25,12 +26,31 @@ const OFFERED: [&str; 3] = [
 /// # Errors
 ///
 /// Returns the [`Problem`] a surface renders when the record of installed plugins cannot
-/// be read, a file cannot be written, or the offer answered is
-/// not the one a reading makes now.
+/// be read, a file cannot be written, the offer answered is
+/// not the one a reading makes now, or another operation holds the stack longer than a reset
+/// that was agreed to waits for it.
 pub(crate) async fn reset(
     ctx: &Ctx,
     agreement: Option<String>,
 ) -> Result<ResetReport, Box<Problem>> {
+    if agreement.is_none() {
+        return read(ctx, None).await;
+    }
+    let claim = claimed(ctx, OPERATION).await?;
+    let put_back = async {
+        let now = claim.working(&ctx.as_it_stands(false).await?);
+        Box::pin(read(&now, agreement)).await
+    }
+    .await;
+    released(claim).await;
+    put_back
+}
+
+/// What a reset is called where it holds the stack.
+const OPERATION: &str = "reset";
+
+/// [`reset`], holding the stack where its offer is answered.
+async fn read(ctx: &Ctx, agreement: Option<String>) -> Result<ResetReport, Box<Problem>> {
     let (reverted, (reverted_connections, not_put_back, unstopped), manifest) =
         reading(ctx, false).await?;
     let standing = offer(&reverted, &reverted_connections, &not_put_back);

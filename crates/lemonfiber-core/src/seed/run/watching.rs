@@ -81,7 +81,7 @@ async fn watched(ctx: &Ctx, stack: &Watched, fillers: &Fillers) -> Option<Vec<Wi
         wirings.extend(strays(&monitors, &held));
         return Some(wirings);
     }
-    let came = match told(watcher.as_ref(), &should, &gone).await {
+    let came = match told(ctx, watcher.as_ref(), &should, &gone).await {
         Ok(came) => came,
         Err(failure) => return Some(vec![settled(crate::seed::unreached(&failure))]),
     };
@@ -216,15 +216,16 @@ type Came = Result<Option<Provisioned>, Failure>;
 ///
 /// Where the watcher took none of them told at once.
 async fn told(
+    ctx: &Ctx,
     watcher: &dyn Monitoring,
     should: &[Wanted],
     gone: &BTreeSet<String>,
 ) -> Result<BTreeMap<String, Came>, Failure> {
     let provisions: Vec<Provision> = should.iter().map(|one| one.provision.clone()).collect();
     let retire: Vec<String> = gone.iter().cloned().collect();
-    let answered = match watcher.provision_all(&provisions, &retire).await {
+    let answered = match ctx.step(watcher.provision_all(&provisions, &retire)).await {
         Err(Failure::Unsupported { .. }) => {
-            return Ok(one_at_a_time(watcher, &provisions, &retire).await)
+            return Ok(one_at_a_time(ctx, watcher, &provisions, &retire).await)
         }
         answered => answered?,
     };
@@ -262,17 +263,18 @@ fn refused(why: String) -> Failure {
 
 /// [`told`], as a watcher that takes one monitor a call is told.
 async fn one_at_a_time(
+    ctx: &Ctx,
     watcher: &dyn Monitoring,
     provisions: &[Provision],
     retire: &[String],
 ) -> BTreeMap<String, Came> {
     let mut came = BTreeMap::new();
     for provision in provisions {
-        let answered = watcher.provision(provision).await.map(Some);
+        let answered = ctx.step(watcher.provision(provision)).await.map(Some);
         came.insert(provision.tag.clone(), answered);
     }
     for tag in retire {
-        let answered = watcher.retire(tag).await.map(|()| None);
+        let answered = ctx.step(watcher.retire(tag)).await.map(|()| None);
         came.insert(tag.clone(), answered);
     }
     came

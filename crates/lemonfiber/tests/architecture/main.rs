@@ -12,7 +12,9 @@ mod spelling;
 
 mod a_filler_is_asked_at_the_minor_it_declares;
 mod a_frame_awaits_nothing;
+mod a_holder_never_waits_for_itself;
 mod a_latch_is_settled_once;
+mod a_member_never_waits_for_the_stack;
 mod a_port_is_faked_in_one_place;
 mod a_surface_reaches_the_core_through_dispatch;
 mod an_adapter_only_reads_its_upstreams_credential;

@@ -8,8 +8,8 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Mutex;
-use std::time::SystemTime;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, SystemTime};
 
 use async_trait::async_trait;
 use lemonfiber_ports::filesystem::{
@@ -19,12 +19,13 @@ use lemonfiber_ports::filesystem::{
 /// A filesystem holding every file written to it, and nothing else.
 #[derive(Default)]
 pub struct Remembering {
-    held: Mutex<HashMap<PathBuf, String>>,
+    held: Arc<Mutex<HashMap<PathBuf, String>>>,
     fixed: AtomicBool,
     full: AtomicBool,
     cut_off: AtomicBool,
     leaving: Mutex<Option<PathBuf>>,
     written: Mutex<Option<SystemTime>>,
+    slow: Mutex<Option<Duration>>,
 }
 
 impl Remembering {
@@ -54,6 +55,14 @@ impl Remembering {
         self.full.store(true, Ordering::Relaxed);
     }
 
+    /// Have each write take `long` from now on, and go on to its end where whoever writes is cut
+    /// off, as one on a thread of its own does.
+    pub fn slow_down(&self, long: Duration) {
+        if let Ok(mut slow) = self.slow.lock() {
+            *slow = Some(long);
+        }
+    }
+
     /// Have the next read answer nothing, as where what reads is cut off.
     pub fn cut_off(&self) {
         self.cut_off.store(true, Ordering::Relaxed);
@@ -69,9 +78,7 @@ impl Remembering {
 
     /// `contents` put at `path`, as a write would put it.
     pub fn put(&self, path: &Path, contents: &str) {
-        if let Ok(mut held) = self.held.lock() {
-            held.insert(path.to_path_buf(), contents.to_owned());
-        }
+        keep(&self.held, path, contents);
     }
 }
 
@@ -106,11 +113,28 @@ impl FileSystem for Remembering {
     }
 
     async fn write(&self, path: &Path, contents: &str) {
-        write(self, path, contents);
+        let slow = self.slow.lock().ok().and_then(|slow| *slow);
+        let Some(long) = slow else {
+            return write(self, path, contents);
+        };
+        let held = Arc::clone(&self.held);
+        let (path, contents) = (path.to_path_buf(), contents.to_owned());
+        let writing = tokio::spawn(async move {
+            tokio::time::sleep(long).await;
+            keep(&held, &path, &contents);
+        });
+        let _ = writing.await;
     }
 
     async fn ownership(&self, _path: &Path) -> Option<Ownership> {
         None
+    }
+}
+
+/// `contents` kept at `path` in `held`.
+fn keep(held: &Mutex<HashMap<PathBuf, String>>, path: &Path, contents: &str) {
+    if let Ok(mut held) = held.lock() {
+        held.insert(path.to_path_buf(), contents.to_owned());
     }
 }
 

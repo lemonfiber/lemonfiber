@@ -85,6 +85,33 @@ fn a_change_added_to_a_journal_keeps_what_was_already_in_it() {
     );
 }
 
+/// Two runs that change the same setting at the same moment are both in the journal, whichever
+/// of them the setting is left with: each reads it and writes it back while it holds it.
+#[test]
+fn changes_recorded_at_the_same_moment_are_all_kept() {
+    let dir = scratch("journal-together");
+    let path = dir.join("journal.jsonl");
+    assert!(std::fs::create_dir_all(&dir).is_ok());
+    let written: Vec<String> = (0..16).map(|one| one.to_string()).collect();
+    std::thread::scope(|scope| {
+        for value in &written {
+            let path = &path;
+            scope.spawn(move || {
+                assert!(super::journalled(path, &[a_fresh_write("PUID", value)]).is_ok());
+            });
+        }
+    });
+
+    let held = super::journal_at(&path).unwrap_or_default();
+    assert_eq!(held.changes().len(), written.len());
+    for value in &written {
+        assert!(
+            held.changes().contains(&a_fresh_write("PUID", value)),
+            "{value}"
+        );
+    }
+}
+
 /// The file itself stays inside the bound, not merely the reading of it. A record
 /// trimmed on the way in would go on growing on disk, and the horizon would be a
 /// claim about what is shown rather than about what is kept.

@@ -7,6 +7,8 @@ mod a_backup_holds_what_the_containers_mount;
 mod a_rehearsal_changes_nothing;
 mod a_removal_takes_the_jobs_off;
 #[cfg(unix)]
+mod a_seed_takes_its_turn;
+#[cfg(unix)]
 mod being_told_to_end_stops_what_was_started;
 #[cfg(unix)]
 mod being_told_to_end_without_waiting;

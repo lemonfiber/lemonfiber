@@ -15,7 +15,7 @@
 //! serde, so it round-trips through the one file it is stored in and is decided
 //! without a service.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
@@ -67,11 +67,22 @@ pub struct Record {
 /// What lemonfiber last wrote into every service: per service, per field, the
 /// value and when. Ordered maps, so the file it serialises to is stable from one
 /// run to the next rather than reshuffled on every write.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct Baseline {
     /// service → field → the value lemonfiber last wrote there.
     services: BTreeMap<String, BTreeMap<String, Record>>,
+    /// Each service and field this run recorded or forgot since it read the baseline.
+    #[serde(skip)]
+    touched: BTreeSet<(String, String)>,
 }
+
+impl PartialEq for Baseline {
+    fn eq(&self, other: &Self) -> bool {
+        self.services == other.services
+    }
+}
+
+impl Eq for Baseline {}
 
 impl Baseline {
     /// An empty baseline — nothing written yet.
@@ -106,9 +117,11 @@ impl Baseline {
     fn write(&mut self, service: &str, field: &str, value: &str, at: Instant, origin: Origin) {
         let fields = self.services.entry(service.to_owned()).or_default();
         let at = match fields.get(field) {
+            Some(existing) if existing.value == value && existing.origin == origin => return,
             Some(existing) if existing.value == value => existing.at,
             _ => at,
         };
+        self.touched.insert((service.to_owned(), field.to_owned()));
         fields.insert(
             field.to_owned(),
             Record {
@@ -164,8 +177,29 @@ impl Baseline {
     /// Drop the record of one field, where the thing it recorded is done with.
     pub fn forget(&mut self, service: &str, field: &str) {
         if let Some(fields) = self.services.get_mut(service) {
-            fields.remove(field);
+            if fields.remove(field).is_some() {
+                self.touched.insert((service.to_owned(), field.to_owned()));
+            }
         }
+    }
+
+    /// `standing` with each field this run recorded or forgot as this one holds it, and every
+    /// other as it stands.
+    #[must_use]
+    pub(crate) fn over(&self, mut standing: Self) -> Self {
+        for (service, field) in &self.touched {
+            match self.entry(service, field) {
+                Some(record) => {
+                    standing
+                        .services
+                        .entry(service.clone())
+                        .or_default()
+                        .insert(field.clone(), record.clone());
+                }
+                None => standing.forget(service, field),
+            }
+        }
+        standing
     }
 
     /// Whether nothing has been recorded yet — the state before a first seed, and

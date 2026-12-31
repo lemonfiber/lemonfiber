@@ -57,6 +57,7 @@ pub(crate) async fn reset_connections(
             )
             .await,
         );
+        ctx.went_on().await;
     }
     let (claimed, unstopped) = super::owning::put_back(
         ctx,

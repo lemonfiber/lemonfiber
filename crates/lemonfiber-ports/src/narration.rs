@@ -23,6 +23,9 @@ pub trait Narrator: Send + Sync {
     /// by the reporting added to it.
     async fn say(&self, said: &str);
 
+    /// What this run waits for before it can begin, or nothing once it waits no more.
+    async fn waits(&self, _for: Option<&str>) {}
+
     /// Hand on one line the container engine wrote while pulling images, as it wrote it.
     async fn pulled(&self, _line: &str) {}
 

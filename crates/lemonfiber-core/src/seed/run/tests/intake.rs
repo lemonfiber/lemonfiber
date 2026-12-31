@@ -118,7 +118,7 @@ async fn identity_over(
 ) -> (Vec<Wiring>, crate::baseline::Baseline) {
     let server = crate::app::targets::MediaServer::of(fillers);
     let admin = super::super::identity::seed_media_server_admin(ctx, server.as_ref()).await;
-    super::super::seed_request_identity(
+    super::super::identity::seed_request_identity(
         ctx,
         &[media_server_svc()],
         fillers,

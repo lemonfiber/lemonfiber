@@ -156,7 +156,7 @@ pub(crate) async fn rendering_seeded(
     renderer: &dyn lemonfiber_ports::service::Rendering,
     whole: bool,
 ) -> Result<lemonfiber_ports::service::Handed, String> {
-    let generated = generated(ctx).await.map_err(|problem| problem.summary)?;
+    let generated = generated(ctx).await.map_err(|problem| problem.with_why())?;
     let _ = written(ctx, &generated, false);
     renderer::provisioned(ctx, renderer, &generated, whole).await
 }

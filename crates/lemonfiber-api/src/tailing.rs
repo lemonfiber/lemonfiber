@@ -32,6 +32,10 @@ impl Narrator for Tailing {
         self.beside.say(said).await;
     }
 
+    async fn waits(&self, waiting: Option<&str>) {
+        self.beside.waits(waiting).await;
+    }
+
     async fn pulled(&self, line: &str) {
         self.beside.pulled(line).await;
     }

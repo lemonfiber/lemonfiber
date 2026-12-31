@@ -7,6 +7,7 @@ use lemonfiber_contract::Contracted;
 use super::Ctx;
 use crate::app::engine::Chooser;
 use crate::journal::{Change, Kind};
+use crate::patience::RESTART;
 use crate::ports::service::{Applied, Failure};
 use crate::seed::State;
 use crate::stack::closure::Plan;
@@ -119,15 +120,15 @@ impl Restarting {
                             refused.summary
                         )),
                     ),
-                    Err(refused) => return Err(refused.summary),
+                    Err(refused) => return Err(refused.with_why()),
                 }
             }
         };
-        restart_as(ctx, &self.upstream, chooser).await?;
+        ctx.step(restart_as(ctx, &self.upstream, chooser)).await?;
         if let Some(rehearsal) = sibling {
-            restart(ctx, rehearsal).await?;
+            ctx.step(restart(ctx, rehearsal)).await?;
         }
-        answering(&self.adapter).await;
+        ctx.step(answering(&self.adapter)).await;
         Ok(left)
     }
 }
@@ -143,9 +144,8 @@ pub(super) fn would(yours: Option<String>, ours: &str, upstream: &str) -> State 
 
 /// `adapter` waited on, within a restart's patience, until it says its upstream answers.
 pub(crate) async fn answering(adapter: &Contracted) {
-    let _ = crate::patience::RESTART
-        .until(|| adapter.ready(), |ready| matches!(ready, Ok(true)))
-        .await;
+    let ready = RESTART.until(|| adapter.ready(), |ready| matches!(ready, Ok(true)));
+    let _ = tokio::time::timeout(RESTART.longest().saturating_add(RESTART.between), ready).await;
 }
 
 /// `kind`, the `what` of `target`, written down before it is made.
@@ -181,9 +181,9 @@ async fn restart_as(ctx: &Ctx, id: &str, chooser: Chooser) -> Result<(), String>
         })
         .zip(crate::app::project::directory(ctx))
         .ok_or_else(|| format!("{id} is not a service of the stack written to disk"))?;
-    crate::app::project::unlinked(ctx, &[id.to_owned()]).map_err(|refused| refused.summary)?;
+    crate::app::project::unlinked(ctx, &[id.to_owned()]).map_err(|refused| refused.with_why())?;
     crate::app::engine::admitted(ctx, &Action::Restart(vec![id.to_owned()]), None, chooser)
-        .map_err(|refused| refused.summary)?;
+        .map_err(|refused| refused.with_why())?;
     journalled(
         ctx,
         id,
@@ -194,7 +194,7 @@ async fn restart_as(ctx: &Ctx, id: &str, chooser: Chooser) -> Result<(), String>
     )?;
     crate::app::project::created_anew(ctx, &[id.to_owned()])
         .await
-        .map_err(|refused| refused.summary)?;
+        .map_err(|refused| refused.with_why())?;
     let command = build(
         &Plan::one(id, &profile),
         &ctx.settings,

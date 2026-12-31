@@ -69,6 +69,8 @@ pub struct SeedFs {
     facts: lemonfiber_ports::filesystem::StorageFacts,
     elsewhere: Vec<(&'static str, lemonfiber_ports::filesystem::StorageFacts)>,
     wrote: std::sync::Mutex<Vec<(std::path::PathBuf, String)>>,
+    /// Each claim that stands, by where it was made.
+    claimed: std::sync::Mutex<std::collections::BTreeMap<std::path::PathBuf, String>>,
 }
 
 impl SeedFs {
@@ -81,6 +83,7 @@ impl SeedFs {
             leading_away: Vec::new(),
             elsewhere: Vec::new(),
             wrote: std::sync::Mutex::new(Vec::new()),
+            claimed: std::sync::Mutex::default(),
             facts: lemonfiber_ports::filesystem::StorageFacts {
                 point: std::path::PathBuf::new(),
                 kind: lemonfiber_ports::filesystem::FsKind::Linking("test".to_owned()),
@@ -172,12 +175,21 @@ impl lemonfiber_ports::filesystem::FileSystem for SeedFs {
     ) -> Result<lemonfiber_ports::filesystem::Identity, lemonfiber_ports::filesystem::Fault> {
         Err(lemonfiber_ports::filesystem::Fault::new("unused"))
     }
-    async fn remove(&self, _path: &std::path::Path) {}
+    async fn remove(&self, path: &std::path::Path) {
+        let _ = self.claimed.lock().map(|mut held| held.remove(path));
+    }
+    async fn claim(
+        &self,
+        path: &std::path::Path,
+        contents: &str,
+    ) -> Result<bool, lemonfiber_ports::filesystem::Fault> {
+        Ok(claims(self, path, contents))
+    }
     async fn read(&self, path: &std::path::Path) -> Option<String> {
         keyed(self, path)
     }
     async fn write(&self, path: &std::path::Path, contents: &str) {
-        crate::noted(&self.wrote, (path.to_path_buf(), contents.to_owned()));
+        wrote(self, path, contents);
     }
     async fn ownership(
         &self,
@@ -200,9 +212,37 @@ impl lemonfiber_ports::filesystem::Storage for SeedFs {
 
 pub use crate::passwords::a_password;
 
-/// What this fixture holds at every path.
-fn keyed(seed: &SeedFs, _path: &std::path::Path) -> Option<String> {
-    seed.servarr.map(str::to_owned)
+/// What this fixture holds at `path`: the claim that stands there, or what it holds at
+/// every other path.
+fn keyed(seed: &SeedFs, path: &std::path::Path) -> Option<String> {
+    let claim = seed.claimed.lock().ok();
+    let claim = claim.and_then(|held| held.get(path).cloned());
+    claim.or_else(|| seed.servarr.map(str::to_owned))
+}
+
+/// Whether nothing was claimed at `path` yet, claiming it with `contents`.
+fn claims(seed: &SeedFs, path: &std::path::Path, contents: &str) -> bool {
+    let free = seed.claimed.lock().is_ok_and(|mut held| {
+        let free = !held.contains_key(path);
+        held.entry(path.to_path_buf())
+            .or_insert_with(|| contents.to_owned());
+        free
+    });
+    if free {
+        crate::noted(&seed.wrote, (path.to_path_buf(), contents.to_owned()));
+    }
+    free
+}
+
+/// Record that `contents` was written at `path`, over the claim that stands there where one
+/// does.
+fn wrote(seed: &SeedFs, path: &std::path::Path, contents: &str) {
+    crate::noted(&seed.wrote, (path.to_path_buf(), contents.to_owned()));
+    if let Ok(mut held) = seed.claimed.lock() {
+        if let Some(claim) = held.get_mut(path) {
+            contents.clone_into(claim);
+        }
+    }
 }
 
 fn resolved(

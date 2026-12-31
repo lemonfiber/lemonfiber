@@ -75,6 +75,7 @@ pub(super) async fn seed_solvers(ctx: &Ctx, fillers: &Fillers) -> Vec<crate::see
             connection(&solver.name, &asker.name),
             state,
         ));
+        ctx.went_on().await;
     }
     wirings
 }

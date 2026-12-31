@@ -34,7 +34,7 @@ use refusing::Fault;
 pub(crate) use carried::refused_over;
 pub use carried::Carried;
 pub use journal::{journal_at, journalled, unrecorded};
-pub(crate) use reseeding::{read_by, unseedable};
+pub(crate) use reseeding::{read_by, unseedable, written_for};
 
 /// Put back the changes that live inside a service, answering with the ones left for
 /// [`undo`] to carry out on the filesystem and the environment file.

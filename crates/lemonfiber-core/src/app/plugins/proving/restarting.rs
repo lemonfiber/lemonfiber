@@ -36,10 +36,10 @@ impl crate::seed::run::owning::Restarts for Restarted<'_> {
             .and_then(|()| {
                 crate::app::engine::before(self.ctx, &restart, std::slice::from_ref(&upstream))
             })
-            .map_err(|refusal| refused(refusal.summary))?;
+            .map_err(|refusal| refused(refusal.with_why()))?;
         crate::app::project::created_anew(self.ctx, std::slice::from_ref(&upstream))
             .await
-            .map_err(|refusal| refused(refusal.summary))?;
+            .map_err(|refusal| refused(refusal.with_why()))?;
         let addressed = super::Addressed::of(self.ctx, self.installed);
         let command = super::invocation(self.ctx, &addressed, self.stack, &restart);
         match self.ctx.seams.runner.run(&command).await {

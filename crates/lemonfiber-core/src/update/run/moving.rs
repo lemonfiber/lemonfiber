@@ -406,7 +406,7 @@ async fn brought(ctx: &Ctx, offered: &MoveOffered, consent: Consent) -> Result<I
     } else {
         crate::app::plugins::from_this_build(ctx, plugin, consent).await
     }
-    .map_err(|problem| problem.summary.clone())
+    .map_err(|problem| problem.with_why())
 }
 
 #[cfg(test)]

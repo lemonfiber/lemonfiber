@@ -22,4 +22,8 @@ pub struct Started {
     pub job: String,
     /// The action that was asked for, as it was named.
     pub action: String,
+    /// What the work waits for before it can begin: another operation that holds the stack.
+    /// Absent where it waits for none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub waiting: Option<String>,
 }

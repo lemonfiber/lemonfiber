@@ -6,17 +6,18 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use tokio::runtime::{Handle, Id};
 
-use super::left;
 use super::said::{unnamed, waited_for};
+use super::{left, Going};
 use crate::ports::process::Stopped;
 use crate::ports::{FileSystem, Narrator, Runner};
 
-/// The claim file, and the filesystem it is removed through.
+/// The claim an operation holds, and what it is given back through.
 #[derive(Clone)]
 pub(super) struct Held {
     pub(super) path: PathBuf,
-    /// What this operation wrote, so a claim another took by force is not removed with it.
-    pub(super) written: String,
+    /// What this operation's claim says as it goes on, so a claim another took by force is not
+    /// removed with it.
+    pub(super) going: Arc<Going>,
     pub(super) filesystem: Arc<dyn FileSystem>,
     /// Asked which of what this operation stopped still runs.
     pub(super) runner: Arc<dyn Runner>,
@@ -97,17 +98,16 @@ impl Held {
 
     /// Remove the claim, or have it name what may still run.
     async fn let_go(&self) {
-        let standing = self.filesystem.read(&self.path).await;
-        let ours = |standing: String| !standing.is_empty() && self.written.starts_with(&standing);
-        if !standing.is_some_and(ours) {
+        self.going.ends();
+        let Some(written) = self.going.claim().await else {
             return;
-        }
+        };
         let left = self.runner.standing(&self.stopped.left()).await;
         if left.is_empty() {
             self.filesystem.remove(&self.path).await;
             return;
         }
-        let naming = left::naming(&self.written, &left);
+        let naming = left::naming(&written, &left);
         self.filesystem.write(&self.path, &naming).await;
         let named = self.filesystem.read(&self.path).await;
         let said = if named.as_deref() == Some(naming.as_str()) {

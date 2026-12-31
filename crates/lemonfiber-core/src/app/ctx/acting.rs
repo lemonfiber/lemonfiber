@@ -1,6 +1,7 @@
 //! What a context carries for the one act it is handed to: the name of the work, and the
 //! images that act waits for no more.
 
+use std::future::Future;
 use std::sync::Arc;
 
 use super::Ctx;
@@ -22,6 +23,21 @@ impl Ctx {
         acting.given_up = Arc::default();
         acting.act = Arc::default();
         Arc::new(acting)
+    }
+
+    /// Say that a step of what this run does is finished, to whoever waits for the stack it
+    /// holds; nothing where it holds none.
+    pub(crate) async fn went_on(&self) {
+        if let Some(going) = &self.going {
+            going.went_on().await;
+        }
+    }
+
+    /// What `step` comes to, said finished as [`Self::went_on`] says it.
+    pub(crate) async fn step<T>(&self, step: impl Future<Output = T>) -> T {
+        let came = step.await;
+        self.went_on().await;
+        came
     }
 
     /// What a one-off run is made again with where the engine could not fetch its image;

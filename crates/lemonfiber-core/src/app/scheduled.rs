@@ -18,7 +18,7 @@ use super::engine::first::withheld;
 use super::Ctx;
 
 mod resting;
-pub(crate) use resting::{rested, still_going};
+pub(crate) use resting::{rested, still_going, Rested};
 
 /// Every code a run of a service on its schedule is refused with before it runs, and the one
 /// an operation that waited for such a run is refused with.
@@ -304,13 +304,14 @@ async fn ran(ctx: &Ctx, service: &str, started: Instant) -> ScheduledRun {
 async fn said(ctx: &Ctx, action: &Action) -> Result<crate::ports::process::Output, String> {
     let invocation = super::engine::invocation(ctx, &[], action)
         .await
-        .map_err(|problem| problem.summary)?;
-    super::engine::before(ctx, action, &invocation.addressed).map_err(|problem| problem.summary)?;
+        .map_err(|problem| problem.with_why())?;
+    super::engine::before(ctx, action, &invocation.addressed)
+        .map_err(|problem| problem.with_why())?;
     invocation
         .renewal
         .carried_out(ctx)
         .await
-        .map_err(|problem| problem.summary)?;
+        .map_err(|problem| problem.with_why())?;
     super::engine::registry::ran(ctx.narrator.as_ref(), &|| {
         ctx.seams.runner.run(&invocation.command)
     })

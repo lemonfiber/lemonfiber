@@ -188,7 +188,7 @@ impl<'a> Wakes<'a> {
                         .narrator
                         .say(&format!(
                             "nothing is done at a wake until this is put right: {}",
-                            problem.summary
+                            problem.with_why()
                         ))
                         .await;
                     self.unread = Some(problem.summary);

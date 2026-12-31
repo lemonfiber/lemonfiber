@@ -10,7 +10,6 @@ use std::path::Path;
 use crate::app::targets::project_directory;
 use crate::app::Ctx;
 use crate::error::{Diagnose, Problem};
-use crate::listener::Drawing;
 
 mod again;
 mod aggregators;
@@ -65,8 +64,14 @@ mod watching;
 // to it.
 mod linking;
 mod listening;
+// The media server, and everything that signs in to it.
+mod media;
+use media::seed_media_server;
 // The request service linked to Plex in the mode PLEX_LINK_MODE names.
 mod handing;
+// A seed holding the stack, a pass at a time.
+mod holding;
+pub(crate) use holding::seed;
 mod plex_linking;
 // The request gate's tokens, one per route, held raw by the request service alone.
 pub(crate) mod tokens;
@@ -98,7 +103,6 @@ pub(crate) use following::{
     rewatched, Followed,
 };
 pub(crate) use fronting::{proxying, republished_since, served};
-use identity::seed_request_identity;
 pub(crate) use managing::{managed_telling, managed_wirings};
 pub(crate) use quality::{explained, proved, reapplied, reconciled, reprofile};
 pub(crate) use rendering::{follow, rerender};
@@ -116,22 +120,6 @@ pub(crate) use withholding::{
     declared, filled, managed, offered, read_managed, read_watched, settled_fillers, unmanaged,
     unmanaged_here, watched, watched_over, Watched,
 };
-
-/// Wire the stack, and try each connection the pass found not answering again after the
-/// rest of it, as [`again::UNANSWERED`] allows: a service still starting when it was
-/// reached answers within it. Once the passes are done, each claim recipe whose part
-/// answers `Ours` and that has not held since its plugin was installed or updated runs. The
-/// listener the stack's services reach the core at is served throughout.
-pub(crate) async fn seed(ctx: &Ctx, adopt: bool) -> Result<crate::seed::Report, Box<Problem>> {
-    let served = Box::pin(listening::served(ctx, Drawing::Afresh)).await;
-    let first = Box::pin(pass(ctx, adopt)).await?;
-    let mut report = again::settled(first, again::UNANSWERED, || Box::pin(pass(ctx, adopt))).await;
-    report
-        .wirings
-        .extend(crate::app::plugins::claimed::seeded(ctx).await);
-    report.wirings.extend(listening::left(ctx, served).await);
-    Ok(report)
-}
 
 /// What every download client is handed: the folder each category completes into, what
 /// unpacks what they complete, and the Usenet login.
@@ -238,19 +226,27 @@ async fn pass(ctx: &Ctx, adopt: bool) -> Result<crate::seed::Report, Box<Problem
         .await,
     );
 
-    wirings.extend(seed_download_clients(ctx, &fillers, &mut baseline).await);
+    wirings.extend(
+        ctx.step(seed_download_clients(ctx, &fillers, &mut baseline))
+            .await,
+    );
 
     // The indexer's app sync: register each curator it asks for back into it, so it
     // pushes them its indexers. A curator it has no application for is not left out:
     // it is among the pairs reported above as reached by nothing.
-    wirings.extend(seed_applications(ctx, &fillers).await);
+    wirings.extend(ctx.step(seed_applications(ctx, &fillers)).await);
 
-    wirings.extend(aggregators::seed_aggregators(ctx, &fillers).await);
-    wirings.extend(solvers::seed_solvers(ctx, &fillers).await);
-    wirings.extend(sourcing::seed_sources(ctx, &fillers, &mut baseline).await);
-    wirings.extend(automating::seed_automations(ctx, &fillers).await);
+    wirings.extend(ctx.step(aggregators::seed_aggregators(ctx, &fillers)).await);
+    wirings.extend(ctx.step(solvers::seed_solvers(ctx, &fillers)).await);
+    wirings.extend(
+        ctx.step(sourcing::seed_sources(ctx, &fillers, &mut baseline))
+            .await,
+    );
+    wirings.extend(ctx.step(automating::seed_automations(ctx, &fillers)).await);
 
-    let (claimed, mut shut) = owning::owned(ctx, &fillers, &installed, &mut baseline).await;
+    let (claimed, mut shut) = ctx
+        .step(owning::owned(ctx, &fillers, &installed, &mut baseline))
+        .await;
     wirings.extend(claimed);
     wirings.append(&mut shut.held);
     let kept_off = owning::kept_off(&fillers, &installed, &baseline);
@@ -270,38 +266,38 @@ async fn pass(ctx: &Ctx, adopt: bool) -> Result<crate::seed::Report, Box<Problem
     // What the stream guard enforces and the live-stream paths the pass service confirms,
     // from the declaration the media server answers once its administrator is set up.
     wirings.extend(
-        Box::pin(enveloping::seed_envelope(
+        ctx.step(Box::pin(enveloping::seed_envelope(
             ctx,
             &fillers,
             project.as_deref(),
             &kept_off,
-        ))
+        )))
         .await,
     );
 
     // The curators the request service hands a request to, and the credentials it held
     // before the gate taken back.
-    wirings.extend(seed_requests(ctx, &manifest.services, &fillers, &mut baseline).await);
+    wirings.extend(
+        ctx.step(seed_requests(
+            ctx,
+            &manifest.services,
+            &fillers,
+            &mut baseline,
+        ))
+        .await,
+    );
 
-    published::retire_keys(ctx, &fillers).await;
     wirings.extend(crossing::unhanded(ctx, &manifest, &installed, &fillers));
 
-    // The subtitle finder, told which curators to watch. Until it is, it has nothing
-    // to look at, and a household gets subtitles for nothing — which looks exactly
-    // like releases that happen to have none.
-    wirings.extend(subtitles::seed_subtitles(ctx, &fillers).await);
-    wirings.extend(quality::seed_quality(ctx, &fillers).await);
-    wirings.extend(routing_out::seed_route_out(ctx, &fillers).await);
-
     wirings.extend(
-        fronting::seed_routes(ctx, &manifest.services, &installed, &fillers, &baseline).await,
+        seed_surroundings(
+            ctx,
+            (&manifest.services, &installed, &watched),
+            &fillers,
+            &baseline,
+        )
+        .await,
     );
-    wirings.extend(showing::seed_page(ctx, &manifest.services, &installed, &fillers).await);
-    wirings.extend(watching::seed_watcher(ctx, &watched, &fillers).await);
-    wirings.extend(rendering::seed_renderer(ctx, &fillers, false).await);
-    let told_at = crate::notify::events::address(ctx);
-    wirings.extend(recounting::seed_events(ctx, &fillers, told_at).await);
-    wirings.extend(outside::kept(ctx));
 
     // Persist what this pass recorded as the baseline a later run compares against —
     // unless the record was lost and this is not an adopt pass, in which case the
@@ -331,6 +327,54 @@ async fn pass(ctx: &Ctx, adopt: bool) -> Result<crate::seed::Report, Box<Problem
         stopped: shut.stopped,
         unstopped: shut.left,
     })
+}
+
+/// What reads the wired stack: the subtitle finder, the quality sync, the way out, the proxy,
+/// the dashboard, the outside watcher, the renderer and what hears of its events.
+async fn seed_surroundings(
+    ctx: &Ctx,
+    (services, installed, watched): (
+        &[lemonfiber_manifest::Service],
+        &[crate::plugin::Installed],
+        &Watched,
+    ),
+    fillers: &crate::wiring::Fillers,
+    baseline: &crate::baseline::Baseline,
+) -> Vec<crate::seed::Wiring> {
+    published::retire_keys(ctx, fillers).await;
+    let mut wirings = Vec::new();
+    // The subtitle finder, told which curators to watch. Until it is, it has nothing
+    // to look at, and a household gets subtitles for nothing — which looks exactly
+    // like releases that happen to have none.
+    wirings.extend(ctx.step(subtitles::seed_subtitles(ctx, fillers)).await);
+    wirings.extend(ctx.step(quality::seed_quality(ctx, fillers)).await);
+    wirings.extend(ctx.step(routing_out::seed_route_out(ctx, fillers)).await);
+
+    wirings.extend(
+        ctx.step(fronting::seed_routes(
+            ctx, services, installed, fillers, baseline,
+        ))
+        .await,
+    );
+    wirings.extend(
+        ctx.step(showing::seed_page(ctx, services, installed, fillers))
+            .await,
+    );
+    wirings.extend(
+        ctx.step(watching::seed_watcher(ctx, watched, fillers))
+            .await,
+    );
+    wirings.extend(
+        ctx.step(rendering::seed_renderer(ctx, fillers, false))
+            .await,
+    );
+    let told_at = crate::notify::events::address(ctx);
+    wirings.extend(
+        ctx.step(recounting::seed_events(ctx, fillers, told_at))
+            .await,
+    );
+    wirings.extend(outside::kept(ctx));
+    wirings
 }
 
 /// The curators the request service hands a request to. Without this the household can
@@ -380,7 +424,7 @@ async fn seed_curators(
     let seeded = futures_util::future::join_all(
         curating
             .iter()
-            .map(|curator| seed_curator(ctx, *curator, &seeding)),
+            .map(|curator| ctx.step(seed_curator(ctx, *curator, &seeding))),
     )
     .await;
     let mut wirings = Vec::new();
@@ -388,84 +432,6 @@ async fn seed_curators(
         wirings.extend(seeded.wirings);
         super::folded(baseline, curator.name(), &seeded.records, &seeded.let_go);
     }
-    wirings
-}
-
-/// The media server's administrator, and everything that signs in with it: who may
-/// read the server from a browser, the decline service's key, the request gate's
-/// routes, and the request service pointed at the server.
-///
-/// The media server is whatever fills the identity source the request service asks
-/// for, the stack's or a plugin's, so a server standing in for the bundled one is set up
-/// on the same terms with an administrator's password of its own.
-async fn seed_media_server(
-    ctx: &Ctx,
-    services: &[lemonfiber_manifest::Service],
-    fillers: &crate::wiring::Fillers,
-    (baseline, kept_off): (
-        &mut crate::baseline::Baseline,
-        &std::collections::BTreeSet<String>,
-    ),
-    data_root: Option<&std::path::Path>,
-) -> Vec<crate::seed::Wiring> {
-    // Boxed, because it is carried across every await of the passes below.
-    let server = crate::app::targets::MediaServer::of(fillers)
-        .filter(|server| !owning::off(fillers, &server.filler, kept_off))
-        .map(Box::new);
-    let server = server.as_deref();
-
-    // The media server as the request service's identity source: one household account,
-    // not two. In two halves, because what the request service is pointed at may need
-    // the first: the server has no key to read, so its administrator's password is
-    // minted and recorded here, and the request gate's key below is minted with it.
-    let mut wirings = Vec::new();
-    let admin = identity::seed_media_server_admin(ctx, server).await;
-
-    wirings.extend(furnishing::seed_furnishing(ctx, fillers, baseline, kept_off, data_root).await);
-
-    // Which origins a browser may read the media server from: the front door's alone.
-    // After the identity's first half, because that is what records the administrator
-    // credential this is written with.
-    wirings.extend(cors::seed_cors(ctx, services, fillers, server).await);
-    wirings.extend(encrypting::seed_internal_tls(ctx, server).await);
-
-    // The decline service's key, minted in the server the decline service names.
-    wirings.extend(decline::seed_decline_key(ctx, services, fillers).await);
-
-    // What the request service trusts for plex.tv in fronted mode, ahead of the gate's
-    // routes, which answer for plex.tv under it.
-    wirings.extend(plex_linking::seed_fronting(ctx, fillers).await);
-
-    // The request gate's routes, with the same session.
-    wirings.extend(Box::pin(gate::seed_gate_routes(ctx, services, fillers, server)).await);
-
-    // A replacement of the media server's internal certificate taken as far as the holders
-    // handed its SHA-256 just above let it go.
-    let stack = replacing::Stack { services, fillers };
-    wirings.extend(Box::pin(replacing::advanced(ctx, stack, server)).await);
-
-    // The second half: the request service pointed at the media server, through the
-    // gate where the stack runs one, whose routes the step above wrote.
-    //
-    // Ahead of everything that talks to the request service, because this is what
-    // gives it an owner. A request service with none refuses the credential, and a
-    // pass that asked it for anything first would report a fresh stack as broken and
-    // then, in the same run, fix what it had just reported.
-    let (identity_wirings, identity_records) =
-        seed_request_identity(ctx, services, fillers, baseline, server, admin).await;
-    baseline.merge(&identity_records);
-    wirings.extend(identity_wirings);
-
-    // Which address the media server believes about the client: the door's alone. Last,
-    // because a change to it is read only when the server starts again, and everything
-    // above talks to the server.
-    let door = ctx
-        .stack
-        .checked_manifest(ctx.today())
-        .ok()
-        .and_then(|manifest| crate::app::project::topology(ctx, &manifest).ok())
-        .and_then(|topology| crate::screening::door::upstream(&topology));
-    wirings.extend(proxies::seed_proxies(ctx, door, server).await);
     wirings
 }
 

@@ -308,7 +308,7 @@ async fn returned(ctx: &Ctx, hosting: Hosting) -> Verdict {
         };
     }
     match boot::booted(ctx).await {
-        Err(problem) => unknown(&problem.summary),
+        Err(problem) => unknown(&problem.with_why()),
         Ok(report) if report.booted_at.is_none() => {
             unknown("this machine does not say when it last started")
         }

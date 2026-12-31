@@ -106,7 +106,7 @@ pub(super) async fn captured(
     let returning = engine::returning(ctx, manifest, ran.iter().cloned());
     if !returning.is_empty() {
         if let Err(refused) = whole(ctx, &Action::Start(returning)).await {
-            ctx.narrator.say(&refused.summary).await;
+            ctx.narrator.say(&refused.with_why()).await;
         }
     }
     let living = engine::Containers::read(ctx).await.living();

@@ -21,6 +21,15 @@ fn a_code_shows_as_the_string_it_was_declared_with() {
 }
 
 #[test]
+fn a_problem_said_in_one_sentence_keeps_why_it_happened() {
+    assert_eq!(a_problem().with_why(), "Something broke");
+    assert_eq!(
+        a_problem().with_detail("the engine is busy").with_why(),
+        "Something broke: the engine is busy"
+    );
+}
+
+#[test]
 fn every_problem_carries_a_remedy() {
     assert!(!a_problem().remedies.is_empty());
 }

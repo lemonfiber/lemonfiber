@@ -43,7 +43,7 @@ pub(crate) async fn asked(ctx: &Ctx, started: &[String]) -> Owing {
         Err(problem) => {
             owing.unasked = Some(format!(
                 "the record of what is installed could not be read: {}",
-                problem.summary
+                problem.with_why()
             ));
             return owing;
         }
@@ -126,7 +126,7 @@ pub(crate) async fn asked(ctx: &Ctx, started: &[String]) -> Owing {
                 format!(
                     "what the proofs came to could not be kept in the record of what is \
                      installed: {}",
-                    problem.summary
+                    problem.with_why()
                 )
             });
     }
@@ -158,7 +158,7 @@ fn paid(ctx: &Ctx, register: &crate::plugin::Register) -> Result<(), String> {
     let unkept = |what: &str, problem: Box<crate::error::Problem>| {
         format!(
             "the proofs held, and {what} could not be written: {}",
-            problem.summary
+            problem.with_why()
         )
     };
     super::super::record::keep(super::kept_at(ctx).as_deref(), register)

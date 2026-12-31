@@ -45,7 +45,7 @@ pub(super) fn held(ctx: &Ctx, serial: u64, acting: bool) -> Result<(), Box<Probl
     }
     if acting && serial > newest {
         super::super::record::keep(Some(&at), &Newest { serial })
-            .map_err(|why| Box::new(unkept(&why.summary)))?;
+            .map_err(|why| Box::new(unkept(&why.with_why())))?;
     }
     Ok(())
 }
