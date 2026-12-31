@@ -387,11 +387,12 @@ fn always_reported() -> Vec<Command> {
         Command::Quality(QualityAction::Set {
             preset: crate::quality::Preset::Maximum,
             media_type: None,
-            confirm: true,
+            yes: crate::reconfigure::Yes::Agreed,
         }),
         Command::Alerts(AlertAction::Set(crate::alert::Appetite::Everything)),
         Command::QualityMusic {
             format: crate::audio::Format::Lossless,
+            yes: crate::reconfigure::Yes::Agreed,
         },
         Command::Household { member: None },
         Command::Held(crate::app::Shelf {

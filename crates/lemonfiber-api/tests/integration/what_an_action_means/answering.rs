@@ -74,6 +74,27 @@ fn a_change_asked_to_wait_for_the_downloads_is_answered_with_a_name_for_the_work
     }
 }
 
+/// Choosing for music reaches the music service once it is agreed to, and is only reviewed
+/// before that.
+#[test]
+fn a_format_for_music_is_answered_with_a_name_for_the_work_once_it_is_agreed_to() {
+    for (offer, answered) in [
+        (Some(OFFER.to_owned()), Answering::Later),
+        (None, Answering::Now),
+    ] {
+        let given = Arguments {
+            preset: Some("lossless".to_owned()),
+            media_type: Some("music".to_owned()),
+            offer: offer.clone(),
+            ..Arguments::default()
+        };
+        let Some(choosing) = command("quality-set", given) else {
+            unreachable!("a format for music reaches a command");
+        };
+        assert_eq!(answering(&choosing), answered, "{offer:?}");
+    }
+}
+
 #[test]
 fn a_change_carries_both_words_a_refused_one_is_answered_with() {
     // A change that was reviewed is answered with the offer it carried, or by waiting for

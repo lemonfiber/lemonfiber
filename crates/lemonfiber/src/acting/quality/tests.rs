@@ -112,14 +112,15 @@ fn the_key_that_opens_them_is_not_one_the_screen_already_answers() {
     assert!(KEYED.iter().all(|offer| offer.key != KEY));
 }
 
-/// Which of the three carries the operator's agreement is asked of the table that
-/// says so, rather than being decided again here — and it goes on once there is
+/// The upgrade carries the operator's agreement as the table says, and a choice carries it
+/// in its own yes — and it goes on once there is
 /// an account to have read and never before it, which is the whole of what the
 /// question in front of these is for.
 #[test]
 fn the_agreement_goes_on_once_the_account_has_been_read_and_never_before() {
     for change in every() {
-        let takes = TAKES_AGREEMENT.contains(&change.action);
+        let takes =
+            TAKES_AGREEMENT.contains(&change.action) || matches!(change.before, Before::Presets);
         let chosen = aiming(matches!(change.before, Before::Presets).then_some("balanced"));
 
         assert_eq!(
@@ -145,16 +146,16 @@ fn the_agreement_goes_on_once_the_account_has_been_read_and_never_before() {
 /// Whether a command carries the agreement, over the two shapes that hold one.
 fn carries(sent: &Result<Command, String>) -> Option<bool> {
     match sent {
-        Ok(
-            Command::Quality(QualityAction::Set { confirm, .. })
-            | Command::QualityUpgrade { confirm },
-        ) => Some(*confirm),
+        Ok(Command::Quality(QualityAction::Set { yes, .. })) => {
+            Some(*yes == lemonfiber_core::reconfigure::Yes::Agreed)
+        }
+        Ok(Command::QualityUpgrade { confirm }) => Some(*confirm),
         Ok(_) => Some(false),
         Err(_) => None,
     }
 }
 
-/// Choosing is not a rehearsal. Unconfirmed it records the choice, which is why
+/// Choosing at the terminal is not a rehearsal. The choice is the yes, which is why
 /// no run of it is put in front of its own question: the account is the list the
 /// choice is made off instead.
 #[test]
@@ -164,7 +165,7 @@ fn choosing_a_preset_records_it_and_the_agreement_is_for_the_cost_this_host_woul
         Some(Ok(Command::Quality(QualityAction::Set {
             preset: Preset::Maximum,
             media_type: None,
-            confirm: false,
+            yes: lemonfiber_core::reconfigure::Yes::Typed,
         })))
     );
     assert_eq!(
@@ -172,7 +173,7 @@ fn choosing_a_preset_records_it_and_the_agreement_is_for_the_cost_this_host_woul
         Some(Ok(Command::Quality(QualityAction::Set {
             preset: Preset::Maximum,
             media_type: None,
-            confirm: true,
+            yes: lemonfiber_core::reconfigure::Yes::Agreed,
         })))
     );
 }

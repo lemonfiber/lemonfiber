@@ -24,7 +24,9 @@ fn a_quality(disposition: Disposition) -> QualityReport {
     let cost = Preset::Maximum.consequence();
     QualityReport {
         rehearsed: false,
-        choices: vec![PresetChoice {
+        choices: Vec::new(),
+        offer: None,
+        proposed: Some(PresetChoice {
             scope: "everything".to_owned(),
             preset: Preset::Maximum.label().to_owned(),
             means: Preset::Maximum.means().to_owned(),
@@ -32,7 +34,7 @@ fn a_quality(disposition: Disposition) -> QualityReport {
             size_per_hour: cost.size_per_hour,
             transcoding: cost.transcoding.to_owned(),
             needs_transcoding_here: true,
-        }],
+        }),
         music: None,
         customised: false,
         overwritten: None,
@@ -91,7 +93,7 @@ fn a_quality_change_takes_a_key_a_choice_and_an_answer_before_it_reaches_a_comma
         Wanted::Carry(Command::Quality(QualityAction::Set {
             preset: Preset::Balanced,
             media_type: None,
-            confirm: false,
+            yes: lemonfiber_core::reconfigure::Yes::Typed,
         }))
     );
 }
@@ -137,11 +139,11 @@ fn what_an_upgrade_would_cost_is_read_before_it_is_agreed_to() {
     assert!(!came.contains("Fetch everything again"), "{came}");
 }
 
-/// A choice this host could only transcode in software comes back held rather
-/// than recorded, and the caution it comes back with is what the second question
+/// A choice this host could only transcode in software comes back pending
+/// rather than recorded, and the caution it comes back with is what the second question
 /// sits under. The agreement goes on that second send and never on the first.
 #[test]
-fn a_choice_this_host_would_transcode_is_held_and_the_caution_is_read_first() {
+fn a_choice_this_host_would_transcode_waits_and_the_caution_is_read_first() {
     let mut acting = aiming("everything");
     onto(&mut acting, "maximum");
     acting.pressed(&Press::Accept);
@@ -151,11 +153,11 @@ fn a_choice_this_host_would_transcode_is_held_and_the_caution_is_read_first() {
         Wanted::Carry(Command::Quality(QualityAction::Set {
             preset: Preset::Maximum,
             media_type: None,
-            confirm: false,
+            yes: lemonfiber_core::reconfigure::Yes::Typed,
         }))
     );
 
-    acting.came_to(Ok(Outcome::Quality(a_quality(Disposition::Held))));
+    acting.came_to(Ok(Outcome::Quality(a_quality(Disposition::Pending))));
 
     let said = showing(&acting);
     let before = said
@@ -168,7 +170,7 @@ fn a_choice_this_host_would_transcode_is_held_and_the_caution_is_read_first() {
         Wanted::Carry(Command::Quality(QualityAction::Set {
             preset: Preset::Maximum,
             media_type: None,
-            confirm: true,
+            yes: lemonfiber_core::reconfigure::Yes::Agreed,
         }))
     );
 }
@@ -384,7 +386,7 @@ fn a_quality_choice_is_narrowed_to_one_kind_of_media() {
         Wanted::Carry(Command::Quality(QualityAction::Set {
             preset: Preset::HighQuality,
             media_type: Some("tv".to_owned()),
-            confirm: false,
+            yes: lemonfiber_core::reconfigure::Yes::Typed,
         }))
     );
 }
@@ -411,6 +413,7 @@ fn choosing_for_music_offers_audio_formats_and_reaches_its_own_command() {
         acting.pressed(&Press::Typed('y')),
         Wanted::Carry(Command::QualityMusic {
             format: Format::HiRes,
+            yes: lemonfiber_core::reconfigure::Yes::Typed,
         })
     );
 }

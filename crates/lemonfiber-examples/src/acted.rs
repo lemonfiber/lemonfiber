@@ -65,7 +65,7 @@ fn stack() -> Vec<(&'static str, About, Value)> {
         (
             "quality-set",
             Stack,
-            json!({ "preset": "balanced", "media_type": "tv", "confirm": true }),
+            json!({ "preset": "balanced", "media_type": "tv" }),
         ),
         ("quality-reapply", Stack, json!({})),
         ("quality-sync", Stack, json!({})),
@@ -266,7 +266,7 @@ fn beyond() -> Vec<(&'static str, About, Value)> {
     vec![(
         "quality-set",
         About::Stack,
-        json!({ "preset": "lossless", "media_type": "music", "confirm": true }),
+        json!({ "preset": "lossless", "media_type": "music" }),
     )]
 }
 

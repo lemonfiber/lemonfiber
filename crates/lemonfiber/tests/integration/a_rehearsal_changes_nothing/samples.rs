@@ -221,7 +221,7 @@ fn over_the_stack() -> Vec<(&'static str, Command)> {
             Command::Quality(QualityAction::Set {
                 preset: lemonfiber_core::quality::Preset::Maximum,
                 media_type: None,
-                confirm: true,
+                yes: lemonfiber_core::reconfigure::Yes::Agreed,
             }),
         ),
         (
@@ -505,6 +505,7 @@ pub(super) fn beyond_the_command_line() -> Vec<(&'static str, Command)> {
             "quality-music",
             Command::QualityMusic {
                 format: lemonfiber_core::audio::Format::Lossless,
+                yes: lemonfiber_core::reconfigure::Yes::Agreed,
             },
         ),
         ("allowing", Command::Allowing(Chosen::default())),

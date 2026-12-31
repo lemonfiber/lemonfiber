@@ -150,8 +150,7 @@ fn carries_preset(command: &Command) -> bool {
 fn carries_agreement(command: &Command) -> bool {
     matches!(
         command,
-        Command::Quality(QualityAction::Set { confirm: true, .. })
-            | Command::QualityUpgrade { confirm: true }
+        Command::QualityUpgrade { confirm: true }
             | Command::Forget { confirm: true, .. }
             | Command::Invite(Inviting { confirm: true, .. })
             | Command::Reissue(Reissuing { confirm: true, .. })
@@ -239,6 +238,14 @@ fn carries_offer(command: &Command) -> bool {
             yes: Yes::Offer(named),
             ..
         })
+        | Command::Quality(QualityAction::Set {
+            yes: Yes::Offer(named),
+            ..
+        })
+        | Command::QualityMusic {
+            yes: Yes::Offer(named),
+            ..
+        }
         | Command::StopSeeding(LettingGo {
             agreement: Some(named),
             ..

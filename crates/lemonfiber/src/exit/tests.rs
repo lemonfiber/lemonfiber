@@ -277,10 +277,12 @@ fn a_rehearsal_ran_nothing_and_so_failed_at_nothing() {
 }
 
 #[test]
-fn a_held_quality_choice_is_a_validation_result_rather_than_a_failure() {
-    // Held means the operator has to say so explicitly, which is something they
+fn a_pending_quality_choice_is_a_validation_result_rather_than_a_failure() {
+    // Pending means the operator has to say so explicitly, which is something they
     // can act on rather than something that went wrong.
-    let held = QualityReport {
+    let pending = QualityReport {
+        offer: None,
+        proposed: None,
         rehearsed: false,
         choices: Vec::new(),
         music: None,
@@ -290,10 +292,15 @@ fn a_held_quality_choice_is_a_validation_result_rather_than_a_failure() {
         sync: Vec::new(),
         changes: None,
         explained: None,
-        disposition: Disposition::Held,
+        disposition: Disposition::Pending,
     };
-    assert_ne!(format!("{:?}", settled(&Outcome::Quality(held))), success());
+    assert_ne!(
+        format!("{:?}", settled(&Outcome::Quality(pending))),
+        success()
+    );
     let shown = QualityReport {
+        offer: None,
+        proposed: None,
         rehearsed: false,
         choices: Vec::new(),
         music: None,

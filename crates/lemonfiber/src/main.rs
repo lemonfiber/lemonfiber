@@ -298,7 +298,7 @@ async fn main() -> ExitCode {
         Request::Config { action } => configuration(action),
         Request::Migrate { action } => Command::Migrate(translate::migrating(action.as_ref())),
         Request::Alerts { action } => taken!(translate::alerts(action)),
-        Request::Quality(action) => taken!(quality(action)),
+        Request::Quality(action) => keyed(&mut ctx, taken!(quality(action)), cli.json),
         Request::Subtitles(action) => taken!(translate::subtitles(action)),
         Request::Doctor(asked) => taken!(doctoring(&ctx, asked, cli.json).await),
         Request::Plugin { read } => match taken!(translate::plugin(read)) {
@@ -443,8 +443,9 @@ pub(crate) const EMBEDDED_APP: Option<lemonfiber_core::frontend::Source> = Some(
 /// have, or for a yes.
 ///
 /// A recipe's input missing from the command line is asked for at a terminal, as is the yes
-/// to the files an undo deletes, and a run whose answer is a JSON document is a script's,
-/// with nobody to ask. Set for the plugin verbs and an undo alone: the web interface is
+/// to the files an undo deletes and to a quality choice this machine would transcode in
+/// software, and a run whose answer is a JSON document is a script's,
+/// with nobody to ask. Set for the plugin verbs, an undo and a quality choice alone: the web interface is
 /// served from a context too, and a request it carries is never answered from the keyboard
 /// of whoever started it.
 fn keyed(ctx: &mut Ctx, command: Command, json: bool) -> Command {

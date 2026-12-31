@@ -94,14 +94,6 @@ pub const TAKES_FORMS: &[&str] = &[
 /// is why the widening beside it belongs to the half that acts — see
 /// [`TAKES_DISRUPTION`].
 ///
-/// `quality-set` is not a fork at all. Unconfirmed it records the choice; the
-/// agreement answers one particular cost inside a run that writes either way — a
-/// preset this host would have to transcode in software, which is held rather than
-/// recorded until it is agreed to, and which is not a cost at all on a machine that
-/// transcodes in hardware. So an unconfirmed run there is the choice being made,
-/// and a surface that put an account in front of it would be describing a decision
-/// already taken.
-///
 /// A bundle's agreement is the revealing and never the file. `confirm` answers
 /// `reveal`, which prints a setting as it is into a thing people post in public;
 /// whether there is a file at all is `write`'s, and that fork is already the second
@@ -122,10 +114,6 @@ pub const TAKES_FORMS: &[&str] = &[
 /// a download in flight finish, which is answered by waiting rather than by
 /// agreeing, and a machine-readable run is never asked it at all.
 ///
-/// Choosing for music is inside `quality-set` and drops the agreement, because
-/// picking an audio format is not a choice this host has to transcode for. The
-/// command line drops it there too.
-///
 /// Three of the four acts on a setup already on the machine are forks too.
 /// Unconfirmed each says what it would come to and changes nothing; confirmed,
 /// adopting and importing are the operator saying they have backed up the databases
@@ -140,7 +128,6 @@ pub const TAKES_AGREEMENT: &[&str] = &[
     "migrate-beside",
     "migrate-import",
     "uninstall",
-    "quality-set",
     "quality-upgrade",
     "reissue",
     "repair",
@@ -188,7 +175,8 @@ pub const TAKES_AGREEMENT: &[&str] = &[
 /// refused without it there.
 ///
 /// Changing one setting of the configuration takes one for every setting, whatever the
-/// change costs: without it the review is the answer, naming each service the change stops
+/// change costs, and so does choosing a quality preset or an audio format: without it the
+/// review is the answer, naming each service the change stops
 /// or restarts, and nothing is written. One given for a review that no longer stands is
 /// answered with the review anew. The command line is where typing the command is itself the
 /// yes to a change that costs nothing.
@@ -196,6 +184,7 @@ pub const TAKES_AGREEMENT: &[&str] = &[
 /// Everywhere else the reply is the answer.
 pub const TAKES_CONSENT: &[&str] = &[
     "config-set",
+    "quality-set",
     "up",
     "switch",
     "remove",

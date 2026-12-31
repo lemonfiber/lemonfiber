@@ -121,6 +121,9 @@ pub const fn answering(command: &Command) -> Answering {
             },
         )
         | Command::Quality(_)
+        | Command::QualityMusic {
+            yes: Yes::Unsaid, ..
+        }
         | Command::Setup(_)
         // Handing a command to this machine's service manager reaches neither the
         // container engine nor a service: it writes one small file into the
@@ -234,7 +237,7 @@ async fn taken(
         Err(refused) => return *refused,
     };
     let answered = match &command {
-        Command::ConfigSet(_) if ctx.dry_run => Answering::Now,
+        Command::ConfigSet(_) | Command::QualityMusic { .. } if ctx.dry_run => Answering::Now,
         command => answering(command),
     };
     let job = match answered {

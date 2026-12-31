@@ -16,24 +16,43 @@ use crate::error::Problem;
 use crate::model::{Disposition, MusicReport, Triggered};
 use crate::ports::media::MUSIC;
 use crate::ports::service::MusicQuality;
+use crate::reconfigure::Yes;
 
 /// Record the audio format for music and apply it to the music service, reporting what
 /// became of both.
 ///
-/// A rehearsal records nothing and applies nothing. Otherwise the choice is saved and
+/// A rehearsal, and a choice nobody said `yes` to, record nothing and apply nothing, and the
+/// latter carries the offer that agrees to it. Otherwise the choice is saved and
 /// then applied best-effort: a service not yet started, or a stack that cannot be read,
 /// is reported as not-started rather than failing the command, because the choice is
 /// recorded regardless and applying it again once the service is up will reach it.
-pub(crate) async fn music(ctx: &Ctx, format: Format) -> Result<MusicReport, Box<Problem>> {
+pub(crate) async fn music(
+    ctx: &Ctx,
+    format: Format,
+    yes: &Yes,
+) -> Result<MusicReport, Box<Problem>> {
     let mut selection = super::quality::load_selection(ctx)?;
+    let replaces = selection
+        .music_chosen()
+        .then(|| super::quality::music_choice(selection.music()));
+    let before = super::quality::said(&selection);
     selection.set_music(format);
+    let words = [before.as_str(), &super::quality::said(&selection)];
+    let offer = super::quality::offered(ctx, yes, &words);
     let choice = super::quality::music_choice(format);
 
-    if ctx.dry_run {
+    if ctx.dry_run || offer.is_some() {
+        let disposition = if offer.is_some() {
+            Disposition::Pending
+        } else {
+            Disposition::Rehearsed
+        };
         return Ok(MusicReport {
             rehearsed: false,
             choice,
-            disposition: Disposition::Rehearsed,
+            replaces,
+            disposition,
+            offer,
             outcome: None,
             changes: crate::quality::CHANGES.to_owned(),
         });
@@ -44,7 +63,9 @@ pub(crate) async fn music(ctx: &Ctx, format: Format) -> Result<MusicReport, Box<
     Ok(MusicReport {
         rehearsed: false,
         choice,
+        replaces,
         disposition: Disposition::Recorded,
+        offer: None,
         outcome: Some(outcome),
         changes: crate::quality::CHANGES.to_owned(),
     })

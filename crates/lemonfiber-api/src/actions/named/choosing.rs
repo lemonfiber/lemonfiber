@@ -78,7 +78,10 @@ pub(super) fn asked_for(action: &str, given: &Arguments) -> Result<Command, Refu
         })),
         "subtitles-prove" => Ok(Command::Subtitles(SubtitlesAction::Prove)),
         _ => match &given.preset {
-            Some(preset) => quality(preset, given.media_type.clone(), given.confirm),
+            Some(preset) => {
+                let offer = super::filled(given.offer.clone());
+                quality(preset, given.media_type.clone(), offer)
+            }
             None => Err(Refused::Missing {
                 action: action.to_owned(),
                 argument: "preset".to_owned(),

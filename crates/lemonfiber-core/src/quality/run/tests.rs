@@ -5,6 +5,7 @@ use crate::config::{store, Settings, MEDIA_SERVER_MODE_KEY};
 use crate::model::{Disposition, PresetChoice, QualityReport};
 use crate::platform::Environment;
 use crate::quality::Preset;
+use crate::reconfigure::Yes;
 use crate::test_support::a_context;
 
 /// A scratch env-file path unique to this process and test, its directory
@@ -29,7 +30,16 @@ fn set(preset: Preset, media_type: Option<&str>, confirm: bool) -> QualityAction
     QualityAction::Set {
         preset,
         media_type: media_type.map(ToOwned::to_owned),
-        confirm,
+        yes: if confirm { Yes::Agreed } else { Yes::Typed },
+    }
+}
+
+/// `preset` chosen for everything over the web, with `offer` where one is sent back.
+fn asked(preset: Preset, offer: Option<String>) -> QualityAction {
+    QualityAction::Set {
+        preset,
+        media_type: None,
+        yes: offer.map_or(Yes::Unsaid, Yes::Offer),
     }
 }
 
@@ -124,16 +134,19 @@ async fn showing_with_no_music_chosen_reports_none() {
 }
 
 #[tokio::test]
-async fn a_transcoding_choice_is_held_on_a_software_only_host() {
+async fn a_transcoding_choice_is_not_recorded_on_a_software_only_host() {
     let env = scratch("held");
     // A media server in Docker on macOS cannot hardware-transcode.
     let _ = store::set(&env, MEDIA_SERVER_MODE_KEY, "docker");
     let context = ctx(Some(env.to_path_buf()), Environment::MacOs);
 
     let report = run(&context, set(Preset::Maximum, None, false)).await;
-    assert_eq!(report.disposition, Disposition::Held);
-    assert!(global(&report).needs_transcoding_here);
-    // Held means not recorded: a show falls back to the default.
+    assert_eq!(report.disposition, Disposition::Pending);
+    assert!(report.offer.is_none());
+    assert!(report
+        .proposed
+        .is_some_and(|choice| choice.needs_transcoding_here));
+    // Pending means not recorded: a show falls back to the default.
     let shown = run(&context, QualityAction::Show).await;
     assert_eq!(global(&shown).preset, Preset::default_preset().label());
 }
@@ -398,4 +411,89 @@ async fn a_sync_whose_record_of_plugins_cannot_be_read_reconciles_nothing_and_a_
     assert!(synced.sync.is_empty());
     assert_eq!(rehearsed.disposition, Disposition::WouldSync);
     assert!(rehearsed.sync.is_empty());
+}
+
+/// Every preset asked for without a yes is reviewed beside the choice on record and records
+/// nothing, and is recorded once the offer its review carried is sent back, one this host
+/// would transcode in software too.
+#[tokio::test]
+async fn every_preset_is_recorded_once_the_offer_of_its_review_is_sent_back() {
+    for preset in Preset::ALL {
+        let env = scratch(&format!("offered-{}", preset.label()));
+        let _ = store::set(&env, MEDIA_SERVER_MODE_KEY, "docker");
+        let context = ctx(Some(env.to_path_buf()), Environment::MacOs);
+        let record = env.with_file_name(crate::config::paths::QUALITY);
+        let settings = std::fs::read(&env).ok();
+        let untouched = || !record.exists() && std::fs::read(&env).ok() == settings;
+
+        let mut offer = None;
+        for sent in [None, Some("00000000".to_owned())] {
+            let reviewed = run(&context, asked(preset, sent)).await;
+            assert_eq!(reviewed.disposition, Disposition::Pending, "{preset:?}");
+            assert!(reviewed.offer.is_some(), "{preset:?}");
+            assert_eq!(global(&reviewed).preset, Preset::default_preset().label());
+            let proposed = reviewed.proposed.map(|choice| choice.preset);
+            assert_eq!(proposed.as_deref(), Some(preset.label()));
+            assert!(untouched(), "{preset:?}");
+            offer = reviewed.offer;
+        }
+        let rehearsing = context.clone().rehearsing();
+        let rehearsed = run(&rehearsing, asked(preset, offer.clone())).await;
+        assert_eq!(rehearsed.disposition, Disposition::Pending, "{preset:?}");
+        assert_eq!(rehearsed.offer, offer, "{preset:?}");
+        assert!(untouched(), "{preset:?}");
+
+        let recorded = run(&context, asked(preset, offer)).await;
+        assert_eq!(recorded.disposition, Disposition::Recorded, "{preset:?}");
+        assert!(recorded.offer.is_none() && recorded.proposed.is_none());
+        let shown = run(&context, QualityAction::Show).await;
+        assert_eq!(global(&shown).preset, preset.label());
+
+        let same = run(&context, asked(preset, None)).await;
+        assert_eq!(same.disposition, Disposition::Unchanged, "{preset:?}");
+        assert_eq!(same.offer, None, "{preset:?}");
+    }
+}
+
+/// An offer names the choice it replaces: once another is recorded, it agrees to nothing.
+#[tokio::test]
+async fn an_offer_read_before_another_choice_records_nothing() {
+    let env = scratch("offered-late");
+    let context = ctx(Some(env.to_path_buf()), Environment::LinuxNative);
+    let offer = run(&context, asked(Preset::Maximum, None)).await.offer;
+    assert!(offer.is_some());
+    let between = run(&context, set(Preset::SpaceSaving, Some("tv"), false)).await;
+    assert_eq!(between.disposition, Disposition::Recorded);
+
+    let late = run(&context, asked(Preset::Maximum, offer.clone())).await;
+
+    assert_eq!(late.disposition, Disposition::Pending);
+    assert_ne!(late.offer, offer);
+}
+
+/// A choice this host would transcode in software is asked about where somebody is at a
+/// terminal, once: a yes records it, and anything else records nothing.
+#[tokio::test]
+async fn a_transcoding_choice_is_asked_about_where_somebody_can_answer() {
+    for (answer, disposition) in [
+        ("y", Disposition::Recorded),
+        ("no", Disposition::Pending),
+        ("", Disposition::Pending),
+    ] {
+        let env = scratch(&format!("asked-{answer}"));
+        let _ = store::set(&env, MEDIA_SERVER_MODE_KEY, "docker");
+        let typing = lemonfiber_fixtures::typing::Typing::answering(answer);
+        let context = ctx(Some(env.to_path_buf()), Environment::MacOs).with_asking(typing.clone());
+
+        let report = run(&context, set(Preset::Maximum, None, false)).await;
+
+        assert_eq!(report.disposition, disposition, "{answer:?}");
+        assert_eq!(typing.asked().len(), 1, "{answer:?}");
+        let recorded = env.with_file_name(crate::config::paths::QUALITY).exists();
+        assert_eq!(recorded, disposition == Disposition::Recorded, "{answer:?}");
+
+        let _ = run(&context, set(Preset::Balanced, None, false)).await;
+        let _ = run(&context, asked(Preset::Maximum, None)).await;
+        assert_eq!(typing.asked().len(), 1, "nothing else is asked about");
+    }
 }

@@ -8,6 +8,7 @@
 use crate::ports::media::Kind;
 use crate::ports::service::SubtitledItem;
 use crate::quality::Preset;
+use crate::reconfigure::Yes;
 
 /// What a quality command asks for.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -20,9 +21,9 @@ pub enum QualityAction {
         preset: Preset,
         /// The media type it applies to, or the whole library where absent.
         media_type: Option<String>,
-        /// Whether the operator confirmed a choice this host would have to
-        /// transcode in software, which is otherwise held rather than recorded.
-        confirm: bool,
+        /// How far the operator has said yes: unsaid, the choice is only reviewed; typed,
+        /// one this host would have to transcode in software is not recorded.
+        yes: Yes,
     },
     /// Re-assert the recorded preset over a hand-edited quality sync config — the
     /// explicit consent to let the preset win where a run would preserve the edit.

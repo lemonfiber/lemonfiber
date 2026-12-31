@@ -375,6 +375,8 @@ fn a_music_choice_still_recorded_is_a_success_however_the_service_answered() {
     };
     for outcome in [None, Some(Triggered::Started), Some(Triggered::NotStarted)] {
         let report = MusicReport {
+            offer: None,
+            replaces: None,
             rehearsed: false,
             choice: choice.clone(),
             disposition: Disposition::Recorded,
@@ -462,6 +464,8 @@ fn an_upgrade_nobody_confirmed_and_one_nothing_answered_are_both_unfinished() {
 #[test]
 fn a_music_choice_is_recorded_even_where_the_service_refused_it() {
     let refused = MusicReport {
+        offer: None,
+        replaces: None,
         rehearsed: false,
         choice: MusicChoice {
             scope: "music".to_owned(),

@@ -311,7 +311,7 @@ async fn a_dispatched_quality_set_with_nowhere_to_record_is_an_error() {
         Command::Quality(QualityAction::Set {
             preset: Preset::Balanced,
             media_type: None,
-            confirm: false,
+            yes: crate::reconfigure::Yes::Typed,
         }),
         &ctx(Ok(spoke(""))),
     )
@@ -607,6 +607,7 @@ async fn a_dispatched_music_choice_serialises_under_its_own_kind() {
     let json = dispatch(
         Command::QualityMusic {
             format: crate::audio::Format::Lossless,
+            yes: crate::reconfigure::Yes::Typed,
         },
         &context,
     )

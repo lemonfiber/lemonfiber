@@ -190,9 +190,10 @@ pub enum Disposition {
     Recorded,
     /// The choice would be recorded; this was a rehearsal, so it was not.
     Rehearsed,
-    /// The choice needs transcoding this host cannot do well, so it was held
-    /// rather than recorded without explicit confirmation.
-    Held,
+    /// The choice was reviewed and nothing recorded: it waits for the yes that agrees to it.
+    Pending,
+    /// The choice is the one on record already, so nothing was recorded.
+    Unchanged,
     /// The recorded preset was re-asserted over the quality sync config, overwriting
     /// a hand-edit where an ordinary run would have preserved it.
     Reapplied,

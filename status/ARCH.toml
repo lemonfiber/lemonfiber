@@ -638,4 +638,5 @@ requirement = [
   # ARCH-R1114: partial until a change that stops or restarts a service, or that meets another
   # operation holding the stack, is answered with a job, and `stops` names running services alone.
   { id = "ARCH-R1114", state = "partial", evidence = ["crates/lemonfiber-core/src/app/configuring.rs", "crates/lemonfiber-core/src/reconfigure/review.rs", "crates/lemonfiber-api/tests/integration/what_the_settings_answer.rs"] },
+  { id = "ARCH-R1115", state = "done", evidence = ["crates/lemonfiber-core/src/quality/run.rs", "crates/lemonfiber-core/src/app/music.rs", "crates/lemonfiber-core/src/quality/run/tests.rs::every_preset_is_recorded_once_the_offer_of_its_review_is_sent_back", "crates/lemonfiber-core/src/app/music/tests.rs::a_format_is_recorded_once_the_offer_of_its_review_is_sent_back"] },
 ]

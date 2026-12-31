@@ -55,7 +55,6 @@ fn every_action_the_table_names_accepts_the_agreement_it_names_them_for() {
             confirm: true,
             // The seven that cannot be asked for at all without a subject, so what
             // this holds is the agreement rather than the missing one.
-            preset: (*action == "quality-set").then(|| Preset::Balanced.label().to_owned()),
             archive: (*action == "restore").then(|| "a-backup.tar.gz".to_owned()),
             name: ["remove", "invite", "reissue"]
                 .contains(action)
@@ -231,38 +230,46 @@ fn a_repair_without_the_agreement_is_the_offer_and_with_it_alone_is_standing() {
     );
 }
 
-// ── A quality choice's agreement is a cost, not a go-ahead ────────────────────
+// ── A quality choice is agreed to by its offer and by nothing else ────────────
 
 #[test]
-fn a_quality_choice_reaches_the_same_command_agreed_to_or_not() {
-    // The one entry the shared reading is false for. Both runs are the write; the
-    // agreement rides along to answer a cost the core weighs against this host —
-    // software transcoding — and on a host that transcodes in hardware there is no
-    // cost for it to answer at all.
-    //
-    // Held here so that a surface putting an account in front of one of these has
-    // to change this test to do it, rather than inheriting a promise the table
-    // never made.
-    let chosen = |confirm: bool| {
-        command(
-            "quality-set",
-            Arguments {
-                preset: Some(Preset::Maximum.label().to_owned()),
-                confirm,
-                ..Arguments::default()
-            },
-        )
-    };
-    let recorded = |confirm: bool| {
-        Some(Command::Quality(QualityAction::Set {
-            preset: Preset::Maximum,
-            media_type: None,
-            confirm,
-        }))
-    };
+fn a_quality_choice_is_agreed_to_by_its_offer_and_by_nothing_else() {
+    use lemonfiber_core::reconfigure::Yes;
 
-    assert_eq!(chosen(false), recorded(false));
-    assert_eq!(chosen(true), recorded(true));
+    let given = |media_type: Option<&str>, preset: &str, offer: Option<&str>| Arguments {
+        preset: Some(preset.to_owned()),
+        media_type: media_type.map(str::to_owned),
+        offer: offer.map(str::to_owned),
+        ..Arguments::default()
+    };
+    for (offer, yes) in [
+        (None, Yes::Unsaid),
+        (Some(READ), Yes::Offer(READ.to_owned())),
+    ] {
+        assert_eq!(
+            command("quality-set", given(None, "maximum", offer)),
+            Some(Command::Quality(QualityAction::Set {
+                preset: Preset::Maximum,
+                media_type: None,
+                yes: yes.clone(),
+            }))
+        );
+        assert!(
+            matches!(
+                command("quality-set", given(Some("music"), "lossless", offer)),
+                Some(Command::QualityMusic { yes: said, .. }) if said == yes
+            ),
+            "{offer:?}"
+        );
+    }
+    let bare = Arguments {
+        confirm: true,
+        ..given(None, "maximum", None)
+    };
+    assert!(
+        matches!(refusal("quality-set", bare), Some(Refused::Unwanted { .. })),
+        "a bare yes is refused rather than read as one"
+    );
 }
 
 // ── The one removal with a ratio behind it takes no blanket yes at all ────────

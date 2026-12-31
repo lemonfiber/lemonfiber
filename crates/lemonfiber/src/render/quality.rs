@@ -47,7 +47,13 @@ pub(super) fn quality(report: &QualityReport) -> Lines {
         Disposition::Rehearsed => {
             lines.spaced(saved("Would save.", report.changes.as_deref()));
         }
-        Disposition::Held => {
+        Disposition::Unchanged => {
+            lines.spaced("Already chosen — nothing saved.");
+        }
+        Disposition::Pending => {
+            if let Some(choice) = &report.proposed {
+                lines.extend(preset_choice(choice));
+            }
             lines.spaced(
                 "Not saved: this machine would have to transcode this in software, which will not \
                  play well. Re-run with --confirm to choose it anyway, or run the media server \
@@ -281,7 +287,10 @@ pub(super) fn music_choice(choice: &MusicChoice) -> Lines {
 /// rehearsed and what became of applying it to the music service.
 pub(super) fn music(report: &MusicReport) -> Lines {
     let mut lines = music_choice(&report.choice);
-    if matches!(report.disposition, Disposition::Rehearsed) {
+    if matches!(
+        report.disposition,
+        Disposition::Rehearsed | Disposition::Pending
+    ) {
         lines.spaced(saved("Would save.", Some(&report.changes)));
         return lines;
     }
