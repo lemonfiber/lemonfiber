@@ -204,6 +204,12 @@ impl Closed<'_> {
                 "no password opens {name}'s account, and nothing records why. {command} gives a \
                  new way in"
             ),
+            Stands::NotTold(LockUntold::Unfinished) => format!(
+                "{name}'s account is off{}. lemonfiber switched it off to sign out every device \
+                 as a new password was chosen, and was cut off before it switched it on again, \
+                 so it stays off. {command} gives a new way in",
+                when.about
+            ),
             Stands::NotTold(why) => format!(
                 "{name}'s account is off{}. lemonfiber could not tell whether the media server or \
                  somebody switched it off, because {}, so it stays off. Switching it on at the \
@@ -244,6 +250,7 @@ const fn untold(why: LockUntold) -> &'static str {
         LockUntold::Unread => "whether its invitation was declined or taken back was not known",
         LockUntold::Refused => "the media server would not let the account be read",
         LockUntold::Unrecorded => "nothing records it",
+        LockUntold::Unfinished => "lemonfiber did and was cut off",
     }
 }
 

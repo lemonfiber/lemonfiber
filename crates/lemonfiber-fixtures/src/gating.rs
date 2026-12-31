@@ -302,6 +302,11 @@ impl Decline {
         write(&self.locks, Some(locks));
     }
 
+    /// Answer from now on that the media server lifts its own locks.
+    pub fn now_lifting_its_own(&self) {
+        write(&self.locks, None);
+    }
+
     /// The secret of each claim it was asked to make, in order.
     #[must_use]
     pub fn presented(&self) -> Vec<String> {

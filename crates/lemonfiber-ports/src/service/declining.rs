@@ -312,6 +312,8 @@ pub enum LockUntold {
     Refused,
     /// No password opens the account, and nothing records why.
     Unrecorded,
+    /// The service switched it off to end its sessions and was cut off before it switched it on.
+    Unfinished,
 }
 
 /// How the lock on an account stands.

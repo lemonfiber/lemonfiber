@@ -9,7 +9,8 @@
 //! minor `2` it acts on invitations handed over without how the media server tells a claimed
 //! account, is told which accounts were there before an invitation and removes none of those, and
 //! is told whose locks for wrong passwords it may take over. From minor `3` it says whether it
-//! reaches that media server.
+//! reaches that media server, how certain it is of a chosen password, and which account it
+//! switched off to end its sessions and could not switch on again.
 
 use lemonfiber_ports::service::{
     ActedOn, Claimed, Claiming, Claims, Declinable, Declined, Declining, Invitations, KeyHeld,

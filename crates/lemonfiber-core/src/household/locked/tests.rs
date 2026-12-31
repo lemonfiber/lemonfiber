@@ -215,6 +215,15 @@ fn each_way_an_account_is_closed_is_said_with_what_can_be_done() {
             "lemonfiber reissue",
         ],
     );
+    says(
+        &plain,
+        Stands::NotTold(LockUntold::Unfinished),
+        &[
+            "to sign out every device",
+            "was cut off",
+            "so it stays off. lemonfiber reissue",
+        ],
+    );
 }
 
 /// The words beside the fields hold no moment, whichever way the account is closed.
@@ -228,6 +237,7 @@ fn no_moment_is_in_the_words_a_surface_shows_beside_the_fields() {
         Stands::SwitchedOff,
         Stands::NotTold(LockUntold::Late),
         Stands::NotTold(LockUntold::Unrecorded),
+        Stands::NotTold(LockUntold::Unfinished),
     ] {
         let one = Closed {
             lock: &refused,
@@ -256,6 +266,10 @@ fn why_it_could_not_be_told_who_closed_an_account_is_said() {
         );
     }
     assert_eq!(super::untold(LockUntold::Unrecorded), "nothing records it");
+    assert_eq!(
+        super::untold(LockUntold::Unfinished),
+        "lemonfiber did and was cut off"
+    );
 }
 
 #[test]
