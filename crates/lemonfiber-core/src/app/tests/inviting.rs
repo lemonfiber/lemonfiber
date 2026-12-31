@@ -170,7 +170,7 @@ async fn the_operator_is_told_whether_somebody_was_in_a_new_account_before_its_p
         let offered = offering(&env, Fake::by_path_in_turn(routes), "ana").await;
 
         let entered = invited(&offered).and_then(|report| report.entry.entered);
-        assert_eq!(entered, Some(said), "{tag}: {offered:?}");
+        assert_eq!(entered, Some(said), "{tag}");
         let _ = std::fs::remove_dir_all(env.parent().unwrap_or(std::path::Path::new("/")));
     }
 }

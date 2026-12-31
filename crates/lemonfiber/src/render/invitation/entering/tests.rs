@@ -117,8 +117,12 @@ fn whether_somebody_was_in_a_new_account_is_said_with_a_command_only_where_it_is
         (EnteredBefore::NotKnown, "does not say whether", true),
     ] {
         let said = shown(|lines| before(lines, "ana", Some(entered)));
-        assert!(said.contains(words), "{said}");
-        assert_eq!(said.contains("lemonfiber reissue ana"), command, "{said}");
+        assert!(said.contains(words), "{entered:?}");
+        assert_eq!(
+            said.contains("lemonfiber reissue ana"),
+            command,
+            "{entered:?}"
+        );
     }
     assert_eq!(shown(|lines| before(lines, "ana", None)), "");
 }

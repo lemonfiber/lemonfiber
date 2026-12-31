@@ -627,5 +627,5 @@ fn an_invitation_says_whether_somebody_was_in_the_new_account() {
 
     let said = invitation(&report).text();
 
-    assert!(said.contains("Somebody was in the account"), "{said}");
+    assert!(said.contains("Somebody was in the account"));
 }
