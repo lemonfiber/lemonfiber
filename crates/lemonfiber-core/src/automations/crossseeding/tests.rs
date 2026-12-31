@@ -212,9 +212,14 @@ async fn a_test_another_run_is_in_the_middle_of_is_left_to_it() {
     let held = crate::config::held::Hold::tried(&crate::config::held::beside(&record));
     assert!(held.is_some());
 
-    assert_eq!(proved(&ctx).await.proof.state, ProofState::Unproven);
+    let left = proved(&ctx).await;
+    assert_eq!(
+        (left.proof.state, left.testing),
+        (ProofState::Unproven, true)
+    );
     drop(held);
-    assert_eq!(proved(&ctx).await.proof.state, ProofState::Working);
+    let ran = proved(&ctx).await;
+    assert_eq!((ran.proof.state, ran.testing), (ProofState::Working, false));
 }
 
 #[tokio::test]

@@ -551,7 +551,16 @@ fn the_indexers_kept_out_of_cross_seeding_are_names_each_given_once_in_any_case(
         Ok(vec!["A Source".to_owned(), "another".to_owned()])
     );
     assert_eq!(refusal(CROSS_SEED_EXCLUDED, "A Source"), None);
-    for wrong in ["", "A Source,,", "A Source,a source"] {
+    assert_eq!(
+        cross_seed_excluded(r#""Films, and more", "another""#),
+        Ok(vec!["Films, and more".to_owned(), "another".to_owned()])
+    );
+    for wrong in [
+        "",
+        "A Source,,",
+        "A Source,a source",
+        r#"A Source,"a source""#,
+    ] {
         assert!(refusal(CROSS_SEED_EXCLUDED, wrong)
             .is_some_and(|why| why.starts_with(CROSS_SEED_EXCLUDED)));
     }
