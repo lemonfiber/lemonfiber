@@ -1,0 +1,80 @@
+name: probe-rootless
+on:
+  push:
+    branches: [probe/rootless]
+permissions:
+  contents: read
+concurrency:
+  group: probe-rootless
+  cancel-in-progress: true
+jobs:
+  bypath:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: A ping without the mark, found by its name
+        run: python3 bypath.py
+  recorded:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { plugin: uptime-kuma, at: 935cc4fad0b5e670fc3112e8d0cd91d92ef82bf3 }
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: lemonfiber-plugins/${{ matrix.plugin }}
+          ref: ${{ matrix.at }}
+          persist-credentials: false
+      - name: The service runs as the operator's user
+        run: |
+          image=$(python3 -c 'import tomllib; s = tomllib.load(open("plugin.toml", "rb"))["service"][0]; print(s["image"] + "@" + s["digest"])')
+          docker pull -q "$image"
+          path=$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$image" | sed -n 's/^PATH=//p')
+          command=$(docker inspect "$image" | python3 -c 'import json, sys; c = json.load(sys.stdin)[0]["Config"]["Cmd"]; print(json.dumps(["sh", "-c", "{ mkdir -p /tmp/bin && cp /usr/bin/ping /tmp/bin/ping && ln -sf ping /tmp/bin/ping6 && /tmp/bin/ping -V >/dev/null; } || { rm -rf /tmp/bin; echo '"'"'ping could not be copied, so ping monitors do not work'"'"' >&2; }; exec " + " ".join(c)]))')
+          python3 - "${{ matrix.plugin }}" "$path" "$command" <<'P'
+          import re, sys, tomllib
+          text = open("plugin.toml").read()
+          new, n = re.subn(r'(\[\[service\]\]\nid\s*=\s*"' + sys.argv[1] + r'"\n)', r'\1user_mode   = "uid"\n', text, count=1)
+          assert n == 1
+          if sys.argv[1] == "uptime-kuma":
+              assert new.count('UPTIME_KUMA_DB_TYPE = "sqlite"') == 1
+              path = "/tmp/bin:" + sys.argv[2]
+              new = new.replace('UPTIME_KUMA_DB_TYPE = "sqlite"', 'UPTIME_KUMA_DB_TYPE = "sqlite"\nHOME                = "/tmp"\nPATH                = "' + path + '"')
+              new = new.replace('user_mode   = "uid"\n', 'user_mode   = "uid"\nargs        = ' + sys.argv[3] + '\n', 1)
+          open("plugin.toml", "w").write(new)
+          print([(s["id"], s.get("user_mode")) for s in tomllib.loads(new)["service"]])
+          P
+          git diff
+      - name: The upstream images plugin.toml pins
+        run: python3 -c 'import tomllib; print("\n".join(s["image"] + "@" + s["digest"] for s in tomllib.load(open("plugin.toml", "rb"))["service"] if "fronts" not in s))' | xargs -n1 docker pull -q
+      - name: The adapter, built from this tree
+        run: docker build -q -t adapter:pr .
+      - name: The lemonfiber targets.toml names
+        id: core
+        run: python3 -c 'import tomllib; print("commit=" + tomllib.load(open("targets.toml", "rb"))["commit"])' >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: lemonfiber/lemonfiber
+          ref: ${{ steps.core.outputs.commit }}
+          path: .lemonfiber/core
+          persist-credentials: false
+          submodules: recursive
+      - name: lemonfiber, built at that commit
+        working-directory: .lemonfiber/core
+        run: cargo build --locked --release -p lemonfiber
+      - name: Every recording, taken again as that user
+        run: |
+          .lemonfiber/core/target/release/lemonfiber plugin record . --check --adapter adapter:pr &
+          asked=$!
+          while kill -0 $asked 2>/dev/null; do
+            for c in $(docker ps -q); do docker inspect -f '{{.Config.Image}} user={{.Config.User}} caps={{.HostConfig.CapAdd}} read_only={{.HostConfig.ReadonlyRootfs}}' "$c" 2>/dev/null; done >> seen.txt
+            sleep 2
+          done
+          sort -u seen.txt
+          wait $asked
