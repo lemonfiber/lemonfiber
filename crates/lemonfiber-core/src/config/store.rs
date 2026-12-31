@@ -114,13 +114,18 @@ fn unread(path: &Path, reason: String, whose: fn(&Metadata) -> Option<Owned>) ->
         .into_iter()
         .find(|one| looked.real.starts_with(&one.at));
     match roots {
-        Some(left) => Failure::Roots {
-            at: left.at,
-            path,
-            reason,
-        },
+        Some(left) => Failure::Roots { path, reason, left },
         None => Failure::Unreadable { path, reason },
     }
+}
+
+/// The doctor, for whatever else of root's stands among lemonfiber's own files.
+pub(crate) fn everything_of_roots() -> Remedy {
+    Remedy::new(
+        "Then let the doctor look for more: it names everything of root's among lemonfiber's own \
+         files, with the one command that gives it back",
+    )
+    .with_detail("lemonfiber doctor")
 }
 
 /// What gives each of `left` back to the user and group it belongs to, a directory that is whole
@@ -390,8 +395,8 @@ pub enum Failure {
         path: PathBuf,
         /// The operating system's own words.
         reason: String,
-        /// What is root's: the file, or a directory it is in.
-        at: PathBuf,
+        /// What of root's is in the way: the file, or a directory it is in.
+        left: Left,
     },
     /// A configuration file this run has read is not there any more.
     #[error("the configuration at {path} is no longer there")]
@@ -443,13 +448,13 @@ impl Diagnose for Failure {
             )
             .in_state(State::Guided)
             .with_detail(reason.clone()),
-            Self::Roots { path, reason, at } => Problem::new(
+            Self::Roots { path, reason, left } => Problem::new(
                 LEFT_BY_ROOT,
-                format!("Your settings at {} could not be read, because {} belongs to root", path.display(), at.display()),
+                format!("Your settings at {} could not be read, because {} belongs to root", path.display(), left.at.display()),
                 "Nothing has been changed. Something run with sudo left it there, in a directory that belongs to somebody else.",
-                Remedy::new("Let the doctor look: it names everything of root's among lemonfiber's own files, with the one command that gives it back")
-                    .with_detail("lemonfiber doctor"),
+                given_back((left.to.uid, left.to.gid), &[left]),
             )
+            .or_try(everything_of_roots())
             .in_state(State::Guided)
             .with_detail(reason.clone()),
             Self::Vanished { path } => Problem::new(

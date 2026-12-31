@@ -100,14 +100,20 @@ pub fn led_text(at: impl AsRef<Path>) -> io::Result<String> {
     Ok(held)
 }
 
-/// Why what stands at `at` is not opened as [`reading`] opens it; nothing where it is, where
-/// nothing is there, or where that is a directory.
+/// Why what stands at `at` is not opened: a file as [`reading`] opens it, a directory to list what
+/// is in it and to go into it. Nothing where it is, or where nothing is there.
 #[must_use]
 pub fn refused(at: impl AsRef<Path>) -> Option<io::Error> {
     let at = at.as_ref();
-    let file = std::fs::symlink_metadata(at).is_ok_and(|found| !found.is_dir());
-    let why = file.then(|| reading(at).err()).flatten();
-    why.filter(|why| why.kind() != io::ErrorKind::NotFound)
+    let found = std::fs::symlink_metadata(at).ok()?;
+    let opened = if found.is_dir() {
+        std::fs::read_dir(at).and_then(|_| std::fs::metadata(at.join(".")).map(drop))
+    } else {
+        reading(at).map(drop)
+    };
+    opened
+        .err()
+        .filter(|why| why.kind() != io::ErrorKind::NotFound)
 }
 
 /// What the file `at` holds, opened as [`reading`] opens it.

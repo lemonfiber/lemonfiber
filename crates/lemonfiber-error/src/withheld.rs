@@ -30,7 +30,7 @@
 //! read as a setting here and as a sentence at `/api/config`. A rule each call site
 //! decides for itself is a rule most of them will decide differently.
 
-use crate::known::is_known;
+use crate::known::{announced, declared_secret, is_known};
 
 /// The words that name a credential itself: a setting called by one is secret, and a
 /// path segment after one is the credential it names.
@@ -403,7 +403,8 @@ fn withheld_within(line: &str) -> String {
         // stands in front of the colon is a field's name and not a sentence's word.
         redact_next = token
             .strip_suffix(':')
-            .is_some_and(|marker| is_secret(marker) && names_a_field(marker));
+            .is_some_and(|marker| is_secret(marker) && names_a_field(marker))
+            || announced(token).is_some_and(|name| is_secret(name) || declared_secret(name));
         safe.push(token.to_owned());
     }
     // Rebuilt from tokens, so the original spacing is not preserved; a line that
@@ -439,7 +440,8 @@ fn joined(token: &str) -> Option<String> {
         (None, Some((name, value))) => (name, value, ':'),
         (None, None) => return None,
     };
-    (is_secret(name) && !value.is_empty() && !already_withheld(value))
+    let secret = is_secret(name) || declared_secret(name);
+    (secret && !value.is_empty() && !already_withheld(value))
         .then(|| format!("{name}{separator}{REDACTED}"))
 }
 

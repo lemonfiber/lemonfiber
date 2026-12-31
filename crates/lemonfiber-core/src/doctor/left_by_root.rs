@@ -3,15 +3,21 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs::Metadata;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use async_trait::async_trait;
 use lemonfiber_platform::fs::{self, left_by_root, owned, Left, Looked, Owned};
 
 use super::{Category, Check, Finding, Reported, Verdict};
+use crate::app::engine::LOCKFILE;
+use crate::app::targets::held_beneath;
 use crate::app::Ctx;
+use crate::config::held::beside;
+use crate::config::paths::{Paths, MATERIALISED};
 use crate::error::codes::config::LEFT_BY_ROOT;
 use crate::error::{Problem, Remedy};
+use crate::materialised::Materialised;
+use crate::stored::every;
 
 /// The name this check and anything answering it share.
 const CHECK: &str = "config.left-by-root";
@@ -19,52 +25,32 @@ const CHECK: &str = "config.left-by-root";
 /// The heading an operator reads this under.
 const TITLE: &str = "Files of root's among lemonfiber's own";
 
-/// The directories beneath the stack's that are the services' own.
-const SERVICES: [&str; 2] = ["config", "mounts"];
+/// The places among what lemonfiber keeps that the services keep their own files in.
+const SERVICES: [&str; 2] = ["stack", "service_config"];
 
-/// Reads whose each file among lemonfiber's own is.
+/// Reads whose each file of lemonfiber's own is.
 pub(crate) struct LeftByRootCheck {
-    /// Lemonfiber's own directories.
-    own: Vec<PathBuf>,
-    /// What may be beneath them and is the services' or the household's.
-    apart: Vec<PathBuf>,
+    /// Each file and directory lemonfiber keeps, and nothing a service does.
+    own: BTreeSet<PathBuf>,
     /// Who a file belongs to, as it is read.
     whose: fn(&Metadata) -> Option<Owned>,
 }
 
 impl LeftByRootCheck {
-    /// A check of the directories `ctx` keeps lemonfiber's own files in.
+    /// A check of what lemonfiber itself keeps for `ctx`.
     #[must_use]
     pub(crate) fn of(ctx: &Ctx) -> Self {
-        let stack = crate::app::project::directory(ctx);
-        let paths = crate::app::targets::layout(ctx);
-        let kept = paths.map(|paths| [paths.config_dir().to_owned(), paths.data_dir().to_owned()]);
-        Self {
-            own: kept.into_iter().flatten().chain(stack.clone()).collect(),
-            apart: stack
-                .iter()
-                .flat_map(|stack| SERVICES.map(|one| stack.join(one)))
-                .chain(ctx.settings.data_root.clone())
-                .collect(),
-            whose: owned,
-        }
+        let kept = crate::app::targets::layout(ctx).map(|paths| kept(&paths));
+        let written = crate::app::project::directory(ctx).map(|stack| written(ctx, &stack));
+        let own = kept.into_iter().chain(written).flatten().collect();
+        Self { own, whose: owned }
     }
 
-    /// Each file of root's found that this run may not open, alone or in a directory of root's.
-    pub(crate) fn refused(&self) -> Vec<PathBuf> {
-        let closed = |at: &PathBuf| fs::refused(at).is_some();
+    /// What of root's was found that this run may not open, each file and each directory, and a
+    /// directory that holds one.
+    pub(crate) fn refused(&self) -> Vec<Left> {
         let (found, _) = self.found();
-        found
-            .into_values()
-            .flat_map(|left| {
-                if !left.whole {
-                    return vec![left.at];
-                }
-                let within = fs::plain_files(&left.at, |_| false).unwrap_or_default();
-                within.iter().map(|one| left.at.join(one)).collect()
-            })
-            .filter(closed)
-            .collect()
+        found.into_values().filter(closed).collect()
     }
 
     /// Everything of root's found, by where it stands, and what could not be looked into.
@@ -72,12 +58,59 @@ impl LeftByRootCheck {
         let looked: Vec<Looked> = self
             .own
             .iter()
-            .map(|own| left_by_root(own, &self.apart, self.whose))
+            .map(|own| left_by_root(own, &[], self.whose))
             .collect();
         let unread = looked.iter().flat_map(|one| one.unread.clone()).collect();
         let left = looked.into_iter().flat_map(|one| one.left);
         (left.map(|left| (left.at.clone(), left)).collect(), unread)
     }
+}
+
+/// Each file and directory lemonfiber keeps in the layout `paths`, with what is held while one is
+/// changed, and the operator's overlay, which it reads.
+fn kept(paths: &Paths) -> Vec<PathBuf> {
+    let own = every().filter(|one| !SERVICES.contains(&one.accessor));
+    let named = [LOCKFILE, crate::overlay::FILE].map(|name| paths.config_dir().join(name));
+    own.map(|one| (one.at)(paths))
+        .flat_map(|at| [beside(&at), at])
+        .chain(named)
+        .collect()
+}
+
+/// Each file lemonfiber writes in the directory `stack` itself: the project, and what it shipped
+/// that is in no service's directory.
+fn written(ctx: &Ctx, stack: &Path) -> Vec<PathBuf> {
+    let shipped: Materialised = crate::app::record::beside(ctx, MATERIALISED);
+    let own = shipped
+        .paths()
+        .map(Path::new)
+        .filter(|one| held_beneath(stack, one) == stack);
+    [crate::project::FILE, crate::project::LABELS]
+        .map(Path::new)
+        .into_iter()
+        .chain(own)
+        .map(|one| stack.join(one))
+        .collect()
+}
+
+/// Whether this run may not open `left`, or something in it where it is given back whole.
+fn closed(left: &Left) -> bool {
+    let within = |one: PathBuf| fs::refused(left.at.join(one)).is_some();
+    fs::refused(&left.at).is_some()
+        || left.whole
+            && fs::plain_files(&left.at, |_| false)
+                .map_or(true, |files| files.into_iter().any(within))
+}
+
+/// What gives each of `left` back, one remedy for each owner.
+pub(crate) fn giving_back<'a>(left: impl IntoIterator<Item = &'a Left>) -> Vec<Remedy> {
+    let mut to: BTreeMap<(u32, u32), Vec<&Left>> = BTreeMap::new();
+    for left in left {
+        to.entry((left.to.uid, left.to.gid)).or_default().push(left);
+    }
+    to.iter()
+        .map(|(owner, left)| crate::config::store::given_back(*owner, left))
+        .collect()
 }
 
 /// `paths` as one sentence names them.
@@ -104,10 +137,6 @@ fn verdict(found: &BTreeMap<PathBuf, Left>, unread: &BTreeSet<PathBuf>) -> Verdi
             }
         };
     }
-    let mut to: BTreeMap<(u32, u32), Vec<&Left>> = BTreeMap::new();
-    for left in found.values() {
-        to.entry((left.to.uid, left.to.gid)).or_default().push(left);
-    }
     let mut problem = Problem::declared(
         LEFT_BY_ROOT,
         format!("These belong to root: {}", listed(found.keys())),
@@ -118,8 +147,8 @@ fn verdict(found: &BTreeMap<PathBuf, Left>, unread: &BTreeSet<PathBuf>) -> Verdi
             listed(unread)
         ));
     }
-    for (owner, left) in &to {
-        problem = problem.or_try(crate::config::store::given_back(*owner, left));
+    for remedy in giving_back(found.values()) {
+        problem = problem.or_try(remedy);
     }
     Verdict::Fail(
         problem.or_try(

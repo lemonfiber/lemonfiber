@@ -55,7 +55,7 @@ pub(crate) fn unseedable(ctx: &Ctx, changes: &[Change], change: &Change) -> Opti
     });
     judged.err().map(|why| {
         Standing::refused(
-            &format!("{path} cannot be given the old value of {secret}: {why}"),
+            &format!("{path} cannot be given the old value of {secret}, because {why}"),
             Some("put the later change back first, or replace the secret again"),
         )
     })

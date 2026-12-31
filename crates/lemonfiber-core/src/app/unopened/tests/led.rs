@@ -1,6 +1,7 @@
 //! What root, and whoever else, does over a record of root's in the operator's directory.
 
-use std::os::unix::fs::{chown, MetadataExt as _};
+use std::os::unix::fs::{chown, MetadataExt as _, PermissionsExt as _};
+use std::os::unix::process::CommandExt as _;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -11,9 +12,10 @@ use crate::app::command::Diagnosing;
 use crate::app::{dispatch, Command, Ctx, Outcome};
 use crate::companion::served::Served;
 use crate::config::paths::Paths;
-use crate::config::{store, Settings};
+use crate::config::{store, Settings, Surroundings};
 use crate::doctor::{Narrowing, Verdict};
 use crate::error::codes::config::LEFT_BY_ROOT;
+use crate::error::{Diagnose as _, Problem};
 use crate::test_support::a_context;
 
 /// The user and group the configuration belongs to.
@@ -27,7 +29,9 @@ fn laid_out(name: &str) -> (Scratch, Paths, bool) {
     let dir = Scratch::unmade(name);
     let paths = Paths::rooted(&dir.join("config"), &dir.join("data"));
     let mut as_root = false;
-    for own in [paths.config_dir(), paths.data_dir(), &paths.companion()] {
+    let made = [paths.companion(), paths.stack(), paths.playback()];
+    let own = [paths.config_dir(), paths.data_dir()];
+    for own in own.into_iter().chain(made.iter().map(PathBuf::as_path)) {
         assert!(std::fs::create_dir_all(own).is_ok());
         as_root = std::fs::metadata(own).is_ok_and(|found| found.uid() == 0);
         if as_root {
@@ -91,6 +95,11 @@ fn records(paths: &Paths) -> Vec<PathBuf> {
         paths.config_dir().join(crate::config::paths::RUN_VERDICTS),
         paths.config_dir().join(crate::app::engine::LOCKFILE),
         paths.companion().join("stack"),
+        paths.config_dir().join(crate::overlay::FILE),
+        paths.grants().with_file_name("grants.json.lock"),
+        paths.playback().join("2026-12-31.json"),
+        paths.stack().join(crate::project::FILE),
+        paths.stack().join(crate::project::LABELS),
     ]
 }
 
@@ -117,8 +126,14 @@ async fn no_record_of_roots_is_taken_for_none_or_written_over() {
                 let stopped = dispatch(acts, &ctx).await.err();
                 let stopped = stopped.unwrap_or_else(|| unreachable!("{record:?} stopped nothing"));
                 assert_eq!(stopped.code, LEFT_BY_ROOT, "{record:?}: {stopped:?}");
-                let said = stopped.remedies.first().and_then(|one| one.detail.clone());
-                assert_eq!(said.as_deref(), Some("lemonfiber doctor"), "{record:?}");
+                let typed = typed(&stopped);
+                let gives = typed.first().is_some_and(|one| {
+                    one.starts_with("sudo chown -h 1000:1001 ")
+                        && one.ends_with(&*record.file_name().unwrap_or_default().to_string_lossy())
+                });
+                assert!(gives, "{record:?}: {typed:?}");
+                let last = typed.last().map(String::as_str);
+                assert_eq!(last, Some("lemonfiber doctor"), "{record:?}");
             }
             assert!(store::text(&record).is_err(), "{record:?}");
         }
@@ -147,40 +162,167 @@ async fn a_read_over_a_record_of_roots_says_that_it_may_leave_something_out() {
     assert_eq!(warned, as_root, "{:?}", heard.said());
 }
 
-/// The doctor answers with what gives a settings file of root's back, though nothing else can be
-/// asked over it.
-#[tokio::test]
-async fn the_doctor_gives_back_a_settings_file_nothing_can_be_read_past() {
-    let (_dir, paths, as_root) = laid_out("unopened-doctor");
-    let heard = Arc::new(Heard::default());
-    let ctx = ctx(&paths, &heard);
-    assert!(std::fs::write(paths.env_file(), "TZ=UTC\n").is_ok());
+/// Every command `problem` names.
+fn typed(problem: &Problem) -> Vec<String> {
+    let remedies = problem.remedies.iter();
+    remedies.filter_map(|one| one.detail.clone()).collect()
+}
 
+/// Every command the doctor gives in `ctx` over what is root's.
+async fn told(ctx: &Ctx) -> Vec<String> {
     let asked = Diagnosing {
         narrowing: Narrowing::Check("config.left-by-root".to_owned()),
         disruptive: false,
         accept: None,
     };
-    let told =
-        super::super::or_told(&ctx, as_root, dispatch(Command::Doctor(asked), &ctx).await).await;
-
+    let told = dispatch(Command::Doctor(asked), ctx).await;
     let Ok(Outcome::Doctor(report)) = told else {
         unreachable!("the doctor answers: {told:?}");
     };
-    let commands: Vec<String> = report
-        .findings
-        .iter()
-        .filter_map(|one| match &one.verdict {
-            Verdict::Fail(problem) => {
-                Some(problem.remedies.iter().filter_map(|one| one.detail.clone()))
-            }
-            _ => None,
-        })
-        .flatten()
-        .collect();
+    let failed = report.findings.iter().filter_map(|one| match &one.verdict {
+        Verdict::Fail(problem) => Some(typed(problem)),
+        _ => None,
+    });
+    failed.flatten().collect()
+}
+
+/// `ctx` reading its settings from `paths` again as each command begins, before anything else.
+fn rereading(ctx: Ctx, paths: &Paths) -> Ctx {
+    ctx.surrounded_by(Surroundings {
+        paths: Some(paths.clone()),
+        ..Surroundings::default()
+    })
+}
+
+/// The doctor answers with what gives a settings file of root's back, though nothing else can be
+/// asked over it.
+#[tokio::test]
+async fn the_doctor_gives_back_a_settings_file_nothing_can_be_read_past() {
+    let (_dir, paths, as_root) = laid_out("unopened-doctor");
+    let ctx = rereading(ctx(&paths, &Arc::new(Heard::default())), &paths);
+    assert!(std::fs::write(paths.env_file(), "TZ=UTC\n").is_ok());
+
+    let commands = told(&ctx).await;
+
     let gives = commands
         .iter()
         .any(|one| one.starts_with("sudo chown -h 1000:1001 ") && one.contains("/.env"));
+    assert_eq!(gives, as_root, "{commands:?}");
+}
+
+/// Where [`whoever_is_shut_out_is_told_what_gives_it_back`] finds the installation it is shut out
+/// of.
+const SHUT_OUT: &str = "LEMONFIBER_TESTED_SHUT_OUT";
+
+/// Run by [`a_closed_file_or_directory_of_roots_is_given_back_by_name`] as the operator: whatever
+/// acts stops, and the doctor answers, each with the command that gives the configuration
+/// directory or the settings in it back.
+#[tokio::test]
+async fn whoever_is_shut_out_is_told_what_gives_it_back() {
+    let Some(at) = std::env::var_os(SHUT_OUT).map(PathBuf::from) else {
+        return;
+    };
+    let paths = Paths::rooted(&at.join("config"), &at.join("data"));
+    let ctx = rereading(ctx(&paths, &Arc::new(Heard::default())), &paths);
+    let shut = std::fs::read_dir(paths.config_dir()).is_err();
+    let given = if shut { "/config" } else { "/config/.env" };
+    let gives = |typed: &[String]| {
+        let named = typed.iter().filter(|one| one.ends_with(given));
+        named
+            .filter(|one| one.starts_with("sudo chown -h "))
+            .count()
+    };
+
+    let stopped = dispatch(Command::AtBoot, &ctx).await.err();
+    let unread = ctx.as_it_stands(true).await.err();
+
+    for problem in [stopped, unread] {
+        let problem = problem.unwrap_or_else(|| unreachable!("nothing stopped at {given}"));
+        assert_eq!(problem.code, LEFT_BY_ROOT);
+        assert_eq!(gives(&typed(&problem)), 1, "{problem:?}");
+    }
+    let commands = told(&ctx).await;
+    assert_eq!(gives(&commands), 1, "{commands:?}");
+}
+
+/// A settings file of root's, and a configuration directory of root's nobody else may enter, are
+/// each given back by name to the operator, who here is whoever built this program.
+#[tokio::test]
+async fn a_closed_file_or_directory_of_roots_is_given_back_by_name() {
+    let (dir, paths, as_root) = laid_out("unopened-shut");
+    let program = std::env::current_exe().unwrap_or_default();
+    let operator = std::fs::metadata(&program)
+        .map(|found| (found.uid(), found.gid()))
+        .ok()
+        .filter(|(user, _)| *user != 0)
+        .unwrap_or(OPERATOR);
+    assert!(std::fs::write(paths.env_file(), "TZ=UTC\n").is_ok());
+    let closed = |at: &Path, mode| {
+        let mode = std::fs::Permissions::from_mode(mode);
+        assert!(std::fs::set_permissions(at, mode).is_ok());
+    };
+    closed(&paths.env_file(), 0o600);
+    for whose in [operator, (0, 0)].into_iter().filter(|_| as_root) {
+        for own in [dir.path(), paths.data_dir(), &paths.stack()] {
+            assert!(chown(own, Some(operator.0), Some(operator.1)).is_ok());
+        }
+        assert!(chown(paths.config_dir(), Some(whose.0), Some(whose.1)).is_ok());
+        closed(paths.config_dir(), 0o700);
+
+        let ran = std::process::Command::new(&program)
+            .args(["--exact", "--nocapture"])
+            .arg("app::unopened::tests::led::whoever_is_shut_out_is_told_what_gives_it_back")
+            .env(SHUT_OUT, dir.path())
+            .uid(operator.0)
+            .gid(operator.1)
+            .output();
+
+        let said = ran.map(|ran| (ran.status.success(), String::from_utf8(ran.stdout)));
+        let passed = matches!(&said, Ok((true, Ok(said))) if said.contains("1 passed"));
+        assert!(passed, "{whose:?}: {said:?}");
+    }
+}
+
+/// What a service keeps beneath the stack directory stops nothing and is never given away, closed
+/// to everybody but root as it is; what lemonfiber shipped there does and is.
+#[tokio::test]
+async fn a_services_file_of_roots_stops_nothing_and_is_never_given_away() {
+    let (_dir, paths, as_root) = laid_out("unopened-services");
+    let ctx = rereading(ctx(&paths, &Arc::new(Heard::default())), &paths);
+    assert!(store::write(&paths.env_file(), "TZ=UTC\n").is_ok());
+    let mut shipped = crate::materialised::Materialised::new();
+    for one in ["config/sonarr/seeded.xml", "sonarr.yml"] {
+        shipped.record(one, 1);
+    }
+    let kept = crate::app::record::keep(Some(&paths.materialised()), &shipped);
+    assert!(kept.is_ok(), "{kept:?}");
+    let written = |within: &str| {
+        let at = paths.stack().join(within);
+        let above = at
+            .parent()
+            .is_some_and(|dir| std::fs::create_dir_all(dir).is_ok());
+        assert!(above && std::fs::write(at, "held").is_ok(), "{within}");
+    };
+    for theirs in [
+        "traefik/acme.json",
+        "config/sonarr/seeded.xml",
+        "config/komga/db",
+    ] {
+        written(theirs);
+    }
+
+    assert!(super::super::refused(&ctx).await.is_empty());
+    let commands = told(&ctx).await;
+    assert!(commands.is_empty(), "{commands:?}");
+
+    written("sonarr.yml");
+
+    let refused = super::super::refused(&ctx).await;
+    assert_eq!(refused.len(), usize::from(as_root), "{refused:?}");
+    let commands = told(&ctx).await;
+    let gives = commands
+        .iter()
+        .any(|one| one.ends_with("/stack/sonarr.yml"));
     assert_eq!(gives, as_root, "{commands:?}");
 }
 
@@ -199,16 +341,33 @@ async fn a_file_that_is_given_to_its_owner_meanwhile_stops_nothing() {
     assert!(given && refused.is_empty(), "{refused:?}");
 }
 
-/// A refusal of root's stands where the doctor has nothing to do with it, and an answer stands.
+/// A refusal stands where the doctor was not asked, or has nothing to do with it, and an answer
+/// stands.
 #[tokio::test]
 async fn only_a_doctor_that_could_not_answer_is_told_for() {
-    let (_dir, paths, _) = laid_out("unopened-told");
-    let heard = Arc::new(Heard::default());
-    let ctx = ctx(&paths, &heard);
-    let refused = || Err(Box::new(super::super::stopped(&[paths.grants()])));
+    let (_dir, paths, as_root) = laid_out("unopened-told");
+    let ctx = ctx(&paths, &Arc::new(Heard::default()));
+    assert!(std::fs::write(paths.grants(), BEFORE).is_ok());
+    let refused = || Err(Box::new(super::super::stopped(&[])));
+    let other = || {
+        Err(Box::new(
+            crate::config::store::Failure::Vanished {
+                path: paths.env_file(),
+            }
+            .problem(),
+        ))
+    };
+
     assert!(super::super::or_told(&ctx, false, refused()).await.is_err());
-    assert!(matches!(
-        super::super::or_told(&ctx, true, refused()).await,
-        Ok(Outcome::Doctor(_))
-    ));
+    for answered in [refused(), other()] {
+        let told = super::super::or_told(&ctx, true, answered).await;
+        assert_eq!(told.is_ok(), as_root, "{told:?}");
+    }
+    let answered = dispatch(Command::Glossary, &ctx).await;
+    assert!(super::super::or_told(&ctx, true, answered).await.is_ok());
+
+    assert!(std::fs::remove_file(paths.grants()).is_ok());
+    for answered in [refused(), other()] {
+        assert!(super::super::or_told(&ctx, true, answered).await.is_err());
+    }
 }

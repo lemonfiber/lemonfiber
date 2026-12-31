@@ -216,12 +216,19 @@ async fn git_is_at_home_nowhere_and_told_nothing_of_this_runs() {
     assert!(home.is_some_and(|home| !std::path::Path::new(home).exists()));
 }
 
-/// What git is passed on of this run's own is where programs are and the proxy, and nothing that
-/// is git's.
+/// What git is passed on of this run's own is where programs are, the proxy and where the
+/// machine's certificates are, and nothing that is git's.
 #[test]
-fn git_is_passed_the_proxy_by_name_and_nothing_of_gits() {
+fn git_is_passed_the_proxy_and_the_certificates_by_name_and_nothing_of_gits() {
     let passed = environment(std::path::Path::new("/nowhere")).passed;
-    for name in ["PATH", "https_proxy", "HTTPS_PROXY", "no_proxy"] {
+    for name in [
+        "PATH",
+        "https_proxy",
+        "HTTPS_PROXY",
+        "no_proxy",
+        "SSL_CERT_FILE",
+        "SSL_CERT_DIR",
+    ] {
         assert!(passed.contains(&name), "{name}");
     }
     assert!(passed

@@ -1,4 +1,4 @@
-use super::{bytes, listing, reading, text};
+use super::{bytes, listing, reading, refused, text};
 use crate::scratch::Scratch;
 
 /// A file reads as it is, a directory lists each entry with what it is, and what is not there is
@@ -86,4 +86,30 @@ fn nothing_of_lemonfibers_is_read_through_a_link_and_the_link_is_named() {
         Err(super::super::settled::unfollowed(&at("settled/way")))
     );
     assert_eq!(text(at("beside/way/file")).ok().as_deref(), Some("theirs"));
+}
+
+/// A directory that cannot be listed, or not gone into, is refused as a file that cannot be read
+/// is, to whoever is not root; one that can be is not, and neither is what is not there.
+#[cfg(unix)]
+#[test]
+fn a_closed_directory_is_refused_as_a_closed_file_is() {
+    use std::os::unix::fs::{MetadataExt as _, PermissionsExt as _};
+    let dir = Scratch::new("reading-closed");
+    let (file, within) = (dir.path().join("file"), dir.path().join("within"));
+    assert!(std::fs::write(&file, "held").is_ok());
+    assert!(std::fs::create_dir(&within).is_ok());
+    let as_root = std::fs::metadata(dir.path()).is_ok_and(|found| found.uid() == 0);
+    let closed = |at: &std::path::Path, mode| {
+        let mode = std::fs::Permissions::from_mode(mode);
+        assert!(std::fs::set_permissions(at, mode).is_ok());
+        refused(at).is_some()
+    };
+
+    assert!(refused(&file).is_none() && refused(&within).is_none());
+    assert!(refused(dir.path().join("absent")).is_none());
+    assert_eq!(closed(&file, 0o000), !as_root);
+    for mode in [0o000, 0o400, 0o100] {
+        assert_eq!(closed(&within, mode), !as_root, "{mode:o}");
+    }
+    assert!(!closed(&within, 0o700));
 }

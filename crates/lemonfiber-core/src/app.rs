@@ -350,9 +350,10 @@ async fn mended(
 /// and the one that says so where a rehearsal was asked for and this command cannot give one.
 pub async fn dispatch(command: Command, ctx: &Ctx) -> Result<Outcome, Box<Problem>> {
     rehearsal::permitted(&command, ctx)?;
-    let refused = unopened::held_to(&command, ctx).await?;
+    unopened::held_to(&command, ctx).await?;
+    let doctor = matches!(command, Command::Doctor(_));
     let answered = Box::pin(answered(command, ctx)).await;
-    unopened::or_told(ctx, refused, answered).await
+    unopened::or_told(ctx, doctor, answered).await
 }
 
 /// `command` carried out against the settings as they stand, with what it costs said first.

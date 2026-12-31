@@ -344,7 +344,16 @@ fn every_failure_says_something_and_offers_something() {
         Failure::Roots {
             path: "/tmp/x/.env".into(),
             reason: "denied".to_owned(),
-            at: "/tmp/x".into(),
+            left: lemonfiber_platform::fs::Left {
+                at: "/tmp/x".into(),
+                to: lemonfiber_platform::fs::Owned {
+                    uid: 1000,
+                    gid: 1001,
+                    mode: 0,
+                },
+                whole: false,
+                another: false,
+            },
         },
         Failure::NotWritten {
             path: "/tmp/x/.env".into(),
@@ -613,7 +622,8 @@ fn settings_of_roots_in_somebody_elses_directory_are_named_and_never_given_away(
     let problem = roots.problem();
     assert!(problem.summary.contains(&at.display().to_string()));
     let told: Vec<Option<String>> = problem.remedies.into_iter().map(|one| one.detail).collect();
-    assert_eq!(told, [Some("lemonfiber doctor".to_owned())]);
+    let gives = format!("sudo chown -h 1000:1001 {}", at.display());
+    assert_eq!(told, [Some(gives), Some("lemonfiber doctor".to_owned())]);
     assert!(matches!(theirs, Failure::Unreadable { .. }), "{theirs:?}");
     assert!(matches!(beneath, Failure::Unreadable { .. }), "{beneath:?}");
 }

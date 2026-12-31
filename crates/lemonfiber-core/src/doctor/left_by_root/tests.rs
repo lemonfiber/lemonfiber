@@ -155,7 +155,6 @@ async fn nothing_is_said_where_nothing_is_roots() {
     let found = check.run().await;
 
     assert_eq!(check.category(), Category::Config);
-    assert_eq!(check.apart.len(), 2);
     assert!(!check.own.is_empty());
     assert_eq!(check.reports().map(|one| one.check).as_deref(), Some(CHECK));
     assert!(found

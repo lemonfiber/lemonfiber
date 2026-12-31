@@ -283,8 +283,9 @@ pub(crate) fn readers(
     {
         read.sort();
     }
-    let names = readers.settings.keys().chain(readers.secrets.keys());
-    crate::error::known::know(names.cloned());
+    let settings = readers.settings.keys().map(|name| (name.clone(), false));
+    let secrets = readers.secrets.keys().map(|name| (name.clone(), true));
+    crate::error::known::know(settings.chain(secrets));
     readers
 }
 

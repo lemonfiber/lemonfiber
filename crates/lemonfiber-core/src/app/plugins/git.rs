@@ -122,7 +122,7 @@ const HOMES: [&str; 3] = ["HOME", "USERPROFILE", "XDG_CONFIG_HOME"];
 
 /// What every command is given of this run's own environment: where programs are, what Windows
 /// needs to start one, and the proxy the internet is reached through.
-const PASSED: [&str; 16] = [
+const PASSED: [&str; 18] = [
     "PATH",
     "PATHEXT",
     "SYSTEMROOT",
@@ -139,6 +139,8 @@ const PASSED: [&str; 16] = [
     "no_proxy",
     "NO_PROXY",
     "HTTP_PROXY",
+    "SSL_CERT_FILE",
+    "SSL_CERT_DIR",
 ];
 
 /// The whole command for `args`: git, every setting, `pin` where the addresses a source was
