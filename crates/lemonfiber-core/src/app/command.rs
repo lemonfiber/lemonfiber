@@ -213,6 +213,8 @@ pub enum Command {
     QualityMusic {
         /// The audio format to record and apply.
         format: crate::audio::Format,
+        /// How far the operator has said yes: unsaid, the choice is only reviewed.
+        yes: crate::reconfigure::Yes,
     },
     /// Follow one item across the services and report where it is — "where is my
     /// show?" — searched for by a human term rather than an internal id.

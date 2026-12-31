@@ -19,6 +19,7 @@ use lemonfiber_core::doctor::Narrowing;
 use lemonfiber_core::model::QualityOffered;
 use lemonfiber_core::ports::media::Kind;
 use lemonfiber_core::quality::Preset;
+use lemonfiber_core::reconfigure::Yes;
 use lemonfiber_core::repair::run::Consent;
 use lemonfiber_ports::media::offered;
 
@@ -201,12 +202,14 @@ pub(super) fn following(term: Option<String>, season: Option<u32>) -> Result<Com
 ///
 /// Music has no resolution: choosing for it picks an audio format rather than a
 /// resolution preset, and reaches the service rather than only recording, so it
-/// routes to its own command — the same fork the command line takes.
+/// routes to its own command — the same fork the command line takes. Either is reviewed, and
+/// recorded only where `offer` is the one its review carried.
 pub(super) fn quality(
     preset: &str,
     media_type: Option<String>,
-    confirm: bool,
+    offer: Option<String>,
 ) -> Result<Command, Refused> {
+    let yes = offer.map_or(Yes::Unsaid, Yes::Offer);
     if media_type.as_deref() == Some("music") {
         let Some(format) = Format::from_label(preset) else {
             return Err(Refused::Unrecognised {
@@ -214,7 +217,7 @@ pub(super) fn quality(
                 offered: format!("try {}", offered(&QualityOffered::all().formats)),
             });
         };
-        return Ok(Command::QualityMusic { format });
+        return Ok(Command::QualityMusic { format, yes });
     }
     let Some(preset) = Preset::from_label(preset) else {
         return Err(Refused::Unrecognised {
@@ -232,7 +235,7 @@ pub(super) fn quality(
         Ok(Command::Quality(QualityAction::Set {
             preset,
             media_type,
-            confirm,
+            yes,
         }))
     } else {
         Err(Refused::Unrecognised {

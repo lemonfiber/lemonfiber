@@ -20,7 +20,8 @@ fn every_quality_disposition_says_what_became_of_the_choice() {
         (Disposition::Recorded, false, "Saved."),
         (Disposition::Recorded, true, "quality reapply"),
         (Disposition::Rehearsed, false, "Would save."),
-        (Disposition::Held, false, "Not saved"),
+        (Disposition::Pending, false, "Not saved"),
+        (Disposition::Unchanged, false, "Already chosen"),
         (Disposition::Reapplied, true, "overwriting your customised"),
         (Disposition::Reapplied, false, "already in step"),
         (
@@ -34,6 +35,8 @@ fn every_quality_disposition_says_what_became_of_the_choice() {
         (Disposition::WouldSync, false, "Would sync:"),
     ] {
         let report = QualityReport {
+            offer: None,
+            proposed: None,
             rehearsed: false,
             choices: vec![preset(false)],
             music: Some(music_pick()),
@@ -50,6 +53,8 @@ fn every_quality_disposition_says_what_became_of_the_choice() {
     }
     // Shown with an untouched config says nothing extra.
     let plain = QualityReport {
+        offer: None,
+        proposed: None,
         rehearsed: false,
         choices: vec![preset(false)],
         music: None,
@@ -69,6 +74,8 @@ fn every_quality_disposition_says_what_became_of_the_choice() {
 fn a_reapply_that_replaced_an_edit_shows_which_lines_went() {
     for disposition in [Disposition::Reapplied, Disposition::WouldReapply] {
         let report = QualityReport {
+            offer: None,
+            proposed: None,
             rehearsed: false,
             choices: vec![preset(false)],
             music: None,
@@ -95,6 +102,8 @@ fn a_reapply_that_replaced_an_edit_shows_which_lines_went() {
 #[test]
 fn a_reapply_with_nothing_to_replace_shows_no_lines() {
     let report = QualityReport {
+        offer: None,
+        proposed: None,
         rehearsed: false,
         choices: vec![preset(false)],
         music: None,
@@ -123,6 +132,8 @@ fn the_music_choice_reports_what_became_of_applying_it() {
         ),
     ] {
         let report = MusicReport {
+            offer: None,
+            replaces: None,
             rehearsed: false,
             choice: music_pick(),
             disposition: Disposition::Recorded,
@@ -133,6 +144,8 @@ fn the_music_choice_reports_what_became_of_applying_it() {
     }
     // A rehearsal stops at "would save" and never claims it applied anything.
     let rehearsed = MusicReport {
+        offer: None,
+        replaces: None,
         rehearsed: false,
         choice: music_pick(),
         disposition: Disposition::Rehearsed,

@@ -62,8 +62,12 @@ pub struct QualityOffered {
 /// did with it.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct QualityReport {
-    /// The global choice first, then each media type set apart from it.
+    /// The global choice first, then each media type set apart from it. While a choice is
+    /// pending, the ones on record.
     pub choices: Vec<PresetChoice>,
+    /// The choice asked for, apart from the ones on record. Only while it is pending.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub proposed: Option<PresetChoice>,
     /// The audio-format choice for music, where one is set — media that has no
     /// resolution, so it is reported apart from the resolution presets rather than
     /// forced into their shape.
@@ -84,6 +88,10 @@ pub struct QualityReport {
     pub overwritten: Option<crate::model::StackEdit>,
     /// What became of the choice.
     pub disposition: Disposition,
+    /// What agrees to the choice as it is reviewed here: sent back, it is the yes to that
+    /// choice over the one on record, and to nothing else. Only while the choice is pending.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub offer: Option<String>,
     /// What a choice may be made from.
     pub offered: QualityOffered,
     /// For each curator a quality sync holds to the preset, where the sync stands with it.
@@ -113,8 +121,15 @@ pub struct QualityReport {
 pub struct MusicReport {
     /// The format chosen, what it means, and what it costs.
     pub choice: MusicChoice,
-    /// Whether the choice was recorded, or only rehearsed.
+    /// The format on record it takes the place of, where one is.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub replaces: Option<MusicChoice>,
+    /// Whether the choice was recorded, or only reviewed or rehearsed.
     pub disposition: Disposition,
+    /// What agrees to the choice as it is reviewed here: sent back, it is the yes to that
+    /// choice over the one on record, and to nothing else. Only while the choice is pending.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub offer: Option<String>,
     /// What became of applying it to the music service, or `None` for a rehearsal
     /// that applied nothing.
     pub outcome: Option<Triggered>,

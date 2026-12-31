@@ -189,7 +189,7 @@ fn a_quality_choice_reaches_the_preset_it_names() {
         Some(Command::Quality(QualityAction::Set {
             preset: Preset::Balanced,
             media_type: None,
-            confirm: false
+            yes: lemonfiber_core::reconfigure::Yes::Unsaid
         }))
     );
 }

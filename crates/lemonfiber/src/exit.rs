@@ -463,7 +463,7 @@ pub(crate) fn success() -> String {
     shown(std::process::ExitCode::SUCCESS)
 }
 
-/// A quality choice held for the operator's confirmation is a non-zero result, and so is
+/// A quality choice that waits for the operator's confirmation is a non-zero result, and so is
 /// a sync that could not write a curator it was asked to.
 fn choosing(report: &lemonfiber_core::model::QualityReport) -> ExitCode {
     let refused = report.sync.iter().any(|synced| {
@@ -473,11 +473,12 @@ fn choosing(report: &lemonfiber_core::model::QualityReport) -> ExitCode {
         )
     });
     match report.disposition {
-        Disposition::Held => ExitCode::from(VALIDATION),
+        Disposition::Pending => ExitCode::from(VALIDATION),
         Disposition::Synced | Disposition::WouldSync if refused => ExitCode::from(FAILURE),
         Disposition::Shown
         | Disposition::Recorded
         | Disposition::Rehearsed
+        | Disposition::Unchanged
         | Disposition::Reapplied
         | Disposition::WouldReapply
         | Disposition::Synced

@@ -10,9 +10,9 @@
 //! **An errand's unconfirmed run is a rehearsal. A quality choice's is the choice.**
 //! Every errand that carries an agreement answers, unconfirmed, with what it would do
 //! and changes nothing — which is what makes that run the account its question sits
-//! under. `quality-set` is not built that way. Unconfirmed it *records* the choice,
-//! and holds it only where this host would have to transcode the result in software,
-//! which is the one cost its agreement is for. A list whose rule is "unconfirmed says
+//! under. Choosing is not built that way here. Taking a preset at the terminal is the
+//! yes, so the first run *records* the choice, save where this host would have to
+//! transcode the result in software, which is the one cost the second yes is for. A list whose rule is "unconfirmed says
 //! what it would do" cannot take an action for which that is false without the rule
 //! quietly becoming untrue for the ones it was written for — and the place it would
 //! become untrue is in front of somebody about to throw work away.
@@ -32,13 +32,14 @@
 //!   triggers nothing, which is the errands' own pattern arriving where it fits.
 //!
 //! **The agreement is carried once the account has been read, and never before.**
-//! Which of the three carries one at all is asked of
+//! Whether the upgrade carries one is asked of
 //! [`lemonfiber_api::actions::TAKES_AGREEMENT`] rather than written down again here:
 //! a second list would come to disagree with the first, and it would disagree in
-//! front of somebody about to spend a week of their connection.
+//! front of somebody about to spend a week of their connection. A choice carries its yes
+//! in the command itself.
 //!
 //! **A cost this host would pay is read before it is agreed to.** A choice this
-//! machine could only transcode in software comes back held rather than recorded,
+//! machine could only transcode in software comes back pending rather than recorded,
 //! and the caution the core answers with is the account the second question sits
 //! under. It arrives there rather than before the first question because whether
 //! there is a cost at all depends on the media server and the platform, which are
@@ -47,9 +48,10 @@
 mod chosen;
 
 use lemonfiber_api::actions::{named, TAKES_AGREEMENT};
-use lemonfiber_core::app::{Command, Outcome};
+use lemonfiber_core::app::{Command, Outcome, QualityAction};
 use lemonfiber_core::model::Disposition;
 use lemonfiber_core::ports::media::Kind;
+use lemonfiber_core::reconfigure::Yes;
 
 use super::chooser::{Chooser, Listed};
 use super::reading::{moved, Reading};
@@ -127,6 +129,23 @@ static AFTER: &[Change] = &[
     },
 ];
 
+/// `command` as it is chosen at this terminal, where a choice is itself the yes, and agreed to
+/// in full once the account of what it costs was `read`.
+fn chosen_here(command: Command, read: bool) -> Command {
+    let yes = if read { Yes::Agreed } else { Yes::Typed };
+    match command {
+        Command::Quality(QualityAction::Set {
+            preset, media_type, ..
+        }) => Command::Quality(QualityAction::Set {
+            preset,
+            media_type,
+            yes,
+        }),
+        Command::QualityMusic { format, .. } => Command::QualityMusic { format, yes },
+        other => other,
+    }
+}
+
 impl Listed for Change {
     fn name(&self) -> &str {
         self.name
@@ -148,7 +167,9 @@ impl Change {
     fn sent(&self, chosen: &Chosen, read: bool) -> Result<Command, String> {
         let mut given = chosen.asked();
         given.confirm = read && TAKES_AGREEMENT.contains(&self.action);
-        named(self.action, given).map_err(|no| no.said())
+        named(self.action, given)
+            .map(|command| chosen_here(command, read))
+            .map_err(|no| no.said())
     }
 
     /// What a choice can be made about, or the refusal where it can be made about
@@ -397,8 +418,8 @@ pub(super) fn applying(
 
 /// What a change came to: the report, or the caution with the question under it.
 ///
-/// A choice this host could only transcode in software is held rather than recorded,
-/// and being held is the one cost the agreement on that action is for. So the caution
+/// A choice this host could only transcode in software is not recorded at first, and that is
+/// the one cost the second yes is for. So the caution
 /// the core answered with becomes the account, and the question goes under it — the
 /// same reading a reset is offered under, arriving here rather than before the first
 /// question because whether there is a cost at all is the core's to know.
@@ -408,7 +429,7 @@ pub(super) fn applied(
     outcome: &Outcome,
     said: Vec<String>,
 ) -> Stage {
-    if held(outcome) {
+    if pending(outcome) {
         return Stage::Settling {
             change,
             chosen,
@@ -418,10 +439,10 @@ pub(super) fn applied(
     Stage::Came(Reading::of(said))
 }
 
-/// Whether the choice was held rather than recorded.
-fn held(outcome: &Outcome) -> bool {
+/// Whether the choice waits for a second yes rather than being recorded.
+fn pending(outcome: &Outcome) -> bool {
     match outcome {
-        Outcome::Quality(report) => matches!(report.disposition, Disposition::Held),
+        Outcome::Quality(report) => matches!(report.disposition, Disposition::Pending),
         _ => false,
     }
 }

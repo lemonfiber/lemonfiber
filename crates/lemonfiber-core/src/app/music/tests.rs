@@ -2,6 +2,7 @@ use super::music;
 use super::Ctx;
 use crate::audio::Format;
 use crate::model::{Disposition, Triggered};
+use crate::reconfigure::Yes;
 use crate::test_support::curators::{curating, refusing, taken, MUSIC};
 use crate::test_support::{a_context, nowhere};
 use lemonfiber_fixtures::http::{Answer, Fake};
@@ -35,7 +36,9 @@ fn recording_ctx(applied: Answer, tag: &str) -> Ctx {
 async fn a_rehearsal_records_nothing_and_applies_nothing() {
     let mut context = ctx();
     context.dry_run = true;
-    let report = music(&context, Format::Lossless).await.unwrap_or_default();
+    let report = music(&context, Format::Lossless, &Yes::Typed)
+        .await
+        .unwrap_or_default();
     assert_eq!(report.disposition, Disposition::Rehearsed);
     assert!(report.outcome.is_none());
     assert_eq!(report.choice.format, Format::Lossless.label());
@@ -43,9 +46,13 @@ async fn a_rehearsal_records_nothing_and_applies_nothing() {
 
 #[tokio::test]
 async fn a_recorded_choice_is_applied_to_the_music_service() {
-    let report = music(&recording_ctx(taken(), "applied"), Format::Lossless)
-        .await
-        .unwrap_or_default();
+    let report = music(
+        &recording_ctx(taken(), "applied"),
+        Format::Lossless,
+        &Yes::Typed,
+    )
+    .await
+    .unwrap_or_default();
     assert_eq!(report.disposition, Disposition::Recorded);
     assert!(matches!(report.outcome, Some(Triggered::Started)));
 }
@@ -58,16 +65,22 @@ async fn a_service_not_yet_started_is_reported_not_started() {
         lemonfiber_ports::docker::Lifecycle::Running,
         lemonfiber_ports::docker::Health::Healthy,
     ));
-    let report = music(&context, Format::Compact).await.unwrap_or_default();
+    let report = music(&context, Format::Compact, &Yes::Typed)
+        .await
+        .unwrap_or_default();
     assert_eq!(report.disposition, Disposition::Recorded);
     assert!(matches!(report.outcome, Some(Triggered::NotStarted)));
 }
 
 #[tokio::test]
 async fn a_service_that_refuses_the_change_is_reported_failed() {
-    let report = music(&recording_ctx(refusing(), "refused"), Format::HiRes)
-        .await
-        .unwrap_or_default();
+    let report = music(
+        &recording_ctx(refusing(), "refused"),
+        Format::HiRes,
+        &Yes::Typed,
+    )
+    .await
+    .unwrap_or_default();
     assert!(matches!(report.outcome, Some(Triggered::Failed { .. })));
 }
 
@@ -77,7 +90,9 @@ async fn an_unreadable_stack_records_the_choice_and_reports_not_started() {
     let _ = std::fs::create_dir_all(&dir);
     let mut context = a_context().over(nowhere()).build();
     context.settings.env_file = Some(dir.join(".env"));
-    let report = music(&context, Format::Lossless).await.unwrap_or_default();
+    let report = music(&context, Format::Lossless, &Yes::Typed)
+        .await
+        .unwrap_or_default();
     assert_eq!(report.disposition, Disposition::Recorded);
     assert!(matches!(report.outcome, Some(Triggered::NotStarted)));
 }
@@ -91,7 +106,9 @@ async fn a_stack_with_no_music_curator_reports_not_started() {
     let _ = std::fs::create_dir_all(&dir);
     let mut context = ctx();
     context.settings.env_file = Some(dir.join(".env"));
-    let report = music(&context, Format::Lossless).await.unwrap_or_default();
+    let report = music(&context, Format::Lossless, &Yes::Typed)
+        .await
+        .unwrap_or_default();
     assert_eq!(report.disposition, Disposition::Recorded);
     assert!(matches!(report.outcome, Some(Triggered::NotStarted)));
 }
@@ -101,7 +118,9 @@ async fn a_music_service_declared_unmanaged_is_left_as_it_is_and_reported_so() {
     let mut context = recording_ctx(taken(), "unmanaged");
     context.settings.unmanaged = vec![(MUSIC.plugin.to_owned(), "mine to run".to_owned())];
 
-    let report = music(&context, Format::Lossless).await.unwrap_or_default();
+    let report = music(&context, Format::Lossless, &Yes::Typed)
+        .await
+        .unwrap_or_default();
 
     assert_eq!(report.disposition, Disposition::Recorded);
     assert!(
@@ -109,5 +128,41 @@ async fn a_music_service_declared_unmanaged_is_left_as_it_is_and_reported_so() {
             if detail == crate::unmanaged::UNWRITTEN),
         "{:?}",
         report.outcome
+    );
+}
+
+/// A format nobody said yes to is reviewed: nothing is recorded or applied until the offer the
+/// review carried is sent back, and one for another format agrees to nothing.
+#[tokio::test]
+async fn a_format_is_recorded_once_the_offer_of_its_review_is_sent_back() {
+    let context = recording_ctx(taken(), "offered");
+    let reviewed = |format: Format, yes: Yes| {
+        let context = context.clone();
+        async move { music(&context, format, &yes).await.unwrap_or_default() }
+    };
+
+    let first = reviewed(Format::Lossless, Yes::Unsaid).await;
+    assert_eq!(first.disposition, Disposition::Pending);
+    assert!(first.outcome.is_none() && first.replaces.is_none());
+    let offer = first.offer.unwrap_or_default();
+    assert!(!offer.is_empty());
+
+    let other = Format::ALL
+        .into_iter()
+        .find(|format| *format != Format::Lossless)
+        .unwrap_or(Format::Lossless);
+    let answered = reviewed(other, Yes::Offer(offer.clone())).await;
+    assert_eq!(answered.disposition, Disposition::Pending);
+
+    let agreed = reviewed(Format::Lossless, Yes::Offer(offer)).await;
+    assert_eq!(agreed.disposition, Disposition::Recorded);
+    assert!(agreed.offer.is_none());
+    assert!(matches!(agreed.outcome, Some(Triggered::Started)));
+
+    let again = reviewed(Format::Lossless, Yes::Unsaid).await;
+    assert_eq!(again.disposition, Disposition::Pending);
+    assert_eq!(
+        again.replaces.map(|choice| choice.format).as_deref(),
+        Some(Format::Lossless.label())
     );
 }

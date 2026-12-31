@@ -300,6 +300,8 @@ fn the_first_of_them() -> Vec<Outcome> {
             rehearsed: false,
         }),
         Outcome::Quality(QualityReport {
+            offer: None,
+            proposed: None,
             rehearsed: false,
             choices: vec![preset(false)],
             music: None,
@@ -317,6 +319,8 @@ fn the_first_of_them() -> Vec<Outcome> {
             media: Vec::new(),
         }),
         Outcome::Music(MusicReport {
+            offer: None,
+            replaces: None,
             rehearsed: false,
             choice: music_pick(),
             disposition: Disposition::Recorded,

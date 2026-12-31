@@ -25,6 +25,7 @@ use crate::error::{Diagnose, Problem};
 use crate::model::{Disposition, MusicChoice, PresetChoice, QualityOffered, QualityReport};
 use crate::ports::media::MUSIC;
 use crate::quality::{Preset, Selection};
+use crate::reconfigure::Yes;
 use crate::transcoding::{warn_before_confirming, Playback, Warning};
 use crate::wizard::Library;
 
@@ -39,12 +40,11 @@ pub const CHANGES: &str = "A quality choice shapes what is fetched from now on. 
 /// Show or change the quality preset.
 ///
 /// A rehearsal reports the choice it would record without writing it, which is what
-/// `--dry-run` means everywhere. The confirmation is not the same shape: a choice is
-/// recorded whether or not one is given, and what the agreement answers is the one
-/// cost the choice can carry — a preset this host would have to transcode in
-/// software, which is held rather than recorded until it is agreed to, and which is
-/// no cost at all on a host that transcodes in hardware. So an unconfirmed run here
-/// is the write, not an account of one. A reapply re-asserts the recorded preset
+/// `--dry-run` means everywhere. A choice nobody said yes to is only reviewed, beside the
+/// ones on record, and carries the offer that agrees to it. One typed at the terminal is
+/// recorded, but for the one cost it can carry — a preset this host would have to
+/// transcode in software — which waits until it is agreed to, and which is no cost at all
+/// on a host that transcodes in hardware. A reapply re-asserts the recorded preset
 /// over a quality sync config the operator hand-edited, the explicit consent an
 /// ordinary run withholds.
 pub(crate) async fn quality(
@@ -56,6 +56,7 @@ pub(crate) async fn quality(
     let playback = playback(ctx);
     let mut asked_sync = false;
     let mut explaining = None;
+    let (mut offer, mut proposed) = (None, None);
 
     let (disposition, customised, overwritten) = match action {
         QualityAction::Show => (
@@ -87,18 +88,30 @@ pub(crate) async fn quality(
         QualityAction::Set {
             preset,
             media_type,
-            confirm,
+            yes,
         } => {
+            let on_record = selection.clone();
             match media_type.as_deref() {
                 Some(media_type) => selection.set_type(media_type, preset),
                 None => selection.set_global(preset),
             }
-            // Held sits above the rehearsal check on purpose: a choice this host
+            // Pending sits above the rehearsal check on purpose: a choice this host
             // would software-transcode would not proceed even for real without
             // confirmation, so a rehearsal of it reports that truth — "this needs
             // confirming" — rather than the "would save" it cannot honestly claim.
-            let disposition = if warn_before_confirming(preset, playback).is_some() && !confirm {
-                Disposition::Held
+            let costs = warn_before_confirming(preset, playback).is_some();
+            let caution = if costs { "transcoded in software" } else { "" };
+            let agrees = offered(ctx, &yes, &[&said(&on_record), &said(&selection), caution]);
+            let recorded = quality_path(ctx).is_some_and(|path| path.exists());
+            let typed = matches!(yes, Yes::Typed | Yes::Agreed);
+            let disposition = if !typed && recorded && on_record == selection {
+                Disposition::Unchanged
+            } else if agrees.is_some() || (costs && yes == Yes::Typed) {
+                let scope = media_type.as_deref().unwrap_or(EVERYTHING);
+                proposed = Some(choice(scope, preset, playback));
+                offer = agrees;
+                selection = on_record;
+                Disposition::Pending
             } else if ctx.dry_run {
                 Disposition::Rehearsed
             } else {
@@ -133,10 +146,28 @@ pub(crate) async fn quality(
     if let Some((kind, release)) = explaining {
         answered.explained = Some(explained(ctx, kind, release).await);
     }
+    (answered.offer, answered.proposed) = (offer, proposed);
     if chose {
         answered.changes = Some(CHANGES.to_owned());
     }
     Ok(answered)
+}
+
+/// `selection` as the record of it is written.
+pub(crate) fn said(selection: &Selection) -> String {
+    serde_json::to_string(selection).unwrap_or_default()
+}
+
+/// The offer that agrees to the choice `words` review, where nothing is recorded for want of
+/// it: none where `yes` is that offer, or was typed at the terminal.
+pub(crate) fn offered(ctx: &Ctx, yes: &Yes, words: &[&str]) -> Option<String> {
+    let answered = match yes {
+        Yes::Typed | Yes::Agreed => return None,
+        Yes::Unsaid => None,
+        Yes::Offer(answered) => Some(answered),
+    };
+    let standing = crate::agreement::over(words);
+    (ctx.dry_run || answered != Some(&standing)).then_some(standing)
 }
 
 /// Each curator a quality sync holds to `selection` reconciled to what the catalogue gives
@@ -233,8 +264,7 @@ pub(crate) fn straining(ctx: &Ctx) -> Option<Warning> {
 /// action, so a place it cannot be written is reported rather than swallowed.
 pub(crate) fn save_selection(ctx: &Ctx, selection: &Selection) -> Result<(), Box<Problem>> {
     let path = quality_path(ctx).ok_or_else(|| Box::new(store::Failure::Nowhere.problem()))?;
-    store::write(&path, &serde_json::to_string(selection).unwrap_or_default())
-        .map_err(|failure| Box::new(failure.problem()))
+    store::write(&path, &said(selection)).map_err(|failure| Box::new(failure.problem()))
 }
 
 /// Where the choice is kept: beside the environment file, in the configuration
@@ -282,10 +312,12 @@ fn report(
     QualityReport {
         rehearsed: false,
         choices,
+        proposed: None,
         music,
         customised,
         overwritten,
         disposition,
+        offer: None,
         offered: QualityOffered::all(),
         sync: Vec::new(),
         changes: None,

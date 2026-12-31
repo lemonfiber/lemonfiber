@@ -25,6 +25,7 @@ use lemonfiber_core::ports::media::Kind;
 use lemonfiber_core::ports::service::{CuratorId, SubtitledItem};
 use lemonfiber_core::push::run::Asked as Pushing;
 use lemonfiber_core::quality::Preset;
+use lemonfiber_core::reconfigure::Yes;
 use lemonfiber_core::update::run::{Asked as Updating, Underway};
 use lemonfiber_ports::media::offered;
 
@@ -221,7 +222,10 @@ pub(crate) fn quality(action: QualityCommand) -> Result<Command, u8> {
                     );
                     return Err(USAGE);
                 };
-                return Ok(Command::QualityMusic { format });
+                return Ok(Command::QualityMusic {
+                    format,
+                    yes: Yes::Typed,
+                });
             }
             let Some(preset) = Preset::from_label(&preset) else {
                 complain!(
@@ -242,7 +246,7 @@ pub(crate) fn quality(action: QualityCommand) -> Result<Command, u8> {
             QualityAction::Set {
                 preset,
                 media_type,
-                confirm,
+                yes: if confirm { Yes::Agreed } else { Yes::Typed },
             }
         }
         QualityCommand::Reapply => QualityAction::Reapply,

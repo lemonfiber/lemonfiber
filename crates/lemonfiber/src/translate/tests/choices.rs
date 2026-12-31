@@ -158,7 +158,7 @@ fn a_preset_can_be_set_for_everything_or_for_one_media_type() {
         Ok(Command::Quality(QualityAction::Set {
             preset: Preset::Balanced,
             media_type: None,
-            confirm: false
+            yes: lemonfiber_core::reconfigure::Yes::Typed
         }))
     ));
     let television = quality(QualityCommand::Set {
@@ -170,7 +170,7 @@ fn a_preset_can_be_set_for_everything_or_for_one_media_type() {
         television,
         Ok(Command::Quality(QualityAction::Set {
             preset: Preset::Maximum,
-            confirm: true,
+            yes: lemonfiber_core::reconfigure::Yes::Agreed,
             ..
         }))
     ));
@@ -187,7 +187,8 @@ fn a_music_format_is_its_own_command_rather_than_a_preset() {
             confirm: false,
         }),
         Ok(Command::QualityMusic {
-            format: Format::Lossless
+            format: Format::Lossless,
+            yes: lemonfiber_core::reconfigure::Yes::Typed
         })
     ));
 }
