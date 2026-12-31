@@ -10,11 +10,13 @@
 //! Each code is declared beside the refusal that raises it. There is no registry of codes
 //! to keep in step, so the declaration and the words an operator reads are one thing.
 
+use std::path::Path;
+
 use crate::archive::Fault;
 use crate::backup::Relocation;
 use crate::error::codes::config::CONFIG_NOT_WRITTEN;
 use crate::error::codes::restore::{
-    CLAIM_UNFORGOTTEN, CORRUPT, INCOMPATIBLE, NEEDS_REPOINT, NOT_KEPT_HERE, NOT_OURS,
+    CLAIM_UNFORGOTTEN, CORRUPT, GUARD_LINKED, INCOMPATIBLE, NEEDS_REPOINT, NOT_KEPT_HERE, NOT_OURS,
     NOT_REPOINTED, NOT_RESTORED, NOWHERE_KEPT, TOO_NEW, UNSAFE,
 };
 use crate::error::{Problem, Remedy, State};
@@ -64,6 +66,22 @@ pub(crate) fn not_repointed(cause: &Problem) -> Problem {
     )
     .in_state(State::Guided)
     .caused_by(cause.clone())
+}
+
+/// The refusal for a restore that could not leave the stream guard `guard` holding nothing, since
+/// the directory `at` on the way to what it enforces is a link.
+pub(crate) fn linked(guard: &str, at: &Path) -> Problem {
+    Problem::new(
+        GUARD_LINKED,
+        format!("The backup was not restored: {} is a link", at.display()),
+        format!(
+            "{guard} keeps what it enforces beneath it, and a restore takes that away so that \
+             {guard} lets nobody in on an older list. A link there is not followed. Nothing was \
+             touched."
+        ),
+        Remedy::new("Put a directory in the place of the link, then restore again"),
+    )
+    .in_state(State::Guided)
 }
 
 /// The refusal for a restore whose record of who holds the services it puts back could not

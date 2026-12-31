@@ -1,7 +1,7 @@
 //! Where a container's paths land: its configuration directory, its mounts, its
 //! temporary filesystems and the configuration it shares, each a target of its own.
 
-use super::{holds_pictures, is_source, lies_inside, shares_a_source, target, Container};
+use super::{beneath, holds_pictures, is_source, lies_inside, shares_a_source, target, Container};
 
 impl Container<'_> {
     pub(super) fn placed(&self, found: &mut Vec<(String, String)>) {
@@ -94,13 +94,31 @@ impl Container<'_> {
             );
         }
         for path in self.rebuilt {
-            if !is_source(path) {
+            if let Some(wrong) = self.unrebuilt(path) {
                 found.push((
                     self.at(&format!("rebuilt {path}")),
-                    format!("{path} is not a relative path beneath its configuration directory"),
+                    format!("{path} {wrong}"),
                 ));
             }
         }
+    }
+
+    /// Why `path` cannot be one the service rebuilds, where it cannot: a backup leaves out what
+    /// is named there and a restore takes it away, so it lies where lemonfiber made a place for
+    /// this service alone, which the service writes.
+    fn unrebuilt(&self, path: &str) -> Option<&'static str> {
+        if !is_source(path) {
+            return Some(
+                "is not a relative path beneath its configuration directory or a mount of its own",
+            );
+        }
+        let mount = beneath(self.mounts, path)?;
+        if target(&mount.to, self.takes_data).is_some() {
+            return Some("lies beneath a mount that is not its own to rebuild");
+        }
+        mount
+            .ro
+            .then_some("lies beneath a mount it only reads, so somebody else brought what is there")
     }
 
     fn landed<'a>(

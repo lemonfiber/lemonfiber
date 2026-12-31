@@ -35,7 +35,9 @@ pub use described::{draws_nothing, undescribed, LONGEST_DESCRIPTION};
 pub use metered::{is_series_name, Metrics};
 pub use named::{is_icon, is_label, is_picture, no_picture};
 use paths::target;
-pub use paths::{holds_pictures, is_plain, is_source, is_target, lies_inside, shares_a_source};
+pub use paths::{
+    beneath, holds_pictures, is_plain, is_source, is_target, lies_inside, shares_a_source,
+};
 pub use paths::{PICTURES, PICTURES_OWED};
 pub use ports::{doubled, exposed, exposes, inside, published, reached, Reach};
 pub use record::Fields;
@@ -267,7 +269,7 @@ pub struct Container<'a> {
     pub shares_config: Option<&'a str>,
     /// The sibling it configures as its upstream's rehearsal instance, where it names one.
     pub rehearsal: Option<&'a Rehearsal>,
-    /// The paths beneath its configuration directory it rebuilds.
+    /// The paths beneath its configuration directory, or beneath a mount of its own, it rebuilds.
     pub rebuilt: &'a [String],
     /// The service of its own plugin it stands in front of.
     pub fronts: Option<&'a str>,

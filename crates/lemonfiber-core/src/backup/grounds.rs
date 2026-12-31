@@ -3,6 +3,8 @@
 
 use std::path::{Path, PathBuf};
 
+use lemonfiber_manifest::container::{beneath, Mount};
+
 use super::{area, Item};
 use crate::app::engine::LOCKFILE;
 use crate::app::project::WRITTEN;
@@ -24,6 +26,8 @@ pub struct Grounds {
     apart: Vec<PathBuf>,
     project: PathBuf,
     own: bool,
+    /// What a copy leaves out of the services' mount trees, as paths beneath them.
+    rebuilt: Vec<PathBuf>,
 }
 
 impl Grounds {
@@ -41,6 +45,7 @@ impl Grounds {
             ],
             project: paths.stack(),
             own: false,
+            rebuilt: Vec::new(),
         }
     }
 
@@ -62,7 +67,27 @@ impl Grounds {
             own: matches!(ctx.stack, Source::External(_)),
             configuration: carried.configuration,
             apart: carried.apart,
+            rebuilt: carried.rebuilt,
         }
+    }
+
+    /// The same, a copy leaving `rebuilt` out of the services' mount trees, each a path beneath
+    /// them.
+    pub(crate) fn without(self, rebuilt: Vec<PathBuf>) -> Self {
+        Self { rebuilt, ..self }
+    }
+
+    /// The directory of its own `service`, whose mounts are `mounts`, keeps `path` in, one it
+    /// says it rebuilds, and where that is: the directory may be a link the operator made.
+    pub(crate) fn kept(&self, service: &str, mounts: &[Mount], path: &str) -> (PathBuf, PathBuf) {
+        let tree = if beneath(mounts, path).is_some() {
+            self.project.join(MOUNT_TREE)
+        } else {
+            self.services()
+        };
+        let own = tree.join(service);
+        let at = own.join(path);
+        (own, at)
     }
 
     /// lemonfiber's own configuration directory.
@@ -114,11 +139,15 @@ impl Grounds {
     /// lemonfiber writes there where the operator keeps it.
     pub(super) fn stack(&self) -> Vec<Item> {
         if !self.own {
+            let rebuilt = self.rebuilt.iter();
+            let left_out = rebuilt.map(|path| Path::new(MOUNT_TREE).join(path));
             return vec![Item {
                 source: self.project.clone(),
                 archive_path: area::STACK.to_owned(),
                 label: STACK.to_owned(),
-                left_out: vec![PathBuf::from(CONFIGURATION_TREE)],
+                left_out: std::iter::once(PathBuf::from(CONFIGURATION_TREE))
+                    .chain(left_out)
+                    .collect(),
             }];
         }
         WRITTEN
@@ -128,7 +157,11 @@ impl Grounds {
                 source: self.project.join(part),
                 archive_path: format!("{}/{part}", area::STACK),
                 label: format!("{STACK} ({part})"),
-                left_out: Vec::new(),
+                left_out: if part == MOUNT_TREE {
+                    self.rebuilt.clone()
+                } else {
+                    Vec::new()
+                },
             })
             .collect()
     }

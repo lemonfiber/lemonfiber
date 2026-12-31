@@ -75,6 +75,7 @@ mod fronted;
 mod inward;
 mod metered;
 mod mounts;
+mod rebuilt;
 mod started;
 mod timed;
 
@@ -699,25 +700,6 @@ fn an_adapter_shares_its_upstreams_configuration_only_where_it_fronts_one() {
             [format!("service jellyfin.shares_config: {said}")]
         );
     }
-}
-
-#[test]
-fn what_a_service_rebuilds_lies_beneath_its_configuration_directory() {
-    let none = NONE;
-    let paths = [
-        "cache".to_owned(),
-        "../etc".to_owned(),
-        "/var/log".to_owned(),
-        "${LOGS}".to_owned(),
-    ];
-    let mut rebuilding = plain(&none);
-    rebuilding.rebuilt = &paths;
-    let found = wrong(&rebuilding);
-    assert_eq!(found.len(), 3, "{found:?}");
-    assert!(found
-        .iter()
-        .all(|one| one.ends_with("is not a relative path beneath its configuration directory")));
-    assert!(!found.iter().any(|one| one.contains("rebuilt cache:")));
 }
 
 #[test]

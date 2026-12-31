@@ -49,4 +49,14 @@ codes! {
         remedy: "Run lemonfiber seed, which hands it over.",
         household: fault,
     }
+    /// Raised when the stream guard was not handed what it enforces since a restore.
+    OWED = "GUARD-5" {
+        severity: Warning,
+        status: 500,
+        since: "0.20.0",
+        meaning: "A backup was put back, and the guard in front of the media server has not been \
+            handed what it enforces since. It may let nobody in, or go by an older list.",
+        remedy: "Run lemonfiber seed, which hands it over. A start of the stack tries it too.",
+        household: fault,
+    }
 }

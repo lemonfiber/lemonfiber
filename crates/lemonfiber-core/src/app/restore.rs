@@ -186,7 +186,12 @@ pub async fn run(
     consent.held(&would)?;
 
     let claim = engine::claimed(ctx, RESTORE).await?;
-    let put_back = put_back(ctx, &claim, archives, (&path, &current_root), repoint).await;
+    let from = (
+        path.as_path(),
+        &would.manifest.scope,
+        current_root.as_path(),
+    );
+    let put_back = put_back(ctx, &claim, archives, from, repoint).await;
     engine::released(claim).await;
     let report = put_back?;
     Ok(Restoration {
@@ -204,11 +209,12 @@ async fn put_back(
     ctx: &Ctx,
     claim: &engine::Claim,
     archives: &Archiving,
-    (path, current_root): (&Path, &Path),
+    (path, scope, current_root): (&Path, &Scope, &Path),
     repoint: bool,
 ) -> Result<Report, Box<Problem>> {
     let _rested = super::scheduled::rested(ctx, claim, RESTORE, None).await?;
     quiesced::required(ctx, STILL_RUNNING, RESTORE).await?;
+    closing::unlinked(ctx, &Grounds::of(ctx, &archives.paths), scope)?;
     let made = made::before_a_restore(archives.paths.config_dir());
     let landed = match landed(ctx, archives, path, current_root, repoint).await {
         Err(refused) if !refused.overwrote => return Err(refused.problem),

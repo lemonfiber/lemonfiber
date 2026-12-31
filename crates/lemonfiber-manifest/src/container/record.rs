@@ -44,7 +44,8 @@ pub struct Fields {
     /// Where inside its container the pictures its page shows are mounted.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pictures: Option<String>,
-    /// The paths beneath its configuration directory it rebuilds when they are missing.
+    /// The paths beneath its configuration directory, or beneath a mount of its own, it rebuilds
+    /// when they are missing.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub rebuilt: Vec<String>,
     /// Its scratch paths in memory.

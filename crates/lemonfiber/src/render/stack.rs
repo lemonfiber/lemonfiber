@@ -369,7 +369,7 @@ pub(super) fn status(report: &StatusReport) -> Lines {
         lines.put(format!("needs a choice: {}", plain(why)));
     }
     if let Some(why) = &report.closed {
-        lines.put(format!("nobody gets in: {}", plain(why)));
+        lines.put(format!("the stream guard: {}", plain(why)));
     }
     lines.extend(strangers(&report.undeclared));
     lines.extend(scheduled::scheduled(&report.scheduled));

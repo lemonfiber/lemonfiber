@@ -347,23 +347,29 @@ fn unowned(one: &Filler, keys: &[(&'static str, String)]) -> String {
     )
 }
 
-/// Why the guard in force lets nobody in, where a restore put something back since it was last
-/// handed what it enforces and it answers holding nothing, with the command that hands it
-/// over; nothing otherwise. No guard is asked but after a restore.
+/// What is said of the guard in force for as long as a restore leaves it owed what it enforces,
+/// with the command that hands it over; nothing otherwise. No guard is asked but after a restore.
 pub(crate) async fn closed(ctx: &Ctx, fillers: &Fillers) -> Option<String> {
     let (guarding, _) = fillers
         .filling(guard::CAPABILITY)
         .filter(|_| made::kept(ctx).owed)?;
     let asked = Box::pin(spoken(ctx, guarding, guard::CAPABILITY, guard::MAJOR)).await;
-    let Spoken::Over(adapter) = asked else {
-        return None;
+    let empty = match asked {
+        Spoken::Over(adapter) => {
+            matches!(guard::Adapter(adapter).guarding().await, Ok(None))
+        }
+        Spoken::Unanswered | Spoken::Not => false,
     };
-    let held = guard::Adapter(adapter).guarding().await;
-    matches!(held, Ok(None)).then(|| {
+    let name = &guarding.name;
+    Some(if empty {
         format!(
-            "{} holds nothing to enforce since a restore, so it lets nobody in until it is \
-             handed that: lemonfiber seed",
-            guarding.name
+            "{name} holds nothing to enforce since a restore, so it lets nobody in until it is \
+             handed that: lemonfiber seed"
+        )
+    } else {
+        format!(
+            "{name} was not handed what it enforces since a restore, so it may let nobody in, or \
+             go by an older list, until it is: lemonfiber seed"
         )
     })
 }

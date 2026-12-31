@@ -43,8 +43,8 @@ macro_rules! container_fields {
             /// back with it.
             #[serde(default)]
             pub with: ::std::option::Option<::std::string::String>,
-            /// Paths beneath its configuration directory it rebuilds when they are missing,
-            /// which every backup leaves out.
+            /// Paths beneath its configuration directory, or beneath the source of a mount of its
+            /// own, it rebuilds when they are missing, which every backup leaves out.
             #[serde(default)]
             pub rebuilt: ::std::vec::Vec<::std::string::String>,
             /// Absolute paths given scratch space in memory.

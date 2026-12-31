@@ -267,10 +267,10 @@ pub async fn behind(
     };
     let data_root = data_root(ctx);
 
-    let grounds = Grounds::of(ctx, &archives.paths);
     let known = known(ctx);
+    let grounds = Grounds::of(ctx, &archives.paths).without(mounted(&known));
     let declared = rebuilt(&known);
-    let known = known.into_iter().map(|(service, _)| service).collect();
+    let known = known.into_iter().map(|one| one.service).collect();
     let started = started(ctx, &known)
         .await
         .ok_or_else(|| Box::new(quiesced::unproven(STILL_RUNNING, BACKUP)))?;
@@ -320,52 +320,6 @@ async fn held(archive: &dyn Archive, plan: &Plan) -> Result<(Vec<Item>, Vec<Item
         .map(|(item, _)| item.clone())
         .collect();
     Ok((held, empty))
-}
-
-/// Every path beneath a service's configuration directory `known` says it rebuilds, as the
-/// service and the path.
-fn rebuilt(known: &[(String, Vec<String>)]) -> Vec<(String, String)> {
-    known
-        .iter()
-        .flat_map(|(service, paths)| paths.iter().map(|path| (service.clone(), path.clone())))
-        .collect()
-}
-
-/// Each path beneath its configuration directory `placed` rebuilds: none for a stream guard the
-/// operator declared unmanaged, which nothing here would hand what it enforces again.
-fn left_out(ctx: &Ctx, placed: &crate::plugin::Placed) -> Vec<String> {
-    let theirs = crate::unmanaged::covers(&ctx.settings.unmanaged, &placed.service);
-    if theirs && crate::app::restore::guards(placed) {
-        return Vec::new();
-    }
-    placed.fields.rebuilt.clone()
-}
-
-/// Every service of the stack and of every installed plugin, with each path beneath its
-/// configuration directory its manifest says it rebuilds.
-fn known(ctx: &Ctx) -> Vec<(String, Vec<String>)> {
-    let stack: Vec<(String, Vec<String>)> = ctx
-        .stack
-        .checked_manifest(ctx.today())
-        .map(|manifest| {
-            manifest
-                .services
-                .into_iter()
-                .map(|service| (service.id, service.rebuilt))
-                .collect()
-        })
-        .unwrap_or_default();
-    let installed: Vec<(String, Vec<String>)> = crate::app::plugins::read(ctx)
-        .map(|register| {
-            register
-                .installed()
-                .iter()
-                .flat_map(|one| &one.services)
-                .map(|placed| (placed.service.clone(), left_out(ctx, placed)))
-                .collect()
-        })
-        .unwrap_or_default();
-    stack.into_iter().chain(installed).collect()
 }
 
 /// The data root this machine is on, as the manifest records it.
@@ -521,11 +475,13 @@ async fn surplus(
         .collect()
 }
 
+mod rebuilding;
 mod refusing;
 pub(crate) mod spared;
 mod started;
 mod unread;
 
+use rebuilding::{known, mounted, rebuilt};
 pub use refusing::REFUSALS;
 use refusing::{no_room, not_measured, not_written, nothing_to_keep, nowhere_to_keep};
 use started::started;

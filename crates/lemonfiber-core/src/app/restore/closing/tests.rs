@@ -3,17 +3,21 @@ use std::sync::Arc;
 
 use lemonfiber_fixtures::heard::Heard;
 
+#[cfg(unix)]
+use super::unlinked;
 use super::{closed, guarded};
 use crate::app::Ctx;
 use crate::backup::{Grounds, Scope};
 use crate::config::paths::Paths;
+#[cfg(unix)]
+use crate::error::codes::restore::GUARD_LINKED;
 use crate::test_support::STREAM_GUARD;
 
-/// Where the guard keeps what it enforces, beneath its configuration directory.
+/// Where the guard keeps what it enforces, beneath its mount tree.
 const ENVELOPE: &str = "state/guard.json";
 
-/// A machine with a guard, whose manifest says it rebuilds `rebuilt`, and another service that
-/// rebuilds a cache; the guard declared unmanaged by the settings the restore put back where
+/// A machine with a guard, whose manifest mounts its state apart from its configuration and says
+/// it rebuilds `rebuilt`, and another service that rebuilds a cache; the guard declared unmanaged by the settings the restore put back where
 /// `theirs`. Both files are there where `there`.
 fn machine(name: &str, rebuilt: &[&str], theirs: bool, there: bool) -> (Ctx, Grounds, Arc<Heard>) {
     let scratch = lemonfiber_fixtures::scratch::Scratch::new(name);
@@ -40,6 +44,7 @@ fn machine(name: &str, rebuilt: &[&str], theirs: bool, there: bool) -> (Ctx, Gro
     let mut guard = crate::test_support::a_stream_guard(1);
     for placed in &mut guard.services {
         placed.fields.rebuilt = rebuilt.iter().map(|one| (*one).to_owned()).collect();
+        placed.fields.mount = crate::test_support::state_apart();
     }
     let mut komga = crate::test_support::a_placed("komga", &[], None);
     komga.fields.rebuilt = vec!["cache".to_owned()];
@@ -64,7 +69,13 @@ fn machine(name: &str, rebuilt: &[&str], theirs: bool, there: bool) -> (Ctx, Gro
 
 /// Where the guard's envelope is beneath `grounds`.
 fn envelope(grounds: &Grounds) -> PathBuf {
-    grounds.service(STREAM_GUARD).join(ENVELOPE)
+    let mounts = crate::test_support::state_apart();
+    let (own, at) = grounds.kept(STREAM_GUARD, &mounts, ENVELOPE);
+    assert!(
+        own.ends_with("mounts/stream-guard")
+            && at.ends_with("mounts/stream-guard/state/guard.json")
+    );
+    at
 }
 
 fn alone(name: &str) -> Scope {
@@ -118,6 +129,75 @@ async fn a_guard_declared_unmanaged_keeps_what_the_backup_held() {
         said.contains("left it as the backup held it") && said.contains("lets nobody in"),
         "{said}"
     );
+}
+
+/// A link where the guard's file is goes, and what it leads to stays.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_link_in_the_place_of_the_envelope_is_taken_away_and_not_followed() {
+    let (ctx, grounds, heard) = machine("closing-linked", &[ENVELOPE], false, true);
+    let at = envelope(&grounds);
+    let elsewhere = grounds.service("komga").join("elsewhere");
+    assert!(std::fs::rename(&at, &elsewhere).is_ok());
+    assert!(std::os::unix::fs::symlink(&elsewhere, &at).is_ok());
+
+    assert!(unlinked(&ctx, &grounds, &Scope::WholeStack).is_ok());
+    closed(&ctx, &grounds, &alone(STREAM_GUARD)).await;
+
+    assert!(std::fs::symlink_metadata(&at).is_err());
+    assert!(elsewhere.exists());
+    assert!(heard.said().join("\n").contains("lets nobody in until"));
+}
+
+/// The guard's own directory may be a link the operator made: it is followed, and what the guard
+/// enforces is taken away where it lies.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_guard_whose_own_directory_the_operator_linked_is_emptied_where_it_lies() {
+    let (ctx, grounds, heard) = machine("closing-own", &[ENVELOPE], false, true);
+    let at = envelope(&grounds);
+    let mounts = crate::test_support::state_apart();
+    let (own, _) = grounds.kept(STREAM_GUARD, &mounts, ENVELOPE);
+    let elsewhere = grounds.service("komga").join("elsewhere");
+    assert!(std::fs::rename(&own, &elsewhere).is_ok());
+    assert!(std::os::unix::fs::symlink(&elsewhere, &own).is_ok());
+    assert!(at.exists());
+
+    assert!(unlinked(&ctx, &grounds, &Scope::WholeStack).is_ok());
+    closed(&ctx, &grounds, &Scope::WholeStack).await;
+
+    assert!(!elsewhere.join(ENVELOPE).exists());
+    assert!(own.is_symlink() && elsewhere.join("state").is_dir());
+    assert!(heard.said().join("\n").contains("lets nobody in until"));
+}
+
+/// A directory on the way that is a link has the restore refused, naming it, where the restore
+/// is of the guard and the guard is lemonfiber's to hand anything.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_linked_directory_on_the_way_refuses_the_restore_naming_it() {
+    for (name, scope, theirs, refused) in [
+        ("closing-way-whole", Scope::WholeStack, false, true),
+        ("closing-way-alone", alone(STREAM_GUARD), false, true),
+        ("closing-way-beside", alone("komga"), false, false),
+        ("closing-way-theirs", Scope::WholeStack, true, false),
+    ] {
+        let (ctx, grounds, _) = machine(name, &[ENVELOPE], theirs, true);
+        assert!(unlinked(&ctx, &grounds, &scope).is_ok(), "{name}");
+        let at = envelope(&grounds);
+        let state = at.parent().unwrap_or(&at);
+        let elsewhere = grounds.service("komga").join("elsewhere");
+        assert!(std::fs::rename(state, &elsewhere).is_ok());
+        assert!(std::os::unix::fs::symlink(&elsewhere, state).is_ok());
+
+        let refusal = unlinked(&ctx, &grounds, &scope).err();
+
+        assert_eq!(refusal.is_some(), refused, "{name}");
+        assert!(refusal
+            .is_none_or(|one| one.code == GUARD_LINKED
+                && one.summary.contains(&state.display().to_string())));
+        assert!(at.exists(), "{name}");
+    }
 }
 
 /// A guard whose envelope cannot be taken away is said to go on with it, and one that names

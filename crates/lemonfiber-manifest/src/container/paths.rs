@@ -51,6 +51,15 @@ pub fn is_source(path: &str) -> bool {
             .all(|step| !step.is_empty() && step != "." && step != "..")
 }
 
+/// The one of `mounts`, a service's own, `path` lies beneath, where it does: a path the service
+/// says it rebuilds is then in its mount tree, and in its configuration directory otherwise.
+#[must_use]
+pub fn beneath<'a>(mounts: &'a [Mount], path: &str) -> Option<&'a Mount> {
+    mounts
+        .iter()
+        .find(|mount| path == mount.from || lies_inside(path, &mount.from))
+}
+
 /// The directory of a service's own mount tree lemonfiber keeps the pictures of a dashboard
 /// in.
 pub const PICTURES: &str = "pictures";

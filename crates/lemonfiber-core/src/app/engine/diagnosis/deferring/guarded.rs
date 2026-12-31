@@ -55,6 +55,7 @@ async fn guard(ctx: &Ctx, fillers: &Fillers) -> Result<Option<Guard>, Contested>
             choosing: keeping_out::choose(one),
         })
         .collect();
+    let owed = keeping_out::made::kept(ctx).owed;
     if !keeps {
         return Ok(Some(Guard {
             plugin,
@@ -62,6 +63,7 @@ async fn guard(ctx: &Ctx, fillers: &Fillers) -> Result<Option<Guard>, Contested>
             service: None,
             keys: Vec::new(),
             whole: true,
+            owed,
             beside,
         }));
     }
@@ -77,6 +79,7 @@ async fn guard(ctx: &Ctx, fillers: &Fillers) -> Result<Option<Guard>, Contested>
         service,
         keys: keys(ctx, fillers, &filed),
         whole: filed.whole,
+        owed,
         beside,
     }))
 }

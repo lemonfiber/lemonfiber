@@ -11,7 +11,7 @@ use std::sync::Arc;
 use async_trait::async_trait;
 
 use super::{Category, Check, Finding, Verdict};
-use crate::error::codes::guard::{BESIDE, SHUT, TRIED, UNREFUSED};
+use crate::error::codes::guard::{BESIDE, OWED, SHUT, TRIED, UNREFUSED};
 use crate::error::{Diagnose as _, Problem, Remedy};
 use crate::ports::service::{Guarding, Tried};
 
@@ -67,6 +67,8 @@ pub struct Guard {
     pub keys: Vec<Key>,
     /// Whether every media server a key can be at listed what it holds.
     pub whole: bool,
+    /// Whether it is owed what it enforces since a restore.
+    pub owed: bool,
     /// Each other guard here that still enforces what it was once handed.
     pub beside: Vec<Beside>,
 }
@@ -117,8 +119,15 @@ impl Check for GuardedKeysCheck {
 async fn ran(guard: &Result<Option<Guard>, Contested>, theirs: &[String]) -> Vec<Verdict> {
     let mut said = match guard {
         Ok(Some(guard)) => {
-            let beside = guard.beside.iter().map(|one| Verdict::Warn(beside(one)));
-            asked(guard).await.into_iter().chain(beside).collect()
+            let mut said = asked(guard).await;
+            let shut = said
+                .iter()
+                .any(|one| matches!(one, Verdict::Warn(problem) if problem.code == SHUT));
+            if guard.owed && !shut {
+                said.push(Verdict::Warn(owed()));
+            }
+            said.extend(guard.beside.iter().map(|one| Verdict::Warn(beside(one))));
+            said
         }
         Ok(None) if theirs.is_empty() => vec![Verdict::Skipped {
             reason: "this stack has no stream guard that lemonfiber manages, so it has none to \
@@ -196,6 +205,17 @@ fn shut() -> Problem {
         SHUT,
         "the stream guard holds nothing to enforce yet, so it lets nobody in",
         "The household cannot reach the media server through it, and no key works there either",
+        Remedy::new("Hand it what it enforces").with_detail("lemonfiber seed"),
+    )
+}
+
+/// A guard that was not handed what it enforces since a restore.
+fn owed() -> Problem {
+    Problem::new(
+        OWED,
+        "the stream guard was not handed what it enforces since a restore",
+        "Until it is, it may let nobody in, or go by an older list that does not refuse each of \
+         lemonfiber's own keys",
         Remedy::new("Hand it what it enforces").with_detail("lemonfiber seed"),
     )
 }

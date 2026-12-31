@@ -142,4 +142,17 @@ codes! {
             written, then restore again.",
         household: fault,
     }
+    /// Raised when a link lies on the way to what a stream guard enforces, so a restore could
+    /// not take that away.
+    GUARD_LINKED = "RESTORE-23" {
+        severity: Error,
+        status: 409,
+        since: "0.20.0",
+        meaning: "A directory on the way to the file the stream guard keeps what it enforces in \
+            is a link. A restore takes that file away, so that the guard lets nobody in until it \
+            is handed what it enforces now, and it follows no link to do so. Nothing was \
+            touched.",
+        remedy: "Put a directory in the place of the link the message names, then restore again.",
+        household: fault,
+    }
 }

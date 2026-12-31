@@ -3,7 +3,7 @@ use std::sync::Arc;
 use lemonfiber_fixtures::guarded::Kept;
 
 use super::{
-    holder, Beside, Contested, Guard, GuardedKeysCheck, Key, BESIDE, SHUT, TRIED, UNREFUSED,
+    holder, Beside, Contested, Guard, GuardedKeysCheck, Key, BESIDE, OWED, SHUT, TRIED, UNREFUSED,
 };
 use crate::app_keys::{DECLINE_APP, GATE_APP};
 use crate::doctor::{Category, Check, Verdict};
@@ -36,6 +36,7 @@ fn guard(answering: Kept) -> Guard {
             key(GATE_APP, "former", Some("jellyfin")),
         ],
         whole: true,
+        owed: false,
         beside: Vec::new(),
     }
 }
@@ -97,6 +98,33 @@ async fn a_guard_that_holds_nothing_yet_is_said_to_let_nobody_in() {
     );
 }
 
+/// A guard owed what it enforces since a restore is said once with the command, whether it holds
+/// something, holds nothing or cannot be asked.
+#[tokio::test]
+async fn a_guard_owed_what_it_enforces_since_a_restore_is_said() {
+    let unasked = Guard {
+        service: None,
+        ..guard(Kept::default())
+    };
+    for (guard, code) in [
+        (guard(refusing(both(), Vec::new())), OWED),
+        (guard(Kept::default()), SHUT),
+        (unasked, OWED),
+    ] {
+        let found = verdicts(Some(Guard {
+            owed: true,
+            ..guard
+        }))
+        .await;
+        let named: Vec<_> = warned(&found)
+            .into_iter()
+            .filter(|one| said(one).contains("lemonfiber seed"))
+            .map(|one| one.code)
+            .collect();
+        assert_eq!(named, [code], "{found:?}");
+    }
+}
+
 #[tokio::test]
 async fn a_stack_without_a_guard_has_nothing_to_refuse_a_key() {
     let verdicts = verdicts(None).await;
@@ -112,6 +140,7 @@ async fn a_guard_that_refuses_no_key_is_said_with_how_to_update_it() {
             service: None,
             keys: Vec::new(),
             whole: true,
+            owed: false,
             beside: Vec::new(),
         }))
         .await;
@@ -201,6 +230,7 @@ async fn a_guard_or_a_key_list_that_cannot_be_read_is_unverified() {
     };
     let unlisted = Guard {
         whole: false,
+        owed: false,
         ..guard(refusing(both(), Vec::new()))
     };
     let untold = guard(refusing(both(), Vec::new()).untold());
@@ -238,6 +268,7 @@ async fn several_guards_and_none_chosen_is_unverified_saying_how_to_choose() {
 async fn a_key_is_judged_though_another_servers_list_cannot_be_read() {
     let found = verdicts(Some(Guard {
         whole: false,
+        owed: false,
         ..guard(refusing(
             vec![sha256("decline"), sha256("former")],
             Vec::new(),
@@ -296,6 +327,7 @@ async fn a_try_with_a_key_at_a_former_server_names_that_server_and_what_revokes_
 async fn a_try_with_a_key_that_could_not_be_read_names_how_to_replace_both() {
     let found = verdicts(Some(Guard {
         whole: false,
+        owed: false,
         ..guard(refusing(both(), vec![tried("older", 1), tried("gate", 1)]))
     }))
     .await;

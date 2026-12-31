@@ -493,10 +493,10 @@ async fn a_guard_an_install_leaves_without_what_it_enforces_is_said() {
     }
 }
 
-/// `status` says that nobody gets in and what ends it from a restore until the guard holds
-/// something again, and asks the guard nothing where nothing was restored.
+/// `status` says what a restore left the guard without and what ends it until the guard is
+/// handed that, and asks the guard nothing where nothing was restored.
 #[tokio::test]
-async fn the_status_says_nobody_gets_in_while_a_restored_guard_holds_nothing() {
+async fn the_status_says_a_restored_guard_is_owed_until_it_is_handed_what_it_enforces() {
     let holding = media::answered(&lemonfiber_fixtures::upstream::stream::guarded());
     let (ctx, http) = house("in-force-closed", &[Answer::reply(200, "null"), holding]);
     let closed = || async {
@@ -515,19 +515,28 @@ async fn the_status_says_nobody_gets_in_while_a_restored_guard_holds_nothing() {
         said.contains("lets nobody in") && said.contains("lemonfiber seed"),
         "{said}"
     );
-    assert_eq!(closed().await, None, "it holds something again");
+    let said = closed().await.unwrap_or_default();
+    assert!(
+        said.contains("older list") && said.contains("lemonfiber seed"),
+        "{said}"
+    );
+    crate::app::keeping_out::made::handed(&ctx);
+    assert_eq!(closed().await, None, "it was handed what it enforces");
 }
 
-/// A guard that cannot be asked is not said to be closed.
+/// A guard owed what it enforces that cannot be asked is said too.
 #[tokio::test]
-async fn the_status_says_nothing_of_a_restored_guard_that_cannot_be_asked() {
+async fn the_status_says_a_restored_guard_is_owed_where_it_cannot_be_asked() {
     let (ctx, _) = house("in-force-closed-unasked", &[Answer::reply(200, "null")]);
     restored(&ctx);
     let directory = crate::app::project::directory(&ctx).unwrap_or_default();
     assert!(std::fs::remove_file(crate::plugin::key_file(&directory, ANOTHER)).is_ok());
     let report = crate::app::engine::status(&ctx, &[]).await;
     assert!(
-        report.as_ref().is_ok_and(|report| report.closed.is_none()),
+        report.as_ref().is_ok_and(|report| report
+            .closed
+            .as_ref()
+            .is_some_and(|said| said.contains("lemonfiber seed"))),
         "{report:?}"
     );
 }

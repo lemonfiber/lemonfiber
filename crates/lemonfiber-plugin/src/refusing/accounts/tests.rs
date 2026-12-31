@@ -84,3 +84,19 @@ fn a_service_no_speaker_of_the_claim_claims_is_refused() {
         assert!(refused_for(&said, "komga", unclaimed), "{added}: {said:?}");
     }
 }
+
+/// What keeps another service's accounts rebuilds nothing beneath its mounts, where they lie, and
+/// may rebuild what it keeps in its configuration directory.
+#[test]
+fn a_sibling_that_keeps_accounts_rebuilds_nothing_where_they_lie() {
+    let rebuilding = format!("{MOUNTED}\nrebuilt = [\"data/cache\", \"logs\"]");
+
+    let said = running(&claimed_itself("komga-db"), &[("komga-db", &rebuilding)]);
+
+    let refused = refused_at(&said, "komga-db", "rebuilt");
+    assert!(
+        matches!(refused.as_slice(), [one]
+            if one.contains("data/cache") && one.contains("where komga keeps the accounts")),
+        "{said:?}"
+    );
+}

@@ -84,6 +84,15 @@ pub(crate) fn contracted_engine(services: &[&str]) -> Reporting {
 /// The service [`a_stream_guard`] places.
 pub(crate) const STREAM_GUARD: &str = "stream-guard";
 
+/// The mount of a service that keeps its state apart from its configuration.
+pub(crate) fn state_apart() -> Vec<lemonfiber_manifest::container::Mount> {
+    vec![lemonfiber_manifest::container::Mount {
+        from: "state".to_owned(),
+        to: "/state".to_owned(),
+        ro: false,
+    }]
+}
+
 /// A plugin whose service [`STREAM_GUARD`] speaks the first major of `stream.guard` at
 /// `minor`.
 pub(crate) fn a_stream_guard(minor: u32) -> crate::plugin::Installed {
