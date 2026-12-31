@@ -2,7 +2,7 @@
 //! copies up.
 
 use lemonfiber_core::bytes::humanize;
-use lemonfiber_core::model::{Carried, CarriedOver, LeftOut, Spared};
+use lemonfiber_core::model::{copying, Carried, CarriedOver, LeftOut, Spared};
 
 use super::Lines;
 
@@ -14,20 +14,24 @@ pub(super) fn said(over: &CarriedOver) -> Lines {
     let mut lines = Lines::default();
     for one in &over.outside {
         lines.put(format!(
-            "LOOK AT THIS: {} has files in the Docker volume {} that are not in {}, which holds \
-             others. They were not copied, and the volume is as it was.",
+            "LOOK AT THIS: {} has files in the Docker volume {} that are not in {}, which is what \
+             it uses now. They were not copied, since lemonfiber does not write into a directory \
+             that is yours or that holds other files. The volume is as it was.",
             one.service, one.volume, one.to
         ));
-        let beside = format!("{}-from-volume", one.to);
-        lines.put(copying(&one.volume, &beside));
+        lines.put(format!("  To copy them out: {}", one.copying()));
+        lines.put(format!(
+            "  Once you have checked that you have everything, this removes that one volume: {}",
+            one.clearing()
+        ));
     }
     for one in &over.left {
         lines.put(format!(
             "{}: its files stay in the Docker volume {}, which only Docker lists from now on.",
             one.service, one.volume
         ));
-        if !one.to.is_empty() {
-            lines.put(copying(&one.volume, &one.to));
+        if !one.beside.is_empty() {
+            lines.put(format!("  To copy them out: {}", one.copying()));
         }
     }
     for one in &over.carried {
@@ -85,7 +89,7 @@ pub(super) fn said(over: &CarriedOver) -> Lines {
             one.empty.join(", ")
         ));
         for to in &one.empty {
-            lines.put(copying(&one.volume, to));
+            lines.put(format!("  To copy them out: {}", copying(&one.volume, to)));
         }
     }
     if over.unasked {
@@ -96,15 +100,6 @@ pub(super) fn said(over: &CarriedOver) -> Lines {
         );
     }
     lines
-}
-
-/// How to copy what `volume` holds to the directory `to` by hand.
-fn copying(volume: &str, to: &str) -> String {
-    format!(
-        "  To copy them out: docker run --rm -v {volume}:/from:ro -v {}:/to alpine cp -a /from/. \
-         /to/",
-        lemonfiber_platform::shell::typed(to, lemonfiber_core::platform::HOST_OS)
-    )
 }
 
 /// Each service a start left out, or as it was, with what it waits for.

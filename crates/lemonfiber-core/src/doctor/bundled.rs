@@ -90,6 +90,7 @@ pub const BUNDLED_CHECKS: &[&str] = &[
     "storage.single-mount",
     "storage.space",
     "storage.volumes-adrift",
+    "storage.volumes-kept-apart",
     "vpn.egress-match",
     "vpn.egress-sources",
     "vpn.killswitch",

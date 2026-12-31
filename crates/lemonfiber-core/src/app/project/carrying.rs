@@ -19,6 +19,7 @@ use crate::bytes::humanize;
 use crate::copying::Meter;
 use crate::error::{Diagnose as _, Problem};
 use crate::held::entries::Measured;
+use crate::instant::Instant;
 use crate::journal::{Change, Kind};
 use crate::model::{Adrift, Carried, CarriedOver, LeftOut, Outside, Uncarried};
 use crate::nameless::{carried, files, links, made_beside, weighed, Untold, Volume};
@@ -194,8 +195,20 @@ pub(crate) fn mounted(ctx: &Ctx, service: &str) -> Vec<Mounting> {
 /// off the record.
 pub(crate) async fn carried_over(
     ctx: &Ctx,
+    sets: (&[String], &[String]),
+    mounts: &(dyn Fn(&str) -> Vec<Mounting> + Send + Sync),
+) -> CarriedOver {
+    carried_as(ctx, sets, mounts, false).await
+}
+
+/// [`carried_over`], where the services of `going` are gone for good where `for_good`: then
+/// nothing the operator mounts keeps their files from coming along, and a place that holds
+/// others is not one the operator was told of.
+async fn carried_as(
+    ctx: &Ctx,
     (going, starting): (&[String], &[String]),
     mounts: &(dyn Fn(&str) -> Vec<Mounting> + Send + Sync),
+    for_good: bool,
 ) -> CarriedOver {
     let mut over = CarriedOver::default();
     if ctx.carrying.lets_be() {
@@ -210,6 +223,7 @@ pub(crate) async fn carried_over(
             return over;
         }
     };
+    forgotten(ctx).await;
     let mut services = going.to_vec();
     services.extend(starting.iter().filter(|one| !going.contains(one)).cloned());
     for service in &services {
@@ -223,6 +237,7 @@ pub(crate) async fn carried_over(
             ctx,
             service,
             container,
+            for_good,
         };
         if let Err(refusal) = one.carried(&mounts(service), &mut over).await {
             over.uncarried.push(not(service, &refusal));
@@ -232,6 +247,74 @@ pub(crate) async fn carried_over(
         }
     }
     over
+}
+
+/// Take each volume the operator was told of that the engine keeps no longer off the record;
+/// where that cannot be done, it stays for the next act.
+async fn forgotten(ctx: &Ctx) {
+    let mut record = Recorded::read(ctx).unwrap_or_default();
+    let told: Vec<(String, String)> = record
+        .told()
+        .map(|(one, _)| (one.service.clone(), one.volume.clone()))
+        .collect();
+    for (service, volume) in told {
+        if matches!(ctx.seams.engine_volumes.kept(&volume).await, Ok(false)) {
+            let _ = record.done(ctx, &service, &volume);
+        }
+    }
+}
+
+/// Each volume the operator was told held files that are not in what the service has in its
+/// place, with when it was looked into, for as long as the engine keeps it; none of them read.
+///
+/// # Errors
+///
+/// Why the record cannot be read, or the engine does not say whether it keeps one.
+pub(crate) async fn told(ctx: &Ctx) -> Result<Vec<(Outside, Instant)>, String> {
+    let record = Recorded::read(ctx).map_err(|why| why.summary)?;
+    let mut told = Vec::new();
+    for (one, told_of) in record.told() {
+        let to = &told_of.to;
+        let kept = ctx.seams.engine_volumes.kept(&one.volume).await;
+        if kept.map_err(|failure| failure.to_string())? {
+            let outside = Outside {
+                service: one.service.clone(),
+                volume: one.volume.clone(),
+                to: to.clone(),
+                beside: beside(ctx, &one.service, (&one.at, to)),
+            };
+            told.push((outside, told_of.looked));
+        }
+    }
+    Ok(told)
+}
+
+/// Where the files of a volume `service` had at `at` can be copied out to by hand while it has
+/// `to` in its place: beside that where it is of the service's own tree, and otherwise into that
+/// tree.
+fn beside(ctx: &Ctx, service: &str, (at, to): (&str, &str)) -> String {
+    let own = super::directory(ctx).unwrap_or_default();
+    if Path::new(to).starts_with(own.join(MOUNT_TREE)) {
+        return format!("{to}-from-volume");
+    }
+    let place = unmounted(ctx, service, at);
+    place.map_or_else(String::new, |place| place.from.display().to_string())
+}
+
+/// Each mount the operator's overlay gives `service`: what it mounts, and the path inside the
+/// container.
+pub(crate) fn overlaid(ctx: &Ctx, service: &str) -> Vec<Mounting> {
+    let directory = super::directory(ctx).unwrap_or_default();
+    crate::project::overlay::mounted(&super::overlays(ctx), service)
+        .into_iter()
+        .map(|(source, target)| Mounting {
+            from: match source.strip_prefix("./") {
+                Some(beneath) => directory.join(beneath),
+                None => PathBuf::from(source),
+            },
+            at: said(Path::new(&target)),
+        })
+        .collect()
 }
 
 /// Each of `services` whose container has a volume nobody named at a path `mounts` has no
@@ -320,6 +403,8 @@ struct One<'a> {
     ctx: &'a Ctx,
     service: &'a str,
     container: Option<&'a Container>,
+    /// Whether it goes for good.
+    for_good: bool,
 }
 
 impl One<'_> {
@@ -336,18 +421,39 @@ impl One<'_> {
         let mut record = Recorded::read(self.ctx).map_err(|why| Refusal::over(&why))?;
         let has = self.has(&mut record).await?;
         let mut loads = Vec::new();
-        for mount in mounts {
+        let theirs = if self.for_good {
+            Vec::new()
+        } else {
+            overlaid(self.ctx, self.service)
+        };
+        for mount in &theirs {
+            for one in candidates(&has, &record, (self.service, mount)) {
+                if !record.is_told(&one.volume, &mount.from.display().to_string()) {
+                    self.left(&one, mount, &mut record, over).await?;
+                }
+            }
+        }
+        let own = mounts
+            .iter()
+            .filter(|mount| !theirs.iter().any(|one| one.at == mount.at));
+        for mount in own {
             let mut load = None;
             for one in candidates(&has, &record, (self.service, mount)) {
+                if record.is_told(&one.volume, &mount.from.display().to_string())
+                    && matches!(self.standing(&mount.from)?, Standing::Full)
+                {
+                    continue;
+                }
                 let is_its = has.iter().any(|held| held.volume == one.volume);
                 let found = match load {
                     None => self.load(&one, mount, (mounts, &mut record), over).await?,
                     Some(_) => {
-                        self.left(&one, mount, over).await?;
+                        self.left(&one, mount, &mut record, over).await?;
                         None
                     }
                 };
-                if found.is_none() && !is_its {
+                let is_named = over.outside.iter().any(|held| held.volume == one.volume);
+                if found.is_none() && !is_its && !is_named {
                     record
                         .done(self.ctx, self.service, &one.volume)
                         .map_err(|why| Refusal::over(&why))?;
@@ -387,11 +493,13 @@ impl One<'_> {
         Ok(())
     }
 
-    /// Name `one` as outside `mount` where it holds files, another volume being carried there.
+    /// Name `one` as outside `mount` where it holds files, another volume being carried there or
+    /// the mount being the operator's.
     async fn left(
         &self,
         one: &Nameless,
         mount: &Mounting,
+        record: &mut Recorded,
         over: &mut CarriedOver,
     ) -> Result<(), Refusal> {
         let kept = self.ctx.seams.engine_volumes.kept(&one.volume).await;
@@ -402,17 +510,38 @@ impl One<'_> {
             .await
             .map_err(|why| Refusal::new(why.to_string(), AGAIN))?;
         if files(&holds.taken) > 0 {
-            over.outside.push(self.outside(one, mount));
+            self.named(one, mount, record, over)?;
         }
+        Ok(())
+    }
+
+    /// Name `one` as outside `mount`, once: on record it is told of from now on, but where the
+    /// service goes for good, which is refused over it.
+    fn named(
+        &self,
+        one: &Nameless,
+        mount: &Mounting,
+        record: &mut Recorded,
+        over: &mut CarriedOver,
+    ) -> Result<(), Refusal> {
+        let outside = self.outside(one, mount);
+        if !self.for_good {
+            record
+                .telling(self.ctx, (self.service, &one.volume), &outside.to)
+                .map_err(|why| Refusal::over(&why))?;
+        }
+        over.outside.push(outside);
         Ok(())
     }
 
     /// `one`, whose files are not in `mount`.
     fn outside(&self, one: &Nameless, mount: &Mounting) -> Outside {
+        let to = mount.from.display().to_string();
         Outside {
             service: self.service.to_owned(),
             volume: one.volume.clone(),
-            to: mount.from.display().to_string(),
+            beside: beside(self.ctx, self.service, (&mount.at, &to)),
+            to,
         }
     }
 
@@ -474,7 +603,7 @@ impl One<'_> {
                 true
             }
             Standing::Full => {
-                over.outside.push(self.outside(one, mount));
+                self.named(one, mount, record, over)?;
                 return Ok(None);
             }
         };
@@ -783,7 +912,7 @@ pub(crate) async fn into_their_trees(
         places.insert(service.clone(), own);
     }
     let homes = |service: &str| places.get(service).cloned().unwrap_or_default();
-    let mut over = carried_over(ctx, (services, &[]), &homes).await;
+    let mut over = carried_as(ctx, (services, &[]), &homes, true).await;
     if !over.uncarried.is_empty() {
         return Err(over.uncarried.swap_remove(0));
     }
@@ -827,10 +956,12 @@ pub(crate) async fn left(ctx: &Ctx, services: &[String]) -> CarriedOver {
                 continue;
             }
             let to = unmounted(ctx, service, &said(&one.at));
+            let to = to.map_or_else(String::new, |place| place.from.display().to_string());
             over.left.push(Outside {
                 service: service.clone(),
                 volume: one.volume,
-                to: to.map_or_else(String::new, |place| place.from.display().to_string()),
+                beside: to.clone(),
+                to,
             });
         }
     }

@@ -24,6 +24,19 @@ pub(super) struct Had {
     pub(super) volume: String,
     /// When it was written down.
     pub(super) since: Instant,
+    /// What the operator was told of it, where they were.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) told: Option<Told>,
+}
+
+/// That the operator was told that a volume held files that are not in what its service has in
+/// its place.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub(super) struct Told {
+    /// What the service had in its place.
+    pub(super) to: String,
+    /// When the volume was looked into.
+    pub(super) looked: Instant,
 }
 
 /// Every volume on record.
@@ -95,6 +108,7 @@ impl Recorded {
             at: said(&one.at),
             volume: one.volume.clone(),
             since,
+            told: None,
         };
         let now: Vec<Had> = volumes
             .iter()
@@ -109,6 +123,42 @@ impl Recorded {
             return Ok(());
         }
         self.0.extend(now);
+        self.kept(ctx)
+    }
+
+    /// Whether the operator was told that the files of `volume` are not in `to`.
+    pub(super) fn is_told(&self, volume: &str, to: &str) -> bool {
+        let mut told = self.told();
+        told.any(|(one, told)| one.volume == volume && told.to == to)
+    }
+
+    /// Each volume the operator was told of, with what they were told.
+    pub(super) fn told(&self) -> impl Iterator<Item = (&Had, &Told)> {
+        let told = self.0.iter();
+        told.filter_map(|one| Some((one, one.told.as_ref()?)))
+    }
+
+    /// Write down that the operator is told that the files `service` had in `volume` are not in
+    /// `to`.
+    ///
+    /// # Errors
+    ///
+    /// Where the record cannot be written.
+    pub(super) fn telling(
+        &mut self,
+        ctx: &Ctx,
+        (service, volume): (&str, &str),
+        to: &str,
+    ) -> Result<(), Box<Problem>> {
+        let looked = ctx.stamp();
+        for one in &mut self.0 {
+            if one.service == service && one.volume == volume {
+                one.told = Some(Told {
+                    to: to.to_owned(),
+                    looked,
+                });
+            }
+        }
         self.kept(ctx)
     }
 

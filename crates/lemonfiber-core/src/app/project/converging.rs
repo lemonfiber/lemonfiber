@@ -148,7 +148,10 @@ pub(super) async fn taken_away(
     services: &[String],
     removing: impl FnOnce(Vec<String>) -> Vec<String>,
 ) -> Result<(), Box<Problem>> {
-    let mounts = |service: &str| super::mounted(ctx, service);
+    let mounts = |service: &str| {
+        let own = super::mounted(ctx, service);
+        [own, super::overlaid(ctx, service)].concat()
+    };
     let keeping = super::keeping(ctx, services, &mounts).await;
     let keeping = with_hosts(&read(ctx), keeping.into_iter().collect());
     let listed = ctx.seams.engine.list(&ctx.settings.project).await;
@@ -221,7 +224,9 @@ async fn copied(
         let own = super::mounted(ctx, service);
         let image = wanted.get(service).and_then(|one| one.image.as_deref());
         let handed = ctx.seams.engine_volumes.declared(image.unwrap_or_default());
-        let handed = handed.await.unwrap_or_default();
+        let mut handed = handed.await.unwrap_or_default();
+        let theirs = super::overlaid(ctx, service).into_iter();
+        handed.extend(theirs.map(|one| one.at.into()));
         if let Ok(own) = super::homes(ctx, service, (own, &handed)).await {
             homes.insert(service, own);
         }

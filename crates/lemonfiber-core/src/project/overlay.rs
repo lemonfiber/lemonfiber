@@ -110,6 +110,20 @@ pub fn crowded(
         .collect()
 }
 
+/// Each mount the Compose files `over` give `service`, as its source and target, the last one
+/// at a target standing.
+pub(crate) fn mounted(over: &[String], service: &str) -> Vec<(String, String)> {
+    let mut held: Vec<(String, String)> = Vec::new();
+    let bodies = over.iter().flat_map(|one| in_file(one));
+    for (_, body) in bodies.filter(|(name, _)| name == service) {
+        for (source, target) in volumes_of(&body) {
+            held.retain(|(_, already)| *already != target);
+            held.push((source, target));
+        }
+    }
+    held
+}
+
 /// Every mount a service's body declares, as its source and target, in either syntax.
 fn volumes_of(body: &Value) -> Vec<(String, String)> {
     body.get("volumes")

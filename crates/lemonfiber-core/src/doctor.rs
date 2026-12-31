@@ -39,6 +39,7 @@ pub mod gating;
 pub mod guides;
 pub mod headroom;
 pub mod indexer;
+pub(crate) mod kept_apart;
 pub(crate) mod left_behind;
 pub(crate) mod left_out;
 pub(crate) mod left_over;

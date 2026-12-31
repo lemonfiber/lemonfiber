@@ -98,6 +98,31 @@ pub struct Outside {
     pub volume: String,
     /// The directory the service has in its place.
     pub to: String,
+    /// The directory they can be copied out to by hand.
+    pub beside: String,
+}
+
+impl Outside {
+    /// The command that copies the files out of the volume, which it only reads.
+    #[must_use]
+    pub fn copying(&self) -> String {
+        copying(&self.volume, &self.beside)
+    }
+
+    /// The command that removes that one volume.
+    #[must_use]
+    pub fn clearing(&self) -> String {
+        format!("docker volume rm {}", self.volume)
+    }
+}
+
+/// The command that copies what `volume` holds to the directory `to`, only reading the volume.
+#[must_use]
+pub fn copying(volume: &str, to: &str) -> String {
+    format!(
+        "docker run --rm -v {volume}:/from:ro -v {}:/to alpine cp -a /from/. /to/",
+        crate::shell::typed(to, crate::platform::HOST_OS)
+    )
 }
 
 impl CarriedOver {

@@ -68,6 +68,7 @@ fn what_was_not_carried_is_named_with_why() {
         service: "books".to_owned(),
         volume: "0a0a".to_owned(),
         to: "/srv/mounts/books/library".to_owned(),
+        beside: "/srv/mounts/books/library-from-volume".to_owned(),
     };
     let over = CarriedOver {
         uncarried: vec![Uncarried {
@@ -87,6 +88,7 @@ fn what_was_not_carried_is_named_with_why() {
         "the disk is full",
         "Free 1 GiB",
         "library-from-volume",
+        "docker volume rm 0a0a",
         "is gone",
     ] {
         assert!(said.contains(part), "{part}: {said}");
@@ -159,6 +161,7 @@ fn files_left_in_their_volume_are_named_with_how_to_get_them_out() {
         service: "books".to_owned(),
         volume: "0a0a".to_owned(),
         to: to.to_owned(),
+        beside: to.to_owned(),
     };
     for (to, is_told) in [("/srv/mounts/books/library", true), ("", false)] {
         let over = CarriedOver {
