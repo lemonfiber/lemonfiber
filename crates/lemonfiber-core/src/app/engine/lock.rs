@@ -342,8 +342,17 @@ async fn gone(ctx: &Ctx, path: &Path) -> Result<bool, Box<Problem>> {
         return Ok(false);
     }
     taken_away(ctx, path).await?;
-    ctx.narrator.say(&abandoned(&held)).await;
+    let restarted = restarted_since(ctx, held.since).await;
+    ctx.narrator.say(&abandoned(&held, restarted)).await;
     Ok(true)
+}
+
+/// Whether this machine says it started after the moment `since`, so that nothing of then runs.
+async fn restarted_since(ctx: &Ctx, since: Option<u64>) -> bool {
+    match (since, ctx.started.at().await) {
+        (Some(since), Some(at)) => since < at,
+        (None, _) | (_, None) => false,
+    }
 }
 
 /// Whether none of `left`, which the claim `read` at `path` names, still runs, the claim having

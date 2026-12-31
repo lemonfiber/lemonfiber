@@ -18,6 +18,13 @@ impl Ending {
         let _ = signal_hook::low_level::emulate_default_handler(self.0);
     }
 
+    /// Whether told so again, this process is to end at once. A terminal that goes away tells it
+    /// more than once: the system does, and the shell passes it on.
+    #[must_use]
+    pub const fn insists(self) -> bool {
+        self.0 != SignalKind::hangup().as_raw_value()
+    }
+
     /// The code it ends with where it goes on after [`Self::take`].
     #[must_use]
     pub fn code(self) -> u8 {

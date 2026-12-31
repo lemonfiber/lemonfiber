@@ -490,7 +490,7 @@ async fn a_claim_whose_run_has_gone_is_taken_at_once() {
     assert_eq!(
         said,
         "the operation that held the stack (up), started 2026-09-14T23:32:29 UTC, is no \
-         longer running — taking the stack"
+         longer running — taking the stack. What it had started may still run"
     );
 }
 

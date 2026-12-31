@@ -8,6 +8,8 @@ mod a_rehearsal_changes_nothing;
 mod a_removal_takes_the_jobs_off;
 #[cfg(unix)]
 mod being_told_to_end_stops_what_was_started;
+#[cfg(unix)]
+mod being_told_to_end_without_waiting;
 mod every_plugin_step_runs_unattended;
 mod piped;
 mod prompting;

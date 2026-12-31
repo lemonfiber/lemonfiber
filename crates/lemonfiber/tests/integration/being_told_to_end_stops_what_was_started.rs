@@ -18,7 +18,7 @@ const BINARY: &str = env!("CARGO_BIN_EXE_lemonfiber");
 const PATIENCE: Duration = Duration::from_secs(60);
 
 /// How long the program that was started goes on for.
-const GOES_ON: Duration = Duration::from_secs(4);
+pub(crate) const GOES_ON: Duration = Duration::from_secs(4);
 
 /// The description of a stack that runs nothing.
 const STACK: &str = include_str!("../fixtures/quiet-stack.toml");
@@ -27,16 +27,16 @@ const STACK: &str = include_str!("../fixtures/quiet-stack.toml");
 const COMPOSE: &str = include_str!("../fixtures/quiet-stack/compose.yaml");
 const FRAGMENT: &str = include_str!("../fixtures/quiet-stack/fragments/tv.yaml");
 
-/// A machine whose `docker` starts a program that says it began, goes on for [`GOES_ON`] and
+/// A machine whose `docker` starts a program that says it began, by the number of `docker`, goes on for [`GOES_ON`] and
 /// says it went on.
-fn machine(named: &str) -> Scratch {
+pub(crate) fn machine(named: &str) -> Scratch {
     let root = Scratch::unmade(&format!("told-to-end-{named}"));
     for dir in ["bin", "config", "data", "home", "stack/fragments"] {
         assert!(std::fs::create_dir_all(root.join(dir)).is_ok(), "{dir}");
     }
     let docker = format!(
         "#!/bin/sh\ncase \" $* \" in *\" pull \"*)\n\
-         (echo on > '{at}/begun'; sleep {goes_on}; echo on > '{at}/went-on') &\nwait;;\nesac\n",
+         (echo $$ > '{at}/begun'; sleep {goes_on}; echo on > '{at}/went-on') &\nwait;;\nesac\n",
         at = root.path().display(),
         goes_on = GOES_ON.as_secs(),
     );
@@ -53,24 +53,31 @@ fn machine(named: &str) -> Scratch {
     root
 }
 
-/// The binary pulling what that machine's stack needs.
-fn pulling(root: &Path) -> std::io::Result<Child> {
-    let said = std::fs::File::create(root.join("said"))?;
-    Command::new(BINARY)
+/// The binary on that machine.
+pub(crate) fn binary(root: &Path) -> Command {
+    let mut binary = Command::new(BINARY);
+    binary
         .arg("--stack-dir")
         .arg(root.join("stack"))
         .arg("--config-dir")
         .arg(root.join("config"))
         .arg("--data-dir")
         .arg(root.join("data"))
-        .args(["pull", "tv"])
         .env_clear()
         .env(
             "PATH",
             format!("{}:/usr/bin:/bin", root.join("bin").display()),
         )
         .env("HOME", root.join("home"))
-        .current_dir(root)
+        .current_dir(root);
+    binary
+}
+
+/// The binary pulling what that machine's stack needs.
+pub(crate) fn pulling(root: &Path) -> std::io::Result<Child> {
+    let said = std::fs::File::create(root.join("said"))?;
+    binary(root)
+        .args(["pull", "tv"])
         .stdin(Stdio::null())
         .stdout(said.try_clone()?)
         .stderr(said)
@@ -78,7 +85,7 @@ fn pulling(root: &Path) -> std::io::Result<Child> {
 }
 
 /// Whether `holds` comes to be true while it is waited for.
-fn in_time(mut holds: impl FnMut() -> bool) -> bool {
+pub(crate) fn in_time(mut holds: impl FnMut() -> bool) -> bool {
     let began = Instant::now();
     while began.elapsed() < PATIENCE {
         if holds() {
@@ -89,10 +96,10 @@ fn in_time(mut holds: impl FnMut() -> bool) -> bool {
     false
 }
 
-/// Send the signal called `name` to `run`.
-fn told(run: &Child, name: &str) -> bool {
+/// Send the signal called `name` to the process `pid`.
+pub(crate) fn told(pid: u32, name: &str) -> bool {
     Command::new("kill")
-        .args(["-s", name, &run.id().to_string()])
+        .args(["-s", name, &pid.to_string()])
         .status()
         .is_ok_and(|status| status.success())
 }
@@ -111,7 +118,7 @@ fn ends_by(name: &str, number: i32) {
     assert!(started && begun.exists(), "the pull began: {said}");
     assert!(lock.exists(), "and holds the stack: {said}");
 
-    assert!(told(&run, name));
+    assert!(told(run.id(), name));
 
     let mut ended = None;
     assert!(in_time(|| {

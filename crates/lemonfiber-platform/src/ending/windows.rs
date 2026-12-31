@@ -22,6 +22,13 @@ impl Ending {
         let Self(_code) = self;
     }
 
+    /// Whether told so again, this process is to end at once.
+    #[must_use]
+    pub const fn insists(self) -> bool {
+        let Self(_code) = self;
+        true
+    }
+
     /// The code it ends with.
     #[must_use]
     pub const fn code(self) -> u8 {

@@ -10,8 +10,9 @@ use crate::error::{Problem, Remedy};
 use crate::plural::s;
 use crate::ports::process::Survivor;
 
-/// What is said when the stack is taken from a run that has gone.
-pub(super) fn abandoned(held: &Holder) -> String {
+/// What is said when the stack is taken from a run that has gone: also that what it had started
+/// may go on, which that run did not live to stop, unless this machine has `restarted` since.
+pub(super) fn abandoned(held: &Holder, restarted: bool) -> String {
     let started = held
         .since
         .and_then(|since| UNIX_EPOCH.checked_add(Duration::from_secs(since)))
@@ -19,10 +20,14 @@ pub(super) fn abandoned(held: &Holder) -> String {
         .map(|at| format!(", started {at} UTC,"))
         .unwrap_or_default();
     format!(
-        "the operation that held the stack{}{started} is no longer running — taking the stack",
-        about(&held.doing)
+        "the operation that held the stack{}{started} is no longer running — taking the stack{}",
+        about(&held.doing),
+        if restarted { "" } else { MAY_GO_ON }
     )
 }
+
+/// What is said of the programs a run that has gone had started.
+const MAY_GO_ON: &str = ". What it had started may still run";
 
 /// What is said to an operator who has just been put in a queue.
 ///

@@ -21,3 +21,10 @@ async fn each_signal_that_tells_this_process_to_end_is_heard() {
 fn a_signal_that_ends_no_process_ends_none() {
     Ending(libc::SIGWINCH).take();
 }
+
+#[test]
+fn a_terminal_that_goes_away_insists_on_nothing_by_saying_so_again() {
+    assert!(Ending(libc::SIGINT).insists());
+    assert!(Ending(libc::SIGTERM).insists());
+    assert!(!Ending(libc::SIGHUP).insists());
+}
