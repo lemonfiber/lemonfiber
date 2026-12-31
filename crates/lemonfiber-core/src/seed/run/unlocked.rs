@@ -40,9 +40,8 @@ pub(super) async fn seed_own_account(ctx: &Ctx, server: Option<&MediaServer>) ->
 fn cannot(name: &str) -> State {
     State::Unmatched {
         reason: format!(
-            "{name}'s plugin cannot take a limit off an account yet, so where that account has \
-             one, wrong passwords can still lock lemonfiber out. A newer version of that plugin \
-             does"
+            "wrong passwords can still lock lemonfiber out of {name} where that account has a \
+             limit, which this version of {name}'s plugin cannot take off. Run: lemonfiber update"
         ),
     }
 }
