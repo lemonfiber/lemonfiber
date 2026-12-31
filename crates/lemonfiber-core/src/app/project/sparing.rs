@@ -74,6 +74,13 @@ pub(crate) fn standing(ctx: &Ctx) -> Result<Vec<PathBuf>, Box<Problem>> {
     Ok(found)
 }
 
+/// Whether an installed plugin marks a mount as one people put things in.
+pub(crate) fn is_marked(ctx: &Ctx) -> bool {
+    let register = crate::app::plugins::read(ctx).unwrap_or_default();
+    let mut versions = register.installed().iter();
+    versions.any(|version| !marked(version, Path::new("")).is_empty())
+}
+
 /// Each directory an installed plugin marks as one people put things in that belongs to one of
 /// `services` and holds nothing yet.
 pub(crate) fn empty(ctx: &Ctx, services: &[String]) -> Vec<PathBuf> {

@@ -10,7 +10,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use lemonfiber_ports::docker::{Container, Nameless, Owner};
+use lemonfiber_ports::docker::{Container, Failure, Nameless, Owner};
 
 use super::super::Ctx;
 use super::converging::stopped;
@@ -239,6 +239,18 @@ pub(crate) async fn keeping(
     keeping
 }
 
+/// Each volume nobody named that no container has and no record tells of, none of them read.
+///
+/// # Errors
+///
+/// Where the engine does not say which there are.
+pub(crate) async fn unrecorded(ctx: &Ctx) -> Result<Vec<String>, Failure> {
+    let record = Recorded::read(ctx).unwrap_or_default();
+    let mut found = ctx.seams.engine_volumes.adrift().await?;
+    found.retain(|name| !record.has(name));
+    Ok(found)
+}
+
 /// Each volume nobody named that holds files, that no container has and no record tells of,
 /// where one of `empty`, the directories people put things in, may be the place of its files:
 /// none where there is no such directory. One that cannot be read is passed over.
@@ -246,17 +258,13 @@ pub(crate) async fn adrift(ctx: &Ctx, empty: &[PathBuf]) -> Vec<Adrift> {
     if empty.is_empty() {
         return Vec::new();
     }
-    let record = Recorded::read(ctx).unwrap_or_default();
     let volumes = ctx.seams.engine_volumes.as_ref();
     let owner = Owner {
         project: ctx.settings.project.clone(),
         service: ADRIFT.to_owned(),
     };
     let mut found = Vec::new();
-    for name in volumes.adrift().await.unwrap_or_default() {
-        if record.has(&name) {
-            continue;
-        }
+    for name in unrecorded(ctx).await.unwrap_or_default() {
         let volume = Volume {
             engine: volumes,
             name: &name,

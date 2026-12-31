@@ -16,6 +16,7 @@
 
 pub mod acknowledged;
 pub(crate) mod administrator;
+pub(crate) mod adrift;
 pub(crate) mod answering;
 mod asking;
 pub mod astray;
