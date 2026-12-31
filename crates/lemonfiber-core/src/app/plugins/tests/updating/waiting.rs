@@ -10,7 +10,7 @@ use super::cut_off::stuck;
 use super::keeping::{handed, held, kept, machine, EARLIER, NEWER};
 use super::undoing::{last, moved};
 use crate::app::plugins::aside;
-use crate::app::putting_back::undo;
+use crate::app::plugins::tests::undo;
 use crate::app::Ctx;
 use crate::error::codes::life::RUN_STILL_GOING;
 use crate::error::Problem;

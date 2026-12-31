@@ -313,6 +313,12 @@
         "why": "When each account nobody has claimed yet was offered. Only an account named here is an invitation that runs out and is taken back."
       },
       {
+        "at": "/srv/lemonfiber/accesses.json",
+        "secret": false,
+        "what": "how each account of the household is got in to",
+        "why": "By account, its name, when its password was last chosen and by which way, when a one-time code opened it, when it was last reset, and what the doctor's last try without a password came to. No password and no code is in it."
+      },
+      {
         "at": "/srv/lemonfiber/playback",
         "secret": false,
         "what": "the household's viewing history",

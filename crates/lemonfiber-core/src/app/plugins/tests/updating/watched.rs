@@ -8,7 +8,7 @@ use lemonfiber_fixtures::support::Reporting;
 
 use super::super::stack_of;
 use super::undoing::{last, moved};
-use crate::app::putting_back::undo;
+use crate::app::plugins::tests::undo;
 use crate::app::watcher::fixtures::PLUGIN;
 use crate::app::Ctx;
 use crate::ports::docker::{Health, Lifecycle};

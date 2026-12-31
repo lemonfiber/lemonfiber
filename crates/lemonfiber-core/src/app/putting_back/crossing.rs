@@ -19,7 +19,7 @@ fn keyless<'a>(given: impl Iterator<Item = (&'a str, &'a Grant)>) -> Vec<Noted> 
         .into_iter()
         .map(|plugin| Noted {
             target: plugin.to_owned(),
-            because: KEYLESS.to_owned(),
+            because: KEYLESS.into(),
         })
         .collect()
 }

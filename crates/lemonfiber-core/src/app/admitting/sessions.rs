@@ -162,6 +162,15 @@ impl Sessions {
             .map(|session| session.who.clone())
     }
 
+    /// End every session opened for `member` at `at` or before it.
+    pub(crate) async fn ended_at(&self, member: &str, at: Instant) {
+        let last = at.seconds().saturating_add(LASTS.as_secs());
+        self.held.lock().await.retain(|_, session| {
+            session.who.member().as_deref() != Some(member)
+                || Instant::of(session.until).seconds() > last
+        });
+    }
+
     /// End the session `offered`, answering whether it was one this run held.
     pub async fn ended(&self, offered: &str) -> bool {
         self.held.lock().await.remove(offered).is_some()

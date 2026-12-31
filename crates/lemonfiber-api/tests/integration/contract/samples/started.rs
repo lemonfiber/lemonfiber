@@ -13,6 +13,7 @@ pub(super) fn a_start() -> LifecycleReport {
         rehearsed: false,
         status: Some(0),
         compose_said: None,
+        down: Vec::new(),
         services: Vec::new(),
         condition: Some(lemonfiber_core::docker::Condition::Active),
         stack_edits: Vec::new(),
@@ -60,7 +61,7 @@ pub(super) fn a_start() -> LifecycleReport {
 pub(super) fn what_did_not_follow() -> Vec<lemonfiber_core::model::Unsettled> {
     vec![lemonfiber_core::model::Unsettled {
         step: "The proxy's routes".to_owned(),
-        why: "caddy is not answering".to_owned(),
+        why: "caddy is not answering".into(),
         remedy: lemonfiber_error::Remedy::new("Try it again once it answers")
             .with_detail("lemonfiber seed"),
     }]
@@ -71,5 +72,14 @@ pub(super) fn a_run_going() -> lemonfiber_core::model::StillGoing {
     lemonfiber_core::model::StillGoing {
         service: "configarr".to_owned(),
         stop: "docker stop 1a2b3c4d5e6f".to_owned(),
+    }
+}
+
+/// Containers a removal could not see.
+pub(super) fn an_unseen() -> lemonfiber_core::uninstall::Unseen {
+    lemonfiber_core::uninstall::Unseen {
+        said: "Docker does not answer".to_owned(),
+        clean_up: "docker rm -f a-container".to_owned(),
+        in_place: vec!["/home/op/.local/share/lemonfiber/stack/config/sonarr".to_owned()],
     }
 }

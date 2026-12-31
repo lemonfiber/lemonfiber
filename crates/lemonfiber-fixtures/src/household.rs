@@ -128,6 +128,7 @@ impl Recognising {
             Err(Failure::Unsupported {
                 service: SERVICE.to_owned(),
                 detail: "this household's members sign in by a password".to_owned(),
+                behind: None,
             })
         }
     }
@@ -181,14 +182,6 @@ impl Household for Recognising {
         unasked()
     }
 
-    async fn claim(&self, _: &str, _: &str, _: &str) -> Result<bool, Failure> {
-        unasked()
-    }
-
-    async fn unclaim(&self, _: &str) -> Result<(), Failure> {
-        unasked()
-    }
-
     async fn withdraw(&self, _: &str) -> Result<(), Failure> {
         unasked()
     }
@@ -236,6 +229,10 @@ impl Household for Recognising {
         unasked()
     }
 
+    async fn lock_after(&self, _: &str, _: u32) -> Result<(), Failure> {
+        unasked()
+    }
+
     async fn opens_without_password(&self, _: &str) -> Result<Opening, Failure> {
         unasked()
     }
@@ -273,6 +270,8 @@ fn household(fake: &Recognising) -> Result<Vec<Member>, Failure> {
             claimed: true,
             tells_password: true,
             last_signed_in: None,
+            locks: None,
+            taken_out: lemonfiber_ports::service::TakenOut::NotKnown,
             access: Access::default(),
             last_seen: None,
         })

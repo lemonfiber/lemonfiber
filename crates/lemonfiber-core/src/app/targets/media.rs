@@ -283,6 +283,12 @@ impl MediaServer {
         }
     }
 
+    /// Why the server cannot be asked at all, where it cannot: nothing where there is a way to it.
+    pub(crate) async fn unreached(&self, ctx: &Ctx) -> Option<String> {
+        let reached = crate::plugin::reaching::filling(ctx, &self.filler).await;
+        reached.err()
+    }
+
     /// The server as its administrator, over `media.serve`: nothing where it cannot be
     /// asked over it.
     pub(crate) async fn administering(&self, ctx: &Ctx) -> Option<Arc<dyn serve::Fills>> {
@@ -332,6 +338,23 @@ fn upstream_pairing(fillers: &Fillers, filler: &Filler) -> Option<Pairing> {
 #[must_use]
 pub(crate) fn hosted(ctx: &Ctx, manifest: &Manifest) -> Option<MediaServer> {
     MediaServer::of(&fillers_here(ctx, manifest))
+}
+
+/// The host outside the stack that holds the household's accounts, where the media server's
+/// plugin names one: nobody's password is set or read here then, and an invitation is a share
+/// with the account somebody has there.
+#[must_use]
+pub(crate) fn accounts_at(ctx: &Ctx, manifest: &Manifest) -> Option<String> {
+    let fillers = fillers_here(ctx, manifest);
+    let (filler, _) = fillers.filling(IDENTITY)?;
+    filler.accounts_at.clone()
+}
+
+/// [`accounts_at`] of the stack written to disk.
+#[must_use]
+pub(crate) fn accounts_outside(ctx: &Ctx) -> Option<String> {
+    let manifest = ctx.stack.checked_manifest(ctx.today()).ok()?;
+    accounts_at(ctx, &manifest)
 }
 
 /// Write the administrator's credential where each adapter of `coming` in front of a media

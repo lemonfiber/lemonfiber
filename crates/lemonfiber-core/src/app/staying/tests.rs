@@ -116,7 +116,9 @@ fn an_account_that_had_no_password_yet_comes_back_open_only_where_it_still_has_n
             told
         );
     }
-    let said = super::came_open(&invited("ada"), "jellyfin", "the backup was restored").because;
+    let said = super::came_open(&invited("ada"), "jellyfin", "the backup was restored")
+        .because
+        .why();
     assert!(
         said.contains("came back without a password") && said.contains("lemonfiber reissue ada"),
         "{said}"
@@ -137,7 +139,9 @@ fn a_password_taken_off_since_does_not_come_back() {
     };
     assert_eq!(taken(Some(vec![invited("ada")])), Some(Out::Reset));
     assert_eq!(taken(None), None);
-    let said = super::came_back_reset(&somebody("ada", false), "jellyfin", "it came").because;
+    let said = super::came_back_reset(&somebody("ada", false), "jellyfin", "it came")
+        .because
+        .why();
     assert!(said.contains("that password opens nothing"), "{said}");
 }
 
@@ -172,7 +176,7 @@ fn an_administrator_who_came_back_without_a_password_keeps_the_server_shut() {
         assert_eq!(named(Some(without), &older), (some(id), Vec::new()));
     }
     let carl = bare("carl", "Carl");
-    let said = super::left_bare(&carl, "jellyfin").because;
+    let said = super::left_bare(&carl, "jellyfin").because.why();
     assert!(said.contains("set one on it in jellyfin"), "{said}");
     let why = super::unlocked(&[&carl], "jellyfin");
     assert!(
@@ -290,8 +294,12 @@ fn whoever_is_switched_off_is_told_how_they_come_back() {
     let mut ada = bob.clone();
     ada.access.administrator = false;
 
-    let of_bob = super::switched_off(&bob, "jellyfin", "the backup was restored").because;
-    let of_ada = super::switched_off(&ada, "jellyfin", "the backup was restored").because;
+    let of_bob = super::switched_off(&bob, "jellyfin", "the backup was restored")
+        .because
+        .why();
+    let of_ada = super::switched_off(&ada, "jellyfin", "the backup was restored")
+        .because
+        .why();
 
     for said in [&of_bob, &of_ada] {
         assert!(said.contains("when the backup was restored"), "{said}");
@@ -301,13 +309,18 @@ fn whoever_is_switched_off_is_told_how_they_come_back() {
     let by_hand = "Switching it on in jellyfin itself lets";
     assert!(of_bob.contains(by_hand) && of_ada.contains(by_hand));
     for said in [super::came_open, super::came_shut, super::came_back_reset] {
-        let of = |who| said(who, "jellyfin", "the backup was restored").because;
+        let of = |who| {
+            said(who, "jellyfin", "the backup was restored")
+                .because
+                .why()
+        };
         assert!(of(&bob).contains(by_hand) && of(&ada).contains(by_hand));
         assert!(of(&bob).contains(role) && !of(&ada).contains(role));
     }
     assert!(of_bob.contains(role) && !of_ada.contains(role), "{of_bob}");
     assert!(super::roles::role_taken(&ada, "jellyfin").is_none());
-    let kept_off = super::roles::role_taken(&bob, "jellyfin").map(|one| (one.target, one.because));
+    let kept_off =
+        super::roles::role_taken(&bob, "jellyfin").map(|one| (one.target, one.because.why()));
     assert!(kept_off.is_some_and(|(who, why)| who == "Bob" && why.contains("lost that role")));
 }
 
@@ -363,7 +376,7 @@ fn accounts_held_outside_the_stack_are_not_in_the_data() {
     assert!(!super::holds_accounts(&neither));
     let told = [&own, &outside, &neither].map(super::held_elsewhere);
     assert_eq!(told, [None, Some("plex.tv"), None]);
-    let said = super::elsewhere("plex", "plex.tv").because;
+    let said = super::elsewhere("plex", "plex.tv").because.why();
     assert!(said.contains("revoked at plex.tv"), "{said}");
 }
 
@@ -427,7 +440,9 @@ fn a_try_counts_and_what_the_service_reports_does_not() {
     assert_eq!(silent.out(&somebody("ada", false), &untried()), untold);
     assert_eq!(silent.out(&somebody("ada", false), &asks()), None);
     let ada = somebody("ada", false);
-    let said = super::came_untold(&ada, "jellyfin", "it came", &Untried::Locked).because;
+    let said = super::came_untold(&ada, "jellyfin", "it came", &Untried::Locked)
+        .because
+        .why();
     assert!(
         said.contains("(it is locked") && said.contains("lemonfiber reissue ada"),
         "{said}"
@@ -435,8 +450,11 @@ fn a_try_counts_and_what_the_service_reports_does_not() {
     let elsewhere = Untried::Outside {
         by: "ldap".to_owned(),
     };
-    let said =
-        |member: &Member| super::came_untold(member, "jellyfin", "it came", &elsewhere).because;
+    let said = |member: &Member| {
+        super::came_untold(member, "jellyfin", "it came", &elsewhere)
+            .because
+            .why()
+    };
     let (member, carl) = (said(&ada), said(&administrator("carl", "Carl")));
     for said in [&member, &carl] {
         assert!(said.contains("Look at ldap"), "{said}");
@@ -444,14 +462,18 @@ fn a_try_counts_and_what_the_service_reports_does_not() {
     }
     assert!(!member.contains("administrator"), "{member}");
     assert!(carl.contains("make them administrator again"), "{carl}");
-    let said = super::left_open(&ada, "jellyfin").because;
+    let said = super::left_open(&ada, "jellyfin").because.why();
     assert!(
         said.contains("opens without a password, as before"),
         "{said}"
     );
-    let said = super::left_outside(&ada, "jellyfin", "it came", "ldap").because;
+    let said = super::left_outside(&ada, "jellyfin", "it came", "ldap")
+        .because
+        .why();
     assert!(said.starts_with("ldap answers their sign-in"), "{said}");
-    let said = super::left_unsure(&ada, "jellyfin", "it came").because;
+    let said = super::left_unsure(&ada, "jellyfin", "it came")
+        .because
+        .why();
     assert!(said.contains("may be an older one"), "{said}");
 }
 

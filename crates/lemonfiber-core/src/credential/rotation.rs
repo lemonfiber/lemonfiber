@@ -13,6 +13,7 @@
 //! failure this reporting exists to prevent — the fourth one goes on authenticating
 //! with a value that no longer works, and nothing anywhere says so.
 
+use crate::error::Reason;
 use serde::Serialize;
 
 /// What became of a rotation.
@@ -27,7 +28,7 @@ pub enum Settled {
     /// The service answered and refused the replacement. Nothing was changed.
     Refused {
         /// What the service said, with any credential in it withheld.
-        detail: String,
+        detail: Reason,
     },
     /// Nothing usable answered, so the replacement could not be proven. Nothing
     /// was changed, because an unproven replacement is not a better one.
@@ -89,13 +90,13 @@ impl Settled {
     /// What this outcome says in words of its own, where it says any: every outcome but
     /// a landed replacement and a name nothing answers to.
     #[must_use]
-    pub fn detail(&self) -> Option<&str> {
+    pub fn detail(&self) -> Option<String> {
         match self {
-            Self::Refused { detail }
-            | Self::Unproven { detail }
+            Self::Refused { detail } => Some(detail.why()),
+            Self::Unproven { detail }
             | Self::ReplacedUnproven { detail }
             | Self::Elsewhere { detail }
-            | Self::Rehearsed { detail, .. } => Some(detail),
+            | Self::Rehearsed { detail, .. } => Some(detail.clone()),
             Self::Replaced { .. } | Self::Unknown { .. } => None,
         }
     }
@@ -120,7 +121,7 @@ pub enum Reach {
     /// holding the old value is the failure this list exists to surface.
     Failed {
         /// Why it could not be.
-        detail: String,
+        detail: Reason,
     },
 }
 
@@ -164,11 +165,11 @@ impl Propagation {
 
     /// A consumer that could not be reached.
     #[must_use]
-    pub fn failed(consumer: &str, detail: &str) -> Self {
+    pub fn failed(consumer: &str, detail: impl Into<Reason>) -> Self {
         Self {
             consumer: consumer.to_owned(),
             reach: Reach::Failed {
-                detail: detail.to_owned(),
+                detail: detail.into(),
             },
         }
     }

@@ -181,11 +181,15 @@ pub(crate) async fn came_up_within(
             if !settled(&read) {
                 unran.push(Unran {
                     service: service.clone(),
-                    because: format!(
-                        "it did not become healthy within {} seconds{}",
-                        patience.longest().as_secs(),
-                        super::settling::standing(ctx, service).await
-                    ),
+                    because: super::settling::standing(
+                        ctx,
+                        service,
+                        &format!(
+                            "it did not become healthy within {} seconds",
+                            patience.longest().as_secs()
+                        ),
+                    )
+                    .await,
                 });
             }
         }
@@ -209,7 +213,7 @@ pub(crate) async fn came_up_within(
         if let Some(because) = unanswered(ctx, speaker, patience).await {
             unran.push(Unran {
                 service: speaker.id.clone(),
-                because,
+                because: because.into(),
             });
         }
     }

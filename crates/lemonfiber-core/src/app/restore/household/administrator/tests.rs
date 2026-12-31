@@ -280,5 +280,10 @@ async fn a_server_that_goes_silent_or_cannot_be_asked_stays_stopped() {
     let mut unasked = ctx;
     unasked.seams.engine = Arc::new(lemonfiber_fixtures::support::Reporting::absent());
     let why = stays_stopped(&unasked).await;
-    assert!(why.contains("did not answer"), "{why}");
+    assert!(
+        why.contains(
+            "did not answer: the engine would not say where jellyfin-adapter is published"
+        ),
+        "{why}"
+    );
 }

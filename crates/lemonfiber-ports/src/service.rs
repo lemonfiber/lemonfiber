@@ -107,11 +107,11 @@ pub use declaring::{
 pub use declining::{
     ActedOn, ClaimMade, Claimed, ClaimedAt, Claiming, Claims, CodeUsed, Declinable, Declined,
     Declining, HoldAside, Invitations, KeyHeld, Lapsed, LeftBecause, LockStanding, LockUntold,
-    LockedOut, LockedOuts, TakenBack, UnreadLock,
+    LockedOut, LockedOuts, LocksOf, TakenBack, UnreadLock,
 };
 pub use encrypting::Encrypting;
 pub use extracting::{Curated, Extracting, Extraction};
-pub use failure::{Failure, ASK_FOR_REPAIRS};
+pub use failure::{not_yet, updating, Failure, ASK_FOR_REPAIRS};
 pub use fetching::{Fetching, Pulling};
 pub use filing::{Filed, Filing};
 pub use fronting::{Allowing, AppKeys, Astray, Dated, Fronted, OutsideAccount, OutsideServer};
@@ -126,12 +126,12 @@ pub use gating::{
 };
 pub use guarding::{Guarded, Guarding, Presented, Tried};
 pub use household::{
-    Access, Allowed, Certificate, Household, Member, NamedLibrary, Opening, Playback, Session,
-    SignInCode, Signed, Unrated, Untried,
+    Access, Allowed, Certificate, Household, Locks, Member, NamedLibrary, Opening, Playback,
+    Session, SignInCode, Signed, TakenOut, Unrated, Untried,
 };
 pub use languages::{is_language, language_code, language_name, ISO_639_1};
 pub use metering::{Metering, Moved};
-pub use minor::{since, since_in, SINCE};
+pub use minor::{optional_since, since, since_in, OPTIONAL_SINCE, SINCE};
 pub use monitoring::{
     Beat, Covers, Instead, Monitor, MonitorKind, MonitorState, Monitoring, Provision, Provisioned,
     Reach, Settling, ToldMonitor, TAG_PREFIX,

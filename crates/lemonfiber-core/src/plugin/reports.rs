@@ -399,7 +399,7 @@ pub struct Reproof {
     pub runs: Vec<String>,
     /// Why what it was to start did not start or come up, where it did not.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub unstarted: Option<String>,
+    pub unstarted: Option<crate::error::Reason>,
     /// What asking those came to: each claim, each proof owed, and each service stopped again or
     /// left running because one did not hold.
     #[serde(flatten)]

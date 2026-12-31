@@ -43,10 +43,39 @@ fn an_unrecognised_answer_admits_ignorance_rather_than_guessing() {
 }
 
 #[test]
+fn a_plugin_that_is_behind_is_named_with_the_command_that_updates_it() {
+    let problem = Failure::Unsupported {
+        service: "a-service".to_owned(),
+        detail: "it declares a.contract@1 at minor 0".to_owned(),
+        behind: Some("a-plugin".to_owned()),
+    }
+    .problem();
+
+    assert_eq!(problem.code.as_str(), "SEED-6");
+    assert_eq!(
+        problem.summary,
+        "the installed a-plugin does not do this yet, so nothing was changed"
+    );
+    let remedy = problem.remedies.first();
+    assert_eq!(
+        remedy.map(|remedy| remedy.action.as_str()),
+        Some("Update a-plugin, then try again")
+    );
+    assert_eq!(
+        remedy.and_then(|remedy| remedy.detail.as_deref()),
+        Some("lemonfiber plugin update a-plugin")
+    );
+    assert!(problem
+        .detail
+        .is_some_and(|detail| detail.contains("a.contract@1 at minor 0")));
+}
+
+#[test]
 fn an_unsupported_api_version_is_reported_with_a_remedy() {
     let problem = Failure::Unsupported {
         service: "sonarr".to_owned(),
         detail: "there is no /api/v3".to_owned(),
+        behind: None,
     }
     .problem();
     assert_eq!(problem.severity, Severity::Error);
@@ -88,6 +117,7 @@ fn every_failure_names_the_service_it_is_about() {
         Failure::Unsupported {
             service: "sonarr".to_owned(),
             detail: "boom".to_owned(),
+            behind: None,
         },
         Failure::Disallowed {
             service: "sonarr".to_owned(),

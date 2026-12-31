@@ -151,7 +151,7 @@ pub struct Given {
     pub given: bool,
     /// Why its services did not restart, where they did not.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub unrestarted: Option<String>,
+    pub unrestarted: Option<crate::error::Reason>,
     /// What became of its services reaching the core, once a grant letting them was given.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub core: Option<CoreReached>,
@@ -192,5 +192,5 @@ pub struct Revoked {
     pub rotate: Option<String>,
     /// Why its services did not restart, where they did not.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub unrestarted: Option<String>,
+    pub unrestarted: Option<crate::error::Reason>,
 }

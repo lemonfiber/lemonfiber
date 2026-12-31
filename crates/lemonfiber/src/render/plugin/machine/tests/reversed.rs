@@ -133,6 +133,8 @@ fn taking(
                 rehearsed: !removed,
                 ended: Vec::new(),
                 given: Vec::new(),
+                deletes: Vec::new(),
+                offer: None,
                 unsettled: Vec::new(),
                 watched: None,
             },
@@ -274,7 +276,7 @@ fn what_going_back_also_means_is_said_beside_what_went_back() {
             target: ".env".to_owned(),
             because: "DATA_ROOT goes back and the data does not move with it — move the \
                       library yourself if it should follow"
-                .to_owned(),
+                .into(),
         }];
     });
     let said = installs(&report).text();
@@ -309,6 +311,8 @@ fn an_install_that_went_back_names_what_went_and_what_stayed() {
                 rehearsed: false,
                 ended: Vec::new(),
                 given: Vec::new(),
+                deletes: Vec::new(),
+                offer: None,
                 unsettled: Vec::new(),
                 watched: None,
             }),
@@ -373,6 +377,8 @@ fn a_reversal_that_could_not_finish_names_what_is_still_standing() {
                 rehearsed: false,
                 ended: Vec::new(),
                 given: Vec::new(),
+                deletes: Vec::new(),
+                offer: None,
                 unsettled: Vec::new(),
                 watched: None,
             }),
@@ -615,7 +621,7 @@ fn a_device_key_put_back_is_said_by_its_name() {
             kept: "music-1".to_owned(),
             whole: true,
         }),
-        "asked the curator to remove the album mbid-kind-of-blue"
+        "asked the curator to remove the album mbid-kind-of-blue and to delete every file held for it"
     );
     for (running, said) in [
         (true, "started prowlarr again"),
@@ -701,4 +707,20 @@ fn a_file_cleaned_out_is_said_left_as_it_is() {
         }),
         "left /data/film.mkv cleaned out of the library"
     );
+}
+
+/// What a removal would stop is what its downloads are read in before it is agreed to, and
+/// one already carried out stops nothing more.
+#[test]
+fn a_removal_only_read_names_what_it_would_stop() {
+    let stopped = |removed| {
+        crate::engine::stopped_by(&lemonfiber_core::app::Outcome::Plugins(taking(
+            removed,
+            Vec::new(),
+            Vec::new(),
+        )))
+    };
+
+    assert_eq!(stopped(false), ["komga", "komga-stats"]);
+    assert!(stopped(true).is_empty());
 }

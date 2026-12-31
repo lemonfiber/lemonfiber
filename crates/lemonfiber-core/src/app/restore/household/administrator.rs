@@ -20,7 +20,9 @@ use lemonfiber_manifest::Manifest;
 use tokio::time::Instant;
 
 use crate::app::credentials::reinstating::{reinstated, Reinstated};
-use crate::app::staying::{given_where_none, held_or_made, withheld, Unsecured, UNANSWERED};
+use crate::app::staying::{
+    given_where_none, held_or_made, unreached, withheld, Unsecured, UNANSWERED,
+};
 use crate::app::targets::{hosted, MediaServer};
 use crate::app::Ctx;
 use crate::config::MEDIA_SERVER_ADMIN_USER;
@@ -101,9 +103,8 @@ pub(super) async fn righted(ctx: &Ctx, manifest: &Manifest) -> Result<Option<Str
 /// that time, or what stopped it after it had answered, in the operator's words.
 async fn answering(ctx: &Ctx, server: &MediaServer) -> Result<Found, String> {
     let asked = Instant::now();
-    let mut why = UNANSWERED.to_owned();
     loop {
-        if let Some(client) = Box::pin(server.identifying(ctx)).await {
+        let why = if let Some(client) = Box::pin(server.identifying(ctx)).await {
             if matches!(client.startup_completed().await, Ok(false)) {
                 let password = held_or_made(ctx, server)?;
                 let made = client.create_admin(MEDIA_SERVER_ADMIN_USER, &password);
@@ -112,17 +113,17 @@ async fn answering(ctx: &Ctx, server: &MediaServer) -> Result<Found, String> {
                         server.hand_upstream(ctx, &password)?;
                         return Ok(Found::SetUp);
                     }
-                    Err(failure) => {
-                        why = unfinished(server.name(), &withheld(&failure, &password));
-                    }
+                    Err(failure) => unfinished(server.name(), &withheld(&failure, &password)),
                 }
             } else {
                 match reinstated(ctx, server, client.as_ref()).await? {
-                    Reinstated::Unsaid(said) => why = format!("{UNANSWERED}: {said}"),
+                    Reinstated::Unsaid(said) => format!("{UNANSWERED}: {said}"),
                     found => return Ok(Found::Told(client, found)),
                 }
             }
-        }
+        } else {
+            unreached(ctx, server).await
+        };
         if asked.elapsed() >= ctx.patience {
             return Err(why);
         }

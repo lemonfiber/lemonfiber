@@ -53,7 +53,7 @@ async fn a_container_the_stack_does_not_hold_that_stays_down_is_in_the_report_wi
 
         let read = report.map(|report| {
             let said = report.unsettled.iter().any(|one| {
-                one.step.contains("orphan") && one.why.contains("a network it was on is gone")
+                one.step.contains("orphan") && one.why.why().contains("a network it was on is gone")
             });
             (report.state, said, report.unsettled.len())
         });

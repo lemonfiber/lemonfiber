@@ -100,7 +100,7 @@ impl Roles {
         };
         Some(Noted {
             target: name.clone(),
-            because,
+            because: because.into(),
         })
     }
 
@@ -167,7 +167,8 @@ fn ended(member: &Member, plugin: &str, became: &str) -> Noted {
         because: format!(
             "their account administered {plugin} in the data that came back, a role taken from \
              them since, so {became}"
-        ),
+        )
+        .into(),
     }
 }
 
@@ -191,7 +192,8 @@ pub(crate) fn role_taken(member: &Member, plugin: &str) -> Option<Noted> {
         because: format!(
             "their account is switched off, as before, and it administered {plugin} in the data \
              that came back. It lost that role, so switched on again it is a member's"
-        ),
+        )
+        .into(),
     })
 }
 

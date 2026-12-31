@@ -29,7 +29,7 @@ fn a_quality(disposition: Disposition) -> QualityReport {
             preset: Preset::Maximum.label().to_owned(),
             means: Preset::Maximum.means().to_owned(),
             resolution: cost.resolution.to_owned(),
-            size_per_hour: cost.size_per_hour.to_owned(),
+            size_per_hour: cost.size_per_hour,
             transcoding: cost.transcoding.to_owned(),
             needs_transcoding_here: true,
         }],

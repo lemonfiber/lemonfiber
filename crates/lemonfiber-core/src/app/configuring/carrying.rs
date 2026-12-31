@@ -3,8 +3,8 @@
 
 use crate::app::Ctx;
 use crate::credential::{Propagation, Reach};
-use crate::error::Problem;
-use crate::settings::{paused, resumed, starting, unknowing, unrisen, unseen};
+use crate::error::{Problem, Reason};
+use crate::settings::{beside, paused, resumed, starting, unknowing, unrisen, unseen};
 
 /// What reads a credential about to be entered over the one held.
 pub(super) struct Readers {
@@ -73,7 +73,7 @@ impl Readers {
     /// # Errors
     ///
     /// Why it would not stop, with what did stop started again.
-    pub(super) async fn stopped(&self, ctx: &Ctx, key: &str) -> Result<(), String> {
+    pub(super) async fn stopped(&self, ctx: &Ctx, key: &str) -> Result<(), Reason> {
         let Some(running) = self.standing() else {
             return Ok(());
         };
@@ -87,13 +87,7 @@ impl Readers {
             return Ok(());
         };
         let down = resumed(ctx, running, running).await;
-        Err(std::iter::once(why)
-            .chain(
-                down.iter()
-                    .map(|(service, why)| format!("{service}: {}", unrisen(service, why))),
-            )
-            .collect::<Vec<_>>()
-            .join("; "))
+        Err(beside(why, down))
     }
 
     /// Start again what [`Self::stopped`] stopped, and say of each service that reads the
@@ -108,15 +102,17 @@ impl Readers {
             .services
             .iter()
             .map(|service| match (&self.running, fell(service)) {
-                (Err(why), _) => Propagation::failed(service, &unseen(service, why)),
-                (Ok(_), Some((_, why))) => Propagation::failed(service, &unrisen(service, why)),
+                (Err(why), _) => Propagation::failed(service, unseen(service, why)),
+                (Ok(_), Some((_, why))) => {
+                    Propagation::failed(service, unrisen(service, why.clone()))
+                }
                 (Ok(running), None) if running.contains(service) => Propagation::updated(service),
                 (Ok(_), None) => Propagation::pending(service, &starting(service)),
             });
         let beside = down
             .iter()
             .filter(|(service, _)| !self.services.contains(service))
-            .map(|(service, why)| Propagation::failed(service, &unrisen(service, why)));
+            .map(|(service, why)| Propagation::failed(service, unrisen(service, why.clone())));
         reached.chain(beside).collect()
     }
 
@@ -133,13 +129,12 @@ impl Readers {
 /// said beneath it.
 pub(super) fn beneath(refused: Problem, consumers: &[Propagation]) -> Problem {
     let down = consumers.iter().filter_map(|one| match &one.reach {
-        Reach::Failed { detail } => Some(format!("{}: {detail}", one.consumer)),
+        Reach::Failed { detail } => Some(detail.clone().led_by(&format!("{}: ", one.consumer))),
         Reach::Updated | Reach::Pending { .. } => None,
     });
-    let down: Vec<String> = down.collect();
+    let down: Vec<Reason> = down.collect();
     if down.is_empty() {
         return refused;
     }
-    let said: Vec<String> = refused.detail.iter().cloned().chain(down).collect();
-    refused.with_detail(said.join("; "))
+    refused.beneath(&Reason::all(down))
 }

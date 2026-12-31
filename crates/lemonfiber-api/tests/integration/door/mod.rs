@@ -21,6 +21,7 @@ pub(crate) use lemonfiber_api::jobs::Jobs;
 pub(crate) use lemonfiber_api::router::{routes, Serving};
 pub(crate) use lemonfiber_core::admission::{self as credential, Credential};
 pub(crate) use lemonfiber_core::app::admitting::{Admitting, AtHand, Opened, Stacked};
+pub(crate) use lemonfiber_core::app::members::Stands;
 pub(crate) use lemonfiber_core::app::Ctx;
 pub(crate) use lemonfiber_core::config::Settings;
 pub(crate) use lemonfiber_core::ports::service::{Household, Member, Signed};
@@ -105,8 +106,8 @@ impl AtHand for Nowhere {
         None
     }
 
-    fn vouches_for(&self, _: &Ctx, _: &str) -> bool {
-        false
+    async fn stands(&self, _: &Ctx, _: &str) -> Stands {
+        Stands::NotKnown
     }
 }
 

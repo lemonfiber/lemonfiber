@@ -22,9 +22,9 @@ const GATE: &str = guards::GATE.plugin;
 /// The decline service, the same.
 const DECLINE: &str = guards::DECLINE.plugin;
 
-/// What `guard`'s plugin says of itself: the contract it speaks, and a release at the
-/// digest its image is pinned by where `released`.
-fn about(guard: Adapted, spoken: &str, at_its_pin: bool) -> Answer {
+/// What `guard`'s plugin says of itself: the contracts it speaks, and a release at the
+/// digest its image is pinned by where `at_its_pin`.
+fn about(guard: Adapted, spoken: &[String], at_its_pin: bool) -> Answer {
     let listed: Vec<_> = guard
         .digest()
         .map(|digest| {
@@ -39,7 +39,7 @@ fn about(guard: Adapted, spoken: &str, at_its_pin: bool) -> Answer {
         .collect();
     Answer::reply(
         200,
-        serde_json::json!({ "speaks": [spoken], "upstream": guard.plugin, "releases": listed })
+        serde_json::json!({ "speaks": spoken, "upstream": guard.plugin, "releases": listed })
             .to_string(),
     )
 }
@@ -60,7 +60,7 @@ fn answering(at_its_pin: bool) -> Arc<Fake> {
 }
 
 /// Each guard's plugin answering as [`answering`] does, its account of itself naming
-/// its contract with `written` after the major.
+/// its contract with `written` after the major, or as its manifest does where that is empty.
 fn saying(at_its_pin: bool, written: &str) -> Arc<Fake> {
     let gate = Arc::new(guards::Gate::default());
     holding(&gate, Vec::new(), (at_its_pin, written))
@@ -74,18 +74,19 @@ fn holding(
     (at_its_pin, written): (bool, &str),
 ) -> Arc<Fake> {
     let (gate, decline) = (guards::GATE.contract(), guards::DECLINE.contract());
-    let spoken = |capability: &str, major: u32| {
-        format!(
-            "{}{written}",
-            lemonfiber_contract::spoken(capability, major)
-        )
+    let spoken = |guard: Adapted, capability: &str, major: u32| {
+        if written.is_empty() {
+            return guard.speaks();
+        }
+        let contract = lemonfiber_contract::spoken(capability, major);
+        vec![format!("{contract}{written}")]
     };
     let own = vec![
         (
             asked_about(gate),
             about(
                 guards::GATE,
-                &spoken(gate::CAPABILITY, gate::MAJOR),
+                &spoken(guards::GATE, gate::CAPABILITY, gate::MAJOR),
                 at_its_pin,
             ),
         ),
@@ -93,7 +94,7 @@ fn holding(
             asked_about(decline),
             about(
                 guards::DECLINE,
-                &spoken(decline::CAPABILITY, decline::MAJOR),
+                &spoken(guards::DECLINE, decline::CAPABILITY, decline::MAJOR),
                 at_its_pin,
             ),
         ),
@@ -345,18 +346,22 @@ async fn a_move_taken_back_names_the_proof_that_did_not_hold() {
     assert_eq!(
         moved
             .iter()
-            .map(|one| (one.plugin.as_str(), one.taken, one.why.as_deref()))
+            .map(|one| (
+                one.plugin.as_str(),
+                one.taken,
+                one.why.as_ref().map(crate::error::Reason::why)
+            ))
             .collect::<Vec<_>>(),
         vec![
             (
                 DECLINE,
                 false,
-                Some("its install was taken back over decline-speaks")
+                Some("its install was taken back over decline-speaks".to_owned())
             ),
             (
                 GATE,
                 false,
-                Some("its install was taken back over request-gate-speaks")
+                Some("its install was taken back over request-gate-speaks".to_owned())
             ),
         ]
     );
@@ -374,18 +379,22 @@ async fn a_move_whose_adapter_names_another_minor_than_its_manifest_is_taken_bac
     assert_eq!(
         moved
             .iter()
-            .map(|one| (one.plugin.as_str(), one.taken, one.why.as_deref()))
+            .map(|one| (
+                one.plugin.as_str(),
+                one.taken,
+                one.why.as_ref().map(crate::error::Reason::why)
+            ))
             .collect::<Vec<_>>(),
         vec![
             (
                 DECLINE,
                 false,
-                Some("its install was taken back over decline-speaks")
+                Some("its install was taken back over decline-speaks".to_owned())
             ),
             (
                 GATE,
                 false,
-                Some("its install was taken back over request-gate-speaks")
+                Some("its install was taken back over request-gate-speaks".to_owned())
             ),
         ]
     );
@@ -568,7 +577,12 @@ async fn undoing_a_move_is_refused_naming_the_release() {
     let at = moved_at(&ctx, GATE);
 
     for asking in [ctx.clone().rehearsing(), ctx.clone()] {
-        let undone = crate::app::putting_back::undo(&asking, Some(at)).await;
+        let undone = crate::app::putting_back::undo(
+            &asking,
+            Some(at),
+            &crate::app::putting_back::Agreed::Unasked,
+        )
+        .await;
 
         let said = refused(&undone);
         assert_eq!(

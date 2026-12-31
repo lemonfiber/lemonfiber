@@ -42,6 +42,8 @@ pub fn history(ctx: &Ctx) -> Result<HistoryReport, Box<crate::error::Problem>> {
     // And what a file holds, for a region: whether it is still the one written.
     let reads = |path: &str| -> Option<String> { std::fs::read_to_string(path).ok() };
 
+    let withdrawn = crate::collected::run::withdrawn(ctx);
+
     let mut read: Vec<ChangeReport> = changes
         .iter()
         .enumerate()
@@ -57,6 +59,7 @@ pub fn history(ctx: &Ctx) -> Result<HistoryReport, Box<crate::error::Problem>> {
                     change,
                     judged,
                     together(changes, &change.operation, change.at).len(),
+                    &withdrawn,
                 )
             }
         })
@@ -84,7 +87,14 @@ fn kept_version(update: &UndoneUpdate) -> Standing {
 ///
 /// That it *had* a value before is still said, because that is what separates a
 /// setting being given one from a setting being changed, and neither is the value.
-fn told(change: &Change, standing: Standing, alongside: usize) -> ChangeReport {
+///
+/// `withdrawn` names each ask already taken back, whose undoing deletes nothing more.
+fn told(
+    change: &Change,
+    standing: Standing,
+    alongside: usize,
+    withdrawn: &[String],
+) -> ChangeReport {
     let (because, instead) = standing
         .refusal
         .map_or((None, None), |why| (Some(why.because), why.instead));
@@ -99,6 +109,12 @@ fn told(change: &Change, standing: Standing, alongside: usize) -> ChangeReport {
         instead,
         update: None,
         alongside,
+        deletes_files: matches!(&change.kind, Kind::Asked { whole: true, kept, .. }
+            if !withdrawn.contains(kept)),
+        deleted: match &change.kind {
+            Kind::Deleted { files } => Some((**files).clone()),
+            _ => None,
+        },
     }
 }
 
@@ -219,6 +235,7 @@ fn did(kind: &Kind) -> String {
             kept,
             whole,
         } => asked(*unit, reference, kept, *whole),
+        Kind::Deleted { files } => files.outcome(),
     }
 }
 
@@ -249,7 +266,7 @@ fn secret(name: &str, before: bool, now: bool) -> String {
 /// `whole` where the house held none of it before.
 fn asked(unit: crate::collected::Unit, reference: &str, kept: &str, whole: bool) -> String {
     let rest = if whole {
-        ""
+        ", which undoing removes from its curator, asking it to delete every file held for it"
     } else {
         ", the rest of what the house held in part, which undoing leaves as it is"
     };

@@ -28,6 +28,8 @@ pub(super) fn an_undo() -> lemonfiber_core::repair::run::Reversal {
         rehearsed: false,
         ended: Vec::new(),
         given: Vec::new(),
+        deletes: Vec::new(),
+        offer: None,
         unsettled: Vec::new(),
         watched: None,
     }

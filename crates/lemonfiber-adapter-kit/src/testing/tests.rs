@@ -1,11 +1,11 @@
 use axum::http::StatusCode;
 
 use super::{answered, answers_under_its_key_alone, asked, request, KEY};
-use crate::tests::about;
+use crate::tests::{about, statement};
 use crate::Kit;
 
 fn router() -> axum::Router {
-    Kit::new(KEY, about()).router()
+    Kit::new(KEY, statement()).router()
 }
 
 #[tokio::test]
@@ -16,7 +16,7 @@ async fn a_kit_served_under_the_key_answers_under_it_alone() {
 #[tokio::test]
 #[should_panic(expected = "what it is, under the plugin's key")]
 async fn a_kit_served_under_another_key_is_caught() {
-    answers_under_its_key_alone(|| Kit::new("another", about()).router(), &about()).await;
+    answers_under_its_key_alone(|| Kit::new("another", statement()).router(), &about()).await;
 }
 
 #[tokio::test]

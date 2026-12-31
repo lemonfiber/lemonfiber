@@ -87,6 +87,7 @@ fn an_invitation_is_asked_which_libraries_and_how_far_up_the_ratings() {
                 unrated: Some(lemonfiber_core::ports::service::Unrated::HeldBack),
             },
             confirm,
+            with_code: false,
         })
     };
     assert_eq!(
@@ -113,7 +114,6 @@ fn an_offer() -> lemonfiber_core::model::Invitation {
     lemonfiber_core::model::Invitation {
         name: "ana".to_owned(),
         address: "http://192.168.1.20:8096".to_owned(),
-        decline: None,
         join: None,
         unjoinable: None,
         caution: None,

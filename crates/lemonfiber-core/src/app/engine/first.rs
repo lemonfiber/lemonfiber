@@ -219,7 +219,7 @@ fn unknown(services: &[String], why: &str) -> Vec<Unclaimed> {
         .map(|service| Unclaimed {
             service: service.clone(),
             adapter: None,
-            why: why.to_owned(),
+            why: why.into(),
         })
         .collect()
 }
@@ -267,7 +267,7 @@ async fn claimed(
     ctx: &Ctx,
     first: &mut FirstStart,
     started: &[String],
-    asking: (Option<&str>, &[String]),
+    asking: (Option<&crate::error::Reason>, &[String]),
 ) -> Vec<String> {
     let unclaimed: Vec<Unclaimed> =
         match crate::seed::run::owning::claimed_at_start(ctx, started, asking).await {

@@ -2,6 +2,8 @@ use std::path::{Path, PathBuf};
 
 use super::{unpassed, unsaid, NOTHING_SPOKEN};
 use crate::Manifest;
+use lemonfiber_contract::adapter::About;
+use lemonfiber_contract::{Offered, Offers};
 
 /// Where the bundle keeps each plugin's copy, recordings and all.
 const COPIES: &str = concat!(
@@ -60,9 +62,14 @@ fn speaking(tag: &str, speaks: &str) -> PathBuf {
     at
 }
 
-/// What [`SPEAKER`]'s adapter says it speaks, as its manifest names it.
-fn said(speaks: &[&str]) -> Vec<String> {
-    speaks.iter().map(ToString::to_string).collect()
+/// What [`SPEAKER`]'s adapter says it is, speaking `speaks` and offering nothing.
+fn said(speaks: &[&str]) -> About {
+    About {
+        speaks: speaks.iter().map(ToString::to_string).collect(),
+        offers: Offers::new(),
+        upstream: String::new(),
+        releases: Vec::new(),
+    }
 }
 
 #[test]
@@ -254,4 +261,64 @@ fn an_adapter_whose_manifest_cannot_be_read_is_named_with_why() {
         matches!(&unsaid[..], [why] if why.contains("plugin.toml could not be read: ")),
         "{unsaid:?}"
     );
+}
+
+/// What the adapter says it offers has to be what its manifest holds, and where it is not the
+/// text the manifest has to hold follows; put there, nothing departs.
+#[test]
+fn an_adapter_offering_otherwise_than_its_manifest_says_is_named_with_what_it_has_to_say() {
+    let at = source("offers");
+    let offers = Offers::from([(
+        "archive.extract@1".to_owned(),
+        Offered {
+            operations: ["watch", "working"].map(str::to_owned).into(),
+            unshown: [("watch".to_owned(), "it needs \"a\" licence".to_owned())].into(),
+        },
+    )]);
+    let about = About {
+        offers,
+        ..said(&["archive.extract@1"])
+    };
+
+    let unsaid_first = unsaid(&at, "unpackerr-adapter", &about);
+
+    assert_eq!(
+        unsaid_first.first().map(String::as_str),
+        Some(
+            "it does not say of \"archive.extract@1\" what its manifest does: it alone offers \
+             [\"watch\", \"working\"], and its manifest alone []"
+        )
+    );
+    assert_eq!(unsaid_first.len(), 2, "{unsaid_first:?}");
+
+    let manifest = at.join(lemonfiber_bundle::MANIFEST);
+    let text = std::fs::read_to_string(&manifest).unwrap_or_default();
+    let table = unsaid_first.last().cloned().unwrap_or_default();
+    let (before, after) = beneath_the_speaker(&text);
+    let _ = std::fs::write(&manifest, format!("{before}\n{table}\n{after}"));
+    assert_eq!(
+        unsaid(&at, "unpackerr-adapter", &about),
+        Vec::<String>::new()
+    );
+
+    let otherwise = said(&["archive.extract@1"]);
+    assert_eq!(
+        unsaid(&at, "unpackerr-adapter", &otherwise)
+            .first()
+            .map(String::as_str),
+        Some(
+            "it does not say of \"archive.extract@1\" what its manifest does: it alone offers [], and \
+             its manifest alone [\"watch\", \"working\"]"
+        )
+    );
+}
+
+/// `text` parted at the end of the table of the service that speaks.
+fn beneath_the_speaker(text: &str) -> (&str, &str) {
+    let speaks = text.find("\nspeaks ").unwrap_or_default();
+    let ends = text
+        .get(speaks..)
+        .and_then(|rest| rest.find("\n["))
+        .map_or(text.len(), |at| speaks + at);
+    text.split_at(ends)
 }

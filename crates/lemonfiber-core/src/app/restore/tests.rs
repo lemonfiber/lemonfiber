@@ -9,7 +9,8 @@ use super::landing::Asked;
 use super::{inspect, run, Consent, Kept};
 use crate::admission::Credential;
 use crate::app::fixtures::{keeping_apart, scratch, FakeArchive, Held, CURRENT};
-use crate::app::Ctx;
+use crate::app::putting_back::Noted;
+use crate::app::{Ctx, Outcome};
 use crate::archive::{Archiving, Fault};
 use crate::backup::{Member, Scope, SCHEMA};
 use crate::config::paths::Paths;
@@ -26,7 +27,7 @@ use crate::error::codes::restore::NOWHERE_KEPT;
 use crate::error::codes::restore::STILL_RUNNING;
 use crate::error::codes::restore::TOO_NEW;
 use crate::error::codes::restore::UNSAFE;
-use crate::error::Problem;
+use crate::error::{Problem, Reason};
 use crate::ports::docker::{Health, Lifecycle};
 
 fn archive() -> PathBuf {
@@ -372,6 +373,32 @@ async fn a_confirmed_restore_reads_the_archive_by_that_name_from_the_backups_dir
     assert_eq!(restoration.map(|said| said.done.is_some()), Ok(true));
     let expected: Vec<PathBuf> = backups.map(|kept| kept.join(KEPT)).into_iter().collect();
     assert_eq!(vault.extractions(), expected);
+}
+
+/// What a restore says of the household quotes a service's lines to the operator alone.
+#[tokio::test]
+async fn a_restore_reaches_a_key_and_a_member_without_the_lines_it_quotes() {
+    let vault = Arc::new(FakeArchive::holding(CURRENT, SCHEMA));
+    let archive = Kept::Named(KEPT.to_owned());
+    let consent = (&Consent::Standing, None);
+    let done = run(&a_stopped_run(&vault), &archive, false, consent).await;
+    let mut done = done.unwrap_or_else(|why| unreachable!("it is put back: {why:?}"));
+    let Some(report) = &mut done.done else {
+        unreachable!("it was agreed to")
+    };
+    report.household.household_noted = vec![Noted {
+        target: "Ada".to_owned(),
+        because: Reason::quoting("she stays on", vec!["a line it wrote".to_owned()]),
+    }];
+    let done = Outcome::Restore(Box::new(done));
+    let said = |one: Outcome| one.envelope().to_json().unwrap_or_default();
+
+    assert!(said(done.clone()).contains("a line it wrote"));
+    for theirs in [done.clone().for_a_key(), done.for_household().outcome] {
+        let theirs = said(theirs);
+        assert!(theirs.contains("she stays on"), "{theirs}");
+        assert!(!theirs.contains("a line it wrote"), "{theirs}");
+    }
 }
 
 #[tokio::test]

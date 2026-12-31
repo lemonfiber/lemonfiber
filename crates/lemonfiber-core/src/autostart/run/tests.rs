@@ -48,6 +48,7 @@ pub(super) fn ran(status: Option<i32>, rehearsed: bool) -> LifecycleReport {
         rehearsed,
         status,
         compose_said: None,
+        down: Vec::new(),
         services: Vec::new(),
         condition: None,
         stack_edits: Vec::new(),

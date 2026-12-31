@@ -1,24 +1,18 @@
 //! What an invitation is refused over, and what it says when it is.
 
 use super::*;
-use crate::app::Inviting;
+use crate::app::{Inviting, Reissuing};
 use crate::instant::Instant;
 
-/// The record is read from further back than the window it is judged against.
+/// The media server is asked whose password was changed from the moment of the offer itself.
 ///
-/// The server answers with what happened *since* the moment it is given, and the
-/// invitations worth finding are the ones already past their window. Read from the
-/// same moment they are compared to and the answer holds only the ones still
-/// standing, so nothing is ever found to withdraw — a sweep that runs, reports
-/// nothing, and looks exactly like a stack with nothing to sweep.
-///
-/// The test above cannot catch that: the fake matches on path and hands back its
-/// record whatever moment it is asked for, which a real server would not. So the
-/// moment asked for is the thing to assert, rather than what came back.
+/// Asked from any later moment, a password chosen in between would be missing from its answer,
+/// and the account of whoever chose it would read as one nobody took up.
 #[tokio::test]
-async fn the_record_is_read_from_further_back_than_the_window_it_judges() {
+async fn whose_password_was_changed_is_asked_from_the_moment_of_the_offer() {
     let env = recorded_admin("window");
-    let http = holding(&[], &[]);
+    offered_long_ago(&env, "7");
+    let http = holding(&made_long_ago("7"), &[media::member("7", "bo", false)]);
     let recorded = std::sync::Arc::clone(&http);
     let ctx = offered_at(&env, http);
 
@@ -27,27 +21,23 @@ async fn the_record_is_read_from_further_back_than_the_window_it_judges() {
             name: "ana".to_owned(),
             allowance: Allowance::default(),
             confirm: true,
+            with_code: false,
         }),
         &ctx,
     )
     .await;
 
-    let judged = ctx.hours_ago(crate::invitation::HOURS_TO_CLAIM);
     let read_from = recorded
         .requests()
         .into_iter()
-        .find(|request| asked_to(request, "when_invited"))
+        .find(|request| asked_to(request, "passwords_changed"))
         .and_then(|request| {
             serde_json::from_str::<serde_json::Value>(request.body.as_deref()?).ok()
         })
         .and_then(|asked| asked.get("since")?.as_u64())
         .map(Instant::from_seconds);
 
-    assert!(
-        read_from.is_some_and(|from| from < judged),
-        "the record was read from {read_from:?}, which is not further back than the \
-         {judged} an invitation is judged against — so nothing past its window can be found"
-    );
+    assert_eq!(read_from, Some(Instant::from_seconds(946_684_800)));
     let _ = std::fs::remove_dir_all(env.parent().unwrap_or(std::path::Path::new("/")));
 }
 
@@ -62,6 +52,7 @@ async fn an_invitation_serialises_under_its_own_kind() {
             name: "ana".to_owned(),
             allowance: Allowance::default(),
             confirm: true,
+            with_code: false,
         }),
         &ctx,
     )
@@ -91,6 +82,7 @@ async fn offering_an_account_over_an_unreadable_stack_says_so() {
                 name: "ana".to_owned(),
                 allowance: Allowance::default(),
                 confirm: true,
+                with_code: false,
             }),
             &ctx,
         )
@@ -123,6 +115,7 @@ async fn an_invitation_the_server_will_not_withdraw_is_not_reported_as_withdrawn
             name: "ana".to_owned(),
             allowance: Allowance::default(),
             confirm: true,
+            with_code: false,
         }),
         &ctx,
     )
@@ -154,6 +147,7 @@ async fn a_media_server_that_refuses_the_account_is_reported() {
             name: "ana".to_owned(),
             allowance: Allowance::default(),
             confirm: true,
+            with_code: false,
         }),
         &ctx,
     )
@@ -175,8 +169,14 @@ async fn a_media_server_that_refuses_the_account_is_reported() {
 async fn a_sweep_that_cannot_run_still_makes_the_invitation() {
     let env = recorded_admin("sweep-silent");
     let mut routes = vec![
-        (media::identity("when_invited"), vec![Answer::Silent]),
-        (media::identity("household"), vec![Answer::Silent]),
+        (media::identity("passwords_changed"), vec![Answer::Silent]),
+        (
+            media::identity("household"),
+            vec![
+                Answer::Silent,
+                media::answered(&Vec::<crate::ports::service::Member>::new()),
+            ],
+        ),
     ];
     routes.extend(answering(&[], &[]));
     let ctx = offered_at(&env, Fake::by_path_in_turn(routes));
@@ -186,6 +186,7 @@ async fn a_sweep_that_cannot_run_still_makes_the_invitation() {
             name: "ana".to_owned(),
             allowance: Allowance::default(),
             confirm: true,
+            with_code: false,
         }),
         &ctx,
     )
@@ -222,6 +223,7 @@ async fn offering_an_account_without_a_media_server_says_there_is_nowhere_to_mak
             name: "ana".to_owned(),
             allowance: Allowance::default(),
             confirm: true,
+            with_code: false,
         }),
         &ctx,
     )
@@ -249,10 +251,9 @@ async fn a_stack_that_contradicts_itself_lets_nobody_in_and_says_what_is_wrong_i
             name: "ana".to_owned(),
             allowance: Allowance::default(),
             confirm: true,
+            with_code: false,
         }),
-        Command::Reissue {
-            name: "ana".to_owned(),
-        },
+        Command::Reissue(Reissuing::at_the_terminal("ana".to_owned())),
     ] {
         let refused = dispatch(command, &ctx).await.err();
 
@@ -284,6 +285,7 @@ async fn offering_an_account_before_setup_is_refused_rather_than_attempted() {
             name: "ana".to_owned(),
             allowance: Allowance::default(),
             confirm: true,
+            with_code: false,
         }),
         &ctx,
     )

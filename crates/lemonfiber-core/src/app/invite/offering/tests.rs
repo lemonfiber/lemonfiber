@@ -1,8 +1,6 @@
-use std::collections::BTreeSet;
-
 use lemonfiber_fixtures::scratch::Scratch;
 
-use super::{recorded_now, Held, RECORD};
+use super::{begun, making, unrecorded, Held, RECORD};
 use crate::app::Ctx;
 use crate::config::Settings;
 use crate::invitation::{Offer, Offers, Spent};
@@ -25,8 +23,11 @@ fn an_hour_ago(ctx: &Ctx) -> Offer {
     Offer {
         offered: ctx.hours_ago(1),
         lapses: ctx.hours_ago(-47),
-        decline: None,
         claim: None,
+        sealed: None,
+        code: false,
+        unfinished: false,
+        made: true,
     }
 }
 
@@ -40,7 +41,8 @@ fn offered_to(ctx: &Ctx, each: &[&str]) -> Offers {
 /// The accounts on record now.
 fn on_record(ctx: &Ctx) -> Vec<String> {
     crate::app::record::beside::<Offers>(ctx, RECORD)
-        .into_keys()
+        .keys()
+        .cloned()
         .collect()
 }
 
@@ -70,11 +72,10 @@ fn offering(
     let held = Held {
         household,
         spent: Spent::default(),
-        standing: BTreeSet::new(),
         offers: offered_to(&ctx, before),
     };
 
-    assert!(recorded_now(&ctx, &held, &account("4", false)));
+    assert!(begun(&ctx, &held, (&account("4", false), true), unrecorded).is_ok());
 
     on_record(&ctx)
 }
@@ -103,4 +104,53 @@ fn an_offer_recorded_by_another_act_meanwhile_is_kept() {
         ),
         ["2", "4", "5"]
     );
+}
+
+/// An account being made is on record from before it exists until its offer is, and the offer
+/// is unfinished: nothing opens it yet.
+#[test]
+fn an_account_being_made_is_on_record_before_it_exists() {
+    let scratch = Scratch::named("offering-making");
+    let ctx = keeping_in(&scratch);
+    let read = || crate::invitation::on_record(&ctx).unwrap_or_default();
+    let held = Held {
+        household: None,
+        spent: Spent::default(),
+        offers: Offers::default(),
+    };
+
+    assert!(making(&ctx, "Somebody-4", true).is_ok());
+    assert!(read().making.contains_key("somebody-4"));
+    assert!(begun(&ctx, &held, (&account("4", false), true), unrecorded).is_ok());
+
+    let offers = read();
+    assert!(offers.making.is_empty());
+    assert!(offers
+        .get("4")
+        .is_some_and(|one| one.unfinished && one.claim.is_none() && one.sealed.is_none()));
+
+    assert!(making(&ctx, "ed", true).is_ok() && making(&ctx, "Ed", false).is_ok());
+    assert!(read().making.is_empty());
+}
+
+/// Who made an account is what an offer still on record of it says, whatever another offer on it
+/// says since, and one of which nothing is on record was there.
+#[test]
+fn who_made_an_account_stays_as_it_was_said() {
+    for (tag, before, made) in [("ours", &["4"][..], true), ("theirs", &[], false)] {
+        let scratch = Scratch::named(&format!("offering-again-{tag}"));
+        let ctx = keeping_in(&scratch);
+        crate::app::record::keep_beside(&ctx, RECORD, &offered_to(&ctx, before));
+        let held = Held {
+            household: None,
+            spent: Spent::default(),
+            offers: offered_to(&ctx, before),
+        };
+
+        assert!(begun(&ctx, &held, (&account("4", false), false), unrecorded).is_ok());
+
+        let offers = crate::invitation::on_record(&ctx).unwrap_or_default();
+        assert_eq!(offers.get("4").map(|one| one.made), Some(made), "{tag}");
+        assert_eq!(offers.keeps(Some(&account("4", false))), !made, "{tag}");
+    }
 }

@@ -15,7 +15,9 @@ pub mod codes;
 pub mod household;
 pub mod plural;
 mod problem;
+mod reason;
 pub mod retry;
 pub mod withheld;
 
 pub use problem::*;
+pub use reason::{Reason, Recorded};

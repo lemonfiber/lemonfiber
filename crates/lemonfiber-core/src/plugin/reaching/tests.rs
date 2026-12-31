@@ -246,6 +246,7 @@ fn filler(stack: Option<&std::path::Path>) -> crate::wiring::Filler {
         rehearsal: None,
         upstream: std::collections::BTreeMap::new(),
         accounts: None,
+        accounts_at: None,
         native: None,
         replaces: None,
         via: None,
@@ -338,4 +339,67 @@ async fn an_adapter_inside_the_guard_it_fronts_is_asked_where_that_guard_publish
     assert!(fake
         .request()
         .is_some_and(|request| request.url.starts_with("http://127.0.0.1:18998/")));
+}
+
+/// What only an update brings names the plugin to update, never the service of it that is asked.
+#[tokio::test]
+async fn a_service_that_is_behind_is_named_by_the_plugin_that_brought_it() {
+    use crate::ports::service::{ActedOn, Declining as _, Failure};
+    let (stack, ctx, _) = keyed("behind", Some("the-key"), &[(ADAPTER, "127.0.0.1", 8080)]);
+    let filled = crate::wiring::Filler {
+        contracts: vec!["invite.decline@1".to_owned()],
+        ..filler(Some(&stack))
+    };
+    let adapter = match filling(&ctx, &filled).await {
+        Ok(adapter) => lemonfiber_contract::capabilities::invite::decline::Adapter(adapter),
+        Err(why) => unreachable!("{why}"),
+    };
+    let server = ActedOn {
+        native: "native".to_owned(),
+        address: "https://media:8920".to_owned(),
+        locks: None,
+    };
+
+    let refused = adapter.hold("k", &[], Some(server)).await;
+
+    assert!(
+        matches!(
+            &refused,
+            Err(Failure::Unsupported { service, behind: Some(plugin), .. })
+                if service == ADAPTER && plugin == "plex"
+        ),
+        "{refused:?}"
+    );
+}
+
+#[tokio::test]
+async fn a_service_is_asked_at_the_minors_its_manifest_declares() {
+    use crate::ports::service::{ActedOn, Declining as _};
+    let server = || {
+        Some(ActedOn {
+            native: "native".to_owned(),
+            address: "https://media:8920".to_owned(),
+            locks: None,
+        })
+    };
+    for (spoken, sent) in [("invite.decline@1", false), ("invite.decline@1.1", true)] {
+        let (stack, ctx, fake) = keyed("minors", Some("the-key"), &[(ADAPTER, "127.0.0.1", 8080)]);
+        let mut placed = speaking(Some(8080));
+        placed.speaks = vec![spoken.to_owned()];
+        let filled = crate::wiring::Filler {
+            contracts: vec![spoken.to_owned()],
+            ..filler(Some(&stack))
+        };
+        for asked in [
+            reached(&ctx, &stack, &placed).await,
+            filling(&ctx, &filled).await,
+        ] {
+            let adapter = match asked {
+                Ok(adapter) => lemonfiber_contract::capabilities::invite::decline::Adapter(adapter),
+                Err(why) => unreachable!("{why}"),
+            };
+            let _ = adapter.hold("k", &[], server()).await;
+            assert_eq!(fake.request().is_some(), sent, "{spoken}");
+        }
+    }
 }

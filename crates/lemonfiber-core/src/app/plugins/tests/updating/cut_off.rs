@@ -39,7 +39,7 @@ async fn data_that_cannot_go_back_is_tried_again_by_the_next_act_before_anything
         .unwrap_or_default();
     assert!(said
         .iter()
-        .any(|one| one.because.contains("it stopped answering")));
+        .any(|one| one.because.why().contains("it stopped answering")));
     assert_eq!(
         failed
             .and_then(|one| one.restored)
@@ -48,7 +48,15 @@ async fn data_that_cannot_go_back_is_tried_again_by_the_next_act_before_anything
     );
     assert_eq!(kept(&ctx), vec!["komga.coming"]);
 
-    let refused = dispatch(Command::Undo { run: None }, &ctx).await.err();
+    let refused = dispatch(
+        Command::Undo {
+            run: None,
+            agreed: crate::app::putting_back::Agreed::Unasked,
+        },
+        &ctx,
+    )
+    .await
+    .err();
     assert_eq!(
         refused.as_ref().map(|one| one.code.to_string()).as_deref(),
         Some("UPDATE-7")
@@ -533,7 +541,7 @@ async fn a_record_that_cannot_be_written_leaves_the_version_it_names_on() {
     assert!(back
         .left
         .iter()
-        .any(|one| one.because.contains("it stays at 1.3.0")));
+        .any(|one| one.because.why().contains("it stays at 1.3.0")));
     assert!(document(&ctx).contains(REPINNED));
     assert_eq!(held(&ctx).as_deref(), Some(NEWER));
     assert_eq!(kept(&ctx), vec!["komga.coming"]);

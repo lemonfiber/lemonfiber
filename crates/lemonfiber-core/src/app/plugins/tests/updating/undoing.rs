@@ -13,7 +13,8 @@ use super::super::{
 };
 use super::keeping::{handed, held, kept, machine, made, root, updated, EARLIER, KEEPING, NEWER};
 use crate::app::plugins::aside;
-use crate::app::putting_back::{undo, Reversal};
+use crate::app::plugins::tests::undo;
+use crate::app::putting_back::Reversal;
 use crate::app::{dispatch, Command, Ctx};
 use crate::error::Problem;
 use crate::instant::Instant;
@@ -109,7 +110,7 @@ fn noted(reversal: &Reversal) -> String {
     reversal
         .noted
         .iter()
-        .map(|one| format!("{}: {}", one.target, one.because))
+        .map(|one| format!("{}: {}", one.target, one.because.why()))
         .collect::<Vec<_>>()
         .join("; ")
 }

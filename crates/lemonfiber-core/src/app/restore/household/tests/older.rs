@@ -41,7 +41,7 @@ async fn whoever_changed_their_password_since_is_named_until_they_choose_another
     assert_eq!(done.older_password, ["Bea"]);
     assert_eq!(done.older_password_untold, None);
     let said = done.household_noted.iter().find(|one| one.target == "Bea");
-    assert!(said.is_some_and(|one| one.because.contains("lemonfiber reissue Bea")));
+    assert!(said.is_some_and(|one| one.because.why().contains("lemonfiber reissue Bea")));
     assert!(machine.asked("suspend").is_empty() && machine.asked("withdraw").is_empty());
 
     assert!(!heard.said().join(" ").contains("Bea"));

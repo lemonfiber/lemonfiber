@@ -7,7 +7,7 @@ use super::super::speaking::{released_at, UPSTREAM};
 use super::super::updating::keeping::{files_in, rewritten};
 use super::replacing::{installed, rotating, settled, starting_of};
 use super::*;
-use crate::app::putting_back::undo;
+use crate::app::plugins::tests::undo;
 use crate::journal::Kind;
 
 /// The seeded plugin's next version, on another image, its starting file shipped as

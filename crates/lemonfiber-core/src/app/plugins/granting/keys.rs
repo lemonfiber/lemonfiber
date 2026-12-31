@@ -10,7 +10,7 @@ use crate::app::putting_back::Noted;
 use crate::app::Ctx;
 use crate::config::store::Failure;
 use crate::credential::{CoreKey, CoreKeys, Opens, Renewed};
-use crate::error::{Diagnose as _, Problem};
+use crate::error::{Diagnose as _, Problem, Reason};
 use crate::plugin::{Installed, CORE};
 
 /// Every key the core made that opens anything, by what the files of keys hold, whether or not
@@ -168,7 +168,7 @@ fn without(ctx: &Ctx, was: &Installed) -> Vec<(bool, Noted)> {
             };
             let one = Noted {
                 target: service.to_owned(),
-                because,
+                because: because.into(),
             };
             without.push((keyed.is_ok(), one));
         }
@@ -212,17 +212,10 @@ fn beneath(why: Box<Problem>, noted: Vec<Noted>) -> Box<Problem> {
     if noted.is_empty() {
         return why;
     }
-    let said: Vec<String> = why
-        .detail
-        .iter()
-        .cloned()
-        .chain(
-            noted
-                .into_iter()
-                .map(|one| format!("{}: {}", one.target, one.because)),
-        )
-        .collect();
-    Box::new(why.with_detail(said.join("; ")))
+    let said = noted
+        .into_iter()
+        .map(|one| one.because.led_by(&format!("{}: ", one.target)));
+    Box::new(why.beneath(&Reason::all(said)))
 }
 
 /// What makes `service` of `plugin`, which holds no key, one.

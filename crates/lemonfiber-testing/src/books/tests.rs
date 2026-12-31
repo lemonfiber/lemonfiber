@@ -27,9 +27,9 @@ fn the_moved_plugin_is_binderys_with_an_adapter_pulling_and_curating_over_their_
         installed.is_some_and(|one| one.services.iter().any(|placed| {
             placed.service == ADAPTER
                 && placed.fronts.as_deref() == Some(PLUGIN)
-                && ["indexer.pull@1", "library.curate@1"]
+                && ["indexer.pull", "library.curate"]
                     .iter()
-                    .all(|contract| placed.speaks.iter().any(|spoken| spoken == contract))
+                    .all(|contract| lemonfiber_contract::speaks(&placed.speaks, contract, 1))
         }))
     );
 }

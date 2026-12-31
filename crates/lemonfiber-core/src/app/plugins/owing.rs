@@ -85,10 +85,17 @@ async fn asking(ctx: &Ctx, started: &[String], upstream: proving::Upstream) -> O
         }
         let mut proved = Vec::new();
         for proof in due {
+            let came_to =
+                came_to(ctx, &stack, (&one, &unmanaged, upstream), &proof, deadline).await;
+            let said = match &proof.of {
+                Some(of) if proof.proof == crate::plugin::speaking(of).proof => {
+                    proving::said(ctx, of, &came_to).await
+                }
+                _ => Vec::new(),
+            };
             proved.push(Proving {
-                came_to: Some(
-                    came_to(ctx, &stack, (&one, &unmanaged, upstream), &proof, deadline).await,
-                ),
+                came_to: Some(came_to),
+                said,
                 ..proof
             });
         }

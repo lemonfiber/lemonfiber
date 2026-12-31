@@ -2,7 +2,7 @@ use lemonfiber_fixtures::scratch::Scratch;
 use lemonfiber_fixtures::upstream::media::STUCK;
 use lemonfiber_fixtures::upstream::Upstream;
 
-use super::{closed, kept, lapsed, read, renewed, theirs, Browsed, Open};
+use super::{closed, holds, kept, lapsed, let_go, read, renewed, theirs, Browsed, Open};
 use crate::app::Ctx;
 use crate::test_support::a_context;
 
@@ -128,4 +128,20 @@ fn with_nowhere_to_keep_them_live_streams_are_neither_read_nor_written() {
     let ctx = a_context().build();
     kept(&ctx, open("a7f3", "ls1", 100));
     assert!(read(&ctx).is_empty());
+}
+
+#[test]
+fn a_member_let_go_has_every_live_stream_of_theirs_lapse_and_nobody_elses() {
+    let ctx = ctx("let-go");
+    let now = ctx.seconds();
+    kept(&ctx, open("a7f3", "ls1", now + 600));
+    kept(&ctx, open("a7f3", "ls2", 100));
+    kept(&ctx, open("b8e4", "ls3", now + 600));
+
+    let_go(&ctx, "a7f3");
+
+    assert!(holds(&ctx, "a7f3") && !holds(&ctx, "c9d5"));
+
+    let lapsing: Vec<u64> = read(&ctx).into_iter().map(|one| one.lapses).collect();
+    assert_eq!(lapsing, [now, 100, now + 600]);
 }

@@ -16,7 +16,7 @@ use crate::journal::{is_sealed, Change, Kind};
 
 mod refused;
 use refused::{
-    cleaned, device_key_revoked, held_in_part, key_revoked, let_in, metadata_imported,
+    cleaned, deleted, device_key_revoked, held_in_part, key_revoked, let_in, metadata_imported,
     moved_for_good, only_the_phone, repinned_for_good, synced_again, the_operators,
     withdrawn_for_good,
 };
@@ -298,6 +298,7 @@ fn by_kind(change: &Change, reads: &dyn Fn(&str) -> Option<String>) -> Standing 
         Kind::DeviceApproved { member } => let_in(member),
         Kind::DeviceKeyMetadataImported { serial } => metadata_imported(*serial),
         Kind::Cleaned { path, .. } => cleaned(path),
+        Kind::Deleted { files } => deleted(&files.title),
         Kind::Rewritten {
             path,
             previous,

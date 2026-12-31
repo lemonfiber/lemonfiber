@@ -2,7 +2,7 @@ use super::{
     left_whole, named, narrowed, stands, still_transferring, update, Asked, Interrupting, Moved,
     Report, Underway,
 };
-use crate::app::engine::Unfinished;
+use crate::app::engine::{InFlightReport, Unfinished};
 use crate::app::Ctx;
 use crate::dashboard::Protocol;
 use crate::ports::process::{Output, Runner};
@@ -59,7 +59,7 @@ fn a_stack_with_anything_on_offer_is_never_current() {
                 service: "seerr".to_owned(),
                 from: Some("0.19.2".to_owned()),
                 taken: *taken,
-                why: (!taken).then(|| "it did not hold".to_owned()),
+                why: (!taken).then(|| "it did not hold".into()),
                 unsettled: Vec::new(),
                 watched: None,
             })
@@ -174,7 +174,21 @@ fn what_is_in_flight_is_named_with_how_far_along_it_is() {
 
 #[test]
 fn a_run_that_would_interrupt_a_transfer_says_how_to_let_it_finish() {
-    let problem = still_transferring(&["Ubuntu.iso (94%)".to_owned()]);
+    let problem = still_transferring(&InFlightReport {
+        downloads: vec![Unfinished {
+            protocol: Protocol::Torrent,
+            name: "Ubuntu.iso".to_owned(),
+            progress: 94,
+        }],
+        unread: vec![crate::app::Unread {
+            service: "sabnzbd".to_owned(),
+            protocol: Protocol::Usenet,
+            because: crate::app::Because::Silent,
+        }],
+    });
+    let detail = problem.detail.clone().unwrap_or_default();
+    assert!(detail.contains("Ubuntu.iso (94%)"), "{detail}");
+    assert!(detail.contains("sabnzbd did not answer"), "{detail}");
     let remedy = problem.remedies.first().and_then(|one| one.detail.clone());
     assert_eq!(problem.code.to_string(), "UPDATE-3");
     assert_eq!(
@@ -192,7 +206,7 @@ fn a_run_that_would_interrupt_a_transfer_says_how_to_let_it_finish() {
 
 #[test]
 fn a_proposal_carries_nothing_a_run_would_have_left_behind() {
-    let report = Report::proposed(Vec::new(), Vec::new(), false);
+    let report = Report::proposed(Vec::new(), InFlightReport::default(), false);
     assert_eq!(report.clone(), report);
     assert_eq!(report.backup, None);
     assert_eq!(report.halted, None);
@@ -343,12 +357,12 @@ async fn a_confirmed_update_whose_only_change_is_held_back_moves_nothing_and_nam
 
 #[test]
 fn only_a_run_that_left_every_part_it_first_started_claimed_and_proved_takes_the_moves() {
-    let whole = Report::proposed(Vec::new(), Vec::new(), true);
+    let whole = Report::proposed(Vec::new(), InFlightReport::default(), true);
     let mut unclaimed = whole.clone();
     unclaimed.first.unclaimed = vec![crate::model::Unclaimed {
         service: "trackarr".to_owned(),
         adapter: Some("trackarr-adapter".to_owned()),
-        why: "nobody holds it".to_owned(),
+        why: "nobody holds it".into(),
     }];
     let mut unstopped = whole.clone();
     unstopped.first.unstopped = vec![crate::model::Unstopped {

@@ -136,8 +136,8 @@ async fn put_back(ctx: &Ctx, claim: &Claim, change: &Change) -> Result<Reversal,
         update
             .said()
             .into_iter()
-            .chain(judged.stops.iter().map(|one| one.because.clone()))
-            .chain(judged.leaves.iter().map(|one| one.because.clone()))
+            .chain(judged.stops.iter().map(|one| one.because.why()))
+            .chain(judged.leaves.iter().map(|one| one.because.why()))
             .collect::<Vec<_>>()
             .join(". ")
     );
@@ -177,7 +177,7 @@ async fn put_back(ctx: &Ctx, claim: &Claim, change: &Change) -> Result<Reversal,
 fn still_closed(plugin: &str, closed: Option<String>) -> Option<Noted> {
     Some(Noted {
         target: plugin.to_owned(),
-        because: closed?,
+        because: closed?.into(),
     })
 }
 
@@ -193,7 +193,7 @@ fn reported(judged: &Judged, update: UndoneUpdate, rehearsed: bool) -> Reversal 
             because: format!(
                 "what other services were given in it since is gone from it: {} seed gives it again",
                 crate::PRODUCT
-            ),
+            ).into(),
         });
         noted.extend(judged.said.iter().cloned());
     }
@@ -211,7 +211,6 @@ fn reported(judged: &Judged, update: UndoneUpdate, rehearsed: bool) -> Reversal 
         rehearsed,
         ended: super::granting::unkept(now, &would.granted),
         given: super::granting::given_since(would, &now.granted),
-        unsettled: Vec::new(),
-        watched: None,
+        ..Reversal::default()
     }
 }

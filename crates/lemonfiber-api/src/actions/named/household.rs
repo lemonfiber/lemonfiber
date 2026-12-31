@@ -14,7 +14,9 @@
 //! request name a number instead, because a household asks for the same film twice
 //! under two spellings and a decision matched on words could rule on the wrong one.
 
-use lemonfiber_core::app::{Allowance, Answer, Chosen, Command, Decision, Inviting};
+use lemonfiber_core::app::{
+    Allowance, Answer, AskedWhere, Chosen, Command, Decision, Inviting, Reissuing,
+};
 use lemonfiber_core::asking::Policy;
 use lemonfiber_core::collected::NotAReference;
 use lemonfiber_core::model::{Choice, Choosing};
@@ -73,6 +75,8 @@ pub(super) fn asked_for(action: &str, given: Arguments) -> Result<Command, Refus
         libraries,
         age_limit,
         unrated,
+        with_code,
+        lost,
         policy,
         requests,
         days,
@@ -85,7 +89,12 @@ pub(super) fn asked_for(action: &str, given: Arguments) -> Result<Command, Refus
             about_a_person(
                 action,
                 name,
-                Consent { confirm, offer },
+                Consent {
+                    confirm,
+                    offer,
+                    with_code: with_code.too(),
+                    lost: lost.is_lost(),
+                },
                 RawAllowance {
                     libraries,
                     age_limit,
@@ -133,8 +142,15 @@ fn about_a_person(
             name,
             allowance,
             confirm: consent.confirm,
+            with_code: consent.with_code,
         })),
-        "reissue" => Ok(Command::Reissue { name }),
+        "reissue" => Ok(Command::Reissue(Reissuing {
+            name,
+            with_code: consent.with_code,
+            lost: consent.lost,
+            confirm: consent.confirm,
+            asked: AskedWhere::Surface,
+        })),
         "household-handoff" => Ok(Command::Handoff { name }),
         "household-keep-out" => Ok(coming_back(Choice::KeepOut, Some(name), consent.offer)),
         _ => Ok(Command::Remove {
@@ -153,14 +169,18 @@ fn coming_back(choice: Choice, name: Option<String>, offer: Option<String>) -> C
     })
 }
 
-/// What was said to go ahead with: a bare yes, which an invitation takes, and the offer
-/// a reading printed, which is the only yes a removal takes, and a choice for
-/// somebody a restore brought back.
+/// What was said to go ahead with: a bare yes, which an invitation and a reset for a lost
+/// device take, and the offer a reading printed, which is the only yes a removal takes, and a
+/// choice for somebody a restore brought back.
 struct Consent {
     /// The bare yes.
     confirm: bool,
     /// The offer answered.
     offer: Option<String>,
+    /// Whether a one-time code was asked for.
+    with_code: bool,
+    /// Whether a device is lost.
+    lost: bool,
 }
 
 /// What an invitation was told to allow, as the three arguments carrying it.

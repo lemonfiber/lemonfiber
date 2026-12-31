@@ -517,7 +517,7 @@ async fn kept(ctx: &Ctx, would: &Installed, staying: &Staying) -> Result<Kept, U
     let mut kept = alone::kept_out(ctx, accounts, (staying, true), &RESTORED).await?;
     kept.said.extend(still_open.map(|because| Noted {
         target: would.plugin.clone(),
-        because,
+        because: because.into(),
     }));
     Ok(kept)
 }

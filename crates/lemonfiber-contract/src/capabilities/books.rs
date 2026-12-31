@@ -9,12 +9,16 @@
 //! says it is approximate where its adapter derived it from what a lookup found of another
 //! unit, such as an author from the books found, rather than the curator holding it as
 //! itself.
+//!
+//! From minor `3` it answers where the files are that removing a candidate would delete, and is
+//! shown wanting the first candidate its lookup finds and forgetting it again.
 
 use lemonfiber_ports::service::{
     AskedWith, BookAsk, BookCurating, BookUnit, Candidate, Candidates,
 };
 
-use super::{FOLDER, NAMED, PROFILE};
+use super::{wanted_and_forgotten, wire, FOLDER, NAMED, PROFILE};
+use crate::conformance::Placeholder;
 
 /// How long a curator asked for a book, an author or a series may take to answer: it
 /// fetches the record from the metadata sources it reads before it answers.
@@ -56,6 +60,44 @@ crate::contract! {
                 unit: BookUnit::Book,
                 reference: NAMED.to_owned(),
             };
+            /// Where the files are that removing one candidate would delete, each a file or a
+            /// folder that goes whole, by its path as the curator sees it.
+            fn files(value unit: BookUnit, str reference: &str) -> Vec<String> where since = 3, asks = Asked {
+                unit: BookUnit::Book,
+                reference: NAMED.to_owned(),
+            };
         }
     }
+}
+
+/// `books.curate`, with the steps showing a book wanted and forgotten again: from minor `3` a
+/// curator is asked for the first one its lookup finds, says that it is asked for, is asked to
+/// remove it, and says that it may be asked for. What is shown gone is the curator's want of
+/// it: a fresh curator holds no file of it.
+#[must_use]
+pub fn capability() -> crate::Capability {
+    let reference = Placeholder::answer(
+        curate::CAPABILITY,
+        curate::MAJOR,
+        "lookup",
+        "/found/0/reference",
+    )
+    .written();
+    let mut asked = curate::capability();
+    asked.steps = wanted_and_forgotten(
+        wire(&curate::request::Asked {
+            ask: BookAsk {
+                unit: BookUnit::Book,
+                reference: reference.clone(),
+                root_folder: FOLDER.to_owned(),
+                quality_profile: i64::from(PROFILE),
+                search: false,
+            },
+        }),
+        &wire(&curate::remove::Asked {
+            unit: BookUnit::Book,
+            reference,
+        }),
+    );
+    asked
 }

@@ -4,8 +4,8 @@ use lemonfiber_contract::capabilities::{invite::decline, request::gate};
 use lemonfiber_core::ports::docker::{Engine, LogQuery};
 use lemonfiber_core::ports::http::{Http, Method, Request};
 use lemonfiber_core::ports::service::{
-    Admitted, Claimed, Declinable, Declined, Declining, GateEntry, GateOutcome, Gated, Gating,
-    Invitations, Lapsed, TakenBack, Target,
+    Admitted, Declinable, Declined, Declining, GateEntry, GateOutcome, Gated, Gating, Invitations,
+    Lapsed, TakenBack, Target,
 };
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::support::Reporting;
@@ -44,15 +44,16 @@ fn entry(seq: u64) -> GateEntry {
 /// The invitations of one unclaimed offer.
 fn invitations() -> Invitations {
     Invitations {
-        claimed: Claimed::HasPassword,
+        claimed: None,
         invitations: vec![Declinable {
             token: "hash".to_owned(),
             account: "9".to_owned(),
             name: "ana".to_owned(),
             issued: 1,
             lapses: 2,
-            sealed: None,
+            sealed: "c2VhbGVk".to_owned(),
             code: false,
+            keep: false,
         }],
         least: None,
     }

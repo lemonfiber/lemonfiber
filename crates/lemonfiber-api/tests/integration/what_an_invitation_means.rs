@@ -11,7 +11,7 @@
 //! rather than at the top of the page.
 
 use lemonfiber_api::actions::{named, Arguments, Refused};
-use lemonfiber_core::app::{Command, Inviting, Outcome};
+use lemonfiber_core::app::{AskedWhere, Command, Inviting, Outcome, Reissuing};
 use lemonfiber_core::model::{Invitation, InvitationStanding, Linked};
 
 /// What an action came to, or nothing where it was refused.
@@ -33,7 +33,7 @@ fn an_invitation_carries_the_name_it_is_for() {
 
     assert!(matches!(
         command("invite", with_name),
-        Some(Command::Invite(Inviting { name, allowance, confirm }))
+        Some(Command::Invite(Inviting { name, allowance, confirm, with_code: false }))
             if name == "ana" && allowance == lemonfiber_core::app::Allowance::default() && !confirm
     ));
 }
@@ -137,7 +137,6 @@ fn an_invitation_reaches_a_browser_under_its_own_name() {
     let made = Outcome::Invitation(Invitation {
         name: "ana".to_owned(),
         address: "http://192.168.1.20:8096".to_owned(),
-        decline: None,
         join: None,
         unjoinable: None,
         caution: None,
@@ -171,7 +170,7 @@ fn a_reissue_carries_the_name_it_is_for() {
 
     assert!(matches!(
         command("reissue", with_name),
-        Some(Command::Reissue { name }) if name == "ana"
+        Some(Command::Reissue(Reissuing { name, asked: AskedWhere::Surface, .. })) if name == "ana"
     ));
 }
 
@@ -202,10 +201,7 @@ fn a_reissue_needs_nobody_to_agree_to_it() {
     };
 
     assert!(
-        matches!(
-            command("reissue", unconfirmed),
-            Some(Command::Reissue { .. })
-        ),
+        matches!(command("reissue", unconfirmed), Some(Command::Reissue(_))),
         "a reset was withheld until somebody agreed to it"
     );
 }

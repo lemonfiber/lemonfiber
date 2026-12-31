@@ -74,7 +74,7 @@ fn ended(kept_out: bool) -> Vec<RoleEnded> {
 /// Whether `came` says `words` of Eve.
 fn says(came: &HouseholdRestored, words: &str) -> bool {
     let mut noted = came.household_noted.iter();
-    noted.any(|one| one.target == "Eve" && one.because.contains(words))
+    noted.any(|one| one.target == "Eve" && one.because.why().contains(words))
 }
 
 /// She loses the role and nothing else, where only this machine reaches the media server, and is

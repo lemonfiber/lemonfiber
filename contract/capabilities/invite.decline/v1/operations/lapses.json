@@ -109,7 +109,7 @@
                     },
                     {
                       "const": "switched-off",
-                      "description": "Somebody had been in it, or a guard did not hold: it was switched off and kept.",
+                      "description": "Somebody had been in it, it was there before an invitation, or a guard did not hold: it\nwas switched off and kept.",
                       "type": "string"
                     },
                     {

@@ -1,0 +1,35 @@
+{
+  "fields": {
+    "name": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "password": {
+      "type": [
+        "anyOf(null,ref:OncePassword)"
+      ],
+      "required": false
+    },
+    "rehearsed": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    },
+    "restored": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    },
+    "signed_out": {
+      "type": [
+        "array[ref:ResetSignedOut]"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

@@ -30,7 +30,7 @@ async fn what_a_service_wrote_itself_stays_and_is_named_without_failing_the_remo
     let named: Vec<&str> = back
         .noted
         .iter()
-        .filter(|one| one.because.contains("komga wrote there itself"))
+        .filter(|one| one.because.why().contains("komga wrote there itself"))
         .map(|one| one.target.as_str())
         .collect();
     assert_eq!(named, [own.display().to_string()], "named once, at its top");
@@ -80,7 +80,7 @@ async fn a_directory_another_plugin_uses_stays_and_says_whose_files_are_in_it() 
         .noted
         .iter()
         .find(|one| one.target == both.display().to_string())
-        .map(|one| one.because.clone())
+        .map(|one| one.because.why())
         .unwrap_or_default();
     assert!(said.contains("files of kavita are in it"), "{said}");
     assert!(!said.contains("delete"), "{said}");

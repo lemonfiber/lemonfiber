@@ -1,6 +1,6 @@
 //! What a plugin's recordings say about the contracts its adapters speak, on a terminal.
 
-use lemonfiber_core::plugin::{CaseVerdict, Conformed};
+use lemonfiber_core::plugin::{CaseVerdict, Conformed, Judged};
 
 use super::super::Lines;
 use super::counted;
@@ -27,7 +27,7 @@ pub(crate) fn judged(read: &Conformed) -> Lines {
             lines.spaced(format!("  {}", one.contract));
             contract = Some(&one.contract);
         }
-        lines.put(format!("    {:<26} {}", one.case, came_to(&one.verdict)));
+        lines.put(format!("    {:<26} {}", one.case, came_to(one)));
     }
     lines.spaced(if read.conforms && read.cases.is_empty() {
         "It speaks no contract, so there is nothing to judge."
@@ -41,12 +41,13 @@ pub(crate) fn judged(read: &Conformed) -> Lines {
 }
 
 /// What one case's recording came to, in a few words.
-fn came_to(verdict: &CaseVerdict) -> String {
-    match verdict {
-        CaseVerdict::Passed => "the recording answers it".to_owned(),
-        CaseVerdict::Failed { faults } => format!("refuted: {}", faults.join("; ")),
-        CaseVerdict::Unrecorded => "unrecorded: no recording of it is there".to_owned(),
-        CaseVerdict::Unproven { why } => format!("unproven: {why}"),
+fn came_to(judged: &Judged) -> String {
+    match (&judged.verdict, &judged.unshown) {
+        (CaseVerdict::Passed, Some(why)) => format!("offered, and no recording shows it: {why}"),
+        (CaseVerdict::Passed, None) => "the recording answers it".to_owned(),
+        (CaseVerdict::Failed { faults }, _) => format!("refuted: {}", faults.join("; ")),
+        (CaseVerdict::Unrecorded, _) => "unrecorded: no recording of it is there".to_owned(),
+        (CaseVerdict::Unproven { why }, _) => format!("unproven: {why}"),
     }
 }
 

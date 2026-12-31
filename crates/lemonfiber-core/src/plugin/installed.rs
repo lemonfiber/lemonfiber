@@ -119,6 +119,9 @@ pub struct Placed {
     /// `capability@major`, or `capability@major.minor` where it declares a minor.
     #[serde(default)]
     pub speaks: Vec<String>,
+    /// What it offers of each of them, as its manifest says; empty where it says nothing.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub offers: lemonfiber_contract::Offers,
     /// The service of the same plugin it stands in front of, as an adapter.
     #[serde(default)]
     pub fronts: Option<String>,
@@ -229,6 +232,7 @@ impl Placed {
             media_types: service.media_types.clone(),
             networks: Vec::new(),
             speaks: service.speaks.clone(),
+            offers: service.offers.clone(),
             upstream: service
                 .upstream
                 .iter()

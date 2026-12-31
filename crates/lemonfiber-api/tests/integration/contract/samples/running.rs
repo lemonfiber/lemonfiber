@@ -60,6 +60,7 @@ fn standing() -> Vec<Outcome> {
             waiting: Vec::new(),
             marked: Vec::new(),
             nonconforming: Vec::new(),
+            low: Vec::new(),
             scheduled: vec![a_scheduled_service()],
         }),
         Outcome::Ran(RunReport {

@@ -13,6 +13,7 @@ fn a_substitution_exits_successfully_unless_something_it_brought_up_did_not_come
             unvetted: None,
             noted: Vec::new(),
             created_again: Vec::new(),
+            restarts: Vec::new(),
             unran,
             substitution: lemonfiber_core::wiring::Substitution {
                 capability: "indexer.search".to_owned(),
@@ -37,6 +38,20 @@ fn a_substitution_exits_successfully_unless_something_it_brought_up_did_not_come
             watched: None,
         })
     };
+    let stops = |applied| match made(applied, Vec::new()) {
+        Outcome::Substitution(mut report) => {
+            report.substitution.stops = vec!["prowlarr".to_owned()];
+            report.restarts = vec!["gluetun".to_owned()];
+            crate::engine::stopped_by(&Outcome::Substitution(report))
+        }
+        _ => Vec::new(),
+    };
+    assert_eq!(
+        stops(false),
+        ["prowlarr", "gluetun"],
+        "a choice only read names what it stops and what it starts again"
+    );
+    assert!(stops(true).is_empty(), "one carried out stops nothing more");
     assert_eq!(
         settled(&made(true, Vec::new())),
         std::process::ExitCode::SUCCESS
@@ -47,7 +62,9 @@ fn a_substitution_exits_successfully_unless_something_it_brought_up_did_not_come
     );
     let unrisen = vec![lemonfiber_core::model::Unran {
         service: "bindery".to_owned(),
-        because: "it did not become healthy within 120 seconds".to_owned(),
+        because: "it did not become healthy within 120 seconds"
+            .to_owned()
+            .into(),
     }];
     assert_eq!(
         settled(&made(true, unrisen)),
@@ -75,7 +92,7 @@ fn a_setting_changed_and_left_unrestarted_is_a_failure_and_a_reading_that_says_s
                 restarts: vec!["gluetun".to_owned()],
                 applied,
                 agreement: String::new(),
-                unrestarted: unrestarted.map(str::to_owned),
+                unrestarted: unrestarted.map(Into::into),
                 proved: Vec::new(),
                 stopped: Vec::new(),
                 unstopped: Vec::new(),
@@ -125,7 +142,7 @@ fn a_secret_entered_and_left_unrestarted_is_a_failure_and_a_rehearsal_that_says_
                 restarts: Vec::new(),
                 starts: vec!["gluetun".to_owned()],
                 deferred: Vec::new(),
-                unrestarted: unrestarted.map(str::to_owned),
+                unrestarted: unrestarted.map(Into::into),
                 proved: Vec::new(),
                 stopped: Vec::new(),
                 unstopped: Vec::new(),
@@ -244,7 +261,7 @@ fn a_setting_refused_by_name_is_a_validation_failure_and_one_a_reader_missed_a_f
         rehearsing: false,
     };
     let proposed = || Review::proposed("medusa:thetvdb-lookup", None, "tvmaze", &consent);
-    let refused = proposed().blocked("nothing reads it".to_owned());
+    let refused = proposed().blocked("nothing reads it");
     assert_eq!(
         shown(settled(&report(Some(refused)))),
         shown(std::process::ExitCode::from(VALIDATION))

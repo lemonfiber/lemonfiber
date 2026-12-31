@@ -120,6 +120,7 @@ fn whoever_it_is_true_of_is_told_which_one_works_and_how_to_end_it() {
         "the older one opens their account in jellyfin again",
         "lemonfiber reissue Bea",
     ] {
-        assert!(said.because.contains(part), "{part}: {}", said.because);
+        let said = said.because.why();
+        assert!(said.contains(part), "{part}: {said}");
     }
 }

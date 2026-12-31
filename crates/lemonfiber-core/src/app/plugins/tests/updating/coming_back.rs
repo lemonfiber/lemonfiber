@@ -10,7 +10,7 @@ use super::super::{stack_of, PINNED, REPINNED};
 use super::keeping::{held, kept, NEWER};
 use super::undoing::{holding_accounts, last, moved, older_while_closed};
 use crate::app::plugins::conformance::{against, witness};
-use crate::app::putting_back::undo;
+use crate::app::plugins::tests::undo;
 use crate::ports::docker::{Health, Lifecycle};
 use crate::ports::service::Member;
 use crate::test_support::media;

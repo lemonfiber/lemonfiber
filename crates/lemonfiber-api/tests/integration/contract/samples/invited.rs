@@ -5,9 +5,6 @@ pub(super) fn an_invitation() -> lemonfiber_core::model::Invitation {
     lemonfiber_core::model::Invitation {
         name: "ana".to_owned(),
         address: "http://a-machine.local:8096".to_owned(),
-        decline: Some(
-            "http://a-machine.local:5056/decline/9f2c4e8a1b7d3f60a5e2c9b4d7f1a3e8".to_owned(),
-        ),
         join: Some(
             "lemonfiber://join?address=https%3A%2F%2Fa-machine.local%3A8443&fingerprint=\
                      3b7c0e1d9a4f2b6c8e5d1a7f3c9b2e4d6a8f0c1e3b5d7f9a2c4e6b8d0f1a3c5e&stack=\
@@ -38,6 +35,8 @@ pub(super) fn an_invitation() -> lemonfiber_core::model::Invitation {
                 said: "A device that was signed in at the request service stays signed in there"
                     .to_owned(),
             }],
+            own_account: None,
+            shared_before: false,
         },
         applied: Some(lemonfiber_core::model::Applied {
             limit: Some("nothing above about 12".to_owned()),
@@ -47,5 +46,27 @@ pub(super) fn an_invitation() -> lemonfiber_core::model::Invitation {
             asking: Some(lemonfiber_core::asking::Policy::EverythingWaits),
             filtering: "These limits are a content filter, not a lock".to_owned(),
         }),
+    }
+}
+
+/// A password as long as one lemonfiber draws, the same one each time.
+fn drawn() -> String {
+    let digits: Vec<char> = ('0'..='9').chain('a'..='f').collect();
+    let half: String = digits
+        .iter()
+        .zip(digits.iter().rev())
+        .flat_map(|(one, other)| [*one, *other])
+        .collect();
+    half.repeat(2)
+}
+
+/// Another administrator given a new password, shown this once.
+pub(super) fn an_administrator_reset() -> lemonfiber_core::model::AdministratorReset {
+    lemonfiber_core::model::AdministratorReset {
+        name: "sam".to_owned(),
+        password: Some(lemonfiber_core::model::OncePassword::shown(&drawn())),
+        restored: false,
+        signed_out: an_invitation().entry.signed_out,
+        rehearsed: false,
     }
 }

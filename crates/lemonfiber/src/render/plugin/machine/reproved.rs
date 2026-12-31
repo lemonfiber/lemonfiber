@@ -36,7 +36,7 @@ pub(super) fn proved(proof: &Reproof) -> Lines {
     }
     lines.extend(crate::render::first::first(&proof.first));
     if let Some(why) = &proof.unstarted {
-        lines.put(format!("    {why}"));
+        lines.put(format!("    {}", plain(&why.to_the_operator())));
     }
     lines.extend(super::proving(
         &proof.proofs,

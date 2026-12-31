@@ -9,6 +9,7 @@ use super::household::opened;
 use super::keyring::{Holding, Keyring};
 use super::sessions::{still, Opened};
 use super::Door;
+use crate::accesses::{on_record, OnRecord};
 use crate::app::Ctx;
 use crate::keys::{Record, Scope};
 use crate::ports::service::Signed;
@@ -112,16 +113,44 @@ pub enum Calling {
 /// Who `carried` proves its request to be, at `now`.
 pub(crate) async fn calling(ctx: &Ctx, carried: &Carried, now: SystemTime) -> Calling {
     let offered = carried.offered.as_deref();
-    let admitting = &ctx.admitting;
-    if let Some(wake) = offered.filter(|_| carried.woken) {
-        let opened = admitting.sessions.woken_for(wake, now).await;
-        return session_calling(ctx, opened).await;
-    }
-    if let Some(key) = offered.filter(|offered| crate::keys::shaped(offered)) {
+    if let Some(key) = offered.filter(|key| !carried.woken && crate::keys::shaped(key)) {
         return keyed(ctx, key, carried.arrived, now).await;
     }
-    let opened = admitting.sessions.opened_for(offered, now).await;
+    let mut opened = found(ctx, carried, now).await;
+    if matches!(opened, Some(Opened::Member(_))) {
+        if !ended_elsewhere(ctx).await {
+            return Calling::Unconfirmed;
+        }
+        opened = found(ctx, carried, now).await;
+    }
     session_calling(ctx, opened).await
+}
+
+/// Who the session `carried` names was opened for, where it is one still open at `now`.
+async fn found(ctx: &Ctx, carried: &Carried, now: SystemTime) -> Option<Opened> {
+    let sessions = &ctx.admitting.sessions;
+    let offered = carried.offered.as_deref();
+    if carried.woken {
+        sessions.woken_for(offered?, now).await
+    } else {
+        sessions.opened_for(offered, now).await
+    }
+}
+
+/// End every session the record of accounts says was ended, by this process or another on this
+/// machine. Whether that record could be read.
+async fn ended_elsewhere(ctx: &Ctx) -> bool {
+    let held = match on_record(ctx) {
+        OnRecord::Missing => return true,
+        OnRecord::Unreadable(_) => return false,
+        OnRecord::Read(held) => held,
+    };
+    for (id, access) in held.accounts {
+        if let Some(at) = access.ended {
+            ctx.admitting.sessions.ended_at(&id, at).await;
+        }
+    }
+    true
 }
 
 /// Who the session `opened` is for, where it still stands.

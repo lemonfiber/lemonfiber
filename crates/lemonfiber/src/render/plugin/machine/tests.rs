@@ -54,6 +54,7 @@ pub(super) fn recorded(plugin: &str, reached: Option<Reached>) -> Installed {
             reaches: None,
             asks_for: None,
             memory_mib: None,
+            offers: std::collections::BTreeMap::new(),
             starting: None,
         }],
         provides: Vec::new(),
@@ -131,6 +132,7 @@ fn proof() -> Proving {
         asks: "GET /api/v1/libraries".to_owned(),
         why: "a plugin whose service does not answer is not installed".to_owned(),
         came_to: None,
+        said: Vec::new(),
     }
 }
 
@@ -393,6 +395,37 @@ fn what_became_of_reaching_lemonfiber_is_said_last() {
             "{said}"
         );
     }
+}
+
+/// What a service wrote last is drawn beneath the proof that asked it, a line each, with
+/// nothing in it that moves the terminal; a proof with none says nothing of it.
+#[test]
+fn what_a_service_wrote_last_is_drawn_beneath_its_proof() {
+    let wrote = ["migrating".to_owned(), "\u{1b}[2Jno room".to_owned()];
+
+    let said = super::said(&wrote).text();
+
+    assert!(said.contains("It last said:"), "{said}");
+    assert!(said.contains("migrating"), "{said}");
+    assert!(said.contains("no room"), "{said}");
+    assert!(!said.contains('\u{1b}'), "{said}");
+    assert_eq!(super::said(&[]).text(), "");
+}
+
+/// What an update would stop is its own services and each it starts again, once each, and
+/// one already carried out stops nothing more.
+#[test]
+fn an_update_only_read_names_each_service_it_would_stop_once() {
+    let stopped = |recorded| {
+        let mut report = moving(recorded, None, None);
+        if let Some(update) = report.update.as_mut() {
+            update.install.restarts = vec!["komga".to_owned(), "gluetun".to_owned()];
+        }
+        crate::engine::stopped_by(&lemonfiber_core::app::Outcome::Plugins(report))
+    };
+
+    assert_eq!(stopped(false), ["komga", "gluetun"]);
+    assert!(stopped(true).is_empty());
 }
 
 /// The reading of an update says what leads back from it, and its account once it is made no

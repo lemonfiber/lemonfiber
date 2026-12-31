@@ -165,6 +165,7 @@ fn what_this_stack_wires_to_what_and_one_change_to_it_render_apart() {
             unvetted: None,
             noted: Vec::new(),
             created_again: Vec::new(),
+            restarts: Vec::new(),
             unran: Vec::new(),
             substitution: lemonfiber_core::wiring::Substitution {
                 capability: "indexer.search".to_owned(),

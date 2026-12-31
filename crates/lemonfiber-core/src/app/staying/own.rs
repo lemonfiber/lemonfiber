@@ -37,6 +37,12 @@ fn unanswered(failure: &Failure) -> String {
     format!("{UNANSWERED}: {}", withheld_text(&failure.to_string()))
 }
 
+/// What is said of `server`, which could not be asked, with why there is no way to it.
+pub(crate) async fn unreached(ctx: &Ctx, server: &MediaServer) -> String {
+    let why = server.unreached(ctx).await.map(|why| format!(": {why}"));
+    format!("{UNANSWERED}{}", why.unwrap_or_default())
+}
+
 /// The service that holds the accounts, with who it holds, where it answers now.
 ///
 /// # Errors
@@ -46,8 +52,10 @@ pub(crate) async fn household(
     ctx: &Ctx,
     manifest: &Manifest,
 ) -> Result<(Arc<dyn source::Fills>, Vec<Member>), String> {
-    let server = identity(ctx, manifest).await;
-    let server = server.ok_or_else(|| UNANSWERED.to_owned())?;
+    let Some(server) = identity(ctx, manifest).await else {
+        let hosted = hosted(ctx, manifest).ok_or_else(|| UNANSWERED.to_owned())?;
+        return Err(unreached(ctx, &hosted).await);
+    };
     let all = server.household().await.map_err(|why| unanswered(&why))?;
     Ok((server, all))
 }

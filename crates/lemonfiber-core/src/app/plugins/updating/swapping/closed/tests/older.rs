@@ -26,7 +26,10 @@ async fn undone(
         .await
         .unwrap_or_else(|| unreachable!("the media server is installed"));
     assert_eq!(came, Ok(()));
-    let said = out.said.into_iter().map(|one| (one.target, one.because));
+    let said = out
+        .said
+        .into_iter()
+        .map(|one| (one.target, one.because.why()));
     let off = media::asked_about(&http.requests(), "suspend");
     (said.collect(), off)
 }

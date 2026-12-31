@@ -8,12 +8,12 @@ use std::path::Path;
 use std::sync::Arc;
 
 use crate::common::household::recorded_admin;
-use lemonfiber_core::app::{dispatch, Allowance, Command, Ctx, Inviting, Outcome};
+use lemonfiber_core::app::{dispatch, Allowance, Command, Ctx, Inviting, Outcome, Reissuing};
 use lemonfiber_core::config::Settings;
 use lemonfiber_core::instant::Instant;
 use lemonfiber_core::model::MemberStanding;
 use lemonfiber_core::ports::http::Request;
-use lemonfiber_core::ports::service::{Claimed, Dated, Declinable, Declined, Invitations, Member};
+use lemonfiber_core::ports::service::{Dated, Declinable, Declined, Invitations, Member};
 use lemonfiber_core::stack::Source;
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_sidecar::TokenHash;
@@ -115,6 +115,7 @@ async fn invited(ctx: &Ctx, confirm: bool) -> Option<lemonfiber_core::model::Inv
             name: "ana".to_owned(),
             allowance: Allowance::default(),
             confirm,
+            with_code: false,
         }),
         ctx,
     )
@@ -130,10 +131,17 @@ fn gone(env: &Path, stack: &Path) {
     let _ = std::fs::remove_dir_all(stack);
 }
 
-/// An invitation made on a stack running the decline service carries its decline
-/// address, and the service is handed that invitation's token as a hash.
+/// The secret of the personal link `invitation` carries.
+fn secret(invitation: Option<&lemonfiber_core::model::Invitation>) -> Option<String> {
+    let link = invitation?.entry.link.as_deref()?;
+    link.strip_prefix("http://192.168.1.20:5056/decline/")
+        .map(str::to_owned)
+}
+
+/// An invitation carries a link to the page the decline service serves, and the service is
+/// handed that link's secret as a hash.
 #[tokio::test]
-async fn an_invitation_carries_the_address_that_declines_it() {
+async fn an_invitation_carries_the_link_that_answers_it() {
     let env = recorded_admin("declinable");
     let stack_dir = stack_with_decline("made");
     let stack = stack_dir.leaked();
@@ -141,30 +149,24 @@ async fn an_invitation_carries_the_address_that_declines_it() {
     let ctx = context(&env, stack, Some(&decline));
 
     let invitation = invited(&ctx, true).await;
-    let address = invitation.as_ref().and_then(|one| one.decline.clone());
-    let token = address
-        .as_deref()
-        .and_then(|address| address.strip_prefix("http://192.168.1.20:5056/decline/"))
-        .map(str::to_owned);
+    let token = secret(invitation.as_ref());
     let record =
         std::fs::read_to_string(env.with_file_name("invitations.json")).unwrap_or_default();
     gone(&env, stack);
 
     let Some(token) = token else {
-        unreachable!("no decline address on the invitation: {invitation:?}");
+        unreachable!("no link on the invitation: {invitation:?}");
     };
-    assert_eq!(
-        token.len(),
-        32,
-        "a decline token is 128 bits, in hexadecimal"
-    );
+    assert_eq!(token.len(), 32, "a secret is 128 bits, in hexadecimal");
     let held = handed(&decline, &token);
     assert_eq!(
         held.as_ref()
             .map(|one| (one.account.as_str(), one.name.as_str())),
         Some(("9", "ana"))
     );
-    assert!(held.as_ref().is_some_and(|one| one.lapses > one.issued));
+    assert!(held
+        .as_ref()
+        .is_some_and(|one| one.lapses > one.issued && !one.sealed.is_empty() && !one.code));
     assert!(decline
         .invitations()
         .is_some_and(|handed| handed.invitations.len() == 1));
@@ -175,10 +177,9 @@ async fn an_invitation_carries_the_address_that_declines_it() {
     assert!(record.contains(TokenHash::of(&token).as_str()));
 }
 
-/// A rehearsal mints no token, so it carries no decline address and hands the service
-/// nothing.
+/// A rehearsal mints no secret, so it carries no link and hands the service nothing.
 #[tokio::test]
-async fn a_rehearsal_carries_no_decline_address() {
+async fn a_rehearsal_carries_no_link() {
     let env = recorded_admin("declinable-rehearsed");
     let stack_dir = stack_with_decline("rehearsed");
     let stack = stack_dir.leaked();
@@ -188,22 +189,45 @@ async fn a_rehearsal_carries_no_decline_address() {
     let invitation = invited(&ctx, false).await;
     gone(&env, stack);
 
-    assert!(invitation.is_some_and(|one| one.rehearsed && one.decline.is_none()));
+    assert!(invitation.is_some_and(|one| one.rehearsed && one.entry.link.is_none()));
     assert!(decline.invitations().is_none());
 }
 
-/// A stack without the decline service is told about nothing to decline at.
+/// Without a service that serves the page nobody could get in, so nobody is invited, not even
+/// in a rehearsal, and what to install is named.
 #[tokio::test]
-async fn without_the_decline_service_there_is_no_decline_address() {
-    let env = recorded_admin("undeclinable");
-    let stack_dir = stack_without_decline("none");
-    let stack = stack_dir.leaked();
-    let ctx = context(&env, stack, None);
+async fn without_a_page_nobody_is_invited() {
+    for confirm in [false, true] {
+        let env = recorded_admin("undeclinable");
+        let stack_dir = stack_without_decline("none");
+        let stack = stack_dir.leaked();
+        let http = a_server_holding_nobody();
+        let ctx = over(&env, stack, http.clone(), None);
 
-    let invitation = invited(&ctx, true).await;
-    gone(&env, stack);
+        let refused = dispatch(
+            Command::Invite(Inviting {
+                name: "ana".to_owned(),
+                allowance: Allowance::default(),
+                confirm,
+                with_code: true,
+            }),
+            &ctx,
+        )
+        .await
+        .err();
+        gone(&env, stack);
 
-    assert!(invitation.is_some_and(|one| !one.rehearsed && one.decline.is_none()));
+        assert_eq!(
+            refused.as_ref().map(|problem| problem.code.as_str()),
+            Some("INVITE-13")
+        );
+        assert!(
+            refused.is_some_and(|problem| problem.remedies.iter().any(|remedy| {
+                remedy.detail.as_deref() == Some("lemonfiber plugin install decline")
+            }))
+        );
+        assert!(media::asked(&http.requests(), "invite").is_empty());
+    }
 }
 
 /// An offer out for ana, made an hour ago with `token`, and a decline service answering it
@@ -216,9 +240,12 @@ fn offered_and_maybe_refused(env: &Path, token: &str, refused: bool) -> Arc<Decl
             .unwrap_or_default()
     };
     let record = serde_json::json!({
-        "9": {"offered": at(-1), "lapses": at(47), "decline": TokenHash::of(token).as_str()}
+        "9": {"offered": at(-1), "lapses": at(47), "claim": TokenHash::of(token).as_str()}
     });
-    let _ = std::fs::write(env.with_file_name("invitations.json"), record.to_string());
+    let _ = std::fs::write(
+        env.with_file_name("invitations.json"),
+        media::on_offer(&record),
+    );
     let refusals = if refused {
         vec![Declined {
             token: TokenHash::of(token).as_str().to_owned(),
@@ -375,28 +402,32 @@ fn offered_with(env: &Path, token: &str) -> Arc<Decline> {
             .unwrap_or_default()
     };
     let record = serde_json::json!({
-        "9": {"offered": at(-1), "lapses": at(47), "decline": TokenHash::of(token).as_str()}
+        "9": {"offered": at(-1), "lapses": at(47), "claim": TokenHash::of(token).as_str()}
     });
-    let _ = std::fs::write(env.with_file_name("invitations.json"), record.to_string());
+    let _ = std::fs::write(
+        env.with_file_name("invitations.json"),
+        media::on_offer(&record),
+    );
     Arc::new(paging().handed(Invitations {
-        claimed: Claimed::HasPassword,
+        claimed: None,
         invitations: vec![Declinable {
             token: TokenHash::of(token).as_str().to_owned(),
             account: "9".to_owned(),
             name: "ana".to_owned(),
             issued: 1,
             lapses: u64::MAX,
-            sealed: None,
+            sealed: "c2VhbGVk".to_owned(),
             code: false,
+            keep: false,
         }],
         least: None,
     }))
 }
 
-/// Offering the same person again mints a new token, and the service stops holding the
-/// old one, so the address sent first no longer declines anything.
+/// Offering the same person again mints a new secret, and the service stops holding the old
+/// one, so the link sent first opens nothing.
 #[tokio::test]
-async fn offering_again_replaces_the_token_the_first_address_carried() {
+async fn offering_again_replaces_the_secret_the_first_link_carried() {
     let env = recorded_admin("declinable-again");
     let stack_dir = stack_with_decline("again");
     let stack = stack_dir.leaked();
@@ -411,11 +442,7 @@ async fn offering_again_replaces_the_token_the_first_address_carried() {
     let again = invited(&ctx, true).await;
     gone(&env, stack);
 
-    let token = again
-        .as_ref()
-        .and_then(|one| one.decline.as_deref())
-        .and_then(|address| address.rsplit('/').next())
-        .map(str::to_owned);
+    let token = secret(again.as_ref());
     assert!(
         again
             .as_ref()
@@ -427,8 +454,8 @@ async fn offering_again_replaces_the_token_the_first_address_carried() {
     assert!(token.is_some_and(|token| handed(&decline, &token).is_some()));
 }
 
-/// Reissuing a declined account offers it again under a new token: the invitation carries
-/// a fresh decline address, and the refusal of the old token is no longer its standing.
+/// Reissuing a declined account offers it again under a new secret, so the refusal of the old
+/// one is no longer its standing.
 #[tokio::test]
 async fn reissuing_a_declined_account_offers_it_under_a_new_token() {
     let env = recorded_admin("declined-reissued");
@@ -443,9 +470,7 @@ async fn reissuing_a_declined_account_offers_it_under_a_new_token() {
     );
 
     let reissued = match dispatch(
-        Command::Reissue {
-            name: "ana".to_owned(),
-        },
+        Command::Reissue(Reissuing::at_the_terminal("ana".to_owned())),
         &ctx,
     )
     .await
@@ -459,13 +484,9 @@ async fn reissuing_a_declined_account_offers_it_under_a_new_token() {
         .unwrap_or_default();
     gone(&env, stack);
 
-    let token = reissued
-        .as_ref()
-        .and_then(|one| one.decline.as_deref())
-        .and_then(|address| address.rsplit('/').next())
-        .map(str::to_owned);
+    let token = secret(reissued.as_ref());
     assert!(token.is_some(), "{reissued:?}");
-    let recorded = offers.get("9").and_then(|offer| offer.get("decline"));
+    let recorded = offers.pointer("/offers/9/claim");
     assert_eq!(
         recorded.and_then(serde_json::Value::as_str),
         token
@@ -476,6 +497,44 @@ async fn reissuing_a_declined_account_offers_it_under_a_new_token() {
     assert_ne!(
         recorded.and_then(serde_json::Value::as_str),
         Some(TokenHash::of("ana-token").as_str())
+    );
+}
+
+/// A reset the service cannot be told of changes nothing: the password they had still works, and
+/// what was on record of the account is put back.
+#[tokio::test]
+async fn a_reset_the_service_is_not_told_of_changes_nothing() {
+    let env = recorded_admin("reset-untold");
+    let stack_dir = stack_with_decline("reset-untold");
+    let stack = stack_dir.leaked();
+    let decline = Arc::new(paging().refusing(&["apply_invitations"]));
+    let http = a_server_holding(&[media::member("9", "ana", true)], media::taken());
+    let ctx = over(&env, stack, http.clone(), Some(&decline));
+
+    let refused = dispatch(
+        Command::Reissue(Reissuing::at_the_terminal("ana".to_owned())),
+        &ctx,
+    )
+    .await
+    .err();
+    let kept = |name: &str| {
+        std::fs::read_to_string(env.with_file_name(name))
+            .ok()
+            .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
+            .unwrap_or_default()
+    };
+    let (offers, accesses) = (kept("invitations.json"), kept("accesses.json"));
+    gone(&env, stack);
+
+    assert_eq!(
+        refused.map(|problem| problem.code.as_str().to_owned()),
+        Some("INVITE-15".to_owned())
+    );
+    assert!(media::asked(&http.requests(), "reset").is_empty());
+    assert!(offers.pointer("/offers/9").is_none(), "{offers}");
+    assert!(
+        accesses.pointer("/accounts/9/reset").is_none(),
+        "{accesses}"
     );
 }
 

@@ -10,8 +10,8 @@ use lemonfiber_fixtures::support::{spoke, Recording, Reporting};
 use super::super::{document, on, project_of, PINNED, REPINNED};
 use super::keeping::{held, kept, EARLIER, NEWER};
 use super::undoing::{behind_a_door, holding_accounts, image, last, moved, RUNS};
+use crate::app::plugins::tests::undo;
 use crate::app::project::images_of;
-use crate::app::putting_back::undo;
 use crate::app::Ctx;
 use crate::ports::docker::{Health, Lifecycle};
 use crate::test_support::media;
@@ -147,7 +147,7 @@ async fn an_undo_after_which_the_image_cannot_be_told_holds_and_says_so() {
     let untold = undone.iter().flat_map(|one| &one.unsettled);
     let said: Vec<String> = untold
         .filter(|one| one.step == "Checking which image komga runs")
-        .map(|one| format!("{} {:?}", one.why, one.remedy))
+        .map(|one| format!("{} {:?}", one.why.why(), one.remedy))
         .collect();
     assert_eq!(said.len(), 1, "{undone:?}");
     for part in ["komga 1.2.0 is what runs", PINNED, "ps --no-trunc"] {

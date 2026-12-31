@@ -146,7 +146,8 @@ pub(in crate::app::plugins) async fn closing(
              back, and nobody reaches anything through it until then",
             shut.join(", "),
             was.plugin
-        ),
+        )
+        .into(),
     });
     let accounts = Noted {
         target: was.plugin.clone(),
@@ -156,7 +157,8 @@ pub(in crate::app::plugins) async fn closing(
              chose their first one since. Whoever has stopped administering it since comes back \
              without that role, or switched off where it cannot be taken alone",
             was.plugin
-        ),
+        )
+        .into(),
     };
     doors.into_iter().chain([accounts]).collect()
 }
@@ -184,7 +186,7 @@ pub(super) async fn withdrawn(
                       only whoever lemonfiber removed since, and whoever had no password when \
                       its data was copied, is kept out of it, and nobody who has stopped \
                       administering it since could be told, so they do so again"
-                .to_owned(),
+                .into(),
         });
     }
     let unremoved = |why: String| {
@@ -239,8 +241,11 @@ pub(in crate::app::plugins) async fn opened(ctx: &Ctx, shut: &[String]) -> Optio
     }
     let unrisen: Vec<String> = crate::settings::resumed(ctx, shut, shut)
         .await
-        .iter()
-        .map(|(service, why)| format!("{service}: {}", crate::settings::unrisen(service, why)))
+        .into_iter()
+        .map(|(service, why)| {
+            let why = crate::settings::unrisen(&service, why).why();
+            format!("{service}: {why}")
+        })
         .collect();
     (!unrisen.is_empty()).then(|| unrisen.join("; "))
 }

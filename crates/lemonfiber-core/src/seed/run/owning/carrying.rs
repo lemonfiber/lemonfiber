@@ -122,6 +122,7 @@ fn read(placed: &Placed) -> Read<'_> {
         media_types: _,
         networks: _,
         speaks: _,
+        offers: _,
         fronts,
         upstream: _,
         native: _,

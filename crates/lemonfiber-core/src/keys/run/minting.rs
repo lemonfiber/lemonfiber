@@ -42,6 +42,7 @@ pub async fn mint(
     Ok(Minted {
         name: record.name,
         scope: record.scope.written(),
+        logs: record.scope.logs(),
         purpose,
         secret,
         address: reached.address,

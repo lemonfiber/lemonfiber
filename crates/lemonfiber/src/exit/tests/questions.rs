@@ -60,7 +60,7 @@ fn listing_the_credentials_is_a_question_and_a_replacement_that_did_not_happen_i
         asked(Inventory::of(Vec::new()).after(Rotation::stopped(
             "qBittorrent web UI password",
             Settled::Refused {
-                detail: "it refused the password lemonfiber holds".to_owned(),
+                detail: "it refused the password lemonfiber holds".into(),
             },
         ))),
         success()
@@ -509,6 +509,7 @@ fn asking_where_something_is_is_never_a_failure_whatever_the_answer() {
             waiting: Vec::new(),
             marked: Vec::new(),
             nonconforming: Vec::new(),
+            low: Vec::new(),
         }),
     ] {
         assert_eq!(format!("{:?}", settled(&outcome)), success());

@@ -70,7 +70,8 @@ fn unchecked(ctx: &Ctx, would: &Installed, services: &[String]) -> Unsettled {
             "the container engine did not say it for {}, so nobody knows whether {plugin} \
              {version} is what runs",
             services.join(", ")
-        ),
+        )
+        .into(),
         remedy: Remedy::new(format!(
             "Look at the images: {}. Where another one runs, undo this",
             images.join(", ")

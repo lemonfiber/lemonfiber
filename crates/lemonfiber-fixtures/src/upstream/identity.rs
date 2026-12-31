@@ -2,9 +2,9 @@
 
 use async_trait::async_trait;
 use lemonfiber_ports::service::{
-    Access, Allowed, Certificate, Failure, HoldAside, Household, Invited, MediaServer, Member,
-    NamedLibrary, Opening, PasswordChanged, PasswordsChanged, Session, SignInCode, Signed, Unrated,
-    Untried,
+    Access, Allowed, Certificate, Failure, HoldAside, Household, Invited, Locks, MediaServer,
+    Member, NamedLibrary, Opening, PasswordChanged, PasswordsChanged, Session, SignInCode, Signed,
+    Unrated, Untried,
 };
 
 use super::{Upstream, SERVICE};
@@ -33,6 +33,8 @@ impl Household for Upstream {
             claimed: true,
             tells_password: true,
             last_signed_in: None,
+            locks: Some(Locks::After { wrong: 5 }),
+            taken_out: lemonfiber_ports::service::TakenOut::Kept,
             access: Access {
                 every_library: false,
                 libraries: vec!["films".to_owned()],
@@ -74,14 +76,6 @@ impl Household for Upstream {
             name: name.to_owned(),
             ..Member::default()
         })
-    }
-    async fn claim(&self, name: &str, password: &str, device: &str) -> Result<bool, Failure> {
-        self.tell(format!("claim {name} {} {device}", password.len()));
-        Ok(name == "Sam")
-    }
-    async fn unclaim(&self, id: &str) -> Result<(), Failure> {
-        self.tell(format!("unclaim {id}"));
-        Ok(())
     }
     async fn withdraw(&self, id: &str) -> Result<(), Failure> {
         self.tell(format!("withdraw {id}"));
@@ -156,6 +150,10 @@ impl Household for Upstream {
             approve_at: "https://accounts.example/link".to_owned(),
             lapses_at: lemonfiber_ports::Instant::from_seconds(1_791_533_700),
         })
+    }
+    async fn lock_after(&self, id: &str, wrong: u32) -> Result<(), Failure> {
+        self.tell(format!("lock {id} {wrong}"));
+        Ok(())
     }
     async fn opens_without_password(&self, id: &str) -> Result<Opening, Failure> {
         Ok(opening(id))

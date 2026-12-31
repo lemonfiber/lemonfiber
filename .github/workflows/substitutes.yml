@@ -436,22 +436,35 @@ jobs:
         with:
           persist-credentials: false
           submodules: recursive
-      - name: The plugin at Emby 4.11.0.22
+      - name: The plugin whose adapter takes an invitation, moved to Emby 4.11.0.22 below
         if: env.RUNS == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: lemonfiber-plugins/emby
-          ref: 4202545c53cf0027c07db8427bd0b363b54ae8f2
+          ref: c566f81c38f6b21fc98d0a4f30c3fcd15c39aa90
           path: .undo/earlier
           persist-credentials: false
-      - name: The plugin at Emby 4.11.0.28, of the same version number
+      - name: The plugin at Emby 4.11.0.28, with a later adapter and the same version number
         if: env.RUNS == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: lemonfiber-plugins/emby
-          ref: c251459c745863ffa3333ccc6c63a8902c0e5765
+          ref: 3741bb44863962623965851a8189d30a0607c9a4
           path: .undo/later
           persist-credentials: false
+      - name: The earlier Emby in the first of them, which every recording of it names
+        if: env.RUNS == 'true'
+        env:
+          EARLIER: sha256:3313223be3d014300d53f75e4d3ea891848125b9a36058dca366d6333af5d808
+          LATER: sha256:71bbeb6916beea15ccd81c4ea85de0b5e83bce3ee8584dc66a313aef16df3a09
+        run: |
+          set -euo pipefail
+          named="$(grep --recursive --files-with-matches --fixed-strings "${LATER}" .undo/earlier)"
+          xargs sed --in-place --expression "s/${LATER}/${EARLIER}/" <<< "${named}"
+          sed --in-place --expression 's/^\(tag *= \)"4\.11\.0\.28"$/\1"4.11.0.22"/' .undo/earlier/plugin.toml
+          grep --fixed-strings "${EARLIER}" .undo/earlier/plugin.toml
+          grep --extended-regexp '^tag += "4\.11\.0\.22"$' .undo/earlier/plugin.toml
+          grep --fixed-strings "${LATER}" .undo/later/plugin.toml
       # The build carries this plugin, so each checkout is given ids and a port of its own.
       - name: Ids and a port no plugin this build carries has
         if: env.RUNS == 'true'

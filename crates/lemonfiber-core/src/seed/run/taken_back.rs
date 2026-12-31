@@ -292,9 +292,11 @@ fn not_given(consumers: &[Propagation]) -> Vec<String> {
     consumers
         .iter()
         .filter_map(|one| match &one.reach {
-            Reach::Failed { detail } => {
-                Some(format!("{} could not be given it: {detail}.", one.consumer))
-            }
+            Reach::Failed { detail } => Some(format!(
+                "{} could not be given it: {}.",
+                one.consumer,
+                detail.why()
+            )),
             Reach::Updated | Reach::Pending { .. } => None,
         })
         .collect()

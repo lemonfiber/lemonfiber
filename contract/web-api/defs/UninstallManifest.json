@@ -38,6 +38,13 @@
         "$ref": "Coming.json"
       }
     },
+    "coming_unread": {
+      "description": "Each download client that did not say what it is downloading, which stopping may\ninterrupt.",
+      "type": "array",
+      "items": {
+        "$ref": "Unread.json"
+      }
+    },
     "confidence": {
       "description": "How much of this was read, and what could not be.",
       "$ref": "UninstallConfidence.json"

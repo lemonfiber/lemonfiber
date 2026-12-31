@@ -12,7 +12,7 @@ use lemonfiber_core::plugin::Installs;
 fn steps(left: bool) -> Vec<Unsettled> {
     let step = Unsettled {
         step: "The proxy's routes".to_owned(),
-        why: "it did not answer".to_owned(),
+        why: "it did not answer".into(),
         remedy: lemonfiber_error::Remedy::new("Try it again"),
     };
     left.then_some(step).into_iter().collect()

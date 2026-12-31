@@ -184,7 +184,10 @@ fn including_the_checks_that_disturb_is_carried_apart_from_the_consent() {
 fn putting_the_last_repair_back_takes_nothing_at_all() {
     assert_eq!(
         command("undo", Arguments::default()),
-        Some(Command::Undo { run: None })
+        Some(Command::Undo {
+            run: None,
+            agreed: lemonfiber_core::app::putting_back::Agreed::Unasked
+        })
     );
 }
 
@@ -246,6 +249,7 @@ fn accepting_a_warning_names_the_check_it_is_answering() {
         Some(Command::Doctor(Diagnosing {
             narrowing: Narrowing::Suite,
             disruptive: false,
+            by_hand: false,
             accept: Some("vpn.unprotected".to_owned()),
         }))
     );
@@ -266,6 +270,7 @@ fn accepting_a_warning_a_disturbing_check_raised_says_to_run_those_too() {
         Some(Command::Doctor(Diagnosing {
             narrowing: Narrowing::Suite,
             disruptive: true,
+            by_hand: true,
             accept: Some("vpn.killswitch".to_owned()),
         }))
     );
@@ -392,6 +397,33 @@ async fn an_argument_a_reversal_does_not_take_is_refused_rather_than_dropped() {
     let (status, said) = said("undo", r#"{"confirm":true}"#).await;
     assert_eq!(status, StatusCode::BAD_REQUEST.as_u16());
     assert!(said.contains("takes no confirm"), "{said}");
+}
+
+/// The offer is the yes to the files a named run deletes: it goes with the run into the
+/// command, and an offer beside no run is refused for the run it lacks.
+#[test]
+fn an_undo_carries_its_offer_with_the_run_it_was_read_for() {
+    let offering = |at| Arguments {
+        at,
+        offer: Some(OFFER.to_owned()),
+        ..Arguments::default()
+    };
+    let at = lemonfiber_core::instant::Instant::from_seconds(1_785_369_600);
+
+    assert_eq!(
+        command("undo", offering(Some(at))),
+        Some(Command::Undo {
+            run: Some(at),
+            agreed: lemonfiber_core::app::putting_back::Agreed::Offer(OFFER.to_owned()),
+        })
+    );
+    assert_eq!(
+        refusal("undo", offering(None)),
+        Some(Refused::Missing {
+            action: "undo".to_owned(),
+            argument: "at".to_owned(),
+        })
+    );
 }
 
 #[tokio::test]

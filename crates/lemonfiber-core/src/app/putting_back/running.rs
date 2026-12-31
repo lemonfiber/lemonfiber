@@ -67,7 +67,7 @@ pub(super) fn unkeyed(ctx: &Ctx, undos: &[Undo]) -> Vec<Noted> {
                 crate::automations::renderer_unkeyed(ctx, &undo.target, service).map(|because| {
                     Noted {
                         target: service.to_owned(),
-                        because,
+                        because: because.into(),
                     }
                 })
             }

@@ -256,7 +256,8 @@ async fn a_stack_that_did_not_come_back_is_warned_about_until_it_runs() {
 /// A stack that came back passes, and what did not follow its start is named beside it.
 #[tokio::test]
 async fn a_stack_that_came_back_names_what_did_not_follow_its_start() {
-    let step = "\"unsettled\":[{\"step\":\"The proxy's routes\",\"why\":\"it did not answer\",\
+    let step =
+        "\"left\":[{\"step\":\"The proxy's routes\",\"why\":[{\"why\":\"it did not answer\"}],\
                 \"remedy\":{\"action\":\"Try it again\",\"detail\":\"lemonfiber seed\"}}],\"said\"";
     let kept = came_to("passed", "").replace("\"said\"", step);
     let boot = ("boot", Fake::installed("boot", Standing::Stopped));

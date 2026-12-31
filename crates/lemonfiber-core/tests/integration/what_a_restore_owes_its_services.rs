@@ -115,7 +115,7 @@ async fn nobody_who_was_taken_away_is_let_in_by_wiring_the_services_again() {
     assert!(matches!(seeded, Ok(Outcome::Seed(_))), "{seeded:?}");
     let sent = http.requests();
     assert!(!sent.is_empty(), "the pass reached nothing");
-    for operation in ["claimable", "allow", "invite", "unclaim"] {
+    for operation in ["claimable", "allow", "invite", "reset"] {
         assert!(
             media::asked(&sent, operation).is_empty(),
             "{operation} was asked"

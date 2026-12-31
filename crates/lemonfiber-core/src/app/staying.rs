@@ -14,8 +14,8 @@ use crate::ports::service::{Member, Untried};
 pub(crate) use older::{Changes, Older};
 pub(crate) use opening::{is_offered, untold, Openings};
 pub(crate) use own::{
-    given_where_none, held_or_made, household, own_refused, own_secured, own_shut_out, withheld,
-    Unsecured, UNANSWERED,
+    given_where_none, held_or_made, household, own_refused, own_secured, own_shut_out, unreached,
+    withheld, Unsecured, UNANSWERED,
 };
 use roles::role_lost;
 
@@ -351,7 +351,8 @@ pub(crate) fn elsewhere(plugin: &str, host: &str) -> Noted {
              copied: signing in again on {plugin}'s own page changes that, and an older \
              sign-in that must not count any more has to be revoked at {host}, which this does \
              not do"
-        ),
+        )
+        .into(),
     }
 }
 
@@ -368,7 +369,8 @@ pub(crate) fn switched_off(member: &Member, plugin: &str, came: &str) -> Noted {
              lemonfiber reissue {name} to switch it on again with everything in it, and they \
              choose a new password. Switching it on in {plugin} itself lets the password they \
              had then open it again{role}"
-        ),
+        )
+        .into(),
     }
 }
 
@@ -383,7 +385,8 @@ pub(crate) fn came_shut(member: &Member, plugin: &str, came: &str) -> Noted {
              data was copied, so it stays off. Run lemonfiber reissue {name} to switch it on \
              again with everything in it, and they choose a new password. Switching it on in \
              {plugin} itself lets the password they had then open it again{role}"
-        ),
+        )
+        .into(),
     }
 }
 
@@ -399,7 +402,8 @@ pub(crate) fn came_open(member: &Member, plugin: &str, came: &str) -> Noted {
              is switched off. Run lemonfiber reissue {name} to switch it on again with \
              everything in it, and they choose a new password. Switching it on in {plugin} \
              itself lets anybody in who knows the name{role}"
-        ),
+        )
+        .into(),
     }
 }
 
@@ -434,7 +438,8 @@ pub(crate) fn came_untold(member: &Member, plugin: &str, came: &str, why: &Untri
         because: format!(
             "when {came}, whether their account in {plugin} came back with a password could \
              not be told ({why}), so it is switched off. {on_again}"
-        ),
+        )
+        .into(),
     }
 }
 
@@ -448,7 +453,8 @@ pub(crate) fn left_unsure(member: &Member, plugin: &str, came: &str) -> Noted {
             "whether the password of their account in {plugin} was taken off before {came} \
              could not be told, so the one that account came back with may be an older one. \
              Where it must not count any more, run lemonfiber reissue {name}"
-        ),
+        )
+        .into(),
     }
 }
 
@@ -460,7 +466,8 @@ pub(crate) fn left_open(member: &Member, plugin: &str) -> Noted {
         because: format!(
             "their account in {plugin} opens without a password, as before, so anybody who \
              knows the name can sign in: run lemonfiber reissue {name}, and they choose one"
-        ),
+        )
+        .into(),
     }
 }
 
@@ -474,7 +481,8 @@ pub(crate) fn left_outside(member: &Member, plugin: &str, came: &str, by: &str) 
             "{by} answers their sign-in to {plugin}, so whether their account asks for a \
              password could not be told when {came}. It stays as it is: look there whether \
              {name} may still sign in"
-        ),
+        )
+        .into(),
     }
 }
 
@@ -490,7 +498,8 @@ pub(crate) fn came_back_reset(member: &Member, plugin: &str, came: &str) -> Note
              lemonfiber reissue {name} to switch it on again with everything in it, and they \
              choose a new password. Switching it on in {plugin} itself lets that password open \
              it again{role}"
-        ),
+        )
+        .into(),
     }
 }
 
@@ -501,7 +510,8 @@ pub(crate) fn left_bare(member: &Member, plugin: &str) -> Noted {
         because: format!(
             "their account administers {plugin} and has no password, as before, so anybody who \
              knows the name can sign in: set one on it in {plugin}"
-        ),
+        )
+        .into(),
     }
 }
 
@@ -525,7 +535,8 @@ pub(crate) fn left_on(member: &Member, plugin: &str, came: &str) -> Noted {
             "their account would have been kept out when {came}, and it is the last that \
              administers {plugin}, so it stays on. To keep them out, let somebody else \
              administer {plugin}, then switch it off there"
-        ),
+        )
+        .into(),
     }
 }
 

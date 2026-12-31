@@ -93,7 +93,7 @@ fn what_a_restore_did_for_the_household_is_said_with_what_to_do() {
         household_untold: Some("Not all could be told.".to_owned()),
         household_noted: vec![Noted {
             target: "Ada".to_owned(),
-            because: "she stays on".to_owned(),
+            because: "she stays on".into(),
         }],
         ..HouseholdRestored::default()
     }));

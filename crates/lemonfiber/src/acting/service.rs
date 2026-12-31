@@ -46,7 +46,7 @@ use lemonfiber_core::docker::Service;
 use super::chooser::Chooser;
 use super::errand::{self, Errand, Given};
 use super::offer::{choices, or_refused, over, Choice, Fills, Offer, Over, Taken};
-use super::{Press, Stage, Wanted};
+use super::{interrupting, Press, Stage, Wanted};
 
 /// What the row naming no service is called on an action's list, and what taking it
 /// comes to.
@@ -105,11 +105,8 @@ impl Inside {
     fn onwards(self, stage: &mut Stage, inside: Taken) -> Wanted {
         match self {
             Self::Action { offer, taken } => {
-                *stage = Stage::Confirming {
-                    offer,
-                    taken: went_on(*taken, inside),
-                };
-                Wanted::Nothing
+                *stage = interrupting::asked(offer, went_on(*taken, inside));
+                interrupting::wanted(stage)
             }
             Self::Errand(errand) => errand::begun(stage, errand, Given::picked(&inside)),
         }
@@ -188,7 +185,7 @@ pub(super) fn or_the_question(
             },
             chooser,
         },
-        None => Stage::Confirming { offer, taken },
+        None => interrupting::asked(offer, taken),
     }
 }
 

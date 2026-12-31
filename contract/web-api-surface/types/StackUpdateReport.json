@@ -66,9 +66,21 @@
       ],
       "required": true
     },
+    "in_flight_unread": {
+      "type": [
+        "array[ref:Unread]"
+      ],
+      "required": false
+    },
     "interrupted": {
       "type": [
         "array[string]"
+      ],
+      "required": false
+    },
+    "interrupted_unread": {
+      "type": [
+        "array[ref:Unread]"
       ],
       "required": false
     },

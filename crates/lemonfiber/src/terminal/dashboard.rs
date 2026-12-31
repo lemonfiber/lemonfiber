@@ -216,6 +216,7 @@ async fn run(screen: &mut Screen, ctx: Ctx) -> (ExitCode, Option<Unfinished>, Af
                         }
                     }
                     Wanted::Carry(command) => carrying = Some(carry(command, Arc::clone(&ctx))),
+                    Wanted::Weigh(command) => carrying = Some(weigh(command, Arc::clone(&ctx))),
                     // Aborted rather than asked to stop: there is nothing to ask,
                     // and a run abandoned at its next await point is exactly what
                     // this command's own interruption leaves behind at a shell —
@@ -341,6 +342,14 @@ async fn finishing(unfinished: Option<Unfinished>) {
 /// the run that claimed the stack is the only one that gives the claim back.
 fn carry(command: Command, ctx: Arc<Ctx>) -> tokio::task::JoinHandle<Answer> {
     tokio::spawn(async move { dispatch(command, &ctx).await })
+}
+
+/// Read what carrying out `command` would interrupt, on a task of its own as [`carry`] does.
+fn weigh(command: Command, ctx: Arc<Ctx>) -> tokio::task::JoinHandle<Answer> {
+    tokio::spawn(async move {
+        let read = crate::engine::would_interrupt(&ctx, &command).await;
+        Ok(Outcome::InFlight(read))
+    })
 }
 
 /// Gather afresh after `delay`, sending what the fast sources answered to `firsts`

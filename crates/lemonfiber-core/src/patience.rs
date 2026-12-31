@@ -31,6 +31,12 @@ pub(crate) const REFRESH: Patience = Patience {
     asks: 20,
 };
 
+/// Files a service was asked to delete, which it may delete after it has answered.
+pub(crate) const DELETION: Patience = Patience {
+    between: Duration::from_secs(1),
+    asks: 10,
+};
+
 impl Patience {
     /// Asks a restart's interval apart, as many as `budget` holds and at least one.
     #[must_use]

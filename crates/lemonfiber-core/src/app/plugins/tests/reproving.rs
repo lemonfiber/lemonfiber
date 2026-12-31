@@ -99,6 +99,34 @@ async fn a_proof_that_does_not_hold_keeps_what_was_kept() {
     assert!(report(reading(&ctx).await).is_some_and(|listed| listed.nonconforming.len() == 1));
 }
 
+/// What a service wrote last is said beside its proof where asking it established nothing, and not
+/// where it answered.
+#[tokio::test(start_paused = true)]
+async fn what_a_service_wrote_last_is_said_beside_a_proof_that_established_nothing() {
+    for (name, answers, said) in [
+        ("reprove-said", false, &["migrating"][..]),
+        ("reprove-unsaid", true, &[]),
+    ] {
+        let mut ctx = kept_against(name, r#"["media.serve@1"]"#).await;
+        ctx.seams.engine = Arc::new(
+            Reporting::holding(&["komga-adapter"], Lifecycle::Running, Health::Healthy)
+                .publishing(&PUBLISHED)
+                .saying("komga-adapter", "migrating"),
+        );
+        if !answers {
+            ctx = ctx.with_http(Fake::silent());
+        }
+
+        let consent = super::super::Consent::default();
+        let proved = report(answered(&ctx, proving_again("komga", consent)).await);
+
+        let proofs = proved.and_then(|one| one.proof).map(|one| one.proofs);
+        let first = proofs.unwrap_or_default().into_iter().next();
+        let first = first.unwrap_or_else(|| unreachable!("its adapter is asked"));
+        assert_eq!(first.said, said, "{first:?}");
+    }
+}
+
 #[tokio::test]
 async fn proving_what_is_not_installed_or_a_moved_offer_is_refused() {
     let held = kept_against("reprove-refused", r#"["media.serve@1"]"#).await;
@@ -267,7 +295,7 @@ async fn nothing_is_started_beside_an_adapter_that_cannot_be_stopped() {
 
     let proof = done.and_then(|one| one.proof);
     let why = proof.as_ref().and_then(|one| one.unstarted.clone());
-    let why = why.unwrap_or_default();
+    let why = why.map(|why| why.why()).unwrap_or_default();
     assert!(why.starts_with("komga was not started"), "{proof:?}");
     assert!(proof.is_some_and(|one| !one.cleared));
     assert!(!runner.ran("up"));

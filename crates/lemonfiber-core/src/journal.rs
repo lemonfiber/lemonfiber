@@ -413,6 +413,12 @@ pub enum Kind {
         /// Whether the curator held none of it before.
         whole: bool,
     },
+    /// A curator was asked to delete every file of a title an undo took back, recorded with
+    /// what became of them. Nothing undoes it: no copy of them is kept.
+    Deleted {
+        /// The title, its files before, and what became of them.
+        files: Box<crate::app::putting_back::Deleting>,
+    },
     /// A quality sync's diff for one curator, recorded before it was applied, or the first
     /// preset a sync was handed with no diff while its catalogue could not be read. Nothing
     /// undoes it: what a curator held before a sync is the catalogue's to put back, by

@@ -201,6 +201,7 @@ pub(crate) fn a_placed(
         reaches: None,
         asks_for: None,
         memory_mib: None,
+        offers: std::collections::BTreeMap::new(),
         starting: None,
     }
 }

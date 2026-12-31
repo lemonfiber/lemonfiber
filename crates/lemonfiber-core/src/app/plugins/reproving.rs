@@ -64,10 +64,11 @@ async fn first_asked(ctx: &Ctx, plugin: &str, consent: &Consent) -> Result<Insta
     if owing.unstopped.is_empty() && !proof.starts.is_empty() {
         (proof.unstarted, proof.first) = first_started(ctx, &proof.starts).await;
     } else if !proof.starts.is_empty() {
-        proof.unstarted = Some(format!(
+        let said = format!(
             "{} was not started, since what runs beside it could not be stopped",
             proof.starts.join(", ")
-        ));
+        );
+        proof.unstarted = Some(said.into());
     }
     let first = &mut proof.first;
     first.proved.extend(owing.proved);
@@ -200,8 +201,9 @@ async fn asked(ctx: &Ctx, proved: &Installed, mut proof: Reproof) -> Result<Repr
     }
     let spoken = speaking(proved).zip(proof.proofs.iter_mut());
     for (placed, stated) in spoken.filter(|(_, stated)| stated.came_to.is_none()) {
-        let asked = proving::spoken(ctx, stack, (proved, upstream), placed, deadline).await;
-        stated.came_to = Some(asked);
+        let came_to = proving::spoken(ctx, stack, (proved, upstream), placed, deadline).await;
+        stated.said = proving::said(ctx, &placed.service, &came_to).await;
+        stated.came_to = Some(came_to);
     }
     let reran = proof.proofs.iter_mut().skip(count);
     let reran = proved.run_proofs.iter().zip(reran);

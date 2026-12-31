@@ -270,7 +270,8 @@ fn an_ask_sent_to_a_curator_reads_as_what_it_asked_for_and_whether_undoing_reach
     };
     assert_eq!(
         did(&asked(true)),
-        "asked for the album mbid-kind-of-blue, kept as music-1"
+        "asked for the album mbid-kind-of-blue, kept as music-1, which undoing removes from its \
+         curator, asking it to delete every file held for it"
     );
     assert_eq!(
         did(&asked(false)),

@@ -55,7 +55,13 @@ async fn a_choice_stops_the_part_it_passes_over_journalled_before_the_choice() {
     ));
 
     let stamp = changes.first().map(|change| change.at).unwrap_or_default();
-    let back = crate::app::putting_back::undo(&ctx, Some(stamp)).await.ok();
+    let back = crate::app::putting_back::undo(
+        &ctx,
+        Some(stamp),
+        &crate::app::putting_back::Agreed::Unasked,
+    )
+    .await
+    .ok();
 
     assert!(
         back.is_some_and(|back| back.reversed.iter().any(|undo| matches!(
@@ -121,11 +127,8 @@ async fn a_part_the_engine_will_not_stop_is_named_and_the_choice_stands() {
     let report = agreed(&ctx, fill("indexer.search", "nzbhydra2")).await.ok();
 
     assert!(report.is_some_and(|report| report.applied
-        && report
-            .unran
-            .iter()
-            .any(|one| one.service == "prowlarr"
-                && one.because == "the container engine refused: busy")));
+        && report.unran.iter().any(|one| one.service == "prowlarr"
+            && one.because.why() == "the container engine refused: busy")));
 }
 
 #[tokio::test]
@@ -166,7 +169,7 @@ async fn a_part_chosen_back_that_never_becomes_healthy_is_named_with_why() {
     assert!(back.is_some_and(|back| back
         .unran
         .iter()
-        .any(|one| one.service == "prowlarr" && one.because.starts_with(&unhealthy))));
+        .any(|one| one.service == "prowlarr" && one.because.why().starts_with(&unhealthy))));
 }
 
 #[tokio::test(start_paused = true)]
@@ -181,7 +184,7 @@ async fn a_part_chosen_back_the_engine_will_not_start_is_named_once_and_not_wait
             .unran
             .into_iter()
             .filter(|one| one.service == "prowlarr")
-            .map(|one| one.because)
+            .map(|one| one.because.why())
             .collect::<Vec<_>>()),
         Some(vec!["the container engine refused: busy".to_owned()])
     );
@@ -207,7 +210,13 @@ async fn a_part_the_reversal_may_not_start_is_left_named() {
     .and_then(|journal| journal.changes().first().map(|change| change.at))
     .unwrap_or_default();
 
-    let back = crate::app::putting_back::undo(&ctx, Some(stamp)).await.ok();
+    let back = crate::app::putting_back::undo(
+        &ctx,
+        Some(stamp),
+        &crate::app::putting_back::Agreed::Unasked,
+    )
+    .await
+    .ok();
 
     assert!(back.is_some_and(|back| back.left.iter().any(|left| left.target == "prowlarr")));
     assert!(!handed(&runner, "up", "prowlarr"));
@@ -227,7 +236,7 @@ async fn a_part_no_engine_could_be_run_for_is_named_with_why() {
     assert!(report.is_some_and(|report| report
         .unran
         .iter()
-        .any(|one| one.service == "prowlarr" && one.because == "docker was not found")));
+        .any(|one| one.service == "prowlarr" && one.because.why() == "docker was not found")));
 }
 
 /// A choice of what fills `capability` that stops the renderer the core minted a key for.
@@ -421,9 +430,60 @@ async fn a_part_chosen_back_that_cannot_be_created_again_is_named_and_not_starte
         back.as_ref().is_ok_and(|back| back
             .unran
             .iter()
-            .any(|one| one.service == "prowlarr" && !one.because.is_empty())),
+            .any(|one| one.service == "prowlarr" && !one.because.why().is_empty())),
         "{back:?}"
     );
     assert!(runner.ran("rm"), "{:?}", runner.seen());
     assert!(!handed(&runner, "up", "prowlarr"), "{:?}", runner.seen());
+}
+
+/// The digest the project as last started gives `service`.
+fn digest(ctx: &crate::app::Ctx, service: &str) -> Option<String> {
+    let labels = crate::app::project::directory(ctx)?.join(crate::project::LABELS);
+    let labels: serde_norway::Value =
+        serde_norway::from_str(&std::fs::read_to_string(labels).ok()?).ok()?;
+    let labelled = labels.get("services")?.get(service)?.get("labels")?;
+    let digest = labelled.get(crate::ports::docker::ENTRY_LABEL)?.as_str()?;
+    Some(digest.to_owned())
+}
+
+/// A choice names each running service it starts again beside the part it stops and the part it
+/// starts, and none it leaves as it runs; a yes given to other services is refused.
+#[tokio::test]
+async fn a_choice_names_what_else_it_starts_again_and_is_agreed_to_with_it() {
+    let (mut ctx, _) = engine("started-again", 0);
+    let running = |up: &[&str]| Reporting::holding(up, Lifecycle::Running, Health::Healthy);
+    ctx.seams.engine = Arc::new(running(&["prowlarr", "radarr", "sonarr"]));
+    let there = agreed(&ctx, fill("indexer.search", "nzbhydra2")).await;
+    assert!(there.is_ok(), "{there:?}");
+    let (sonarr, radarr) = (digest(&ctx, "sonarr"), digest(&ctx, "radarr"));
+    assert!(sonarr.is_some() && radarr.is_some());
+    let labelled = |radarr: Option<&str>| {
+        Arc::new(
+            running(&["nzbhydra2", "radarr", "sonarr"])
+                .labelled("sonarr", sonarr.as_deref(), &[])
+                .labelled("radarr", radarr, &[]),
+        )
+    };
+
+    ctx.seams.engine = labelled(Some("another entry"));
+    let read = super::substituting(&ctx, &fill("indexer.search", "prowlarr")).await;
+
+    let named = read
+        .as_ref()
+        .map(|read| (read.substitution.stops.clone(), read.restarts.clone()));
+    assert_eq!(
+        named.ok(),
+        Some((vec!["nzbhydra2".to_owned()], vec!["radarr".to_owned()]))
+    );
+    ctx.seams.engine = labelled(radarr.as_deref());
+    let answering = crate::app::Filling {
+        agreement: read.ok().map(|read| read.agreement),
+        ..fill("indexer.search", "prowlarr")
+    };
+    let refused = super::substituting(&ctx, &answering).await;
+    assert_eq!(
+        refused.err().map(|why| why.code),
+        Some(crate::error::codes::wire::WIRING_MOVED)
+    );
 }

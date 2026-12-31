@@ -70,7 +70,7 @@ fn says(reversal: &Reversal, words: &str) -> bool {
     reversal
         .noted
         .iter()
-        .any(|one| one.target == "komga" && one.because.contains(words))
+        .any(|one| one.target == "komga" && one.because.why().contains(words))
 }
 
 #[tokio::test(start_paused = true)]
@@ -80,7 +80,7 @@ async fn an_install_undone_leaves_no_credential_in_its_files_and_no_container_of
         let (ctx, key, stamp) = installed(name, runner.clone(), left_over).await;
         assert!(!runner.ran("rm"), "{name}");
 
-        let undone = undo(&ctx, stamp).await;
+        let undone = undo(&ctx, stamp, &crate::app::putting_back::Agreed::Unasked).await;
 
         assert!(
             undone.as_ref().is_ok_and(
@@ -106,7 +106,7 @@ async fn an_undone_install_whose_containers_stay_says_they_may_still_run() {
     let runner = Keyed::answering(vec![("rm", Ok(engine_refused("busy")))], Ok(spoke("")));
     let (ctx, _, stamp) = installed("granted-undone-stayed", runner, false).await;
 
-    let undone = undo(&ctx, stamp).await;
+    let undone = undo(&ctx, stamp, &crate::app::putting_back::Agreed::Unasked).await;
 
     assert!(
         undone
@@ -124,7 +124,7 @@ async fn a_rehearsed_undo_of_an_install_says_its_containers_come_off_and_takes_n
     let (mut ctx, key, stamp) = installed("granted-rehearsed", runner.clone(), false).await;
     ctx.dry_run = true;
 
-    let undone = undo(&ctx, stamp).await;
+    let undone = undo(&ctx, stamp, &crate::app::putting_back::Agreed::Unasked).await;
 
     assert!(
         undone
@@ -144,7 +144,7 @@ async fn an_undone_install_names_each_file_it_could_not_clear_and_clears_the_res
     assert!(std::fs::remove_file(&file).is_ok());
     assert!(std::fs::create_dir_all(file.join("kept")).is_ok());
 
-    let undone = undo(&ctx, stamp).await;
+    let undone = undo(&ctx, stamp, &crate::app::putting_back::Agreed::Unasked).await;
 
     assert!(
         undone.as_ref().is_ok_and(|one| one
@@ -174,7 +174,9 @@ async fn an_undo_that_does_not_get_through_still_clears_its_files_and_says_what_
         let _ = std::fs::create_dir_all(journal.join("kept"));
     }));
 
-    let refused = undo(&ctx, stamp).await.err();
+    let refused = undo(&ctx, stamp, &crate::app::putting_back::Agreed::Unasked)
+        .await
+        .err();
 
     assert!(
         refused
@@ -217,7 +219,9 @@ async fn an_undo_is_refused_before_it_touches_anything_where_the_register_cannot
     let before = read(&secrets_file(&ctx));
     let unread = "the record of what is installed could not be read";
 
-    let refused = undo(&ctx, stamp).await.err();
+    let refused = undo(&ctx, stamp, &crate::app::putting_back::Agreed::Unasked)
+        .await
+        .err();
 
     assert!(
         refused
@@ -230,11 +234,12 @@ async fn an_undo_is_refused_before_it_touches_anything_where_the_register_cannot
     assert_eq!(read(&secrets_file(&ctx)), before);
 
     ctx.dry_run = true;
-    let rehearsed = undo(&ctx, stamp).await;
+    let rehearsed = undo(&ctx, stamp, &crate::app::putting_back::Agreed::Unasked).await;
     assert!(
-        rehearsed
-            .as_ref()
-            .is_ok_and(|one| one.noted.iter().any(|note| note.because.contains(unread))),
+        rehearsed.as_ref().is_ok_and(|one| one
+            .noted
+            .iter()
+            .any(|note| note.because.why().contains(unread))),
         "{rehearsed:?}"
     );
 }
@@ -395,7 +400,7 @@ async fn an_interrupted_install_undone_takes_its_containers_off_from_the_record_
     let runner = Arc::new(Recording::answering(Ok(spoke(""))));
     let (ctx, stamp) = interrupted("granted-interrupted", runner.clone()).await;
 
-    let undone = undo(&ctx, stamp).await;
+    let undone = undo(&ctx, stamp, &crate::app::putting_back::Agreed::Unasked).await;
 
     assert!(undone.is_ok(), "{undone:?}");
     assert!(runner.ran("rm"), "its containers were left running");
@@ -410,7 +415,9 @@ async fn an_interrupted_install_whose_kept_record_cannot_be_read_is_not_undone()
     let at = crate::settings::before::record_of(&ctx, "komga").unwrap_or_default();
     assert!(std::fs::write(&at, "{").is_ok());
 
-    let refused = undo(&ctx, stamp).await.err();
+    let refused = undo(&ctx, stamp, &crate::app::putting_back::Agreed::Unasked)
+        .await
+        .err();
 
     assert!(
         refused.as_ref().is_some_and(|problem| problem

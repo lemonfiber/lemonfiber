@@ -69,7 +69,11 @@ pub(super) fn restored(household: &HouseholdRestored) -> Lines {
         lines.put(plain(why));
     }
     for one in &household.household_noted {
-        lines.put(format!("  {}: {}", plain(&one.target), plain(&one.because)));
+        lines.put(format!(
+            "  {}: {}",
+            plain(&one.target),
+            plain(&one.because.to_the_operator())
+        ));
     }
     if household.household_shut.is_none() {
         lines.put(format!(

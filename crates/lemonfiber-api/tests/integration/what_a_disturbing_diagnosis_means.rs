@@ -80,6 +80,7 @@ fn a_disturbing_diagnosis_reaches_the_command_the_command_line_reaches() {
         Some(Command::Doctor(Diagnosing {
             narrowing: Narrowing::Suite,
             disruptive: true,
+            by_hand: true,
             accept: None,
         }))
     );
@@ -95,6 +96,7 @@ fn one_group_of_checks_is_disturbed_rather_than_all_of_them() {
         Some(Command::Doctor(Diagnosing {
             narrowing: Narrowing::Category(Category::Services),
             disruptive: true,
+            by_hand: true,
             accept: None,
         }))
     );
@@ -107,6 +109,7 @@ fn one_check_is_asked_for_by_the_name_its_finding_carries() {
         Some(Command::Doctor(Diagnosing {
             narrowing: Narrowing::Check(KILLSWITCH.to_owned()),
             disruptive: true,
+            by_hand: true,
             accept: None,
         }))
     );

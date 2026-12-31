@@ -112,6 +112,9 @@ pub struct Filler {
     /// Where the accounts that decide who holds it are kept, where its plugin's manifest
     /// names other services that keep them and the stack has been written to disk.
     pub accounts: Option<crate::plugin::Accounts>,
+    /// The host outside the stack that holds the accounts it answers for, where its plugin
+    /// names one.
+    pub accounts_at: Option<String>,
     /// The API it answers the stack's other services in, where it names one.
     pub native: Option<String>,
     /// The id of the stack's service it runs in the place of, where it does.
@@ -201,8 +204,6 @@ pub struct Fillers {
     services: Vec<Filler>,
     /// Each ask, the stack's in the order it declares them and then each plugin's.
     asks: Vec<Ask>,
-    /// Each link the stack makes by name, as the service it runs from and the one it names.
-    named: Vec<(String, String)>,
     /// The ordinal each service holds where two would share a credential's name.
     ordinals: Ordinals,
     /// What each of the stack's own services declares it provides and handles, by id,
@@ -277,15 +278,7 @@ impl Fillers {
             .map(|one| one.id.clone())
             .collect();
         services.retain(|one| !(one.origin == Origin::Bundled && stood_in.contains(&one.id)));
-        let settled = settle_trusting(manifest, installed, chosen, trusted);
-        let named = settled
-            .iter()
-            .filter_map(|wired| match &wired.reaches {
-                Reaches::ByName { service, .. } => Some((wired.by.clone(), service.clone())),
-                Reaches::Asked { .. } => None,
-            })
-            .collect();
-        let asks = settled
+        let asks = settle_trusting(manifest, installed, chosen, trusted)
             .into_iter()
             .filter_map(|wired| match wired.reaches {
                 Reaches::Asked {
@@ -309,7 +302,6 @@ impl Fillers {
         Self {
             services,
             asks,
-            named,
             ordinals: Ordinals::default(),
             declared: manifest
                 .services
@@ -338,7 +330,6 @@ impl Fillers {
         for ask in &mut self.asks {
             ask.fillers.retain(|one| !unmanaged.contains(&one.id));
         }
-        self.named.retain(|(from, _)| !unmanaged.contains(from));
         Self { unmanaged, ..self }
     }
 
@@ -383,16 +374,6 @@ impl Fillers {
     #[must_use]
     pub(crate) fn numbered(self, ordinals: Ordinals) -> Self {
         Self { ordinals, ..self }
-    }
-
-    /// The stack's own service that `by` is linked to by name, where the stack declares
-    /// such a link and runs that service, or the first-party service that stands in for
-    /// it: never another plugin's, whatever it stands in for.
-    #[must_use]
-    pub fn named_by(&self, by: &str) -> Option<&Filler> {
-        let (_, to) = self.named.iter().find(|(from, _)| from == by)?;
-        self.service(to)
-            .filter(|filler| matches!(filler.origin, Origin::Bundled) || filler.stands_in())
     }
 
     /// Every ask, the stack's in the order it declares them and then each plugin's.

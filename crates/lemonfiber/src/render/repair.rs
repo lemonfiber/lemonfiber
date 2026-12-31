@@ -3,6 +3,7 @@
 //! The outcome leads every line, because that is the question being answered: not whether
 //! lemonfiber ran something, but whether the fault is gone.
 
+use lemonfiber_core::app::putting_back::EVERYTHING;
 use lemonfiber_core::journal::Action;
 use lemonfiber_core::model::UndoneUpdate;
 use lemonfiber_core::repair::run::{Report, Reversal};
@@ -85,6 +86,26 @@ pub(crate) fn reversed(report: &Reversal) -> Lines {
             lines.put(format!("  {} — {}", undo.target, restoring(&undo.action)));
         }
     }
+    if !report.deletes.is_empty() {
+        lines.put(if report.rehearsed {
+            "Would delete files, and asks a yes of its own for it:"
+        } else {
+            "The files that went with it:"
+        });
+        for one in &report.deletes {
+            lines.put(format!(
+                "  {}.",
+                if report.rehearsed {
+                    one.said()
+                } else {
+                    one.outcome()
+                }
+            ));
+        }
+        if report.rehearsed {
+            lines.put(format!("  {EVERYTHING}"));
+        }
+    }
     // Said even when everything went back would be noise; said when anything did not is
     // the whole point of the report. An operator who asked for five things and got three
     // finds out here rather than by going and looking.
@@ -102,7 +123,10 @@ pub(crate) fn reversed(report: &Reversal) -> Lines {
     // not fail, so it is not what was left, and saying only that it went back would send
     // somebody looking for their files at an address that no longer names them.
     let update = report.update.iter().flat_map(UndoneUpdate::said);
-    let noted = report.noted.iter().map(|note| note.because.clone());
+    let noted = report
+        .noted
+        .iter()
+        .map(|note| note.because.to_the_operator());
     let worth_knowing: Vec<String> = update.chain(noted).collect();
     if !worth_knowing.is_empty() {
         lines.put("Worth knowing:");
@@ -202,7 +226,10 @@ fn restoring(action: &Action) -> String {
         ),
         Action::Unask {
             unit, reference, ..
-        } => format!("the {} {reference} removed from the curator", unit.noun()),
+        } => format!(
+            "the {} {reference} removed from the curator, which is asked to delete every file held for it",
+            unit.noun()
+        ),
         Action::Run {
             service,
             running: true,

@@ -37,7 +37,7 @@ pub struct Moved {
     pub taken: bool,
     /// Why it was not taken, where it was not.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub why: Option<String>,
+    pub why: Option<crate::error::Reason>,
     /// Each step after it that did not come through, carried to the act that took it, whose
     /// answer says what is left of them once it ends.
     #[serde(skip)]
@@ -344,7 +344,7 @@ pub(crate) async fn taken(
             service: one.offered.service.clone(),
             from: one.offered.from.clone(),
             taken,
-            why,
+            why: why.map(Into::into),
             unsettled,
             watched,
         });
@@ -367,7 +367,7 @@ pub(crate) async fn taken_alone(ctx: &Ctx, read: &[Read], approved: &[String]) -
                 service: one.offered.service.clone(),
                 from: one.offered.from.clone(),
                 taken: false,
-                why: Some(why.summary.clone()),
+                why: Some(why.summary.clone().into()),
                 unsettled: Vec::new(),
                 watched: None,
             })

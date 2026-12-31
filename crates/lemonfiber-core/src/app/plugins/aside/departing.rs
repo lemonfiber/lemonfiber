@@ -77,6 +77,7 @@ fn said(plugin: &str, at: &Path, becomes: &str) -> Noted {
              data, {becomes}. It may be the only copy of what {plugin} stored last. What is in \
              {plugin}'s own directory stays there: it may be older{accounts}, and installing \
              {plugin} again starts on it"
-        ),
+        )
+        .into(),
     }
 }

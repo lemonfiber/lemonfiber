@@ -326,6 +326,7 @@ async fn the_change_is_journalled_with_its_default_and_undone_with_its_egress() 
     let undone = crate::app::dispatch(
         Command::Undo {
             run: made.map(|one| one.at),
+            agreed: crate::app::putting_back::Agreed::Unasked,
         },
         &machine.ctx,
     )

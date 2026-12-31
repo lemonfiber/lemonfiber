@@ -84,7 +84,7 @@ pub(super) fn giving(given: &Given, rehearsed: bool) -> Lines {
         lines.put(format!(
             "  They were not all started again, so the fence of one may still be closed: {}; \
              lemonfiber up finishes it.",
-            plain(why)
+            plain(&why.to_the_operator())
         ));
     }
     if let Some(core) = &given.core {
@@ -167,7 +167,7 @@ pub(super) fn revoking(revoked: &Revoked, rehearsed: bool) -> Lines {
             Some(why) => lines.put(format!(
                 "  They were not all started again, so the fence of one may still be open: {}; \
                  lemonfiber up closes it.",
-                plain(why)
+                plain(&why.to_the_operator())
             )),
             None => lines.put("  Each fence is closed again."),
         }

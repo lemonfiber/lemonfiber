@@ -11,7 +11,7 @@ use lemonfiber_contract::Contracted;
 use lemonfiber_manifest::Manifest;
 
 use crate::app::Ctx;
-use crate::ports::service::Download;
+use crate::ports::service::{Download, Failure};
 use crate::wiring::{Filler, Fillers};
 
 use super::filled::{spoken, Spoken};
@@ -116,6 +116,8 @@ pub(crate) async fn download_targets(ctx: &Ctx, fillers: &Fillers) -> Vec<Downlo
 pub(crate) struct DeclaredDownload {
     /// The id its container runs under.
     pub id: String,
+    /// The protocol it moves.
+    pub protocol: Protocol,
     /// How the host asks it, or nothing where it cannot be asked over its protocol's
     /// contract.
     pub target: Option<DownloadTarget>,
@@ -135,6 +137,7 @@ pub(crate) async fn declared_downloads(ctx: &Ctx, fillers: &Fillers) -> Vec<Decl
         };
         declared.push(DeclaredDownload {
             id: filler.id.clone(),
+            protocol: moving,
             target: reached(ctx, filler, moving).await,
         });
     }
@@ -190,11 +193,19 @@ pub(crate) fn torrent_client(targets: &[DownloadTarget]) -> Option<Box<dyn torre
 /// and the free-space projection (which only sums what is still to land), so the
 /// two never read a client two different ways.
 pub(crate) async fn read_transfers(target: &DownloadTarget) -> Vec<Download> {
+    answered_transfers(target).await.unwrap_or_default()
+}
+
+/// One client's active downloads.
+///
+/// # Errors
+///
+/// Why the client did not say.
+pub(crate) async fn answered_transfers(target: &DownloadTarget) -> Result<Vec<Download>, Failure> {
     match target.client() {
         Downloading::Torrent(client) => client.transfers().await,
         Downloading::Usenet(client) => client.transfers().await,
     }
-    .unwrap_or_default()
 }
 
 /// The bytes the download clients among `fillers` still have to write, summed across

@@ -8,7 +8,7 @@ use lemonfiber_fixtures::support::{spoke, Recording, Reporting};
 use super::super::{document, on, recorded};
 use super::keeping::{held, kept, machine, made, root, updated, EARLIER, NEWER};
 use super::undoing::{describing, holding_accounts, last, moved, older_while_closed, why};
-use crate::app::putting_back::undo;
+use crate::app::plugins::tests::undo;
 use crate::app::Ctx;
 use crate::plugin::Installed;
 use crate::ports::docker::{Health, Lifecycle};

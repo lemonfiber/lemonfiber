@@ -382,7 +382,8 @@ fn unsaid_outside(plugin: &str) -> Noted {
             "it signs nobody in by a password, so the household's accounts are held outside this \
              computer: they stay as they are and nobody is kept out. Update {plugin} with \
              lemonfiber plugin update {plugin} {plugin}, so that this is known beforehand"
-        ),
+        )
+        .into(),
     }
 }
 
@@ -514,6 +515,7 @@ fn set_up_anew(plugin: &str, noted: bool, came: &Came) -> Result<Noted, String> 
              copied, is kept out of it, and nobody who has stopped administering it since could be \
              told, so they do so again",
             came.since
-        ),
+        )
+        .into(),
     })
 }

@@ -32,11 +32,11 @@ use built::{
     a_stack, a_substitution, a_word, manifest, what_is_wired, what_leaves,
 };
 use installed::what_is_installed;
-use invited::an_invitation;
+use invited::{an_administrator_reset, an_invitation};
 use keys::{
     a_device_key, a_key_claim, a_minted_key, every_device_key, every_key, metadata_imported,
 };
-use restored::{a_choice, a_leaver, foretold, staying_out};
+use restored::{a_choice, foretold, staying_out};
 use undone::an_undo;
 use watched::{a_subtitle_finder, a_watcher};
 use watching::{a_play, a_tune, the_channels, the_guide};
@@ -154,6 +154,24 @@ fn holding() -> Vec<Outcome> {
     ]
 }
 
+/// Somebody asked about before they are taken out of the household.
+fn somebody_taken_out() -> lemonfiber_core::model::HouseholdRemoval {
+    lemonfiber_core::model::HouseholdRemoval {
+        rehearsed: false,
+        name: "ana".to_owned(),
+        confirmed: false,
+        offer: "00000000-00000000-00000000".to_owned(),
+        requests: 1,
+        asks_through_the_request_service: true,
+        revoked: lemonfiber_core::model::Revoked::Nothing,
+        watch_history: "Their watch history goes with the account, and cannot be got back."
+            .to_owned(),
+        own_account: None,
+        taken_out: lemonfiber_core::ports::service::TakenOut::NotKnown,
+        findings: Vec::new(),
+    }
+}
+
 /// What the household watches, hears and asks for, and who is in it.
 fn household() -> Vec<Outcome> {
     vec![
@@ -174,6 +192,7 @@ fn household() -> Vec<Outcome> {
         Outcome::Copying(a_copy()),
         Outcome::Queue(healing::a_queue()),
         Outcome::Invitation(an_invitation()),
+        Outcome::AdministratorReset(an_administrator_reset()),
         Outcome::Handoff(lemonfiber_core::model::Handoff {
             name: "ana".to_owned(),
             state: lemonfiber_core::model::HandoffState::Connected,
@@ -202,8 +221,8 @@ fn household() -> Vec<Outcome> {
             }],
             rehearsed: false,
         }),
-        a_leaver(),
         a_choice(),
+        Outcome::Removal(somebody_taken_out()),
     ]
 }
 

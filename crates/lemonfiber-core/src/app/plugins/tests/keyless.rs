@@ -226,7 +226,7 @@ async fn an_update_put_back_once_its_key_went_says_that_a_seed_makes_another() {
     assert!(
         noted
             .iter()
-            .any(|one| one.target == TELLING && one.because.contains("lemonfiber seed")),
+            .any(|one| one.target == TELLING && one.because.why().contains("lemonfiber seed")),
         "{noted:?}"
     );
 }

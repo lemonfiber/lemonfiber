@@ -6,7 +6,7 @@ use lemonfiber_core::quality::Preset;
 use super::{alerts, diagnosing, moving, narrowed, walked};
 use super::{
     bundling, configuration, credentials, hosting, household, invitation, letting, quality, queue,
-    restarting, sharing, traced, Destination, Hostable, Keeping, Queueing, Wanted,
+    reissued, restarting, sharing, traced, Destination, Hostable, Keeping, Queueing, Wanted,
 };
 use crate::exit::USAGE;
 use lemonfiber::cli::{

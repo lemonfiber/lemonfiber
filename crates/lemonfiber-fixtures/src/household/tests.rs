@@ -70,11 +70,7 @@ async fn every_other_question_is_refused() {
         .await
         .is_err());
     assert!(household.unhold("a7f3", &aside).await.is_err());
-    assert!(household
-        .claim("ana", &crate::passwords::a_password(), "device")
-        .await
-        .is_err());
-    assert!(household.unclaim("a7f3").await.is_err());
+    assert!(household.lock_after("a7f3", 5).await.is_err());
     assert!(Household::withdraw(&*household, "a7f3").await.is_err());
     assert!(household
         .passwords_changed(crate::ports::moment(0))

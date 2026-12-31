@@ -97,6 +97,7 @@ fn holding(items: Vec<Item>) -> Manifest {
         foreign: Vec::new(),
         volume: None,
         coming: Vec::new(),
+        coming_unread: Vec::new(),
         outside: Vec::new(),
         backup: None,
         unbacked: None,

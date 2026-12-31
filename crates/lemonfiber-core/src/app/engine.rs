@@ -28,6 +28,7 @@ mod egressed;
 mod erasing;
 mod estimating;
 mod failing;
+mod falling;
 mod fenced;
 mod fetching;
 pub(crate) use fetching::{refusal as fetching_refusal, refused as fetching_refused};
@@ -53,7 +54,7 @@ mod remote;
 mod settling;
 mod status;
 mod stopping;
-pub(crate) use settling::{fell_short_into, settled_into, standing};
+pub(crate) use settling::{fell_short_into, lately, settled_into, stands};
 pub(crate) mod registry;
 mod streaming;
 mod switch;
@@ -67,10 +68,9 @@ pub(crate) use diagnosis::{assembled, assembling, examined, Stack};
 pub(crate) use erasing::erased;
 pub(crate) use fenced::held_back;
 pub(crate) use holding::{belonging, declaring, held_among, held_now, returning};
-pub(crate) use inflight::drained;
-pub use inflight::InFlightReport;
+pub(crate) use inflight::{coming_down, drained, Clients, Ways, GO_AHEAD};
 pub(crate) use inflight::{halt, said_interrupting, teardown};
-pub use inflight::{in_flight, in_flight_report, Unfinished, Waiting};
+pub use inflight::{in_flight, Because, InFlightReport, Unfinished, Unread, Waiting};
 pub use installing::{
     offline, unstarted, InstallOffered, InstallsAgreed, Offline, REFUSALS as INSTALL_REFUSALS,
 };
@@ -261,6 +261,7 @@ async fn readied(
         rehearsed: ctx.dry_run,
         status: None,
         compose_said: None,
+        down: Vec::new(),
         services: Vec::new(),
         condition: None,
         stack_edits,

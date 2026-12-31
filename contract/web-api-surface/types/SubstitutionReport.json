@@ -42,6 +42,12 @@
       ],
       "required": true
     },
+    "restarts": {
+      "type": [
+        "array[string]"
+      ],
+      "required": false
+    },
     "signing_in": {
       "type": [
         "null|string"

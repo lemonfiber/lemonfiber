@@ -113,9 +113,12 @@ async fn an_approval_the_installed_copy_was_never_given_is_asked_for() {
 
     assert!(
         matches!(refused.as_slice(), [one] if one
-            .why
-            .as_ref()
-            .is_some_and(|why| why.starts_with("its update asks for") && why.contains(RENDER))),
+        .why
+        .as_ref()
+        .is_some_and(|why| {
+            let why = why.why();
+            why.starts_with("its update asks for") && why.contains(RENDER)
+        })),
         "{refused:?}"
     );
     assert!(stayed.is_some_and(|one| !holds(EMBEDDED, &one)));
@@ -138,7 +141,7 @@ async fn an_update_that_does_not_hold_leaves_the_plugin_at_its_copy() {
         matches!(moved.as_slice(), [one] if !one.taken && one
             .why
             .as_ref()
-            .is_some_and(|why| why.starts_with("its update was put back"))),
+            .is_some_and(|why| why.why().starts_with("its update was put back"))),
         "{moved:?}"
     );
     assert_eq!(recorded(&ctx), was);

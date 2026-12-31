@@ -549,7 +549,7 @@ async fn re_pointing_where_data_lives_says_the_data_does_not_move_back() {
             .went_back
             .noted
             .iter()
-            .any(|note| note.because.contains("data does not move with it"))),
+            .any(|note| note.because.why().contains("data does not move with it"))),
         "and the reversal says plainly that the library stays where it was moved to"
     );
 }

@@ -67,10 +67,10 @@ async fn the_same_backup_goes_back_twice_with_a_repair_in_between() {
     );
     for done in [&first, &second] {
         assert_eq!(done.household_shut, None);
-        assert!(done
-            .household_noted
-            .iter()
-            .any(|one| one.because.contains("sign out the ones you do not know")));
+        assert!(done.household_noted.iter().any(|one| one
+            .because
+            .why()
+            .contains("sign out the ones you do not know")));
     }
     let given: Vec<_> = media::asked(&machine.http.requests(), "replace_admin_password")
         .iter()

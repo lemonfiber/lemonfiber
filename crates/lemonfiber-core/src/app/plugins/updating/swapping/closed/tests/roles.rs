@@ -41,7 +41,7 @@ async fn demoted(
     let Some((came, out)) = keeping_out(&ctx, &staying).await else {
         unreachable!("the media server is installed");
     };
-    let said = out.said.into_iter().map(|one| one.because).collect();
+    let said = out.said.into_iter().map(|one| one.because.why()).collect();
     (came, said, http)
 }
 
@@ -169,6 +169,7 @@ async fn a_refusal_to_switch_somebody_off_is_judged_by_what_is_read_back() {
         off.as_ref().is_some_and(|(came, out)| came.is_ok()
             && out.said.iter().any(|one| one
                 .because
+                .why()
                 .contains("switch the account on and take the role from them"))),
         "{off:?}"
     );
@@ -179,7 +180,7 @@ async fn a_refusal_to_switch_somebody_off_is_judged_by_what_is_read_back() {
             && out
                 .said
                 .iter()
-                .any(|one| one.because.contains("they sign in as a member"))),
+                .any(|one| one.because.why().contains("they sign in as a member"))),
         "{taken:?}"
     );
 
@@ -191,6 +192,72 @@ async fn a_refusal_to_switch_somebody_off_is_judged_by_what_is_read_back() {
             )),
         "{kept:?}"
     );
+}
+
+/// What an undo came to where `older` is in the older data beside lemonfiber's own account, each of
+/// `now` is in the household still and each of `removed` was taken out by lemonfiber, the media
+/// server refusing to switch anybody off or take anybody out.
+async fn refusing(
+    name: &str,
+    older: &[Member],
+    now: &[Member],
+    removed: &[&str],
+) -> (Result<(), String>, super::KeptOut) {
+    let (ctx, _) = house(name, true);
+    let mut own = media::member("own", "admin", true);
+    own.access.administrator = true;
+    let all = [std::slice::from_ref(&own), older].concat();
+    let mut routes = media::household(&all, &own, &[]);
+    for operation in ["suspend", "withdraw"] {
+        routes.insert(0, (media::identity(operation), vec![media::refusing()]));
+    }
+    let staying = Staying {
+        now: Some([std::slice::from_ref(&own), now].concat()),
+        removed: removed.iter().map(|id| (*id).to_owned()).collect(),
+        ..Staying::default()
+    };
+    let came = keeping_out(&ctx.with_http(Fake::by_path_in_turn(routes)), &staying).await;
+    came.unwrap_or_else(|| unreachable!("the media server is installed"))
+}
+
+/// An undo is turned back for good only where everybody who is left in the older data administers
+/// it and is not switched off for that. With one other among them another try may end differently,
+/// so it is turned back until then, naming each.
+#[tokio::test(start_paused = true)]
+async fn an_undo_ends_for_good_only_where_all_who_are_left_are_such_administrators() {
+    let member = |id: &str, name: &str| media::member(id, name, true);
+    let ruling = |id: &str, name: &str| {
+        let mut one = member(id, name);
+        one.access.administrator = true;
+        one
+    };
+    let (bea, dora) = (ruling("b8e4", "Bea"), ruling("d0d0", "Dora"));
+    let demoted = [member("b8e4", "Bea"), member("d0d0", "Dora")];
+    let good = "ends the same way";
+
+    let all = [bea.clone(), dora.clone()];
+    let (came, out) = refusing("closed-left-all", &all, &demoted, &[]).await;
+    let why = came.err().unwrap_or_default();
+    assert!(out.is_lasting, "{why}");
+    assert!(
+        why.contains("Bea administers") && why.contains("Dora administers") && why.contains(good),
+        "{why}"
+    );
+
+    let mixed = [bea.clone(), member("c1a2", "Carl")];
+    let (came, out) = refusing("closed-left-mixed", &mixed, &demoted, &[]).await;
+    let why = came.err().unwrap_or_default();
+    assert!(!out.is_lasting, "{why}");
+    assert!(
+        why.contains("Bea: ") && why.contains("Carl: ") && !why.contains(good),
+        "{why}"
+    );
+
+    let removed = [bea, dora];
+    let (came, out) = refusing("closed-left-removed", &removed, &demoted, &["d0d0"]).await;
+    let why = came.err().unwrap_or_default();
+    assert!(!out.is_lasting, "{why}");
+    assert!(why.contains("Dora: ") && !why.contains(good), "{why}");
 }
 
 /// An administrator switched off for another reason is not switched on again.
@@ -213,7 +280,7 @@ async fn an_administrator_who_left_stays_off() {
 
     let said = |words: &str| {
         came.as_ref().is_some_and(|(came, out)| {
-            came.is_ok() && out.said.iter().any(|one| one.because.contains(words))
+            came.is_ok() && out.said.iter().any(|one| one.because.why().contains(words))
         })
     };
     assert!(said("they were not in the household any more"), "{came:?}");
@@ -257,8 +324,9 @@ async fn what_stops_and_whose_accounts_are_switched_off_is_said_beforehand() {
             "{said:?}"
         );
         assert!(
-            said.iter().any(|one| one.because.contains("switched off")
-                && one.because.contains("comes back without that role")),
+            said.iter()
+                .any(|one| one.because.why().contains("switched off")
+                    && one.because.why().contains("comes back without that role")),
             "{said:?}"
         );
     }

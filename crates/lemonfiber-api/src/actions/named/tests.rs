@@ -41,6 +41,8 @@ fn everything(confirm: bool) -> Arguments {
         libraries: vec!["Films".to_owned()],
         age_limit: Some(12),
         unrated: Some("allow".to_owned()),
+        with_code: true.into(),
+        lost: true.into(),
         key: Some("DATA_ROOT".to_owned()),
         secret: Some("vpn:private-key".to_owned()),
         value: Some(Handed("/srv".to_owned())),

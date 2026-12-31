@@ -2,12 +2,19 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use super::{in_flight, interrupting, stopped_beside};
+use super::{
+    coming_down, in_flight, interrupting, said_interrupting, stopped_beside, Because, Clients,
+    InFlightReport, Unread,
+};
 use crate::app::Ctx;
 use crate::config::{Protocols, Settings};
+use crate::dashboard::Protocol;
+use crate::ports::docker::{Health, Lifecycle};
 use crate::ports::http::Http;
 use crate::test_support::{a_context, env_without_password, nowhere, torrent, usenet};
+use lemonfiber_fixtures::heard::Heard;
 use lemonfiber_fixtures::http::Fake;
+use lemonfiber_fixtures::support::Reporting;
 
 /// The forms an operator names, as the engine takes them.
 fn named(forms: &[&str]) -> Vec<String> {
@@ -51,7 +58,7 @@ async fn a_form_holding_no_client_asks_nothing_at_all() {
 
     let found = in_flight(&ctx, &named(&["search"]), &[]).await;
 
-    assert!(found.is_empty());
+    assert!(found.quiet());
     assert!(
         fake.requests().is_empty(),
         "a form with no download client made requests anyway"
@@ -67,6 +74,7 @@ async fn both_clients_say_what_they_are_working_on() {
     let found = in_flight(&ctx, &named(&["dl"]), &[]).await;
 
     let names: Vec<&str> = found
+        .downloads
         .iter()
         .map(|download| download.name.as_str())
         .collect();
@@ -92,13 +100,8 @@ async fn what_is_in_flight_is_read_through_dispatch() {
     )
     .await;
 
-    assert!(!direct.is_empty());
-    assert_eq!(
-        read,
-        Ok(crate::app::Outcome::InFlight(super::InFlightReport {
-            downloads: direct
-        }))
-    );
+    assert!(!direct.quiet());
+    assert_eq!(read, Ok(crate::app::Outcome::InFlight(direct)));
 }
 
 /// Naming a download client asks that client alone, so a stop of one service is told only
@@ -112,6 +115,7 @@ async fn naming_a_service_asks_that_client_alone() {
     let found = in_flight(&ctx, &named(&["dl"]), &named(&[torrent::PLUGIN])).await;
 
     let names: Vec<&str> = found
+        .downloads
         .iter()
         .map(|download| download.name.as_str())
         .collect();
@@ -155,6 +159,156 @@ async fn interrupted_beside_theirs(tag: &str, joins: &[&str], services: &[&str])
     }
 }
 
+/// The torrent client of somebody else's plugin, which `lifecycle` says of, named by a stop
+/// of its service, where it does not answer.
+async fn unread_of_theirs(tag: &str, lifecycle: Option<Lifecycle>) -> InFlightReport {
+    let env = env_without_password(tag);
+    let settings = Settings {
+        env_file: Some(env.to_path_buf()),
+        ..Settings::default()
+    };
+    let mut ctx = torrent::reaching_theirs(
+        a_context()
+            .settings(settings)
+            .build()
+            .with_patience(Duration::ZERO)
+            .with_http(Fake::silent() as Arc<dyn Http>),
+        &["dl"],
+    );
+    ctx.seams.engine = match lifecycle {
+        Some(state) => Arc::new(Reporting::holding(
+            &[torrent::THEIR_CLIENT],
+            state,
+            Health::Healthy,
+        )),
+        None => Arc::new(Reporting::absent()),
+    };
+    in_flight(&ctx, &[], &named(&[torrent::THEIR_CLIENT])).await
+}
+
+/// A client that runs and does not answer is named by the service a stop interrupts, and
+/// one the engine cannot speak for as well.
+#[tokio::test]
+async fn a_client_that_does_not_answer_is_named() {
+    for lifecycle in [
+        Some(Lifecycle::Running),
+        Some(Lifecycle::Paused),
+        Some(Lifecycle::Restarting),
+        None,
+    ] {
+        let found = unread_of_theirs("in-flight-silent", lifecycle).await;
+
+        assert_eq!(
+            found,
+            InFlightReport {
+                downloads: Vec::new(),
+                unread: vec![Unread {
+                    service: torrent::THEIR_CLIENT.to_owned(),
+                    protocol: Protocol::Torrent,
+                    because: Because::Unasked,
+                }],
+            },
+            "{lifecycle:?}"
+        );
+        assert!(!found.quiet());
+    }
+}
+
+/// A client that answers with a refusal is named as one that answered, and one nothing came
+/// back from as one that did not.
+#[tokio::test]
+async fn a_client_that_refuses_is_told_apart_from_one_that_does_not_answer() {
+    let (at, _) = torrent::transfers(&[]);
+    for (answer, because) in [
+        (torrent::refusing(), Because::Refused),
+        (torrent::unavailable(), Because::Silent),
+        (
+            lemonfiber_fixtures::http::Answer::unreached("nothing answered"),
+            Because::Silent,
+        ),
+    ] {
+        let env = env_without_password("in-flight-refusing");
+        let settings = Settings {
+            env_file: Some(env.to_path_buf()),
+            ..Settings::default()
+        };
+        let ctx = torrent::reaching_theirs(
+            a_context()
+                .settings(settings)
+                .build()
+                .with_patience(Duration::ZERO)
+                .with_http(Fake::by_path(vec![(at, answer)]) as Arc<dyn Http>),
+            &["dl"],
+        );
+
+        let found = in_flight(&ctx, &[], &named(&[torrent::THEIR_CLIENT])).await;
+
+        let why: Vec<Because> = found.unread.iter().map(|one| one.because).collect();
+        assert_eq!(why, vec![because]);
+    }
+}
+
+/// Asked over one protocol, the clients of the other are asked nothing, however they stand.
+#[tokio::test]
+async fn asking_over_one_protocol_asks_no_client_of_the_other() {
+    let fake = usenet::beside_torrents(&[torrent::carrying()], &[usenet::carrying()]);
+    let env = env_without_password("in-flight-moving");
+    let ctx = reaching(Arc::clone(&fake) as Arc<dyn Http>, Some(env.to_path_buf()));
+
+    let found = coming_down(&ctx, Clients::Moving(&[Protocol::Usenet])).await;
+
+    let names: Vec<&str> = found
+        .downloads
+        .iter()
+        .map(|download| download.name.as_str())
+        .collect();
+    assert_eq!(names, vec![usenet::CARRIED]);
+    assert!(found.unread.is_empty(), "{found:?}");
+    let asked = |operation: &str| {
+        fake.requests()
+            .iter()
+            .any(|request| request.url.contains(operation))
+    };
+    assert!(!asked(torrent::operation("transfers")));
+}
+
+/// What starts a service again says of a client there that did not answer that it cannot be
+/// told what is interrupted.
+#[tokio::test]
+async fn a_restart_names_a_client_that_did_not_answer() {
+    let env = env_without_password("in-flight-said");
+    let settings = Settings {
+        env_file: Some(env.to_path_buf()),
+        ..Settings::default()
+    };
+    let heard = Arc::new(Heard::default());
+    let ctx = torrent::reaching_theirs(
+        a_context()
+            .settings(settings)
+            .build()
+            .with_patience(Duration::ZERO)
+            .with_http(Fake::silent() as Arc<dyn Http>)
+            .with_narrator(Arc::clone(&heard) as Arc<dyn crate::ports::Narrator>),
+        &["dl"],
+    );
+
+    said_interrupting(&ctx, "guard starts again", &named(&[torrent::THEIR_CLIENT])).await;
+
+    let said = heard.said();
+    assert_eq!(said.len(), 2, "{said:?}");
+    assert!(said.concat().contains(torrent::THEIR_CLIENT), "{said:?}");
+}
+
+/// A client the engine says does not run has nothing a stop interrupts.
+#[tokio::test]
+async fn a_client_that_does_not_run_is_not_named() {
+    for lifecycle in [Lifecycle::Exited, Lifecycle::Created, Lifecycle::Dead] {
+        let found = unread_of_theirs("in-flight-stopped", Some(lifecycle)).await;
+
+        assert!(found.quiet(), "{lifecycle:?}: {found:?}");
+    }
+}
+
 /// A plugin's own service is asked by its id, the client and the adapter in front of it
 /// alike, as the reading of its removal names them.
 #[tokio::test]
@@ -164,6 +318,46 @@ async fn naming_a_plugins_own_service_names_what_it_is_carrying() {
 
         assert_eq!(found, vec![torrent::CARRIED], "{service}");
     }
+}
+
+/// A client declared to run beside a service stops with it, so a stop naming that service
+/// alone names what the client is carrying.
+#[tokio::test]
+async fn a_client_that_stops_with_a_named_service_is_asked_with_it() {
+    let env = env_without_password("in-flight-with");
+    let settings = Settings {
+        env_file: Some(env.to_path_buf()),
+        ..Settings::default()
+    };
+    let ctx = torrent::reaching_theirs(
+        a_context()
+            .settings(settings)
+            .build()
+            .with_patience(Duration::ZERO)
+            .with_http(
+                Fake::by_path(vec![torrent::transfers(&[torrent::carrying()])]) as Arc<dyn Http>,
+            ),
+        &["dl"],
+    );
+    let named_alone = in_flight(&ctx, &[], &named(&["guard"])).await;
+    if let Some(mut theirs) = torrent::theirs(&["dl"]) {
+        for placed in &mut theirs.services {
+            if placed.service == torrent::THEIR_CLIENT {
+                placed.fields.with = Some("guard".to_owned());
+            }
+        }
+        torrent::THEIRS.moved_in_as(&ctx, theirs);
+    }
+
+    let found = in_flight(&ctx, &[], &named(&["guard"])).await;
+
+    assert!(named_alone.quiet(), "{named_alone:?}");
+    let names: Vec<&str> = found
+        .downloads
+        .iter()
+        .map(|download| download.name.as_str())
+        .collect();
+    assert_eq!(names, vec![torrent::CARRIED]);
 }
 
 /// A plugin naming only forms the stack no longer declares joins no plan, and a stop of its
@@ -201,7 +395,7 @@ async fn naming_services_holding_no_client_asks_nothing_at_all() {
 
     let found = in_flight(&ctx, &named(&["dl"]), &named(&["no-such-service"])).await;
 
-    assert!(found.is_empty(), "{found:?}");
+    assert!(found.quiet(), "{found:?}");
     assert!(
         fake.requests().is_empty(),
         "services holding no download client made requests anyway"
@@ -214,7 +408,7 @@ async fn a_download_that_has_finished_is_not_in_flight() {
     let env = env_without_password("finished");
     let ctx = reaching(Arc::clone(&fake) as Arc<dyn Http>, Some(env.to_path_buf()));
 
-    assert!(in_flight(&ctx, &named(&["dl"]), &[]).await.is_empty());
+    assert!(in_flight(&ctx, &named(&["dl"]), &[]).await.quiet());
 }
 
 /// A client already on its way down cannot be asked, and a teardown blocked on
@@ -223,7 +417,7 @@ async fn a_download_that_has_finished_is_not_in_flight() {
 async fn a_client_that_will_not_answer_contributes_nothing() {
     let ctx = reaching(Fake::silent(), None);
 
-    assert!(in_flight(&ctx, &named(&["dl"]), &[]).await.is_empty());
+    assert!(in_flight(&ctx, &named(&["dl"]), &[]).await.quiet());
 }
 
 #[tokio::test]
@@ -238,7 +432,7 @@ async fn a_stack_that_cannot_be_read_finds_nothing() {
         .build()
         .with_http(Fake::silent());
 
-    assert!(in_flight(&ctx, &named(&["dl"]), &[]).await.is_empty());
+    assert!(in_flight(&ctx, &named(&["dl"]), &[]).await.quiet());
 }
 
 #[tokio::test]
@@ -247,7 +441,7 @@ async fn a_form_the_stack_does_not_declare_finds_nothing() {
 
     assert!(in_flight(&ctx, &named(&["no-such-form"]), &[])
         .await
-        .is_empty());
+        .quiet());
 }
 
 /// A plugin the bundle installs stops with the stack profile its bundle entry names,

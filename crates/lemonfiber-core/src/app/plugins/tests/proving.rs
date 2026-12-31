@@ -747,6 +747,7 @@ fn a_proof_of_a_held_back_service_is_owed_and_left_out_of_what_held() {
         asks: String::new(),
         why: String::new(),
         came_to,
+        said: Vec::new(),
     };
     let stated = vec![
         proof("asked", "running", Some(Verdict::Passed)),

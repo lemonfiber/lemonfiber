@@ -103,6 +103,42 @@ pub(crate) async fn admits(ctx: &Ctx) -> Result<(), Box<Problem>> {
     ))
 }
 
+/// The volumes measured now, asking no download client: the data location, and where the
+/// services keep their own files. None where there is no data location or the stack cannot be
+/// read.
+pub(crate) async fn volumes(ctx: &Ctx) -> Vec<Volume> {
+    watched(ctx, false)
+        .await
+        .map(|watched| watched.volumes)
+        .unwrap_or_default()
+}
+
+/// What the disk the services keep their files on says of one that does not start, where so
+/// little is left on it that this may be why; nothing where there is room, or it cannot be
+/// read.
+pub(crate) async fn no_room_to_start(ctx: &Ctx) -> Option<String> {
+    volumes(ctx)
+        .await
+        .into_iter()
+        .find(|volume| volume.role == Role::Services && volume.level >= Level::Critical)
+        .and_then(|volume| {
+            volume.free.map(|free| {
+                format!(
+                    "only {} is free at {}, where the services keep their own files, and a \
+                     service may need more than that to start",
+                    crate::bytes::humanize(free),
+                    volume.at
+                )
+            })
+        })
+}
+
+/// Each volume measured now that is low, fullest first, asking no download client. One that
+/// holds both the films and the services' own files is in it once.
+pub(crate) async fn low(ctx: &Ctx) -> Vec<Volume> {
+    crate::space::low(volumes(ctx).await)
+}
+
 /// Whether the data location stands at `critical` or fuller, projecting what the download
 /// clients still have to land on it: full, or projected to fill imminently.
 ///

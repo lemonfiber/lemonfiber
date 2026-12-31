@@ -48,7 +48,11 @@ pub(crate) fn reversal(put_back: &Reversal) -> Lines {
     // would send an operator looking for their files at an address that no longer
     // names them.
     for note in &put_back.noted {
-        lines.put(format!("      {} — {}", note.target, note.because));
+        lines.put(format!(
+            "      {} — {}",
+            note.target,
+            note.because.to_the_operator()
+        ));
     }
     lines
 }
@@ -114,7 +118,7 @@ pub(super) fn undone(undo: &Undo) -> String {
         Action::Unask {
             unit, reference, ..
         } => format!(
-            "asked the curator to remove the {} {reference}",
+            "asked the curator to remove the {} {reference} and to delete every file held for it",
             unit.noun()
         ),
         Action::Run {

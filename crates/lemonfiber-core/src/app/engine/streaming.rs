@@ -5,6 +5,8 @@
 //! apart from the engine work beside them because the shape of the answer is different:
 //! everything else there runs a thing and then says what happened.
 
+mod hiding;
+
 use tokio::sync::mpsc::Receiver;
 
 use super::{compose, Ctx};
@@ -78,7 +80,9 @@ pub struct LogsReport {
     pub lines: u64,
 }
 
-/// Read the logs `asked` names, saying each line through the narrator as it arrives.
+/// Read the logs `asked` names, saying each line through the narrator as it arrives, with
+/// every value the secret store has held since the read began withheld, and says first where
+/// that store cannot be read.
 ///
 /// # Errors
 ///
@@ -88,14 +92,16 @@ pub(crate) async fn read(ctx: &Ctx, asked: &ReadingLogs) -> Result<LogsReport, B
         tail: asked.tail,
         follow: asked.follow,
     };
-    let mut lines = logs(ctx, &asked.forms, &asked.services, query).await?;
+    let mut hiding = hiding::Hiding::new();
+    let unread = hiding.renewed(ctx);
+    let lines = logs(ctx, &asked.forms, &asked.services, query).await?;
     ctx.narrator.logs_opened().await;
-    let mut seen = 0_u64;
-    while let Some(line) = lines.recv().await {
-        seen += 1;
-        ctx.narrator.logged(&line).await;
+    if let Some(told) = unread {
+        ctx.narrator.logged(&told).await;
     }
-    Ok(LogsReport { lines: seen })
+    Ok(LogsReport {
+        lines: hiding.handed_on(ctx, lines).await,
+    })
 }
 
 /// The same scrollback, drained and put in the order the containers say it happened.

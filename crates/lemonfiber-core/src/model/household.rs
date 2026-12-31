@@ -189,8 +189,9 @@ pub enum MemberStanding {
     /// Offered, and the offer still stands: nobody has set a password yet.
     Invited,
     /// Offered, and the offer ran out before anybody claimed it. The stack takes it back
-    /// within a minute: an account nobody was seen in is removed and still listed as
-    /// this until the next invitation, and a reset is switched off and kept.
+    /// within a minute. An account lemonfiber made that nobody was in is removed, where the
+    /// media server tells that nobody chose a password, and still listed as this until the
+    /// next invitation. Any other is switched off and kept.
     Expired,
     /// Offered, and the person refused it at its decline address. The account is kept,
     /// switched off, until the operator removes it or reissues it; no sweep takes it

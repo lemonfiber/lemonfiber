@@ -68,7 +68,7 @@ async fn an_undo_names_whose_older_password_works_in_its_own_answer_alone() {
     let named: Vec<&str> = undone
         .noted
         .iter()
-        .filter(|one| one.because.contains(AGAIN))
+        .filter(|one| one.because.why().contains(AGAIN))
         .map(|one| one.target.as_str())
         .collect();
     assert_eq!(named, ["Ada"]);
@@ -97,9 +97,12 @@ async fn an_undo_that_cannot_tell_whose_password_changed_says_so() {
     let (undone, _, _) = undone("naming-untold", media::refusing()).await;
 
     let mut noted = undone.noted.iter();
-    let said = noted.find(|one| one.because.contains("whose password was changed"));
-    let because = said.map(|one| one.because.as_str()).unwrap_or_default();
+    let said = noted.find(|one| one.because.why().contains("whose password was changed"));
+    let because = said.map(|one| one.because.why()).unwrap_or_default();
     assert!(because.contains("did not say"), "{:?}", undone.noted);
     assert!(because.contains("nobody can be named"), "{because}");
-    assert!(undone.noted.iter().all(|one| !one.because.contains(AGAIN)));
+    assert!(undone
+        .noted
+        .iter()
+        .all(|one| !one.because.why().contains(AGAIN)));
 }

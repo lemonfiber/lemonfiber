@@ -184,7 +184,7 @@ async fn settled(ctx: &Ctx, claim: &Claim, aside: &Aside) -> Result<(), Box<Prob
     }
     match register.holds(&was.plugin) {
         None => {
-            let moved = departing::gone(ctx, &was.plugin).map(|moved| moved.because);
+            let moved = departing::gone(ctx, &was.plugin).map(|moved| moved.because.why());
             let _ = OptionFuture::from(moved.as_ref().map(|said| ctx.narrator.say(said))).await;
             return Ok(());
         }
@@ -206,7 +206,7 @@ async fn settled(ctx: &Ctx, claim: &Claim, aside: &Aside) -> Result<(), Box<Prob
     let (back, restored) = put_back(ctx, aside, &register, (&stack, Since::Kept)).await;
     if restored.placed {
         for noted in &back.noted {
-            let said = format!("{}: {}", noted.target, noted.because);
+            let said = format!("{}: {}", noted.target, noted.because.to_the_operator());
             ctx.narrator.say(&said).await;
         }
         let_in(ctx, aside).await;

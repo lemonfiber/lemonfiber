@@ -5,6 +5,7 @@ use std::time::Duration;
 
 use tokio::time::Instant;
 
+use crate::app::members::{self, Stands};
 use crate::app::Ctx;
 use crate::ports::service::Household;
 
@@ -17,29 +18,20 @@ pub trait AtHand: Send + Sync {
     /// The household as it stands now, or nothing where there is none to ask.
     async fn now(&self, ctx: &Ctx) -> Option<Arc<dyn Household>>;
 
-    /// Whether the household vouches for whoever holds account `id` now, having just
-    /// proved its password.
-    fn vouches_for(&self, ctx: &Ctx, id: &str) -> bool;
-
-    /// Whether `token` claims the invitation standing on account `id` now.
-    async fn offers_claim(&self, _ctx: &Ctx, _id: &str, _token: &str) -> bool {
-        false
-    }
-
-    /// Spend the claim on account `id`'s invitation, where there is a record to spend it
-    /// from.
-    fn claim_spent(&self, _ctx: &Ctx, _id: &str) {}
+    /// How whoever holds account `id` now stands with the household, having just proved its
+    /// password.
+    async fn stands(&self, ctx: &Ctx, id: &str) -> Stands;
 }
 
-/// One household, the same at every asking, vouching for everybody it signs in.
+/// One household, the same at every asking, with everybody it signs in a member of it.
 #[async_trait::async_trait]
 impl AtHand for Arc<dyn Household> {
     async fn now(&self, _: &Ctx) -> Option<Arc<dyn Household>> {
         Some(Arc::clone(self))
     }
 
-    fn vouches_for(&self, _: &Ctx, _: &str) -> bool {
-        true
+    async fn stands(&self, _: &Ctx, _: &str) -> Stands {
+        Stands::In
     }
 }
 
@@ -49,19 +41,11 @@ pub struct Stacked;
 #[async_trait::async_trait]
 impl AtHand for Stacked {
     async fn now(&self, ctx: &Ctx) -> Option<Arc<dyn Household>> {
-        crate::app::members::household(ctx).await
+        members::household(ctx).await
     }
 
-    fn vouches_for(&self, ctx: &Ctx, id: &str) -> bool {
-        crate::app::members::vouched_for(ctx, id)
-    }
-
-    async fn offers_claim(&self, ctx: &Ctx, id: &str, token: &str) -> bool {
-        crate::app::members::offers_claim(ctx, id, token).await
-    }
-
-    fn claim_spent(&self, ctx: &Ctx, id: &str) {
-        crate::app::members::claim_spent(ctx, id);
+    async fn stands(&self, ctx: &Ctx, id: &str) -> Stands {
+        members::stands(ctx, id).await
     }
 }
 
@@ -103,16 +87,8 @@ impl AtHand for Remembered {
         opened
     }
 
-    fn vouches_for(&self, ctx: &Ctx, id: &str) -> bool {
-        self.asked.vouches_for(ctx, id)
-    }
-
-    async fn offers_claim(&self, ctx: &Ctx, id: &str, token: &str) -> bool {
-        self.asked.offers_claim(ctx, id, token).await
-    }
-
-    fn claim_spent(&self, ctx: &Ctx, id: &str) {
-        self.asked.claim_spent(ctx, id);
+    async fn stands(&self, ctx: &Ctx, id: &str) -> Stands {
+        self.asked.stands(ctx, id).await
     }
 }
 
@@ -133,23 +109,14 @@ pub(super) async fn opened(ctx: &Ctx) -> Option<Arc<dyn Household>> {
     .flatten()
 }
 
-/// Whether the household vouches for account `id`, asked on a thread made for blocking.
-pub(super) async fn vouched(ctx: &Ctx, id: &str) -> bool {
+/// How account `id` stands with the household, asked on a thread made for blocking.
+pub(super) async fn standing(ctx: &Ctx, id: &str) -> Stands {
     let (ctx, id) = (ctx.clone(), id.to_owned());
-    tokio::task::spawn_blocking(move || ctx.admitting.household.vouches_for(&ctx, &id))
-        .await
-        .unwrap_or(false)
-}
-
-/// Whether `token` claims account `id`'s invitation, asked on a thread made for blocking.
-pub(super) async fn claimable(ctx: &Ctx, id: &str, token: &str) -> bool {
-    let (ctx, id, token) = (ctx.clone(), id.to_owned(), token.to_owned());
     tokio::task::spawn_blocking(move || {
-        tokio::runtime::Handle::current()
-            .block_on(ctx.admitting.household.offers_claim(&ctx, &id, &token))
+        tokio::runtime::Handle::current().block_on(ctx.admitting.household.stands(&ctx, &id))
     })
     .await
-    .unwrap_or(false)
+    .unwrap_or(Stands::NotKnown)
 }
 
 /// The display name of account `id`, where the household holds it.

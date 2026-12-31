@@ -7,6 +7,7 @@ use std::path::Path;
 
 use super::super::core::Core;
 use super::super::door::{settled, Behind};
+use super::super::invited::link;
 use super::super::starting::started_with;
 use super::super::{applied, bridged, step, waited, Substitution, IDENTIFIES, MEMBER};
 use super::{held_to, running, updated, NOTHING_FETCHED, RUNS_WITHIN};
@@ -36,9 +37,6 @@ const GUARD: &str = "door";
 
 /// What the media server says of itself to anybody, and what that holds.
 const SAID: (&str, &str) = ("/System/Info/Public", "ServerName");
-
-/// The password the member chooses, on a server made for this run.
-const CHOSEN: &str = "chosen-by-the-arm";
 
 /// Update the plugin at `earlier` to `later` in a stack this build sets up beneath `root`,
 /// undo the update, and undo that, the household held to being let in each time by the
@@ -75,38 +73,41 @@ pub fn run(root: &Path, (earlier, later): (&Path, &Path)) {
         Some(SERVICES[1]),
         "the household does not sign in through what it watches on"
     );
-    step(&core.run(&["invite", MEMBER], ""), "invite");
+    let invited = core.run(&["invite", MEMBER], "");
+    step(&invited, "invite");
     let behind = Behind::of(&core, &FORMS, &[earlier.to_path_buf()]);
     assert!(behind.is_some(), "nothing guards the household's streams");
     let Some(behind) = behind else {
         return;
     };
-    behind.chooses(&core, MEMBER, CHOSEN);
-    let before = reached(&core, &behind);
+    let chosen = behind.chooses(&core, (MEMBER, &link(&invited)));
+    assert!(chosen.is_some(), "{MEMBER} is not held there");
+    let chosen = chosen.unwrap_or_default();
+    let before = reached(&core, &behind, &chosen);
 
     let update = ["plugin", "update", PLUGIN, &later.to_string_lossy()];
     held_to(&core.approved(&update), "update");
-    let after = reached(&core, &behind);
+    let after = reached(&core, &behind, &chosen);
     for (was, is) in before.iter().zip(&after) {
         assert_ne!(was, is, "the update moved no image");
     }
 
     step(&core.run(&["undo", &updated(&core, PLUGIN)], ""), "undo");
-    assert_eq!(reached(&core, &behind), before);
+    assert_eq!(reached(&core, &behind, &chosen), before);
 
     let again = core.run(&["undo", &updated(&core, PLUGIN)], "");
     step(&again, "the undo undone");
-    assert_eq!(reached(&core, &behind), after);
+    assert_eq!(reached(&core, &behind, &chosen), after);
     println!("{}", super::HELD);
 }
 
 /// The image each service of the plugin runs, once the household is answered at its address
-/// and through the proxy and the member signs in.
+/// and through the proxy and the member signs in with the password they have `chosen`.
 ///
 /// # Panics
 ///
 /// Where a service does not run within [`RUNS_WITHIN`], or the household is not let in.
-fn reached(core: &Core, behind: &Behind) -> [String; 2] {
+fn reached(core: &Core, behind: &Behind, chosen: &str) -> [String; 2] {
     let images = SERVICES.map(|service| {
         let mut image = Err(String::new());
         let runs = waited(RUNS_WITHIN, || {
@@ -117,7 +118,7 @@ fn reached(core: &Core, behind: &Behind) -> [String; 2] {
         image.unwrap_or_default()
     });
     behind.answers();
-    behind.lets_in(core, MEMBER, CHOSEN);
+    behind.lets_in(core, MEMBER, chosen);
     let household = bridged().unwrap_or_default();
     let (path, holding) = SAID;
     let mut said = Err(String::new());

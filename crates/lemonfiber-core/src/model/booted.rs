@@ -29,7 +29,7 @@ pub struct BootReport {
 }
 
 /// What one run at boot that reached the stack came to.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct BootVerification {
     /// When the machine started that the run came after, where it said.
     #[serde(default, skip_serializing_if = "Option::is_none")]

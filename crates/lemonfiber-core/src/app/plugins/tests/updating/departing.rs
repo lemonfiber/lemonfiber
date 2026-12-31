@@ -14,7 +14,7 @@ use super::keeping::{
 };
 use super::undoing::{holding_accounts, last, moved, why, PUTTING_BACK};
 use crate::app::plugins::aside::{self, Aside};
-use crate::app::putting_back::undo;
+use crate::app::plugins::tests::undo;
 use crate::app::Ctx;
 use crate::archive::Space;
 
@@ -36,7 +36,7 @@ fn left(ctx: &Ctx) -> Option<(String, Option<String>)> {
 async fn said_removing(ctx: &Ctx) -> String {
     let gone = removal(removing(ctx, "komga").await);
     let noted = gone.map(|one| one.went_back.noted).unwrap_or_default();
-    let said: Vec<String> = noted.into_iter().map(|one| one.because).collect();
+    let said: Vec<String> = noted.into_iter().map(|one| one.because.why()).collect();
     said.join("; ")
 }
 
@@ -108,7 +108,7 @@ async fn a_removal_says_whose_accounts_may_stay_and_what_could_not_be_moved() {
         |mode| std::fs::set_permissions(root(&ctx), std::fs::Permissions::from_mode(mode)).is_ok();
     assert!(mode(0o500));
 
-    let said = aside::forgotten(&ctx, "komga").map(|one| one.because);
+    let said = aside::forgotten(&ctx, "komga").map(|one| one.because.why());
 
     assert!(mode(0o700));
     let said = said.unwrap_or_default();

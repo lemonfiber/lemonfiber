@@ -85,7 +85,7 @@ impl Older {
     pub(crate) fn said(&self, plugin: &str, came: &str) -> Vec<Noted> {
         let untold = self.untold.clone().map(|because| Noted {
             target: plugin.to_owned(),
-            because,
+            because: because.into(),
         });
         let again = self.whose.iter();
         let again = again.map(|one| opens_again(one, plugin, came));
@@ -123,7 +123,8 @@ fn opens_again(member: &Member, plugin: &str, came: &str) -> Noted {
             "they changed their password since that data was copied, so when {came}, the older one \
              opens their account in {plugin} again and the one they have now does not. Where the \
              older one must not count, run lemonfiber reissue {name}, and they choose a new one"
-        ),
+        )
+        .into(),
     }
 }
 

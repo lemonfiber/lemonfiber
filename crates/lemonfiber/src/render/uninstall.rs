@@ -126,6 +126,9 @@ fn waiting(manifest: &Manifest) -> Lines {
         for coming in &manifest.coming {
             lines.put(format!("  {} ({}%)", coming.name, coming.progress));
         }
+    }
+    lines.extend(super::downloads::silent(&manifest.coming_unread));
+    if !manifest.coming.is_empty() || !manifest.coming_unread.is_empty() {
         lines.put("  Add --wait to let them finish first.");
     }
     if let Some(backup) = &manifest.backup {

@@ -184,6 +184,21 @@ async fn stopped(
     Ok(output.succeeded())
 }
 
+/// Keep in `report` what starting `forms` `came` to, write down that they were started, and read
+/// which services that left outside their fence.
+async fn noted(
+    ctx: &Ctx,
+    (manifest, forms): (&Manifest, &[String]),
+    came: &crate::ports::process::Output,
+    report: &mut LifecycleReport,
+) {
+    report.status = came.status;
+    report.compose_said = super::failing::said(ctx, came);
+    crate::app::autostart::noted(ctx, &Action::Up, forms, report);
+    crate::app::scheduled::started(ctx, &Action::Up, report);
+    report.outside_fence = crate::app::project::outside::left_outside(ctx, manifest).await;
+}
+
 /// The switch itself, with the stack already claimed for it, none of the services it just
 /// `installed` judged again by its start.
 async fn moving(
@@ -237,6 +252,7 @@ async fn moving(
         rehearsed: ctx.dry_run,
         status: None,
         compose_said: None,
+        down: Vec::new(),
         services: Vec::new(),
         condition: None,
         stack_edits,
@@ -293,8 +309,7 @@ async fn moving(
     let held = renewal.carried_out(ctx).await?.installing(installed);
     let ran = super::registry::ran(ctx.narrator.as_ref(), &|| ctx.seams.runner.run(&command)).await;
     let started = super::first::ran_or_judged(ctx, ran, Some((&held, &addressed))).await?;
-    noted(ctx, forms, &started, &mut report);
-    report.outside_fence = crate::app::project::outside::left_outside(ctx, &manifest).await;
+    noted(ctx, (&manifest, forms), &started, &mut report).await;
     if !started.succeeded() {
         report.first = super::first::started(ctx, &held, &addressed).await;
         return Ok(report);
@@ -305,19 +320,6 @@ async fn moving(
     let settling = (&Action::Up, addressed.as_slice(), &held);
     settled_into(ctx, &manifest, &mut report, settling).await?;
     Ok(report)
-}
-
-/// Keep in `report` what starting `forms` `came` to, and write down that they were started.
-fn noted(
-    ctx: &Ctx,
-    forms: &[String],
-    came: &crate::ports::process::Output,
-    report: &mut LifecycleReport,
-) {
-    report.status = came.status;
-    report.compose_said = super::failing::said(ctx, came);
-    crate::app::autostart::noted(ctx, &Action::Up, forms, report);
-    crate::app::scheduled::started(ctx, &Action::Up, report);
 }
 
 /// Each service the new closure holds: each in `addressed`, which the switch starts, and

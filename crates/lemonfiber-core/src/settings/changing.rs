@@ -100,7 +100,7 @@ pub(super) async fn changed(ctx: &Ctx, asked: &Asked<'_>) -> Result<SettingsRepo
         deferred,
         applied: false,
         agreement: standing.clone(),
-        unrestarted: unread,
+        unrestarted: unread.map(Into::into),
         proved: Vec::new(),
         stopped: Vec::new(),
         unstopped: Vec::new(),
@@ -497,7 +497,7 @@ fn offer_moved(
     )
     .in_state(State::Guided);
     match &standing.unrestarted {
-        Some(unread) => refusal.with_detail(unread),
+        Some(unread) => refusal.beneath(unread),
         None => refusal,
     }
 }

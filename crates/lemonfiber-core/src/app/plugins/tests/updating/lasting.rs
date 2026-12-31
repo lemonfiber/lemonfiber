@@ -9,7 +9,7 @@ use super::super::{journalled, on};
 use super::keeping::{held, kept, EARLIER};
 use super::undoing::{last, moved};
 use crate::app::plugins::aside;
-use crate::app::putting_back::undo;
+use crate::app::plugins::tests::undo;
 use crate::app::Ctx;
 use crate::instant::{Instant, DAY};
 use crate::journal::{Change, Kind, RUNS_KEPT};
@@ -102,7 +102,9 @@ async fn an_undo_names_what_nothing_fills_once_the_earlier_version_is_on() {
     let ctx = ctx.with_narrator(heard.clone());
     let named = |undone: crate::app::putting_back::Reversal| {
         let mut noted = undone.noted.into_iter();
-        noted.any(|one| one.target == "shelf.only" && one.because.contains("komga is on 1.2.0"))
+        noted.any(|one| {
+            one.target == "shelf.only" && one.because.why().contains("komga is on 1.2.0")
+        })
     };
 
     let rehearsed = undo(&ctx.clone().rehearsing(), last(&ctx)).await;

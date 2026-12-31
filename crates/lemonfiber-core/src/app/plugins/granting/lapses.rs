@@ -3,7 +3,7 @@
 
 use lemonfiber_manifest::Manifest;
 
-use crate::error::Problem;
+use crate::error::{Problem, Reason};
 use crate::instant::Instant;
 use crate::plugin::{Grant, Holding, Installed, Owner, Register};
 
@@ -140,7 +140,7 @@ pub(crate) async fn ended(
     after: &mut Register,
     ending: &[(String, Grant)],
     stamp: Instant,
-) -> Result<(Vec<crate::credential::Ended>, Option<String>), Box<Problem>> {
+) -> Result<(Vec<crate::credential::Ended>, Option<Reason>), Box<Problem>> {
     if ending.is_empty() {
         return Ok((Vec::new(), None));
     }

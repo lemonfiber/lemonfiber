@@ -170,6 +170,7 @@ pub(super) fn diagnosing(only: Option<Only>) -> Result<Command, Refused> {
         Command::Doctor(Diagnosing {
             narrowing,
             disruptive: true,
+            by_hand: true,
             accept: None,
         })
     })

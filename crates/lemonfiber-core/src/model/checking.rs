@@ -201,6 +201,10 @@ pub struct StatusReport {
     /// until a proof it passes clears it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub nonconforming: Vec<crate::plugin::Nonconforming>,
+    /// Each disk that is low, fullest first: the films', and the one the services keep their
+    /// configuration and databases on. One disk holding both is in it once.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub low: Vec<crate::space::Volume>,
     /// What the services amount to, as one word.
     ///
     /// For the whole stack, counted over what the active forms hold and whatever else

@@ -10,6 +10,13 @@
         "$ref": "Active.json"
       }
     },
+    "active_unread": {
+      "description": "Each download client a reduction would stop that did not say what it is downloading.",
+      "type": "array",
+      "items": {
+        "$ref": "Unread.json"
+      }
+    },
     "edited": {
       "description": "The hand-edit found in the configuration file, where one was found.",
       "anyOf": [

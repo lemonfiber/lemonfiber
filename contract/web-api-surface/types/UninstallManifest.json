@@ -30,6 +30,12 @@
       ],
       "required": true
     },
+    "coming_unread": {
+      "type": [
+        "array[ref:Unread]"
+      ],
+      "required": false
+    },
     "confidence": {
       "type": [
         "ref:UninstallConfidence"

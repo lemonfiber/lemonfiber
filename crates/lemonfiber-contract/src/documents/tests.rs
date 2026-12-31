@@ -82,7 +82,7 @@ fn every_operation_has_a_case_and_every_adapter_refuses_a_call_without_its_key()
             .iter()
             .map(|operation| operation.filed.len() + usize::from(operation.asks_its_own_case()))
             .sum();
-        assert_eq!(cases.len(), asked + 1);
+        assert_eq!(cases.len(), asked + capability.steps.len() + 1);
         assert!(cases
             .iter()
             .filter(|case| case.get("media_type").is_some())
@@ -288,8 +288,8 @@ fn only_an_operation_saying_when_it_is_in_force_publishes_a_reset() {
     );
 }
 
-/// Each conformance case of `capability` publishes the minor its operation, or the media
-/// type it files, was added at.
+/// Each conformance case of `capability` publishes the latest minor of those its operation,
+/// the media type it files and the step it is were added at.
 fn every_case_publishes_its_minor(capability: &crate::Capability) {
     let listed = conformance(capability);
     let cases = listed
@@ -301,6 +301,7 @@ fn every_case_publishes_its_minor(capability: &crate::Capability) {
     for case in cases {
         let operation = case.get("operation").and_then(serde_json::Value::as_str);
         let media_type = case.get("media_type").and_then(serde_json::Value::as_str);
+        let named = case.get("case").and_then(serde_json::Value::as_str);
         let since = capability
             .operations
             .iter()
@@ -311,7 +312,12 @@ fn every_case_publishes_its_minor(capability: &crate::Capability) {
                     .iter()
                     .find(|filed| Some(filed.media_type) == media_type)
                     .map_or(0, |filed| filed.since);
-                u64::from(one.since.max(filed))
+                let step = capability
+                    .steps
+                    .iter()
+                    .find(|step| Some(step.case) == named)
+                    .map_or(0, |step| step.since);
+                u64::from(one.since.max(filed).max(step))
             });
         assert_eq!(case.get("since").and_then(serde_json::Value::as_u64), since);
     }
@@ -392,9 +398,10 @@ fn every_operation_publishes_the_minor_it_was_added_at() {
             ("identity.source@1".to_owned(), "reset"),
             ("identity.source@1".to_owned(), "unhold"),
             ("identity.source@1".to_owned(), "passwords_changed"),
+            ("identity.source@1".to_owned(), "opens_without_password"),
+            ("identity.source@1".to_owned(), "lock_after"),
             ("identity.source@1".to_owned(), "sign_in_by_code"),
             ("identity.source@1".to_owned(), "signed_by_code"),
-            ("identity.source@1".to_owned(), "opens_without_password"),
             ("media.serve@1".to_owned(), "approve_code"),
             ("media.serve@1".to_owned(), "astray"),
             ("media.serve@1".to_owned(), "account"),
@@ -414,7 +421,9 @@ fn every_operation_publishes_the_minor_it_was_added_at() {
             ("invite.decline@1".to_owned(), "locks"),
             ("status.watch@1".to_owned(), "provision_all"),
             ("music.curate@1".to_owned(), "remove"),
+            ("music.curate@1".to_owned(), "files"),
             ("books.curate@1".to_owned(), "remove"),
+            ("books.curate@1".to_owned(), "files"),
             ("owner.claim@1".to_owned(), "claimed_by"),
             ("owner.claim@1".to_owned(), "opt_out"),
         ]

@@ -121,7 +121,7 @@ impl Grade {
     /// made of answer the same three questions and are otherwise unalike: a
     /// resolution preset and an audio format have no type in common and no reason to
     /// grow one.
-    fn of(name: &'static str, means: &'static str, costs: &'static str) -> Self {
+    fn of(name: &'static str, means: &'static str, costs: &str) -> Self {
         Self {
             name,
             about: format!("{} — {costs}.", means.trim_end_matches('.')),
@@ -141,14 +141,14 @@ impl Grade {
                 Self::of(
                     preset.label(),
                     preset.means(),
-                    preset.consequence().size_per_hour,
+                    &preset.consequence().size_per_hour,
                 )
             })
             .chain(Format::ALL.into_iter().map(|format| {
                 Self::of(
                     format.label(),
                     format.means(),
-                    format.consequence().size_per_hour,
+                    &format.consequence().size_per_hour,
                 )
             }))
     }

@@ -23,7 +23,7 @@ type At = (&'static str, &'static str);
 
 /// Each function carrying out a start it builds or is handed, by its file and its name, with
 /// the check it makes before it runs one.
-const CARRIED: [(At, At, &str); 17] = [
+const CARRIED: [(At, At, &str); 18] = [
     (("app.rs", "routed"), WORKED, "carried_out"),
     (("app/boot.rs", "tried"), WORKED, "carried_out"),
     (
@@ -131,7 +131,7 @@ const STARTING_NOTHING: [(At, &str); 12] = [
     ),
     (
         ("app/engine/switch.rs", "noted"),
-        "writes down what one that ran started",
+        "keeps on record what one its caller carried out came to",
     ),
     (
         ("app/plugins/planned.rs", "fenced"),

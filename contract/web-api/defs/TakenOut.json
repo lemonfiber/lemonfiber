@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What taking somebody out of the household does to their account where it is held.",
+  "oneOf": [
+    {
+      "description": "The account is deleted.",
+      "type": "string",
+      "const": "deleted"
+    },
+    {
+      "description": "Only its access ends, and the account stays its person's.",
+      "type": "string",
+      "const": "kept"
+    },
+    {
+      "description": "It cannot be told.",
+      "type": "string",
+      "const": "not-known"
+    }
+  ]
+}

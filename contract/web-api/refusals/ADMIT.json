@@ -54,6 +54,26 @@
     "status": 403,
     "description": "Raised when a wake is confirmed by the wake cookie without the surface's own header."
   },
+  "ADMIT-21": {
+    "name": "CLAIMED_ALREADY",
+    "status": 401,
+    "description": "Raised when a claim carries the secret of an invitation somebody used before."
+  },
+  "ADMIT-22": {
+    "name": "CHOOSE_FIRST",
+    "status": 403,
+    "description": "Raised when somebody signs in with a one-time code."
+  },
+  "ADMIT-23": {
+    "name": "CLAIM_UNANSWERED",
+    "status": 503,
+    "description": "Raised when the service that sets an invited person's password did not answer."
+  },
+  "ADMIT-24": {
+    "name": "RESET_UNFINISHED",
+    "status": 403,
+    "description": "Raised when somebody signs in to an account whose reset was not finished."
+  },
   "ADMIT-4": {
     "name": "NOT_ADMITTED",
     "status": 403,

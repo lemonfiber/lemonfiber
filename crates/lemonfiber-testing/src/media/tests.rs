@@ -173,3 +173,34 @@ fn the_media_server_tried_in_offers_trying_an_account_without_a_password() {
     let record = std::fs::read_to_string(record).unwrap_or_default();
     assert!(record.contains(&offered), "{record}");
 }
+
+/// A machine that can invite is keyed for both services, whether its engine is made for that or
+/// stays the machine's own.
+#[test]
+fn a_machine_that_invites_is_keyed_for_both_services() {
+    for (tag, inviting) in [
+        (
+            "media-inviting",
+            super::inviting as fn(lemonfiber_core::app::Ctx) -> lemonfiber_core::app::Ctx,
+        ),
+        ("media-inviting-in", super::inviting_in),
+    ] {
+        let directory = Scratch::new(tag);
+        let mut ctx = a_context().build();
+        ctx.stack = lemonfiber_core::stack::Source::External(Box::leak(
+            directory.to_path_buf().into_boxed_path(),
+        ));
+        ctx.settings.env_file = Some(directory.join(".env"));
+
+        let ctx = inviting(ctx);
+
+        for keyed in [super::MOVED, super::super::guards::DECLINE] {
+            let key = keyed.key_at(&ctx).unwrap_or_default();
+            assert_eq!(
+                std::fs::read_to_string(&key).unwrap_or_default(),
+                KEY,
+                "{tag}"
+            );
+        }
+    }
+}

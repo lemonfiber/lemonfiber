@@ -46,9 +46,9 @@ fn some_of_a_forms_services_are_started_rather_than_the_whole_form() {
 fn some_of_a_forms_services_are_stopped_rather_than_the_whole_form() {
     let mut acting = holding('d');
     onto(&mut acting, "Full stack");
-    acting.pressed(&Press::Accept);
+    taken(&mut acting);
     onto(&mut acting, "Radarr");
-    acting.pressed(&Press::Accept);
+    taken(&mut acting);
 
     let question = showing(&acting);
 
@@ -69,9 +69,9 @@ fn some_of_a_forms_services_are_stopped_rather_than_the_whole_form() {
 fn a_restart_names_the_services_it_restarts_inside_the_form_it_was_given() {
     let mut acting = holding('t');
     onto(&mut acting, "Full stack");
-    acting.pressed(&Press::Accept);
+    taken(&mut acting);
     onto(&mut acting, "Sonarr");
-    acting.pressed(&Press::Accept);
+    taken(&mut acting);
 
     assert_eq!(
         acting.pressed(&Press::Typed('y')),

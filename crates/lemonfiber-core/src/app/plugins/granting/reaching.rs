@@ -13,7 +13,7 @@ use super::{journalled, no_grant, GIVING, REVOKING};
 use crate::app::plugins::{offering, writing, Consent};
 use crate::credential::{CoreReached, Given, Granted, Renewed, Revoked};
 use crate::error::codes::plugin::{CORE_UNAPPROVED, UNAPPROVED};
-use crate::error::{Diagnose as _, Problem, Remedy, State};
+use crate::error::{Diagnose as _, Problem, Reason, Remedy, State};
 use crate::listener::Drawing;
 use crate::notify::events::Served;
 use crate::plugin::{grant_approval, grant_command, purpose, Grant, Installed, Register, CORE};
@@ -388,10 +388,10 @@ pub(crate) async fn let_in(ctx: &Ctx, would: &Installed, awaits: &[String]) -> O
 
 /// Create each of `services` again where it or its fence runs, on the project as its grants now
 /// have it written: why not, where one was not, or what runs could not be read.
-async fn created_again(ctx: &Ctx, services: &[String]) -> Option<String> {
+async fn created_again(ctx: &Ctx, services: &[String]) -> Option<Reason> {
     let running = match ctx.seams.engine.list(&ctx.settings.project).await {
         Ok(containers) => containers,
-        Err(why) => return Some(crate::settings::unread(&why)),
+        Err(why) => return Some(crate::settings::unread(&why).into()),
     };
     let up = |id: &str| {
         running.iter().any(|container| {

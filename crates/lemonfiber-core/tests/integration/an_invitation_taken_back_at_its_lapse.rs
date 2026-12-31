@@ -7,14 +7,17 @@ use std::path::Path;
 use std::sync::Arc;
 
 use crate::common::household::recorded_admin;
+use crate::common::losing::Home;
 use lemonfiber_core::app::{dispatch, Command, Outcome};
 use lemonfiber_core::config::Settings;
 use lemonfiber_core::instant::Instant;
 use lemonfiber_core::model::{HouseholdReport, MemberStanding};
+use lemonfiber_core::ports::docker::Lifecycle;
 use lemonfiber_core::ports::http::Request;
 use lemonfiber_core::ports::service::{Lapsed, LeftBecause, Member, TakenBack};
 use lemonfiber_core::stack::Source;
 use lemonfiber_fixtures::http::Fake;
+use lemonfiber_fixtures::ports::{moment, DAY, HOUR};
 use lemonfiber_sidecar::TokenHash;
 use lemonfiber_testing::guards::{with_decline, Decline};
 use lemonfiber_testing::media;
@@ -47,7 +50,7 @@ fn ana_seen(disabled: bool) -> Member {
 
 /// Whether `sent` wrote anything about Ana's account.
 fn wrote_on_ana(sent: &[Request]) -> bool {
-    ["withdraw", "suspend", "claimable", "allow", "unclaim"]
+    ["withdraw", "suspend", "claimable", "allow", "reset"]
         .iter()
         .any(|operation| media::asked_about(sent, operation).contains(&"9".to_owned()))
 }
@@ -64,9 +67,12 @@ fn at(hours: i64) -> String {
 /// decline service answering what it did with it at the lapse, where it did anything.
 fn offered_and_lapsed(env: &Path, done: Option<TakenBack>) -> Arc<Decline> {
     let record = serde_json::json!({
-        "9": {"offered": at(-50), "lapses": at(-2), "decline": TokenHash::of("ana-token").as_str()}
+        "9": {"offered": at(-50), "lapses": at(-2), "claim": TokenHash::of("ana-token").as_str()}
     });
-    let _ = std::fs::write(env.with_file_name("invitations.json"), record.to_string());
+    let _ = std::fs::write(
+        env.with_file_name("invitations.json"),
+        media::on_offer(&record),
+    );
     let lapses = done
         .map(|outcome| Lapsed {
             token: TokenHash::of("ana-token").as_str().to_owned(),
@@ -189,4 +195,145 @@ async fn an_account_somebody_has_been_in_is_switched_off_by_the_sweep_not_remove
     assert!(media::asked_about(&read.sent, "withdraw").is_empty());
     assert_eq!(media::asked_about(&read.sent, "suspend"), ["9"]);
     assert_eq!(ana(read.report.as_ref()), Some(MemberStanding::Expired));
+}
+
+/// An hour past the window of an offer made as the day begins.
+const PAST_THE_WINDOW: u64 = 49 * 60 * 60;
+
+/// Ana's account, which nobody was ever seen in, with a password where `claimed`.
+fn ana_never_in(claimed: bool) -> Member {
+    Member {
+        last_seen: None,
+        ..media::member("9", "ana", claimed)
+    }
+}
+
+/// Whether the last invitations handed over in `home` had any account to keep.
+fn told_to_keep(home: &Home) -> bool {
+    let handed = home.http.requests().into_iter().rev();
+    let last = handed
+        .filter(|asked| asked.url.contains(media::declining("apply_invitations")))
+        .find_map(|asked| asked.body);
+    let last = last.unwrap_or_default();
+    assert!(last.contains("ana"), "{last}");
+    last.contains(r#""keep":true"#)
+}
+
+/// What the media server was asked to remove and to switch off by a reading of the household in
+/// `home` once an offer made in it ran out.
+async fn at_the_end(home: Home) -> (Vec<String>, Vec<String>) {
+    let home = home.later(PAST_THE_WINDOW);
+    let listed = home.run(Command::Household { member: None }).await;
+    assert!(listed.is_ok(), "{listed:?}");
+    (home.asked("withdraw"), home.asked("suspend"))
+}
+
+/// An account lemonfiber did not make, offered in `home` with a password it had where `reset`, is
+/// handed over as one to keep, and switched off and never removed where nobody takes that up.
+async fn kept_at_the_end(tag: &str, reset: bool) {
+    let home = Home::of(tag, Lifecycle::Running, Vec::new(), &[ana_never_in(reset)]);
+    let offered = if reset {
+        home.reset(false, false).await
+    } else {
+        home.invite().await
+    };
+    assert!(offered.is_ok(), "{offered:?}");
+    assert!(home.offered() && told_to_keep(&home));
+
+    let (removed, switched_off) = at_the_end(home).await;
+
+    assert_eq!(removed, Vec::<String>::new());
+    assert_eq!(switched_off, ["9"]);
+}
+
+#[tokio::test]
+async fn an_account_made_by_hand_and_reset_is_switched_off_and_never_removed() {
+    kept_at_the_end("by-hand-reset", true).await;
+}
+
+#[tokio::test]
+async fn an_account_made_by_hand_and_invited_is_switched_off_and_never_removed() {
+    kept_at_the_end("by-hand-invited", false).await;
+}
+
+/// An account made by hand whose person took up a reset is still not one lemonfiber made: reset
+/// again, it is handed over as one to keep and switched off at the end.
+#[tokio::test]
+async fn an_account_made_by_hand_taken_up_and_reset_again_is_kept() {
+    let hour = 60 * 60;
+    let home = Home::of(
+        "by-hand-taken-up",
+        Lifecycle::Running,
+        Vec::new(),
+        &[ana_never_in(true)],
+    );
+    assert!(home.reset(false, false).await.is_ok());
+    let chosen = serde_json::json!({"at": moment(HOUR), "by": "page", "finished": true});
+    let accounts = serde_json::json!({"9": {"name": "ana", "chosen": chosen}});
+    home.recorded(&serde_json::json!({ "accounts": accounts }).to_string());
+
+    let home = home.later(2 * hour);
+    let listed = home.run(Command::Household { member: None }).await;
+    assert!(listed.is_ok() && !home.offered(), "{listed:?}");
+    let home = home.later(3 * hour);
+    let again = home.reset(false, false).await;
+    assert!(again.is_ok(), "{again:?}");
+    assert!(home.offered() && told_to_keep(&home));
+    let home = home.later(3 * hour + PAST_THE_WINDOW);
+    assert!(home.run(Command::Household { member: None }).await.is_ok());
+
+    assert_eq!(home.asked("withdraw"), Vec::<String>::new());
+    assert_eq!(home.asked("suspend"), ["9"]);
+}
+
+/// An account lemonfiber made for an invitation is removed where nobody takes that up, also
+/// where it was given a new way in since.
+#[tokio::test]
+async fn an_account_made_for_an_invitation_is_removed() {
+    for (tag, again) in [("made-here", false), ("made-here-again", true)] {
+        let nobody: [Member; 0] = [];
+        let household = vec![(
+            media::identity("household"),
+            vec![
+                media::answered(&nobody),
+                media::answered(&[ana_never_in(true)]),
+            ],
+        )];
+        let home = Home::of(tag, Lifecycle::Running, household, &[]);
+        let offered = home.invite().await;
+        assert!(offered.is_ok(), "{tag}: {offered:?}");
+        if again {
+            let reset = home.reset(false, false).await;
+            assert!(reset.is_ok(), "{tag}: {reset:?}");
+        }
+        assert!(!told_to_keep(&home), "{tag}");
+
+        let (removed, switched_off) = at_the_end(home).await;
+
+        assert_eq!(removed, ["9"], "{tag}");
+        assert_eq!(switched_off, Vec::<String>::new(), "{tag}");
+    }
+}
+
+/// Where the media server does not finish a reset, the refusal says when the account is taken
+/// back unless somebody finishes it, and then it is switched off and kept.
+#[tokio::test]
+async fn a_reset_that_was_not_finished_says_when_the_account_is_taken_back() {
+    let refusing = vec![(media::identity("reset"), vec![media::refusing()])];
+    let home = Home::of(
+        "unfinished",
+        Lifecycle::Running,
+        refusing,
+        &[ana_never_in(true)],
+    );
+
+    let refused = home.reset(false, false).await.err();
+
+    let until = moment(2 * DAY).said();
+    let said = refused.map(|problem| problem.meaning).unwrap_or_default();
+    assert!(
+        said.contains(&format!("finished by {until}")) && said.contains("no password opens it"),
+        "{said}"
+    );
+    assert_eq!(at_the_end(home).await, (Vec::new(), vec!["9".to_owned()]));
 }

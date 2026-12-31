@@ -171,6 +171,7 @@ fn a_status_report_names_the_running_forms_and_what_they_left_out() {
         waiting: Vec::new(),
         marked: Vec::new(),
         nonconforming: Vec::new(),
+        low: Vec::new(),
     };
     let text = status(&report).text();
     assert!(text.contains("running for: tv, movies"), "{text}");

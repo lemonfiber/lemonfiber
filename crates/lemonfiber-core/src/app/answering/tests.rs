@@ -54,6 +54,7 @@ fn reading() -> Vec<(Command, Kind)> {
             Command::Doctor(Diagnosing {
                 narrowing: crate::doctor::Narrowing::Suite,
                 disruptive: false,
+                by_hand: false,
                 accept: None,
             }),
             kind::DOCTOR,

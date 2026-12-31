@@ -9,7 +9,7 @@ use lemonfiber_fixtures::support::{refused as engine_refused, spoke, Keyed, Reco
 use super::super::{answering, on};
 use super::keeping::{archived, database, files_in, held, kept, root, EARLIER};
 use super::undoing::{describing, last, moved, why};
-use crate::app::putting_back::undo;
+use crate::app::plugins::tests::undo;
 use crate::app::Ctx;
 use crate::archive::Fault;
 
@@ -50,6 +50,7 @@ async fn what_the_stacks_own_service_stored_since_is_kept_by_the_undo() {
     assert!(
         would.noted.iter().any(|one| one
             .because
+            .why()
             .contains("komga: stopped, since komga 1.2.0 runs in its place")),
         "{would:?}"
     );

@@ -6,6 +6,7 @@ use lemonfiber_manifest::Manifest;
 use super::{created_again, every, Reaching};
 use crate::app::Ctx;
 use crate::doctor::reaching::{Read, Reads};
+use crate::error::Reason;
 
 /// Whether the fence of `one` is another than the one its grant and where the core listens now
 /// call for: the project on disk hands it another opening, or its container was created from
@@ -26,7 +27,7 @@ async fn older(ctx: &Ctx, one: &Reaching, project: &str) -> bool {
 /// Create again each fence `reaching` has a service behind that is older than what it is to let through, its
 /// service with it, where either runs: what a seed owes once the core's port or a grant
 /// changed. Why one was not, where one was not; nothing on a rehearsal.
-pub(crate) async fn brought_up_to_date(ctx: &Ctx, reaching: &[Reaching]) -> Option<String> {
+pub(crate) async fn brought_up_to_date(ctx: &Ctx, reaching: &[Reaching]) -> Option<Reason> {
     if ctx.dry_run {
         return None;
     }

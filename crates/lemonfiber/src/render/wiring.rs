@@ -14,6 +14,7 @@
 //! broken link among twenty working ones is a stack whose problem is a line in a
 //! list, and a reader who had to spot it is the reason nobody would.
 
+use lemonfiber_core::app::Outcome;
 use lemonfiber_core::model::{SubstitutionReport, WiringReport};
 use lemonfiber_core::platform::HOST_OS;
 use lemonfiber_core::wiring::{Reaches, Settled, Unfilled, Whose, Wired};
@@ -26,6 +27,15 @@ const HEADING: &str = "What this stack wires to what:";
 
 /// What the unfilled asks are, said before them.
 const NOTHING_FILLS: &str = "Asked for, and nothing fills it:";
+
+/// What an operator is shown of how the stack is wired, or of one part put in another's place.
+pub(super) fn shown(outcome: &Outcome) -> Lines {
+    match outcome {
+        Outcome::Wiring(report) => wired(report),
+        Outcome::Substitution(report) => substituted(report),
+        _ => Lines::default(),
+    }
+}
 
 /// Every link, and what nothing fills.
 pub(crate) fn wired(report: &WiringReport) -> Lines {
@@ -281,11 +291,22 @@ fn parts(report: &SubstitutionReport) -> Lines {
     for part in &made.starts_called {
         lines.put(format!("{starts}{part}"));
     }
+    for service in &report.restarts {
+        lines.put(if report.applied {
+            format!("  again    {service} was stopped and started again")
+        } else {
+            format!("  again    {service} is stopped and started again")
+        });
+    }
     lines.extend(super::again::said(&report.created_again, !report.applied));
     if !report.unran.is_empty() {
         lines.spaced("These did not stop or start, and the choice stands:");
         for one in &report.unran {
-            lines.put(format!("  {} — {}", one.service, one.because));
+            lines.put(format!(
+                "  {} — {}",
+                one.service,
+                one.because.to_the_operator()
+            ));
         }
     }
     lines

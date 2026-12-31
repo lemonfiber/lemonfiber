@@ -17,7 +17,6 @@ mod waiting;
 use crate::doctor::autostart::AutostartCheck;
 use crate::doctor::bindings::BindingsCheck;
 use crate::doctor::environment::EnvironmentCheck;
-use crate::doctor::guides::GuidesCheck;
 use crate::doctor::headroom::HeadroomCheck;
 use crate::doctor::indexer::IndexerCheck;
 use crate::doctor::{examine, Check, Finding, Narrowing, Verdict};
@@ -344,15 +343,7 @@ pub(crate) fn assembling(ctx: &Ctx, stack: &Stack, disruptive: bool) -> Vec<Box<
     let vpn = deferring::tunnel(ctx, manifest, project.as_deref(), disruptive);
     let credentials = deferring::credentials(ctx, manifest, project.as_deref());
     let indexer = indexer_still_answers(ctx);
-    // Whether the upstream quality guides can be reached, so a sync that would come
-    // back empty — leaving the profiles in place stale rather than unconfigured — is
-    // reported rather than silently missed.
-    let guides = GuidesCheck::new(
-        ctx.seams.http.clone(),
-        ctx.settings
-            .reaching
-            .allows(crate::config::REACH_GUIDES_KEY),
-    );
+    let guides = deferring::guides(ctx);
     // Whether the disk can plausibly hold a library at the chosen quality, projected
     // against the free space so an implausible choice is caught before it fills the
     // disk. The hungriest preset in force is the basis — the one that stresses the
@@ -444,7 +435,9 @@ pub(crate) fn assembling(ctx: &Ctx, stack: &Stack, disruptive: bool) -> Vec<Box<
         Box::new(deferring::playing(ctx, manifest)),
         Box::new(moves),
     ];
+    checks.extend(who_gets_in(ctx, manifest));
     checks.extend(waiting_on_the_operator(ctx, manifest));
+    checks.extend(crate::doctor::standing::on_their_feet(ctx));
     checks.push(Box::new(permissions));
     checks.push(Box::new(overlaid(ctx)));
     checks.extend(reached_through_the_proxy(ctx, stack));
@@ -453,6 +446,18 @@ pub(crate) fn assembling(ctx: &Ctx, stack: &Stack, disruptive: bool) -> Vec<Box<
     )));
     checks.extend(declared_by_plugins(ctx, stack));
     checks
+}
+
+/// Who gets in to an account of the household: which are locked, which open without a password,
+/// and which a reset left without the right they had.
+fn who_gets_in(ctx: &Ctx, manifest: &lemonfiber_manifest::Manifest) -> [Box<dyn Check>; 3] {
+    [
+        Box::new(deferring::locked_out(ctx, manifest)),
+        Box::new(crate::doctor::open_accounts::OpenAccountsCheck::new(
+            ctx.clone(),
+        )),
+        Box::new(crate::doctor::owed_right::OwedRightCheck::new(ctx.clone())),
+    ]
 }
 
 /// What the operator's overlay adds to the project written beside it.

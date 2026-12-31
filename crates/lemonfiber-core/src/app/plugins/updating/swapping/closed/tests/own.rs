@@ -39,6 +39,7 @@ async fn lemonfibers_own_account_that_does_not_open_lets_nobody_in() {
             (false, _) => &[],
         };
         assert_eq!(given, looked);
+        assert!(signs_in_as_itself(&http));
     }
 }
 
@@ -48,6 +49,16 @@ fn signed_in_with(http: &Fake) -> Vec<String> {
         .iter()
         .filter_map(|asked| asked.get("password")?.as_str().map(str::to_owned))
         .collect()
+}
+
+/// Whether each sign-in to try a password names the device kept for that, never the one the
+/// adapter's own session is under, which such a sign-in would end.
+fn signs_in_as_itself(http: &Fake) -> bool {
+    let asked = media::asked(&http.requests(), "whoever");
+    let device = |one: &serde_json::Value| one.get("device")?.as_str().map(str::to_owned);
+    asked
+        .iter()
+        .all(|one| device(one).as_deref() == Some(crate::config::PROVING_DEVICE))
 }
 
 /// Where the older data holds lemonfiber's own account without a password, it is given the one
@@ -93,6 +104,7 @@ async fn lemonfibers_own_account_without_a_password_is_given_the_one_held_and_th
         signed_in_with(&http),
         ["held-now", "held-now", "", "", "held-now"]
     );
+    assert!(signs_in_as_itself(&http));
     let place = |operation| {
         let at = media::identity(operation);
         http.requests().iter().position(|one| one.url.ends_with(at))

@@ -124,7 +124,7 @@ fn a_plugin_still_installed_without_its_keys_is_said_unless_its_containers_came_
     let stands = told(false, Ok(Reversal::default())).unwrap_or_default();
     assert!(
         matches!(stands.noted.as_slice(), [one] if one.target == letting::RENDERER_ADAPTER
-            && one.because.contains("lemonfiber seed makes it one")),
+            && one.because.why().contains("lemonfiber seed makes it one")),
         "{:?}",
         stands.noted
     );
@@ -219,7 +219,7 @@ fn a_reversal_says_what_the_renderer_it_puts_back_is_without_until_a_seed() {
     let said = super::running::unkeyed(&ctx, &[restored(), back("metrics.render", held)]);
     assert!(
         matches!(said.as_slice(), [one] if one.target == "grafana-adapter"
-            && one.because.contains("lemonfiber seed")),
+            && one.because.why().contains("lemonfiber seed")),
         "{said:?}"
     );
     for silent in [back("indexer.search", held), back("metrics.render", None)] {
@@ -268,7 +268,7 @@ async fn an_undo_that_starts_a_service_waits_for_the_data_location() {
         };
         assert!(crate::app::recover::journalled(&paths.journal(), &[stopped]).is_ok());
 
-        let undone = super::undo(&ctx, Some(at)).await;
+        let undone = super::undo(&ctx, Some(at), &super::Agreed::Unasked).await;
 
         let refused = undone.err().map(|problem| problem.code);
         let absent = Some(crate::error::codes::life::NO_DATA_LOCATION);

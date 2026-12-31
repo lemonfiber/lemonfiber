@@ -690,7 +690,7 @@ fn proving_again_names_each_service_a_proof_did_not_hold_for() {
     if let Some(proof) = &mut report.proof {
         proof.starts = vec!["tunnel".to_owned()];
         proof.runs = vec!["torrents".to_owned()];
-        proof.unstarted = Some("tunnel was not started".to_owned());
+        proof.unstarted = Some("tunnel was not started".into());
     }
     let said = installs(&report).text();
     for expected in [

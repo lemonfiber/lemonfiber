@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "A download client a stop would stop that did not say what it is downloading.",
+  "type": "object",
+  "properties": {
+    "because": {
+      "description": "Why it did not say.",
+      "$ref": "UnreadBecause.json"
+    },
+    "protocol": {
+      "description": "The kind of client it is.",
+      "$ref": "DashboardProtocol.json"
+    },
+    "service": {
+      "description": "The client, by the service it runs as.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "service",
+    "protocol",
+    "because"
+  ]
+}

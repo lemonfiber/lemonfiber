@@ -280,11 +280,8 @@ async fn an_account_that_came_back_without_a_password_is_switched_off_and_said()
 
     assert!(
         came.as_ref().is_some_and(|(came, out)| came.is_ok()
-            && out
-                .said
-                .iter()
-                .any(|one| one.target == "Bea"
-                    && one.because.contains("came back without a password"))),
+            && out.said.iter().any(|one| one.target == "Bea"
+                && one.because.why().contains("came back without a password"))),
         "{came:?}"
     );
     assert_eq!(media::asked_about(&http.requests(), "suspend"), ["b8e4"]);
@@ -347,7 +344,7 @@ async fn whoever_left_without_lemonfiber_is_switched_off_and_said() {
         assert!(out
             .said
             .iter()
-            .all(|one| one.because.contains("lemonfiber reissue Ada")));
+            .all(|one| one.because.why().contains("lemonfiber reissue Ada")));
         assert_eq!(media::asked_about(&http.requests(), "suspend"), ["a7f3"]);
         assert!(media::asked_about(&http.requests(), "withdraw").is_empty());
     }
@@ -435,7 +432,7 @@ async fn a_password_taken_off_since_opens_nothing_and_an_administrator_without_o
                 && out
                     .said
                     .iter()
-                    .any(|one| one.target == name && one.because.contains(what))
+                    .any(|one| one.target == name && one.because.why().contains(what))
         })
     };
     assert!(said("Carl", "has no password, as before"), "{came:?}");
@@ -466,7 +463,7 @@ async fn a_media_server_set_up_anew_switches_nobody_off() {
         && out
             .said
             .iter()
-            .all(|one| one.because.contains("set up anew"))));
+            .all(|one| one.because.why().contains("set up anew"))));
     assert!(media::asked_about(&http.requests(), "suspend").is_empty());
     assert_eq!(media::asked_about(&http.requests(), "withdraw"), ["b8e4"]);
 }
@@ -493,6 +490,7 @@ async fn the_last_who_administers_the_media_server_is_left_on_and_said() {
             && out.said.iter().any(|one| one.target == "Ada"
                 && one
                     .because
+                    .why()
                     .contains("it is the last that administers jellyfin"))),
         "{came:?}"
     );

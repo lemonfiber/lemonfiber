@@ -244,6 +244,10 @@ pub struct Service {
     /// adapter, and lemonfiber asks it over those contracts.
     #[serde(default)]
     pub speaks: Vec<String>,
+    /// What it offers of each contract it speaks, by `capability@major`, exactly as the adapter
+    /// says of itself: each operation it answers, and why no recording shows one it does.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub offers: lemonfiber_contract::Offers,
     /// The plugin's own service this adapter stands in front of: the upstream it answers
     /// its contracts for, whose pinned digest its conformance recordings are taken
     /// against. Where a service that speaks names none, it is its own upstream.
@@ -254,9 +258,7 @@ pub struct Service {
     #[serde(default)]
     pub accounts_in: Vec<String>,
     /// The host outside the stack that holds the accounts it answers `identity.source@1` for,
-    /// a DNS name its `reaches` names too; left out where its plugin's own data holds
-    /// them. Undoing an update of the plugin then keeps nobody out, and the recordings of
-    /// `whoever` and `claim` have to answer `unsupported`.
+    /// a DNS name its `reaches` names too; left out where its plugin's own data holds them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub accounts_at: Option<String>,
     /// Where inside its container the pictures its page shows are served from.

@@ -83,8 +83,10 @@ async fn a_plugin_that_states_nothing_lets_nobody_in_and_keeps_out_who_left() {
     let mut noted = done.household_noted.iter();
     let dirk = noted.find(|one| one.target == "Dirk");
     assert!(
-        dirk.is_some_and(|one| one.because.contains("the jellyfin plugin cannot try")
-            && one.because.contains("lemonfiber reissue Dirk")),
+        dirk.is_some_and(
+            |one| one.because.why().contains("the jellyfin plugin cannot try")
+                && one.because.why().contains("lemonfiber reissue Dirk")
+        ),
         "{:?}",
         done.household_noted
     );
@@ -215,11 +217,18 @@ async fn an_older_plugin_whose_accounts_are_held_outside_has_nobody_kept_out() {
     let unsupported = media::refused(lemonfiber_contract::wire::Kind::Unsupported);
     let (machine, done) = restored_claimed("restored-claimed", unsupported).await;
 
+    let signed = media::asked(&machine.http.requests(), "whoever");
+    let device = |one: &serde_json::Value| one.get("device")?.as_str().map(str::to_owned);
+    assert!(!signed.is_empty());
+    assert!(signed
+        .iter()
+        .all(|one| device(one).as_deref() == Some(crate::config::PROVING_DEVICE)));
     assert!(machine.asked("suspend").is_empty() && machine.asked("withdraw").is_empty());
     assert!(done.kept_out.is_empty() && done.household_shut.is_none());
     let mut noted = done.household_noted.iter();
     assert!(noted.any(|one| one
         .because
+        .why()
         .contains("lemonfiber plugin update jellyfin jellyfin")));
 }
 
@@ -274,5 +283,5 @@ async fn nobody_whose_account_is_held_at_an_outside_host_is_kept_out() {
         assert!(machine.asked(operation).is_empty(), "{operation}");
     }
     let mut noted = done.household_noted.iter();
-    assert!(noted.any(|one| one.because.contains("held at plex.tv")));
+    assert!(noted.any(|one| one.because.why().contains("held at plex.tv")));
 }

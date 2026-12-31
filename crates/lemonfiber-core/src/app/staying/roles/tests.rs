@@ -22,7 +22,7 @@ fn told(now: bool, after: bool) -> (Option<String>, bool) {
     };
     let said = roles.said(&staying, &bob(true), "jellyfin");
     let named = roles.named(&staying, &bob(true)).access.administrator;
-    (said.map(|one| one.because), named)
+    (said.map(|one| one.because.why()), named)
 }
 
 /// Somebody switched off is said to have lost the role only where the server says so, to be given

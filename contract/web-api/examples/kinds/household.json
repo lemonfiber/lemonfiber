@@ -23,6 +23,7 @@
     ],
     "members": [
       {
+        "accepted": null,
         "access": {
           "administrator": false,
           "age_limit": null,
@@ -42,11 +43,14 @@
         "link_until": null,
         "locked": null,
         "name": "ana",
+        "own_account": null,
         "requests": [],
         "standing": "active",
+        "taken_out": "not-known",
         "to_hand_over": [],
-        "way_in": null,
-        "way_said": null
+        "tried_at": null,
+        "way_in": "password",
+        "way_said": "gets in with a password of their own"
       }
     ],
     "noted": [],

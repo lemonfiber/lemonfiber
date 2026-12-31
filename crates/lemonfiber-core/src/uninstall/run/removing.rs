@@ -18,7 +18,7 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-use crate::app::engine::Claim;
+use crate::app::engine::{drained, Claim, Clients, GO_AHEAD};
 use crate::app::hosting::jobs::{self, Job};
 use crate::app::{Ctx, Removing, Waiting};
 use crate::autostart::run::halted;
@@ -85,7 +85,7 @@ pub(super) async fn remove(
     manifest: &Manifest,
 ) -> Result<Came, Box<Problem>> {
     if asked.waiting == Waiting::ForTheDownloads {
-        crate::app::engine::drained(ctx, &[], &[]).await;
+        drained(ctx, Clients::EVERY, &GO_AHEAD).await?;
     }
 
     let claim = crate::app::engine::claimed(ctx, REMOVAL).await?;

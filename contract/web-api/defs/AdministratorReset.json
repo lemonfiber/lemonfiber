@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What resetting another administrator of the media server came to. Answered on the command\nline alone.",
+  "type": "object",
+  "properties": {
+    "name": {
+      "description": "Whose account.",
+      "type": "string"
+    },
+    "password": {
+      "description": "Their new password, to pass on: it is not shown again. Absent on a rehearsal.",
+      "anyOf": [
+        {
+          "$ref": "OncePassword.json"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "x-lemonfiber-secret": true
+    },
+    "rehearsed": {
+      "description": "Whether this is what would come of it, nothing having been changed.",
+      "type": "boolean"
+    },
+    "restored": {
+      "description": "Whether this gave the account the administrator's right back, which an earlier reset\nthat was cut off had left owing.",
+      "type": "boolean"
+    },
+    "signed_out": {
+      "description": "Where they were signed out and where not.",
+      "type": "array",
+      "items": {
+        "$ref": "ResetSignedOut.json"
+      }
+    }
+  },
+  "required": [
+    "name",
+    "restored",
+    "signed_out",
+    "rehearsed"
+  ]
+}

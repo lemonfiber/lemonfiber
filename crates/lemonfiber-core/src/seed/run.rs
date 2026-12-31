@@ -75,7 +75,7 @@ use crate::app::plugins::granting::reaching;
 use fulfilment::{fulfilling, seed_fulfilment_targets};
 pub(crate) mod identity;
 mod reset;
-mod restarting;
+pub(crate) mod restarting;
 mod routing_out;
 mod securing;
 mod solvers;
@@ -304,7 +304,7 @@ async fn pass(ctx: &Ctx, adopt: bool) -> Result<crate::seed::Report, Box<Problem
     wirings.extend(watching::seed_watcher(ctx, &watched, &fillers).await);
     let reaching = reaching::every_here(ctx)?;
     let older = reaching::standing::brought_up_to_date(ctx, &reaching).await;
-    wirings.extend(older.map(unopened));
+    wirings.extend(older.map(|why| unopened(why.why())));
     wirings.extend(rendering::seed_renderer(ctx, &fillers, &reaching, false).await);
     wirings.extend(recounting::seed_events_here(ctx, &fillers, &reaching, &|_| true).await);
     wirings.extend(outside::kept(ctx));

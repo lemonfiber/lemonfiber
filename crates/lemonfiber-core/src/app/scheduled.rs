@@ -14,6 +14,7 @@ use crate::scheduled::kept::{self, Kept, ScheduledRun};
 use crate::scheduled::Scheduled;
 use crate::stack::compose::Action;
 
+use super::engine::first::withheld;
 use super::Ctx;
 
 mod resting;
@@ -279,15 +280,18 @@ async fn up(ctx: &Ctx) -> bool {
         })
 }
 
-/// Run `service` to completion, from `started`.
+/// Run `service` to completion, from `started`, each value the secret store holds withheld
+/// from what is kept of what it wrote.
 async fn ran(ctx: &Ctx, service: &str, started: Instant) -> ScheduledRun {
-    let (exit, log) = match said(ctx, &Action::Once(service.to_owned())).await {
+    let (exit, wrote) = match said(ctx, &Action::Once(service.to_owned())).await {
         Ok(output) => (
             output.status,
-            kept::tail(&format!("{}\n{}", output.stdout, output.stderr)),
+            format!("{}\n{}", output.stdout, output.stderr),
         ),
-        Err(why) => (None, kept::tail(&why)),
+        Err(why) => (None, why),
     };
+    let held = withheld::held(ctx);
+    let log = kept::tail(&withheld::text(held.as_deref(), &wrote));
     ScheduledRun {
         started,
         ended: ctx.stamp(),

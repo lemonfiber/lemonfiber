@@ -69,7 +69,8 @@ fn said_left(
             because: format!(
                 "who holds it could not be checked through {}, so it was left running, as \
                  lemonfiber's record says it holds it: {}",
-                one.adapter, one.why
+                one.adapter,
+                one.why.why()
             ),
             target: one.service,
         }))

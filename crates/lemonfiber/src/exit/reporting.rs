@@ -69,7 +69,7 @@ pub(crate) fn reported(problem: &Problem, parsed: bool) -> Lines {
 
     // Last, and indented: available to whoever wants it, and never the first
     // thing the operator has to read.
-    if let Some(detail) = &problem.detail {
+    if let Some(detail) = problem.detail_to_the_operator() {
         lines.put("");
         for line in detail.lines() {
             lines.put(format!("  {line}"));

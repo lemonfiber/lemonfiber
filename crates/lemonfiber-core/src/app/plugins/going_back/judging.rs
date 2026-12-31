@@ -138,7 +138,7 @@ fn stopping((now, returning): (&Installed, &Returning<'_>), restarts: &[String])
     .into_iter()
     .filter(|(services, _)| !services.is_empty())
     .map(|(services, until)| Noted {
-        because: format!("{}: {until}", services.join(", ")),
+        because: format!("{}: {until}", services.join(", ")).into(),
         target: services.join(", "),
     })
     .collect()
@@ -174,7 +174,8 @@ fn leaving(
                 because: format!(
                     "nothing fills {capability} once {} is on {}, so {without}",
                     would.plugin, would.version
-                ),
+                )
+                .into(),
                 target: capability,
             }
         })
@@ -214,7 +215,8 @@ fn signed_in(ctx: &Ctx, returning: &Returning<'_>) -> Vec<Noted> {
                  it had then: signing in again on {service}'s own page gives a new one, and an \
                  older one that must not count any more has to be revoked where it was given \
                  out, which this does not do"
-            ),
+            )
+            .into(),
             target: name,
         });
     let untried = (holds_accounts(was) && !is_offered(was)).then(|| Noted {
@@ -223,7 +225,8 @@ fn signed_in(ctx: &Ctx, returning: &Returning<'_>) -> Vec<Noted> {
             "{}. Each is named once it is done, and is let in again with lemonfiber reissue \
              <name>. Where somebody else alone administers it, the undo is turned back",
             untold(was)
-        ),
+        )
+        .into(),
     });
     let accounts = accounts.into_iter().chain(untried);
     accounts.chain(captured).collect()

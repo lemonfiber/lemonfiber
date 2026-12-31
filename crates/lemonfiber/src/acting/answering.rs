@@ -82,6 +82,14 @@ impl Acting {
                 Ok(_) => Stage::Came(Reading::of(unexpected())),
                 Err(problem) => Stage::Came(Reading::of(complaint(&problem))),
             },
+            Stage::Interrupting {
+                offer,
+                taken,
+                account: None,
+            } => match answer {
+                Ok(outcome) => super::interrupting::read(offer, taken, &outcome),
+                Err(problem) => Stage::Came(Reading::of(complaint(&problem))),
+            },
             // What an errand would do is the answer the operator reads before
             // agreeing, so it lands on the question rather than closing over it. A
             // failure ends the errand there: there is nothing to agree to.

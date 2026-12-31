@@ -127,7 +127,7 @@ fn a_service_put_back_without_its_key_is_said_to_need_a_seed_unless_it_is_not_ma
     let noted = wanting(&ctx, &was);
     assert!(
         matches!(noted.as_slice(), [one] if one.target == CURATOR
-            && one.because.contains("lemonfiber seed makes it one")),
+            && one.because.why().contains("lemonfiber seed makes it one")),
         "{noted:?}"
     );
 
@@ -135,7 +135,7 @@ fn a_service_put_back_without_its_key_is_said_to_need_a_seed_unless_it_is_not_ma
     ctx.settings.unmanaged = vec![(CURATOR.to_owned(), "by hand".to_owned())];
     let noted = wanting(&ctx, &was);
     assert!(
-        matches!(noted.as_slice(), [one] if one.because.contains("makes it none")),
+        matches!(noted.as_slice(), [one] if one.because.why().contains("makes it none")),
         "{noted:?}"
     );
     assert!(wanting(&ctx, &a_curator(&[])).is_empty());
@@ -152,8 +152,8 @@ fn a_service_put_back_that_waits_to_be_let_through_is_said_to_need_that() {
 
     assert!(
         matches!(noted.as_slice(), [one] if one.target == RENDERER_ADAPTER
-            && one.because.contains("lemonfiber credentials grant charts core")
-            && !one.because.contains("seed")),
+            && one.because.why().contains("lemonfiber credentials grant charts core")
+            && !one.because.why().contains("seed")),
         "{noted:?}"
     );
 }
@@ -167,9 +167,9 @@ fn a_service_put_back_whose_keys_cannot_be_read_is_said_so_with_why() {
     let noted = wanting(&ctx, &a_curator(&["library.curate@1"]));
 
     assert!(
-        matches!(noted.as_slice(), [one] if one.because.contains("could not be read")
-            && one.because.contains(NOTIFY_EVENTS)
-            && !one.because.contains("seed")),
+        matches!(noted.as_slice(), [one] if one.because.why().contains("could not be read")
+            && one.because.why().contains(NOTIFY_EVENTS)
+            && !one.because.why().contains("seed")),
         "{noted:?}"
     );
 }

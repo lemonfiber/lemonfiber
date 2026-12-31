@@ -10,6 +10,7 @@ fn proof(id: &str) -> MarkedProof {
         came_to: Verdict::Failed {
             faults: vec!["answered 401".to_owned()],
         },
+        said: Vec::new(),
     }
 }
 
@@ -154,6 +155,7 @@ fn a_proof_is_named_by_a_mark_only_where_it_was_asked_of_a_service() {
         came_to: Some(Verdict::Unproven {
             why: "it did not answer".to_owned(),
         }),
+        said: Vec::new(),
     };
     assert_eq!(
         MarkedProof::of(&asked),
@@ -164,6 +166,7 @@ fn a_proof_is_named_by_a_mark_only_where_it_was_asked_of_a_service() {
             came_to: Verdict::Unproven {
                 why: "it did not answer".to_owned(),
             },
+            said: Vec::new(),
         })
     );
     let unasked = Proving {

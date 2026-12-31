@@ -5,8 +5,8 @@ use lemonfiber_core::app::Restarting;
 use lemonfiber_core::app::{
     plugins, AlertAction, Arranged, Asking, BandwidthAsked, Chosen, Command, Decision, Diagnosing,
     Filling, Gathering, Inviting, Keeping, LettingGo, Linking, Live, MigrateAction, PlayFrom,
-    QualityAction, Queueing, Removing, Restoring, Setting, Settling, SetupAction, Teardown,
-    Tracing, Viewing, Waiting,
+    QualityAction, Queueing, Reissuing, Removing, Restoring, Setting, Settling, SetupAction,
+    Teardown, Tracing, Viewing, Waiting,
 };
 use lemonfiber_core::app::{
     AnnounceAction, Automating, CleanupAction, CrossSeedAction, MetricsAction, PlaybackStatsAction,
@@ -233,6 +233,7 @@ fn over_the_stack() -> Vec<(&'static str, Command)> {
             Command::Doctor(Diagnosing {
                 narrowing: Narrowing::Suite,
                 disruptive: false,
+                by_hand: false,
                 accept: Some("storage.one-filesystem".to_owned()),
             }),
         ),
@@ -278,7 +279,13 @@ fn over_the_household() -> Vec<(&'static str, Command)> {
             },
         ),
         ("history", Command::History),
-        ("undo", Command::Undo { run: None }),
+        (
+            "undo",
+            Command::Undo {
+                run: None,
+                agreed: lemonfiber_core::app::putting_back::Agreed::Unasked,
+            },
+        ),
         ("stuck", Command::Stuck),
         ("boot", Command::Boot),
         ("copying", Command::Copying),
@@ -331,13 +338,12 @@ fn over_the_household() -> Vec<(&'static str, Command)> {
                 name: "ana".to_owned(),
                 allowance: lemonfiber_core::app::Allowance::default(),
                 confirm: true,
+                with_code: false,
             }),
         ),
         (
             "reissue",
-            Command::Reissue {
-                name: "ana".to_owned(),
-            },
+            Command::Reissue(Reissuing::at_the_terminal("ana".to_owned())),
         ),
         (
             "remove",
@@ -537,6 +543,7 @@ pub(super) fn beyond_the_command_line() -> Vec<(&'static str, Command)> {
             "undo-a-named-run",
             Command::Undo {
                 run: Some(Instant::from_seconds(1_785_369_600)),
+                agreed: lemonfiber_core::app::putting_back::Agreed::Unasked,
             },
         ),
         // The read half of a support bundle, which is what a rehearsal of the writing

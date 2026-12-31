@@ -38,6 +38,11 @@ pub struct ChangeReport {
     /// machine in a state nobody chose — so what a single line would take with it is on
     /// the line rather than left to be counted off the list.
     pub alongside: usize,
+    /// Whether putting it back deletes the files a curator holds, which takes a yes of its own.
+    pub deletes_files: bool,
+    /// The files an undo had a curator delete, and what became of them, where this is that.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub deleted: Option<crate::app::putting_back::Deleting>,
 }
 
 /// Everything lemonfiber changed, most recent first.

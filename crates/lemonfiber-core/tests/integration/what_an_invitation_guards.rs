@@ -14,12 +14,12 @@
 use std::sync::Arc;
 
 use crate::common::household::recorded_admin;
-use lemonfiber_core::app::{dispatch, Allowance, Command, Ctx, Inviting, Outcome};
+use lemonfiber_core::app::{dispatch, Allowance, Command, Ctx, Inviting, Outcome, Reissuing};
 use lemonfiber_core::config::Settings;
 use lemonfiber_core::error::Problem;
 use lemonfiber_core::instant::Instant;
 use lemonfiber_core::model::{InvitationStanding, MemberStanding};
-use lemonfiber_core::ports::http::Request;
+use lemonfiber_core::ports::http::{Http as _, Request};
 use lemonfiber_core::ports::service::{Invited, Member};
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::ports::{moment, stamp, DAY, HOUR};
@@ -87,7 +87,7 @@ struct Answers {
     taking_back: Answer,
     /// Narrowing `ed`, whose offer still stands.
     narrowing: Answer,
-    /// When the media server says each invitation was made.
+    /// Whose password the media server says was changed, and when.
     recorded: Answer,
 }
 
@@ -98,7 +98,7 @@ impl Answers {
             readying: media::taken(),
             taking_back: media::taken(),
             narrowing: media::taken(),
-            recorded: media::answered(&recorded()),
+            recorded: media::changed(&recorded()),
         }
     }
 }
@@ -109,7 +109,7 @@ fn a_server(answers: Answers) -> Arc<Fake> {
     let mut dee = media::member("4", "dee", false);
     dee.last_seen = None;
     let mut routes = vec![
-        (media::identity("when_invited"), vec![answers.recorded]),
+        (media::identity("passwords_changed"), vec![answers.recorded]),
         (media::identity("claimable"), vec![answers.readying]),
         (
             media::identity("withdraw"),
@@ -126,9 +126,9 @@ fn a_server(answers: Answers) -> Arc<Fake> {
 /// A context over the shipped stack, on the test clock, with the media server moved into
 /// its plugin and up.
 fn context(env: &std::path::Path, http: Arc<Fake>) -> Ctx {
-    media::keyed_in(
+    media::inviting_in(
         lemonfiber_testing::a_context()
-            .engine(Arc::new(media::running()))
+            .engine(Arc::new(media::running_to_invite()))
             .settings(Settings {
                 env_file: Some(env.to_path_buf()),
                 household_host: Some("192.168.1.20".to_owned()),
@@ -180,7 +180,7 @@ impl Ran {
 
     /// Whether a password was taken off anybody.
     fn reset_anybody(&self) -> bool {
-        !media::asked(&self.sent, "unclaim").is_empty()
+        !media::asked(&self.sent, "reset").is_empty()
     }
 }
 
@@ -213,6 +213,7 @@ fn inviting(name: &str, allowance: Allowance) -> Command {
         name: name.to_owned(),
         allowance,
         confirm: true,
+        with_code: false,
     })
 }
 
@@ -220,11 +221,11 @@ fn inviting(name: &str, allowance: Allowance) -> Command {
 fn our_offers(directory: &std::path::Path) {
     let january = Instant::from_seconds(1_767_517_200);
     let yesterday = moment(-DAY + 10 * HOUR);
-    let offer = |at: Instant| serde_json::json!({"offered": at, "lapses": at.later(2 * 86_400)});
+    let offer = |at: Instant| serde_json::json!({"offered": at, "lapses": at.later(2 * 86_400), "made": true});
     let record = serde_json::json!({
         "7": offer(january), "5": offer(january), "11": offer(yesterday)
     });
-    let _ = std::fs::write(directory.join("invitations.json"), record.to_string());
+    let _ = std::fs::write(directory.join("invitations.json"), media::on_offer(&record));
 }
 
 /// A record of offers this program cannot read, and so will not write over.
@@ -328,11 +329,21 @@ async fn a_switched_off_account_offered_again_is_switched_back_on() {
 /// with nothing to date it.
 #[tokio::test]
 async fn a_new_account_whose_offer_cannot_be_written_down_is_taken_back() {
+    let env = recorded_admin("unrecorded");
+    let record = env.with_file_name("invitations.json");
+    let server = a_server(Answers::accepted());
+    let losing_the_record = Fake::handing(move |request| {
+        if request.url.contains(media::identity("invite")) {
+            let _ = std::fs::write(&record, "not a record");
+        }
+        let server = Arc::clone(&server);
+        Box::pin(async move { server.send(&request).await })
+    });
     let ran = running(
         "unrecorded",
         inviting("dee", Allowance::default()),
-        a_server(Answers::accepted()),
-        unreadable_record,
+        losing_the_record,
+        our_offers,
     )
     .await;
 
@@ -346,6 +357,22 @@ async fn a_new_account_whose_offer_cannot_be_written_down_is_taken_back() {
         ran.readied().is_empty(),
         "an account nothing dates was readied anyway"
     );
+}
+
+/// A record of offers that cannot be read stops an offer before any account is made.
+#[tokio::test]
+async fn nobody_is_offered_an_account_over_a_record_that_cannot_be_read() {
+    let ran = running(
+        "offer-unread",
+        inviting("dee", Allowance::default()),
+        a_server(Answers::accepted()),
+        unreadable_record,
+    )
+    .await;
+
+    assert_eq!(ran.refusal(), Some("CONFIG-1"));
+    assert!(media::asked(&ran.sent, "invite").is_empty());
+    assert!(ran.deleted().is_empty() && ran.readied().is_empty());
 }
 
 /// A new account the media server will not ready is taken back.
@@ -419,7 +446,7 @@ async fn an_offer_still_standing_keeps_what_it_had_when_it_cannot_be_narrowed() 
             },
         ),
         a_server(Answers {
-            narrowing: media::refusing(),
+            readying: media::refusing(),
             ..Answers::accepted()
         }),
         our_offers,
@@ -433,11 +460,39 @@ async fn an_offer_still_standing_keeps_what_it_had_when_it_cannot_be_narrowed() 
         .unwrap_or_else(|| unreachable!("a refused policy refuses the offer"));
     assert_eq!(problem.code.as_str(), "INVITE-8");
     assert!(problem.meaning.contains("still there"), "{problem:?}");
-    assert_eq!(ran.narrowed(), ["11"]);
+    assert_eq!(ran.readied(), ["11"]);
     assert!(
         !ran.deleted().contains(&"11".to_owned()),
         "an account that was already here was taken away"
     );
+}
+
+/// Somebody already in the household is held to what was chosen on the account they have, and
+/// where the media server will not have that, it is said.
+#[tokio::test]
+async fn somebody_already_here_is_only_held_to_what_was_chosen() {
+    for (scratch, narrowing, refusal) in [
+        ("held-to", media::taken(), None),
+        ("not-held-to", media::refusing(), Some("INVITE-8")),
+    ] {
+        let allowance = Allowance {
+            age_limit: Some(12),
+            ..Allowance::default()
+        };
+        let server = a_server(Answers {
+            narrowing,
+            ..Answers::accepted()
+        });
+        let ran = running(scratch, inviting("fay", allowance), server, our_offers).await;
+
+        assert_eq!(ran.refusal(), refusal);
+        assert_eq!(ran.narrowed(), ["12"]);
+        assert!(!ran.reset_anybody() && ran.readied().is_empty());
+        assert_eq!(
+            invitation(&ran).map(|said| said.standing),
+            refusal.is_none().then_some(InvitationStanding::Joined)
+        );
+    }
 }
 
 /// A reset that cannot be written down is refused before the password comes off.
@@ -445,15 +500,13 @@ async fn an_offer_still_standing_keeps_what_it_had_when_it_cannot_be_narrowed() 
 async fn a_reset_that_cannot_be_written_down_leaves_the_password_working() {
     let ran = running(
         "reset-unrecorded",
-        Command::Reissue {
-            name: "fay".to_owned(),
-        },
+        Command::Reissue(Reissuing::at_the_terminal("fay".to_owned())),
         a_server(Answers::accepted()),
         unreadable_record,
     )
     .await;
 
-    assert_eq!(ran.refusal(), Some("INVITE-9"));
+    assert_eq!(ran.refusal(), Some("CONFIG-1"));
     assert!(!ran.reset_anybody(), "a password came off an undated reset");
 }
 
@@ -462,9 +515,7 @@ async fn a_reset_that_cannot_be_written_down_leaves_the_password_working() {
 async fn a_reset_the_server_will_not_switch_on_says_so() {
     let ran = running(
         "reset-unready",
-        Command::Reissue {
-            name: "fay".to_owned(),
-        },
+        Command::Reissue(Reissuing::at_the_terminal("fay".to_owned())),
         a_server(Answers {
             readying: media::refusing(),
             ..Answers::accepted()
@@ -482,9 +533,7 @@ async fn a_reset_the_server_will_not_switch_on_says_so() {
 async fn a_reset_switches_the_account_back_on() {
     let ran = running(
         "reset",
-        Command::Reissue {
-            name: "fay".to_owned(),
-        },
+        Command::Reissue(Reissuing::at_the_terminal("fay".to_owned())),
         a_server(Answers::accepted()),
         our_offers,
     )
@@ -494,7 +543,7 @@ async fn a_reset_switches_the_account_back_on() {
         .sent
         .iter()
         .filter_map(|request| {
-            ["unclaim", "claimable"]
+            ["reset", "claimable"]
                 .into_iter()
                 .find(|operation| request.url.ends_with(media::identity(operation)))
                 .zip(
@@ -508,7 +557,7 @@ async fn a_reset_switches_the_account_back_on() {
         .collect();
     assert_eq!(
         written,
-        [("unclaim", "12".to_owned()), ("claimable", "12".to_owned())],
+        [("reset", "12".to_owned()), ("claimable", "12".to_owned())],
         "the account was not switched back on after its password came off"
     );
     assert!(ran.kept.contains(r#""12""#), "{}", ran.kept);
@@ -557,7 +606,8 @@ async fn each_account_says_where_it_stands() {
     );
 }
 
-/// Where the record of offers cannot be read, nothing is called run out, and it says why.
+/// Where the media server does not say whose password was changed, nothing is called run out,
+/// and it says why.
 #[tokio::test]
 async fn an_unread_record_calls_nothing_run_out() {
     let (stood, findings) = standings(
@@ -578,7 +628,7 @@ async fn an_unread_record_calls_nothing_run_out() {
     assert!(
         findings
             .iter()
-            .any(|finding| finding.contains("could not be read, so none of them")),
+            .any(|finding| finding.contains("could not be told, so it is not shown as run out")),
         "{findings:?}"
     );
 }
@@ -700,8 +750,8 @@ fn offered_to_fay_and_owner(directory: &std::path::Path) {
     let _ = std::fs::write(
         directory.join("invitations.json"),
         format!(
-            r#"{{"12":{{"offered":"{}Z","lapses":"2999-01-01T00:00:00Z"}},
-            "1":{{"offered":"2026-01-01T10:00:00Z","lapses":"2026-01-03T10:00:00Z"}}}}"#,
+            r#"{{"format":2,"offers":{{"12":{{"offered":"{}Z","lapses":"2999-01-01T00:00:00Z"}},
+            "1":{{"offered":"2026-01-01T10:00:00Z","lapses":"2026-01-03T10:00:00Z"}}}}}}"#,
             stamp(-DAY + 10 * HOUR)
         ),
     );
@@ -714,7 +764,19 @@ async fn reading_the_household_closes_an_offer_taken_up_in_time() {
     let ran = running(
         "read-closes",
         Command::Household { member: None },
-        a_server(Answers::accepted()),
+        a_server(Answers {
+            recorded: media::changed(&[
+                Invited {
+                    member: "12".to_owned(),
+                    at: Some(moment(-DAY + 11 * HOUR)),
+                },
+                Invited {
+                    member: "1".to_owned(),
+                    at: Some(Instant::from_seconds(1_768_000_000)),
+                },
+            ]),
+            ..Answers::accepted()
+        }),
         offered_to_fay_and_owner,
     )
     .await;

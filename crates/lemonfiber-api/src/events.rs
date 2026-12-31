@@ -252,7 +252,7 @@ impl Staying {
                 // on for somebody it would refuse, and a member's ends if whoever carries
                 // its credential is no longer that member.
                 Knocking::Known(caller) => match &self.member {
-                    None => crate::serve::operator_only(&caller).is_none(),
+                    None => caller.member().is_none(),
                     Some(member) => caller.member() == Some(member.as_str()),
                 },
                 Knocking::Nobody

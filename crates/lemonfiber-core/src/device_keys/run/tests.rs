@@ -479,9 +479,13 @@ async fn putting_back_the_run_that_registered_a_device_key_revokes_it_and_record
     };
     let mut today = ctx.clone();
     today.seams.clock = a_context().build().seams.clock;
-    assert!(crate::app::putting_back::undo(&today, Some(at))
-        .await
-        .is_ok());
+    assert!(crate::app::putting_back::undo(
+        &today,
+        Some(at),
+        &crate::app::putting_back::Agreed::Unasked
+    )
+    .await
+    .is_ok());
     assert!(kept(&ctx).active("pixel").is_none());
     assert!(journaled(&ctx).contains(&Kind::DeviceKeyRevoked {
         name: "pixel".to_owned()

@@ -1,6 +1,6 @@
 use lemonfiber_bundled::PINNED;
 
-use super::{answer, shortfalls, unheld, uninstalled, InstallOffered, Offline};
+use super::{answer, quoted, shortfalls, unheld, uninstalled, InstallOffered, Offline};
 use crate::doctor::{Category, Finding, Verdict};
 use crate::error::{Problem, Remedy};
 use crate::plugin::{Changed, Proving, Verdict as ProofVerdict, Verification};
@@ -13,6 +13,7 @@ fn proof(id: &str, came_to: Option<ProofVerdict>) -> Proving {
         asks: "GET /status".to_owned(),
         why: String::new(),
         came_to,
+        said: Vec::new(),
     }
 }
 
@@ -70,6 +71,21 @@ fn what_held_an_install_back_is_every_proof_that_did_not_hold_and_every_check_it
 
 #[test]
 fn an_install_that_did_not_hold_says_why_where_it_knows_and_nothing_where_it_does_not() {
+    let mut unrun = proof("abs.unrun", None);
+    unrun.said = vec!["bound to nothing".to_owned()];
+    let refused = unheld(
+        "audiobookshelf",
+        &["abs.unrun: nothing answered".to_owned()],
+    )
+    .quoting(quoted(&[unrun]));
+    assert_eq!(
+        refused.detail_to_the_operator().as_deref(),
+        Some("abs.unrun: nothing answered\nabs.unrun: bound to nothing")
+    );
+    assert_eq!(
+        refused.for_a_key().detail_to_the_operator().as_deref(),
+        Some("abs.unrun: nothing answered")
+    );
     assert_eq!(unheld("audiobookshelf", &[]).detail, None);
     assert_eq!(
         unheld("audiobookshelf", &["abs.fails: status 502".to_owned()]).detail,

@@ -1,7 +1,9 @@
 use super::{all, every, Accepts, Errand, Given, Going, Needs, Outcome, Stage, KEY, LINES};
 use crate::acting::offer::OFFERED as KEYED;
 use lemonfiber::reaching::{ACTS, ALSO};
-use lemonfiber_api::actions::{KEY_CALLABLE, OFFERED as WEB, TAKES_AGREEMENT, TAKES_CONSENT};
+use lemonfiber_api::actions::{
+    KEY_CALLABLE, OFFERED as WEB, TAKES_AGREEMENT, TAKES_CONSENT, TAKES_LOST,
+};
 use lemonfiber_core::app::restore::{Consent, Kept};
 use lemonfiber_core::app::{Command, Gathering, LettingGo, Restoring, Waiting};
 use lemonfiber_core::bundle::Filenames;
@@ -184,6 +186,10 @@ fn every_action_this_screen_offers_is_published_for_the_parity_table() {
 /// An offer a key's action may go without is not one of them. Pausing every download
 /// is undone by resuming, and its offer is there for a caller that asked somebody
 /// first; one pressed on this screen is the operator asking now.
+///
+/// Nor is one that only a reset for a lost device takes: this screen asks for none. Nor is
+/// an undo, whose yes is to the files a run a member's ask made deletes: this screen names no
+/// run and puts back the last repair, which asks no curator for a title.
 #[test]
 fn an_errand_whose_action_takes_an_answer_says_what_it_would_do_first() {
     let optional = |action: &str| {
@@ -192,8 +198,12 @@ fn an_errand_whose_action_takes_an_answer_says_what_it_would_do_first() {
         })
     };
     for errand in every() {
-        let takes = TAKES_AGREEMENT.contains(&errand.action)
-            || (TAKES_CONSENT.contains(&errand.action) && !optional(errand.action));
+        let lost_alone = TAKES_LOST.contains(&errand.action);
+        let repair_alone = matches!(errand.sent(&typed("")), Ok(Command::Undo { run: None, .. }));
+        let takes = (TAKES_AGREEMENT.contains(&errand.action) && !lost_alone)
+            || (TAKES_CONSENT.contains(&errand.action)
+                && !optional(errand.action)
+                && !repair_alone);
         let says = errand.would(&typed("a-backup.tar.gz")).is_some();
         assert_eq!(says, takes, "{}", errand.name);
     }
@@ -262,7 +272,9 @@ fn an_update(coming: &[&str]) -> Outcome {
         state: lemonfiber_core::update::State::UpdatesAvailable,
         changes: Vec::new(),
         in_flight: coming.iter().map(|one| (*one).to_owned()).collect(),
+        in_flight_unread: Vec::new(),
         interrupted: Vec::new(),
+        interrupted_unread: Vec::new(),
         interrupts: Vec::new(),
         proxy: None,
         backs_up: false,
@@ -312,6 +324,30 @@ fn an_update_with_nothing_coming_down_asks_nobody_to_wait_for_it() {
         matches!(&plain, Some(Stage::Agreeing { given, .. })
             if given.asked().wait == Waiting::Never),
         "a run with nothing to wait for offered the wait anyway"
+    );
+}
+
+/// A download client that did not say what it is downloading calls for the wait as a
+/// transfer does.
+#[test]
+fn an_update_whose_client_did_not_say_offers_the_wait() {
+    let silent = match an_update(&[]) {
+        Outcome::Update(mut report) => {
+            report.in_flight_unread = vec![lemonfiber_core::app::Unread {
+                service: "qbittorrent".to_owned(),
+                protocol: lemonfiber_core::dashboard::Protocol::Torrent,
+                because: lemonfiber_core::app::Because::Silent,
+            }];
+            Outcome::Update(report)
+        }
+        other => other,
+    };
+
+    let accepting = sending("update").and_then(|errand| errand.accepting(&silent));
+
+    assert!(
+        matches!(accepting, Some((Accepts::Wait, _))),
+        "{accepting:?}"
     );
 }
 
@@ -643,7 +679,10 @@ fn an_errand_carrying_no_agreement_is_sent_as_it_stands() {
             Ok(Command::Seed),
             Ok(Command::Adopt),
             Ok(Command::Backup { service: None }),
-            Ok(Command::Undo { run: None }),
+            Ok(Command::Undo {
+                run: None,
+                agreed: lemonfiber_core::app::putting_back::Agreed::Unasked
+            }),
         ]
     );
 }

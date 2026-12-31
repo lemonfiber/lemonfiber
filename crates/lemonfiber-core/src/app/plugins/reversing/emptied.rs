@@ -59,7 +59,7 @@ impl Emptied {
             .retain(|one| !handled.contains(one.target.as_str()));
         back.noted.extend(self.removed.iter().map(|path| Noted {
             target: path.clone(),
-            because: REMOVED.to_owned(),
+            because: REMOVED.into(),
         }));
         back.left.extend(self.left);
     }
@@ -71,7 +71,7 @@ pub(crate) fn naming(back: &Reversal) -> String {
     let named: Vec<&str> = back
         .noted
         .iter()
-        .filter(|one| one.because == REMOVED)
+        .filter(|one| one.because.why() == REMOVED)
         .map(|one| one.target.as_str())
         .collect();
     if named.is_empty() {

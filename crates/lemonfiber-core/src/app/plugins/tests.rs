@@ -596,6 +596,15 @@ fn entry_in(text: &str) -> String {
     }
 }
 
+/// Put back the run stamped `run`, as somebody who was asked nothing of the files it deletes.
+async fn undo(
+    ctx: &Ctx,
+    run: Option<crate::instant::Instant>,
+) -> Result<crate::app::putting_back::Reversal, Box<crate::error::Problem>> {
+    let unasked = crate::app::putting_back::Agreed::Unasked;
+    crate::app::putting_back::undo(ctx, run, &unasked).await
+}
+
 mod awaiting;
 mod behind;
 mod browsing;

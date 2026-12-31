@@ -4,6 +4,7 @@
     "path": "/api/jobs/{job}/forget",
     "body": false,
     "kinds": [
+      "administrator-reset",
       "adoption",
       "announce",
       "approval",

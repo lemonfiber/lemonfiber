@@ -59,7 +59,7 @@ fn speakers(copy: &Path) -> Result<Vec<Speaker>, String> {
             .map(str::to_owned)
             .collect()
     };
-    Ok(services
+    services
         .iter()
         .filter(|service| !words(service, "speaks").is_empty())
         .map(|service| {
@@ -70,9 +70,15 @@ fn speakers(copy: &Path) -> Result<Vec<Speaker>, String> {
                     .copied()
                     .find(|one| text_of(one, "id").as_deref() == Some(fronted.as_str())),
             };
-            Speaker {
+            Ok(Speaker {
                 service: text_of(service, "id").unwrap_or_default(),
                 speaks: words(service, "speaks"),
+                offers: service
+                    .get("offers")
+                    .map(|offers| offers.clone().try_into())
+                    .transpose()
+                    .map_err(|unread| format!("{} does not read: {unread}", at.display()))?
+                    .unwrap_or_default(),
                 pinned: upstream.and_then(|one| {
                     Some(format!(
                         "{}@{}",
@@ -84,7 +90,7 @@ fn speakers(copy: &Path) -> Result<Vec<Speaker>, String> {
                     .map(|one| words(one, "media_types"))
                     .unwrap_or_default(),
                 accounts_elsewhere: text_of(service, "accounts_at").is_some(),
-            }
+            })
         })
-        .collect())
+        .collect()
 }

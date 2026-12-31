@@ -717,7 +717,10 @@ async fn a_change_over_a_linked_directory_recreates_nothing_and_says_why() {
 
     let made = change(agreed(&machine.ctx, MODE, Some("fast")).await);
 
-    let said = made.and_then(|one| one.unrestarted).unwrap_or_default();
+    let said = made
+        .and_then(|one| one.unrestarted)
+        .map(|why| why.why())
+        .unwrap_or_default();
     assert!(said.contains("reached through a link"), "{said}");
     assert!(upped(&machine.runner).is_empty());
 }

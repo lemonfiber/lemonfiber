@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What a service offers of one contract.",
+  "type": "object",
+  "properties": {
+    "operations": {
+      "description": "Each operation it offers.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "uniqueItems": true
+    },
+    "unshown": {
+      "description": "Each of them that every recording of answers as refused, to why.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "operations"
+  ]
+}

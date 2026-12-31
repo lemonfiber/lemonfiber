@@ -1,5 +1,6 @@
 use super::removal;
 use lemonfiber_core::model::{HouseholdRemoval, Revoked};
+use lemonfiber_core::ports::service::TakenOut;
 
 /// What a removal that reached the media server says of the watch history.
 const WENT: &str = "Their watch history went with the account, and cannot be got back.";
@@ -16,6 +17,8 @@ fn asked(requests: usize) -> HouseholdRemoval {
         revoked: Revoked::Nothing,
         watch_history: "Their watch history goes with the account, and cannot be got back."
             .to_owned(),
+        own_account: None,
+        taken_out: TakenOut::NotKnown,
         findings: Vec::new(),
     }
 }
@@ -169,4 +172,50 @@ fn a_choice_before_a_restore_lets_anybody_in_is_said_beside_a_removal() {
     assert!(gone.contains("Removing ana"), "{gone}");
     let copying = Outcome::Copying(lemonfiber_core::copying::Copying::default());
     assert_eq!(super::going(&copying).text(), "");
+}
+
+/// Where their account is held outside the stack, no account is said to be gone: what ended is
+/// the sharing.
+#[test]
+fn a_share_that_ended_is_not_called_an_account_that_is_gone() {
+    for (revoked, words) in [
+        (
+            Revoked::Everywhere,
+            "Nothing here is shared with them any more.",
+        ),
+        (
+            Revoked::MediaServerOnly,
+            "The media server is not shared with them any more.",
+        ),
+    ] {
+        let done = HouseholdRemoval {
+            confirmed: true,
+            revoked,
+            own_account: Some("accounts.example".to_owned()),
+            ..asked(0)
+        };
+
+        let text = removal(&done).text();
+
+        assert!(text.contains(words), "{text}");
+        assert!(
+            !text.contains("accounts are gone") && !text.contains("account is gone"),
+            "{text}"
+        );
+    }
+}
+
+/// A name a shell would read as more than one word is quoted in the command to copy.
+#[test]
+fn the_command_to_go_ahead_quotes_a_name_with_a_space() {
+    let named = HouseholdRemoval {
+        name: "ana b".to_owned(),
+        ..asked(0)
+    };
+    let text = removal(&named).text();
+
+    assert!(
+        text.contains("lemonfiber remove \"ana b\" --offer 00000000-00000000-00000000"),
+        "{text}"
+    );
 }
