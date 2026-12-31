@@ -30,7 +30,9 @@ use lemonfiber_core::config::Settings;
 use lemonfiber_core::instant::Instant;
 use lemonfiber_core::model::{Invitation, InvitationStanding, Linked};
 use lemonfiber_core::ports::http::Request;
-use lemonfiber_core::ports::service::{Invited, Member};
+use lemonfiber_core::ports::service::{
+    Invited, LockStanding, LockUntold, LockedOut, LockedOuts, Member,
+};
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::ports::{moment, HOUR};
 use lemonfiber_testing::media;
@@ -255,6 +257,69 @@ async fn the_account_it_signs_in_as_is_refused() {
         !ran.reset_somebody(),
         "the administrator's password was reset anyway"
     );
+}
+
+/// An administrator whose account wrong passwords locked is reset at once, as long as that lock
+/// is not over. Any other who is switched off is refused, naming that such a lock may be why.
+#[tokio::test]
+async fn only_a_lock_over_wrong_passwords_opens_a_switched_off_administrators_reset() {
+    let standing = |standing| {
+        media::answered(&LockedOuts {
+            locks: vec![LockedOut {
+                account: "9".to_owned(),
+                name: Some("Ana".to_owned()),
+                administrator: true,
+                at: 1,
+                until: 2,
+                standing,
+                aside: None,
+                refused_since: None,
+            }],
+            ..LockedOuts::default()
+        })
+    };
+    let untold = LockStanding::NotTold {
+        why: LockUntold::Late,
+    };
+    for (scratch, locks, resets) in [
+        ("lock-held", standing(LockStanding::Held), true),
+        ("lock-left-off", standing(LockStanding::LeftOff), false),
+        ("lock-not-told", standing(untold), false),
+        ("lock-unasked", media::refusing(), false),
+    ] {
+        let mut ana = media::member("9", "Ana", true);
+        ana.access.disabled = true;
+        ana.access.administrator = true;
+        let mut routes = vec![(media::declining("locks"), vec![locks])];
+        routes.extend(media::household(&[owner(), ana.clone()], &ana, &[]));
+        let http = Fake::by_path_in_turn(routes);
+        let env = recorded_admin(scratch);
+        let ctx = context(&env, http.clone(), false);
+
+        let said = dispatch(
+            Command::Reissue(Reissuing::at_the_terminal("ana".to_owned())),
+            &ctx,
+        )
+        .await;
+        let _ = std::fs::remove_dir_all(env.parent().unwrap_or(std::path::Path::new("/")));
+
+        let asked = !media::asked(&http.requests(), "reset").is_empty();
+        assert_eq!(
+            (said.is_ok(), asked),
+            (resets, resets),
+            "{scratch}: {said:?}"
+        );
+        let refused = said.err();
+        assert!(
+            resets
+                || refused.is_some_and(|problem| problem.code.as_str() == "REISSUE-11"
+                    && problem
+                        .remedies
+                        .iter()
+                        .any(|remedy| remedy.action.contains("wrong passwords"))),
+            "{scratch}"
+        );
+    }
 }
 
 /// Another administrator is given a random password, shown in the answer and nowhere else,

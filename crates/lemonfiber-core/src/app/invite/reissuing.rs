@@ -41,7 +41,8 @@ use refusals::{
 /// by that name is here, where the account is the one lemonfiber signs in as, where a service
 /// outside the stack holds it, where another
 /// administrator's is asked for anywhere but at the command line, where somebody switched off
-/// administers the server still, where nothing serves the page
+/// administers the server still and no lock over wrong passwords is known to be why, where
+/// nothing serves the page
 /// a new password is chosen on, and where the media server would not take the reset. Each but
 /// the last comes before anything is changed. Asked for a lost device, one that stops short of
 /// a new way in keeps the device out by everything else there is instead, and says what of it was
@@ -103,7 +104,14 @@ async fn attempted(
         held => held.of(&member.id).and_then(|access| access.owed),
     };
     if member.access.administrator && member.access.disabled && owed.is_none() {
-        return Err(Box::new(still_administers(&member.name)));
+        let fillers = crate::app::targets::fillers_here(ctx, manifest);
+        let declining = declining::asked(ctx, &fillers).await;
+        if renewing::locked(declining.as_deref(), &member)
+            .await
+            .is_none()
+        {
+            return Err(Box::new(still_administers(&member.name)));
+        }
     }
     if member.access.administrator || owed.is_some() {
         if asked.asked != AskedWhere::Terminal {

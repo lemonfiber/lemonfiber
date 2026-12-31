@@ -70,6 +70,10 @@ pub(super) fn still_administers(name: &str) -> Problem {
         ))
         .with_detail(reissue(name)),
     )
+    .or_try(Remedy::new(
+        "If wrong passwords made the media server lock the account, switch it on there, which \
+         ends that lock",
+    ))
 }
 
 /// Said where the media server would not finish `name`'s reset.

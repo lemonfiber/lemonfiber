@@ -121,7 +121,9 @@ codes! {
             cannot tell whether they are meant to.",
         remedy: "If they are not to administer it any more, take that right away on the media \
             server's own page, then reset them. If you switched them off yourself and want them \
-            back as an administrator, switch the account on there first, then reset them.",
+            back as an administrator, switch the account on there first, then reset them. If \
+            wrong passwords made the media server lock the account, switching it on there ends \
+            that lock.",
         household: fault,
     }
 }
