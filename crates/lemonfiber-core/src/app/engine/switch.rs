@@ -89,10 +89,10 @@ async fn answered(
             match Box::pin(super::installing::answer(ctx, offline, offer, approved)).await? {
                 super::installing::Answered::Unanswered(offline) => {
                     let plan = super::estimating::counting(ctx, rehearsed.plan, &offline.coming);
-                    return Ok(LifecycleReport {
-                        watched: rehearsed.watched,
-                        ..super::installing::unstarted(SWITCH, plan, offline)
-                    });
+                    let mut unstarted = super::installing::unstarted(SWITCH, plan, offline);
+                    unstarted.watched = rehearsed.watched;
+                    unstarted.first.opened = crate::app::plugins::cut_off::said(ctx).await;
+                    return Ok(unstarted);
                 }
                 super::installing::Answered::Installed(brought) => installed = brought,
             }

@@ -114,11 +114,14 @@ async fn a_part_an_up_installs_is_claimed_by_the_install_and_left_on_its_record_
     let installed = up(&ctx, offer).await;
 
     assert!(no_offer(&installed), "{installed:?}");
+    let first = installed.as_ref().ok().map(|one| one.first.clone());
+    let (unowned, judged): (Vec<_>, _) = first
+        .map(|mut first| (std::mem::take(&mut first.unowned), first))
+        .unwrap_or_default();
+    assert_eq!(judged, crate::model::FirstStart::default());
     assert!(
-        installed
-            .as_ref()
-            .is_ok_and(|one| one.first == crate::model::FirstStart::default()),
-        "{installed:?}"
+        !unowned.is_empty() && unowned.iter().all(|one| one.service != CLAIMED),
+        "{unowned:?}"
     );
     assert_eq!(recorded(&ctx).as_deref(), Some("ours"));
     assert_eq!(claims(&http), 1);

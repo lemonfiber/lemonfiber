@@ -40,8 +40,8 @@ pub(crate) fn refusal(name: &str, held: &[String], accounts: Option<&Accounts>) 
     );
     let changed = match held {
         [one] => format!(
-            "If you changed its password there, set it back to the one lemonfiber credentials \
-             --reveal {} prints, then run lemonfiber seed. ",
+            "If you changed its password there, set it back to the one lemonfiber holds, which you \
+             see with lemonfiber credentials --reveal {}, then run lemonfiber seed. ",
             crate::shell::typed(one, crate::platform::HOST_OS)
         ),
         _ => String::new(),

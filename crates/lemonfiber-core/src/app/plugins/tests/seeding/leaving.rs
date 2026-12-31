@@ -464,6 +464,8 @@ async fn an_interrupted_install_whose_kept_record_cannot_be_read_is_not_undone()
     assert!(!runner.ran("rm"));
 }
 
+/// An install that fails over one that was cut off returns the secrets file to what the first
+/// found, and leaves the first cut off still: its record stays, since what it made is here yet.
 #[tokio::test(start_paused = true)]
 async fn an_install_after_an_interrupted_one_returns_what_the_first_found_when_it_fails() {
     let name = "granted-interrupted-again";
@@ -478,7 +480,7 @@ async fn an_install_after_an_interrupted_one_returns_what_the_first_found_when_i
 
     assert!(outcome.is_err(), "{outcome:?}");
     assert_eq!(read(&secrets_file(&ctx)), "TZ=UTC\n");
-    assert_eq!(kept(&ctx), Vec::<String>::new());
+    assert_eq!(kept(&ctx), ["komga.installing"]);
 }
 
 #[tokio::test(start_paused = true)]

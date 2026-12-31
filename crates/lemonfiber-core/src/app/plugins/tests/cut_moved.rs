@@ -1,7 +1,7 @@
 //! A move over a service that ran before, cut off before it was done: the one from before runs on
 //! or comes back where the new one never ran, and nothing runs where it did or where nothing tells.
 
-use super::cut_short::{carried, returned, started, stopped, written};
+use super::cut_short::{carried, made, returned, started, stopped, written, AT};
 use super::embedding::unmoved;
 use super::fetching::Serving;
 use super::offline::watching;
@@ -21,9 +21,6 @@ const BEFORE: &str = "before";
 
 /// Each act that brings a stack back.
 const WAYS: [&str; 3] = ["up", "seed", "login"];
-
-/// When the move began.
-const AT: crate::instant::Instant = crate::instant::Instant::from_seconds(100);
 
 /// What the move records.
 fn moved() -> Installed {
@@ -58,33 +55,22 @@ fn cut_off(name: &str, serving: &Arc<Serving>, held: Vec<Container>) -> Ctx {
         }]),
     };
     assert!(std::fs::write(&at, serde_json::to_vec(&begun).unwrap_or_default()).is_ok());
-    journal(
-        &ctx,
-        Change {
-            at: AT,
-            operation: crate::plugin::owner(PART),
-            target: at.display().to_string(),
-            kind: crate::journal::Kind::Made {
-                path: at.display().to_string(),
-            },
-        },
-    );
+    made(&ctx, PART, &at);
     ctx
 }
 
 /// Bring the stack at `ctx` back by `way`: what it said of [`PART`], where it says any of it.
 async fn brought(ctx: &Ctx, way: &str) -> Option<String> {
+    let forms = vec!["library".to_owned()];
     let said = match way {
-        "up" => {
-            let every = Command::Up {
-                forms: Vec::new(),
-                offer: None,
-            };
-            match crate::app::dispatch(every, ctx).await {
-                Ok(Outcome::Lifecycle(report)) => report.first.opened,
-                _ => Vec::new(),
-            }
-        }
+        "up" => match crate::app::dispatch(Command::Up { forms, offer: None }, ctx).await {
+            Ok(Outcome::Lifecycle(report)) => report.first.opened,
+            other => return Some(format!("{other:?}")),
+        },
+        "switch" => match crate::app::engine::switch(ctx, &forms, None).await {
+            Ok(report) => report.first.opened,
+            other => return Some(format!("{other:?}")),
+        },
         "seed" => crate::seed::run::seed(ctx, false)
             .await
             .map(|report| report.wirings)
@@ -145,6 +131,24 @@ async fn the_service_from_before_a_move_that_was_cut_off_runs_on() {
     }
 }
 
+/// One from before that is tied to a network that went is not started as it is, which no engine
+/// does: the act says so and what creates it again.
+#[tokio::test(start_paused = true)]
+async fn the_service_from_before_whose_network_went_is_said_and_not_started() {
+    let serving = watching();
+    let held = container(BEFORE, Lifecycle::Exited).await;
+    let mut ctx = cut_off("moved-on-loose", &serving, held);
+    let networks = lemonfiber_fixtures::networked::Networked::none();
+    networks.starting_on(BEFORE, &format!("{}_gone", ctx.settings.project));
+    ctx.seams.networks = networks;
+
+    assert!(crate::app::plugins::beginning::begun(&ctx).await.is_ok());
+
+    assert!(!asked_of(&serving, "start", BEFORE), "{:?}", serving.ran());
+    let told = format!("{:?}", crate::app::plugins::cut_off::moving::told(&ctx));
+    assert!(told.contains("a network it was on is gone"), "{told}");
+}
+
 /// **A new one that took the place of the one before and never ran is taken off**, and the move put
 /// back whole, so the next start runs the one from before.
 #[tokio::test(start_paused = true)]
@@ -172,7 +176,7 @@ async fn a_move_cut_off_before_the_new_one_ran_is_put_back() {
 /// where nothing tells which it is, both ways on said.
 #[tokio::test(start_paused = true)]
 async fn a_move_cut_off_once_the_new_one_ran_is_stopped() {
-    for way in WAYS {
+    for way in WAYS.into_iter().chain(["switch"]) {
         for both in [false, true] {
             let serving = watching();
             let mut held = container("id-audiobookshelf", Lifecycle::Running).await;

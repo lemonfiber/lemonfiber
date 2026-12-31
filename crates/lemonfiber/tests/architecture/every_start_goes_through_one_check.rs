@@ -103,7 +103,7 @@ const CARRIED: [(At, At, &str); 17] = [
 const WORKED: At = ("app/engine.rs", "worked");
 
 /// Each function building one that starts nothing with it, with why.
-const STARTING_NOTHING: [(At, &str); 9] = [
+const STARTING_NOTHING: [(At, &str); 10] = [
     (
         ("app/engine/accompanied.rs", "carried"),
         "widens the act it is handed, which its caller carries out",
@@ -123,6 +123,10 @@ const STARTING_NOTHING: [(At, &str); 9] = [
     (
         ("app/engine/switch.rs", "answered"),
         "asks whether a fence can be held for one",
+    ),
+    (
+        ("app/engine/switch.rs", "switch"),
+        "asks for the codes the parts of one are claimed with",
     ),
     (
         ("app/plugins/planned.rs", "fenced"),
@@ -145,8 +149,11 @@ const STARTING_NOTHING: [(At, &str); 9] = [
 /// The one that takes every container away before it starts it again, so none is stopped.
 const TAKEN_AWAY_FIRST: At = ("app/project/handing.rs", "recreated");
 
-/// The one function starting a container by the engine's id for it, with the check it makes.
-const BY_ID: (At, &str) = (("update/run/resting.rs", "unparked"), "loose");
+/// Each function starting a container by the engine's id for it, with the check it makes.
+const BY_ID: [(At, &str); 2] = [
+    (("app/plugins/cut_off/moving.rs", "started_again"), "loose"),
+    (("update/run/resting.rs", "unparked"), "loose"),
+];
 
 /// Each other function saying the word the engine starts a container with, with what it says
 /// it for.
@@ -332,9 +339,8 @@ fn each_function_carrying_a_start_out_makes_its_check() {
 }
 
 #[test]
-fn a_container_is_started_by_its_id_in_one_place_and_that_one_makes_the_check() {
+fn a_container_is_started_by_its_id_where_it_is_listed_and_the_check_is_made() {
     let every = functions();
-    let (at, check) = BY_ID;
     let saying: BTreeSet<(String, String)> = every
         .iter()
         .filter(|(_, function)| function.says_start)
@@ -343,11 +349,16 @@ fn a_container_is_started_by_its_id_in_one_place_and_that_one_makes_the_check() 
     let listed: BTreeSet<(String, String)> = SAYING_START
         .iter()
         .map(|(at, _)| owned(*at))
-        .chain([owned(at)])
+        .chain(BY_ID.iter().map(|(at, _)| owned(*at)))
         .collect();
 
     assert_eq!(saying, listed);
-    assert!(every
-        .get(&owned(at))
-        .is_some_and(|function| function.calls.contains(check)));
+    for (at, check) in BY_ID {
+        assert!(
+            every
+                .get(&owned(at))
+                .is_some_and(|function| function.calls.contains(check)),
+            "{at:?}"
+        );
+    }
 }

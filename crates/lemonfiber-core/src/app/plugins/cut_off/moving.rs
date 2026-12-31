@@ -12,7 +12,6 @@ use crate::app::engine::first::asked_alone;
 use crate::app::plugins::reversing::{files_back, uninstalled};
 use crate::app::putting_back::Reversal;
 use crate::app::Ctx;
-use crate::docker::Halted;
 use crate::plugin::Installed;
 use crate::ports::docker::{Container, Lifecycle};
 use crate::seed::{State, Wiring};
@@ -101,8 +100,7 @@ async fn meeting(ctx: &Ctx, begun: &Begun) -> Result<Met, String> {
                 .collect();
             asked_alone(ctx, &["rm", "--force"], &made).await?;
             let back = files_back(ctx, would, &stack, stamp).await;
-            let owed = resting(&crate::app::engine::halted::load(ctx), stood, &held);
-            said_left(back, asked_alone(ctx, &["start"], &owed).await.err())
+            said_left(back, started_again(ctx, stood, &held).await)
         }
     };
     let note = Note::of(would, left);
@@ -110,15 +108,29 @@ async fn meeting(ctx: &Ctx, begun: &Begun) -> Result<Met, String> {
     Ok(Met::Back)
 }
 
-/// The engine's id of each of `stood` that ran before and stands still among `held`, but one
-/// lemonfiber `halted` itself.
-fn resting(halted: &Halted, stood: &[Stood], held: &[&Container]) -> Vec<String> {
-    held.iter()
+/// Each of `stood` that ran before and stands still among `held` started again, but one lemonfiber
+/// halted itself; why not, where the engine would not, and where one is tied to a network that
+/// went, which no engine starts and the next start creates again.
+async fn started_again(ctx: &Ctx, stood: &[Stood], held: &[&Container]) -> Option<String> {
+    let halted = crate::app::engine::halted::load(ctx);
+    let owed: Vec<&Container> = held
+        .iter()
+        .copied()
         .filter(|container| at_rest(container.lifecycle) && !halted.holds(container))
         .filter(|container| stood.iter().any(|one| one.ran && one.id == container.id))
-        .map(|container| container.id.clone())
-        .collect()
+        .collect();
+    let services: Vec<String> = owed.iter().map(|one| one.service.clone()).collect();
+    let loose = crate::app::project::loose(ctx, &services, &[]).await;
+    let (tied, owed): (Vec<&Container>, Vec<&Container>) = owed
+        .into_iter()
+        .partition(|one| loose.iter().any(|gone| gone.service == one.service));
+    let ids: Vec<String> = owed.iter().map(|one| one.id.clone()).collect();
+    let refused = asked_alone(ctx, &["start"], &ids).await.err();
+    refused.or_else(|| (!tied.is_empty()).then(|| NETWORK_GONE.to_owned()))
 }
+
+/// Why one tied to a network that went was not started, and what starts it.
+const NETWORK_GONE: &str = "a network it was on is gone; lemonfiber up creates it again";
 
 /// Whether a container in `lifecycle` stands still until it is started.
 const fn at_rest(lifecycle: Lifecycle) -> bool {
