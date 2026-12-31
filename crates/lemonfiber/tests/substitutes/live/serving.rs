@@ -1,8 +1,7 @@
 //! A media server standing in, proved through what it serves: the library the seed
 //! furnished it holds a title written there once the walkthrough has it look again, and,
 //! where it holds the household's members too, a member invited into it holds that title, and
-//! one invited once the household moved back signs in at the server it moved back to, each with
-//! a one-time code first and then with a password of their own.
+//! one invited once the household moved back signs in at the server it moved back to.
 //! One serving nothing watched runs beside the one chosen, holds a title of its own and is
 //! refused in its place. One claimed against an account outside the house is installed and left unclaimed, and
 //! read as held by nobody.
@@ -113,7 +112,7 @@ pub fn run(root: &Path, media: &str, forms: &[&str], substitution: &Substitution
     );
 
     if identifies.is_some() {
-        let invited = core.run(&["invite", MEMBER, "--code"], "");
+        let invited = core.run(&["invite", MEMBER], "");
         step(&invited, "invite");
         assert!(
             waited_every(HELD_WITHIN, LOOKING, || holds(&core, &["--member", MEMBER])),
@@ -122,7 +121,6 @@ pub fn run(root: &Path, media: &str, forms: &[&str], substitution: &Substitution
         );
         let trees = super::trees(std::slice::from_ref(substitution));
         if let Some(behind) = super::door::Behind::of(&core, forms, &trees) {
-            behind.enters_once(&core, MEMBER, &invited);
             let link = super::invited::link(&invited);
             behind.signs_in(&core, (MEMBER, &link), Some(fixture::TITLE));
         }
@@ -153,12 +151,11 @@ fn moved_back(core: &Core, forms: &[&str], server: &str) {
         "the household does not sign in through {server} again"
     );
 
-    let invited = core.run(&["invite", LATER, "--code"], "");
+    let invited = core.run(&["invite", LATER], "");
     step(&invited, "invite after the way back");
     let behind = super::door::Behind::of(core, forms, &[]);
     assert!(behind.is_some(), "nothing guards {server}");
     if let Some(behind) = behind {
-        behind.enters_once(core, LATER, &invited);
         let link = super::invited::link(&invited);
         behind.signs_in(core, (LATER, &link), None);
     }

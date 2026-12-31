@@ -4,7 +4,6 @@
 //! household in itself.
 
 mod elsewhere;
-mod once;
 
 pub use self::elsewhere::refused_elsewhere;
 
@@ -32,10 +31,6 @@ const SIGNED_IN_TO: [(&str, &str, &str); 2] = [
     ("jellyfin", "Authorization", "MediaBrowser"),
     ("emby", "X-Emby-Authorization", "Emby"),
 ];
-
-/// What a server answers who may not sign in: that the password is not theirs, or that the
-/// account is shut, as Emby answers one whose one-time code was used.
-const REFUSED: [u16; 2] = [401, 403];
 
 /// Who the player says it is.
 const PLAYER: &str =
@@ -374,17 +369,14 @@ impl Behind {
     /// Where the server lets them in without one, or the page sets none.
     pub fn chooses(&self, core: &Core, (member, link): (&str, &str)) -> Option<String> {
         let presented = self.presented(core, member)?;
-        let refused = |when: &str, with: &[u16]| {
+        let refused = |when: &str| {
             let signed = self.signed(presented, (member, ""));
             let status = signed.map(|answered| answered.status);
-            assert!(
-                status.as_ref().is_ok_and(|status| with.contains(status)),
-                "{member} without a password, {when}: {status:?}"
-            );
+            assert_eq!(status, Ok(401), "{member} without a password, {when}");
         };
-        refused("before choosing one", &REFUSED);
+        refused("before choosing one");
         let chosen = super::invited::chosen(link, member);
-        refused("having chosen one", &REFUSED[..1]);
+        refused("having chosen one");
         Some(chosen)
     }
 
