@@ -125,7 +125,7 @@ pub struct Ctx {
     /// slow disk needs longer than the default, and a test needs none at all.
     pub patience: Duration,
     /// What everything the act this run carries out waits for is held to, where it waits.
-    pub(crate) bound: Option<bounded::Bound>,
+    pub bound: Option<bounded::Bound>,
     /// Which stack is being operated.
     pub stack: Source,
     /// What the operator chose.
