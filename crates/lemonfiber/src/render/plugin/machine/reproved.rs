@@ -1,6 +1,7 @@
 //! What proving an installed plugin again came to, on a terminal.
 
 use lemonfiber_core::plugin::{Evidence, Reproof};
+use lemonfiber_words::text::plain;
 
 use super::super::super::Lines;
 
