@@ -110,3 +110,28 @@ async fn a_stack_that_stays_held_leaves_the_core_unconnected_and_says_so() {
     assert!(matches!(again, Some(State::Failed { .. })), "{again:?}");
     drop(claim);
 }
+
+/// The renderer is handed dashboards that changed only while nothing else holds the stack, so
+/// none is given a key an act is ending.
+#[tokio::test(start_paused = true)]
+async fn dashboards_that_changed_reach_the_renderer_only_with_the_stack_held() {
+    let (ctx, _) = held_by_one(machine("followed"));
+    let http = Fake::by_path(vec![(PROVISION, answered(&Handed::Changed))]);
+    let ctx = ctx.with_http(http.clone());
+    let handed = || {
+        let sent = http.requests();
+        sent.iter()
+            .filter(|one| one.url.ends_with(PROVISION))
+            .count()
+    };
+    let claim = crate::app::engine::claimed(&ctx, "credentials revoke").await;
+
+    crate::seed::run::follow(&ctx).await;
+    assert_eq!(handed(), 0);
+
+    if let Ok(claim) = claim {
+        crate::app::engine::released(claim).await;
+    }
+    crate::seed::run::follow(&ctx).await;
+    assert_eq!(handed(), 1);
+}
