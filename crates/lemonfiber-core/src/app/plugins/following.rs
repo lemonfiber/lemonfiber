@@ -128,20 +128,26 @@ pub(super) fn gathering(
     Err(Box::new(unmatched(plugin, &missing, &unasked, nothing)))
 }
 
+/// Whether an install recipe of `manifest` asks the operator for a value `given` holds none of.
+pub(super) fn unanswered(manifest: &Manifest, given: &Inputs) -> bool {
+    asked(&installing(manifest))
+        .iter()
+        .any(|input| !given.values().contains_key(&input.name))
+}
+
 /// The consent an act runs its recipes under: as given, with every value the install
-/// recipes ask the operator for [`gathered`].
+/// recipes ask the operator for [`gathered`] through `asking`.
 ///
 /// # Errors
 ///
 /// As [`gathered`].
 pub(super) fn consented(
-    ctx: &Ctx,
-    plugin: &str,
+    asking: &dyn Asking,
     manifest: &Manifest,
     consent: &Consent,
 ) -> Result<Consent, Box<Problem>> {
     Ok(Consent {
-        inputs: gathered(plugin, manifest, &consent.inputs, ctx.asking.as_ref())?,
+        inputs: gathered(&manifest.plugin.id, manifest, &consent.inputs, asking)?,
         ..consent.clone()
     })
 }

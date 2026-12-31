@@ -5,13 +5,15 @@
 //! other.
 
 use std::path::Path;
+use std::sync::Arc;
 
-use super::{aside, fetching, installing, read, removing, updating, Consent, Errand};
+use super::{aside, fetching, following, installing, read, removing, updating, Consent, Errand};
 use crate::app::engine::{self, Claim};
 use crate::app::scheduled::{rested, Rested};
 use crate::app::Ctx;
 use crate::error::Problem;
 use crate::plugin::{Installed, Installs, Register};
+use crate::ports::narration::Silent;
 
 /// What an install is called where it holds the stack.
 const INSTALL: &str = "plugin install";
@@ -28,7 +30,7 @@ const REMOVE: &str = "plugin remove";
 /// # Errors
 ///
 /// Where another act holds the stack longer than this one waits, where an update that was cut
-/// off cannot be settled, where the record cannot be read, and as [`under`].
+/// off cannot be settled, where the record cannot be read, and as [`answered`] and [`under`].
 pub(super) async fn carried(
     ctx: &Ctx,
     held: Register,
@@ -44,6 +46,7 @@ pub(super) async fn carried(
         Errand::Install { .. } => INSTALL,
         Errand::Update { .. } => UPDATE,
     };
+    let consent = &Box::pin(answered(ctx, &held, (path, from), errand, consent)).await?;
     let claim = engine::claimed(ctx, doing).await?;
     let done = Box::pin(async {
         aside::mended_under(ctx, &claim).await?;
@@ -52,6 +55,32 @@ pub(super) async fn carried(
     .await;
     engine::released(claim).await;
     done
+}
+
+/// `consent` with every value the install recipes ask the operator for, asked of whoever is
+/// present before the stack is held, once a rehearsal of the errand refuses nothing.
+///
+/// # Errors
+///
+/// Every refusal the rehearsal makes, and where a value asked for is not given.
+async fn answered(
+    ctx: &Ctx,
+    held: &Register,
+    (path, from): (&Path, Option<&fetching::Fetched<'_>>),
+    errand: Errand<'_>,
+    consent: &Consent,
+) -> Result<Consent, Box<Problem>> {
+    let read = crate::plugin::read_digested(path).ok();
+    let asks = read.map(|read| read.manifest).filter(|manifest| {
+        let present = ctx.asking.present() && !ctx.dry_run;
+        present && following::unanswered(manifest, &consent.inputs)
+    });
+    let Some(manifest) = asks else {
+        return Ok(consent.clone());
+    };
+    let rehearsing = ctx.clone().rehearsing().with_narrator(Arc::new(Silent));
+    Box::pin(over(&rehearsing, held.clone(), path, from, errand, consent)).await?;
+    following::consented(ctx.asking.as_ref(), &manifest, consent)
 }
 
 /// Carry an errand out over `source`, for an act that holds the stack and read the record
