@@ -16,7 +16,7 @@
       "type": [
         "boolean"
       ],
-      "required": true
+      "required": false
     },
     "token": {
       "type": [

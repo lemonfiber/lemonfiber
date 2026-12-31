@@ -75,8 +75,8 @@ fn inviting_somebody_opens_a_line_and_the_word_carries_their_name_on() {
 ///
 /// The invitation above asks for three things and moves to the second, so it no
 /// longer reaches the case where the word typed is the whole of what was wanted.
-/// A reissue does, and so does a removal — one line, one word, and the errand
-/// sent as soon as it is answered.
+/// A reissue does, and so does a removal — one line, one word, and the core asked
+/// what it comes to as soon as it is answered, under the name typed.
 #[test]
 fn an_errand_that_wants_only_a_name_sends_it_as_soon_as_it_is_typed() {
     let errand = every()
@@ -91,12 +91,17 @@ fn an_errand_that_wants_only_a_name_sends_it_as_soon_as_it_is_typed() {
         "no line was opened to type a name on"
     );
 
-    let _ = super::given(&mut stage, errand, "ana".to_owned());
+    let wanted = super::given(&mut stage, errand, "ana".to_owned());
 
     assert!(
-        matches!(&stage, Stage::Agreeing { given, .. }
+        matches!(&stage, Stage::Weighing { given, .. }
             if given.asked().name.as_deref() == Some("ana")),
-        "the word typed did not reach the question that sends it"
+        "the word typed is not held while the core says what it comes to"
+    );
+    assert!(
+        matches!(&wanted, super::Wanted::Carry(Command::Reissue(asked))
+            if asked.name == "ana" && asked.agreement.is_none()),
+        "the word typed did not reach the core as a reading"
     );
 }
 

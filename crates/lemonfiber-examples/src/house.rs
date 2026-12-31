@@ -132,6 +132,12 @@ pub(crate) fn administered() -> Arc<Fake> {
     Fake::by_call(std::iter::once(administering).chain(everything()).collect())
 }
 
+/// The same house, in which the page an invitation is answered on is not served.
+pub(crate) fn unpaged() -> Arc<Fake> {
+    let page = at(media::declining("page"), media::refusing());
+    Fake::by_call(std::iter::once(page).chain(everything()).collect())
+}
+
 /// Every call any part of the house answers.
 fn everything() -> impl Iterator<Item = Route> {
     let invitations = media::answering_invitations()

@@ -946,8 +946,7 @@
         },
         "required": [
           "token",
-          "until",
-          "not_alone"
+          "until"
         ],
         "type": "object"
       },
