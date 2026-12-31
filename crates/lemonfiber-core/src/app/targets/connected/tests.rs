@@ -295,16 +295,16 @@ async fn nothing_here_is_taken_over_or_replaced_while_their_server_on_it_is_conn
 /// while its own takes its place again nobody signs in through it.
 #[test]
 fn nothing_is_made_while_leaving_and_nobody_signs_in_before_it_is_open() {
-    let told = |change: &str| {
+    let told = |tag: &str, change: &str| {
         let written = RECORD.replacen('{', &format!("{{{change}"), 1);
-        let (_kept, ctx) = recording("closed", Some(&written));
-        move |act: Act, asked: &str| withheld(&ctx, (SERVER, true), act, asked)
+        let machine = recording(tag, Some(&written));
+        move |act: Act, asked: &str| withheld(&machine.1, (SERVER, true), act, asked)
     };
     let let_in = r#""account":{"name":"lemonfiber-a1b2c3","id":"ours"},"#;
-    let leaving = told(&format!(r#"{let_in}"leaving":[],"#));
-    let returning = told(&format!(r#"{let_in}"returning":true,"#));
-    let waiting = told("");
-    let open = told(let_in);
+    let leaving = told("closed-leaving", &format!(r#"{let_in}"leaving":[],"#));
+    let returning = told("closed-back", &format!(r#"{let_in}"returning":true,"#));
+    let waiting = told("closed-waiting", "");
+    let open = told("closed-open", let_in);
     let mint = (serve::CAPABILITY, "mint");
     let invite = (source::CAPABILITY, "invite");
     let whoever = (source::CAPABILITY, "whoever");
