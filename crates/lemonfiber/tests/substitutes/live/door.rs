@@ -279,15 +279,16 @@ impl Behind {
         }
     }
 
-    /// Hold `member`, invited and with no password given yet, to signing in there and being
-    /// answered as themselves, and, where `title` names one, to reading its page. Nothing
-    /// where the household's members are not held by that server, or it is signed in to
-    /// another way.
+    /// Hold `member`, whom `link` invites, to choosing a password on its page, signing in there
+    /// with it and being answered as themselves, and, where `title` names one, to reading its
+    /// page; and hold the server to refusing them without a password, before they chose one and
+    /// after. Nothing where the household's members are not held by that server, or it is
+    /// signed in to another way.
     ///
     /// # Panics
     ///
     /// At the first of those that is not so, with what was answered.
-    pub fn signs_in(&self, core: &Core, member: &str, title: Option<&str>) {
+    pub fn signs_in(&self, core: &Core, (member, link): (&str, &str), title: Option<&str>) {
         let holding = settled(&core.run(&["wiring"], ""), None, IDENTIFIES);
         let native = self.server.get("native").and_then(toml::Value::as_str);
         let api = SIGNED_IN_TO.iter().find(|(api, _, _)| Some(*api) == native);
@@ -299,12 +300,21 @@ impl Behind {
         };
         let presenting =
             |token: &str| format!("{header}: {scheme} {PLAYER}, Token=\"{token}\"\r\n");
-        let signed = self.asked(
-            ("POST", "/Users/AuthenticateByName"),
-            &presenting(""),
-            &serde_json::json!({ "Username": member, "Pw": "" }).to_string(),
-        );
-        let said = document(&signed, "signing in");
+        let signed = |typed: &str| {
+            self.asked(
+                ("POST", "/Users/AuthenticateByName"),
+                &presenting(""),
+                &serde_json::json!({ "Username": member, "Pw": typed }).to_string(),
+            )
+        };
+        let refused = |when: &str| {
+            let status = signed("").map(|answered| answered.status);
+            assert_eq!(status, Ok(401), "{member} without a password, {when}");
+        };
+        refused("before choosing one");
+        let chosen = super::invited::chosen(link, member);
+        let said = document(&signed(&chosen), "signing in");
+        refused("having chosen one");
         let text = |at: &str| said.pointer(at).and_then(serde_json::Value::as_str);
         assert_eq!(text("/User/Name"), Some(member), "who signed in");
         let (Some(token), Some(user)) = (text("/AccessToken"), text("/User/Id")) else {

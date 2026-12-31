@@ -104,7 +104,8 @@ pub fn run(root: &Path, media: &str, forms: &[&str], substitution: &Substitution
     );
 
     if identifies.is_some() {
-        step(&core.run(&["invite", MEMBER], ""), "invite");
+        let invited = core.run(&["invite", MEMBER], "");
+        step(&invited, "invite");
         assert!(
             waited_every(HELD_WITHIN, LOOKING, || holds(&core, &["--member", MEMBER])),
             "{MEMBER} never held {written:?} in {}",
@@ -112,7 +113,8 @@ pub fn run(root: &Path, media: &str, forms: &[&str], substitution: &Substitution
         );
         let trees = super::trees(std::slice::from_ref(substitution));
         if let Some(behind) = super::door::Behind::of(&core, forms, &trees) {
-            behind.signs_in(&core, MEMBER, Some(fixture::TITLE));
+            let link = super::invited::link(&invited);
+            behind.signs_in(&core, (MEMBER, &link), Some(fixture::TITLE));
         }
     }
 

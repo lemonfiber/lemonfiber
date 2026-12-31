@@ -21,6 +21,7 @@ pub mod guarding;
 mod http;
 mod hydra;
 mod importing;
+mod invited;
 mod member;
 pub mod metered;
 mod news;
@@ -472,8 +473,8 @@ fn site_added(
 }
 
 /// The member invited, let ask under [`TRUSTED`], and asking for `asked` through the web
-/// surface `core` serves.
-fn member_asked(core: &Core, asked: &Asked) {
+/// surface `core` serves: what their `invite` answered.
+fn member_asked(core: &Core, asked: &Asked) -> self::core::Ran {
     let invited = core.run(&["invite", MEMBER], "");
     step(&invited, "invite");
     let linked = strings_under(&invited.said, "linked");
@@ -491,10 +492,11 @@ fn member_asked(core: &Core, asked: &Asked) {
     let served = member::Served::by(core);
     assert!(served.is_ok(), "{:?}", served.err());
     let Ok(served) = served else {
-        return;
+        return invited;
     };
     let ask = member::asked(core, &served, MEMBER, asked);
     assert!(ask.is_ok(), "the member's ask: {ask:?}");
+    invited
 }
 
 /// Every download client `core` pauses, then resumes, each as it read back, held to the
@@ -684,9 +686,9 @@ fn carried(
         importing::pointed_at(core, news);
     }
 
-    member_asked(core, asked);
+    let invited = member_asked(core, asked);
     if let Some(behind) = door::Behind::of(core, asked.forms, &trees(substitutions)) {
-        behind.signs_in(core, MEMBER, None);
+        behind.signs_in(core, (MEMBER, &invited::link(&invited)), None);
     }
     grabbed(core, &site, asked);
     if let Some(news) = &news {
