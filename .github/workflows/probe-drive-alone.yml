@@ -1,0 +1,32 @@
+name: probe-drive-alone
+on:
+  push:
+    branches: [probe/drive-alone]
+permissions:
+  contents: read
+concurrency:
+  group: probe-drive-alone
+  cancel-in-progress: true
+jobs:
+  alone:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: The second look at boot, taken away alone
+        run: |
+          set +e -uo pipefail
+          export RUSTFLAGS=--cap-lints=warn
+          test=a_drive_silent_at_first_is_looked_for_again
+          cargo test -p lemonfiber-core --lib --locked -- $test 2>&1 | tee held
+          grep -E "^test .*$test \.\.\. ok" held || { echo "it does not hold with the cure"; exit 1; }
+          file=crates/lemonfiber-core/src/app/boot/drive.rs
+          sed -i 's/^        None => false,$/        None => return Drive::Settled,/' $file
+          git diff --exit-code -- $file && { echo "nothing was taken away"; exit 1; }
+          cargo test -p lemonfiber-core --lib --locked -- $test 2>&1 | tee fell
+          grep -E "^test .*$test \.\.\. FAILED" fell || { echo "it does not fall without the cure"; exit 1; }
