@@ -55,7 +55,8 @@ pub(crate) async fn credentials(ctx: &Ctx, asked: Asking) -> Result<Inventory, B
     }
     let claim = claimed(ctx, OPERATION).await?;
     let replaced = async {
-        let now = claim.working(&ctx.as_it_stands(false).await?);
+        let now = ctx.as_it_stands(false).await?;
+        let now = claim.working(&now);
         Box::pin(answered(&now, asked)).await
     }
     .await;
