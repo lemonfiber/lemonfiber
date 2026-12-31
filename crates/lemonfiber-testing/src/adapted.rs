@@ -298,10 +298,17 @@ impl Adapted {
     }
 }
 
+/// The plugin `manifest` declares, as installing it records it; nothing where the manifest
+/// does not read.
+#[must_use]
+pub fn installed_from(manifest: &str) -> Option<Installed> {
+    let manifest = lemonfiber_plugin::Manifest::from_toml(manifest).ok()?;
+    Some(Installed::of(&manifest))
+}
+
 /// `pinned` recorded as installed from its embedded tree.
 fn recorded(pinned: &lemonfiber_bundled::Pinned) -> Option<Installed> {
-    let manifest = lemonfiber_plugin::Manifest::from_toml(pinned.copy).ok()?;
-    let mut installed = Installed::of(&manifest);
+    let mut installed = installed_from(pinned.copy)?;
     pinned
         .first_party
         .manifest

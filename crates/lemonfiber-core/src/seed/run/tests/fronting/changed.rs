@@ -190,3 +190,32 @@ async fn only_the_removal_of_a_plugin_that_had_an_address_is_not_done() {
         assert_eq!(failing(&said), fails, "{plugin}: {said:?}");
     }
 }
+
+/// A whole start goes on where an address may be open that ought not to be, and names it.
+#[tokio::test(start_paused = true)]
+async fn a_start_names_the_address_the_changed_file_may_serve_still() {
+    let project = lemonfiber_fixtures::scratch::Scratch::new("front-changed-start");
+    let ctx = proxied_beside(&project, changed(true), installed(true));
+    assert!(refront(&ctx).await.is_some());
+    now(&ctx, vec![the_proxy(true)]);
+    let manifest = ctx.stack.checked_manifest(ctx.today());
+    let manifest = manifest.unwrap_or_else(|why| unreachable!("the stack reads: {why:?}"));
+    let up = crate::stack::compose::Action::Up;
+    let report = crate::app::engine::lifecycle(&ctx.clone().rehearsing(), &[], &up).await;
+    let mut report = report.unwrap_or_else(|why| unreachable!("a start is rehearsed: {why:?}"));
+    report.unsettled.clear();
+
+    let before = crate::app::engine::Containers::default();
+    let start = (&up, &[][..], &before);
+    let settled = crate::app::engine::settled_into(&ctx, &manifest, &mut report, start).await;
+
+    assert!(settled.is_ok(), "{settled:?}");
+    let routes = |one: &&Unsettled| one.step == "The proxy's routes";
+    let said: Vec<Unsettled> = report.unsettled.iter().filter(routes).cloned().collect();
+    assert!(
+        matches!(said.as_slice(), [one] if one.why.why().contains("comics.home.local")),
+        "{:?}",
+        report.unsettled
+    );
+    assert!(!failing(&said), "a start goes on");
+}

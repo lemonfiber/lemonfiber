@@ -22,7 +22,11 @@ use lemonfiber_core::app::plugins::{Asked, Consent};
 use lemonfiber_core::app::{Command, Ctx};
 use lemonfiber_core::config::Settings;
 use lemonfiber_core::plugin::Source;
+use lemonfiber_core::ports::http::PROBLEM;
+use lemonfiber_core::ports::service::{Routing, Tls};
+use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::ports::{Chance, Stopped};
+use lemonfiber_testing::adapted::{answered, installed_from, taken, Adapted};
 
 /// A plugin with nothing to prove and nothing to claim, as one lands on a disk.
 const MANIFEST: &str = r#"
@@ -408,6 +412,74 @@ async fn removing_what_is_not_installed_is_refused_as_something_named_that_is_no
     assert_eq!(accepted, 202);
     assert_eq!(status, 404, "{refused}");
     assert_eq!(field(&refused, "/data/code"), "PLUGIN-10");
+}
+
+/// The stack's proxy, asked through the adapter in front of it.
+const PROXY: Adapted = Adapted {
+    plugin: "caddy",
+    adapter: "caddy-adapter",
+    port: lemonfiber_testing::adapted::PORT,
+};
+
+/// `ctx` with its proxy answering what it serves with `serves`, and taking every table.
+fn served(ctx: &Ctx, serves: Answer) -> Ctx {
+    ctx.clone().with_http(Fake::by_path(vec![
+        (PROXY.at("proxy.front", 1, "routing"), serves),
+        (PROXY.at("proxy.front", 1, "apply"), taken()),
+    ]))
+}
+
+/// What removing `plugin` on the offer its own reading printed was answered with.
+async fn removed(ctx: &Ctx, plugin: &str) -> (serde_json::Value, u16) {
+    let asked = format!(r#"{{"plugin":"{plugin}"}}"#);
+    let (_, reading, status) = redeemed(ctx.clone(), "plugin-remove", &asked).await;
+    assert_eq!(status, 200, "{reading}");
+    let offer = field(&reading, "/data/agreement");
+    let answered = format!(r#"{{"plugin":"{plugin}","offer":{offer}}}"#);
+    let (_, removed, status) = redeemed(ctx.clone(), "plugin-remove", &answered).await;
+    (removed, status)
+}
+
+/// The answer to a removal names the address the proxy may serve still, where somebody
+/// changed the proxy's configuration after lemonfiber had it serve that address.
+#[tokio::test]
+async fn a_removal_answers_with_the_address_a_changed_proxy_may_serve_still() {
+    let (ctx, _) = world("open-address");
+    let ctx = PROXY.asking(ctx);
+    PROXY.recorded(&ctx);
+    for id in ["kavita", "mylar"] {
+        let Some(plugin) = installed_from(&MANIFEST.replace("kavita", id)) else {
+            unreachable!("the manifest here is one its own parser reads");
+        };
+        PROXY.moved_in_as(&ctx, plugin);
+    }
+    let none = answered(&Routing {
+        tls: Tls::Automatic,
+        routes: Vec::new(),
+    });
+    let (first, status) = removed(&served(&ctx, none), "mylar").await;
+    assert_eq!(status, 200, "{first}");
+    assert_eq!(field(&first, "/data/removal/removed"), true);
+    assert!(!first.to_string().contains("kavita.home.local"), "{first}");
+
+    let said = r#"{"type":"disallowed","detail":"caddy.json was changed."}"#;
+    let changed = Answer::served(400, PROBLEM, said.to_owned());
+    let (gone, status) = removed(&served(&ctx, changed), "kavita").await;
+
+    assert_eq!(status, 200, "{gone}");
+    assert_eq!(field(&gone, "/data/removal/removed"), true);
+    let open = field(&gone, "/data/unsettled")
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|step| field(step, "/step") == "The proxy's routes")
+        .map(|step| (field(step, "/kept"), step.to_string()))
+        .collect::<Vec<_>>();
+    assert!(
+        matches!(open.as_slice(), [(serde_json::Value::Null, step)]
+            if step.contains("caddy.json was changed.") && step.contains("kavita.home.local")),
+        "{gone}"
+    );
 }
 
 /// A value for a recipe's input is carried by its name, and one written without its `=`
