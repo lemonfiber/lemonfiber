@@ -123,38 +123,48 @@ async fn a_command_that_only_answers_says_nothing_beside_its_one_document() {
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
 
-/// A script reads one document on the output, and what the last restart left on the error stream.
+/// The binary asked `asked` on the machine in `home`: its output, its error stream and the code
+/// it ended with.
+fn ran(home: &Path, asked: &[&str]) -> (String, String, Option<i32>) {
+    let ran = std::process::Command::new(BINARY)
+        .arg("--config-dir")
+        .arg(home.join("config"))
+        .arg("--data-dir")
+        .arg(home.join("data"))
+        .args(asked)
+        .env_clear()
+        .env("PATH", "")
+        .env("HOME", home)
+        .current_dir(home)
+        .output();
+    ran.map(|ran| {
+        let text = |bytes: &[u8]| String::from_utf8_lossy(bytes).into_owned();
+        (text(&ran.stdout), text(&ran.stderr), ran.status.code())
+    })
+    .unwrap_or_default()
+}
+
+/// A script reads one document on the output, what the last restart left on the error stream and
+/// the same code a person's run ends with, and finds what the restart left in the `boot` document.
 #[test]
 fn the_binary_prints_one_document_and_the_rest_beside_it() {
-    for asked in ["version", "forms", "boot", "history"] {
+    for asked in ["version", "forms", "boot", "history", "doctor"] {
         let home = Scratch::new(&format!("one-document-{asked}"));
-        let (config, data) = (home.join("config"), home.join("data"));
-        for dir in [&config, &data] {
+        let config = home.join("config");
+        for dir in [&config, &home.join("data")] {
             assert!(std::fs::create_dir_all(dir).is_ok());
         }
         failed_to_start(&config);
 
-        let ran = std::process::Command::new(BINARY)
-            .args(["--json", "--config-dir"])
-            .arg(&config)
-            .arg("--data-dir")
-            .arg(&data)
-            .arg(asked)
-            .env_clear()
-            .env("PATH", "")
-            .env("HOME", home.path())
-            .current_dir(home.path())
-            .output();
-        let said = ran.map(|ran| {
-            let text = |bytes: &[u8]| String::from_utf8_lossy(bytes).into_owned();
-            (text(&ran.stdout), text(&ran.stderr))
-        });
-        let (out, beside) = said.unwrap_or_default();
+        let (out, beside, code) = ran(home.path(), &["--json", asked]);
 
-        assert!(
-            serde_json::from_str::<serde_json::Value>(&out).is_ok(),
-            "{asked}: {out}"
-        );
+        let document = serde_json::from_str::<serde_json::Value>(&out);
+        assert!(document.is_ok(), "{asked}: {out}");
         assert!(beside.contains(LEFT), "{asked}: {beside}");
+        assert_eq!(code, ran(home.path(), &[asked]).2, "{asked}");
+        if asked == "boot" {
+            let failing = document.is_ok_and(|said| said.pointer("/data/failing_since").is_some());
+            assert!(failing, "{out}");
+        }
     }
 }
