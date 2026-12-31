@@ -92,10 +92,11 @@ impl Restarting {
         self.restarted(ctx, Chooser::Naming).await
     }
 
-    /// The upstream started again where the one gate passes it as `chooser` chose it, and
-    /// its rehearsal sibling where the gate passes a restart a seed names, each journalled
+    /// The rehearsal sibling started again where the gate passes a restart a seed names, and
+    /// then the upstream where the one gate passes it as `chooser` chose it, each journalled
     /// first, its adapter then waited on until it says the upstream answers: the sibling
-    /// the gate holds back, left as it is, and why; nothing where none was left.
+    /// the gate holds back, left as it is, and why; nothing where none was left. The upstream
+    /// starts last, so one running with what was applied leaves no restart of either owed.
     ///
     /// # Errors
     ///
@@ -123,10 +124,13 @@ impl Restarting {
                 }
             }
         };
-        restart_as(ctx, &self.upstream, chooser).await?;
         if let Some(rehearsal) = sibling {
+            let upstream = Action::Restart(vec![self.upstream.clone()]);
+            crate::app::engine::admitted(ctx, &upstream, None, chooser)
+                .map_err(|refused| refused.summary)?;
             restart(ctx, rehearsal).await?;
         }
+        restart_as(ctx, &self.upstream, chooser).await?;
         answering(&self.adapter).await;
         Ok(left)
     }

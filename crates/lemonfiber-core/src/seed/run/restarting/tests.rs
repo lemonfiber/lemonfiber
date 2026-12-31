@@ -141,6 +141,48 @@ async fn a_rehearsal_sibling_is_restarted_beside_its_upstream_each_journalled() 
     }
 }
 
+/// The upstream reads what was applied only once it starts, so it starts after its sibling:
+/// where the sibling does not, the next pass finds both still owed.
+#[tokio::test(start_paused = true)]
+async fn a_rehearsal_sibling_that_does_not_start_leaves_the_upstream_as_it_runs() {
+    let failing = Output {
+        status: Some(1),
+        stdout: String::new(),
+        stderr: "no such container".to_owned(),
+    };
+    let runner = Arc::new(
+        Recording::answering(Ok(Output {
+            status: Some(0),
+            stdout: String::new(),
+            stderr: String::new(),
+        }))
+        .but("jellyfin-adapter", failing),
+    );
+    let ctx = machine("restarting-failed-sibling", runner.clone());
+    let sibling = Restarting {
+        rehearsal: Some("jellyfin-adapter".to_owned()),
+        ..restarting()
+    };
+
+    let state = sibling.taken_up(&ctx, Ok(Applied::OnRestart)).await;
+
+    assert!(
+        matches!(&state, State::Failed { detail } if detail.ends_with("no such container")),
+        "{state:?}"
+    );
+    let started = |id: &str| {
+        let kept = journalled(&ctx);
+        kept.contains(&Kind::Restarted {
+            service: id.to_owned(),
+        })
+    };
+    assert_eq!(
+        [started("jellyfin-adapter"), started("jellyfin")],
+        [true, false]
+    );
+    assert_eq!(restarts(&runner), 1);
+}
+
 #[tokio::test(start_paused = true)]
 async fn a_restart_nothing_can_journal_is_not_made() {
     let runner = ran();
