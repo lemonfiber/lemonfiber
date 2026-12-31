@@ -6,10 +6,12 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use lemonfiber_ports::time::Clock;
+use tokio::runtime::Handle;
 
 use super::kept::{self, Kept};
 use super::pacing::{Monotonic, Stopwatch, Throttle};
 use super::{Copying, Meter, What};
+use crate::app::engine::Going;
 use crate::app::Ctx;
 use crate::backup::Scope;
 use crate::config::paths::Paths;
@@ -26,6 +28,8 @@ pub struct Starting {
     stopwatch: Arc<dyn Stopwatch>,
     job: Option<String>,
     limit: Option<u64>,
+    /// The claim of the operation the copy is part of, and the runtime its steps are written on.
+    going: Option<(Arc<Going>, Handle)>,
 }
 
 impl Starting {
@@ -41,6 +45,7 @@ impl Starting {
             stopwatch: Arc::new(Monotonic::started()),
             job: ctx.job.clone(),
             limit: crate::settings::backup_limit(ctx),
+            going: ctx.going.clone().zip(Handle::try_current().ok()),
         }
     }
 
@@ -59,6 +64,7 @@ impl Starting {
             stopwatch,
             job,
             limit,
+            going: None,
         }
     }
 
@@ -96,6 +102,7 @@ impl Starting {
             stopwatch: Arc::clone(&self.stopwatch),
             began: self.stopwatch.elapsed(),
             parts,
+            going: self.going.clone(),
             moving: Mutex::new(Moving {
                 kept: Kept {
                     what,
@@ -125,6 +132,7 @@ pub struct Recorder {
     stopwatch: Arc<dyn Stopwatch>,
     began: Duration,
     parts: Vec<(String, String)>,
+    going: Option<(Arc<Going>, Handle)>,
     moving: Mutex<Moving>,
 }
 
@@ -145,8 +153,14 @@ impl Recorder {
         self.keep(&mut moving);
     }
 
+    /// Write the reading down, and say in the claim of the operation the copy is part of that
+    /// it goes on. Said on the runtime, since a copy writes on a thread that waits for nothing.
     fn keep(&self, moving: &mut Moving) {
         moving.kept_at = Some(self.since());
+        if let Some((going, runtime)) = &self.going {
+            let going = Arc::clone(going);
+            runtime.spawn(async move { going.went_on().await });
+        }
         if let (Some(at), Some(_)) = (&self.at, &self.lock) {
             let _ = crate::config::store::write(
                 at,

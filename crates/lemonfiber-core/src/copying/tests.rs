@@ -461,3 +461,36 @@ fn the_backup_limit_is_whole_mebibytes_a_second_or_off() {
         );
     }
 }
+
+/// A copy that is part of an operation holding the stack says in its claim that it goes on, so
+/// whoever waits for the stack sees that it does.
+#[tokio::test(start_paused = true)]
+async fn a_copy_says_that_it_goes_on_in_the_claim_of_the_operation_it_is_part_of() {
+    let files = Arc::new(lemonfiber_fixtures::remembering::Remembering::default());
+    let env = std::path::PathBuf::from("/tmp/lemonfiber-copying-test/.env");
+    let lock = env.with_file_name(crate::app::engine::LOCKFILE);
+    let ctx = crate::test_support::a_context()
+        .settings(crate::config::Settings {
+            env_file: Some(env),
+            ..crate::config::Settings::default()
+        })
+        .filesystem(Arc::clone(&files) as Arc<dyn crate::ports::FileSystem>)
+        .build();
+    let claim = crate::app::engine::claimed(&ctx, "backup").await;
+    let claim = claim.unwrap_or_else(|why| unreachable!("nothing holds it: {why:?}"));
+    let meter =
+        Starting::of(&claim.working(&ctx)).begin(What::Backup, Scope::WholeStack, 0, vec![]);
+    let step = || files.at(&lock)?.lines().nth(3).map(str::to_owned);
+
+    for steps in 1..3 {
+        tokio::time::sleep(Duration::from_secs(30)).await;
+        assert_ne!(step(), Some(format!("step {steps}")));
+        let copying = Arc::clone(&meter);
+        let _ = tokio::task::spawn_blocking(move || copying.whole(MIB)).await;
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        assert_eq!(step(), Some(format!("step {steps}")));
+    }
+
+    crate::app::engine::released(claim).await;
+    assert_eq!(files.at(&lock), None);
+}

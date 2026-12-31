@@ -17,7 +17,7 @@ const CORE: &str = "crates/lemonfiber-core/src/";
 const DISPATCH: &str = "app.rs";
 
 /// Every file that takes the stack.
-const TAKING: [&str; 12] = [
+const TAKING: [&str; 13] = [
     "app/credentials.rs",
     "app/credentials/minting.rs",
     "app/engine/offered.rs",
@@ -27,6 +27,7 @@ const TAKING: [&str; 12] = [
     "app/restore.rs",
     "backup/run.rs",
     "seed/run/holding.rs",
+    "settings/run.rs",
     "stored/run.rs",
     "uninstall/run/removing.rs",
     "update/run/staging.rs",

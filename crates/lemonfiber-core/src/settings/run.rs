@@ -1,3 +1,4 @@
+use crate::app::engine::{claimed, released};
 use crate::app::{Ctx, Outcome, Settling};
 use crate::credential::{Propagation, Reach};
 use crate::error::{Diagnose, Problem};
@@ -7,7 +8,34 @@ use crate::plugin::{Holding, Installed};
 use super::changing::{self, Asked};
 use super::{restarting, Resolved};
 
+/// The settings read, or one settled: a change that was agreed to holds the stack, over the
+/// settings as they stand once it does, since the operation it waited for may have changed them.
+///
+/// # Errors
+///
+/// What the change refuses, where another operation holds the stack longer than this waits, and
+/// where the settings cannot be read.
 pub(crate) async fn settings(ctx: &Ctx, asked: &Settling) -> Result<Outcome, Box<Problem>> {
+    let changes = match asked {
+        Settling::Read => false,
+        Settling::Secret { .. } => true,
+        Settling::Set { agreement, .. } | Settling::Clear { agreement, .. } => agreement.is_some(),
+    };
+    if !changes {
+        return settled(ctx, asked).await;
+    }
+    let claim = claimed(ctx, super::OPERATION).await?;
+    let came = async {
+        let now = claim.working(&ctx.as_it_stands(false).await?);
+        Box::pin(settled(&now, asked)).await
+    }
+    .await;
+    released(claim).await;
+    came
+}
+
+/// [`settings`], with the stack held where it changes anything.
+async fn settled(ctx: &Ctx, asked: &Settling) -> Result<Outcome, Box<Problem>> {
     let asked = match asked {
         Settling::Read => return listing(ctx).map(Outcome::Settings),
         Settling::Set { values, agreement } => Asked {
