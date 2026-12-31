@@ -151,8 +151,9 @@ pub struct Invitation {
     ///
     /// Counted from when it was *offered*, which for an account whose password was
     /// taken off is the moment of the reset rather than when the account was made.
-    /// What happens at the end depends on the account: one nobody has been in is
-    /// removed, and one somebody has is switched off and kept.
+    /// What happens at the end depends on the account: one lemonfiber made that nobody has
+    /// been in is removed, where the media server tells that nobody chose a password, and any
+    /// other is switched off and kept.
     pub hours: i64,
     /// Invitations nobody claimed in time, removed on the way past.
     ///
@@ -160,10 +161,11 @@ pub struct Invitation {
     /// week and hears nothing would otherwise have no way to learn the account is
     /// gone. On a rehearsal these are the ones that *would* be removed.
     pub withdrawn: Vec<String>,
-    /// Accounts somebody had been in, reset and not claimed again in time, switched off
-    /// on the way past rather than removed.
+    /// Accounts somebody had been in, or that were there before they were offered, not
+    /// claimed in time and switched off on the way past rather than removed.
     ///
-    /// Kept because removing one takes what they watched with it. Switched off because
+    /// Kept because removing one takes what they watched with it, and because one lemonfiber
+    /// did not make is not its to remove. Switched off because
     /// an account with no password that anybody may still claim is the thing a window
     /// exists to close. Offering it again, or reissuing it, switches it back on. On a
     /// rehearsal these are the ones that *would* be switched off.

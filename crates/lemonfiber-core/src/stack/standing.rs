@@ -130,9 +130,28 @@ fn stands(form: &str, plan: Option<&Plan>, up: &[(&str, &[String])]) -> Standing
     }
 }
 
-/// Each service `plan` holds that a start brings up and leaves up: the stack's, and those
-/// `beside` them in the profiles of the form's own. None that runs at the times its schedule
-/// names, which no survey of what is up lists, and none the form is up without.
+/// Each service starting `plan` brings up here, by id: every one the plan holds, and those
+/// `beside` them in its profiles, but none another filler was chosen over, nor a plugin's
+/// that stands in for one of the stack's the plan leaves out.
+pub(crate) fn brings(manifest: &Manifest, beside: &Beside, plan: &Plan) -> Vec<String> {
+    let brought = beside
+        .services
+        .iter()
+        .filter(|one| plan.profiles.contains(&one.profile))
+        .map(|one| &one.id)
+        .filter(|id| !plan.services.contains(id))
+        .filter(|id| manifest.services.iter().all(|service| service.id != **id));
+    plan.services
+        .iter()
+        .chain(brought)
+        .filter(|id| !beside.replaced.contains(*id))
+        .cloned()
+        .collect()
+}
+
+/// Each service `plan` [`brings`] up and leaves up in the profiles of the form's own. None
+/// that runs at the times its schedule names, which no survey of what is up lists, and none
+/// the form is up without.
 fn staying_up(manifest: &Manifest, beside: &Beside, plan: &Plan) -> Vec<String> {
     let apart = |profile: &str| {
         manifest
@@ -140,21 +159,24 @@ fn staying_up(manifest: &Manifest, beside: &Beside, plan: &Plan) -> Vec<String> 
             .iter()
             .any(|one| one.beside && one.id == profile)
     };
-    let declared = manifest
-        .services
-        .iter()
-        .filter(|service| service.schedule.is_none() && plan.services.contains(&service.id))
-        .map(|service| &service.id);
-    let brought = beside
-        .services
-        .iter()
-        .filter(|one| plan.profiles.contains(&one.profile) && !apart(&one.profile))
-        .map(|one| &one.id)
-        .filter(|id| manifest.services.iter().all(|service| service.id != **id));
-    declared
-        .chain(brought)
-        .filter(|id| !beside.aside(id))
-        .cloned()
+    let stays = |id: &String| {
+        manifest
+            .services
+            .iter()
+            .find(|service| &service.id == id)
+            .map_or_else(
+                || {
+                    !beside
+                        .services
+                        .iter()
+                        .any(|one| &one.id == id && apart(&one.profile))
+                },
+                |service| service.schedule.is_none(),
+            )
+    };
+    brings(manifest, beside, plan)
+        .into_iter()
+        .filter(|id| !beside.aside(id) && stays(id))
         .collect()
 }
 

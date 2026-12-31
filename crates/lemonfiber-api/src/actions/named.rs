@@ -154,6 +154,15 @@ pub const OFFERED: &[&str] = &[
 /// refuses all four the same way.
 const NAMES_ITS_FORMS: [&str; 4] = ["switch", "restart", "pull", "watch"];
 
+/// The removal of everything lemonfiber keeps, `unseen` being the listing it is agreed to though
+/// Docker says nothing.
+fn forgetting(confirm: bool, unseen: Option<String>) -> Command {
+    Command::Forget {
+        confirm,
+        unseen: filled(unseen),
+    }
+}
+
 /// Which completed download to stop seeding, and the offer being answered.
 ///
 /// Named apart for the same reason, and it is the one where the subject matters most:
@@ -269,6 +278,7 @@ pub(crate) fn carried(action: &str, given: Arguments) -> Result<Command, Refused
         download,
         kept,
         tier,
+        unseen,
         ..
     } = given;
     match action {
@@ -292,7 +302,7 @@ pub(crate) fn carried(action: &str, given: Arguments) -> Result<Command, Refused
         }),
         // Unconfirmed it lists what would go, which is the same listing `/api/stored`
         // answers with — so what a browser agrees to is what it was shown.
-        "forget" => Ok(Command::Forget { confirm }),
+        "forget" => Ok(forgetting(confirm, unseen)),
         // The same reading twice, over the operator's own disk: unconfirmed it is the
         // account `/api/space` answers with, and confirmed it takes only what that
         // account named as costing nothing.

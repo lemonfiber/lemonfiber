@@ -27,6 +27,7 @@
   "definitions": {
     "added": [
       "AdministratorReset",
+      "Along",
       "AnnounceChannel",
       "AnnounceChannelState",
       "AnnounceDestination",
@@ -51,6 +52,7 @@
       "CleanupTitle",
       "ClientStanding",
       "Completion",
+      "CreatedAgain",
       "CredentialGiven",
       "CredentialGrantEnded",
       "CredentialGrantState",
@@ -137,6 +139,7 @@
       "Signer",
       "SignsInItself",
       "StalledAct",
+      "StandingBy",
       "StillGoing",
       "StoredJob",
       "StoredService",
@@ -171,7 +174,8 @@
       "WakeReport",
       "WakesState",
       "WatchedPlay",
-      "WayIn"
+      "WayIn",
+      "WiringCandidate"
     ],
     "removed": [],
     "changed": [
@@ -254,6 +258,7 @@
       "StackUpdateReport",
       "StatusReport",
       "Stored",
+      "Substitution",
       "SubstitutionReport",
       "SupervisionReport",
       "Terms",
@@ -268,6 +273,7 @@
       "Vpn",
       "Wanted",
       "Wired",
+      "WiringContest",
       "WizardReport",
       "WizardStep"
     ]
@@ -322,6 +328,7 @@
       "ask",
       "bandwidth",
       "config-set",
+      "forget",
       "grant",
       "invite",
       "play",
@@ -345,6 +352,7 @@
       "ADMIT-21",
       "ADMIT-22",
       "ADMIT-23",
+      "ADMIT-24",
       "ANNOUNCE-1",
       "ANNOUNCE-2",
       "AUTOMATION-1",
@@ -375,6 +383,7 @@
       "INVITE-12",
       "KEPT-2",
       "KEPT-3",
+      "KEPT-4",
       "LIFE-17",
       "LIFE-18",
       "LIFE-19",
@@ -408,6 +417,7 @@
       "UNDO-7",
       "UPDATE-2",
       "UPDATE-3",
+      "WIRE-10",
       "XSEED-1",
       "XSEED-2"
     ],

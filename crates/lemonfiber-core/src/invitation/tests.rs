@@ -28,6 +28,7 @@ fn offer(offered: &str) -> Offer {
         sealed: None,
         code: false,
         unfinished: false,
+        made: true,
     }
 }
 
@@ -139,18 +140,42 @@ fn an_account_anything_says_somebody_was_in_is_never_removed() {
     assert_eq!(names(&spent.withdrawn), ["fay"]);
 }
 
+/// An account nobody was ever in is removed only where this program made it, and is kept where
+/// its offer does not say so; a share with an account held outside the stack goes either way.
+#[test]
+fn an_account_that_was_there_before_its_offer_is_kept() {
+    let mut household = judged(vec![
+        (member("1", "ana", false), Stand::Out),
+        (member("2", "bo", false), Stand::Out),
+    ]);
+    let mut offers = everybody_offered(&household);
+    if let Some(offer) = offers.get_mut("1") {
+        offer.made = false;
+    }
+    let after = on("2026-08-27T09:00:00Z");
+
+    let spent = run_out(&offered(&household, &offers), after);
+    assert_eq!(names(&spent.suspended), ["ana"]);
+    assert_eq!(names(&spent.withdrawn), ["bo"]);
+
+    household.outside = Some("plex.tv".to_owned());
+    let spent = run_out(&offered(&household, &offers), after);
+    assert_eq!(names(&spent.withdrawn), ["ana", "bo"]);
+    assert!(spent.suspended.is_empty());
+}
+
 #[test]
 fn an_invitation_older_than_the_window_has_run_out() {
     let waiting = vec![
         Offered {
             member: member("1", "ana", false),
             at: Some(on("2026-08-01T09:00:00.0000000Z")),
-            been_in: false,
+            kept: false,
         },
         Offered {
             member: member("2", "bo", false),
             at: Some(on("2026-08-29T09:00:00.0000000Z")),
-            been_in: false,
+            kept: false,
         },
     ];
 

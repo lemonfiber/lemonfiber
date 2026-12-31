@@ -7,7 +7,7 @@ use std::time::{Duration, SystemTime};
 use super::attempts::{Door, Ticket};
 use super::claiming::claimed;
 use super::household::{named, opened, standing};
-use super::refused::{choose_first, no_session, not_the_password, short_choice};
+use super::refused::{choose_first, no_session, not_the_password, reset_unfinished, short_choice};
 use super::sessions::{Admitted, Opened};
 use super::Caller;
 use crate::app::members::Stands;
@@ -135,8 +135,9 @@ pub(super) fn device(random: &dyn Random) -> Option<String> {
 /// A member signed in at the household, where they are in it.
 ///
 /// Whoever proves the password of an account whose invitation nobody took up holds a one-time
-/// code, and is sent to choose a password first. Said only here, once the password proved
-/// right, so nobody learns from it that an account exists.
+/// code, and is sent to choose a password first; where a reset of it was not finished they hold
+/// an earlier one, and are sent to whoever finishes it. Either is said only here, once the
+/// password proved right, so nobody learns from it that an account exists.
 async fn member_signed_in(
     ctx: &Ctx,
     household: &dyn Household,
@@ -154,6 +155,7 @@ async fn member_signed_in(
         Stands::In => Ok(Some(Opened::Member(signed))),
         Stands::RanOut => Ok(None),
         Stands::OnlyInvited => Err(choose_first()),
+        Stands::Unfinished => Err(reset_unfinished()),
         Stands::NotKnown => Err(Caller::unconfirmed()),
     }
 }

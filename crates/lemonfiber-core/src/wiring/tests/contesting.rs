@@ -93,20 +93,31 @@ fn a_plugin_s_service_can_be_chosen_and_a_stranger_still_cannot() {
     );
 }
 
+/// `service` as it can be chosen, by what people call it.
+fn candidate(service: &str, called: &str) -> super::super::Candidate {
+    super::super::Candidate {
+        service: service.to_owned(),
+        called: called.to_owned(),
+    }
+}
+
 /// What installing a plugin would leave contested is exactly the asks it turns into
 /// contests — not an ask that was already contested before it came, which is not its
 /// doing and is not laid at its door.
 #[test]
 fn what_an_install_leaves_contested_is_only_what_it_turns_into_a_contest() {
     let first = plugin_filling("kavita", "kavita", "media.serve");
-    let made =
-        one_server().map(|manifest| contested_by(&manifest, &[], &first, &Chosen::default()));
+    let made = one_server()
+        .map(|manifest| contested_by(&manifest, (&[], &[]), &first, &Chosen::default()));
     assert_eq!(
         made,
         Some(vec![super::super::Contest {
             by: "asker".to_owned(),
             capability: "media.serve".to_owned(),
             claimants: vec!["server".to_owned(), "kavita (plugin kavita)".to_owned()],
+            now: Some(candidate("server", "server")),
+            goes_on: false,
+            candidates: vec![candidate("kavita", "Komga"), candidate("server", "server")],
         }])
     );
 
@@ -114,12 +125,31 @@ fn what_an_install_leaves_contested_is_only_what_it_turns_into_a_contest() {
     let joined = one_server().map(|manifest| {
         contested_by(
             &manifest,
-            std::slice::from_ref(&first),
+            (std::slice::from_ref(&first), std::slice::from_ref(&first)),
             &second,
             &Chosen::default(),
         )
     });
     assert_eq!(joined, Some(Vec::new()), "it was contested already");
+}
+
+/// An update of a plugin that stood in a contest leaves it standing, and nothing fills it now.
+#[test]
+fn an_update_names_what_fills_a_capability_with_the_version_it_replaces_there() {
+    let was = plugin_filling("kavita", "kavita", "media.serve");
+    let now = |standing: &[crate::plugin::Installed]| {
+        one_server()
+            .map(|manifest| contested_by(&manifest, (standing, &[]), &was, &Chosen::default()))
+            .and_then(|contests| contests.into_iter().next())
+            .map(|one| one.now)
+    };
+
+    assert_eq!(now(std::slice::from_ref(&was)), Some(None));
+    let other = plugin_filling("kavita", "kavita", "status.watch");
+    assert_eq!(
+        now(std::slice::from_ref(&other)),
+        Some(Some(candidate("server", "server")))
+    );
 }
 
 /// A plugin's service that fills something else is not a candidate for this.
@@ -151,4 +181,29 @@ fn a_link_that_says_neither_what_it_asks_for_nor_what_it_names_is_left_out() {
         manifest.map(|manifest| settle(&manifest, &[], &Chosen::default())),
         Some(Vec::new())
     );
+}
+
+/// A second guard of the media server's streams leaves the first enforcing what it was last
+/// told, and a contest over anything else stops what filled it.
+#[test]
+fn only_a_contested_guard_goes_on_until_one_is_chosen() {
+    for (capability, on) in [("stream.guard", true), ("media.serve", false)] {
+        let [first, second] = ["first", "second"].map(|id| plugin_filling(id, id, capability));
+        let manifest = written(&format!(
+            "{}\n[[wiring]]\nby = \"asker\"\nasks = \"{capability}\"\n",
+            service("asker", "")
+        ));
+        let here = std::slice::from_ref(&first);
+        let contests = manifest.map(|manifest| {
+            contested_by(&manifest, (here, here), &second, &Chosen::default())
+                .into_iter()
+                .filter(|one| one.by == "asker")
+                .map(|one| (one.capability, one.now.map(|now| now.service), one.goes_on))
+                .collect::<Vec<_>>()
+        });
+        assert_eq!(
+            contests,
+            Some(vec![(capability.to_owned(), Some("first".to_owned()), on)])
+        );
+    }
 }

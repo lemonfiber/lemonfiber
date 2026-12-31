@@ -8,7 +8,7 @@ Part of the [command reference](../commands.md).
 ```text
 Offer somebody in the house an account they can claim.
 
-Makes them an account on the media server with a password nobody is told, and prints the link to send them. It opens a page where they choose their own; an invitation nobody takes up is withdrawn.
+Makes them an account on the media server with a password nobody is told, and prints the link to send them. It opens a page where they choose their own. Where nobody does in time the link stops working, and the account is removed or switched off.
 
 Usage: lemonfiber invite [OPTIONS] <NAME>
 

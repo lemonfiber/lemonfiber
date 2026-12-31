@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "A capability a plugin's service provides and another service goes on filling until the\noperator chooses the plugin's.",
+  "type": "object",
+  "properties": {
+    "candidate": {
+      "description": "The plugin's service, which does nothing for it until it is chosen.",
+      "$ref": "WiringCandidate.json"
+    },
+    "capability": {
+      "description": "The capability.",
+      "type": "string"
+    },
+    "filler": {
+      "description": "The service that goes on filling it.",
+      "$ref": "WiringCandidate.json"
+    },
+    "running": {
+      "description": "Whether the one that fills it runs now; absent where the engine could not say, and where\nit runs only at the times it names.",
+      "type": [
+        "boolean",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "capability",
+    "candidate",
+    "filler"
+  ]
+}

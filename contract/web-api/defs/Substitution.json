@@ -3,6 +3,13 @@
   "description": "One service standing in for another, worked out before anything is written.",
   "type": "object",
   "properties": {
+    "along": {
+      "description": "Each capability `now` fills from then on as well, in the same act.",
+      "type": "array",
+      "items": {
+        "$ref": "Along.json"
+      }
+    },
     "asked_by": {
       "description": "Every service that asks for it, so the reach of the change is visible.",
       "type": "array",
@@ -43,8 +50,22 @@
         "type": "string"
       }
     },
+    "starts_called": {
+      "description": "What people call the parts the change starts again, each once whatever it is made of.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
     "stops": {
       "description": "Each part the change takes out of its form, stopped with its configuration and\ndata kept where they are.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "stops_called": {
+      "description": "What people call the parts the change stops, each once whatever it is made of.",
       "type": "array",
       "items": {
         "type": "string"
@@ -69,10 +90,13 @@
     "capability",
     "now",
     "asked_by",
+    "along",
     "leaves_unfilled",
     "leaves_behind",
     "stops",
     "starts",
+    "stops_called",
+    "starts_called",
     "setting"
   ]
 }

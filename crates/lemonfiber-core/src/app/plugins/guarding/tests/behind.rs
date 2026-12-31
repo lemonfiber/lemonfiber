@@ -106,14 +106,8 @@ async fn a_guard_whose_new_copy_does_not_hold_keeps_the_one_it_runs() {
 #[tokio::test]
 async fn a_guard_given_away_is_left_to_an_update_of_the_stack() {
     let ctx = both_behind("guards-behind-given-away").await;
-    let env = ctx.settings.env_file.clone().unwrap_or_default();
-    let chose = crate::config::store::set(
-        &env,
-        crate::wiring::FILLS_KEY,
-        &format!("{}=another-gate", gate::CAPABILITY),
-    );
-    assert!(chose.is_ok(), "{chose:?}");
-    let stack = manifest(&ctx);
+    gate_given_away(&ctx);
+    let stack = with_another_gate(&ctx);
 
     let by_an_act: Vec<String> = super::super::on_offer(&ctx, &stack)
         .await

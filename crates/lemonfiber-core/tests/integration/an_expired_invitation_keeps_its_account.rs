@@ -57,7 +57,7 @@ fn recorded() -> Vec<Invited> {
 /// Write down beside `env` that both were offered in January.
 fn offered_in_january(env: &std::path::Path) {
     let at = Instant::from_seconds(1_767_517_200);
-    let offer = serde_json::json!({"offered": at, "lapses": at.later(2 * 86_400)});
+    let offer = serde_json::json!({"offered": at, "lapses": at.later(2 * 86_400), "made": true});
     let record = serde_json::json!({"9": offer, "7": offer});
     let _ = std::fs::write(
         env.with_file_name("invitations.json"),

@@ -388,6 +388,7 @@ fn offered_with(env: &Path, token: &str) -> Arc<Decline> {
             lapses: u64::MAX,
             sealed: "c2VhbGVk".to_owned(),
             code: false,
+            keep: false,
         }],
         least: None,
     }))

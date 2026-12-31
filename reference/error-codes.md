@@ -43,6 +43,7 @@ that it is a fault of the stack.
 | `ADMIT-21` | `CLAIMED_ALREADY` | error | 1 | 401 | 0.20.0 | Raised when a claim carries the secret of an invitation somebody used before. | This invitation was used already. If that was you, sign in with the password you chose. If it wasn't you, tell whoever sent it. |
 | `ADMIT-22` | `CHOOSE_FIRST` | error | 1 | 403 | 0.20.0 | Raised when somebody signs in with a one-time code. | This code doesn't work here. Open the link in your invitation and choose a password. Then sign in here with that. |
 | `ADMIT-23` | `CLAIM_UNANSWERED` | warning | 1 | 503 | 0.20.0 | Raised when the service that sets an invited person's password did not answer. | Your house could not finish setting your password just now. Try again in a moment. If your invitation then reads as used, sign in with the password you chose. |
+| `ADMIT-24` | `RESET_UNFINISHED` | error | 1 | 403 | 0.20.0 | Raised when somebody signs in to an account whose reset was not finished. | You can't sign in here until your new link is ready. Ask whoever invited you to send you a new link, then choose a password with it. |
 
 ## `ANNOUNCE` — grabbing a release as it is announced
 
@@ -316,6 +317,7 @@ that it is a fault of the stack.
 | `INVITE-18` | `UNANSWERED` | error | 1 | 500 | 0.20.0 | Said where what serves the page an invitation is answered on does not answer. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `INVITE-19` | `NO_CODE_OUTSIDE` | error | 1 | 500 | 0.20.0 | Said where a one-time code was asked for an account a service outside the stack holds. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `INVITE-20` | `UNDRAWN` | error | 1 | 500 | 0.20.0 | Said where this machine gives no randomness to draw a password from. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `INVITE-21` | `BEFORE_KEEPING` | error | 1 | 500 | 0.20.0 | Said where the decline service's plugin cannot be told that an account is to be kept. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `KEPT` — what lemonfiber keeps here
 
@@ -324,6 +326,7 @@ that it is a fault of the stack.
 | `KEPT-1` | `NOWHERE_KNOWN` | error | 1 | 500 | 0.10.0 | Raised when this run does not know where lemonfiber's own files go. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `KEPT-2` | `IN_USE` | error | 1 | 409 | 0.20.0 | Raised when everything kept was to be removed while a service still runs. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `KEPT-3` | `JOB_STAYS` | error | 1 | 409 | 0.20.0 | Raised when everything kept was to be removed while a job would not come off this machine. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `KEPT-4` | `USE_UNKNOWN` | error | 1 | 409 | 0.20.0 | Raised when everything kept was to be removed while nothing said whether a service runs. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `KEY` — keys another program reaches the stack with
 
@@ -869,6 +872,7 @@ that it is a fault of the stack.
 | `WIRE-7` | `ALREADY_FILLS` | advisory | 1 | 400 | 0.18.0 | Raised where the service chosen already fills the capability, so there is nothing to change. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `WIRE-8` | `VPN_DECLINED` | error | 1 | 409 | 0.18.0 | Raised where a choice names what fills the egress guard while torrents run without a VPN. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `WIRE-9` | `MEDIA_SHARED` | error | 1 | 409 | 0.18.0 | Raised where a curator is chosen while another curator files one of its media types and a media type it does not. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `WIRE-10` | `MEDIA_UNSERVED` | error | 1 | 409 | 0.20.0 | Raised where a media server is chosen that would leave media the one filling media.serve serves with nothing to serve them to the household. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `WIRING` — drift between services
 

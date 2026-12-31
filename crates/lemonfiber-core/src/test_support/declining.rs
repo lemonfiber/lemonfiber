@@ -13,7 +13,7 @@ pub(crate) fn a_contracted_decline() -> crate::plugin::Installed {
     );
     for placed in &mut installed.services {
         placed.replaces = Some(crate::app::invite::declining::SERVICE.to_owned());
-        placed.speaks = vec!["invite.decline@1.1".to_owned()];
+        placed.speaks = vec!["invite.decline@1.2".to_owned()];
     }
     installed
 }

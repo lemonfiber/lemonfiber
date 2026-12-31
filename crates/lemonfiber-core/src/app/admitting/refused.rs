@@ -4,13 +4,13 @@ use std::time::Duration;
 
 use crate::error::codes::admit::{
     CHOOSE_FIRST, CLAIMED_ALREADY, CLAIM_UNANSWERED, CODE_NOT_WAITING, NOT_OPEN, NOT_THE_PASSWORD,
-    NOT_YOURS, NO_SESSION, SHORT_CHOICE, SIGNS_IN_BY_PASSWORD, TOO_MANY_ATTEMPTS, TOO_MANY_CODES,
-    UNCONFIRMED,
+    NOT_YOURS, NO_SESSION, RESET_UNFINISHED, SHORT_CHOICE, SIGNS_IN_BY_PASSWORD, TOO_MANY_ATTEMPTS,
+    TOO_MANY_CODES, UNCONFIRMED,
 };
 use crate::error::{Code, Problem, Remedy};
 
 /// Every code who is asking is refused with.
-pub const REFUSALS: [Code; 13] = [
+pub const REFUSALS: [Code; 14] = [
     NOT_YOURS,
     UNCONFIRMED,
     NOT_THE_PASSWORD,
@@ -24,6 +24,7 @@ pub const REFUSALS: [Code; 13] = [
     CLAIMED_ALREADY,
     CHOOSE_FIRST,
     CLAIM_UNANSWERED,
+    RESET_UNFINISHED,
 ];
 
 const AT_THE_DOOR: &str = "Nothing was opened, and no session was begun.";
@@ -191,6 +192,18 @@ pub fn choose_first() -> Box<Problem> {
         Remedy::new(
             "Open the personal link from the invitation to choose a password, then sign in with it",
         ),
+    ))
+}
+
+/// The password offered is one the account had before a reset that was not finished.
+#[must_use]
+pub fn reset_unfinished() -> Box<Problem> {
+    Box::new(Problem::new(
+        RESET_UNFINISHED,
+        "This password doesn't work here. Your account is waiting for a new link.",
+        "Whoever looks after this house began to give the account a new way in, and that was not \
+         finished. No session was begun.",
+        Remedy::new("Ask them for a new personal link, and choose a password with it"),
     ))
 }
 

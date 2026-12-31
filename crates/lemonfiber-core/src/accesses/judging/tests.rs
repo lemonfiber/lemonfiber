@@ -63,6 +63,7 @@ fn offered() -> Offers {
         sealed: None,
         code: false,
         unfinished: false,
+        made: true,
     };
     [("1".to_owned(), offer)].into_iter().collect()
 }

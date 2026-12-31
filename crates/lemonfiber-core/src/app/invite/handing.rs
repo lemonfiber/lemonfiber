@@ -115,7 +115,8 @@ fn lettered(bytes: &[u8]) -> Option<String> {
 ///
 /// # Errors
 ///
-/// Where it cannot be sealed or written down: the offer then stays unfinished.
+/// Where it cannot be sealed or written down: the offer then stays unfinished. Who made the
+/// account stays as the offer begun says.
 pub(super) async fn finished(
     ctx: &Ctx,
     server: &dyn Household,
@@ -136,10 +137,16 @@ pub(super) async fn finished(
         sealed: Some(sealed),
         code: drawn.code,
         unfinished: false,
+        made: false,
     };
     let until = offer.lapses;
     crate::app::record::changed(ctx, RECORD, &mut |offers: &mut Offers| {
-        offers.insert(member.id.clone(), offer.clone());
+        let made = offers.get(&member.id).is_some_and(|begun| begun.made);
+        let offer = Offer {
+            made,
+            ..offer.clone()
+        };
+        offers.insert(member.id.clone(), offer);
     })
     .map(|()| Secret {
         value: drawn.secret.clone(),

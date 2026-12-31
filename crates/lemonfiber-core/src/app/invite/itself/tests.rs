@@ -148,7 +148,7 @@ async fn inviting_is_not_set_up_there_and_is_behind_the_guard() {
 #[tokio::test]
 async fn choosing_it_says_beforehand_what_it_means_for_inviting() {
     for (watched, now, said) in [
-        ("jellyfin", "navidrome", true),
+        ("navidrome", "audiobookshelf", true),
         ("navidrome", "jellyfin", false),
     ] {
         let (ctx, _) = watching(&format!("choosing-{now}"), watched);

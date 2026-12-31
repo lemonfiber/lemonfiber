@@ -90,6 +90,12 @@
       ],
       "required": true
     },
+    "standing_by": {
+      "type": [
+        "array[ref:StandingBy]"
+      ],
+      "required": true
+    },
     "taking": {
       "type": [
         "array[ref:PluginTaking]"

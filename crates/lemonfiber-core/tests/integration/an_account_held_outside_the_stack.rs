@@ -11,7 +11,7 @@ use lemonfiber_core::ports::service::{Member, TakenOut};
 use lemonfiber_fixtures::http::Answer;
 use lemonfiber_testing::{media, requests};
 
-use crate::common::losing::Home;
+use crate::common::losing::{lost_by_record, Home};
 
 /// The host that holds the accounts.
 const HOST: &str = "accounts.example";
@@ -416,6 +416,13 @@ async fn a_lost_device_ends_what_can_be_ended_and_the_share_is_said_to_stay() {
     let (code, ..) = refused(home.reset(true, true).await.map(Outcome::Invitation));
     assert_eq!(code, "REISSUE-2");
     assert!(!home.ended());
+}
+
+/// The same where the media server does not say who is in the household: what lemonfiber itself
+/// holds ends for the one person on record under the name, and nothing at the media server.
+#[tokio::test]
+async fn a_name_on_record_ends_what_is_lemonfibers_own_where_the_share_stays() {
+    lost_by_record("outside", house, "REISSUE-10").await;
 }
 
 /// The household says of each whether they accepted, as the service that holds the accounts

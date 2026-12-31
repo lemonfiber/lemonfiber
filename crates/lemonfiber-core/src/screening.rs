@@ -392,6 +392,19 @@ pub(crate) async fn leaving(ctx: &Ctx, manifest: &lemonfiber_manifest::Manifest,
     crate::app::project::passing::unrenewed(ctx, member);
 }
 
+/// Whether a live stream the core opened for `member` is not closed yet.
+pub(crate) fn watching(ctx: &Ctx, member: &str) -> bool {
+    tuned::holds(ctx, member)
+}
+
+/// End what the core itself holds open for `member`, asking the media server nothing: their live
+/// streams lapse, their grant is forgotten and no pass of theirs is good for longer.
+pub(crate) fn ending(ctx: &Ctx, member: &str) {
+    tuned::let_go(ctx, member);
+    grants::forgotten(ctx, member);
+    crate::app::project::passing::unrenewed(ctx, member);
+}
+
 /// The origin a browser plays a title from, as a content security policy names it:
 /// its scheme, host and port alone.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, schemars::JsonSchema)]

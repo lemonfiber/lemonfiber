@@ -217,6 +217,9 @@ pub(super) async fn answers(
 /// meanwhile.
 const STARTING: &str = "starting the adapter";
 
+/// The step holding what the adapter says of itself to what its plugin pins.
+const ABOUT: &str = "what the adapter says of itself";
+
 /// The step performing the first run through the adapter.
 const FIRST_RUN: &str = "first run";
 
@@ -282,6 +285,13 @@ impl Asking<'_> {
                 ))
             }
         };
+        if self.recorder.taking.check {
+            let listed = self.listed(&reached).await;
+            self.fences
+                .after(ABOUT, listed)
+                .await
+                .map_err(|why| Faulted::new(ABOUT, why, made.clone()))?;
+        }
         if let Some(declared) = self.envelope {
             let enveloped = self.enveloped(&reached, declared).await;
             self.fences
@@ -347,6 +357,22 @@ impl Asking<'_> {
             .every_case(&reached, &mut filling, &contracts, &heard)
             .await?;
         self.scrubbed(upstream, asked, filling.made, &filling.hashed)
+    }
+
+    /// The adapter listing the releases an install would accept from it, or how it departs
+    /// from them.
+    async fn listed(&self, reached: &Reached) -> Result<(), String> {
+        let about = reached
+            .asked
+            .about()
+            .await
+            .map_err(|failure| failure.to_string())?;
+        let faults = crate::plugin::unlisted(&about, self.adapter.placed, Some(self.upstream));
+        if faults.is_empty() {
+            Ok(())
+        } else {
+            Err(faults.join("; "))
+        }
     }
 
     /// The guard handed the envelope its own requests are asked under, over its contract.

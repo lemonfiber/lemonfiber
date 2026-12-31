@@ -30,7 +30,7 @@ pub enum Claimed {
 pub struct Declinable {
     /// The SHA-256 of its decline token, in lower-case hexadecimal.
     pub token: String,
-    /// The media server's id for the account made for it.
+    /// The media server's id for its account.
     pub account: String,
     /// The name the account was made under, which the decline page names.
     pub name: String,
@@ -46,6 +46,11 @@ pub struct Declinable {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     #[schemars(transform = crate::service::since::<1>)]
     pub code: bool,
+    /// Whether the account stays where the invitation lapses: it was there before one, so it is
+    /// switched off and never removed.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[schemars(transform = crate::service::since::<2>)]
+    pub keep: bool,
 }
 
 /// Every invitation the service may act on.
@@ -94,6 +99,27 @@ pub struct ActedOn {
     pub native: String,
     /// The address of its internal TLS port: its scheme, host and port.
     pub address: String,
+    /// Whose locks for wrong passwords the service may take over there: everybody's where it is
+    /// not told.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(transform = crate::service::since::<2>)]
+    pub locks: Option<LocksOf>,
+}
+
+/// Whose locks for wrong passwords the service may take over. A lock of any other account is
+/// left as it is, and nothing is written to that account, save to finish a hold that stands.
+#[derive(
+    Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
+)]
+#[serde(rename_all = "kebab-case", deny_unknown_fields)]
+pub enum LocksOf {
+    /// Everybody's the media server holds an account for.
+    Everybody,
+    /// Those of these accounts alone.
+    Named {
+        /// The media server's id for each.
+        accounts: Vec<String>,
+    },
 }
 
 /// One invitation the service declined.
@@ -138,7 +164,8 @@ pub enum LeftBecause {
 pub enum TakenBack {
     /// Nobody was ever seen in it and every guard held: it was removed.
     Removed,
-    /// Somebody had been in it, or a guard did not hold: it was switched off and kept.
+    /// Somebody had been in it, it was there before an invitation, or a guard did not hold: it
+    /// was switched off and kept.
     SwitchedOff,
     /// It was left as it was.
     Left {

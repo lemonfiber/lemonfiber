@@ -31,7 +31,7 @@
                 "description": "One invitation the service may decline.",
                 "properties": {
                   "account": {
-                    "description": "The media server's id for the account made for it.",
+                    "description": "The media server's id for its account.",
                     "type": "string"
                   },
                   "code": {
@@ -44,6 +44,11 @@
                     "format": "uint64",
                     "minimum": 0,
                     "type": "integer"
+                  },
+                  "keep": {
+                    "description": "Whether the account stays where the invitation lapses: it was there before one, so it is\nswitched off and never removed.",
+                    "type": "boolean",
+                    "x-lemonfiber-since": 2
                   },
                   "lapses": {
                     "description": "When it lapses, in seconds since the Unix epoch.",

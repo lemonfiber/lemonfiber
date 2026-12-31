@@ -31,6 +31,7 @@ fn an_hour_ago(ctx: &Ctx) -> Offer {
         sealed: None,
         code: false,
         unfinished: false,
+        made: true,
     }
 }
 

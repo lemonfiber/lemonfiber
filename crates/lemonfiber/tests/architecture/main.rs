@@ -21,6 +21,7 @@ mod every_command_named_is_one;
 mod every_declared_code_is_raised;
 mod every_file_is_named;
 mod every_instant_is_seconds;
+mod every_start_goes_through_one_check;
 mod how_long_a_file_may_be;
 mod modest_terminal;
 mod no_part_is_named_in_the_core;

@@ -59,7 +59,7 @@ fn invitation(report: &Invitation) -> Lines {
         // out rather than left to the word "lapses".
         InvitationStanding::Reset => format!(
             "{}'s old password no longer works — send them this link, where they choose a new \
-             one within {} hours, or the account is switched off until you do this again",
+             one within {} hours, or nobody gets in to it until you invite them again",
             report.name, report.hours
         ),
     });
@@ -185,9 +185,9 @@ fn withdrawals(mut lines: Lines, report: &Invitation) -> Lines {
         ),
         (
             &report.suspended,
-            "Nobody claimed these again in time, so they would be switched off and kept \
+            "Nobody claimed these in time, so they would be switched off and kept \
              for you to reissue:",
-            "Nobody claimed these again in time, so they have been switched off and kept \
+            "Nobody claimed these in time, so they have been switched off and kept \
              for you to reissue:",
         ),
     ];

@@ -220,3 +220,16 @@ fn the_jobs_are_named_with_what_a_removal_does_with_each() {
     let unread = with(None, Removal::Unconfirmed);
     assert!(unread.contains("could not be read"), "{unread}");
 }
+
+/// Where Docker does not answer, the listing names the yes that removes it all the same.
+#[test]
+fn a_removal_docker_says_nothing_of_names_its_own_yes() {
+    let asked = kept(&Stored {
+        agreement: Some("0f0f0f0f".to_owned()),
+        ..stored(&a_layout(), Removal::Unconfirmed)
+    })
+    .text();
+    assert!(asked.contains("Start Docker and add --confirm"), "{asked}");
+    assert!(asked.contains("add --unseen 0f0f0f0f"), "{asked}");
+    assert!(asked.contains("lost for good"), "{asked}");
+}

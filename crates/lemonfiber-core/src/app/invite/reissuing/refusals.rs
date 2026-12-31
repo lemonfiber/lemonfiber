@@ -3,6 +3,7 @@
 use crate::app::remove::becomes;
 use crate::commands::{reissue, remove};
 use crate::error::{codes, Problem, Remedy};
+use crate::instant::Instant;
 use crate::ports::service::{Member, TakenOut};
 
 /// Said where the media server will not say who holds an account.
@@ -51,12 +52,18 @@ pub(super) fn at_the_terminal(name: &str) -> Problem {
 
 /// Said where the media server would not finish `name`'s reset.
 ///
-/// How far it came is not known here, so nothing is claimed of the password they had.
-pub(in crate::app::invite) fn would_not_reissue(name: &str) -> Problem {
+/// How far it came is not known here, so nothing is claimed of the password they had. The offer it
+/// began stands, so the account is taken back at `until` like any other.
+pub(in crate::app::invite) fn would_not_reissue(name: &str, until: Instant) -> Problem {
     Problem::new(
         codes::reissue::WOULD_NOT_REISSUE,
         format!("the media server did not finish resetting {name}'s password"),
-        "The password they had may have stopped working, and nobody was told another one",
+        format!(
+            "The password they had may have stopped working, and nobody was told another one. \
+             Unless this is finished by {}, lemonfiber takes the account back, and then no \
+             password opens it",
+            until.said()
+        ),
         Remedy::new("Check the media server is running, then run this again, which finishes it")
             .with_detail(reissue(name)),
     )
@@ -90,6 +97,50 @@ pub(super) const fn of_keys(revoked: bool) -> &'static str {
     }
 }
 
+/// Said of the keys where more than one person is on record under the name of a lost device's
+/// person.
+pub(super) const SEVERAL_KEYS: &str = "No key was revoked, because more than one person is on \
+                                       record under that name, so every key made for them still \
+                                       works.";
+
+/// Said of the keys where nobody is on record under the name of a lost device's person.
+pub(super) const NOBODYS_KEYS: &str = "No key was revoked, because nobody can be found on record \
+                                       under that name, so a key made for them still works.";
+
+/// Said where more than one person is on record under the name of a lost device's person.
+const SEVERAL: &str = "Lemonfiber's own record holds more than one person under that name, so \
+                       nobody was signed out of lemonfiber.";
+
+/// Said where a live stream of a lost device's person is open and the media server is silent.
+pub(super) const WATCHING: &str = "Whoever is watching live television with it may go on until \
+                                   the media server answers again";
+
+/// What ending what lemonfiber itself holds open for one person came to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Ended {
+    /// Whether every session of theirs was ended.
+    pub(super) sessions: bool,
+    /// Whether a live stream of theirs was open, which only the media server closes.
+    pub(super) watching: bool,
+}
+
+/// What became at lemonfiber of what its own record holds under the name of a lost device's
+/// person, where the media server did not say who is in the household.
+fn by_record(ended: Ended) -> String {
+    let said = if ended.sessions {
+        "Whoever lemonfiber's own record holds under that name is signed out of lemonfiber. \
+         Somebody renamed since may have to sign in again."
+    } else {
+        "Whoever lemonfiber's own record holds under that name could not be signed out of \
+         lemonfiber."
+    };
+    if ended.watching {
+        format!("{said} {WATCHING}.")
+    } else {
+        said.to_owned()
+    }
+}
+
 /// What became of the sessions a lost device's person had at lemonfiber.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Here {
@@ -99,6 +150,11 @@ pub(super) enum Here {
     Open,
     /// Which account is theirs could not be told.
     Untold,
+    /// The media server did not say who is in the household: what lemonfiber's own record holds
+    /// under their name was ended, or could not be.
+    Remembered(Ended),
+    /// The media server did not say, and more than one person is on record under their name.
+    Several,
 }
 
 impl Here {
@@ -121,6 +177,15 @@ impl Here {
             Self::Untold => format!(
                 "Which account is {name}'s could not be told, so {name} is not signed out of \
                  lemonfiber. Do this again once the media server answers."
+            ),
+            Self::Remembered(ended) => format!(
+                "The media server did not say who is in the household. {} Do this again once it \
+                 answers.",
+                by_record(ended)
+            ),
+            Self::Several => format!(
+                "The media server did not say who is in the household. {SEVERAL} Do this again \
+                 once it answers."
             ),
         }
     }
@@ -154,7 +219,7 @@ pub(super) fn held_outside(member: &Member, host: &str) -> Problem {
 pub(super) fn share_stays(
     name: &str,
     (host, taken_out): (&str, TakenOut),
-    (here, requests): (Here, Option<String>),
+    (here, requests): (Here, String),
 ) -> Problem {
     let meaning = [
         Some(format!(
@@ -163,7 +228,7 @@ pub(super) fn share_stays(
              on watching, and may be able to sign in to lemonfiber again."
         )),
         Some(here.said(name)),
-        requests,
+        Some(requests),
     ];
     Problem::new(
         codes::reissue::SHARE_STAYS,
@@ -198,18 +263,23 @@ pub(super) enum Unswitched {
     },
     /// Which account it is could not be told, so nothing was asked about it.
     Untold,
+    /// The media server did not say who is in the household, so it was asked nothing: what
+    /// lemonfiber's own record holds under that name was ended, or could not be.
+    Remembered(Ended),
+    /// The media server did not say, and more than one person is on record under that name.
+    Several,
 }
 
 /// Said where `name`'s account was switched off because `why` kept a new way in from being
-/// made, with what became of the request service where there is one.
-pub(super) fn switched_off(name: &str, why: Problem, requests: Option<String>) -> Problem {
+/// made, with what became of the keys and of the request service where there is one.
+pub(super) fn switched_off(name: &str, why: Problem, requests: String) -> Problem {
     let meaning = [
         Some(
             "Nobody gets in with it, the lost device included, and every device of theirs is \
              signed out of the media server and of lemonfiber."
                 .to_owned(),
         ),
-        requests,
+        Some(requests),
         Some(format!(
             "They have no new way in yet, because {}",
             why.summary
@@ -229,17 +299,13 @@ pub(super) fn switched_off(name: &str, why: Problem, requests: Option<String>) -
 
 /// Said where `why` kept a new way in for `name` from being made and their account is on
 /// still, `how` that came and what became of the request service where there is one.
-pub(super) fn still_on(
-    name: &str,
-    why: Problem,
-    (how, requests): (Unswitched, Option<String>),
-) -> Problem {
+pub(super) fn still_on(name: &str, why: Problem, (how, requests): (Unswitched, String)) -> Problem {
     let because = match how {
         Unswitched::RunsIt { .. } => {
             "It administers the media server, and switching it off would take that right away."
         }
         Unswitched::Tried { .. } => "The media server did not say that it switched it off.",
-        Unswitched::Untold => {
+        Unswitched::Untold | Unswitched::Remembered(_) | Unswitched::Several => {
             "The media server did not say who is in the household, so which account is theirs \
              could not be told, and none was switched off."
         }
@@ -250,15 +316,27 @@ pub(super) fn still_on(
              not used lately may not be among them, and whoever knows the password can sign in \
              again."
         }
+        Unswitched::Remembered(_) | Unswitched::Several => {
+            "Nothing was done at the media server, so the lost device may still be signed in there."
+        }
         _ => {
             "The lost device could not be signed out of it or of lemonfiber, and may still be \
              signed in there."
         }
     };
+    let (here, summary) = match how {
+        Unswitched::RunsIt { .. } | Unswitched::Tried { .. } => {
+            (None, format!("{name}'s account is still switched on"))
+        }
+        Unswitched::Remembered(ended) => (Some(by_record(ended)), not_shut_out(name)),
+        Unswitched::Several => (Some(SEVERAL.to_owned()), not_shut_out(name)),
+        Unswitched::Untold => (None, not_shut_out(name)),
+    };
     let meaning = [
         Some(because.to_owned()),
+        here,
         Some(devices.to_owned()),
-        requests,
+        Some(requests),
         Some(format!(
             "They have no new way in yet, because {}",
             why.summary
@@ -268,7 +346,7 @@ pub(super) fn still_on(
         why,
         Problem::new(
             codes::reissue::STILL_ON,
-            format!("{name}'s account is still switched on"),
+            summary,
             spoken(meaning),
             Remedy::new(
                 "Once the media server answers, run this again on the machine lemonfiber runs \
@@ -277,6 +355,11 @@ pub(super) fn still_on(
             .with_detail(again(name)),
         ),
     )
+}
+
+/// Said first where nothing was done at the media server for a lost device of `name`'s.
+fn not_shut_out(name: &str) -> String {
+    format!("a lost device of {name}'s is not shut out of the media server")
 }
 
 /// `sentences` as one text, those there are.

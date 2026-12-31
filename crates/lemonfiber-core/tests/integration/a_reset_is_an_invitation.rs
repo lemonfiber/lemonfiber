@@ -77,7 +77,8 @@ fn wrote_down(env: &std::path::Path, offers: &[(&str, Instant)]) {
     let record: serde_json::Map<String, serde_json::Value> = offers
         .iter()
         .map(|(id, at)| {
-            let offer = serde_json::json!({"offered": at, "lapses": at.later(2 * 86_400)});
+            let offer =
+                serde_json::json!({"offered": at, "lapses": at.later(2 * 86_400), "made": true});
             ((*id).to_owned(), offer)
         })
         .collect();
@@ -376,7 +377,7 @@ async fn a_household_that_will_not_be_read_resets_nobody() {
 /// somebody whose old password still opens the account, and neither of them finds out
 /// until it does.
 #[tokio::test]
-async fn a_refused_reset_is_reported_as_having_changed_nothing() {
+async fn a_reset_the_media_server_refuses_is_reported_as_not_finished() {
     let http = a_server(media::answered(&household()), media::refusing());
     let ran = reissuing("refused", "Ana", http, false).await;
 

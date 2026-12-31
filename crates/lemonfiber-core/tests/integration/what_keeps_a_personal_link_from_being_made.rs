@@ -12,7 +12,7 @@ use lemonfiber_testing::guards::DECLINE;
 use lemonfiber_testing::media;
 use lemonfiber_testing::requests::REQUESTS;
 
-use crate::common::losing::Home;
+use crate::common::losing::{changing, Home};
 
 /// The code `refused` was refused with.
 fn code(refused: Result<Invitation, Box<Problem>>) -> String {
@@ -71,6 +71,45 @@ async fn a_plugin_that_carries_personal_links_keeps_none_from_being_made() {
         let body = handed.and_then(|asked| asked.body).unwrap_or_default();
         assert!(body.contains("claimed"), "{spoken}: {body}");
     }
+}
+
+/// A decline service that cannot be told to keep an account would remove one lemonfiber did not
+/// make, so none is reset with it, nor anybody else invited beside one, and the command that
+/// updates its plugin is named.
+#[tokio::test]
+async fn a_plugin_that_cannot_keep_an_account_resets_none_lemonfiber_did_not_make() {
+    let updating = format!("lemonfiber plugin update {}", DECLINE.plugin);
+    let home = Home::new("unkept", Lifecycle::Running, Vec::new());
+    let home = home.speaking(DECLINE, "invite.decline@1.1");
+
+    let refused = home.reset(false, false).await;
+
+    assert!(
+        refused.as_ref().is_err_and(|problem| problem
+            .remedies
+            .iter()
+            .any(|remedy| remedy.detail.as_ref() == Some(&updating))),
+        "{refused:?}"
+    );
+    assert_eq!(code(refused), "INVITE-21");
+    assert!(home.changed().is_empty() && !home.offered());
+
+    let home = Home::new("kept-beside", Lifecycle::Running, Vec::new());
+    assert!(home.reset(false, false).await.is_ok());
+    let home = home.speaking(DECLINE, "invite.decline@1.1");
+    let bo = home
+        .run(Command::Invite(Inviting {
+            name: "bo".to_owned(),
+            allowance: Allowance::default(),
+            confirm: true,
+            with_code: false,
+        }))
+        .await;
+    assert_eq!(
+        bo.err().map(|problem| problem.code.as_str().to_owned()),
+        Some("INVITE-21".to_owned())
+    );
+    assert_eq!(times(&home, "invite"), 0);
 }
 
 /// Without randomness there is no password nobody could guess, so nobody is offered anything.
@@ -202,19 +241,6 @@ async fn an_account_by_the_name_of_one_cut_off_is_named_and_never_acted_on() {
     assert_eq!((times(&home, "withdraw"), times(&home, "suspend")), (0, 0));
 }
 
-/// Every operation of the media server's contracts that changes something: each that answers
-/// nothing, and the one that makes an account.
-fn changing() -> Vec<String> {
-    let nothing = serde_json::json!("null");
-    lemonfiber_contract::capabilities::all()
-        .into_iter()
-        .filter(|held| ["identity.source", "media.serve"].contains(&held.name))
-        .flat_map(|held| held.operations)
-        .filter(|one| one.name == "invite" || one.answered.get("type") == Some(&nothing))
-        .map(|one| one.path())
-        .collect()
-}
-
 /// Reading the household once an invitation would have run out asks the media server to change
 /// nothing about an account somebody made by hand under the name left in the note, whether or not
 /// anybody was ever in it.
@@ -249,14 +275,7 @@ async fn reading_the_household_changes_nothing_of_an_account_made_by_hand() {
 
         assert!(listed.is_ok(), "{listed:?}");
         assert!(times(&home, "household") > 0);
-        let asked: Vec<String> = home
-            .http
-            .requests()
-            .into_iter()
-            .map(|request| request.url)
-            .filter(|url| changing.iter().any(|path| url.ends_with(path)))
-            .collect();
-        assert!(asked.is_empty(), "{asked:?}");
+        assert!(home.changed().is_empty(), "{:?}", home.changed());
         assert!(!home.offered());
     }
 }

@@ -1,6 +1,10 @@
+use lemonfiber_contract::capabilities::proxy::front;
+use lemonfiber_manifest::Wiring;
+
 use super::super::{generated, Project, Reading};
 use super::{carried, entry, ports};
-use crate::wiring::Chosen;
+use crate::test_support::{a_placed, an_installed};
+use crate::wiring::{Chosen, Fillers};
 
 /// The port the proxy's own numbers are read at, on this machine's loopback alone.
 const COUNTED: &str = "127.0.0.1::9180";
@@ -66,4 +70,56 @@ fn a_domain_kept_for_examples_is_no_domain_recorded() {
         ports(&entry(&project, "caddy")),
         ["0.0.0.0:5055:5055", "0.0.0.0:3030:3030", COUNTED]
     );
+}
+
+/// With two proxies here, the one the stack chose goes on fronting what the household opens
+/// until the operator chooses another, and a choice of one that is gone changes nothing.
+#[test]
+fn the_stacks_proxy_fronts_every_name_beside_another_until_that_one_is_chosen() {
+    let mut manifest = carried();
+    manifest.wirings.push(Wiring {
+        by: "asker".to_owned(),
+        asks: Some(front::CAPABILITY.to_owned()),
+        each: false,
+        filled_by: Some("caddy".to_owned()),
+        to: None,
+        why: Some("It is the stack's".to_owned()),
+    });
+    let mut shelf = a_placed("shelf", &[], None);
+    shelf.reached = Some(crate::plugin::Reached::Household {
+        port: 8081,
+        hostname: "shelf".to_owned(),
+        group: None,
+    });
+    let installed = [
+        an_installed(
+            "porter",
+            vec![a_placed("porter", &[front::CAPABILITY], Some(18080))],
+        ),
+        an_installed("shelf", vec![shelf]),
+    ];
+    for (choice, proxy) in [
+        (None, "caddy"),
+        (Some("proxy.front=gone"), "caddy"),
+        (Some("proxy.front=porter"), "porter"),
+    ] {
+        let chosen = Chosen::read(choice);
+        let project = generated(&manifest, &installed, &chosen, &Reading::bare());
+
+        assert!(
+            project
+                .topology
+                .networks
+                .contains_key(&format!("ask__shelf__proxy.front__{proxy}")),
+            "{choice:?}: {:?}",
+            project.topology.networks.keys().collect::<Vec<_>>()
+        );
+        assert_eq!(
+            Fillers::of(&manifest, &installed, &chosen, None)
+                .proxy()
+                .map(|one| one.id.clone()),
+            Some(proxy.to_owned()),
+            "{choice:?}"
+        );
+    }
 }

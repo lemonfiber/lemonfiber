@@ -173,7 +173,11 @@ fn published_on_loopback(service: &str, listens: u16) -> Option<u16> {
 
 /// The adapter of `plugin` filling `capability`, asked over its contract as the core asks
 /// it: on the loopback port the engine published, under the key written beside it.
-fn adapter(core: &Core, plugin: &str, capability: &str) -> Result<proxy::Adapter, String> {
+///
+/// # Errors
+///
+/// Where no service of it fills the capability, or it publishes no port or holds no key.
+pub(super) fn spoken(core: &Core, plugin: &str, capability: &str) -> Result<Contracted, String> {
     let service = super::providing(plugin, capability)
         .ok_or_else(|| format!("no service of {plugin} provides {capability}"))?;
     let listens = super::port_of(plugin, &service, "listens")
@@ -182,12 +186,12 @@ fn adapter(core: &Core, plugin: &str, capability: &str) -> Result<proxy::Adapter
         .ok_or_else(|| format!("{service} publishes no port on loopback for {listens}"))?;
     let at = lemonfiber_core::plugin::key_file(&core.paths().stack(), &service);
     let key = std::fs::read_to_string(&at).map_err(|why| format!("{}: {why}", at.display()))?;
-    Ok(proxy::Adapter(Contracted::new(
+    Ok(Contracted::new(
         Arc::new(lemonfiber_adapters::Web::new()),
         format!("http://{LOOPBACK}:{port}"),
         service,
         key.trim(),
-    )))
+    ))
 }
 
 /// Run `substitution`, a challenge solver, live through a stack this build sets up
@@ -235,7 +239,7 @@ pub fn run(root: &std::path::Path, substitution: &Substitution) {
         "the indexer's test of the solver at {at}: {tested:?}"
     );
 
-    let solver = adapter(&core, &substitution.plugin, &substitution.capability);
+    let solver = spoken(&core, &substitution.plugin, &substitution.capability).map(proxy::Adapter);
     assert!(solver.is_ok(), "{:?}", solver.as_ref().err());
     let Ok(solver) = solver else {
         return;

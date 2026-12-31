@@ -86,7 +86,8 @@ fn a_reset_says_what_stopped_working_and_what_leaving_it_costs() {
         "a reset did not say the thing the person will ask about: {said}"
     );
     assert!(
-        said.contains("48 hours") && said.contains("switched off until you do this again"),
+        said.contains("48 hours")
+            && said.contains("nobody gets in to it until you invite them again"),
         "a reset did not say the window or what happens at the end of it: {said}"
     );
     assert!(

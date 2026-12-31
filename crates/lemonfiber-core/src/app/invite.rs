@@ -245,13 +245,15 @@ const PASSWORDS: crate::wiring::Field = crate::wiring::Field {
 };
 
 /// The page an invitation is answered on, where the media server's adapter can give an account
-/// the password it starts with. Asked before anything is made or reset.
+/// the password it starts with, and the service behind it knows an account it has to keep where
+/// it `keeps` any. Asked before anything is made or reset.
 async fn served(
     ctx: &Ctx,
     manifest: &lemonfiber_manifest::Manifest,
+    keeps: bool,
 ) -> Result<Page, Box<crate::error::Problem>> {
     speaks_passwords(ctx, manifest)?;
-    declining::page(ctx, manifest).await
+    declining::page(ctx, manifest, keeps).await
 }
 
 /// Whether the media server's adapter can give an account a password.

@@ -2,7 +2,9 @@ use std::sync::{Arc, Mutex};
 
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_ports::http::Method;
-use lemonfiber_ports::service::{ActedOn, Applied, Claimed, Declining as _, Failure, Invitations};
+use lemonfiber_ports::service::{
+    ActedOn, Applied, Claimed, Declinable, Declining as _, Failure, Invitations, LocksOf,
+};
 use serde_json::Value;
 
 use crate::capabilities::invite::decline;
@@ -504,6 +506,7 @@ async fn handed(speaks: &[&str]) -> (Result<(), Failure>, bool, usize) {
     let server = ActedOn {
         native: "native".to_owned(),
         address: "https://media:8920".to_owned(),
+        locks: None,
     };
     let answered = decline::Adapter(client.declaring(&speaks))
         .hold("k", &[], Some(server))
@@ -580,6 +583,83 @@ async fn a_field_an_adapter_has_to_be_told_is_never_left_out() {
         ),
         "{refused:?}"
     );
+}
+
+/// What a decline service declaring `spoken`, brought by the plugin `decline`, was sent of one
+/// invitation whose account it is to `keep`, or why it was sent nothing.
+async fn invitation_sent(spoken: &str, keep: bool) -> Result<String, Failure> {
+    let (fake, client, _) = adapter(Answer::reply(200, "null"));
+    let invitations = Invitations {
+        claimed: Some(Claimed::OwnWrites),
+        invitations: vec![Declinable {
+            token: "ab".repeat(32),
+            account: "9".to_owned(),
+            name: "ana".to_owned(),
+            issued: 1,
+            lapses: 2,
+            sealed: "c2VhbGVk".to_owned(),
+            code: false,
+            keep,
+        }],
+        least: None,
+    };
+    let client = client
+        .declaring(&[spoken.to_owned()])
+        .brought_by(Some("decline"));
+    let answered = decline::Adapter(client)
+        .apply_invitations(&invitations)
+        .await;
+    let sent = fake.request().and_then(|request| request.body);
+    assert_eq!(answered.is_ok(), sent.is_some());
+    answered.map(|()| sent.unwrap_or_default())
+}
+
+/// A decline service that would remove an account it has to keep is sent nothing of it, and the
+/// plugin whose update teaches it is named; one that knows of those accounts is told.
+#[tokio::test]
+async fn an_account_to_keep_is_sent_only_where_the_service_knows_to_keep_it() {
+    for spoken in ["invite.decline@1", "invite.decline@1.1"] {
+        let refused = invitation_sent(spoken, true).await;
+        assert!(
+            matches!(
+                &refused,
+                Err(Failure::Unsupported { behind: Some(plugin), .. }) if plugin == "decline"
+            ),
+            "{spoken}: {refused:?}"
+        );
+        let sent = invitation_sent(spoken, false).await;
+        assert!(
+            sent.is_ok_and(|sent| sent.contains("ana") && !sent.contains("keep")),
+            "{spoken}"
+        );
+    }
+    let sent = invitation_sent("invite.decline@1.2", true).await;
+    assert!(sent.is_ok_and(|sent| sent.contains(r#""keep":true"#)));
+}
+
+/// Whose locks it may take over is told a decline service from the minor that knows it alone.
+#[tokio::test]
+async fn whose_locks_may_be_taken_over_is_told_only_a_service_that_knows_it() {
+    for (spoken, told) in [("invite.decline@1.1", false), ("invite.decline@1.2", true)] {
+        let (fake, client, _) = adapter(Answer::reply(200, "null"));
+        let server = ActedOn {
+            native: "native".to_owned(),
+            address: "https://media:8920".to_owned(),
+            locks: Some(LocksOf::Everybody),
+        };
+
+        let answered = decline::Adapter(client.declaring(&[spoken.to_owned()]))
+            .hold("k", &[], Some(server))
+            .await;
+
+        assert_eq!(answered.is_ok(), told, "{spoken}: {answered:?}");
+        let sent = fake.request().and_then(|request| request.body);
+        assert_eq!(
+            sent.is_some_and(|sent| sent.contains(r#""locks":"everybody""#)),
+            told,
+            "{spoken}"
+        );
+    }
 }
 
 /// What the claims of a decline service declaring `spoken`, brought by the plugin `decline`,

@@ -214,7 +214,7 @@
       ],
       "openapi": "invite.decline/v1/openapi.json",
       "operations": 9,
-      "sha256": "f6705775ea933789898033c2a7b7f619f8e4ec0cf3ddd5b65cfd5575eea0c310"
+      "sha256": "c1abc52dedab7d599036dbab530801a643fd3892cee64c5369f6f60555ab274f"
     },
     {
       "capability": "request.gate",

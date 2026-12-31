@@ -321,4 +321,19 @@ codes! {
                 the password you chose.",
         },
     }
+    /// Raised when somebody signs in to an account whose reset was not finished.
+    RESET_UNFINISHED = "ADMIT-24" {
+        severity: Error,
+        status: 403,
+        since: "0.20.0",
+        meaning: "Somebody began to give the account a new way in, and that was not finished. The \
+            password may still open the media server. It opens no session at lemonfiber, and none \
+            was begun.",
+        remedy: "Have whoever looks after the machine run lemonfiber reissue <name>, which finishes \
+            it and gives a link to send.",
+        household: {
+            said: "You can't sign in here until your new link is ready.",
+            remedy: "Ask whoever invited you to send you a new link, then choose a password with it.",
+        },
+    }
 }

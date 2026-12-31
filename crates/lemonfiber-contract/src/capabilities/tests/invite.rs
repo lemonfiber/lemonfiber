@@ -2,7 +2,7 @@
 //! process and through the contract, which must answer alike and be told alike.
 
 use lemonfiber_fixtures::passwords::{a_password, another_password};
-use lemonfiber_ports::service::{ActedOn, Claimed, Declinable, Declining, Invitations};
+use lemonfiber_ports::service::{ActedOn, Claimed, Declinable, Declining, Invitations, LocksOf};
 
 use super::{crosses_alike, decline};
 
@@ -19,6 +19,7 @@ async fn script<D: Declining>(decline: &D) -> Vec<String> {
                 lapses: 1_800_000_000,
                 sealed: "c2VhbGVk".to_owned(),
                 code: true,
+                keep: false,
             },
             Declinable {
                 token: "cd".repeat(32),
@@ -28,6 +29,7 @@ async fn script<D: Declining>(decline: &D) -> Vec<String> {
                 lapses: 1_800_086_400,
                 sealed: "b3RoZXI=".to_owned(),
                 code: false,
+                keep: true,
             },
         ],
         least: Some(8),
@@ -35,6 +37,9 @@ async fn script<D: Declining>(decline: &D) -> Vec<String> {
     let server = ActedOn {
         native: "jellyfin".to_owned(),
         address: "https://media:8920".to_owned(),
+        locks: Some(LocksOf::Named {
+            accounts: vec!["a7f3".to_owned()],
+        }),
     };
     let pins = ["ab".repeat(32)];
     let (key, chosen) = (a_password(), another_password());

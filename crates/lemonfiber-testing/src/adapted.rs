@@ -32,7 +32,7 @@ pub const KEY: &str = "the-adapter-key";
 /// declare yet, so a test meets the contract as the core speaks it.
 const AT_LEAST: [(&str, u32, u32); 5] = [
     ("identity.source", 1, 3),
-    ("invite.decline", 1, 1),
+    ("invite.decline", 1, 2),
     ("library.curate", 1, 11),
     ("request.intake", 1, 4),
     ("subtitles.fetch", 1, 2),
