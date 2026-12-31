@@ -233,7 +233,7 @@ fn refused(administrator: &Administrator) -> Problem {
          lemonfiber hand it on"
     ))
     .with_detail(format!(
-        "lemonfiber config set {setting} <password>, then lemonfiber seed"
+        "lemonfiber config set {setting}, which asks for it, then lemonfiber seed"
     ));
     let raised = |first| {
         Problem::new(

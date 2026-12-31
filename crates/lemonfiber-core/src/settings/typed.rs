@@ -111,7 +111,7 @@ pub(super) fn untold(ctx: &Ctx) -> Vec<String> {
         .filter(|(_, name, _)| new.as_ref().is_none_or(|new| new.contains(name)))
         .map(|(key, _, _)| {
             format!(
-                "{}. To use the one in the file, run {} with that value after it, and the line \
+                "{}. To use the one in the file, run {} and enter it when it asks, and the line \
                  goes. To keep the stored one, delete the line",
                 differs(key),
                 taking(key)
@@ -128,7 +128,7 @@ pub(crate) fn differs(key: &str) -> String {
     )
 }
 
-/// The command that takes a new value for `key`, which is to follow it.
+/// The command that asks for a new value for `key` without showing it.
 pub(crate) fn taking(key: &str) -> String {
     format!(
         "lemonfiber config set {}",

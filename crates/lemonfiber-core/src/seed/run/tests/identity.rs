@@ -460,7 +460,7 @@ async fn a_plugins_server_refusing_its_changed_password_points_at_the_server() {
 
     assert!(
         changed.as_deref().is_some_and(|said| said.contains(
-            "lemonfiber config set PLUGIN_CONTRACTED_MEDIA__UPSTREAM_ADMIN_PASSWORD <password>"
+            "lemonfiber config set PLUGIN_CONTRACTED_MEDIA__UPSTREAM_ADMIN_PASSWORD and enter it"
         )),
         "{changed:?}"
     );

@@ -37,8 +37,8 @@ pub(crate) async fn asked_for(ctx: &Ctx, asked: &Diagnosing) -> Vec<String> {
     }
 }
 
-/// Try every account that is due, having said so, and name each one tried. Nobody is tried where a record that says who
-/// may be cannot be read.
+/// Try every account that is due, having said so, and name each one tried. Nobody is tried
+/// where a record that says who may be cannot be read.
 async fn tried(ctx: &Ctx) -> Vec<String> {
     let mut names = Vec::new();
     let Some(server) = members::household(ctx).await else {
@@ -96,8 +96,8 @@ fn due(judged: &Judged, now: Instant) -> Vec<&Member> {
 }
 
 /// Try `account` once: whether it was tried, and whether that could be put on record. What the
-/// server says of its last use is written down first, and where that cannot be, nothing is tried. The `mark` an earlier
-/// try left stays on record until this one leaves its own.
+/// server says of its last use is written down first, and where that cannot be, nothing is
+/// tried. The `mark` an earlier try left stays on record until this one leaves its own.
 async fn once(
     ctx: &Ctx,
     server: &dyn Household,

@@ -123,7 +123,7 @@ fn passed_over(key: &str) -> Problem {
         "lemonfiber reads credentials from its secret store alone, and does not replace one it \
          holds with one it finds in the settings file.",
         Remedy::new(
-            "To use the one in the file, run this with that value after it, and the line goes",
+            "To use the one in the file, run this and enter it when it asks, and the line goes",
         )
         .with_detail(taking(key)),
     )

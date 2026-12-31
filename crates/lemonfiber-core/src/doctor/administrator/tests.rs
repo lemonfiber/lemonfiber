@@ -106,7 +106,9 @@ fn names_the_way_back(machine: &Machine, finding: &Finding) -> bool {
     let said = format!("{finding:?}");
     matches!(finding.verdict, Verdict::Fail(_))
         && said.contains(crate::config::MEDIA_SERVER_ADMIN_USER)
-        && said.contains(&format!("lemonfiber config set {setting} <password>"))
+        && said.contains(&format!(
+            "lemonfiber config set {setting}, which asks for it"
+        ))
         && said.contains("lemonfiber seed")
         && said.contains("signs in and watches as before")
 }

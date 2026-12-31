@@ -91,8 +91,8 @@ codes! {
             lemonfiber can do nothing there until it holds one that works. The media server \
             keeps playing.",
         remedy: "Set a new password for that account in the media server, record it with \
-            lemonfiber config set, then run lemonfiber seed. The message names the account and \
-            the setting.",
+            lemonfiber config set, which asks for it, then run lemonfiber seed. The message \
+            names the account and the setting.",
         household: fault,
     }
     /// Raised where a credential written in the environment file is not in force: it could not be
@@ -106,8 +106,8 @@ codes! {
             moved to that store, or the store holds another value, which stays in force.",
         remedy: "Where it could not be moved, do what the message says about the file that stood \
             in the way, and the next command moves it. Where the store holds another value, take \
-            the new one with lemonfiber config set, or delete the line to keep the stored one. \
-            The message names each setting, never its value.",
+            the new one with lemonfiber config set, which asks for it, or delete the line to \
+            keep the stored one. The message names each setting, never its value.",
         household: fault,
     }
     /// Raised where the credentials of two services would be kept under one name.

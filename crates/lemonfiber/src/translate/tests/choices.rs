@@ -62,49 +62,81 @@ fn a_trace_joins_its_words_and_searches_only_when_asked() {
 
 #[test]
 fn each_configuration_action_becomes_its_own_command() {
+    let unasked = |_: &str| String::new();
     assert_eq!(
-        configuration(ConfigAction::Get {
+        configuration(
+            ConfigAction::Get {
+                key: "DATA_ROOT".to_owned()
+            },
+            &unasked
+        ),
+        Ok(Command::ConfigGet {
             key: "DATA_ROOT".to_owned()
-        }),
-        Command::ConfigGet {
-            key: "DATA_ROOT".to_owned()
-        }
+        })
     );
+    let changed = |key: &str, value: &str, confirm, wait| {
+        let action = ConfigAction::Set {
+            key: key.to_owned(),
+            value: Some(value.to_owned()),
+            confirm,
+            wait,
+        };
+        configuration(action, &unasked)
+    };
     assert_eq!(
-        configuration(ConfigAction::Set {
-            key: "DATA_ROOT".to_owned(),
-            value: "/srv".to_owned(),
-            confirm: false,
-            wait: false
-        }),
-        Command::ConfigSet(Setting::to("DATA_ROOT", "/srv"))
+        changed("DATA_ROOT", "/srv", false, false),
+        Ok(Command::ConfigSet(Setting::to("DATA_ROOT", "/srv")))
     );
     // The agreement carried through rather than acted on here: a change staged
     // for want of one is what the core answers with, not something a translation
     // could decide.
     assert_eq!(
-        configuration(ConfigAction::Set {
-            key: "DATA_ROOT".to_owned(),
-            value: "/srv".to_owned(),
-            confirm: true,
-            wait: false
-        }),
-        Command::ConfigSet(Setting::to("DATA_ROOT", "/srv").agreed(true))
+        changed("DATA_ROOT", "/srv", true, false),
+        Ok(Command::ConfigSet(
+            Setting::to("DATA_ROOT", "/srv").agreed(true)
+        ))
     );
     // And the offer to wait carried through the same way: what waiting means is
     // the core's answer for every surface, not something a translation decides.
     assert_eq!(
-        configuration(ConfigAction::Set {
-            key: "LEMONFIBER_TORRENT".to_owned(),
-            value: "off".to_owned(),
-            confirm: false,
-            wait: true
-        }),
-        Command::ConfigSet(
+        changed("LEMONFIBER_TORRENT", "off", false, true),
+        Ok(Command::ConfigSet(
             Setting::to("LEMONFIBER_TORRENT", "off").waiting(Waiting::ForTheDownloads)
-        )
+        ))
     );
-    assert_eq!(configuration(ConfigAction::Show), Command::ConfigShow);
+    assert_eq!(
+        configuration(ConfigAction::Show, &unasked),
+        Ok(Command::ConfigShow)
+    );
+}
+
+/// What `config set` asks for with `value` on the command line, or left out and the name it
+/// was asked for by entered.
+fn set(value: Option<&str>, entered: bool) -> Result<Command, u8> {
+    let action = ConfigAction::Set {
+        key: "USENET_PASS".to_owned(),
+        value: value.map(str::to_owned),
+        confirm: false,
+        wait: false,
+    };
+    configuration(action, &|key| {
+        if entered {
+            format!("read for {key}")
+        } else {
+            String::new()
+        }
+    })
+}
+
+/// A value on the command line is taken as it stands, an empty one too, and nobody is asked.
+#[test]
+fn a_value_left_out_is_asked_for_and_nothing_entered_changes_nothing() {
+    let to = |value: &str| Ok(Command::ConfigSet(Setting::to("USENET_PASS", value)));
+
+    assert_eq!(set(Some("given"), true), to("given"));
+    assert_eq!(set(Some(""), true), to(""));
+    assert_eq!(set(None, true), to("read for USENET_PASS"));
+    assert_eq!(set(None, false), Err(crate::exit::USAGE));
 }
 
 #[test]

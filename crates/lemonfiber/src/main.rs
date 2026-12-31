@@ -295,7 +295,7 @@ async fn main() -> ExitCode {
         // streaming and watching it runs its own way instead of through dispatch.
         Request::Pull { forms } => return pull(&ctx, &forms, cli.json).await,
         Request::Ps { forms } => Command::Status { forms },
-        Request::Config { action } => configuration(action),
+        Request::Config { action } => taken!(configuration(action, &keyboard::entered)),
         Request::Migrate { action } => Command::Migrate(translate::migrating(action.as_ref())),
         Request::Alerts { action } => taken!(translate::alerts(action)),
         Request::Quality(action) => taken!(quality(action)),

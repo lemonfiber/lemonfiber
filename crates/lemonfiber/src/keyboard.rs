@@ -42,7 +42,7 @@ impl Answers for Keyboard {
     }
 }
 
-/// A secret's value, named `secret`: asked for without being shown where a terminal is
+/// The value of the secret or setting called `secret`: asked for without being shown where a terminal is
 /// there to answer, and otherwise one line read from standard input, its line ending
 /// taken off. Never an argument, so it never reaches a shell's history.
 pub(crate) fn entered(secret: &str) -> String {

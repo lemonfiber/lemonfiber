@@ -82,14 +82,16 @@ Shows the difference between what the setting holds and what it would hold, and 
 
 Each running service that reads a credential stops while it is written and starts again on it. Where one was not reached, it is named with what starts it and the command exits as a failure, though the credential is written.
 
-Usage: lemonfiber config set [OPTIONS] <KEY> <VALUE>
+Leave the value out for a password or a key: it is then asked for without being shown, or read from standard input where no terminal is there to ask, and stands neither in the shell's history nor in the list of running programs.
+
+Usage: lemonfiber config set [OPTIONS] <KEY> [VALUE]
 
 Arguments:
   <KEY>
           The setting to change
 
-  <VALUE>
-          What to change it to
+  [VALUE]
+          What to change it to, asked for where it is left out
 
 Options:
       --confirm
