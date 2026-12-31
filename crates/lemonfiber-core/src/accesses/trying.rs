@@ -23,31 +23,34 @@ const AGAIN_AFTER: u64 = 60 * 60;
 const WITHIN: Duration = Duration::from_secs(20);
 
 /// Try each account that is due, where `asked` is a run somebody started that reaches the
-/// finding on them, and is no rehearsal.
-pub(crate) async fn asked_for(ctx: &Ctx, asked: &Diagnosing) {
+/// finding on them, and is no rehearsal. The names of those tried come back.
+pub(crate) async fn asked_for(ctx: &Ctx, asked: &Diagnosing) -> Vec<String> {
     let reaches = match &asked.narrowing {
         Narrowing::Suite => true,
         Narrowing::Category(category) => *category == Category::Services,
         Narrowing::Check(name) => name.starts_with(CHECK),
     };
     if asked.by_hand && reaches && !ctx.dry_run {
-        tried(ctx).await;
+        tried(ctx).await
+    } else {
+        Vec::new()
     }
 }
 
-/// Try every account that is due, having said so. Nobody is tried where a record that says who
+/// Try every account that is due, having said so, and name each one tried. Nobody is tried where a record that says who
 /// may be cannot be read.
-async fn tried(ctx: &Ctx) {
+async fn tried(ctx: &Ctx) -> Vec<String> {
+    let mut names = Vec::new();
     let Some(server) = members::household(ctx).await else {
-        return;
+        return names;
     };
     let (Ok(offers), Ok(accounts)) = (invitation::on_record(ctx), server.household().await) else {
-        return;
+        return names;
     };
     let judged = judged(ctx, server.as_ref(), accounts, &offers).await;
     let due = due(&judged, ctx.stamp());
     if due.is_empty() {
-        return;
+        return names;
     }
     ctx.narrator
         .say(
@@ -58,10 +61,15 @@ async fn tried(ctx: &Ctx) {
     for account in due {
         let kept = judged.held.of(&account.id);
         let mark = kept.and_then(|kept| kept.tried.as_ref()?.left);
-        if !once(ctx, server.as_ref(), account, mark).await {
-            return;
+        let (signed_in, kept) = once(ctx, server.as_ref(), account, mark).await;
+        if signed_in {
+            names.push(account.name.clone());
+        }
+        if !kept {
+            return names;
         }
     }
+    names
 }
 
 /// The accounts of `judged` to try at `now`: each the server says nothing of, that can be signed
@@ -87,10 +95,15 @@ fn due(judged: &Judged, now: Instant) -> Vec<&Member> {
         .collect()
 }
 
-/// Try `account` once, and whether that could be put on record. What the server says of its last
-/// use is written down first, and where that cannot be, nothing is tried. The `mark` an earlier
+/// Try `account` once: whether it was tried, and whether that could be put on record. What the
+/// server says of its last use is written down first, and where that cannot be, nothing is tried. The `mark` an earlier
 /// try left stays on record until this one leaves its own.
-async fn once(ctx: &Ctx, server: &dyn Household, account: &Member, mark: Option<Instant>) -> bool {
+async fn once(
+    ctx: &Ctx,
+    server: &dyn Household,
+    account: &Member,
+    mark: Option<Instant>,
+) -> (bool, bool) {
     let mut try_ = Tried {
         at: ctx.stamp(),
         answered: Answered::Untried,
@@ -100,7 +113,7 @@ async fn once(ctx: &Ctx, server: &dyn Household, account: &Member, mark: Option<
         left: mark,
     };
     if noted(ctx, account, &mut |kept| kept.tried = Some(try_.clone())).is_err() {
-        return false;
+        return (false, false);
     }
     let trying = server.opens_without_password(&account.id);
     let (answered, because) = match tokio::time::timeout(WITHIN, trying).await {
@@ -118,7 +131,8 @@ async fn once(ctx: &Ctx, server: &dyn Household, account: &Member, mark: Option<
     }
     try_.answered = answered;
     try_.because = because;
-    noted(ctx, account, &mut |kept| kept.tried = Some(try_.clone())).is_ok()
+    let kept = noted(ctx, account, &mut |kept| kept.tried = Some(try_.clone())).is_ok();
+    (true, kept)
 }
 
 /// When the server says the account `id` was last used.

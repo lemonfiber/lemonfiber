@@ -10,6 +10,7 @@ use super::{authoring, plugins, repair, setup::SetupAction, update, Waiting};
 
 mod alerts;
 mod allowance;
+mod answering;
 mod bandwidth;
 mod credentials;
 mod diagnosing;

@@ -22,7 +22,7 @@ use lemonfiber_core::config::{Settings, Surroundings};
 use lemonfiber_core::contained::MOUNT_TABLE;
 use lemonfiber_core::platform::HOST_OS;
 use lemonfiber_core::ports::hosting::Manager;
-use lemonfiber_core::ports::{Host, Runner};
+use lemonfiber_core::ports::{Host, Narrator, Runner};
 use lemonfiber_core::stack::Source;
 use lemonfiber_core::PRODUCT;
 
@@ -105,7 +105,13 @@ pub(crate) async fn context(stack_dir: Option<PathBuf>, dry_run: bool, force: bo
     } else {
         ctx
     };
-    ctx.filed().await;
+    if crate::say::for_a_parser() {
+        let aside: Arc<dyn Narrator> = Arc::new(crate::engine::Aside);
+        ctx.clone().with_narrator(Arc::clone(&aside)).filed().await;
+        ctx = ctx.with_aside(aside);
+    } else {
+        ctx.filed().await;
+    }
     ctx.settings = read_settings(Some(&ctx));
     ctx.surrounded_by(surroundings(here().as_ref()))
 }

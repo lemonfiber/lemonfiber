@@ -40,7 +40,7 @@ pub(super) const NOT_DISPATCHED: [&str; 4] = ["logs", "ui", "pass", "help"];
 /// `config set` rather than a `config show`, a rotate rather than a read. A sample
 /// that took the harmless branch would pass this while saying nothing about the one
 /// that matters.
-pub(super) fn samples() -> Vec<(&'static str, Command)> {
+pub(crate) fn samples() -> Vec<(&'static str, Command)> {
     let mut all = over_the_stack();
     all.extend(over_the_household());
     all.extend(over_what_a_member_watches());
@@ -468,7 +468,7 @@ fn over_what_this_machine_keeps() -> Vec<(&'static str, Command)> {
 /// The dashboard and the web surface reach these, and both hand the core the same
 /// context the command line does — so a rehearsal of one is a rehearsal, and there
 /// is no reason for them to be the only ones nothing asks.
-pub(super) fn beyond_the_command_line() -> Vec<(&'static str, Command)> {
+pub(crate) fn beyond_the_command_line() -> Vec<(&'static str, Command)> {
     vec![
         (
             "preview",

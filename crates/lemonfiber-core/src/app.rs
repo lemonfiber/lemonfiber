@@ -256,12 +256,13 @@ fn outbound(ctx: &Ctx) -> Result<Outcome, Box<Problem>> {
 /// Named apart for the reason [`lifecycle`] is: the run happens first and what it found is
 /// then read against what was accepted, which is two steps rather than a pass-along.
 async fn diagnosed(ctx: &Ctx, asked: &Diagnosing) -> Result<Outcome, Box<Problem>> {
-    crate::accesses::trying::asked_for(ctx, asked).await;
+    let tried = crate::accesses::trying::asked_for(ctx, asked).await;
     let report = engine::diagnose(ctx, &asked.narrowing, asked.disruptive).await?;
     let mut report = accepted::acknowledge(ctx, asked.accept.as_deref(), report)?;
     // Dated after an acceptance is applied, so a warning the operator has just
     // accepted is not remembered as wrong.
     report.findings = conditions::dated(ctx, report.findings);
+    crate::doctor::open_accounts::tried(&mut report.findings, &tried);
     Ok(Outcome::Doctor(report))
 }
 
@@ -340,6 +341,7 @@ async fn mended(
 /// and the one that says so where a rehearsal was asked for and this command cannot give one.
 pub async fn dispatch(command: Command, ctx: &Ctx) -> Result<Outcome, Box<Problem>> {
     rehearsal::permitted(&command, ctx)?;
+    let ctx = ctx.answering(&command);
     let ctx = &ctx.as_it_stands(!rehearsal::unsettled(&command)).await?;
     let reported = command.asked().rehearsal == rehearsal::Rehearsal::Reports;
     if !rehearsal::unsettled(&command) {

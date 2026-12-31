@@ -235,9 +235,10 @@ impl Watched {
 ///
 /// # Panics
 ///
-/// Where it reports no finding at all.
+/// Where it prints anything but one document, or reports no finding at all.
 fn failing(core: &Core) -> BTreeSet<(String, String)> {
     let read = core.run(&["doctor"], "");
+    assert!(read.said.is_object(), "not one document:\n{}", read.printed);
     let findings: Vec<&Value> = listed(&read, "/data/findings").collect();
     assert!(!findings.is_empty(), "no finding:\n{}", read.printed);
     findings
