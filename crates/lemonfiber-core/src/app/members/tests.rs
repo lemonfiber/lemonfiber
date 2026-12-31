@@ -134,6 +134,7 @@ fn claimed_with(secret: &str, finished: bool) -> Decline {
         at: 1,
         by: ClaimedAt::Page,
         finished,
+        not_alone: false,
     };
     let claims = Claims {
         claims: vec![made],
@@ -197,6 +198,7 @@ fn only_a_password_chosen_to_the_end_makes_somebody_a_member() {
             at: crate::instant::Instant::from_seconds(1),
             by: Way::MediaServer,
             finished,
+            not_alone: false,
         })
     };
     for (taken_up, lapsed, said) in [
@@ -230,6 +232,7 @@ async fn an_offer_that_was_cut_off_opens_nothing() {
         at: context.stamp(),
         by: Way::Page,
         finished: true,
+        not_alone: false,
     };
     assert!(crate::accesses::noted(&context, &member, &mut |access| {
         access.chosen = Some(chosen);

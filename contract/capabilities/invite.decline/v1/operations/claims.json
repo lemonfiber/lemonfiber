@@ -47,6 +47,11 @@
                       "description": "The name the account was made under.",
                       "type": "string"
                     },
+                    "not_alone": {
+                      "description": "Whether a device signed in before the password was chosen may still be.",
+                      "type": "boolean",
+                      "x-lemonfiber-since": 3
+                    },
                     "token": {
                       "description": "The SHA-256 of the invitation's secret, in lower-case hexadecimal.",
                       "type": "string"

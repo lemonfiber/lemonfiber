@@ -119,6 +119,7 @@ fn an_account_anything_says_somebody_was_in_is_never_removed() {
         at: on("2026-01-04T09:00:00Z"),
         by: Way::Page,
         finished: false,
+        not_alone: false,
     };
     let claimed = Kept {
         chosen: Some(chosen),

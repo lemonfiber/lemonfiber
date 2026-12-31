@@ -139,6 +139,7 @@ async fn an_invited_account_of_which_it_is_not_known_is_not_sent_to_a_try() {
         at: ctx.hours_ago(1),
         by: Way::Page,
         finished: false,
+        not_alone: false,
     });
     crate::app::record::keep_beside(&ctx, ACCESSES, &held);
 

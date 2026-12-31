@@ -94,6 +94,7 @@ impl Declining for Upstream {
                     at: 1_799_500_000,
                     by,
                     finished: by == ClaimedAt::Page,
+                    not_alone: by == ClaimedAt::Page,
                 })
                 .collect(),
             codes: vec![CodeUsed {

@@ -37,6 +37,7 @@ const fn chosen(seconds: u64, finished: bool) -> Chosen {
         at: at(seconds),
         by: Way::Page,
         finished,
+        not_alone: false,
     }
 }
 
@@ -219,6 +220,7 @@ fn claim(account: &str, seconds: u64, finished: bool) -> ClaimMade {
         at: seconds,
         by: ClaimedAt::Page,
         finished,
+        not_alone: false,
     }
 }
 
@@ -258,6 +260,26 @@ fn the_newest_claim_and_the_last_use_of_a_code_are_kept() {
     assert_eq!(of("1").name, "1-name");
     assert_eq!(of("2").code_used, Some(at(90)));
     assert_eq!(of("3").chosen, Some(chosen(160, true)));
+}
+
+/// The service writes a claim down before it knows that nobody else is signed in, so the same claim
+/// read again says what is so by then.
+#[test]
+fn a_claim_read_again_says_whether_somebody_else_may_be_signed_in_by_then() {
+    let mut held = Accesses::default();
+    for not_alone in [true, false] {
+        let claims = Claims {
+            claims: vec![ClaimMade {
+                not_alone,
+                ..claim("1", 150, true)
+            }],
+            codes: Vec::new(),
+        };
+        merged(&mut held, &claims, at(500));
+
+        let kept = held.accounts.get("1").and_then(|access| access.chosen);
+        assert_eq!(kept.map(|chosen| chosen.not_alone), Some(not_alone));
+    }
 }
 
 /// An offer cut off before its account got its password is still out, whatever the server says

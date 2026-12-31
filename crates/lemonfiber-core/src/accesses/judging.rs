@@ -145,7 +145,8 @@ pub(crate) async fn claims_read(ctx: &Ctx) -> (OnRecord, bool) {
 }
 
 /// Put the newest of `claims` on `held`, read at `now`: the last claim of each account, one
-/// that was finished before one of the same moment that was not, and the last use of its code.
+/// that was finished before one of the same moment that was not, and the last use of its code. A
+/// claim read once more replaces itself: that nobody else is signed in is known only later.
 fn merged(held: &mut Accesses, claims: &Claims, now: Instant) {
     held.claims_read = Some(now);
     for claim in &claims.claims {
@@ -157,9 +158,13 @@ fn merged(held: &mut Accesses, claims: &Claims, now: Instant) {
             at: Instant::from_seconds(claim.at),
             by: claim.by.into(),
             finished: claim.finished,
+            not_alone: claim.not_alone,
         };
         let newest = |chosen: Chosen| (chosen.at, chosen.finished);
-        if access.chosen.is_none_or(|kept| newest(kept) < newest(made)) {
+        if access
+            .chosen
+            .is_none_or(|kept| newest(kept) <= newest(made))
+        {
             access.chosen = Some(made);
         }
     }

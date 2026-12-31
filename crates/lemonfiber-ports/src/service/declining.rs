@@ -252,6 +252,10 @@ pub struct ClaimMade {
     /// Whether it is finished: one that is not was cut off, and whether the password took
     /// is not known.
     pub finished: bool,
+    /// Whether a device signed in before the password was chosen may still be.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[schemars(transform = crate::service::since::<3>)]
+    pub not_alone: bool,
 }
 
 /// One one-time code somebody signed in with.

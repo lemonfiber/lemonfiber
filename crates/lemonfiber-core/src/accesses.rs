@@ -102,6 +102,9 @@ pub struct Chosen {
     pub by: Way,
     /// Whether it is finished: whether one that is not took the password is not known.
     pub finished: bool,
+    /// Whether a device signed in before it was chosen may still be.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub not_alone: bool,
 }
 
 /// By which way somebody chose a password.
@@ -285,6 +288,7 @@ pub fn taken_up(
             at,
             by,
             finished: true,
+            not_alone: false,
         });
     }
     if let Some(begun) = chosen {

@@ -105,7 +105,7 @@ pub(crate) fn entry(
         Stand::Open => open(counting(access)),
         Stand::Out => invited(account, offer, now),
         Stand::Code => coded(account, offer, now),
-        Stand::Theirs(Some(chosen)) if chosen.finished => chose(chosen),
+        Stand::Theirs(Some(chosen)) if chosen.finished => chose(account, chosen),
         Stand::Unsure if offer.is_none() => nobodys_yet(account),
         Stand::Unsure => untold(),
         Stand::Pending | Stand::Theirs(Some(_)) => not_known(None),
@@ -192,13 +192,24 @@ fn unrecorded(account: &Member, access: &Access, now: Instant) -> Told {
     }
 }
 
-fn chose(chosen: Chosen) -> Told {
+/// What is said of an account whose password somebody chose, and what signs out a device that may
+/// be signed in with the one before.
+fn chose(account: &Member, chosen: Chosen) -> Told {
     let at = match chosen.by {
         Way::Page => "on the page of their personal link",
         Way::App => "in the app",
         Way::MediaServer => "at the media server",
     };
-    let said = format!("gets in with a password of their own, chosen {at}");
+    let others = if chosen.not_alone {
+        format!(
+            "; a device that was signed in to the account before may still be, and choosing a \
+             password again with a link from {} signs it out",
+            crate::commands::reissue(&account.name)
+        )
+    } else {
+        String::new()
+    };
+    let said = format!("gets in with a password of their own, chosen {at}{others}");
     Told {
         chosen: Some(chosen),
         ..Told::plain(WayIn::Password, said)

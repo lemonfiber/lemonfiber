@@ -67,6 +67,7 @@ fn made(finished: bool) -> Claims {
             at: 1,
             by: ClaimedAt::Page,
             finished,
+            not_alone: false,
         }],
         codes: Vec::new(),
     }
