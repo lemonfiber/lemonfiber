@@ -550,6 +550,7 @@ fn a_minted_secret_is_written_back_as_the_manifest_said_it() {
         (Minted::Key, Some("minted = true")),
         (Minted::Password, Some("minted = \"password\"")),
         (Minted::Email, Some("minted = \"email\"")),
+        (Minted::Name, Some("minted = \"name\"")),
     ] {
         let declared = Secret {
             serves: None,
@@ -578,6 +579,7 @@ fn a_minted_shape_reads_back_as_it_is_written_false_included() {
         (Minted::Key, serde_json::json!(true)),
         (Minted::Password, serde_json::json!("password")),
         (Minted::Email, serde_json::json!("email")),
+        (Minted::Name, serde_json::json!("name")),
     ] {
         assert_eq!(serde_json::to_value(minted).ok(), Some(written.clone()));
         assert_eq!(serde_json::from_value::<Minted>(written).ok(), Some(minted));

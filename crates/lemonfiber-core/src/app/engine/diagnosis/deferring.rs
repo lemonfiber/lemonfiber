@@ -31,7 +31,8 @@ use crate::doctor::{Category, Check, CHECK_BUDGET, FILESYSTEM_BUDGET};
 use crate::ports::service::{Indexers, Ownership};
 
 use super::Stack;
-pub(super) use declining::{declined, locked_out};
+pub(super) use declining::declined;
+pub(crate) use declining::locked_out;
 
 mod declining;
 

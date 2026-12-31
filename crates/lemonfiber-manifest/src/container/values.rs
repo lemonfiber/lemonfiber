@@ -227,6 +227,9 @@ pub enum Minted {
     /// 32 lowercase hexadecimal characters at the plugin's own `.invalid` domain, for a
     /// service that takes no account name but an email address.
     Email,
+    /// 16 lowercase hexadecimal characters, for a service that takes no account name as long
+    /// as a key.
+    Name,
 }
 
 impl Minted {
@@ -263,6 +266,8 @@ pub enum MintedShape {
     Password,
     /// An email address at the plugin's own `.invalid` domain.
     Email,
+    /// An account name of 16 lowercase hexadecimal characters.
+    Name,
 }
 
 impl From<MintedAs> for Minted {
@@ -272,6 +277,7 @@ impl From<MintedAs> for Minted {
             MintedAs::Flag(true) => Self::Key,
             MintedAs::Shaped(MintedShape::Password) => Self::Password,
             MintedAs::Shaped(MintedShape::Email) => Self::Email,
+            MintedAs::Shaped(MintedShape::Name) => Self::Name,
         }
     }
 }
@@ -283,6 +289,7 @@ impl From<Minted> for MintedAs {
             Minted::Key => Self::Flag(true),
             Minted::Password => Self::Shaped(MintedShape::Password),
             Minted::Email => Self::Shaped(MintedShape::Email),
+            Minted::Name => Self::Shaped(MintedShape::Name),
         }
     }
 }

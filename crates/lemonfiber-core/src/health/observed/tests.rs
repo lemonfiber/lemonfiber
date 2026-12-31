@@ -183,7 +183,7 @@ fn each_bad_state_says_what_actually_happened() {
             State::Unhealthy,
             "sonarr is running but its own check is failing",
         ),
-        (State::Failed, "sonarr stopped with an error"),
+        (State::Failed, "sonarr was created and has not started"),
     ];
     for (state, expected) in cases {
         let services = [service("sonarr", state, Criticality::Core)];

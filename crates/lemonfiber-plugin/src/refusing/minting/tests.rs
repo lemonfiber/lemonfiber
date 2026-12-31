@@ -73,6 +73,26 @@ capture = [{ name = "upstream-key", from = "json.key", origin = "stack-service" 
 }
 
 #[test]
+fn a_secret_minted_as_an_account_name_is_handed_to_an_adapter_as_one_and_nothing_else() {
+    let named = minted("komga-server").replace("minted = true", "minted = \"name\"");
+    let refused = |manifest: &str| {
+        names(
+            &said(manifest),
+            &["secret upstream-key.minted", "as username"],
+        )
+    };
+    let taken = handing(r#"{ username = { secret = "upstream-key" } }"#, &named);
+    assert!(!refused(&taken));
+    for upstream in [
+        r#"{ password = { secret = "upstream-key" } }"#,
+        r#"{ username = { secret = "upstream-key" }, password = { secret = "upstream-key" } }"#,
+    ] {
+        assert!(refused(&handing(upstream, &named)), "{upstream}");
+    }
+    assert!(refused(&(INSTALLABLE.to_owned() + &named)));
+}
+
+#[test]
 fn only_an_adapter_hands_an_upstream_its_credentials() {
     let said = said(
         &(INSTALLABLE.replace(

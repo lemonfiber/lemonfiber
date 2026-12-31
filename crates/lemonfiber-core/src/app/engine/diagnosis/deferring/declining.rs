@@ -26,10 +26,7 @@ pub(in crate::app::engine::diagnosis) fn declined(
 
 /// Which accounts are locked after wrong passwords, built when it runs, so the decline service
 /// and the media server are asked over their contracts.
-pub(in crate::app::engine::diagnosis) fn locked_out(
-    ctx: &Ctx,
-    manifest: &lemonfiber_manifest::Manifest,
-) -> Deferred {
+pub(crate) fn locked_out(ctx: &Ctx, manifest: &lemonfiber_manifest::Manifest) -> Deferred {
     let (ctx, manifest) = (ctx.clone(), manifest.clone());
     Deferred::new(Category::Services, CHECK_BUDGET, move || {
         let (ctx, manifest) = (ctx.clone(), manifest.clone());

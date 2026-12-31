@@ -3,6 +3,10 @@
 //! where the server publishes to this machine alone and at its own port where it lets the
 //! household in itself.
 
+mod elsewhere;
+
+pub use self::elsewhere::refused_elsewhere;
+
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -52,6 +56,20 @@ pub struct Behind {
     answers: Vec<Asked>,
     /// The address and port the household asks at.
     at: (String, u16),
+}
+
+/// A member signed in there.
+struct Session {
+    /// The header the server reads them in.
+    presenting: String,
+    /// The account it holds for them.
+    user: String,
+}
+
+/// The header a player signed in under `token`, or signing in where it is empty, is read in, by
+/// the header's name and the scheme it is written under.
+fn presenting((header, scheme): (&str, &str), token: &str) -> String {
+    format!("{header}: {scheme} {PLAYER}, Token=\"{token}\"\r\n")
 }
 
 /// The service each ask of `capability` settled on in what `wiring` said, of those `by`
@@ -279,6 +297,89 @@ impl Behind {
         }
     }
 
+    /// The header the server reads `member` in and the scheme it is written under. Nothing where
+    /// the household's members are not held by that server, or it is signed in to another way.
+    fn presented(&self, core: &Core, member: &str) -> Option<(&'static str, &'static str)> {
+        let holding = settled(&core.run(&["wiring"], ""), None, IDENTIFIES);
+        let native = self.server.get("native").and_then(toml::Value::as_str);
+        let api = SIGNED_IN_TO.iter().find(|(api, _, _)| Some(*api) == native);
+        let held = holding.as_deref() == Some(self.speaking.as_str());
+        let presented = api
+            .filter(|_| held)
+            .map(|(_, header, scheme)| (*header, *scheme));
+        if presented.is_none() {
+            println!("{member} is not held by {:?}", id(&self.server));
+        }
+        presented
+    }
+
+    /// What it answers `member` signing in with `word`, read as `presented` says.
+    fn signed(
+        &self,
+        presented: (&str, &str),
+        (member, word): (&str, &str),
+    ) -> Result<http::Answered, String> {
+        self.asked(
+            ("POST", "/Users/AuthenticateByName"),
+            &presenting(presented, ""),
+            &serde_json::json!({ "Username": member, "Pw": word }).to_string(),
+        )
+    }
+
+    /// `member` signed in there with `word` and answered as themselves. Nothing where they are
+    /// not [`Self::presented`].
+    ///
+    /// # Panics
+    ///
+    /// At the first of those that is not so, with what was answered.
+    fn session(&self, core: &Core, member: &str, word: &str) -> Option<Session> {
+        let presented = self.presented(core, member)?;
+        let said = document(&self.signed(presented, (member, word)), "signing in");
+        let text = |at: &str| said.pointer(at).and_then(serde_json::Value::as_str);
+        assert_eq!(text("/User/Name"), Some(member), "who signed in");
+        let (Some(token), Some(user)) = (text("/AccessToken"), text("/User/Id")) else {
+            unreachable!("signing in named no session");
+        };
+        let session = Session {
+            presenting: presenting(presented, token),
+            user: user.to_owned(),
+        };
+        let read = self.read(&session, "");
+        let name = read.get("Name").and_then(serde_json::Value::as_str);
+        assert_eq!(name, Some(member));
+        Some(session)
+    }
+
+    /// What `path` beneath the account of `session` answers it.
+    ///
+    /// # Panics
+    ///
+    /// Where it answers anything but a success.
+    fn read(&self, session: &Session, path: &str) -> serde_json::Value {
+        let path = format!("/Users/{}{path}", session.user);
+        document(&self.asked(("GET", &path), &session.presenting, ""), &path)
+    }
+
+    /// The password `member`, whom `link` invites, chooses on its page, the server held to
+    /// refusing them without one before that and after. Nothing where they are not
+    /// [`Self::presented`].
+    ///
+    /// # Panics
+    ///
+    /// Where the server lets them in without one, or the page sets none.
+    pub fn chooses(&self, core: &Core, (member, link): (&str, &str)) -> Option<String> {
+        let presented = self.presented(core, member)?;
+        let refused = |when: &str| {
+            let signed = self.signed(presented, (member, ""));
+            let status = signed.map(|answered| answered.status);
+            assert_eq!(status, Ok(401), "{member} without a password, {when}");
+        };
+        refused("before choosing one");
+        let chosen = super::invited::chosen(link, member);
+        refused("having chosen one");
+        Some(chosen)
+    }
+
     /// Hold `member`, whom `link` invites, to choosing a password on its page, signing in there
     /// with it and being answered as themselves, and, where `title` names one, to reading its
     /// page; and hold the server to refusing them without a password, before they chose one and
@@ -289,48 +390,13 @@ impl Behind {
     ///
     /// At the first of those that is not so, with what was answered.
     pub fn signs_in(&self, core: &Core, (member, link): (&str, &str), title: Option<&str>) {
-        let holding = settled(&core.run(&["wiring"], ""), None, IDENTIFIES);
-        let native = self.server.get("native").and_then(toml::Value::as_str);
-        let api = SIGNED_IN_TO.iter().find(|(api, _, _)| Some(*api) == native);
-        let (true, Some((_, header, scheme))) =
-            (holding.as_deref() == Some(self.speaking.as_str()), api)
-        else {
-            println!("{member} is not held by {:?}", id(&self.server));
+        let session = self
+            .chooses(core, (member, link))
+            .and_then(|chosen| self.session(core, member, &chosen));
+        let Some((session, title)) = session.zip(title) else {
             return;
         };
-        let presenting =
-            |token: &str| format!("{header}: {scheme} {PLAYER}, Token=\"{token}\"\r\n");
-        let signed = |typed: &str| {
-            self.asked(
-                ("POST", "/Users/AuthenticateByName"),
-                &presenting(""),
-                &serde_json::json!({ "Username": member, "Pw": typed }).to_string(),
-            )
-        };
-        let refused = |when: &str| {
-            let status = signed("").map(|answered| answered.status);
-            assert_eq!(status, Ok(401), "{member} without a password, {when}");
-        };
-        refused("before choosing one");
-        let chosen = super::invited::chosen(link, member);
-        let said = document(&signed(&chosen), "signing in");
-        refused("having chosen one");
-        let text = |at: &str| said.pointer(at).and_then(serde_json::Value::as_str);
-        assert_eq!(text("/User/Name"), Some(member), "who signed in");
-        let (Some(token), Some(user)) = (text("/AccessToken"), text("/User/Id")) else {
-            unreachable!("signing in named no session");
-        };
-        let read = |path: &str| document(&self.asked(("GET", path), &presenting(token), ""), path);
-        assert_eq!(
-            read(&format!("/Users/{user}"))
-                .get("Name")
-                .and_then(serde_json::Value::as_str),
-            Some(member)
-        );
-        let Some(title) = title else {
-            return;
-        };
-        let held = read(&format!("/Users/{user}/Items?Recursive=true"));
+        let held = self.read(&session, "/Items?Recursive=true");
         let named = |one: &&serde_json::Value| {
             one.get("Name").and_then(serde_json::Value::as_str) == Some(title)
         };
@@ -342,7 +408,7 @@ impl Behind {
             .filter(named)
             .find_map(|one| one.get("Id")?.as_str());
         assert!(item.is_some(), "{member} is shown no {title}");
-        let page = read(&format!("/Users/{user}/Items/{}", item.unwrap_or_default()));
+        let page = self.read(&session, &format!("/Items/{}", item.unwrap_or_default()));
         assert!(named(&&page), "{title} has no page for {member}");
     }
 

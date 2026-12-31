@@ -13,6 +13,8 @@ use std::sync::Arc;
 
 mod deferring;
 
+pub(crate) use deferring::locked_out;
+
 use crate::doctor::autostart::AutostartCheck;
 use crate::doctor::bindings::BindingsCheck;
 use crate::doctor::environment::EnvironmentCheck;

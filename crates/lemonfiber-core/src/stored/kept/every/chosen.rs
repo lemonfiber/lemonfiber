@@ -235,7 +235,8 @@ pub(super) const CHOSEN: &[Entry] = &[
         what: "which services run on a schedule are kept from running",
         why: "Held while such a service runs, so it never runs twice at once, and while its files \
               are copied or replaced, so no run writes them meanwhile. Each says which operation \
-              holds it. A backup leaves them out.",
+              holds it. Others are held while containers are made, stopped or removed, so a \
+              service on its way is not taken for one that broke. A backup leaves them out.",
         secret: false,
         at: Paths::run_locks,
     },

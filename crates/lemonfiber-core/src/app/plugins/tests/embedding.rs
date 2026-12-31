@@ -4,6 +4,7 @@
 use super::fetching::{from_git, served, Serving};
 use super::*;
 use crate::ports::docker::{Health, Lifecycle};
+use crate::test_support::adapted::{Adapted, PORT};
 use crate::test_support::Holds as _;
 use crate::test_support::Reporting;
 
@@ -54,9 +55,24 @@ async fn a_plugin_the_bundle_installs_is_read_from_this_build_at_its_pin() {
     );
 }
 
-/// What the bundled plugin's adapter says of itself: the contracts it speaks and the
-/// upstream release it fronts, as its manifest pins them.
-const ABOUT: &str = r#"{"speaks":["media.serve@1","identity.source@1"],"upstream":"Jellyfin","releases":[{"version":"10.11.11","digest":"sha256:aefb67e6a7ff1debdd154a78a7bbb780fd0c873d8639210a7f6a2016ad2b35db"}]}"#;
+/// What the bundled plugin's adapter says of itself: the contracts it speaks, as its manifest
+/// declares them, and the upstream release it fronts.
+fn about() -> String {
+    let adapter = Adapted {
+        plugin: BUNDLED,
+        adapter: ADAPTER,
+        port: PORT,
+    };
+    serde_json::json!({
+        "speaks": adapter.speaks(),
+        "upstream": "Jellyfin",
+        "releases": [{
+            "version": "10.11.11",
+            "digest": "sha256:aefb67e6a7ff1debdd154a78a7bbb780fd0c873d8639210a7f6a2016ad2b35db",
+        }],
+    })
+    .to_string()
+}
 
 /// The stack's own service `service` as having run beneath `stack`: its configuration
 /// directory holding a file.
@@ -80,7 +96,7 @@ pub(super) fn unmoved(name: &str, serving: &Arc<Serving>) -> Ctx {
                 r#"{"ProductName":"Jellyfin Server","Version":"10.11.11","StartupWizardCompleted":true}"#,
             ),
         ),
-        ("/lemonfiber/adapter/v1/about", Answer::reply(200, ABOUT)),
+        ("/lemonfiber/adapter/v1/about", Answer::reply(200, about())),
         ("", Answer::reply(401, "")),
     ]);
     let mut ctx = served(name, serving)
@@ -128,7 +144,7 @@ async fn a_move_put_back_starts_the_stack_service_again_where_the_stack_runs() {
                 super::speaking::declares(),
                 (
                     "/lemonfiber/adapter/v1/about",
-                    lemonfiber_fixtures::http::Answer::reply(200, ABOUT),
+                    lemonfiber_fixtures::http::Answer::reply(200, about()),
                 ),
                 ("", lemonfiber_fixtures::http::Answer::reply(500, "")),
             ]));
