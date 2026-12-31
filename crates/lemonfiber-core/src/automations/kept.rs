@@ -101,3 +101,15 @@ pub(crate) fn proof(proved: Option<&Proved>, against: &str) -> Proof {
         why,
     }
 }
+
+/// What was read as `came`, or nothing with `what` it was of and why kept in `unread`.
+pub(super) fn or_unread<T: Default>(
+    came: Result<T, crate::ports::service::Failure>,
+    what: &str,
+    unread: &mut Vec<String>,
+) -> T {
+    came.unwrap_or_else(|why| {
+        unread.push(format!("{what}: {why}"));
+        T::default()
+    })
+}

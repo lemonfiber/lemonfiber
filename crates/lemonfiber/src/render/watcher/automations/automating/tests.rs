@@ -533,3 +533,20 @@ fn a_filter_whose_limit_a_burst_can_pass_says_so() {
         "{said}"
     );
 }
+
+/// What could not be read is said, so nothing shown is not taken for nothing there.
+#[test]
+fn what_could_not_be_read_of_an_automation_is_said() {
+    let missing = vec!["the matches held: it did not answer".to_owned()];
+    let mut crossed = crossing(CrossSeedState::Ready);
+    crossed.unread.clone_from(&missing);
+    let mut announced = announcing(AnnounceState::Ready);
+    announced.unread = missing;
+
+    for said in [cross_seed(&crossed).text(), announce(&announced).text()] {
+        assert!(
+            said.contains("Not read: the matches held: it did not answer"),
+            "{said}"
+        );
+    }
+}

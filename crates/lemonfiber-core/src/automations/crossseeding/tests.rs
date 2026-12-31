@@ -603,3 +603,55 @@ fn a_path_inside_the_container_is_found_beneath_its_deepest_mount() {
     );
     assert_eq!(on_host(&mounts, Path::new("/config")), None);
 }
+
+/// A near miss or a partial match that cannot be read is said, never shown as none.
+#[tokio::test]
+async fn what_the_tool_does_not_answer_is_said_and_not_shown_as_nothing() {
+    for (path, what) in [
+        ("/lemonfiber/torrent.crossseed/v1/pass", "the last pass"),
+        (
+            "/lemonfiber/torrent.crossseed/v1/matches",
+            "what it decided for each match",
+        ),
+    ] {
+        let project = Scratch::new("cross-seed-not-read");
+        let ctx = machine(&project, tool_but(path, Answer::reply(500, "")));
+
+        let report = asked(&ctx, CrossSeedAction::Show)
+            .await
+            .unwrap_or_else(|code| unreachable!("refused with {code}"));
+
+        assert!(
+            matches!(report.unread.as_slice(), [one] if one.starts_with(what)),
+            "{what}: {:?}",
+            report.unread
+        );
+    }
+}
+
+/// Each decision that adds nothing reaches the operator with what it says: how the layout
+/// differs, and which pieces are missing.
+#[tokio::test]
+async fn a_near_miss_and_a_partial_match_are_answered_with_what_they_lack() {
+    for decision in [
+        json!({ "state": "near-miss", "difference": "an enclosing folder" }),
+        json!({ "state": "partial", "missing": ["e01"] }),
+    ] {
+        let project = Scratch::new("cross-seed-lacking");
+        let answer = answered(&matched(&decision));
+        let http = tool_but("/lemonfiber/torrent.crossseed/v1/matches", answer);
+
+        let report = asked(&machine(&project, http), CrossSeedAction::Show)
+            .await
+            .unwrap_or_else(|code| unreachable!("refused with {code}"));
+
+        let said: Vec<_> = report
+            .items
+            .iter()
+            .flat_map(|item| &item.matches)
+            .map(|one| serde_json::to_value(&one.decision).unwrap_or_default())
+            .collect();
+        assert_eq!(said, [decision]);
+        assert!(report.unread.is_empty(), "{:?}", report.unread);
+    }
+}

@@ -117,6 +117,8 @@ struct Read {
     pass: Option<CrossSeedPass>,
     /// What it decided for each local item.
     items: Vec<MatchedItem>,
+    /// What of these two could not be read, and why.
+    unread: Vec<String>,
     /// Its credentials, or why they could not be read.
     credentials: Result<CrossSeedCredentials, String>,
 }
@@ -192,6 +194,7 @@ async fn report(
         None => Read {
             pass: None,
             items: Vec::new(),
+            unread: vec![unasked(filler)],
             credentials: Err(unasked(filler)),
         },
     };
@@ -216,6 +219,7 @@ async fn report(
         items: read.items,
         client,
         indexers,
+        unread: read.unread,
         searched,
         rehearsed: ctx.dry_run,
     }
@@ -234,8 +238,13 @@ pub(super) fn proof(ctx: &Ctx) -> Proof {
 
 /// The tool's last pass, what it decided, and its credentials.
 async fn read(tool: &crossseed::Adapter) -> Read {
-    let pass = tool.pass().await.ok().flatten();
-    let items = tool.matches().await.unwrap_or_default();
+    let mut unread = Vec::new();
+    let pass = kept::or_unread(tool.pass().await, "the last pass", &mut unread);
+    let items = kept::or_unread(
+        tool.matches().await,
+        "what it decided for each match",
+        &mut unread,
+    );
     let credentials = tool
         .credentials()
         .await
@@ -243,6 +252,7 @@ async fn read(tool: &crossseed::Adapter) -> Read {
     Read {
         pass,
         items,
+        unread,
         credentials,
     }
 }

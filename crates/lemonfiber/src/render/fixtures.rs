@@ -349,6 +349,7 @@ pub(crate) fn crossing(state: CrossSeedState) -> CrossSeedReport {
         items: Vec::new(),
         client: ClientStanding::Accepted,
         indexers: Vec::new(),
+        unread: Vec::new(),
         searched: None,
         rehearsed: false,
     }
@@ -367,6 +368,7 @@ pub(crate) fn announcing(state: AnnounceState) -> AnnounceReport {
         held: Vec::new(),
         unparsed: 0,
         destinations: Vec::new(),
+        unread: Vec::new(),
         reloaded: None,
         replayed: None,
         filtered: None,
