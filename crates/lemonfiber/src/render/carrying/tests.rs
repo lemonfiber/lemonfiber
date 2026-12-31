@@ -175,19 +175,28 @@ fn files_left_in_their_volume_are_named_with_how_to_get_them_out() {
 
 #[test]
 fn a_service_that_waits_for_a_refused_one_names_that_one_and_no_reason_of_its_own() {
-    use lemonfiber_core::model::{Waiting, Wanted};
+    use lemonfiber_core::model::{LeftOut, Wanted};
+    let left = [LeftOut {
+        service: "qbittorrent".to_owned(),
+        runs_on: false,
+        wants: Wanted::Service {
+            service: "gluetun".to_owned(),
+        },
+    }];
     let over = CarriedOver {
-        waiting: vec![Waiting {
-            service: "qbittorrent".to_owned(),
-            wants: vec![Wanted::Service {
-                service: "gluetun".to_owned(),
-            }],
-        }],
+        left_out: left.to_vec(),
         ..CarriedOver::default()
     };
 
+    let said = said(&over).text();
+
+    assert!(
+        said.contains("qbittorrent is not started: it waits for gluetun, which it runs through"),
+        "{said}"
+    );
     assert_eq!(
-        said(&over).text().trim(),
-        "qbittorrent waits for gluetun, which it runs through, so it is not started."
+        super::left_out(&left).text(),
+        said,
+        "status says it the same"
     );
 }

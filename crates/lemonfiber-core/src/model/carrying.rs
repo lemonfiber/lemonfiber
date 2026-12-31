@@ -1,6 +1,6 @@
 //! What became of the files services kept in volumes nobody named.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 /// What an act that takes containers away, or a start, did with the files services kept in
 /// volumes nobody named.
@@ -13,10 +13,10 @@ pub struct CarriedOver {
     /// Each service whose files could not be carried over, left as it was.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub uncarried: Vec<Uncarried>,
-    /// Each service left out of the start since it runs inside the network of one of those,
-    /// waiting for that one.
+    /// Each service a start did not start, or left running without its change, and what it
+    /// waits for.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub waiting: Vec<super::Waiting>,
+    pub left_out: Vec<LeftOut>,
     /// Each volume whose files were not carried over because their place holds others.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub outside: Vec<Outside>,
@@ -106,7 +106,7 @@ impl CarriedOver {
     pub const fn is_empty(&self) -> bool {
         self.carried.is_empty()
             && self.uncarried.is_empty()
-            && self.waiting.is_empty()
+            && self.left_out.is_empty()
             && self.outside.is_empty()
             && self.lost.is_empty()
             && self.adrift.is_empty()
@@ -125,7 +125,7 @@ impl CarriedOver {
     pub fn and(mut self, other: Self) -> Self {
         self.carried.extend(other.carried);
         self.uncarried.extend(other.uncarried);
-        self.waiting.extend(other.waiting);
+        self.left_out.extend(other.left_out);
         self.outside.extend(other.outside);
         self.lost.extend(other.lost);
         self.adrift.extend(other.adrift);
@@ -147,4 +147,34 @@ pub struct Spared {
     pub files: usize,
     /// The bytes they hold.
     pub bytes: u64,
+}
+
+/// A service a start refused, or left out for one it refused.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[schemars(rename = "ServiceLeftOut")]
+pub struct LeftOut {
+    /// The service.
+    pub service: String,
+    /// Whether it keeps the container it has, running or not, so that what changed for it is
+    /// not in.
+    pub runs_on: bool,
+    /// What it waits for.
+    pub wants: super::Wanted,
+}
+
+impl LeftOut {
+    /// What became of it and what it waits for, as one sentence.
+    #[must_use]
+    pub fn said(&self) -> String {
+        let stands = if self.runs_on {
+            "stays as it was, and what changed for it is not in"
+        } else {
+            "is not started"
+        };
+        format!(
+            "{} {stands}: it waits for {}",
+            self.service,
+            self.wants.said()
+        )
+    }
 }

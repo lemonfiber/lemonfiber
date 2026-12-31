@@ -118,6 +118,7 @@ fn logged() -> [Outcome; 2] {
     let last = a_failed_run();
     [
         Outcome::Status(StatusReport {
+            left_out: Vec::new(),
             forms: Vec::new(),
             active_forms: Vec::new(),
             filtered: Vec::new(),
@@ -233,6 +234,7 @@ fn marked() -> [Outcome; 2] {
         serde_json::from_value(serde_json::json!([mark])).unwrap_or_default();
     [
         Outcome::Status(StatusReport {
+            left_out: Vec::new(),
             forms: Vec::new(),
             active_forms: Vec::new(),
             filtered: Vec::new(),

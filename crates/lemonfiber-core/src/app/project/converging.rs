@@ -31,7 +31,7 @@ use lemonfiber_ports::docker::{Container, Endpoint, Joining, Lifecycle, ENTRY_LA
 use super::super::Ctx;
 use super::handing::{aimed, obeyed, recreated};
 use crate::error::Problem;
-use crate::model::Waiting;
+use crate::model::{LeftOut, Uncarried};
 use crate::ports::digest::sha256;
 use crate::stack::compose::Action;
 
@@ -226,25 +226,65 @@ async fn carried(ctx: &Ctx, going: &[String], starting: &[String]) -> BTreeSet<S
         let read = super::mounted(ctx, &one.service);
         one.unread = !read.iter().any(|own| Path::new(&one.to) == own.from);
     }
-    over.waiting = networkless(ctx, &wanted).await;
     let reached = [going, starting].concat();
     over.adrift = super::adrift(ctx, &super::sparing::empty(ctx, &reached)).await;
     let refused = over.uncarried.iter().map(|one| one.service.clone());
     let staying = with_hosts(&wanted, refused.collect());
+    over.left_out = left_out(ctx, &wanted, going, std::mem::take(&mut over.uncarried)).await;
+    if let Err(why) = super::left_out::noted(ctx, &reached, &over.left_out).await {
+        ctx.narrator.say(&unnoted(&why.summary)).await;
+    }
     ctx.carrying.noted(over);
     staying
 }
 
-/// Each service without a container that would run inside the network of one no start creates,
-/// left out of the start too: a start of it would fail, and every other service with it.
-async fn networkless(ctx: &Ctx, wanted: &BTreeMap<String, Wanted>) -> Vec<Waiting> {
-    let mut absent = ctx.carrying.absent();
-    if absent.is_empty() {
+/// What is said where what a start left out could not be written down, for `why`.
+fn unnoted(why: &str) -> String {
+    format!("what this start left out is not on record, so status will not name it: {why}")
+}
+
+/// Each of `refused`, with each service that stays as it is or is not started because of one:
+/// a host that would be created again under one that stays, and a service without a container
+/// that would run inside the network of one no start creates, which Compose fails a whole
+/// start for.
+async fn left_out(
+    ctx: &Ctx,
+    wanted: &BTreeMap<String, Wanted>,
+    going: &[String],
+    refused: Vec<Uncarried>,
+) -> Vec<LeftOut> {
+    if refused.is_empty() {
         return Vec::new();
+    }
+    let mut absent = ctx.carrying.absent();
+    let mut left: Vec<LeftOut> = refused
+        .into_iter()
+        .map(|one| LeftOut {
+            runs_on: !absent.contains(&one.service),
+            service: one.service,
+            wants: crate::model::Wanted::Files {
+                why: one.why,
+                remedy: one.remedy,
+            },
+        })
+        .collect();
+    let mut at = 0;
+    while let Some(one) = left.get(at).cloned() {
+        let host = wanted.get(&one.service).and_then(|it| it.inside.clone());
+        let host = host.filter(|host| one.runs_on && going.contains(host));
+        if let Some(host) = host.filter(|host| !left.iter().any(|it| it.service == *host)) {
+            left.push(LeftOut {
+                service: host,
+                runs_on: true,
+                wants: crate::model::Wanted::Within {
+                    service: one.service,
+                },
+            });
+        }
+        at += 1;
     }
     let listed = ctx.seams.engine.list(&ctx.settings.project).await;
     let containers = listed.unwrap_or_default();
-    let mut left = Vec::new();
     loop {
         let next = wanted.iter().find_map(|(service, one)| {
             let host = one.inside.as_ref().filter(|host| absent.contains(*host))?;
@@ -256,13 +296,20 @@ async fn networkless(ctx: &Ctx, wanted: &BTreeMap<String, Wanted>) -> Vec<Waitin
         };
         ctx.carrying.left_out(service);
         absent.insert(service.clone());
-        left.push(Waiting {
+        left.push(LeftOut {
             service: service.clone(),
-            wants: vec![crate::model::Wanted::Service {
+            runs_on: false,
+            wants: crate::model::Wanted::Service {
                 service: host.clone(),
-            }],
+            },
         });
     }
+}
+
+/// The digest the project as written gives each service it declares.
+pub(super) fn digests(ctx: &Ctx) -> BTreeMap<String, String> {
+    let wanted = read(ctx).into_iter();
+    wanted.map(|(service, one)| (service, one.digest)).collect()
 }
 
 /// What is said of `guard`, created again to join a network.

@@ -96,6 +96,7 @@ fn standing() -> Vec<Outcome> {
     vec![
         Outcome::Config(the_configuration()),
         Outcome::Status(StatusReport {
+            left_out: Vec::new(),
             forms: Vec::new(),
             active_forms: Vec::new(),
             filtered: Vec::new(),

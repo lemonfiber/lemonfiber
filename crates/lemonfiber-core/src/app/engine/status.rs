@@ -46,6 +46,7 @@ pub(crate) async fn status(ctx: &Ctx, forms: &[String]) -> Result<StatusReport, 
         .map(|register| register.installed().to_vec())
         .unwrap_or_default();
     let waiting = crate::settings::run::waiting(ctx, &manifest, &installed);
+    let refused = crate::app::project::left_out::standing(ctx, &waiting).await?;
     let beside = crate::app::plugins::beside_waiting(ctx, &manifest, &installed, &waiting);
     let mut everything = survey_beside(&manifest, &beside, &whole, &containers, &halted, supported);
     shut_out(ctx, &manifest, &mut everything).await;
@@ -62,7 +63,8 @@ pub(crate) async fn status(ctx: &Ctx, forms: &[String]) -> Result<StatusReport, 
         .filter(|service| {
             service.state != State::Absent
                 || !(filtered.iter().any(|out| out.id == service.id)
-                    || waiting.iter().any(|held| held.service == service.id))
+                    || waiting.iter().any(|held| held.service == service.id)
+                    || refused.iter().any(|one| one.service == service.id))
         })
         .collect();
     let scheduled = crate::app::scheduled::standing(ctx, &installed, &containers).await;
@@ -80,6 +82,7 @@ pub(crate) async fn status(ctx: &Ctx, forms: &[String]) -> Result<StatusReport, 
         active_forms,
         filtered,
         waiting,
+        left_out: refused,
         marked,
         nonconforming: crate::app::plugins::nonconforming(ctx),
         low: crate::space::run::low(ctx).await,

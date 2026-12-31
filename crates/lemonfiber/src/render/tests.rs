@@ -419,6 +419,7 @@ fn a_member_removed() -> Outcome {
 /// A stack with nothing running and nothing wrong.
 fn a_status() -> StatusReport {
     StatusReport {
+        left_out: Vec::new(),
         forms: Vec::new(),
         active_forms: Vec::new(),
         filtered: Vec::new(),

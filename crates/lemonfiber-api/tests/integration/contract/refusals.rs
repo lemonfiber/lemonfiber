@@ -65,6 +65,7 @@ const ANSWERED_ELSEWHERE: [Code; 17] = [
     stack::LEFT_BEHIND,
     stack::SERVICE_DOWN,
     stack::SERVICE_UNWELL,
+    stack::SERVICE_LEFT_OUT,
     serve::CORE_UNREACHED,
     notify::ALERTS_WAITING,
 ];

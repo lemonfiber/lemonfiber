@@ -590,3 +590,27 @@ fn what_made_no_room_is_no_failure() {
     });
     assert_eq!(super::making_room(&other), std::process::ExitCode::SUCCESS);
 }
+
+#[test]
+fn a_start_that_left_a_service_out_is_no_success() {
+    use lemonfiber_core::model::{LeftOut, Wanted};
+    let came_to = |report: LifecycleReport| shown(settled(&Outcome::from(report)));
+    assert_eq!(
+        came_to(lifecycle(Some(0))),
+        shown(std::process::ExitCode::SUCCESS)
+    );
+
+    let mut report = lifecycle(Some(0));
+    report.carried_over.left_out = vec![LeftOut {
+        service: "books".to_owned(),
+        runs_on: true,
+        wants: Wanted::Service {
+            service: "gluetun".to_owned(),
+        },
+    }];
+
+    assert_eq!(
+        came_to(report),
+        shown(std::process::ExitCode::from(FAILURE))
+    );
+}

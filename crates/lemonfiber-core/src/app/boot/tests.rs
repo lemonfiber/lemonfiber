@@ -784,3 +784,50 @@ async fn the_forms_a_switch_named_are_the_ones_a_restart_brings_back() {
         "{outcome:?}"
     );
 }
+
+/// Nobody reads the answer of a start at boot, so status and the doctor name what it refused
+/// afterwards, though the service runs.
+#[tokio::test]
+async fn what_a_boot_leaves_as_it_was_is_named_afterwards() {
+    let (settings, dir) = settings_with_a_stack("boot-refused");
+    let mut ctx = ctx_answering(
+        settings,
+        plugged_in(1_000),
+        holding_the_library(),
+        spoke(""),
+    )
+    .holding(dir);
+    ctx.seams.engine_volumes = lemonfiber_fixtures::volumed::Volumed::silent();
+    asked_for_the_library(&ctx);
+
+    let outcome = run(&ctx).await;
+
+    let refused = |left: &[crate::model::LeftOut]| {
+        left.iter()
+            .any(|one| one.service == "navidrome" && one.runs_on)
+    };
+    assert!(
+        outcome
+            .as_ref()
+            .is_ok_and(|report| refused(&report.carried_over.left_out)),
+        "{outcome:?}"
+    );
+    let status = crate::app::engine::status(&ctx, &[]).await;
+    assert!(
+        status
+            .as_ref()
+            .is_ok_and(|report| refused(&report.left_out)),
+        "{status:?}"
+    );
+    let manifest = ctx.stack.checked_manifest(ctx.today());
+    assert!(manifest.is_ok(), "the stack is read");
+    for manifest in manifest {
+        let holding = Arc::new(crate::settings::run::HeldBack::of(&ctx, &manifest));
+        let check = crate::doctor::left_out::LeftOutCheck::new(ctx.clone(), holding);
+        let found = format!("{:?}", crate::doctor::Check::run(&check).await);
+        assert!(
+            found.contains("navidrome stays as it was, and what changed for it is not in"),
+            "{found}"
+        );
+    }
+}

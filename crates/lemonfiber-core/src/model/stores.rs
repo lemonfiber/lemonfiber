@@ -325,7 +325,7 @@ pub struct Waiting {
 }
 
 /// One thing a service waits for, never with its value.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "kebab-case")]
 pub enum Wanted {
     /// A setting only the operator holds, or one holding a value outside its choices.
@@ -345,6 +345,18 @@ pub enum Wanted {
     },
     /// The service it runs through, which is held back itself.
     Service {
+        /// That service.
+        service: String,
+    },
+    /// Its files, which could not be copied out of a volume nobody named.
+    Files {
+        /// Why not.
+        why: String,
+        /// What to do about it.
+        remedy: String,
+    },
+    /// A service that runs inside its network and was refused a change.
+    Within {
         /// That service.
         service: String,
     },
@@ -382,6 +394,11 @@ impl Wanted {
             Self::Secret { secret } => format!("the secret {secret}"),
             Self::Service { service } => format!("{service}, which it runs through"),
             Self::Beside { service } => format!("{service}, which it runs beside"),
+            Self::Files { why, remedy } => format!(
+                "its files, which could not be copied out of a Docker volume without a name: \
+                 {why}. {remedy}"
+            ),
+            Self::Within { service } => format!("{service}, which runs through it"),
         }
     }
 }
