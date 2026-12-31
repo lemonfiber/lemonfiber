@@ -6,7 +6,7 @@
 use std::path::Path;
 
 use super::super::core::Core;
-use super::super::door::Behind;
+use super::super::door::{settled, Behind};
 use super::super::starting::started_with;
 use super::super::{applied, bridged, step, waited, Substitution, IDENTIFIES, MEMBER};
 use super::{held_to, running, updated, NOTHING_FETCHED, RUNS_WITHIN};
@@ -51,7 +51,7 @@ pub fn run(root: &Path, (earlier, later): (&Path, &Path)) {
     let substitution = Substitution {
         plugin: PLUGIN.to_owned(),
         capability: SERVES.to_owned(),
-        also: vec![IDENTIFIES.to_owned()],
+        also: Vec::new(),
         stands_in_for: STANDS_IN_FOR.to_owned(),
         settings: Vec::new(),
         tree: Some(earlier.to_path_buf()),
@@ -69,6 +69,12 @@ pub fn run(root: &Path, (earlier, later): (&Path, &Path)) {
     ) else {
         return;
     };
+    let signed_in = settled(&core.run(&["wiring"], ""), None, IDENTIFIES);
+    assert_eq!(
+        signed_in.as_deref(),
+        Some(SERVICES[1]),
+        "the household does not sign in through what it watches on"
+    );
     step(&core.run(&["invite", MEMBER], ""), "invite");
     let behind = Behind::of(&core, &FORMS, &[earlier.to_path_buf()]);
     assert!(behind.is_some(), "nothing guards the household's streams");
