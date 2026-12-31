@@ -80,6 +80,8 @@ fn a_capture_and_a_bundle_succeed_by_having_arrived() {
             missing: Vec::new(),
             pruned: Vec::new(),
             pace: lemonfiber_core::backup::Pace::of(1_024),
+            of_roots: 0,
+            left_out: Vec::new(),
             rehearsed: false,
         }))),
         success()

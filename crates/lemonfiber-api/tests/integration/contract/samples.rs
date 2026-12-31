@@ -330,6 +330,8 @@ fn keeping() -> Vec<Outcome> {
             missing: Vec::new(),
             pruned: Vec::new(),
             pace: lemonfiber_core::backup::Pace::of(0),
+            of_roots: 0,
+            left_out: Vec::new(),
             rehearsed: false,
         }),
         Outcome::Bundle(lemonfiber_core::app::support::Bundle {

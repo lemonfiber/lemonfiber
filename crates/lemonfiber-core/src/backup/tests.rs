@@ -102,6 +102,7 @@ fn a_single_service_capture_takes_only_that_service() {
             archive_path: format!("{}/sonarr", area::SERVICES),
             label: "sonarr configuration".to_owned(),
             left_out: vec![PathBuf::from("MediaCover"), PathBuf::from("logs")],
+            of_services: vec![PathBuf::new()],
         }]
     );
     assert!(plan.sensitive, "a service's config holds its API key");

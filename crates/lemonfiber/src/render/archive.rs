@@ -64,6 +64,20 @@ pub(crate) fn backup(report: &Capture) -> Lines {
             report.missing.join(", ")
         ));
     }
+    if report.of_roots > 0 {
+        lines.put(format!(
+            "It holds {} file(s) of root's, which services that run as root keep in their own \
+             directories. Whoever can read this backup can read them too.",
+            report.of_roots
+        ));
+    }
+    if !report.left_out.is_empty() {
+        lines.put(format!(
+            "Not in it, because another name leads to each and it may be a file of the system's: \
+             {}.",
+            report.left_out.join(", ")
+        ));
+    }
     if !report.pruned.is_empty() {
         lines.put(format!(
             "{} {} older backup(s): {}.",

@@ -45,6 +45,8 @@ fn a_large_capture_explains_the_wait_and_a_small_one_stays_quiet() {
             missing: Vec::new(),
             pruned: Vec::new(),
             pace: lemonfiber_core::backup::Pace::of(moved),
+            of_roots: 0,
+            left_out: Vec::new(),
             rehearsed: false,
         })
         .text()
@@ -67,6 +69,8 @@ fn a_capture_says_where_it_went_and_how_private_it_is() {
         missing: Vec::new(),
         pruned: vec!["older.tar.gz".to_owned()],
         pace: lemonfiber_core::backup::Pace::of(1_024),
+        of_roots: 0,
+        left_out: Vec::new(),
         rehearsed: false,
     })
     .text();
@@ -84,6 +88,8 @@ fn a_capture_says_what_was_not_there_to_copy() {
         missing: vec!["radarr configuration".to_owned()],
         pruned: Vec::new(),
         pace: lemonfiber_core::backup::Pace::of(1_024),
+        of_roots: 0,
+        left_out: Vec::new(),
         rehearsed: false,
     })
     .text();
@@ -104,6 +110,8 @@ fn a_rehearsed_capture_says_where_it_would_go_and_what_it_would_drop() {
         missing: Vec::new(),
         pruned: vec!["older.tar.gz".to_owned()],
         pace: lemonfiber_core::backup::Pace::of(1_024),
+        of_roots: 0,
+        left_out: Vec::new(),
         rehearsed: true,
     })
     .text();
@@ -135,6 +143,8 @@ fn a_capture_before_a_takeover_names_the_setup_it_was_taken_from() {
         missing: Vec::new(),
         pruned: Vec::new(),
         pace: lemonfiber_core::backup::Pace::of(1_024),
+        of_roots: 0,
+        left_out: Vec::new(),
         rehearsed: false,
     })
     .text();
@@ -152,6 +162,8 @@ fn a_capture_of_one_service_names_it_and_says_nothing_it_need_not() {
         missing: Vec::new(),
         pruned: Vec::new(),
         pace: lemonfiber_core::backup::Pace::of(1_024),
+        of_roots: 0,
+        left_out: Vec::new(),
         rehearsed: false,
     })
     .text();
@@ -410,4 +422,34 @@ fn what_can_stay_in_a_bundle_is_said_before_it_is_written_and_once_it_is() {
         .text();
         assert!(said.contains(lemonfiber_core::bundle::UNREPLACED), "{said}");
     }
+}
+
+/// A backup says how many files of root's it holds and names each it left out, and nothing of
+/// either where there is none.
+#[test]
+fn a_backup_says_what_of_roots_it_holds_and_what_it_left_out() {
+    let said = |of_roots: u64, left_out: Vec<String>| {
+        backup(&Capture {
+            path: PathBuf::from("/data/backups/full.tar.gz"),
+            scope: Scope::WholeStack,
+            sensitive: false,
+            missing: Vec::new(),
+            pruned: Vec::new(),
+            pace: lemonfiber_core::backup::Pace::of(1_024),
+            of_roots,
+            left_out,
+            rehearsed: false,
+        })
+        .text()
+    };
+
+    let held = said(3, vec!["/stack/config/a/second".to_owned()]);
+    assert!(held.contains("3 file(s) of root's"), "{held}");
+    assert!(held.contains("another name leads to each"), "{held}");
+    assert!(held.contains("/stack/config/a/second"), "{held}");
+    let none = said(0, Vec::new());
+    assert!(
+        !none.contains("root") && !none.contains("another name"),
+        "{none}"
+    );
 }

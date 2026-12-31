@@ -92,12 +92,14 @@ pub fn plan(grounds: &Grounds, scope: &Scope, declared: &[(String, String)]) -> 
                     archive_path: area::CONFIG.to_owned(),
                     label: "lemonfiber configuration".to_owned(),
                     left_out: grounds.beside_configuration(),
+                    of_services: Vec::new(),
                 },
                 Item {
                     source: grounds.services(),
                     archive_path: area::SERVICES.to_owned(),
                     label: "service configuration".to_owned(),
                     left_out,
+                    of_services: vec![PathBuf::new()],
                 },
             ]
             .into_iter()
@@ -120,6 +122,7 @@ pub fn plan(grounds: &Grounds, scope: &Scope, declared: &[(String, String)]) -> 
                 archive_path: tree.archive_path.clone(),
                 label: tree.host_path.clone(),
                 left_out: Vec::new(),
+                of_services: vec![PathBuf::new()],
             })
             .collect(),
     };
@@ -153,6 +156,7 @@ fn of_service(grounds: &Grounds, name: &str, declared: &[(String, String)]) -> I
         archive_path: format!("{}/{name}", area::SERVICES),
         label: configuration_of(name),
         left_out: rebuilt(Some(name), declared),
+        of_services: vec![PathBuf::new()],
     }
 }
 

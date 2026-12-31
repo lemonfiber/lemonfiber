@@ -111,6 +111,7 @@ impl Starting {
                 kept_at: None,
                 throttle,
             }),
+            found: Mutex::default(),
         };
         recorder.keep_now();
         Arc::new(recorder)
@@ -126,6 +127,16 @@ pub struct Recorder {
     began: Duration,
     parts: Vec<(String, String)>,
     moving: Mutex<Moving>,
+    found: Mutex<Roots>,
+}
+
+/// What of root's a copy met in the services' directories.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Roots {
+    /// How many files of root's it took.
+    pub taken: u64,
+    /// Each file it left out, since another name leads to it as well.
+    pub left_out: Vec<String>,
 }
 
 /// What a running copy has come to, and when its reading was last written.
@@ -136,6 +147,15 @@ struct Moving {
 }
 
 impl Recorder {
+    /// What of root's the copy met.
+    #[must_use]
+    pub fn roots(&self) -> Roots {
+        self.found
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+
     fn since(&self) -> Duration {
         self.stopwatch.elapsed().saturating_sub(self.began)
     }
@@ -194,6 +214,16 @@ impl Meter for Recorder {
         if !wait.is_zero() {
             self.stopwatch.wait(wait);
         }
+    }
+
+    fn took_roots(&self) {
+        let mut found = self.found.lock().unwrap_or_else(PoisonError::into_inner);
+        found.taken = found.taken.saturating_add(1);
+    }
+
+    fn left_out(&self, at: &Path) {
+        let mut found = self.found.lock().unwrap_or_else(PoisonError::into_inner);
+        found.left_out.push(at.display().to_string());
     }
 }
 

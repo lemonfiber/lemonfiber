@@ -8,7 +8,7 @@ use rustix::fs::{openat, Mode};
 
 use super::super::begun::{beside, sole, Names, Unopened};
 use super::{names, reading, Source, OPENING};
-use crate::beneath::Kind;
+use crate::beneath::{Kind, Taken};
 use crate::scratch::Scratch;
 
 /// The user and group the stack belongs to.
@@ -82,8 +82,8 @@ fn root_reads_no_second_name_the_operator_gave_a_file_of_roots() {
 }
 
 /// Run by root in a directory of the operator's, a file of root's is not read by its path,
-/// whatever became of its other names, unless this run made it; with the rest of a tree it is
-/// copied, since a service that runs as root keeps its files there.
+/// whatever became of its other names, unless this run made it; in a service's directory it is
+/// taken with the rest while it has one name, and told as root's.
 #[test]
 fn root_reads_no_file_of_roots_in_the_operators_directory_that_it_did_not_make() {
     let (_dir, real) = scratch("root-reads-left");
@@ -102,8 +102,16 @@ fn root_reads_no_file_of_roots_in_the_operators_directory_that_it_did_not_make()
     let Ok(Source::Directory(tree)) = Source::at(&at("home")) else {
         unreachable!("the directory was just made");
     };
-    assert!(tree.file(OsStr::new("left")).is_ok());
-    assert!(matches!(Source::at(&at("home/left")), Ok(Source::File(_))));
+    let left = OsStr::new("left");
+    assert_eq!(tree.file(left).is_err(), as_root);
+    assert_eq!(Source::at(&at("home/left")).is_err(), as_root);
+    let taken = || match tree.taken(left) {
+        Ok(Taken::File { roots, .. }) => Some(roots),
+        _ => None,
+    };
+    assert_eq!(taken(), Some(as_root));
+    assert!(std::fs::hard_link(at("home/left"), at("other")).is_ok());
+    assert_eq!(taken(), (!as_root).then_some(false));
 }
 
 /// Run by root, a second name in a directory of root's that anybody may put one in is refused,

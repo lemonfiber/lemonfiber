@@ -17,6 +17,7 @@ fn item(source: PathBuf, name: &str, left_out: &[&str]) -> Item {
         archive_path: name.to_owned(),
         label: name.to_owned(),
         left_out: left_out.iter().map(PathBuf::from).collect(),
+        of_services: vec![PathBuf::new()],
     }
 }
 

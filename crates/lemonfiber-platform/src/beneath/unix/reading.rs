@@ -17,8 +17,8 @@ use rustix::fs::{fstat, openat, statat, AtFlags, FileType, Mode, OFlags, Stat, C
 use rustix::io::Errno;
 use rustix::process::geteuid;
 
-use super::super::{Inside, Kind};
-use super::begun::{beside, regular, sole, Names, Unopened};
+use super::super::{Inside, Kind, Taken};
+use super::begun::{astray, beside, regular, sole, Names, Unopened};
 use super::reached::{entries, met, naming, reached, Way};
 use super::unpacking::listed;
 use crate::fs::beneath_a_root;
@@ -100,7 +100,7 @@ impl Source {
     /// by a second name, or the platform refuses.
     pub fn at(at: &Path) -> io::Result<Self> {
         if geteuid().is_root() {
-            let led = Self::led(at).map_err(|error| naming(at, error, astray))?;
+            let led = Self::led(at).map_err(|error| naming(at, error, leading_away))?;
             return led.map_err(|why| unpacked(at, why));
         }
         let found = std::fs::metadata(at)?;
@@ -132,7 +132,7 @@ impl Source {
             (Some(name), None) => {
                 let found = statat(&way.here, name, AtFlags::SYMLINK_NOFOLLOW)?;
                 if regular(&found) {
-                    Ok(read_in((&way.here, name), Names::Packed)?.map(Self::File))
+                    Ok(read_in((&way.here, name), Names::Read)?.map(Self::File))
                 } else {
                     Ok(Ok(Self::Other))
                 }
@@ -148,7 +148,7 @@ fn unpacked(at: &Path, why: Unopened) -> io::Error {
 }
 
 /// Why root does not copy what `link` leads to, and what to do about it.
-fn astray(link: &Path) -> String {
+fn leading_away(link: &Path) -> String {
     format!(
         "{} is a link to what is not its owner's, or one somebody else could change, and root \
          copies nothing through one: run this as the user it belongs to, or put what it leads \
@@ -231,12 +231,28 @@ impl Tree {
     /// # Errors
     ///
     /// Where it is not there, is no plain file any more, or cannot be read, and where root is
-    /// led to it by a second name.
+    /// led to it by a second name or it is root's in a directory of somebody else's.
     pub fn file(&self, name: &OsStr) -> io::Result<File> {
-        let at = self.at.join(name);
-        read_in((&self.held, name), Names::Packed)
-            .map_err(|error| met(&at, error))?
-            .map_err(|why| unpacked(&at, why))
+        self.opened(name, Names::Read)?
+            .map_err(|why| unpacked(&self.at.join(name), why))
+    }
+
+    /// The same in a directory a service keeps its own files in, where one of root's is taken
+    /// with the rest, since a service that runs as root writes such files.
+    ///
+    /// # Errors
+    ///
+    /// Where it is not there, is no plain file any more, or cannot be read.
+    pub fn taken(&self, name: &OsStr) -> io::Result<Taken> {
+        let Ok(file) = self.opened(name, Names::Packed)? else {
+            return Ok(Taken::Another);
+        };
+        let roots = astray(&fstat(&file)?, &fstat(&self.held)?);
+        Ok(Taken::File { file, roots })
+    }
+
+    fn opened(&self, name: &OsStr, names: Names) -> io::Result<Result<File, Unopened>> {
+        read_in((&self.held, name), names).map_err(|error| met(&self.at.join(name), error))
     }
 }
 

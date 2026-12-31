@@ -118,6 +118,7 @@ impl Grounds {
                 archive_path: area::STACK.to_owned(),
                 label: STACK.to_owned(),
                 left_out: vec![PathBuf::from(CONFIGURATION_TREE)],
+                of_services: vec![PathBuf::from(MOUNT_TREE)],
             }];
         }
         WRITTEN
@@ -128,6 +129,10 @@ impl Grounds {
                 archive_path: format!("{}/{part}", area::STACK),
                 label: format!("{STACK} ({part})"),
                 left_out: Vec::new(),
+                of_services: (part == MOUNT_TREE)
+                    .then(PathBuf::new)
+                    .into_iter()
+                    .collect(),
             })
             .collect()
     }

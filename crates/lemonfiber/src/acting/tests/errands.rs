@@ -33,6 +33,8 @@ fn a_capture() -> backup::Report {
         missing: Vec::new(),
         pruned: Vec::new(),
         pace: lemonfiber_core::backup::Pace::of(1_024),
+        of_roots: 0,
+        left_out: Vec::new(),
         rehearsed: false,
     }
 }

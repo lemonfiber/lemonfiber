@@ -118,8 +118,8 @@ pub(super) fn sole(
         if there.st_nlink != 1 && (names == Names::Written || !theirs(here, &there)?) {
             return Ok(Err(Unopened::Led));
         }
-        let astray = names != Names::Packed && there.st_uid == ROOT;
-        if astray && fstat(here)?.st_uid != ROOT && !made(file.as_fd()) {
+        let left = names != Names::Packed && astray(&there, &fstat(here)?);
+        if left && !made(file.as_fd()) {
             return Ok(Err(Unopened::Roots));
         }
         return Ok(Ok(file));
@@ -155,6 +155,11 @@ fn theirs(here: &OwnedFd, found: &Stat) -> rustix::io::Result<bool> {
     let directory = fstat(here)?;
     let kept = directory.st_uid != ROOT || directory.st_mode & OTHERS_WRITE == 0;
     Ok(found.st_uid == directory.st_uid && kept)
+}
+
+/// Whether `found` is root's, in `directory`, which is somebody else's.
+pub(super) fn astray(found: &Stat, directory: &Stat) -> bool {
+    found.st_uid == ROOT && directory.st_uid != ROOT
 }
 
 /// Whether `found` is a plain file.

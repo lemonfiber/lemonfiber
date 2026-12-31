@@ -405,6 +405,7 @@ fn weighed(source: &Path) -> u64 {
         archive_path: "measured".to_owned(),
         label: "measured".to_owned(),
         left_out: Vec::new(),
+        of_services: vec![PathBuf::new()],
     })
 }
 
@@ -464,6 +465,7 @@ async fn a_directory_item_is_packed_whole_and_comes_back() {
         archive_path: "services".to_owned(),
         label: "services".to_owned(),
         left_out: Vec::new(),
+        of_services: vec![PathBuf::new()],
     }];
     let plan = backup::plan(&Grounds::carried(&paths), &Scope::WholeStack, &[]);
     let manifest = Manifest::describe(&plan, "0.3.0", STAMPED, "/srv/media");

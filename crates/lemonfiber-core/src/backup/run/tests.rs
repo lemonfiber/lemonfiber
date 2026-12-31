@@ -529,6 +529,7 @@ fn each_reason_files_are_not_there_gives_a_way_out_of_its_own() {
                 archive_path: "services/sonarr".to_owned(),
                 label: "sonarr configuration".to_owned(),
                 left_out: Vec::new(),
+                of_services: vec![PathBuf::new()],
             },
             service: service.map(str::to_owned),
             ran: None,

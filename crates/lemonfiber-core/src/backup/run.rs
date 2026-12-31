@@ -91,6 +91,13 @@ pub struct Report {
     /// were walked to decide whether the archive would fit, and this is the same number
     /// put to a second use.
     pub pace: Pace,
+    /// How many files of root's it took from the services' directories that belong to somebody
+    /// else, as a service that runs as root leaves them. None on a run that only said what it
+    /// would capture.
+    pub of_roots: u64,
+    /// Each file in a service's directory it left out because another name leads to it as well,
+    /// which may be one of the system's.
+    pub left_out: Vec<String>,
     /// Whether this run only said what it would capture.
     ///
     /// A flag rather than a second shape, because every other field means the same
@@ -168,6 +175,8 @@ pub async fn capture(
             missing,
             pruned: surplus(&dir, taking.retention, &scope, &name, archive).await,
             pace: Pace::of(space.needed),
+            of_roots: 0,
+            left_out: Vec::new(),
             rehearsed: true,
         });
     }
@@ -180,6 +189,7 @@ pub async fn capture(
             Arc::clone(&meter) as Arc<dyn Meter>,
         )
         .await;
+    let roots = meter.roots();
     drop(meter);
     written.map_err(|fault| Box::new(not_written(&fault)))?;
 
@@ -192,6 +202,8 @@ pub async fn capture(
         missing,
         pruned,
         pace: Pace::of(space.needed),
+        of_roots: roots.taken,
+        left_out: roots.left_out,
         rehearsed: false,
     })
 }

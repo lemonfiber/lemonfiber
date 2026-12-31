@@ -47,6 +47,7 @@ pub(crate) async fn reset(
     if !moved.is_empty() {
         return Err(Box::new(reset_moved(&moved, &read.offer)));
     }
+    let records = records(ctx).filter(|_| read.would_change());
     let (done, manifest) = reading(ctx, true).await?;
     let guards = crate::app::plugins::guarding::taken(ctx, &manifest).await;
     Ok(ResetReport {
@@ -55,7 +56,7 @@ pub(crate) async fn reset(
         unsettled: crate::seed::run::left(Vec::new(), guards.iter()),
         watched: crate::seed::run::lost(None, guards.iter()),
         guards,
-        records: records(ctx).filter(|_| read.would_change()),
+        records,
         ..done
     })
 }

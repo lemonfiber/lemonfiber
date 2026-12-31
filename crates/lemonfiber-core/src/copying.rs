@@ -156,6 +156,12 @@ pub trait Meter: Send + Sync {
 
     /// Bytes just written; returns once the copy may write more.
     fn wrote(&self, bytes: u64);
+
+    /// A file of root's was taken out of a directory of somebody else's.
+    fn took_roots(&self) {}
+
+    /// The file `at` was left out, since another name leads to it as well.
+    fn left_out(&self, _at: &std::path::Path) {}
 }
 
 #[cfg(test)]

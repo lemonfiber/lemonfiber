@@ -14,7 +14,6 @@
 //! for the bytes beside it.
 
 use std::fs::File;
-use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -26,7 +25,7 @@ use lemonfiber_core::archive::{Archive, Fault, Found, Reader, Ready, Space};
 use lemonfiber_core::backup::{Existing, Item, Manifest};
 use lemonfiber_core::copying::Meter;
 use lemonfiber_core::instant::Instant;
-use lemonfiber_platform::beneath::{Kind, Source, Tree};
+use lemonfiber_platform::beneath::Source;
 use lemonfiber_platform::fs;
 
 /// Where the manifest rides inside the archive.
@@ -47,8 +46,10 @@ const STAGED: &str = ".restoring-";
 /// smaller.
 const LEVEL: Compression = Compression::fast();
 
+mod packing;
 mod unpack;
 
+use packing::{file_metered, walked, Walk};
 use unpack::{
     aside_of, fault, free_bytes, holds, left_aside, sized, something, stage, stagings, unwritten,
     write_staging, Area,
@@ -101,69 +102,6 @@ fn atomically(
         return Err(fault(error));
     }
     lemonfiber_platform::fs::renamed(&staging, dest).map_err(fault)
-}
-
-/// A directory and everything beneath it that is a directory or a file, in name order,
-/// apart from what `left_out` names.
-///
-/// Written out rather than handed to `append_dir_all`, which follows a link to what it
-/// points at, and gone through by the handle of each directory, so that one swapped for a link
-/// meanwhile is not gone into. A link is left out altogether rather than kept as a link: a
-/// restore refuses one, and a link is not something lemonfiber wrote. So is anything that is
-/// neither a file nor a directory, which no service keeps its configuration in.
-fn walked(
-    builder: &mut tar::Builder<GzEncoder<File>>,
-    name: &Path,
-    tree: &Tree,
-    left_out: &[PathBuf],
-    meter: &dyn Meter,
-) -> std::io::Result<()> {
-    meter.writing(&name.to_string_lossy());
-    let mut header = tar::Header::new_gnu();
-    header.set_metadata_in_mode(&tree.metadata()?, tar::HeaderMode::Complete);
-    builder.append_data(&mut header, name, std::io::empty())?;
-    for inside in tree.entries()? {
-        if left_out.contains(&tree.at().join(&inside.name)) {
-            continue;
-        }
-        let at = name.join(&inside.name);
-        match inside.kind {
-            Kind::Directory => {
-                let beneath = tree.directory(&inside.name)?;
-                walked(builder, &at, &beneath, left_out, meter)?;
-            }
-            Kind::File => file_metered(builder, tree.file(&inside.name)?, &at, meter)?,
-            Kind::Link | Kind::Other => {}
-        }
-    }
-    Ok(())
-}
-
-/// One open `file`, appended as `at` with its bytes told to `meter` as they are read.
-fn file_metered(
-    builder: &mut tar::Builder<GzEncoder<File>>,
-    file: File,
-    at: &Path,
-    meter: &dyn Meter,
-) -> std::io::Result<()> {
-    meter.writing(&at.to_string_lossy());
-    let mut header = tar::Header::new_gnu();
-    header.set_metadata_in_mode(&file.metadata()?, tar::HeaderMode::Complete);
-    builder.append_data(&mut header, at, Metered { inner: file, meter })
-}
-
-/// A reader whose bytes are told to a [`Meter`] as they are read.
-struct Metered<'meter, R> {
-    inner: R,
-    meter: &'meter dyn Meter,
-}
-
-impl<R: Read> Read for Metered<'_, R> {
-    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
-        let read = self.inner.read(buf)?;
-        self.meter.wrote(u64::try_from(read).unwrap_or(u64::MAX));
-        Ok(read)
-    }
 }
 
 /// The archive itself, created readable by its owner alone.
@@ -249,7 +187,15 @@ fn packed(
     for item in items {
         let at = Path::new(&item.archive_path);
         match Source::at(&item.source)? {
-            Source::Directory(tree) => walked(builder, at, &tree, &skipped(item), meter)?,
+            Source::Directory(tree) => {
+                let own = item.of_services.iter();
+                let walk = Walk {
+                    left_out: skipped(item),
+                    of_services: own.map(|path| item.source.join(path)).collect(),
+                    meter,
+                };
+                walked(builder, at, &tree, &walk)?;
+            }
             Source::File(file) => file_metered(builder, file, at, meter)?,
             Source::Other => {
                 return Err(std::io::Error::other(format!(

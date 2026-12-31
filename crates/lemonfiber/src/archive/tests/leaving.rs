@@ -33,6 +33,7 @@ async fn what_an_item_leaves_out_is_neither_packed_nor_measured() {
         archive_path: "services".to_owned(),
         label: "services".to_owned(),
         left_out: vec![PathBuf::from("jellyfin/cache")],
+        of_services: vec![PathBuf::new()],
     }];
     let measured = tar.space(&root, &items).await.map(|space| space.needed);
     let mut everything = items.clone();
@@ -86,6 +87,7 @@ async fn an_item_whose_source_is_not_there_fails_the_capture_and_leaves_no_archi
         archive_path: "services".to_owned(),
         label: "services".to_owned(),
         left_out: Vec::new(),
+        of_services: vec![PathBuf::new()],
     }];
 
     let tar = Tar;
@@ -111,6 +113,7 @@ async fn a_link_in_a_captured_directory_is_left_out() {
         archive_path: "services".to_owned(),
         label: "services".to_owned(),
         left_out: Vec::new(),
+        of_services: vec![PathBuf::new()],
     }];
     let plan = backup::plan(&Grounds::carried(&paths), &Scope::WholeStack, &[]);
     let manifest = Manifest::describe(&plan, "0.3.0", STAMPED, "/srv/media");

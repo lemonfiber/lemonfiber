@@ -2,7 +2,8 @@
 
 use std::os::unix::fs::{lchown, symlink, MetadataExt as _};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
 
 use lemonfiber_core::archive::{Archive, Fault};
 use lemonfiber_core::backup::{self, Grounds, Item, Manifest, Scope};
@@ -42,6 +43,17 @@ async fn captured(
     dest: &Path,
     meter: Arc<dyn Meter>,
 ) -> Result<(), Fault> {
+    capturing(root, (source, &[""]), dest, meter).await
+}
+
+/// `source`, in which services keep their own files beneath each of `own`, captured into `dest`,
+/// told to `meter`.
+async fn capturing(
+    root: &Path,
+    (source, own): (PathBuf, &[&str]),
+    dest: &Path,
+    meter: Arc<dyn Meter>,
+) -> Result<(), Fault> {
     let paths = install(root);
     let plan = backup::plan(&Grounds::carried(&paths), &Scope::WholeStack, &[]);
     let manifest = Manifest::describe(&plan, "0.3.0", STAMPED, "/srv/media");
@@ -50,6 +62,7 @@ async fn captured(
         archive_path: "services/sonarr".to_owned(),
         label: "sonarr configuration".to_owned(),
         left_out: Vec::new(),
+        of_services: own.iter().map(PathBuf::from).collect(),
     };
     Tar.write(dest, &manifest, &[item], meter).await
 }
@@ -80,34 +93,105 @@ async fn a_capture_by_root_follows_a_link_only_to_what_is_the_operators() {
     assert!(entries(&own).contains(&"services/sonarr/config.xml".to_owned()));
 }
 
-/// Run by root, a second name the operator gave a file of root's in a service's directory is
-/// refused, and one they gave a file of their own is packed.
+/// What a copy told of root's: how many files it took, and each it left out.
+#[derive(Default)]
+struct Told {
+    taken: AtomicUsize,
+    left_out: Mutex<Vec<PathBuf>>,
+}
+
+impl Told {
+    /// How many files of root's were taken, and what was left out.
+    fn said(&self) -> (usize, Vec<PathBuf>) {
+        let left_out = self.left_out.lock().map(|held| held.clone());
+        (
+            self.taken.load(Ordering::SeqCst),
+            left_out.unwrap_or_default(),
+        )
+    }
+}
+
+impl Meter for Told {
+    fn whole(&self, _bytes: u64) {}
+
+    fn writing(&self, _entry: &str) {}
+
+    fn wrote(&self, _bytes: u64) {}
+
+    fn took_roots(&self) {
+        self.taken.fetch_add(1, Ordering::SeqCst);
+    }
+
+    fn left_out(&self, at: &Path) {
+        let _ = self
+            .left_out
+            .lock()
+            .map(|mut held| held.push(at.to_path_buf()));
+    }
+}
+
+/// Run by root, a second name the operator gave a file of root's in a service's directory stays
+/// out and is told, with the rest packed, and one they gave a file of their own is packed.
 #[tokio::test]
 async fn a_capture_by_root_packs_no_second_name_of_a_file_of_roots() {
     let root = scratch("led-hard");
     write_file(&root.join("secret"), "not the operator's");
     write_file(&root.join("theirs/config.xml"), "<Config/>");
-    write_file(&root.join("own/config.xml"), "<Config/>");
-    let own = root.join("own/config.xml");
-    assert!(std::fs::hard_link(&own, root.join("own/again.xml")).is_ok());
-    let as_root = given(&root.join("theirs")) && given(&root.join("own"));
-    assert!(std::fs::hard_link(root.join("secret"), root.join("theirs/second")).is_ok());
-    let (led, kept) = (root.join("led.tar.gz"), root.join("kept.tar.gz"));
+    let again = root.join("theirs/again.xml");
+    assert!(std::fs::hard_link(root.join("theirs/config.xml"), &again).is_ok());
+    let as_root = given(&root.join("theirs"));
+    let second = root.join("theirs/second");
+    assert!(std::fs::hard_link(root.join("secret"), &second).is_ok());
+    let (dest, told) = (root.join("led.tar.gz"), Arc::new(Told::default()));
 
-    let refused = captured(&root, root.join("theirs"), &led, unmetered()).await;
-    let packed = captured(&root, root.join("own"), &kept, unmetered()).await;
+    let made = captured(&root, root.join("theirs"), &dest, told.clone()).await;
 
-    assert_eq!(refused.is_ok(), !as_root, "{refused:?}");
-    assert_eq!(led.exists(), !as_root);
-    assert!(packed.is_ok(), "{packed:?}");
-    assert!(entries(&kept).contains(&"services/sonarr/again.xml".to_owned()));
+    assert!(made.is_ok(), "{made:?}");
+    let held = entries(&dest);
+    let holds = |name: &str| held.contains(&format!("services/sonarr/{name}"));
+    assert!(holds("config.xml") && holds("again.xml"), "{held:?}");
+    assert_eq!(holds("second"), !as_root, "{held:?}");
+    let left_out = if as_root { vec![second] } else { Vec::new() };
+    assert_eq!(told.said(), (0, left_out));
 }
 
-/// A meter that puts a link in place of a directory the moment the capture says it is at it.
+/// Run by root, a file of root's is packed out of the directories services keep their own files
+/// in, as Audiobookshelf leaves one there, and counted; anywhere else beneath the operator's it
+/// is refused with no archive left.
+#[tokio::test]
+async fn a_capture_by_root_takes_files_of_roots_from_the_services_directories_alone() {
+    let root = scratch("led-roots");
+    write_file(&root.join("stack/compose.yml"), "services: {}");
+    let service = root.join("stack/mounts/audiobookshelf");
+    write_file(&service.join("theirs"), "theirs");
+    let as_root = given(&root.join("stack"));
+    write_file(&service.join("absdatabase.sqlite"), "a service's");
+    let (own, other) = (root.join("own.tar.gz"), root.join("other.tar.gz"));
+    let told = Arc::new(Told::default());
+    let source = || root.join("stack");
+
+    let made = capturing(&root, (source(), &["mounts"]), &own, told.clone()).await;
+    write_file(&root.join("stack/left"), "not lemonfiber's");
+    let refused = capturing(&root, (source(), &["mounts"]), &other, unmetered()).await;
+
+    assert!(made.is_ok(), "{made:?}");
+    assert_eq!(told.said(), (usize::from(as_root), Vec::new()));
+    let held = entries(&own);
+    assert!(
+        held.iter()
+            .any(|name| name.ends_with("audiobookshelf/absdatabase.sqlite")),
+        "{held:?}"
+    );
+    assert_eq!(refused.is_err(), as_root, "{refused:?}");
+    assert_eq!(other.exists(), !as_root);
+}
+
+/// A meter that puts a link in place of a directory or a file the moment the capture says it is
+/// at `named`.
 struct Swapping {
-    /// What the capture calls the directory.
+    /// What the capture calls what it is at then.
     named: &'static str,
-    /// The directory.
+    /// What the link takes the place of.
     at: PathBuf,
     /// What the link in its place leads to.
     to: PathBuf,
@@ -118,7 +202,7 @@ impl Meter for Swapping {
 
     fn writing(&self, entry: &str) {
         if entry == self.named {
-            let aside = self.at.with_extension("aside");
+            let aside = self.at.with_file_name("zz-aside");
             assert!(std::fs::rename(&self.at, aside).is_ok());
             assert!(symlink(&self.to, &self.at).is_ok());
         }
@@ -148,4 +232,27 @@ async fn a_directory_swapped_for_a_link_during_the_walk_leads_nowhere() {
     let packed = written.map(|()| entries(&dest)).unwrap_or_default();
     let secret = packed.iter().any(|name| name.ends_with("secret"));
     assert!(!secret, "what the link leads to was packed: {packed:?}");
+}
+
+/// A file taken away and replaced by a link between the listing of its directory and its turn is
+/// not packed, nor is what the link leads to: the capture ends with no archive left.
+#[tokio::test]
+async fn a_file_swapped_for_a_link_during_the_walk_leads_nowhere() {
+    let root = scratch("led-swapped-file");
+    write_file(&root.join("roots/secret"), "not the operator's");
+    write_file(&root.join("theirs/a"), "first");
+    write_file(&root.join("theirs/b"), "second");
+    given(&root.join("theirs"));
+    let dest = root.join("swapped.tar.gz");
+    let swapping = Arc::new(Swapping {
+        named: "services/sonarr/a",
+        at: root.join("theirs/b"),
+        to: root.join("roots/secret"),
+    });
+
+    let written = captured(&root, root.join("theirs"), &dest, swapping).await;
+
+    assert!(root.join("theirs/b").is_symlink());
+    assert!(written.is_err(), "{written:?}");
+    assert!(!dest.exists());
 }

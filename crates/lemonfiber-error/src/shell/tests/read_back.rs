@@ -3,7 +3,11 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use super::super::{offer, Shell, ANY, POSIX, WINDOWS};
+#[cfg(unix)]
+use super::super::POSIX;
+#[cfg(not(target_os = "macos"))]
+use super::super::WINDOWS;
+use super::super::{offer, Shell, ANY};
 use crate::problem::Remedy;
 
 /// What says back the arguments it was started with.

@@ -104,6 +104,9 @@ pub struct Item {
     pub label: String,
     /// What beneath the source is not copied, as paths relative to it.
     pub left_out: Vec<PathBuf>,
+    /// What beneath the source services keep their own files in, as paths relative to it, an
+    /// empty one being all of it: root packs its own files there, and nowhere else.
+    pub of_services: Vec<PathBuf>,
 }
 
 /// What each service writes as it runs and rebuilds when it is missing, by service and

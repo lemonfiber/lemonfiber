@@ -89,6 +89,20 @@ pub enum Kind {
     Other,
 }
 
+/// What stands at a name in a directory a service keeps its own files in, where it is copied.
+#[derive(Debug)]
+pub enum Taken {
+    /// A plain file, opened to be read.
+    File {
+        /// The file.
+        file: std::fs::File,
+        /// Whether it is root's, in a directory of somebody else's.
+        roots: bool,
+    },
+    /// A file another name leads to that root does not copy.
+    Another,
+}
+
 /// One entry of a directory being copied, as it was looked at.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Inside {

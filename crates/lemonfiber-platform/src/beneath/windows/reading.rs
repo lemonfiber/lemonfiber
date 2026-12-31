@@ -5,7 +5,7 @@ use std::fs::{File, Metadata};
 use std::io;
 use std::path::{Path, PathBuf};
 
-use super::super::{Inside, Kind};
+use super::super::{Inside, Kind, Taken};
 use crate::fs::settled::unfollowed;
 
 /// What a copy is taken of.
@@ -116,5 +116,15 @@ impl Tree {
         } else {
             Err(io::Error::other(unfollowed(&at)))
         }
+    }
+
+    /// The same, where no file is root's.
+    ///
+    /// # Errors
+    ///
+    /// Where [`file`](Self::file) refuses it.
+    pub fn taken(&self, name: &OsStr) -> io::Result<Taken> {
+        self.file(name)
+            .map(|file| Taken::File { file, roots: false })
     }
 }
