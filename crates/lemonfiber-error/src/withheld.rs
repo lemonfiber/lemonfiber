@@ -453,10 +453,12 @@ fn joined(token: &str) -> Option<String> {
 /// reads as a parameter after it is somebody asking a question in a log line.
 ///
 /// A login in front of the host and a key in the path go with the query, since a
-/// service quoting an address back at itself quotes whatever was configured into it.
+/// service quoting an address back at itself quotes whatever was configured into it. A
+/// query an earlier pass already withheld is left as it is.
 fn queried(token: &str) -> Option<String> {
     let (_, query) = token.split_once('?')?;
-    query.contains('=').then(|| without_credentials(token))
+    let (_, value) = query.split_once('=')?;
+    (!already_withheld(value)).then(|| without_credentials(token))
 }
 
 /// One token that is an address carrying a login or a key in its path, with those

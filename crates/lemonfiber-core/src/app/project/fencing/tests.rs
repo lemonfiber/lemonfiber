@@ -178,6 +178,7 @@ async fn containers_that_cannot_hold_the_rules_are_asked_no_address_and_say_why(
             Proving::answering(Ok(Ran {
                 ended: Ended::Exited(0),
                 stdout: vec![0xff, 0xfe],
+                container: String::new(),
             })),
             "not text",
         ),
@@ -232,6 +233,7 @@ async fn an_answer_that_cannot_be_trusted_whole_keeps_no_address_and_says_why() 
             Ok(Ran {
                 ended: Ended::Overran,
                 stdout: b"192.168.1.20\n".to_vec(),
+                container: String::new(),
             }),
             "within 60 seconds",
         ),
@@ -249,6 +251,7 @@ async fn an_answer_that_cannot_be_trusted_whole_keeps_no_address_and_says_why() 
             Ok(Ran {
                 ended: Ended::Exited(0),
                 stdout: vec![0xff, 0xfe],
+                container: String::new(),
             }),
             "not text",
         ),

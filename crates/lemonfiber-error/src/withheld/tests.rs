@@ -506,3 +506,15 @@ fn a_secret_property_is_marked_and_keeps_the_rest_of_its_schema() {
         &serde_json::json!({ "type": "string", "description": "A key.", SECRET_MARK: true })
     );
 }
+
+/// A query whose first parameter was withheld by name reads the same after another pass.
+#[test]
+fn a_query_withheld_by_an_earlier_pass_is_left_as_it_is() {
+    let shown = withheld("GET /account/password?again=1 HTTP/1.1");
+
+    assert_eq!(
+        shown,
+        format!("GET /account/password?again={REDACTED} HTTP/1.1")
+    );
+    assert_eq!(withheld(&shown), shown);
+}
