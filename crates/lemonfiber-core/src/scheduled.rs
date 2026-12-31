@@ -182,7 +182,9 @@ pub(crate) fn fault(problem: &Problem, exit: Option<i32>) -> Fault {
 
 /// `$outcome` as whoever is not the operator is handed it: each answer `cut` names through what
 /// takes a service's lines out of it, and each `whole` names as it is, since none of them holds
-/// one or it is given only where the logs are read. An answer neither names does not compile.
+/// one or it is given only where the logs are read. `whole` says nothing about secrets: an answer
+/// under it may hold a link, a token or a key of its own, which only who may ask for it is given.
+/// An answer neither names does not compile.
 macro_rules! handed {
     ($outcome:expr, cut { $($cut:ident => $by:path,)* } whole { $($whole:ident)* }) => {
         match $outcome {
@@ -197,7 +199,8 @@ impl crate::app::Outcome {
     /// and every doctor finding on one, without the lines the run wrote, which only the
     /// operator is handed; every other answer without any line of a service it quotes; a
     /// running copy without what only the operator's reads name; every mark on a service
-    /// without the proofs it names or why it could not be stopped.
+    /// without the proofs it names or why it could not be stopped; the reset of an administrator
+    /// without the password it set.
     #[must_use]
     pub fn for_a_key(self) -> Self {
         handed! {
@@ -220,6 +223,7 @@ impl crate::app::Outcome {
                 Doctor => unquoted::doctor,
                 Seed => unquoted::seed,
                 Walkthrough => unquoted::walkthrough,
+                AdministratorReset => unquoted::administrator_reset,
             }
             whole {
                 Version Forms Preview Quality Subtitles CrossSeed Announce PlaybackStats Cleanup
@@ -233,7 +237,7 @@ impl crate::app::Outcome {
                 PluginCatalogue PluginClaims PluginConformance PluginProvenance Provenance Stored
                 SelfUpdate Space StopSeeding Bandwidth Pausing Repair Uninstall Wizard Backup Bundle
                 Archives Restore Watch Upkeep WalkthroughOffer Surfaced Admitting Logs InFlight
-                Served AdministratorReset
+                Served
             }
         }
     }

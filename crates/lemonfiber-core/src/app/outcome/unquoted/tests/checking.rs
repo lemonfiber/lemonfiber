@@ -1,12 +1,14 @@
 //! What checking the stack, wiring it, walking through it and recording a plugin quote of a
 //! service.
 
+use lemonfiber_fixtures::passwords::a_password;
+
 use super::changing::assert_operators;
-use super::why;
+use super::{told, why};
 use crate::app::Outcome;
 use crate::doctor::{Category, Finding, Overall, Verdict};
 use crate::error::{Problem, Remedy};
-use crate::model::{DoctorReport, Unclaimed, WalkthroughReport};
+use crate::model::{AdministratorReset, DoctorReport, OncePassword, Unclaimed, WalkthroughReport};
 use crate::plugin::{Changed, Failed, Installs, Recorded, Verification};
 use crate::walkthrough::{Reason as Stopping, Shape, State, Stopped};
 
@@ -143,4 +145,25 @@ fn a_recording_that_failed_reaches_a_key_without_what_its_container_wrote() {
     };
 
     assert_operators(&Outcome::PluginRecording(recorded), 1);
+}
+
+/// **The password a reset gave an administrator is shown to the operator alone.**
+#[test]
+fn a_reset_of_an_administrator_reaches_a_key_without_the_password_it_set() {
+    let password = a_password();
+    let reset = Outcome::AdministratorReset(AdministratorReset {
+        name: "Sam".to_owned(),
+        password: Some(OncePassword::shown(&password)),
+        restored: true,
+        signed_out: Vec::new(),
+        rehearsed: false,
+    });
+
+    let [key, member, operator] = told(&reset);
+
+    assert!(operator.contains(&password));
+    for theirs in [key, member] {
+        assert!(theirs.contains("Sam"));
+        assert!(!theirs.contains(&password));
+    }
 }

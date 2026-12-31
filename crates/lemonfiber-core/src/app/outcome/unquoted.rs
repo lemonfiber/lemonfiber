@@ -8,8 +8,8 @@ use crate::app::putting_back::Reversal;
 use crate::credential::{Inventory, Propagation, Reach, Settled};
 use crate::error::Reason;
 use crate::model::{
-    BootReport, ConfigReport, DoctorReport, FirstStart, LifecycleReport, ResetReport,
-    SettingsReport, StatusReport, SubstitutionReport, Unchecked, Unran, Unsettled,
+    AdministratorReset, BootReport, ConfigReport, DoctorReport, FirstStart, LifecycleReport,
+    ResetReport, SettingsReport, StatusReport, SubstitutionReport, Unchecked, Unran, Unsettled,
     WalkthroughReport,
 };
 use crate::plugin::{Install, Installed, Installs, Proving, Recorded};
@@ -44,6 +44,14 @@ pub(crate) fn walkthrough(mut report: WalkthroughReport) -> WalkthroughReport {
         stopped.logs.clear();
     }
     report
+}
+
+/// `reset` without the password it set, which only who asked for it is shown.
+pub(crate) fn administrator_reset(reset: AdministratorReset) -> AdministratorReset {
+    AdministratorReset {
+        password: None,
+        ..reset
+    }
 }
 
 /// `recorded` without the last lines the container of a service that failed wrote.
