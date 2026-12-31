@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::app::hosting::renewing;
 use crate::app::plugins::aside::{overtaken, SetAside};
+use crate::app::plugins::conformance;
 use crate::app::rehearsal::Rehearsal;
 use crate::app::{engine, scheduled, Command, Ctx};
 use crate::archive::Archiving;
@@ -212,7 +213,8 @@ impl Record {
 
 /// What a restore still owes once it has landed: each of `devices` it revoked journaled and
 /// told of, what the first start after it settles written down, and, where it `is_whole`, what an
-/// update that was cut off kept moved away.
+/// update that was cut off kept moved away and nothing held any more against a plugin, whose
+/// version is the backup's now.
 ///
 /// # Errors
 ///
@@ -228,6 +230,7 @@ pub(super) async fn followed(
     let mut set_aside = Vec::new();
     awaiting::landed(ctx, is_whole);
     if is_whole {
+        conformance::forgotten(ctx);
         set_aside = overtaken(ctx)?;
     }
     revoked?;

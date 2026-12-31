@@ -9,6 +9,7 @@ use lemonfiber_fixtures::support::Reporting;
 use super::{mended, put_right, switched, Landed, Record, Revoked, Stage};
 use crate::app::command::Teardown;
 use crate::app::fixtures::{keeping_apart, FakeArchive, CURRENT};
+use crate::app::plugins::conformance::{fills, witness};
 use crate::app::{Command, Ctx};
 use crate::backup::SCHEMA;
 use crate::config::paths::Paths;
@@ -21,6 +22,15 @@ use crate::ports::docker::{Health, Lifecycle, Writing};
 use crate::ports::hosting::{Manager, Standing};
 use crate::ports::{Host, Narrator};
 use crate::seed::run::owning::Replaced;
+
+/// What the media server's plugin is asked who is in the household as.
+const SIGNS_IN: &str = "identity.source";
+
+/// Hold an answer against the version of the media server's plugin that runs before a restore.
+fn held_against_the_media_server(ctx: &Ctx) {
+    witness(ctx, "jellyfin", SIGNS_IN, None).nonconforming("household", "the newer one");
+    assert!(!fills(ctx, "jellyfin", SIGNS_IN));
+}
 
 /// `text` in the file at `path`, with each directory above it.
 fn write(path: &Path, text: &str) {
@@ -179,10 +189,12 @@ async fn a_restore_cut_off_while_it_switches_is_put_back_whole_by_the_next_comma
     }
 }
 
-/// Once every rename was made the restore stands, and only its last steps are left to do.
+/// Once every rename was made the restore stands, and only its last steps are left to do. What was
+/// held against the plugins of before it is held no more.
 #[tokio::test]
 async fn a_restore_cut_off_once_it_had_switched_is_finished_by_the_next_command() {
     let machine = Machine::staged();
+    held_against_the_media_server(&machine.ctx);
     machine.recorded(Stage::Switched, &machine.baseline());
     machine.cut_off_after(3);
 
@@ -198,6 +210,7 @@ async fn a_restore_cut_off_once_it_had_switched_is_finished_by_the_next_command(
     assert!(!machine.paths.restoring().exists());
     let said = machine.heard.said().join(" ");
     assert!(said.contains("its last steps are done now"), "{said}");
+    assert!(fills(&machine.ctx, "jellyfin", SIGNS_IN));
 }
 
 /// What the restore revoked is journaled and told of by the command that finishes it, and not
@@ -295,6 +308,7 @@ async fn a_restore_put_back_whose_claims_could_not_be_is_said_once() {
 #[tokio::test]
 async fn a_restore_of_one_service_that_had_switched_names_no_command_that_still_runs() {
     let machine = Machine::staged();
+    held_against_the_media_server(&machine.ctx);
     machine.recorded(Stage::Switched, &machine.baseline());
     machine.cut_off_after(3);
     let at = machine.paths.restoring();
@@ -312,6 +326,7 @@ async fn a_restore_of_one_service_that_had_switched_names_no_command_that_still_
         machine.heard.said().last().map(String::as_str),
         Some(super::FINISHED)
     );
+    assert!(!fills(&machine.ctx, "jellyfin", SIGNS_IN));
 }
 
 #[tokio::test]

@@ -1,5 +1,6 @@
 //! Every answer an installed plugin's adapter gave outside its contract, kept beside the
-//! install record until a proof the plugin passes clears it.
+//! install record until a proof the plugin passes clears it, or a restore of the whole stack
+//! brings every plugin back as it was.
 //!
 //! A plugin with an answer kept against a capability fills none of it meanwhile, and a
 //! record that cannot be read is no proof that nothing was kept, so it fills nothing
@@ -62,6 +63,11 @@ pub(crate) fn cleared(ctx: &Ctx, plugin: &str) -> Result<(), Box<Problem>> {
     }
     held.retain(|one| one.plugin != plugin);
     super::super::record::keep(kept_at(ctx).as_deref(), &held)
+}
+
+/// Take every answer off the record, readable or not: each plugin may be another version now.
+pub(crate) fn forgotten(ctx: &Ctx) {
+    let _ = kept_at(ctx).map(std::fs::remove_file);
 }
 
 /// What was held against one version of a plugin, lifted while another version of it answers
