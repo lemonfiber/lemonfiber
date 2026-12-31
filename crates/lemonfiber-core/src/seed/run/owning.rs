@@ -197,7 +197,7 @@ async fn one(
         .as_ref()
         .filter(|_| !ctx.dry_run)
         .map(|coded| coded.lapse(ctx));
-    let owner = OptionFuture::from(asked.as_ref().map(|asked| held(asked))).await;
+    let owner = OptionFuture::from(asked.as_ref().map(|asked| held(ctx, asked))).await;
     let certain = matches!(owner, Some(Ok(Owner::Open | Owner::Ours | Owner::Theirs)));
     let unreached = (
         id,
