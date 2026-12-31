@@ -345,6 +345,8 @@ fn every_failure_says_something_and_offers_something() {
             path: "/tmp/x/.env".into(),
             reason: "denied".to_owned(),
             at: "/tmp/x".into(),
+            to: (1000, 1001),
+            another: false,
         },
         Failure::NotWritten {
             path: "/tmp/x/.env".into(),
@@ -609,15 +611,25 @@ fn settings_of_roots_in_somebody_elses_directory_are_named_and_never_given_away(
         a_file_is_roots,
     );
 
-    let said = roots.problem();
     let at = std::fs::canonicalize(&path).unwrap_or_default();
-    let named = at.display().to_string();
-    assert!(said.remedies.iter().any(|one| one.action.contains(&named)));
-    assert!(said
-        .remedies
-        .iter()
-        .filter_map(|one| one.detail.as_deref())
-        .all(|typed| typed == "lemonfiber doctor"));
+    let said = |failure: &Failure| {
+        let remedies = failure.problem().remedies;
+        assert!(remedies.iter().all(|one| one.detail.is_none()));
+        remedies
+            .into_iter()
+            .map(|one| one.action)
+            .collect::<String>()
+    };
+    let alone = said(&roots);
+    assert!(alone.contains(&at.display().to_string()), "{alone}");
+    assert!(alone.contains("user 1000 and group 1001"), "{alone}");
+    assert!(
+        !alone.contains("chown") && !alone.contains("another name"),
+        "{alone}"
+    );
+    assert!(std::fs::hard_link(&path, path.with_file_name("second")).is_ok());
+    let led = said(&unread(&path, "denied".to_owned(), a_file_is_roots));
+    assert!(led.contains("another name leads to it too"), "{led}");
     assert!(matches!(theirs, Failure::Unreadable { .. }), "{theirs:?}");
     assert!(matches!(beneath, Failure::Unreadable { .. }), "{beneath:?}");
 }

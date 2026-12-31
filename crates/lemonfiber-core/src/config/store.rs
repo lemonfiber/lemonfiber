@@ -112,6 +112,8 @@ fn unread(path: &Path, reason: String, whose: fn(&Metadata) -> Option<Owned>) ->
         .find(|one| looked.real.starts_with(&one.at));
     match roots {
         Some(left) => Failure::Roots {
+            to: (left.to.uid, left.to.gid),
+            another: left.another,
             at: left.at,
             path,
             reason,
@@ -385,6 +387,10 @@ pub enum Failure {
         reason: String,
         /// What is root's: the file, or a directory it is in.
         at: PathBuf,
+        /// The user and group of the directory that is in.
+        to: (u32, u32),
+        /// Whether another name leads to it as well.
+        another: bool,
     },
     /// A configuration file this run has read is not there any more.
     #[error("the configuration at {path} is no longer there")]
@@ -436,12 +442,24 @@ impl Diagnose for Failure {
             )
             .in_state(State::Guided)
             .with_detail(reason.clone()),
-            Self::Roots { path, reason, at } => Problem::new(
+            Self::Roots { path, reason, at, to, another } => Problem::new(
                 LEFT_BY_ROOT,
                 format!("Your settings at {} could not be read, because {} belongs to root", path.display(), at.display()),
                 "Nothing has been changed. The directory that is in belongs to somebody else, so lemonfiber cannot tell whether it is a file of its own or one of the system's that was put there.",
-                Remedy::new(format!("Look at what {} is. Where lemonfiber run with sudo left it there, the diagnosis says how to give it back. Where it did not, take it away", at.display()))
-                    .with_detail("lemonfiber doctor"),
+                Remedy::new(format!(
+                    "Look at what {} is. Where lemonfiber run with sudo left it there, give it to \
+                     user {} and group {}, whose directory it is in{}. Where it did not, take it \
+                     away from there",
+                    at.display(),
+                    to.0,
+                    to.1,
+                    if *another {
+                        ", as a copy in its place: another name leads to it too, and giving it \
+                         away gives away the file at that name"
+                    } else {
+                        ""
+                    }
+                )),
             )
             .in_state(State::Guided)
             .with_detail(reason.clone()),
