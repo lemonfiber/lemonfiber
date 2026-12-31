@@ -149,16 +149,15 @@ async fn put_back(ctx: &Ctx, claim: &Claim, change: &Change) -> Result<Reversal,
     };
     let versions = (&judged.now, &mut judged.would);
     match swapped(ctx, &swapping, versions, &mut judged.account).await? {
-        Swapped::On {
-            unsettled, said, ..
-        } => {
+        Swapped::On { followed, said, .. } => {
+            crate::seed::run::lost_aloud(ctx, followed.watched.as_deref()).await;
             let would = &judged.would;
             let reached = super::granting::reaching::let_in(ctx, would, &[]).await;
             let closed = reached.and_then(|core| core.closed);
             let mut undone = reported(&judged, update, false);
             undone.noted.extend(said);
             undone.noted.extend(still_closed(&would.plugin, closed));
-            undone.unsettled = unsettled;
+            undone.unsettled = followed.unsettled;
             Ok(undone)
         }
         Swapped::Back(out) => {

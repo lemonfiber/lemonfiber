@@ -84,7 +84,7 @@ pub(super) async fn judged(ctx: &Ctx, change: &Change) -> Result<Judged, Box<Pro
     would.granted = granted(ctx, change, &stack_manifest, (&without, &now, &would));
     fetchable(ctx, change, &would).await?;
     super::super::updating::staying(ctx, &returning, &stack_manifest).await?;
-    let wiring = super::super::standing::standing(ctx, &stack_manifest, &without, &would);
+    let wiring = super::super::standing::standing(ctx, &stack_manifest, (&held, &without), &would);
     let mut account =
         super::super::updating::started(&now, &would, &manifest, Vec::new(), wiring, Vec::new());
     account.install.waiting =

@@ -127,8 +127,7 @@ pub(super) async fn install(
     let stamp = ctx.stamp();
     let stack_manifest = writing::stack_manifest(ctx)?;
     let (mut would, named) = settled(&stack_manifest, held.installed(), &read, path, from, stamp);
-    let granting = super::granting::asked(ctx, &stack_manifest, held.installed(), &would, TRUSTED);
-    would.granted = super::granting::approved(&granting, Some(stamp));
+    would.granted = super::granting::asking(ctx, &stack_manifest, &held, &would, stamp);
     let mut after = beside(&held, &would, &named)?;
     admitted(&would, held.installed(), &stack_manifest)?;
 

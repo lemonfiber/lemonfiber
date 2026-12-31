@@ -11,8 +11,8 @@ use crate::app::staying::Staying;
 use crate::app::Ctx;
 use crate::error::Problem;
 use crate::instant::Instant;
-use crate::model::Unsettled;
 use crate::plugin::{Install, Installed, Register, Update};
+use crate::seed::run::Followed;
 
 use super::super::aside::{Returning, Since};
 use super::super::writing::{carry_out, unwritable};
@@ -71,8 +71,8 @@ pub(in crate::app::plugins) enum Swapped {
     On {
         /// The record as it stands after.
         after: Register,
-        /// Each step after it that did not come through.
-        unsettled: Vec<Unsettled>,
+        /// What the steps after it came to.
+        followed: Followed,
         /// What is said of whoever is kept out of the household again.
         said: Vec<Noted>,
     },
@@ -188,11 +188,11 @@ async fn moved(
         // still sees the version being replaced, which is what keeps the machine on
         // one version or the other at every moment of the run.
         Came::Held => match recorded(ctx, held, was, &coming, account).await {
-            Ok((after, mut unsettled)) => {
-                unsettled.extend(out.untold);
+            Ok((after, mut followed)) => {
+                followed.unsettled.extend(out.untold);
                 return Ok(Swapped::On {
                     after,
-                    unsettled,
+                    followed,
                     said: out.said,
                 });
             }
