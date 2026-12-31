@@ -197,14 +197,13 @@ fn configuring(copy: &str, service: &str) -> Option<String> {
 /// another copy whose capability the operator gave to another filler is, since no such act
 /// updates it.
 pub(crate) async fn on_offer(ctx: &Ctx, manifest: &Manifest) -> Vec<MoveOffered> {
-    let chosen = crate::app::targets::chosen_fillers(ctx);
+    let left = super::guarding::given_away(ctx, manifest);
     all_on_offer(ctx, manifest)
         .await
         .into_iter()
         .filter(|offered| {
             !super::guarding::guards(&offered.plugin)
-                || (offered.from.is_some()
-                    && super::guarding::left_to_an_update(&offered.plugin, &chosen))
+                || (offered.from.is_some() && left.contains(&offered.plugin.as_str()))
         })
         .collect()
 }

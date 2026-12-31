@@ -111,6 +111,16 @@ fn a_start_says_what_the_guard_and_the_forwarded_port_came_to() {
     );
 }
 
+#[test]
+fn what_a_start_would_take_from_the_watcher_is_said_before_it_and_nothing_where_it_takes_none() {
+    let mut report = a_lifecycle("up", a_plan("media", Vec::new()));
+    assert_eq!(unwatching(&report).text(), "");
+    report.watched = Some("The outside watcher would lose its monitor of sonarr".to_owned());
+    assert!(unwatching(&report)
+        .text()
+        .contains("would lose its monitor of sonarr"));
+}
+
 /// Told before the bind fails, and told as a fact rather than a refusal.
 #[test]
 fn a_port_something_else_holds_is_named_on_both_sides_before_the_start() {
@@ -614,6 +624,19 @@ mod resetting;
 mod watching;
 
 #[test]
+fn a_start_that_leaves_forms_out_says_what_lemonfiber_goes_by() {
+    let mut report = a_lifecycle("up", a_plan("media", Vec::new()));
+    report.narrowed = Some("lemonfiber now only looks after library".to_owned());
+
+    let text = lifecycle(&report).text();
+
+    assert!(
+        text.contains("lemonfiber now only looks after library"),
+        "{text}"
+    );
+}
+
+#[test]
 fn a_service_left_outside_its_fence_is_named_with_what_puts_it_behind() {
     let mut report = a_lifecycle("up", a_plan("media", Vec::new()));
     assert!(!lifecycle(&report).text().contains("outside their fence"));
@@ -713,4 +736,39 @@ fn a_command_shown_keeps_an_argument_holding_a_space_whole() {
         text.contains(r#"docker compose -f "/srv/my media/compose.yml" up"#),
         "{text}"
     );
+}
+
+#[test]
+fn a_container_created_again_is_named_with_why_and_what_stays() {
+    let mut report = a_lifecycle("up", a_plan("media", Vec::new()));
+    let one = |service: &str, running| lemonfiber_core::model::CreatedAgain {
+        service: service.to_owned(),
+        running,
+    };
+    report.created_again = vec![one("gluetun", false)];
+    let stopped = lifecycle(&report).text();
+    assert!(!stopped.contains("still running"), "{stopped}");
+    report.created_again.push(one("qbittorrent", true));
+
+    let made = lifecycle(&report).text();
+    report.rehearsed = true;
+    let rehearsed = lifecycle(&report).text();
+
+    assert!(
+        made.contains(
+            "created again before starting, because a network it was on is gone or is made anew by this start: gluetun, qbittorrent"
+        ),
+        "{made}"
+    );
+    assert!(!made.contains("would be created"), "{made}");
+    assert!(made.contains("interrupted by this: qbittorrent."), "{made}");
+    assert!(
+        made.contains("it could not be asked what it is doing"),
+        "{made}"
+    );
+    assert!(
+        rehearsed.contains("would be created again before starting"),
+        "{rehearsed}"
+    );
+    assert!(rehearsed.contains("What is stored stays."), "{rehearsed}");
 }

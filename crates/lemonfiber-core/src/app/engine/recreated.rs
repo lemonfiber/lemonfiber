@@ -9,21 +9,22 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::super::Ctx;
-use crate::model::{Unran, Unsettled};
+use crate::model::Unran;
 use crate::ports::docker::{Container, Health, Lifecycle};
 use crate::ports::service::Failure;
+use crate::seed::run::Followed;
 use crate::wiring::Filler;
 
 /// The engine's id for every container of each service of the project, and what each was
 /// doing, as it stood before a start ran; whether the engine could not say; each service the
-/// command running the start installed before it; and each step after those installs that did
-/// not come through.
+/// command running the start installed before it; and what the steps after those installs
+/// came to.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Containers(
     BTreeMap<String, Vec<(String, Lifecycle)>>,
     bool,
     BTreeSet<String>,
-    Vec<Unsettled>,
+    Followed,
 );
 
 impl Containers {
@@ -32,7 +33,7 @@ impl Containers {
     pub(crate) async fn read(ctx: &Ctx) -> Self {
         Self::listed(ctx)
             .await
-            .unwrap_or_else(|_| Self(BTreeMap::new(), true, BTreeSet::new(), Vec::new()))
+            .unwrap_or_else(|_| Self(BTreeMap::new(), true, BTreeSet::new(), Followed::default()))
     }
 
     /// Whether the engine could not say what it held when these were read.
@@ -46,14 +47,15 @@ impl Containers {
         self
     }
 
-    /// These containers, `unsettled` named as what the installs before the start left.
-    pub(crate) fn leaving(mut self, unsettled: Vec<Unsettled>) -> Self {
-        self.3 = unsettled;
+    /// These containers, `followed` named as what the steps after the installs before the start
+    /// came to.
+    pub(crate) fn leaving(mut self, followed: Followed) -> Self {
+        self.3 = followed;
         self
     }
 
-    /// Each step after what the command running the start installed that did not come through.
-    pub(crate) fn unsettled(&self) -> &[Unsettled] {
+    /// What the steps after what the command running the start installed came to.
+    pub(crate) const fn followed(&self) -> &Followed {
         &self.3
     }
 
@@ -84,7 +86,7 @@ impl Containers {
                 .or_default()
                 .push((container.id, container.lifecycle));
         }
-        Ok(Self(held, false, BTreeSet::new(), Vec::new()))
+        Ok(Self(held, false, BTreeSet::new(), Followed::default()))
     }
 
     /// Whether a container of `service` was running when these were read.

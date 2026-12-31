@@ -185,6 +185,12 @@ pub struct LifecycleReport {
     /// every service on it, or named and left by a rehearsal. Empty for every other action.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub networks_recreated: Vec<String>,
+    /// Each stopped service whose container is created again before it starts, because a
+    /// network of the project it was on is gone or was made anew, or on a rehearsal would be:
+    /// what it keeps in its volumes stays. With each, every service inside its network, of
+    /// which one may still run. Empty for an action that starts nothing.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub created_again: Vec<CreatedAgain>,
     /// Why the pass service is left out of the project a start writes, where the stream
     /// guard is filled and it is. Absent for every other action.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -212,6 +218,11 @@ pub struct LifecycleReport {
     /// words naming it and why. Empty for every other action.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub unfenced: Vec<String>,
+    /// What a start that names fewer forms than the one before it stops lemonfiber looking
+    /// after, in words, with the start that keeps it. Absent where it leaves nothing out, and
+    /// for every other action.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub narrowed: Option<String>,
     /// Each running service the project places behind a fence that this act left running
     /// outside it, since it does not reach the service or holds it back. Empty for every
     /// action but a start and a restart, and on a rehearsal.
@@ -239,6 +250,16 @@ pub struct LifecycleReport {
     /// under `unclaimed`, and each owed proof. Absent where it first started none.
     #[serde(flatten)]
     pub first: crate::model::FirstStart,
+}
+
+/// One service whose container is created again before a start.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, schemars::JsonSchema)]
+pub struct CreatedAgain {
+    /// The service.
+    pub service: String,
+    /// Whether it still runs: inside the network of one that stopped, so without a network
+    /// since then. What it was doing is interrupted.
+    pub running: bool,
 }
 
 /// The operator's own overlay, named because nothing in it was held to the model.
@@ -389,6 +410,10 @@ pub struct ResetReport {
     /// act owed none, and on a rehearsal.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub unsettled: Vec<super::Unsettled>,
+    /// What is said of each monitor the outside watcher lost to the act, its history with it,
+    /// or would lose on a reading, or why it kept one back. Absent where it lost none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub watched: Option<String>,
     /// Each of lemonfiber's own guards this act moved onto its plugin after its own
     /// change, or on a reading would move, for good and with no yes of its own; one it
     /// could not move stays on offer and says why.

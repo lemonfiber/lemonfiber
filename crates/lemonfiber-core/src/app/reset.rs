@@ -36,6 +36,7 @@ pub(crate) async fn reset(
 ) -> Result<ResetReport, Box<Problem>> {
     let (mut read, manifest) = reading(ctx, false).await?;
     read.guards = crate::app::plugins::guarding::rehearsed(ctx, &manifest).await;
+    read.watched = crate::seed::run::lost(None, read.guards.iter());
     read.offer = offer(&read);
     let Some(answered) = agreement else {
         read.pending = read.would_change();
@@ -51,6 +52,7 @@ pub(crate) async fn reset(
         confirmed: true,
         offer: read.offer,
         unsettled: crate::seed::run::left(Vec::new(), guards.iter()),
+        watched: crate::seed::run::lost(None, guards.iter()),
         guards,
         ..done
     })

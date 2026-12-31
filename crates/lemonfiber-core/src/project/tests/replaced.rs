@@ -53,3 +53,44 @@ fn a_part_passed_over_is_not_named_as_left_out_for_want_of_a_fence() {
     assert!(!named(&declined));
     assert!(profiles(&entry(&declined, "gluetun-adapter")).contains(&REPLACED.to_owned()));
 }
+
+/// Emby takes Jellyfin's place alone: what serves music, audiobooks and books stays in its
+/// form, on the volumes it holds with no choice made, so a start brings back one an earlier
+/// choice stopped with everything it kept.
+#[test]
+fn a_media_server_that_serves_nothing_watched_stays_in_its_form_on_its_own_volumes() {
+    let manifest = carried();
+    let emby = crate::test_support::adapted::Adapted {
+        plugin: "emby",
+        adapter: "emby-adapter",
+        port: 40_000,
+    };
+    let installed: Vec<_> = crate::test_support::adapted::installed_parts()
+        .into_iter()
+        .chain(emby.installed())
+        .collect();
+    let of = |chosen: &Chosen| generated(&manifest, &installed, chosen, &Reading::bare());
+    let replaced = REPLACED.to_owned();
+
+    let unchosen = of(&Chosen::read(None));
+    let project = of(&Chosen::read(Some(
+        "media.serve=emby-adapter,identity.source=emby-adapter",
+    )));
+
+    for part in ["jellyfin", "jellyfin-adapter"] {
+        assert!(
+            profiles(&entry(&project, part)).contains(&replaced),
+            "{part}"
+        );
+    }
+    for part in ["navidrome", "audiobookshelf", "calibre-web-automated"] {
+        let written = entry(&project, part);
+        assert!(!written.is_null(), "{part}");
+        assert!(!profiles(&written).contains(&replaced), "{part}");
+        assert_eq!(
+            written.get("volumes"),
+            entry(&unchosen, part).get("volumes"),
+            "{part}"
+        );
+    }
+}

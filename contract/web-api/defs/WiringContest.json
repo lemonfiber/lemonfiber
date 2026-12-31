@@ -7,6 +7,13 @@
       "description": "The service that asked.",
       "type": "string"
     },
+    "candidates": {
+      "description": "Every service that can be chosen to fill it.",
+      "type": "array",
+      "items": {
+        "$ref": "WiringCandidate.json"
+      }
+    },
     "capability": {
       "description": "What it asked for.",
       "type": "string"
@@ -17,11 +24,28 @@
       "items": {
         "type": "string"
       }
+    },
+    "goes_on": {
+      "description": "Whether what fills it until then goes on as it was last told while nobody is chosen,\nand takes no change: a guard of the media server's streams does.",
+      "type": "boolean"
+    },
+    "now": {
+      "description": "The one that fills it until then, where one does.",
+      "anyOf": [
+        {
+          "$ref": "WiringCandidate.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
     }
   },
   "required": [
     "by",
     "capability",
-    "claimants"
+    "claimants",
+    "goes_on",
+    "candidates"
   ]
 }

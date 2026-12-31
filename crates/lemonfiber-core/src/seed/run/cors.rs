@@ -16,10 +16,14 @@
 //! front door address to name the list is left as it stands and the pass says so,
 //! rather than writing the one value that opens it.
 
+use lemonfiber_contract::capabilities::media::serve;
+use lemonfiber_contract::capabilities::proxy::front;
+
 use super::Ctx;
 use crate::app::targets::MediaServer;
 use crate::ports::service::Failure;
 use crate::seed::{State, Wiring};
+use crate::wiring::{Filler, Fillers};
 
 /// What the report calls this connection.
 fn connection(server: &MediaServer) -> String {
@@ -27,6 +31,25 @@ fn connection(server: &MediaServer) -> String {
         "{}'s cross-origin reads, from the front door only",
         server.name()
     )
+}
+
+/// Why nothing here works out the front door's origin.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Doorless {
+    /// This machine publishes the door and has no address the household reaches.
+    Unaddressed,
+    /// The stack's proxy alone publishes the door, and none does.
+    Unproxied,
+}
+
+impl Doorless {
+    /// What gives the household an address for it.
+    const fn fix(self) -> &'static str {
+        match self {
+            Self::Unaddressed => UNADDRESSED,
+            Self::Unproxied => UNPROXIED,
+        }
+    }
 }
 
 /// What gives the household an address for a front door this machine publishes on a port.
@@ -43,7 +66,7 @@ const UNPROXIED: &str = "Give the stack's proxy a domain whose addresses point a
 pub(super) async fn seed_cors(
     ctx: &Ctx,
     services: &[lemonfiber_manifest::Service],
-    fillers: &crate::wiring::Fillers,
+    fillers: &Fillers,
     server: Option<&MediaServer>,
 ) -> Option<Wiring> {
     let server = server?;
@@ -58,25 +81,15 @@ pub(super) async fn seed_cors(
     }
     let origin = match front_door_origin(ctx, services, fillers).await {
         Ok(origin) => origin,
-        Err(fix) => {
-            let mut wiring = Wiring::settled(
-                connection(server),
-                State::Skipped {
-                    reason: format!(
-                        "there is no front door address to name, and an empty list would let \
-                         every origin read {}",
-                        server.name()
-                    ),
+        Err(doorless) => {
+            let contesting = fillers.contesting(front::CAPABILITY);
+            return Some(
+                if doorless == Doorless::Unproxied && !contesting.is_empty() {
+                    unchosen(server, fillers, &contesting)
+                } else {
+                    undoored(server, client.as_deref(), doorless).await
                 },
             );
-            wiring.escalate(
-                format!(
-                    "{} still answers a browser reading it from any origin.",
-                    server.name()
-                ),
-                fix.to_owned(),
-            );
-            return Some(wiring);
         }
     };
     let mut wanted = vec![origin.clone()];
@@ -106,10 +119,86 @@ pub(super) async fn seed_cors(
     Some(Wiring::settled(connection(server), state))
 }
 
+/// The list left as it stands, unread, because each of `contesting` fronts the household's
+/// services and nobody has chosen the one its front door is reached through.
+fn unchosen(server: &MediaServer, fillers: &Fillers, contesting: &[&Filler]) -> Wiring {
+    let called = |one: &Filler| fillers.behind(one).name.clone();
+    let proxies = contesting
+        .iter()
+        .map(|one| called(one))
+        .collect::<Vec<_>>()
+        .join(" and ");
+    let choices = contesting
+        .iter()
+        .map(|one| {
+            format!(
+                "lemonfiber wiring fill {} {} for {}",
+                front::CAPABILITY,
+                crate::shell::word(&one.id),
+                called(one)
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(", or ");
+    let mut wiring = Wiring::settled(
+        connection(server),
+        State::Skipped {
+            reason: "no proxy is chosen, so there is no front door address to name".to_owned(),
+        },
+    );
+    wiring.escalate(
+        format!(
+            "{proxies} each front the household's services, and nobody has chosen between them. \
+             Which origins {} answers was neither read nor changed.",
+            server.name()
+        ),
+        format!("Choose one, with {choices}. Then run seed again."),
+    );
+    wiring
+}
+
+/// The list left as it stands, because the household's front door has no address to name,
+/// with what `client` says of it where it is asked.
+async fn undoored(
+    server: &MediaServer,
+    client: Option<&dyn serve::Fills>,
+    doorless: Doorless,
+) -> Wiring {
+    let held = match client {
+        Some(client) => client.allowed_origins().await.ok(),
+        None => None,
+    };
+    let name = server.name();
+    let mut wiring = Wiring::settled(
+        connection(server),
+        State::Skipped {
+            reason: format!(
+                "there is no front door address to name, and an empty list would let every \
+                 origin read {name}"
+            ),
+        },
+    );
+    wiring.escalate(
+        match held {
+            None => format!("Which origins {name} answers could not be read."),
+            Some(held) if held.is_empty() || held.iter().any(|one| one == EVERY) => {
+                format!("{name} still answers a browser reading it from any origin.")
+            }
+            Some(held) => format!(
+                "{name} answers a browser reading it from {}, which nothing holds to the front \
+                 door now.",
+                listed(&held)
+            ),
+        },
+        doorless.fix().to_owned(),
+    );
+    wiring
+}
+
 /// Allow `wanted`, or the front door's `origin` alone where the server takes no list;
 /// the server held `held` before.
 async fn allowed(
-    client: &dyn lemonfiber_contract::capabilities::media::serve::Fills,
+    client: &dyn serve::Fills,
     held: &[String],
     wanted: &[String],
     origin: &str,
@@ -146,8 +235,8 @@ fn alike(held: &[String], wanted: &[String]) -> bool {
 async fn front_door_origin(
     ctx: &Ctx,
     services: &[lemonfiber_manifest::Service],
-    fillers: &crate::wiring::Fillers,
-) -> Result<String, &'static str> {
+    fillers: &Fillers,
+) -> Result<String, Doorless> {
     let first_party: Vec<crate::plugin::Installed> = crate::app::plugins::read(ctx)
         .map(|register| {
             register
@@ -162,17 +251,20 @@ async fn front_door_origin(
         .unwrap_or_default();
     let candidates = crate::door::candidates(services, &first_party, fillers);
     let (_, door) = crate::door::chosen(&candidates, ctx.settings.front_door.as_deref());
-    let (_, door) = door.ok_or(UNADDRESSED)?;
+    let (_, door) = door.ok_or(Doorless::Unaddressed)?;
     let named = ctx.site.name().await;
     crate::door::run::reached(door, &crate::door::run::place(ctx, named.as_deref()))
         .map(|address| address.url)
         .ok_or(match door.reached {
             crate::door::Reached::Port(_) | crate::door::Reached::Proxied { port: Some(_), .. } => {
-                UNADDRESSED
+                Doorless::Unaddressed
             }
-            crate::door::Reached::Proxied { port: None, .. } => UNPROXIED,
+            crate::door::Reached::Proxied { port: None, .. } => Doorless::Unproxied,
         })
 }
+
+/// What a list naming every origin holds.
+const EVERY: &str = "*";
 
 /// What an allow-list names, said as a reader would: every origin where it names none.
 fn listed(held: &[String]) -> String {

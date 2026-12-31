@@ -9,6 +9,24 @@ fn the_same_words_name_the_same_reading() {
     assert_eq!(name.len(), 8, "{name}");
 }
 
+/// Whatever was read, its name is eight hexadecimal digits, which every shell a command is copied
+/// into is handed as they are.
+#[test]
+fn a_name_is_typed_as_it_is_at_every_shell() {
+    for word in [
+        "",
+        "$(reboot)",
+        "it's; rm -rf ~",
+        "\u{201c}\u{0}\n%PATH%",
+        "/srv/media",
+    ] {
+        let name = over(&[word]);
+        let is_digit = |one: char| one.is_ascii_digit() || ('a'..='f').contains(&one);
+        assert!(name.len() == 8 && name.chars().all(is_digit), "{name}");
+        assert_eq!(crate::shell::word(&name), name);
+    }
+}
+
 /// A word changed is a different reading, which is the whole of what this is
 /// for: consent given for one cannot be spent on another.
 #[test]

@@ -34,6 +34,7 @@ pub(crate) fn asking(report: &Report) -> Lines {
 /// where `telling` says so.
 fn read(report: &Report, telling: bool) -> Lines {
     let mut lines = said(report, telling);
+    lines.extend(super::left_over::watched(report.watched.as_deref()));
     lines.extend(super::left_over::unsettled(&report.unsettled));
     lines
 }

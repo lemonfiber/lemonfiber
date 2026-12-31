@@ -10,7 +10,8 @@ use lemonfiber_manifest::Manifest;
 use super::staging::whole;
 use crate::app::{engine, Ctx};
 use crate::backup::run as backup;
-use crate::error::Problem;
+use crate::error::{Problem, Remedy};
+use crate::model::Unsettled;
 use crate::ports::docker::{Container, Lifecycle};
 use crate::stack::compose::Action;
 
@@ -34,22 +35,53 @@ async fn parked(ctx: &Ctx, manifest: &Manifest) -> Vec<Container> {
     parked
 }
 
-/// Start each of `parked` again, saying which the engine would not start.
-async fn unparked(ctx: &Ctx, parked: &[Container]) {
+/// Start each of `parked` again; each that does not run again, with why and what to do about
+/// it. One tied to a network that went is left as it is, since the project declares nothing to
+/// create it from.
+async fn unparked(ctx: &Ctx, parked: &[Container]) -> Vec<Unsettled> {
+    let services: Vec<String> = parked.iter().map(|one| one.service.clone()).collect();
+    let loose = crate::app::project::loose(ctx, &services, &[]).await;
+    let mut down = Vec::new();
     for container in parked {
-        if !told(ctx, "start", &container.id).await {
-            ctx.narrator
-                .say(&format!(
-                    "the container of {}, which the stack no longer holds, was stopped for the \
-                     backup and could not be started again",
-                    container.service
-                ))
-                .await;
+        let tied = loose.iter().any(|one| one.service == container.service);
+        if tied || !told(ctx, "start", &container.id).await {
+            down.push(left_down(ctx, container, tied));
         }
+    }
+    down
+}
+
+/// What is said of `container`, stopped for the backup and not running again: `tied` to a
+/// network that went, or refused by the engine.
+fn left_down(ctx: &Ctx, container: &Container, tied: bool) -> Unsettled {
+    let (why, remedy) = if tied {
+        (
+            "it was stopped for the backup, and a network it was on is gone, so the engine would \
+             not start it. What it stored stays",
+            Remedy::new("Create it again with what made it, or take it away if nothing needs it"),
+        )
+    } else {
+        let mut start = ctx.settings.docker.command();
+        start.extend(["start".to_owned(), container.id.clone()]);
+        (
+            "it was stopped for the backup, and the engine would not start it again",
+            Remedy::new("Start it, and read what the engine says")
+                .with_detail(crate::shell::here(&start)),
+        )
+    };
+    Unsettled {
+        step: format!(
+            "starting {} again, which the stack no longer holds",
+            container.service
+        ),
+        why: why.to_owned(),
+        remedy,
     }
 }
 
-/// The backup of a stack that this act holds and that was stopped for it, `ran` being the services that ran before.
+/// The backup of a stack that this act holds and that was stopped for it, `ran` being the
+/// services that ran before, with each container the project does not declare that was stopped
+/// for it and does not run again.
 ///
 /// # Errors
 ///
@@ -60,14 +92,18 @@ pub(super) async fn captured(
     claim: &engine::Claim,
     manifest: &Manifest,
     ran: &BTreeSet<String>,
-) -> Result<backup::Report, Box<Problem>> {
+) -> Result<(backup::Report, Vec<Unsettled>), Box<Problem>> {
     let parked = parked(ctx, manifest).await;
     let captured = backup::within(ctx, claim, None).await;
-    unparked(ctx, &parked).await;
+    let left = unparked(ctx, &parked).await;
     let cause = match captured {
-        Ok(report) => return Ok(report),
+        Ok(report) => return Ok((report, left)),
         Err(cause) => cause,
     };
+    for one in &left {
+        let said = format!("{}: {}", one.step, one.why);
+        ctx.narrator.say(&said).await;
+    }
     let returning = engine::returning(ctx, manifest, ran.iter().cloned());
     if !returning.is_empty() {
         if let Err(refused) = whole(ctx, &Action::Start(returning)).await {

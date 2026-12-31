@@ -17,6 +17,7 @@ pub(crate) fn settings(report: &SettingsReport) -> Lines {
             let mut lines = changed(change, report.rehearsed);
             lines.extend(super::overlay::unvetted(report.unvetted.as_ref()));
             lines.extend(super::moving::guards(&report.guards));
+            lines.extend(super::left_over::watched(report.watched.as_deref()));
             lines.extend(super::left_over::unsettled(&report.unsettled));
             lines
         }

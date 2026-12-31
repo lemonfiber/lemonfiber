@@ -66,6 +66,12 @@
       ],
       "required": false
     },
+    "watched": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
     "writes": {
       "type": [
         "array[string]"

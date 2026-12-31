@@ -1,6 +1,6 @@
 use lemonfiber_core::model::{LeftOver, LifecycleReport};
 
-use super::left_over;
+use super::{left_over, watched};
 use crate::render::fixtures::{a_lifecycle, a_plan};
 
 /// What a start whose report is as `change` makes it says.
@@ -87,4 +87,12 @@ fn a_step_that_did_not_follow_is_named_with_why_and_what_to_do() {
     );
     assert!(named.trim_end().ends_with("Do what it says"), "{named}");
     assert!(super::unsettled(&[]).text().is_empty());
+}
+
+#[test]
+fn what_the_outside_watcher_lost_is_said_where_it_lost_any() {
+    let said = watched(Some("Taken away from it, with their history: komga")).text();
+
+    assert!(said.contains("Taken away from it"), "{said}");
+    assert!(watched(None).text().is_empty());
 }

@@ -9,7 +9,8 @@ use super::super::Ctx;
 /// Start `service` of the project in `stack` where `running`, with each service it is
 /// declared `with` and each declared `with` it that nothing holds back, first-starting
 /// them as every start does, and stop it otherwise with each declared `with` it, answering
-/// why not where it could not be.
+/// why not where it could not be. A start takes away first each stopped container tied to a
+/// network that went.
 ///
 /// # Errors
 ///
@@ -55,6 +56,11 @@ pub(crate) async fn ran(
         .map_err(|refused| refused.summary.clone())?;
     let command = build(&plan, &ctx.settings, stack, &action, ctx.environment);
     let before = super::Containers::read(ctx).await;
+    if running {
+        crate::app::project::let_go(ctx, &named)
+            .await
+            .map_err(|refused| refused.summary.clone())?;
+    }
     let ran = match super::registry::ran(ctx.narrator.as_ref(), &|| ctx.seams.runner.run(&command))
         .await
     {

@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "One service whose container is created again before a start.",
+  "type": "object",
+  "properties": {
+    "running": {
+      "description": "Whether it still runs: inside the network of one that stopped, so without a network\nsince then. What it was doing is interrupted.",
+      "type": "boolean"
+    },
+    "service": {
+      "description": "The service.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "service",
+    "running"
+  ]
+}

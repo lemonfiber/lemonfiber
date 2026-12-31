@@ -68,6 +68,13 @@
         "$ref": "Unstopped.json"
       }
     },
+    "watched": {
+      "description": "What is said of each monitor the outside watcher lost to the act, its history with it,\nor would lose on a reading, or why it kept one back. Absent where it lost none.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "writes": {
       "description": "Each file the reset writes beside the edits it reverts, by its path: a file of the stack,\nthe project and the profiles beside it, where it is missing or behind what lemonfiber\nwould write, and a service's secrets file that does not hold what lemonfiber would write\nthere. What lemonfiber records of its own acts is left out, what it made each service\nfrom among it.",
       "type": "array",

@@ -1,10 +1,14 @@
 //! Whether each command this machine keeps running still does its work, and whether the
 //! stack came back after the last restart.
 //!
-//! One finding for each command that is installed, and none for one that is not: nobody
-//! asked for that one. Not running is said before late, so a command is warned about once.
+//! One finding for each command that is installed. Of those that are not, the guard alone is
+//! spoken of, as information, since nothing else says what does not happen without it; and
+//! the start at boot, where the operator asked for the stack to come back with this machine.
+//! Not running is said before late, so a command is warned about once.
 
 use async_trait::async_trait;
+use lemonfiber_contract::capabilities::network::egress as guard;
+use lemonfiber_contract::capabilities::subtitles::fetch;
 
 use super::{Category, Check, Finding, Reported, Verdict};
 use crate::app::command::{Hostable, HOSTABLE};
@@ -91,13 +95,76 @@ async fn kept_running(ctx: &Ctx) -> Vec<Finding> {
             found.extend(finding(ctx, what, hosting).await);
         }
     }
+    found.extend(unkept(ctx).await);
     found
+}
+
+/// The heading an operator reads what nobody watches under.
+const UNKEPT: &str = "What nothing watches over in the background";
+
+/// What does not happen here while the guard is not installed, as information: nothing where
+/// there is no data location to guard or this machine does not say whether it is installed.
+async fn unkept(ctx: &Ctx) -> Option<Finding> {
+    ctx.settings.data_root.as_ref()?;
+    let held = ctx
+        .seams
+        .hosting
+        .standing(Hostable::Watch.name())
+        .await
+        .ok()?;
+    if settled(&held).installed() {
+        return None;
+    }
+    let fillers = crate::seed::run::settled_fillers(ctx);
+    let filled = |capability: &str| {
+        fillers
+            .as_ref()
+            .and_then(|fillers| {
+                fillers
+                    .filling(capability)
+                    .map(|(filler, _)| (fillers, filler))
+            })
+            .is_some_and(|(fillers, filler)| {
+                filler.fronts.is_none() || fillers.fronted_by(filler).is_some()
+            })
+    };
+    let mut said = vec!["If your data drive goes, nothing stops the stack".to_owned()];
+    if filled(guard::CAPABILITY) {
+        said.push(
+            "If your VPN gets another port, downloads only hear of it at the next start or \
+             check, and other people reach them less well until then"
+                .to_owned(),
+        );
+    }
+    if filled(fetch::CAPABILITY) {
+        said.push("Subtitles of titles you delete stay behind".to_owned());
+    }
+    if crate::app::healing::healing(ctx).on {
+        said.push("Stuck downloads are cleared only when you run lemonfiber queue heal".to_owned());
+    }
+    let returning = crate::autostart::run::load(ctx);
+    said.push("This holds for as long as you do not run lemonfiber watch yourself".to_owned());
+    said.push(match returning.last_started() {
+        Some(forms) if !forms.is_empty() => format!(
+            "To have it kept running for you: lemonfiber hosting install watch {}",
+            crate::shell::words(forms)
+        ),
+        _ => "To have it kept running for you: lemonfiber hosting install watch <form>".to_owned(),
+    });
+    Some(Finding::in_category(
+        Category::Services,
+        &format!("{HOSTED}.{}", Hostable::Watch.name()),
+        UNKEPT,
+        Verdict::Pass {
+            note: Some(said.join(". ")),
+        },
+    ))
 }
 
 /// The finding about the stack's return, where the start at boot is installed.
 async fn brought_back(ctx: &Ctx) -> Vec<Finding> {
     let Some(hosting) = installed(ctx, Hostable::Boot).await else {
-        return Vec::new();
+        return unlooked(ctx).await.into_iter().collect();
     };
     let verdict = if matches!(hosting, Hosting::Orphaned) {
         Verdict::Warn(not_running(Hostable::Boot))
@@ -110,6 +177,24 @@ async fn brought_back(ctx: &Ctx) -> Vec<Finding> {
         RETURNED,
         verdict,
     )]
+}
+
+/// That nothing of lemonfiber's looks after a restart, where the operator asked for the stack
+/// to come back with this machine.
+async fn unlooked(ctx: &Ctx) -> Option<Finding> {
+    let reason = boot::unlooked(ctx).await?;
+    Some(Finding::in_category(
+        Category::Services,
+        boot::CHECK,
+        RETURNED,
+        Verdict::Unverified {
+            reason: reason.to_owned(),
+            remedy: again(
+                Hostable::Boot,
+                "Have lemonfiber run once after each restart",
+            ),
+        },
+    ))
 }
 
 /// What a bundled check about no one service reports against.

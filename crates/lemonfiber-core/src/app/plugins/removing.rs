@@ -122,7 +122,7 @@ pub(crate) async fn remove(
                 went_back,
                 ended,
             },
-            (offer, Vec::new()),
+            (offer, crate::seed::run::Followed::default()),
         ));
     }
 
@@ -184,7 +184,7 @@ pub(crate) async fn remove(
     super::granting::ended(ctx, &mut after, &lapsing, ctx.stamp()).await?;
 
     forget_kept(ctx, &going, &kept, &mut went_back.left);
-    let unsettled = crate::seed::run::reinstalled(ctx).await;
+    let followed = crate::seed::run::reinstalled(ctx).await;
 
     Ok(answering(
         after.installed().to_vec(),
@@ -196,7 +196,7 @@ pub(crate) async fn remove(
             went_back,
             ended,
         },
-        (offer, unsettled),
+        (offer, followed),
     ))
 }
 
@@ -320,12 +320,12 @@ fn forget_credentials(ctx: &Ctx, plugin: &str, kept: &[String]) {
     }
 }
 
-/// The report, which is the listing as it stands plus what this run came to and each step after
-/// it that did not come through.
+/// The report, which is the listing as it stands plus what this run came to and what the
+/// steps after it did.
 fn answering(
     installed: Vec<Installed>,
     removal: Removal,
-    (offer, unsettled): (String, Vec<crate::model::Unsettled>),
+    (offer, followed): (String, crate::seed::run::Followed),
 ) -> crate::plugin::Installs {
     crate::plugin::Installs {
         demand: None,
@@ -340,7 +340,8 @@ fn answering(
         substituted: Vec::new(),
         sources: Vec::new(),
         unvetted: None,
-        unsettled,
+        unsettled: followed.unsettled,
+        watched: followed.watched,
         guards: Vec::new(),
         unproxied: false,
     }

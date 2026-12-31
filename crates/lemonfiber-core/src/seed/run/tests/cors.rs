@@ -180,10 +180,91 @@ async fn with_no_front_door_address_nothing_is_written_and_the_pass_warns() {
     assert!(
         wiring.as_ref().is_some_and(|one| is_skipped(one)
             && fixed_by(one, "domain=")
-            && fixed_by(one, "up proxy")),
+            && fixed_by(one, "up proxy")
+            && broken_by(one, "from any origin")),
+        "{wiring:?}"
+    );
+    assert!(written(&http).is_empty(), "{:?}", http.requests());
+}
+
+/// With no front door address, what is said of the list is what was read of it: the origins
+/// it names, and nothing of them where it could not be read or there is nobody to ask it as.
+#[tokio::test]
+async fn with_no_front_door_address_only_what_was_read_of_the_list_is_said() {
+    for (name, administered, http, said) in [
+        (
+            "cors-nowhere-named",
+            true,
+            serving(&["http://192.168.1.9:5055"], true),
+            "from http://192.168.1.9:5055,",
+        ),
+        (
+            "cors-nowhere-silent",
+            true,
+            Fake::silent(),
+            "could not be read",
+        ),
+        (
+            "cors-nowhere-rehearsed",
+            false,
+            serving(OPEN, true),
+            "could not be read",
+        ),
+    ] {
+        let mut ctx = cors_ctx(name, administered, http.clone());
+        ctx.settings.household_host = None;
+        ctx.settings.household_domain = None;
+        ctx.dry_run = !administered;
+
+        let wiring = seeded(&ctx, &stack()).await;
+
+        assert!(
+            wiring.as_ref().is_some_and(|one| is_skipped(one)
+                && broken_by(one, said)
+                && !broken_by(one, "any origin")),
+            "{name}: {wiring:?}"
+        );
+        assert!(written(&http).is_empty(), "{name}");
+    }
+}
+
+/// Where two proxies front the household and nobody has chosen, the list is neither read nor
+/// written, and the pass names both and the command that chooses each.
+#[tokio::test]
+async fn two_proxies_nobody_chose_between_are_both_named_and_no_origin_is_claimed() {
+    let http = serving(CLOSED, true);
+    let ctx = unmoved_ctx("cors-two-proxies", true, http.clone());
+    crate::test_support::adapted::parts_recorded(&ctx);
+    let mut adapter = crate::test_support::a_placed("other-adapter", &["proxy.front"], Some(8080));
+    adapter.fronts = Some("other".to_owned());
+    let rival = crate::test_support::an_installed(
+        "other",
+        vec![crate::test_support::a_placed("other", &[], None), adapter],
+    );
+    let mut installed = crate::test_support::adapted::installed_parts();
+    installed.push(rival);
+    let fillers = fillers_beside(stack(), &installed, stack_root());
+
+    let wiring =
+        super::super::cors::seed_cors(&ctx, &stack(), &fillers, served(&stack()).as_ref()).await;
+
+    assert!(
+        wiring.as_ref().is_some_and(|one| is_skipped(one)
+            && broken_by(one, "Caddy")
+            && broken_by(one, "other the stand-in")
+            && broken_by(one, "neither read nor changed")
+            && !broken_by(one, "any origin")
+            && fixed_by(one, "lemonfiber wiring fill proxy.front caddy-adapter")
+            && fixed_by(one, "lemonfiber wiring fill proxy.front other-adapter")),
         "{wiring:?}"
     );
     assert!(http.requests().is_empty(), "{:?}", http.requests());
+}
+
+/// Whether `wiring` warns, saying `what` of what is wrong.
+fn broken_by(wiring: &Wiring, what: &str) -> bool {
+    matches!(&wiring.severity,
+        crate::seed::Severity::Warning { breakage, .. } if breakage.contains(what))
 }
 
 /// Whether `wiring` warns, naming `fix` in what it says to do.
@@ -289,7 +370,7 @@ async fn a_stack_with_no_door_or_a_door_with_no_port_names_no_origin() {
                 .is_some_and(|one| is_skipped(one) && fixed_by(one, "lan-host=")),
             "{name}: {wiring:?}"
         );
-        assert!(http.requests().is_empty(), "{name}: {:?}", http.requests());
+        assert!(written(&http).is_empty(), "{name}: {:?}", http.requests());
     }
 }
 

@@ -1,29 +1,105 @@
 //! What an install or an update does to the wiring.
 
+use std::collections::{BTreeMap, BTreeSet};
+
+use lemonfiber_core::wiring::{Contest, StandingBy};
+use lemonfiber_platform::shell::word;
+
 use super::super::super::Lines;
 
-/// Every ask of the stack's the install leaves contested, and what to do about it.
-///
-/// Nothing at all where it contests nothing, which is the common case and needs no
-/// line: this is a warning, and a warning printed on every install stops being read.
-pub(super) fn contesting(contests: &[lemonfiber_core::wiring::Contest], recorded: bool) -> Lines {
+/// The command that has `service` fill `capability`.
+fn choosing(capability: &str, service: &str) -> String {
+    format!(
+        "        lemonfiber wiring fill {} {}",
+        word(capability),
+        word(service)
+    )
+}
+
+/// What the install leaves to nobody until somebody chooses: what did it until then, what
+/// reaches nothing now, and the command of each choice; and apart from that, what goes on as
+/// it was last told and takes no change. Nothing where it leaves nothing so.
+pub(super) fn contesting(contests: &[Contest], recorded: bool) -> Lines {
+    let (going_on, stopping): (Vec<&Contest>, Vec<&Contest>) =
+        contests.iter().partition(|one| one.goes_on);
+    let does = if recorded { "does" } else { "would do" };
+    let stops = if recorded {
+        "did this and has stopped"
+    } else {
+        "does this now and would stop"
+    };
+    let takes = if recorded { "takes" } else { "would take" };
+    let mut lines = unsettled(
+        &stopping,
+        &format!("What nothing {does} until you choose:"),
+        stops,
+    );
+    lines.extend(unsettled(
+        &going_on,
+        &format!("What {takes} no change until you choose:"),
+        "goes on as it was last told",
+    ));
+    lines
+}
+
+/// `contests` under `heading`, each capability with what asks for it, how what fills it now
+/// `fares`, and the command of each choice.
+fn unsettled(contests: &[&Contest], heading: &str, fares: &str) -> Lines {
     let mut lines = Lines::default();
     if contests.is_empty() {
         return lines;
     }
-    lines.spaced(format!(
-        "    What {} contested, and reaches nothing until you choose:",
-        if recorded { "is now" } else { "it would leave" }
-    ));
+    lines.spaced(format!("    {heading}"));
+    let mut capabilities: BTreeMap<&str, Vec<&Contest>> = BTreeMap::new();
     for one in contests {
-        lines.put(format!(
-            "      {} asks for {} — claimed by {}",
-            one.by,
-            one.capability,
-            one.claimants.join(", ")
-        ));
+        capabilities
+            .entry(one.capability.as_str())
+            .or_default()
+            .push(one);
     }
-    lines.put("      Choose which fills it with `lemonfiber wiring fill`.");
+    for (capability, asked) in capabilities {
+        let by: Vec<&str> = asked.iter().map(|one| one.by.as_str()).collect();
+        lines.put(format!(
+            "      {capability}, asked for by {}",
+            by.join(", ")
+        ));
+        if let Some(now) = asked.iter().find_map(|one| one.now.as_ref()) {
+            lines.put(format!("        {} {fares}", now.called));
+        }
+        let offered: BTreeSet<&str> = asked
+            .iter()
+            .flat_map(|one| one.candidates.iter().map(|one| one.service.as_str()))
+            .collect();
+        for service in offered {
+            lines.put(choosing(capability, service));
+        }
+    }
+    lines
+}
+
+/// What the plugin can do and another service goes on doing until somebody chooses the
+/// plugin's, with the command that does; nothing where it can do nothing so.
+pub(super) fn standing_by(standing_by: &[StandingBy]) -> Lines {
+    let mut lines = Lines::default();
+    if standing_by.is_empty() {
+        return lines;
+    }
+    lines.spaced("    What it can do, and does nothing for until you choose it:");
+    for one in standing_by {
+        let (filler, candidate) = (&one.filler.called, &one.candidate);
+        lines.put(format!(
+            "      {}, which {filler} goes on doing",
+            one.capability
+        ));
+        if one.running == Some(false) {
+            lines.put(format!(
+                "        {filler} is not running, so nothing does this until you start {filler} \
+                 or choose {}",
+                candidate.called
+            ));
+        }
+        lines.put(choosing(&one.capability, &candidate.service));
+    }
     lines
 }
 

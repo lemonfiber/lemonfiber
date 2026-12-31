@@ -1,10 +1,11 @@
 {
   "api_version": 1,
   "data": {
-    "agreement": "229056d8-0622ed83-12feb78e-00000000",
+    "agreement": "229056d8-0622ed83-12feb78e-00000000-00000000-b913cc2c",
     "applied": false,
     "rehearsed": false,
     "substitution": {
+      "along": [],
       "asked_by": [
         "bindery"
       ],
@@ -25,8 +26,12 @@
       "now": "nzbhydra2",
       "setting": "indexer.search=nzbhydra2",
       "starts": [],
+      "starts_called": [],
       "stops": [
         "prowlarr"
+      ],
+      "stops_called": [
+        "Prowlarr"
       ],
       "was": "prowlarr",
       "why": null

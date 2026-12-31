@@ -291,16 +291,20 @@ fn substituting(applied: bool, leaves: Vec<Unfilled>) -> SubstitutionReport {
         rehearsed: false,
         ended: Vec::new(),
         unvetted: None,
+        created_again: Vec::new(),
         unran: Vec::new(),
         substitution: Substitution {
             capability: "indexer.search".to_owned(),
             was: Some("prowlarr".to_owned()),
             now: "nzbhydra2".to_owned(),
             asked_by: vec!["bindery".to_owned()],
+            along: Vec::new(),
             leaves_unfilled: leaves,
             leaves_behind: Vec::new(),
             stops: Vec::new(),
             starts: Vec::new(),
+            stops_called: Vec::new(),
+            starts_called: Vec::new(),
             setting: "indexer.search=nzbhydra2".to_owned(),
             why: None,
         },
@@ -309,6 +313,7 @@ fn substituting(applied: bool, leaves: Vec<Unfilled>) -> SubstitutionReport {
         guards: Vec::new(),
         signing_in: None,
         unsettled: Vec::new(),
+        watched: None,
     }
 }
 
@@ -437,16 +442,19 @@ fn a_choice_under_an_overlay_names_it_as_unvetted() {
 fn a_reading_says_which_parts_it_stops_and_starts_and_a_change_which_did_not() {
     let with_parts = |applied: bool| {
         let mut report = substituting(applied, Vec::new());
-        report.substitution.stops = vec!["prowlarr".to_owned()];
+        report.substitution.stops = vec!["prowlarr-adapter".to_owned(), "prowlarr".to_owned()];
         report.substitution.starts = vec!["jackett".to_owned()];
+        report.substitution.stops_called = vec!["Prowlarr".to_owned()];
+        report.substitution.starts_called = vec!["Jackett".to_owned()];
         report
     };
     let read = substituted(&with_parts(false)).text();
     assert!(
-        read.contains("stops    prowlarr, its configuration and data kept"),
+        read.contains("stops    Prowlarr, its configuration and data kept"),
         "{read}"
     );
-    assert!(read.contains("starts   jackett"), "{read}");
+    assert!(read.contains("starts   Jackett"), "{read}");
+    assert!(!read.contains("prowlarr-adapter"), "{read}");
     assert!(!read.contains("did not stop or start"), "{read}");
 
     let mut made = with_parts(true);
@@ -455,8 +463,8 @@ fn a_reading_says_which_parts_it_stops_and_starts_and_a_change_which_did_not() {
         because: "the container engine refused: busy".to_owned(),
     }];
     let said = substituted(&made).text();
-    assert!(said.contains("stopped  prowlarr"), "{said}");
-    assert!(said.contains("started  jackett"), "{said}");
+    assert!(said.contains("stopped  Prowlarr"), "{said}");
+    assert!(said.contains("started  Jackett"), "{said}");
     assert!(
         said.contains("prowlarr — the container engine refused: busy"),
         "{said}"
@@ -517,4 +525,31 @@ fn a_substitution_of_what_nothing_filled_names_no_service_it_was() {
         "{said}"
     );
     assert!(!said.contains("was "), "{said}");
+}
+
+/// What goes along is said, and of a household left between two servers one sentence is.
+#[test]
+fn signing_in_that_goes_along_and_two_servers_left_apart_are_said_once() {
+    let sentence = "With this choice the household watches from Emby and signs in there with an \
+                    account made in Emby itself, so nobody can be invited from lemonfiber.";
+    for (applied, moves) in [(false, "moves"), (true, "moved")] {
+        let mut report = substituting(applied, Vec::new());
+        report.substitution.along = vec![lemonfiber_core::wiring::Along {
+            capability: "identity.source".to_owned(),
+            was: Some("jellyfin-adapter".to_owned()),
+            called: "Emby".to_owned(),
+        }];
+        report.signing_in = Some(sentence.to_owned());
+
+        let said = substituted(&report).text();
+
+        assert!(
+            said.contains(&format!(
+                "signing in {moves} to Emby as well (identity.source)"
+            )),
+            "{said}"
+        );
+        assert_eq!(said.matches("household").count(), 1, "{said}");
+        assert!(said.contains("watches from Emby"), "{said}");
+    }
 }

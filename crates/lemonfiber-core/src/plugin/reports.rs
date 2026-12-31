@@ -57,6 +57,9 @@ pub struct Install {
     /// other, so installing it leaves the ask refused until somebody chooses — which is
     /// a change to what the stack does, and stated with the rest before it happens.
     pub contests: Vec<crate::wiring::Contest>,
+    /// Every capability its services provide that another service goes on filling until the
+    /// operator chooses the plugin's.
+    pub standing_by: Vec<crate::wiring::StandingBy>,
     /// Every ask its services would make, each with what it would reach and how that
     /// would be settled.
     pub asks: Vec<crate::wiring::Wired>,
@@ -332,6 +335,10 @@ pub struct Installs {
     /// rehearsal.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub unsettled: Vec<crate::model::Unsettled>,
+    /// What is said of each monitor the outside watcher lost to the act, its history with it,
+    /// or would lose on a reading, or why it kept one back. Absent where it lost none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub watched: Option<String>,
     /// Each of lemonfiber's own guards this run moved onto its plugin after its own
     /// change, or on a reading would move, for good and with no yes of its own; one it
     /// could not move stays on offer and says why.

@@ -186,7 +186,7 @@
       }
     },
     "unsettled": {
-      "description": "Each step that did not follow what this act did, with why and what to do about it. What it\ndid stands and is not undone for it, whether or not the act itself held, which\n`state` says. Absent where every such step came through, where the act owed none, and on a\nrehearsal.",
+      "description": "Each step that did not follow what this act did, with why and what to do about it, a\ncontainer the stack no longer holds among them that the backup stopped and that does not\nrun again. What it did stands and is not undone for it, whether or not the act itself\nheld, which `state` says. Absent where every such step came through, where the act owed\nnone, and on a rehearsal.",
       "type": "array",
       "items": {
         "$ref": "Unsettled.json"
@@ -208,6 +208,13 @@
         {
           "type": "null"
         }
+      ]
+    },
+    "watched": {
+      "description": "What is said of each monitor the outside watcher lost to the act, its history with it,\nor would lose on a reading, or why it kept one back. Absent where it lost none.",
+      "type": [
+        "string",
+        "null"
       ]
     }
   },
