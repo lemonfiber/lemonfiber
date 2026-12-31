@@ -18,7 +18,7 @@ use crate::backup::Relocation;
 use crate::error::codes::config::CONFIG_NOT_WRITTEN;
 use crate::error::codes::restore::{
     CLAIM_UNFORGOTTEN, CORRUPT, INCOMPATIBLE, NEEDS_REPOINT, NEWER_DATA, NOT_KEPT_HERE, NOT_OURS,
-    NOT_REPOINTED, NOT_RESTORED, NOWHERE_KEPT, TOO_NEW, UNSAFE,
+    NOT_REPOINTED, NOT_RESTORED, NOWHERE_KEPT, STILL_RUNNING, TOO_NEW, UNSAFE,
 };
 use crate::error::{Problem, Remedy, State};
 use crate::held::Refused;
@@ -284,9 +284,27 @@ pub(crate) fn needs_repoint(relocation: &Relocation) -> Problem {
     .with_detail(format!("was {}, now {}", relocation.was, relocation.now))
 }
 
+/// The refusal for a restore that would work inside a mount point while something may write there,
+/// or while nothing says that it does not, as `why` tells.
+pub(crate) fn still_written(why: &Refused) -> Problem {
+    Problem::new(
+        STILL_RUNNING,
+        "A restore would work in a directory something else may be writing to",
+        "One of the directories it replaces is a mount point, where the backup's files are put \
+         beside the ones they replace. lemonfiber does that only once Docker says that no \
+         container that may write there runs, whoever started it. Nothing was moved.",
+        Remedy::new("Stop what is named below, then run this again").with_detail("lemonfiber down"),
+    )
+    .in_state(State::Guided)
+    .with_detail(why.to_string())
+}
+
 /// The refusal for files of `service` that were not unpacked, or did not come back as the
 /// backup holds them.
 pub(crate) fn unreturned(service: &str, why: &Refused) -> Problem {
+    if matches!(why, Refused::Written { .. }) {
+        return still_written(why);
+    }
     Problem::new(
         CONFIG_NOT_WRITTEN,
         "The backup was not restored: a service's files could not be put back as they were",

@@ -13,7 +13,7 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use bollard::body_try_stream;
-use bollard::models::{ContainerCreateBody, HostConfig, Mount, MountType};
+use bollard::models::{ContainerCreateBody, ContainerSummary, HostConfig, Mount, MountType};
 use bollard::query_parameters::{
     CreateContainerOptionsBuilder, CreateImageOptionsBuilder, DownloadFromContainerOptionsBuilder,
     ListContainersOptionsBuilder, RemoveContainerOptionsBuilder, RemoveImageOptions,
@@ -25,9 +25,13 @@ use tokio::sync::mpsc::{channel, Receiver, Sender};
 use tokio_stream::wrappers::ReceiverStream;
 use tokio_stream::StreamExt as _;
 
-use lemonfiber_ports::docker::{Failure, Giving, Owner, Taking, Trees, Unmoved, TREES};
+use lemonfiber_ports::contained::{container, MOUNT_TABLE};
+use lemonfiber_ports::docker::{
+    Failure, Giving, Lifecycle, Owner, Taking, Trees, Unmoved, Writing, TREES,
+};
 
-use super::Daemon;
+use super::translate::lifecycle;
+use super::{Daemon, PROJECT_LABEL, SERVICE_LABEL};
 
 /// The label every container made here carries, its value the project it was made for.
 const LABEL: &str = "app.lemonfiber.files";
@@ -70,9 +74,46 @@ impl Trees for Daemon {
         write(self, owner, trees, giving).await
     }
 
+    async fn writing(&self) -> Result<Vec<Writing>, Failure> {
+        running(self).await
+    }
+
     async fn swept(&self, project: &str) -> Result<(), Failure> {
         swept(self, project).await
     }
+}
+
+/// Every container on this engine that is not stopped, but the one this process runs in.
+async fn running(daemon: &Daemon) -> Result<Vec<Writing>, Failure> {
+    let listed = daemon.every_container(daemon.client().await?).await?;
+    let itself = std::fs::read_to_string(MOUNT_TABLE).unwrap_or_default();
+    let itself = container(&itself);
+    let others = listed.into_iter();
+    let others = others.filter(|one| itself.is_none() || one.id != itself);
+    Ok(others.filter_map(writing).collect())
+}
+
+/// What `summary` writes of this machine, or nothing where it is stopped. A mount the engine
+/// does not call read-only is one it may write.
+fn writing(summary: ContainerSummary) -> Option<Writing> {
+    let is_still = matches!(
+        lifecycle(summary.state),
+        Lifecycle::Created | Lifecycle::Exited | Lifecycle::Dead
+    );
+    let labels = summary.labels.unwrap_or_default();
+    let label = |name: &str| labels.get(name).cloned().unwrap_or_default();
+    let names = summary.names.unwrap_or_default();
+    let name = names.first().map(|name| name.trim_start_matches('/'));
+    let mounts = summary.mounts.unwrap_or_default().into_iter();
+    (!is_still).then(|| Writing {
+        name: name.unwrap_or_default().to_owned(),
+        project: label(PROJECT_LABEL),
+        service: label(SERVICE_LABEL),
+        sources: mounts
+            .filter(|mount| mount.rw != Some(false))
+            .filter_map(|mount| mount.source.map(PathBuf::from))
+            .collect(),
+    })
 }
 
 /// Hand `taking` the archive of `trees`, through a container removed after.

@@ -25,7 +25,7 @@ use super::refusals::{needs_repoint, not_repointed, occupied};
 use super::refused::{unread, Refused};
 use super::reviving::{self, Standing};
 use super::settled::Settled;
-use super::whole::{followed, switched, Landed, Revoked};
+use super::whole::{followed, switched, unwritten, Landed, Revoked};
 use super::{awaiting, forgetting, household, inspect, keeping, naming, withheld, Report, RESTORE};
 
 /// What a restore is made from, and what it is judged by.
@@ -248,8 +248,10 @@ async fn placed(
         is_whole,
     };
     let is_protected = awaiting::noted(ctx, &restoring)?;
+    let places = copy.places();
+    unwritten(ctx, &places).await?;
     let forgot = forgetting::done(owed)?;
-    let landed = switched(paths, copy.places(), forgot, is_whole, (revoked, leaving))?;
+    let landed = switched(paths, places, forgot, is_whole, (revoked, leaving))?;
     Ok((landed, is_protected))
 }
 

@@ -109,8 +109,8 @@ fn not_kept(report: &Capture) -> Lines {
     let (left_out, listed) = (named(&report.left_out), named(&report.access_lists.found));
     if !left_out.is_empty() {
         lines.put(format!(
-            "Not in it, because a backup holds plain files alone and these are links, sockets or \
-             the like: {}.",
+            "Not in it, because these are links, sockets or the like and no plain files, or have a \
+             name a restore uses for its own: {}.",
             left_out.join(", ")
         ));
     }

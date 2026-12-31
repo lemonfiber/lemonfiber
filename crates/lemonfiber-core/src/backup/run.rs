@@ -100,8 +100,8 @@ pub struct Report {
     /// a listing names it. For a setup taken over, each is the host path it was looked for
     /// at.
     pub missing: Vec<String>,
-    /// Each symbolic link, socket and other entry that is neither a file nor a directory, by
-    /// service: a backup holds none.
+    /// Each symbolic link, socket and other entry that is neither a file nor a directory, and
+    /// each that has a name a restore uses for its own, by service: a backup holds none.
     pub left_out: Vec<Named>,
     /// The access lists of the services' files, which a backup does not hold.
     pub access_lists: AccessLists,

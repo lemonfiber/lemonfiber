@@ -136,7 +136,8 @@ async fn a_service_comes_back_as_it_was_and_nothing_else_is_left() {
         .collect();
     assert_eq!(raised, [Path::new("services/sonarr/helper")]);
 
-    let let_go = switched(&[staged])
+    let let_go = switched(engine.as_ref(), &[staged])
+        .await
         .ok()
         .and_then(|done| done.settle(TIME).ok());
     let standing = deleted(engine.as_ref(), &service.owner, let_go.unwrap_or_default()).await;
@@ -211,7 +212,7 @@ async fn a_directory_that_is_gone_is_made_and_one_the_copy_holds_nothing_of_is_l
         unreachable!("the copy goes where nothing is")
     };
     assert_eq!(staged.service.directories.len(), 1);
-    let Ok(done) = switched(&[staged]) else {
+    let Ok(done) = switched(engine.as_ref(), &[staged]).await else {
         unreachable!("nothing is in the way")
     };
     assert_eq!(names(&config.join("sonarr")), ["db", "helper"]);
@@ -337,12 +338,15 @@ async fn what_a_link_leads_to_is_never_emptied() {
 /// What a switch left at the top of a service's directory is in no copy of it, so a copy made
 /// with it there goes back.
 #[tokio::test]
-async fn what_a_switch_left_in_a_directory_is_in_no_copy_of_it() {
+async fn what_a_switch_left_in_a_directory_is_in_no_copy_of_it_and_named() {
     let (scratch, engine, service) = laid_out("left-out");
     let config = scratch.path().join("config/sonarr");
     write(&config.join(".kept-7/db"), "older");
     write(&config.join("deep/.kept-7/db"), "theirs");
     let archive = copy(&engine, &service).await;
+    let found = measured(engine.as_ref(), &service.standing()).await;
+    let named = found.map(|found| found.taken.apart).unwrap_or_default();
+    assert_eq!(named, [PathBuf::from("services/sonarr/.kept-7")]);
 
     let staged = stage(engine.as_ref(), &service, &archive, TIME, Arc::new(Unread)).await;
 
@@ -435,4 +439,82 @@ async fn a_place_whose_directory_cannot_be_made_is_refused_naming_it() {
         matches!(&refused, Err(Refused::Here { at, .. }) if at.starts_with(&mounts)),
         "{refused:?}"
     );
+}
+
+/// A container that writes a mount point could move a name of its own between a look at it and its
+/// use, so nothing is staged or switched there before it is stopped.
+#[tokio::test]
+async fn nothing_is_staged_or_switched_in_a_mount_point_while_its_service_runs() {
+    let (scratch, engine, service) = laid_out("mounted-running");
+    let archive = copy(&engine, &service).await;
+    let record = scratch.path().join("switching.json");
+    let mut service = service;
+    for directory in &mut service.directories {
+        let at = directory.place.at().to_path_buf();
+        directory.place = Place::mounted(at, Some(record.clone()));
+    }
+    let running = vec![crate::ports::docker::Writing {
+        name: "lemonfiber-sonarr-1".to_owned(),
+        project: "lemonfiber".to_owned(),
+        service: "sonarr".to_owned(),
+        sources: Vec::new(),
+    }];
+    let config = scratch.path().join("config/sonarr");
+    let before = names(&config);
+
+    engine.run(running.clone());
+    let refused = stage(engine.as_ref(), &service, &archive, TIME, Arc::new(Unread)).await;
+    assert!(
+        matches!(&refused, Err(Refused::Written { by, .. }) if by == "lemonfiber-sonarr-1"),
+        "{refused:?}"
+    );
+    assert_eq!(names(&config), before);
+
+    engine.run(Vec::new());
+    let staged = stage(engine.as_ref(), &service, &archive, TIME, Arc::new(Unread)).await;
+    let Ok(staged) = staged else {
+        unreachable!("nothing runs: {staged:?}")
+    };
+    engine.run(running);
+    let held = switched(engine.as_ref(), std::slice::from_ref(&staged)).await;
+    let Err(held) = held else {
+        unreachable!("its service runs again")
+    };
+    assert!(held.why.to_string().contains("lemonfiber-sonarr-1"));
+    assert!(held.astray.is_empty() && !record.exists());
+
+    engine.run(Vec::new());
+    assert!(switched(engine.as_ref(), &[staged]).await.is_ok());
+    assert!(record.exists());
+}
+
+/// What lies in a mount point is handed to the engine only once nothing may write there. The
+/// shared memory of a Linux machine is a mount point any user may write.
+#[cfg(target_os = "linux")]
+#[tokio::test]
+async fn what_lies_in_a_mount_point_something_writes_is_not_handed_over() {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    let (_scratch, engine, service) = laid_out("mounted-discarded");
+    let shared = Path::new("/dev/shm");
+    let at = shared.join(format!("lemonfiber-discarded-{}", std::process::id()));
+    write(&at.join("inside/file"), "theirs");
+    let mode = |mode| {
+        let set = std::fs::Permissions::from_mode(mode);
+        let _ = std::fs::set_permissions(at.join("inside"), set);
+    };
+    mode(0o500);
+    engine.run(vec![crate::ports::docker::Writing {
+        name: "files".to_owned(),
+        sources: vec![shared.to_path_buf()],
+        ..Default::default()
+    }]);
+
+    let stays = deleted(engine.as_ref(), &service.owner, vec![at.clone()]).await;
+
+    assert_eq!(engine.asked(), Vec::new());
+    assert_eq!(stays.is_empty(), !at.exists());
+    engine.run(Vec::new());
+    let _ = deleted(engine.as_ref(), &service.owner, vec![at.clone()]).await;
+    assert!(!at.exists());
 }

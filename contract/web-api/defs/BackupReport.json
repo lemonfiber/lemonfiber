@@ -8,7 +8,7 @@
       "$ref": "AccessLists.json"
     },
     "left_out": {
-      "description": "Each symbolic link, socket and other entry that is neither a file nor a directory, by\nservice: a backup holds none.",
+      "description": "Each symbolic link, socket and other entry that is neither a file nor a directory, and\neach that has a name a restore uses for its own, by service: a backup holds none.",
       "type": "array",
       "items": {
         "$ref": "ServiceFiles.json"

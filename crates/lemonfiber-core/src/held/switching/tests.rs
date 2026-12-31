@@ -379,6 +379,7 @@ fn a_record_that_names_anything_but_a_plain_entry_moves_nothing() {
             "a/b",
             "both/",
             ".kept-7",
+            ".Kept-7",
             RECORD,
             &absolute,
         ] {
@@ -451,6 +452,27 @@ fn a_link_where_a_switch_keeps_a_directory_moves_nothing() {
         assert_eq!(holds(&elsewhere), theirs, "{which}");
         assert_eq!(held(&place), new(), "{which}");
     }
+}
+
+/// A record that is a link names nothing, wherever the link leads, and is not written through.
+#[cfg(unix)]
+#[test]
+fn a_record_that_is_a_link_is_neither_read_nor_written() {
+    let scratch = Scratch::named("linked-record");
+    let place = merging(&scratch);
+    assert!(std::fs::create_dir(place.replaced()).is_ok());
+    let theirs = scratch.path().join("theirs");
+    let text = planted(place.at(), "both");
+    write(&theirs, &text);
+    assert!(std::os::unix::fs::symlink(&theirs, place.at().join(RECORD)).is_ok());
+
+    let found = Place::found(std::slice::from_ref(&place), TIME);
+    assert!(std::fs::remove_dir(place.replaced()).is_ok());
+    let refused = switch(vec![place.clone()]);
+
+    assert!(found.is_err() && refused.is_err());
+    assert_eq!(std::fs::read_to_string(&theirs).ok(), Some(text));
+    assert!(place.at().join("both").exists());
 }
 
 /// What nothing needs any more is answered for deletion: a directory of a switch's, no link a
@@ -673,4 +695,44 @@ fn a_switch_that_was_not_made_says_where_and_why() {
     };
 
     assert_eq!(refused.to_string(), "/s/sonarr: busy");
+}
+
+/// Where a file system takes several spellings for one name, any of them would lie where the
+/// switch keeps its own.
+#[test]
+fn a_reserved_name_is_one_in_every_spelling_a_file_system_may_take_for_it() {
+    for spelt in [
+        ".Replaced",
+        ".RESTORING",
+        ".Switching",
+        ".\u{17f}witching",
+        ".\u{212a}ept-7",
+        ".DISCARDED-7-2",
+        ".re\u{200c}placed",
+        ".replaced.",
+        ".replaced ",
+        ".replaced::$DATA",
+    ] {
+        assert!(Place::is_reserved(spelt.as_ref()), "{spelt:?}");
+        assert!(Place::is_ours(&format!("sonarr{spelt}")) || spelt.contains("witching"));
+    }
+    for other in [".replaced2", ".kept", ".Kept-safe", "Replaced", ".switch"] {
+        assert!(!Place::is_reserved(other.as_ref()), "{other:?}");
+    }
+}
+
+#[test]
+fn a_rename_takes_the_place_of_nothing() {
+    let scratch = Scratch::named("in-the-way");
+    let place = place(&scratch, "one", false);
+    write(&place.replaced(), "somebody's own");
+
+    let refused = switch(vec![place.clone()]).err();
+
+    assert!(refused.is_some_and(|refused| {
+        refused.why.kind() == std::io::ErrorKind::AlreadyExists && refused.astray.is_empty()
+    }));
+    assert_eq!(held(&place), old());
+    let theirs = std::fs::read_to_string(place.replaced());
+    assert_eq!(theirs.ok().as_deref(), Some("somebody's own"));
 }

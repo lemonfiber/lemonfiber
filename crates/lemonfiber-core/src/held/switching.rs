@@ -15,9 +15,11 @@ use serde::{Deserialize, Serialize};
 
 mod before;
 mod record;
+mod spelling;
 
 pub use before::{returned, Before};
 use record::Record;
+use spelling::folded;
 
 /// What the copy that is to go into a place is called, beside it or in it.
 const RESTORING: &str = "restoring";
@@ -73,16 +75,16 @@ impl Place {
     #[must_use]
     pub fn is_ours(name: &str) -> bool {
         Self::is_reserved(OsStr::new(name))
-            || name
+            || folded(name)
                 .rsplit_once('.')
                 .is_some_and(|(_, what)| is_given(what))
     }
 
     /// Whether `name` is one a switch gives in a directory whose entries it moves: no copy holds
-    /// an entry of that name at its top.
+    /// an entry of that name at its top. A name a file system may take for one of them is one.
     #[must_use]
     pub fn is_reserved(name: &OsStr) -> bool {
-        let name = name.to_string_lossy();
+        let name = folded(&name.to_string_lossy());
         name == RECORD || name == WRITING || name.strip_prefix('.').is_some_and(is_given)
     }
 
@@ -165,6 +167,12 @@ impl Place {
     /// Whether the copy is staged in the directory and its entries are switched one by one.
     fn is_within(&self) -> bool {
         self.how != How::Renamed
+    }
+
+    /// Whether the directory is a mount point.
+    #[must_use]
+    pub const fn is_mounted(&self) -> bool {
+        matches!(self.how, How::Emptied(_))
     }
 
     /// The file a switch within the directory is recorded in, where it has one.
@@ -283,6 +291,11 @@ impl Place {
         }
         self.stands(&staged)?;
         let (mut before, after) = (self.entries()?, names(&staged)?);
+        if let Some(own) = after.iter().find(|name| Self::is_reserved(name)) {
+            let at = staged.join(own);
+            let why = format!("{} has a name only a switch gives", at.display());
+            return Err(Error::new(ErrorKind::InvalidData, why));
+        }
         if self.how == How::Merged {
             before.retain(|name| after.contains(name));
         }
@@ -342,8 +355,12 @@ impl Place {
         gone(std::fs::remove_dir(self.named(REPLACED)))
     }
 
-    /// Take away the record of a switch inside this directory.
-    fn ended(&self) -> Result<()> {
+    /// Take away the record of a switch inside this directory, after which nothing puts it back.
+    ///
+    /// # Errors
+    ///
+    /// What the platform said where it could not be.
+    pub fn ended(&self) -> Result<()> {
         self.record()
             .map_or(Ok(()), |file| record::end(&file, &self.at))
     }
@@ -426,9 +443,13 @@ pub fn switch(places: Vec<Place>) -> std::result::Result<Switched, Unswitched> {
 }
 
 impl Switched {
-    /// Make each of `renames`, noting each once it is made.
+    /// Make each of `renames`, noting each once it is made. None takes the place of anything.
     fn moved(&mut self, renames: Vec<Rename>) -> Result<()> {
         for rename in renames {
+            if there(&rename.1) {
+                let why = format!("something lies at {} already", rename.1.display());
+                return Err(Error::new(ErrorKind::AlreadyExists, why));
+            }
             std::fs::rename(&rename.0, &rename.1)?;
             self.done.push(rename);
         }

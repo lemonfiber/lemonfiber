@@ -208,7 +208,7 @@ async fn put_in_place(
         rewritten(ctx, &staged, &service.owner.service, one).await?;
     }
     let mut let_go = staged.discarded.clone();
-    let done = switched(&[staged]).map_err(said)?;
+    let done = switched(engine, &[staged]).await.map_err(said)?;
     let_go.extend(done.settle(time).map_err(said)?);
     deleted(engine, &service.owner, let_go).await;
     Ok(())

@@ -32,7 +32,7 @@ pub use held::{
 };
 pub use locations::{Locations, Mount, Presence};
 pub use target::{chosen, Choice, Origin, Reach, Target, DEFAULT_CONTEXT};
-pub use trees::{Giving, Owner, Taking, Trees, Unmoved, TREES};
+pub use trees::{Giving, Owner, Taking, Trees, Unmoved, Writing, TREES};
 
 /// What a container is doing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

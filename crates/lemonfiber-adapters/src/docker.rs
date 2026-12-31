@@ -186,7 +186,7 @@ impl Daemon {
     /// when something outside the project is built on it, and a list narrowed to the
     /// project could never report that.
     ///
-    /// Handed the client rather than asking for one. Its only caller is already
+    /// Handed the client rather than asking for one. Each caller is already
     /// holding it, and the connection is settled once and kept — so asking again
     /// could only ever succeed, which would leave a refusal here that nothing can
     /// reach and therefore nothing has ever checked.

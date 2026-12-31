@@ -27,9 +27,6 @@ const PROJECT: Duration = Duration::from_secs(120);
 /// How long one container is given to stop, and the engine to say what runs.
 const CONTAINER: Duration = Duration::from_secs(60);
 
-/// Where Docker Desktop puts this machine's own paths.
-const DESKTOP: &str = "/host_mnt";
-
 /// One reading of the settings, with the services the forms come to under it.
 struct Reading {
     ctx: Arc<Ctx>,
@@ -241,9 +238,7 @@ const fn runs(container: &Container) -> bool {
 fn lies_on(container: &Container, root: &Path) -> bool {
     container.mounts.iter().any(|mount| {
         let source = &mount.source;
-        let here = source.strip_prefix(DESKTOP);
-        source.starts_with(root)
-            || here.is_ok_and(|rest| Path::new("/").join(rest).starts_with(root))
+        source.starts_with(root) || crate::within::as_here(source).starts_with(root)
     })
 }
 

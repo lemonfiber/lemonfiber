@@ -565,7 +565,7 @@ fn a_capture_names_each_file_it_does_not_hold_or_not_wholly() {
     })
     .text();
     for part in [
-        "links, sockets or the like: services/sonarr/current.",
+        "a restore uses for its own: services/sonarr/current.",
         "more rights than now: services/sonarr/shared.db.",
         "look into a directory of seerr",
     ] {

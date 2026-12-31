@@ -20,6 +20,7 @@ use crate::archive::Archiving;
 use crate::config::paths::Paths;
 use crate::error::{Diagnose as _, Problem};
 use crate::held::switching::{returned, settled, switch, Before, Place, Unswitched};
+use crate::ports::docker::Writing;
 use crate::seed::run::owning::Replaced;
 use crate::{device_keys, keys};
 use lemonfiber_platform::fs::{sync_everything, write_owner_only};
@@ -27,7 +28,7 @@ use lemonfiber_platform::fs::{sync_everything, write_owner_only};
 use super::copy::emptied;
 use super::household::Leaving;
 use super::owing;
-use super::refusals::{astray, not_switched, unmended, unrestored};
+use super::refusals::{astray, not_switched, still_written, unmended, unrestored};
 use super::refused::Refused;
 use super::{awaiting, RESTORE};
 
@@ -125,18 +126,40 @@ pub(super) fn switched(
     })
 }
 
+/// Hold that no container that is not stopped may write a mount point of `places`, whoever
+/// started it, and that none of the stack's own runs where one is among them.
+///
+/// # Errors
+///
+/// Returns the refusal, with nothing moved.
+pub(super) async fn unwritten(ctx: &Ctx, places: &[Place]) -> Result<(), Box<Problem>> {
+    let is_ours = |one: &Writing| one.project == ctx.settings.project;
+    let engine = ctx.seams.trees.as_ref();
+    let held = crate::held::still::unwritten(engine, places, is_ours).await;
+    held.map_err(|why| Box::new(still_written(&why)))
+}
+
 impl Landed {
     /// Let go of what was replaced and delete it with `discarded`, and answer what still stands.
-    /// The restore is over: its record goes.
+    /// The restore is over: its record goes, once that of every switch inside a directory has. What
+    /// it replaced inside a mount point something may write by now is left there and answered.
     pub(super) async fn settled(self, ctx: &Ctx, mut discarded: Vec<PathBuf>) -> Vec<PathBuf> {
-        let mut standing = Vec::new();
-        match settled(&self.places, ctx.stamp().seconds()) {
+        let is_over = self.places.iter().all(|place| place.ended().is_ok());
+        let is_still = unwritten(ctx, &self.places).await.is_ok();
+        let (places, written): (Vec<Place>, Vec<Place>) = self
+            .places
+            .into_iter()
+            .partition(|place| is_still || !place.is_mounted());
+        let mut standing: Vec<PathBuf> = written.iter().map(Place::replaced).collect();
+        match settled(&places, ctx.stamp().seconds()) {
             Ok(let_go) => discarded.extend(let_go),
-            Err(_) => standing.extend(self.places.iter().map(Place::replaced)),
+            Err(_) => standing.extend(places.iter().map(Place::replaced)),
         }
         standing.retain(|path| path.symlink_metadata().is_ok());
         standing.extend(emptied(ctx, discarded).await);
-        let _ = std::fs::remove_file(&self.record);
+        if is_over {
+            let _ = std::fs::remove_file(&self.record);
+        }
         standing
     }
 }
@@ -251,6 +274,8 @@ async fn put_right(ctx: &Ctx, archives: &Archiving) -> Result<(), Box<Problem>> 
     let Some(record) = Record::read(&at).map_err(|why| refused(&why))? else {
         return Ok(());
     };
+    let places: Vec<Place> = record.before.iter().map(|one| one.place.clone()).collect();
+    unwritten(ctx, &places).await?;
     let time = ctx.stamp().seconds();
     if record.stage == Stage::Switching {
         let discarded = returned(&record.before, time).map_err(|why| refused(&why))?;
@@ -269,7 +294,7 @@ async fn put_right(ctx: &Ctx, archives: &Archiving) -> Result<(), Box<Problem>> 
     }
     let landed = Landed {
         record: at,
-        places: record.before.into_iter().map(|one| one.place).collect(),
+        places,
         revoked: record.revoked,
     };
     let Revoked {

@@ -17,7 +17,7 @@ use crate::error::codes::config::CONFIG_NOT_WRITTEN;
 use crate::error::codes::life::RUN_STILL_GOING;
 use crate::error::codes::restore::{CLAIM_UNFORGOTTEN, NOT_RESTORED};
 use crate::held::switching::{switch, Before, Place, Unswitched};
-use crate::ports::docker::{Health, Lifecycle};
+use crate::ports::docker::{Health, Lifecycle, Writing};
 use crate::ports::hosting::{Manager, Standing};
 use crate::ports::{Host, Narrator};
 use crate::seed::run::owning::Replaced;
@@ -543,4 +543,99 @@ async fn whom_a_restore_put_back_had_to_keep_out_is_owed_only_where_an_earlier_o
 
         assert_eq!(at.exists(), stood);
     }
+}
+
+/// The machine with `sonarr` on a mount point, and its engine.
+fn mounted(mut machine: Machine) -> (Machine, Arc<Handing>) {
+    let engine = Handing::willing();
+    machine.ctx.seams.trees = Arc::<Handing>::clone(&engine);
+    let at = machine.paths.service_config().join("sonarr");
+    let place = Place::mounted(at, Some(machine.paths.switching()));
+    write(&place.staged().join("db"), "restored");
+    if let Some(first) = machine.places.first_mut() {
+        *first = place;
+    }
+    (machine, engine)
+}
+
+/// A container somebody else started, which may write everything there is.
+fn somebodys() -> Vec<Writing> {
+    vec![Writing {
+        name: "files".to_owned(),
+        sources: vec![PathBuf::from("/")],
+        ..Writing::default()
+    }]
+}
+
+/// Cut off at either stage, a restore into a mount point is settled only once nothing writes
+/// there, and what stands is untouched until then.
+#[tokio::test]
+async fn a_restore_cut_off_in_a_mount_point_waits_for_what_writes_there_to_stop() {
+    for (stage, holds) in [
+        (Stage::Switching, ["old", "", "old"]),
+        (Stage::Switched, ["restored", "restored", "restored"]),
+    ] {
+        let (machine, engine) = mounted(Machine::staged());
+        machine.recorded(stage, &machine.baseline());
+        machine.cut_off_after(3);
+        let before = machine.holds();
+        engine.run(somebodys());
+
+        let refused = mended(&acting(), &machine.ctx).await.err();
+
+        let Some(refused) = refused else {
+            unreachable!("something may write there")
+        };
+        assert_eq!(refused.code, crate::error::codes::restore::STILL_RUNNING);
+        assert!(refused.detail.is_some_and(|named| named.contains("files")));
+        assert_eq!(machine.holds(), before);
+        assert!(machine.paths.restoring().exists());
+
+        engine.run(Vec::new());
+        let settled = mended(&acting(), &machine.ctx).await;
+        assert!(settled.is_ok(), "{settled:?}");
+        assert_eq!(machine.holds(), some(holds));
+        assert!(!machine.paths.restoring().exists() && !machine.paths.switching().exists());
+    }
+}
+
+/// Something that began to write once every part was in place: what was replaced there is left and
+/// answered, and no later act puts it back over what the restore brought.
+#[tokio::test]
+async fn what_was_replaced_where_something_writes_again_is_left_and_named() {
+    let (machine, engine) = mounted(Machine::staged());
+    machine.recorded(Stage::Switched, &machine.baseline());
+    machine.cut_off_after(3);
+    engine.run(somebodys());
+    let landed = Landed {
+        record: machine.paths.restoring(),
+        places: machine.places.clone(),
+        revoked: Revoked::default(),
+    };
+
+    let standing = landed.settled(&machine.ctx, Vec::new()).await;
+
+    let replaced = machine.places.first().map(Place::replaced);
+    assert_eq!(standing.first(), replaced.as_ref());
+    assert_eq!(machine.holds(), some(["restored", "restored", "restored"]));
+    assert!(!machine.paths.restoring().exists() && !machine.paths.switching().exists());
+}
+
+/// While the record of a switch inside a directory stays, so does that of the restore: the next
+/// command tries again instead of taking the switch back.
+#[tokio::test]
+async fn a_restore_is_not_over_while_a_record_of_a_switch_would_not_go() {
+    let machine = Machine::staged();
+    machine.recorded(Stage::Switched, &machine.baseline());
+    let within = machine.paths.config_dir().join(".switching");
+    assert!(std::fs::create_dir(within).is_ok());
+    let landed = Landed {
+        record: machine.paths.restoring(),
+        places: machine.places.clone(),
+        revoked: Revoked::default(),
+    };
+
+    let _ = landed.settled(&machine.ctx, Vec::new()).await;
+
+    assert!(machine.paths.restoring().exists());
 }
