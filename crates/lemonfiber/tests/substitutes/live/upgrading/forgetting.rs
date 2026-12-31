@@ -84,7 +84,8 @@ fn typed(shell: &[&str], command: &str, (within, file): (&Path, Option<&Path>)) 
         None => typing.env_remove("COMPOSE_FILE"),
     };
     let ran = typing.output();
-    println!("{program} {command} in {within:?} with {file:?}: {ran:?}");
+    let from = within.display();
+    println!("{program} {command} in {from} with {file:?}: {ran:?}");
     ran.ok()
 }
 
