@@ -35,7 +35,7 @@
     },
     {
       "path": "books.curate/v1/conformance.json",
-      "sha256": "e0588dd526128e3c9d02d509bead8c6199da06ef82b411580e7e429b2a779f09"
+      "sha256": "abb3f2f914debda88507898c9054aaa93a8543d5bb2bc8491796e76263e69ac1"
     }
   ],
   "major": 1
