@@ -55,13 +55,22 @@ fn plan() -> crate::stack::closure::Plan {
     }
 }
 
+/// The action a run is of: a start of whole forms where `starting`, a teardown otherwise.
+const fn acting(starting: bool) -> crate::stack::compose::Action {
+    if starting {
+        crate::stack::compose::Action::Up
+    } else {
+        crate::stack::compose::Action::Down
+    }
+}
+
 /// Prepare the project of the stack this build carries for a run, starting where
 /// `starting`.
 async fn preparing(ctx: &Ctx, starting: bool) -> bool {
     let Some(manifest) = manifest() else {
         return false;
     };
-    super::prepared(ctx, &manifest, &plan(), starting)
+    super::prepared(ctx, &manifest, &plan(), &acting(starting))
         .await
         .is_ok()
 }

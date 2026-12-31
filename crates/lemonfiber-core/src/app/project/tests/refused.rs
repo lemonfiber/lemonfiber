@@ -5,7 +5,7 @@ use std::path::Path;
 
 use lemonfiber_fixtures::ports::STAMPED;
 
-use super::{machine, manifest, plan};
+use super::{acting, machine, manifest, plan};
 use crate::app::Ctx;
 
 /// A directory standing where the file `at` goes.
@@ -31,7 +31,7 @@ async fn preparing(ctx: &Ctx) -> bool {
     let Some(manifest) = manifest() else {
         return false;
     };
-    super::super::prepared(ctx, &manifest, &plan(), false)
+    super::super::prepared(ctx, &manifest, &plan(), &acting(false))
         .await
         .is_ok()
 }

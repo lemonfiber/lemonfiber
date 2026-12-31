@@ -185,8 +185,7 @@ pub(super) async fn compose(
         &ctx.settings.unmanaged,
     )
     .map_err(|err| Box::new(err.problem()))?;
-    let prepared =
-        super::super::project::prepared(ctx, &manifest, &plan, super::starts(action)).await?;
+    let prepared = super::super::project::prepared(ctx, &manifest, &plan, action).await?;
     edits.extend(prepared.edits);
     plan.profiles.extend(prepared.hosting);
     let project = prepared.project;

@@ -34,6 +34,7 @@ pub(super) async fn recorded(
             ))
         },
     )?;
+    super::super::super::project::plugin_joined(ctx);
     account.install.recorded = true;
     crate::settings::before::discarded(ctx, would);
     let opened = crate::seed::run::owning::read_open(would, &account.install.proofs);

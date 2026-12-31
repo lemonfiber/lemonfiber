@@ -1,7 +1,7 @@
 //! A data root the setting names that is refused: no project is written from it, a start
 //! over it is refused naming it, and a run that starts nothing still goes ahead.
 
-use super::{machine, manifest, plan};
+use super::{acting, machine, manifest, plan};
 use crate::app::Ctx;
 use crate::error::codes::storage::ROOT_REFUSED;
 use lemonfiber_fixtures::ports::STAMPED;
@@ -12,7 +12,7 @@ const REFUSED: &str = "nfs://nas local/volume1";
 /// What preparing the project for a run, starting where `starting`, came to.
 async fn preparing(ctx: &Ctx, starting: bool) -> Result<(), String> {
     let manifest = manifest().ok_or_else(String::new)?;
-    super::super::prepared(ctx, &manifest, &plan(), starting)
+    super::super::prepared(ctx, &manifest, &plan(), &acting(starting))
         .await
         .map(|_| ())
         .map_err(|problem| problem.code.to_string())

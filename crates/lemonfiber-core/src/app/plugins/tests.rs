@@ -598,6 +598,7 @@ mod gating;
 mod guarded;
 mod healthy;
 mod installing;
+mod joining;
 mod offline;
 mod proving;
 mod pulling;
