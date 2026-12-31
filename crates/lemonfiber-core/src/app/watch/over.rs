@@ -12,14 +12,15 @@ use futures_util::future::join_all;
 use crate::error::Problem;
 use crate::journal::Kind;
 use crate::model::{Unguarded, Unstopped};
-use crate::ports::docker::Container;
+use crate::ports::docker::{Container, Mounted};
 use crate::ports::filesystem::{Presence, Volume};
+use crate::project::entry::LIBRARY_TARGET;
 
 use super::super::engine::grounded::{self, Standing};
 use super::super::Ctx;
 use super::asking::PATIENCE;
 pub(in crate::app) use super::held::Halt;
-use super::held::{lies_on, named, ran, reached, running, stopped, stopping};
+use super::held::{here, lies_on, named, ran, reached, running, stopped, stopping};
 use super::recording;
 
 /// How many times what runs over a missing location is stopped: the engine may still be
@@ -243,10 +244,12 @@ impl<'a> Over<'a> {
     /// nothing where the engine does not say.
     async fn mounting(&self) -> Option<(Vec<Container>, Vec<Container>)> {
         let running = running(self.ctx).await?;
+        let over = join_all(running.iter().map(|one| self.lies_over(one))).await;
         Some(
             running
                 .into_iter()
-                .filter(|one| lies_on(one, self.root))
+                .zip(over)
+                .filter_map(|(one, over)| over.then_some(one))
                 .partition(|one| {
                     self.services
                         .as_ref()
@@ -255,10 +258,26 @@ impl<'a> Over<'a> {
         )
     }
 
+    /// Whether `container` is over the location: by the path the engine says, or, where that is
+    /// nowhere on this machine by any name known for it, by holding it where every service has
+    /// its library.
+    async fn lies_over(&self, container: &Container) -> bool {
+        if lies_on(container, self.root) {
+            return true;
+        }
+        let library = |one: &&Mounted| one.destination.starts_with(LIBRARY_TARGET);
+        let Some(library) = container.mounts.iter().find(library) else {
+            return false;
+        };
+        let named = here(&library.source);
+        let looks = join_all(named.iter().map(|one| self.presence(one))).await;
+        looks.iter().all(|look| *look == Some(Presence::Gone))
+    }
+
     /// How `container` sees the location, held to a second directory of this machine it has
     /// mounted: where it numbers that one's volume otherwise too, its numbers say nothing.
     async fn sees(&self, container: &Container) -> Sees {
-        let over = |one: &&crate::ports::docker::Mounted| one.source.starts_with(self.root);
+        let over = |one: &&Mounted| one.source.starts_with(self.root);
         let data = container.mounts.iter().find(over);
         let beside = container.mounts.iter().find(|one| !over(one));
         let (Some(data), Some(beside)) = (data, beside) else {
@@ -298,9 +317,14 @@ impl<'a> Over<'a> {
 
     /// The volume `path` is on here, where this machine says it in time.
     async fn volume(&self, path: &Path) -> Option<Presence> {
-        let looking = self.ctx.seams.volume.presence(path);
-        let found = tokio::time::timeout(PATIENCE, looking).await.ok()?;
+        let found = self.presence(path).await?;
         matches!(found, Presence::On(_)).then_some(found)
+    }
+
+    /// What is at `path` here, where this machine says it in time.
+    async fn presence(&self, path: &Path) -> Option<Presence> {
+        let looking = self.ctx.seams.volume.presence(path);
+        tokio::time::timeout(PATIENCE, looking).await.ok()
     }
 }
 

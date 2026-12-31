@@ -302,14 +302,40 @@ const fn runs(container: &Container) -> bool {
 pub(super) fn lies_on(container: &Container, root: &Path) -> bool {
     let named = [Some(root.to_path_buf()), on_a_drive(root)];
     container.mounts.iter().any(|mount| {
-        let source = &mount.source;
-        let inside = DESKTOP
-            .iter()
-            .filter_map(|desktop| source.strip_prefix(desktop).ok())
-            .map(|rest| Path::new("/").join(rest));
-        std::iter::once(source.clone())
-            .chain(inside)
+        said(&mount.source)
             .any(|source| named.iter().flatten().any(|root| source.starts_with(root)))
+    })
+}
+
+/// `source` as the engine says it, and without the name Docker Desktop has for this machine.
+fn said(source: &Path) -> impl Iterator<Item = PathBuf> + '_ {
+    let inside = DESKTOP
+        .iter()
+        .filter_map(|desktop| source.strip_prefix(desktop).ok())
+        .map(|rest| Path::new("/").join(rest));
+    std::iter::once(source.to_path_buf()).chain(inside)
+}
+
+/// Each path of this machine `source` may be, with `/d/Media` as `D:\Media` too.
+pub(super) fn here(source: &Path) -> Vec<PathBuf> {
+    said(source)
+        .flat_map(|one| {
+            let lettered = lettered(&one);
+            std::iter::once(one).chain(lettered)
+        })
+        .collect()
+}
+
+/// `path` as the lettered drive its first directory names, where that is one letter.
+fn lettered(path: &Path) -> Option<PathBuf> {
+    let (letter, rest) = path.to_str()?.strip_prefix('/')?.split_once('/')?;
+    let named = letter.len() == 1 && letter.chars().all(|one| one.is_ascii_alphabetic());
+    named.then(|| {
+        PathBuf::from(format!(
+            "{}:\\{}",
+            letter.to_ascii_uppercase(),
+            rest.replace('/', "\\")
+        ))
     })
 }
 

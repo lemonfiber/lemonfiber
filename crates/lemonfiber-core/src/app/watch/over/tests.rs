@@ -17,7 +17,7 @@ use crate::ports::process::Output;
 use crate::ports::Narrator;
 use crate::test_support::{a_context, refused, spoke, Holds as _, Reporting};
 use lemonfiber_fixtures::heard::Heard;
-use lemonfiber_fixtures::mounted::Drive;
+use lemonfiber_fixtures::mounted::{Drive, Mounts};
 use lemonfiber_fixtures::scratch::Scratch;
 use lemonfiber_fixtures::support::Recording;
 
@@ -350,6 +350,59 @@ async fn a_drive_that_was_away_and_is_there_again_means_a_restart() {
             Some("docker restart id-jellyfin"),
             "{named}"
         );
+    }
+}
+
+/// A container holding its library at a path that is nowhere on this machine is over the missing
+/// drive under a name nothing here knows, and is stopped; one whose path is here, does not
+/// answer, or is not its library, is left running.
+#[tokio::test(start_paused = true)]
+async fn a_library_at_a_path_nothing_here_knows_counts_as_over_the_missing_drive() {
+    for (source, destination, there, stopped) in [
+        ("/vm/drives/d/Media", "/data", None, true),
+        ("/vm/drives/d/Media", "/data/media", None, true),
+        ("/run/desktop/mnt/host/e/Films/New", "/data", None, true),
+        (
+            "/run/desktop/mnt/host/e/Films/New",
+            "/data",
+            Some(("E:\\Films\\New", Presence::On(4))),
+            false,
+        ),
+        (
+            "/srv/other",
+            "/data",
+            Some(("/srv/other", Presence::On(4))),
+            false,
+        ),
+        (
+            "/srv/other",
+            "/data",
+            Some(("/srv/other", Presence::Unknown)),
+            false,
+        ),
+        ("/vm/drives/d/config", "/config", None, false),
+    ] {
+        let mut machine = machine("over-unplaced", &[], spoke(""), None);
+        machine.ctx.seams.engine = Arc::new(
+            Reporting::holding(&["jellyfin"], Lifecycle::Running, Health::Healthy)
+                .mounting(&[(source, destination)]),
+        );
+        let mounts = Arc::new(Mounts::default());
+        mounts.mounted("/", Presence::Gone);
+        mounts.mounted("", Presence::Gone);
+        if let Some((at, found)) = there {
+            mounts.mounted(at, found);
+        }
+        machine.ctx.seams.volume = mounts;
+
+        let ended = stopping(&machine, vec![Presence::Gone]).await;
+
+        assert_eq!(
+            matches!(&ended, Ended::Stopped(halt) if halt.services == ["jellyfin"]),
+            stopped,
+            "{source} at {destination}, {there:?}"
+        );
+        assert_eq!(told(&machine.runner).is_empty(), !stopped, "{source}");
     }
 }
 
