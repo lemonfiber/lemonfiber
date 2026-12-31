@@ -36,7 +36,7 @@ use crate::ports::registry::familiar;
 use crate::ports::Narrator;
 
 mod once;
-pub(crate) use once::{fetched, one_off};
+pub(crate) use once::one_off;
 pub use once::{Fetching, GivenUp};
 
 /// What the container engine writes before the wait a registry that refused an image for

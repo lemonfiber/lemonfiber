@@ -255,7 +255,7 @@ pub async fn start_progress(
     let progress = ctx
         .seams
         .runner
-        .stream(&command)
+        .stream(&ctx.carrying.without(&command))
         .await
         .map_err(|err| Box::new(err.problem()))?;
     Ok((progress, held))
@@ -290,6 +290,7 @@ pub async fn started(
         ..
     } = readied(ctx, forms, &action, false).await?;
     report.status = status;
+    report.carried_over = ctx.carrying.taken();
     let earlier = before.followed().clone();
     report.unsettled = crate::seed::run::left(earlier.unsettled, report.guards.iter());
     report.watched = crate::seed::run::lost(earlier.watched, report.guards.iter());

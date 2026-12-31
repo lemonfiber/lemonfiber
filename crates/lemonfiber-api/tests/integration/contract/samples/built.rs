@@ -258,6 +258,7 @@ pub(super) fn a_substitution() -> SubstitutionReport {
         ended: Vec::new(),
         unvetted: None,
         created_again: Vec::new(),
+        carried_over: lemonfiber_core::model::CarriedOver::default(),
         restarts: Vec::new(),
         unran: Vec::new(),
         substitution: Substitution {

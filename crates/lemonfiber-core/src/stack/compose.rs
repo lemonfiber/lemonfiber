@@ -9,12 +9,16 @@
 //! Profiles arrive already resolved and narrowed. Nothing here knows what a
 //! service is.
 
+use std::collections::BTreeSet;
 use std::path::Path;
 
 use crate::config::Settings;
 use crate::platform::Environment;
 
 use super::closure::Plan;
+
+/// What only a start tells Compose: to leave what it starts running.
+const STARTING: &str = "--detach";
 
 /// What to do with the profiles in a plan.
 ///
@@ -89,7 +93,7 @@ impl Action {
             }
             argv
         };
-        let starting = || creating(&["up", "--detach"]);
+        let starting = || creating(&["up", STARTING]);
         match self {
             Self::Up => starting(),
             Self::Start(services) => fenced(starting(), services),
@@ -198,6 +202,19 @@ pub fn build(
 
     argv.extend(action.argv(settings.reaching.allows(crate::config::REACH_REGISTRY_KEY)));
     argv
+}
+
+/// `command`, one [`build`] made of a start, creating no container of any of `services`; any
+/// other command as it is.
+pub(crate) fn without(command: &[String], services: &BTreeSet<String>) -> Vec<String> {
+    let mut command = command.to_vec();
+    let start = command.iter().position(|word| word == STARTING);
+    if let Some(at) = start {
+        for service in services {
+            command.insert(at + 1, format!("--scale={service}=0"));
+        }
+    }
+    command
 }
 
 #[cfg(test)]

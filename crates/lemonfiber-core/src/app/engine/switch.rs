@@ -242,6 +242,7 @@ async fn moving(
         guards,
         installing: Vec::new(),
         restarts: Vec::new(),
+        carried_over: crate::model::CarriedOver::default(),
         created_again: crate::app::project::loose(ctx, &addressed, &networking.taken(&sweep)).await,
         swept: networking.swept_with(&sweep),
         left_over: networking.left_over(&sweep),
@@ -279,6 +280,8 @@ async fn moving(
     sweep.taken_away(ctx).await;
     copies.made(ctx).await?;
     let held = renewal.carried_out(ctx).await?.installing(installed);
+    let command = ctx.carrying.without(&command);
+    report.carried_over = ctx.carrying.taken();
     let ran = super::registry::ran(ctx.narrator.as_ref(), &|| ctx.seams.runner.run(&command)).await;
     let started = super::first::ran_or_judged(ctx, ran, Some((&held, &addressed))).await?;
     report.status = started.status;

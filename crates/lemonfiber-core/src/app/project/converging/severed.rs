@@ -16,7 +16,7 @@ use crate::project::document::named;
 use crate::stack::compose::Action;
 
 /// Whether `container` holds no process: one paused is not stopped.
-fn stopped(container: &Container) -> bool {
+pub(in crate::app::project) fn stopped(container: &Container) -> bool {
     matches!(
         container.lifecycle,
         Lifecycle::Created | Lifecycle::Exited | Lifecycle::Dead

@@ -27,7 +27,7 @@ pub(super) async fn recreated(ctx: &Ctx, services: &[String]) -> Result<(), Box<
 }
 
 /// The command `action` is, aimed at `services` of the project as written.
-pub(super) fn aimed(ctx: &Ctx, services: &[String], action: &Action) -> Vec<String> {
+pub(crate) fn aimed(ctx: &Ctx, services: &[String], action: &Action) -> Vec<String> {
     let stack = super::directory(ctx).unwrap_or_default();
     let profiles: BTreeSet<String> = services
         .iter()

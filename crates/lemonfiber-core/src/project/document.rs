@@ -107,6 +107,28 @@ pub(crate) fn sources(text: &str) -> Vec<(String, String)> {
         .collect()
 }
 
+/// Each directory of `service`'s own mount tree the document `text` mounts into it, with the
+/// path inside its container it is mounted at.
+pub(crate) fn mounts(text: &str, service: &str) -> Vec<(String, String)> {
+    let document: serde_norway::Value = serde_norway::from_str(text).unwrap_or_default();
+    let own = format!("./{MOUNT_TREE}/{service}/");
+    document
+        .get("services")
+        .and_then(|services| services.get(service))
+        .and_then(|entry| entry.get("volumes"))
+        .and_then(serde_norway::Value::as_sequence)
+        .into_iter()
+        .flatten()
+        .filter_map(|volume| {
+            let volume = volume.as_str()?.replace("$$", "$");
+            let mut parts = volume.split(':');
+            let (from, at) = (parts.next()?, parts.next()?);
+            from.starts_with(&own)
+                .then(|| (from.to_owned(), at.to_owned()))
+        })
+        .collect()
+}
+
 /// Whether a mount's `source` lies in the configuration or mount tree beneath the project
 /// directory.
 pub(super) fn is_a_source(source: &str) -> bool {

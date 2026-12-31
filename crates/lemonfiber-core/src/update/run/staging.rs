@@ -378,7 +378,7 @@ pub(super) async fn whole(
     invocation.renewal.carried_out(ctx).await?;
     ctx.seams
         .runner
-        .run(&invocation.command)
+        .run(&ctx.carrying.without(&invocation.command))
         .await
         .map_err(|err| Box::new(err.problem()))?;
     engine::halted::after(ctx, action, &invocation.addressed).await;
@@ -455,7 +455,12 @@ async fn one(ctx: &Ctx, manifest: &Manifest, step: &Step) -> (Ending, Option<Str
     if let Err(refused) = readied(ctx, step, service).await {
         return (Ending::NotFetched, Some(refused.summary));
     }
-    match ctx.seams.runner.run(&step.argv).await {
+    match ctx
+        .seams
+        .runner
+        .run(&ctx.carrying.without(&step.argv))
+        .await
+    {
         Err(failure) => (Ending::NotFetched, Some(failure.to_string())),
         Ok(output) if !output.succeeded() => (Ending::NotFetched, Some(refusal(&output))),
         Ok(_) => answering(ctx, manifest, &step.change.service).await,

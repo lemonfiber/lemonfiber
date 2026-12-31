@@ -20,7 +20,8 @@ pub(super) async fn pulled(
     ctx: &Ctx,
     command: &[String],
 ) -> Result<crate::ports::process::Output, crate::app::engine::registry::Unrun> {
-    crate::app::engine::registry::ran(ctx.narrator.as_ref(), &|| ctx.seams.runner.run(command))
+    let command = ctx.carrying.without(command);
+    crate::app::engine::registry::ran(ctx.narrator.as_ref(), &|| ctx.seams.runner.run(&command))
         .await
 }
 

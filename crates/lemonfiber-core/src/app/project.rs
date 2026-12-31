@@ -5,6 +5,7 @@
 
 mod alongside;
 pub(crate) mod behind;
+mod carrying;
 mod coming;
 mod converging;
 mod copying;
@@ -49,6 +50,8 @@ use crate::topology::Topology;
 use crate::wiring::Chosen;
 
 pub(crate) use alongside::{activating, alongside, fence_beside};
+pub use carrying::Carrying;
+pub(crate) use carrying::{carried_over, mounted, unmounted, Mounting};
 use coming::awaited;
 pub(crate) use coming::coming;
 pub(crate) use converging::{
@@ -60,6 +63,7 @@ pub(crate) use fencing::{asked_inside, gateway, shown as fences_shown};
 #[cfg(test)]
 pub(crate) use fencing::{ASKED as FENCE_ASKED, PROBED as FENCE_PROBED};
 pub(crate) use giving::{given, operated};
+pub(crate) use handing::aimed;
 pub(crate) use host::{asked as host_asked, listening as listener_readied, Asked};
 pub(crate) use linking::unlinked;
 pub(crate) use moving::{beneath as moved_beneath, moved};

@@ -201,6 +201,7 @@ fn a_part_chosen_a_reset_and_an_undo_reach_a_key_without_the_lines_they_quote() 
         ended: Vec::new(),
         signing_in: None,
         created_again: Vec::new(),
+        carried_over: crate::model::CarriedOver::default(),
         restarts: Vec::new(),
         watched: None,
     };

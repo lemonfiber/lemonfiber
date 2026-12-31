@@ -190,6 +190,21 @@ pub async fn carried(
     }
 }
 
+/// Whether the directory `at` of `owner` holds exactly what a volume weighed as `holds` does.
+///
+/// # Errors
+///
+/// Where the engine does not hand the directory over.
+pub async fn is_same(
+    engine: &dyn Trees,
+    owner: &Owner,
+    at: &Path,
+    holds: &Measured,
+) -> Result<bool, Unmoved> {
+    let found = measured(engine, &service(owner, at)).await?;
+    Ok(differing(&holds.taken, &found.taken, KEEPS_OWNERS).is_none())
+}
+
 /// Have `engine` unpack what `volume` holds in `arriving`, a file with more than one name kept
 /// in `waiting` until it was named the last time.
 async fn unpacked(
@@ -226,7 +241,7 @@ fn gone(error: Error) -> Unmoved {
 }
 
 /// A meter told nothing: what is unpacked was told of as it was read.
-struct Untold;
+pub(crate) struct Untold;
 
 impl Meter for Untold {
     fn whole(&self, _: u64) {}

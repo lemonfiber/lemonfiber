@@ -40,6 +40,7 @@ mod holding;
 mod inflight;
 mod installing;
 mod invoking;
+mod leaving;
 mod lock;
 mod offered;
 mod parting;
@@ -272,6 +273,7 @@ async fn readied(
         guards,
         installing,
         restarts,
+        carried_over: crate::model::CarriedOver::default(),
         created_again: before_start::created_again(
             ctx,
             action,
@@ -441,6 +443,11 @@ async fn worked(
     if restarting.is_some() {
         super::project::created_anew(ctx, &addressed).await?;
     }
+    let command = match action {
+        Action::Down => leaving::down(ctx, &command).await,
+        _ => ctx.carrying.without(&command),
+    };
+    report.carried_over = ctx.carrying.taken();
     let command = &command;
     let ran = registry::ran(ctx.narrator.as_ref(), &|| {
         Box::pin(async move {

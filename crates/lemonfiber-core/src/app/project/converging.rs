@@ -41,8 +41,8 @@ pub(crate) use again::{restarted_by, Act};
 pub(super) use fetching::fetched;
 pub(super) use inside::{placed_inside, Placing};
 pub(crate) use inside::{running_with_insiders, with_running_insiders};
-pub(super) use severed::unasked;
 pub(crate) use severed::{created_anew, let_go, loose};
+pub(super) use severed::{stopped, unasked};
 
 /// What the project as written wants of one service.
 #[derive(Debug, Default)]
@@ -102,10 +102,20 @@ pub(crate) async fn renewed(
         rebuilt,
     } = converged(ctx, scope, displaced).await;
     let going = [gone.as_slice(), unreached.as_slice()].concat();
-    if going.is_empty() {
+    if !going.is_empty() {
+        fetched(ctx, &going, scope).await?;
+    }
+    let staying = carried(ctx, &going, scope).await;
+    let leaving = |services: Vec<String>| -> Vec<String> {
+        services
+            .into_iter()
+            .filter(|service| !staying.contains(service))
+            .collect()
+    };
+    let (gone, unreached, rebuilt) = (leaving(gone), leaving(unreached), leaving(rebuilt));
+    if gone.is_empty() && unreached.is_empty() {
         return Ok(());
     }
-    fetched(ctx, &going, scope).await?;
     for guard in &rebuilt {
         ctx.narrator.say(&rebuilding(guard)).await;
     }
@@ -117,6 +127,31 @@ pub(crate) async fn renewed(
         return Ok(());
     }
     recreated(ctx, &unreached).await
+}
+
+/// Carry over what the containers of `going`, and those that are gone of what a start of
+/// `scope` reaches, kept in volumes nobody named: each service whose files could not be, and
+/// each whose network one of them runs inside, whose containers stay as they are.
+async fn carried(ctx: &Ctx, going: &[String], scope: &[String]) -> BTreeSet<String> {
+    let wanted = read(ctx);
+    let starting: Vec<String> = reached(&wanted, scope)
+        .into_iter()
+        .map(str::to_owned)
+        .collect();
+    let mounts = |service: &str| super::mounted(ctx, service);
+    let over = super::carried_over(ctx, (going, &starting), &mounts).await;
+    let mut staying: BTreeSet<String> = over
+        .uncarried
+        .iter()
+        .map(|one| one.service.clone())
+        .collect();
+    let mut hosts: Vec<String> = staying.iter().cloned().collect();
+    while let Some(service) = hosts.pop() {
+        let host = wanted.get(&service).and_then(|one| one.inside.clone());
+        hosts.extend(host.filter(|host| staying.insert(host.clone())));
+    }
+    ctx.carrying.noted(over);
+    staying
 }
 
 /// What is said of `guard`, created again to join a network.
