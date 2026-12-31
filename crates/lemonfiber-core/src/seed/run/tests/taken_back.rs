@@ -222,10 +222,12 @@ fn taking(
     taking_with(name, http, rehearsing, true)
 }
 
-/// `ctx` with the television curator's adapter running, so that it can be asked whether the
-/// curator takes the key it is given.
+/// `ctx` with the adapters of the television curator and the request service running, so that
+/// the first can be asked whether the curator takes the key it is given.
 fn asked_of(mut ctx: Ctx) -> Ctx {
-    ctx.seams.engine = Arc::new(TELEVISION.running());
+    ctx.seams.engine = Arc::new(crate::test_support::adapted::running(&[
+        TELEVISION, REQUESTS,
+    ]));
     ctx
 }
 
