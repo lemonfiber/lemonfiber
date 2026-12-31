@@ -204,11 +204,9 @@ async fn a_part_an_update_put_back_found_somebody_elses_is_left_open() {
     ctx.seams.clock = lemonfiber_fixtures::ports::Stopped::into_today(60);
     ctx.seams.http = answering_claims(&["theirs"], "theirs", 200) as Arc<dyn Http>;
 
-    let updated = updating(
-        &ctx,
-        &source("claim-recorded-theirs-next", &next(&manifest)),
-    )
-    .await;
+    let failing = format!("{}{PREPARING}", next(&manifest));
+
+    let updated = updating(&ctx, &source("claim-recorded-theirs-next", &failing)).await;
 
     assert!(updated.is_err(), "{updated:?}");
     assert_eq!(recorded(&ctx).as_deref(), Some("not-ours"));
