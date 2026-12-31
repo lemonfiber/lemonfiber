@@ -58,9 +58,9 @@ pub(super) fn still_administers(name: &str) -> Problem {
         "Nothing was reset. A new way in would let them administer it again, and lemonfiber cannot \
          tell whether they are meant to",
         Remedy::new(format!(
-            "If {name} is not to administer it any more, take that right away and switch the \
-             account on, both in one save on the media server's own page, since it may refuse \
-             the one without the other. Then run this again straight away: until that is done, \
+            "If {name} is not to administer it any more, switch the account on and take that right \
+             away on the media server's own page, in one save where that page allows it: the \
+             server may refuse to take the right while the account stays off. Then run this again straight away: until that is done, \
              the password they had opens the account"
         ))
         .with_detail(reissue(name)),

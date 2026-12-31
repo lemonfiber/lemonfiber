@@ -160,9 +160,9 @@ impl Roles {
 /// them a new way in.
 fn by_hand(plugin: &str, name: &str) -> String {
     format!(
-        "On {plugin}'s own page, take the role from them and switch the account on, both in one \
-         save, since {plugin} may refuse the one without the other. Then run lemonfiber reissue \
-         {name} straight away: until that is done, the password that data holds opens the account"
+        "On {plugin}'s own page, switch the account on and take the role from them, in one save \
+         where that page allows it: {plugin} may refuse to take the role while the account stays \
+         off. Then run lemonfiber reissue {name} straight away: until that is done, the password that data holds opens the account"
     )
 }
 

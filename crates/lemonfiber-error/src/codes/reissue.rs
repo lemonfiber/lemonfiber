@@ -119,9 +119,9 @@ codes! {
         meaning: "The account named is switched off and administers the media server still. \
             Nothing was reset: a new way in would let them administer it again, and lemonfiber \
             cannot tell whether they are meant to.",
-        remedy: "If they are not to administer it any more, take that right away and switch the \
-            account on, both in one save on the media server's own page, then reset them \
-            straight away. If you switched them off yourself and want them \
+        remedy: "If they are not to administer it any more, switch the account on and take that \
+            right away on the media server's own page, in one save where that page allows it, \
+            then reset them straight away. If you switched them off yourself and want them \
             back as an administrator, switch the account on there first, then reset them. If \
             wrong passwords made the media server lock the account, switching it on there ends \
             that lock.",
