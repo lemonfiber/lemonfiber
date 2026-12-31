@@ -1,0 +1,44 @@
+schema_version = 1
+
+[plugin]
+id          = "mypage"
+name        = "My page"
+version     = "1.0.0"
+description = "One page of links"
+without_it  = "Remember each address"
+upstream    = "https://github.com/gethomepage/homepage"
+license     = "GPL-3.0-only"
+forms       = ["full"]
+
+[[service]]
+id          = "mypage"
+name        = "My page"
+image       = "ghcr.io/gethomepage/homepage"
+digest      = "sha256:a0b71c8e757298d02560186bab9fbe3fc2d375c523a62cc1019177b37e48aa28"
+tag         = "v1.13.2"
+port        = 3999
+bind        = "lan"
+health      = { kind = "http", path = "/", timeout_s = 60 }
+criticality = "optional"
+memory_mib  = 150
+reaches     = "api.github.com for the list of releases"
+asks_for    = "Nothing of the other services."
+config_path = "/app/config"
+user_mode   = "puid-env"
+
+[service.env]
+PORT = "3999"
+
+[service.env.HOMEPAGE_ALLOWED_HOSTS]
+setting     = "mypage:allowed-hosts"
+default     = "*"
+description = "The addresses you open this page at."
+
+[[proof]]
+id      = "mypage.healthy"
+service = "mypage"
+title   = "The page says it is up"
+request = { method = "GET", path = "/api/healthcheck" }
+expect  = { status = 200, body_starts_with = "up" }
+fixture = "recordings/healthcheck.json"
+why     = "Its own health check is the pinned image serving at all."

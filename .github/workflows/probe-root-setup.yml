@@ -1,0 +1,200 @@
+name: probe-root-setup
+on:
+  push:
+    branches: [probe/root-setup-10]
+permissions:
+  contents: read
+concurrency:
+  group: probe-root-setup-${{ github.ref_name }}
+  cancel-in-progress: true
+env:
+  CARGO_INCREMENTAL: 0
+  CARGO_PROFILE_DEV_DEBUG: 0
+  CARGO_TERM_COLOR: never
+  RUST_MIN_STACK: 33554432
+jobs:
+  lint:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    steps:
+      - name: Files checked out as committed
+        if: runner.os == 'Windows'
+        run: |
+          git config --global core.longpaths true
+          git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy, rustfmt
+      - name: Format
+        run: cargo fmt --all --check
+      - name: Clippy over every target
+        if: ${{ !cancelled() && runner.os != 'Windows' }}
+        run: cargo clippy --all-targets --workspace --locked --keep-going -- -D warnings
+      - name: Clippy, on every target of every crate the binary is built from
+        if: ${{ !cancelled() && runner.os == 'Windows' }}
+        run: cargo clippy -p lemonfiber -p lemonfiber-adapters -p lemonfiber-api -p lemonfiber-bundle -p lemonfiber-bundled -p lemonfiber-conformance -p lemonfiber-contract -p lemonfiber-core -p lemonfiber-error -p lemonfiber-manifest -p lemonfiber-outward -p lemonfiber-platform -p lemonfiber-plugin -p lemonfiber-ports -p lemonfiber-random -p lemonfiber-sidecar -p lemonfiber-words --all-targets --locked --keep-going -- -D warnings
+  tests:
+    needs: lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy
+      - name: Room
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc || true
+      - name: What root writes, run by root
+        env:
+          CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER: sudo --preserve-env=LEMONFIBER_TESTED_BY_ROOT
+          LEMONFIBER_TESTED_BY_ROOT: "1"
+        run: |
+          cargo test -p lemonfiber-platform --lib --locked -- beneath fs::
+          cargo test -p lemonfiber-core --lib --locked -- config::store::tests::led plugins::tests::fetching::led plugins::tests::fetching::a_checkout_is plugins::kept::tests::a_link_
+          cargo test -p lemonfiber --lib --locked -- archive::tests::led
+          sudo chown -R "$(id -u)" target
+      - name: What is written from the code
+        if: ${{ !cancelled() }}
+        run: |
+          set -uo pipefail
+          bad=0
+          cargo run --locked --quiet --example extension_points -p lemonfiber-core > contract/extension-points.json
+          cargo run --locked --quiet --example codes -p lemonfiber -- json > contract/codes.json
+          cargo run --locked --quiet --example codes -p lemonfiber -- reference > reference/error-codes.md
+          cargo run --locked --quiet --example contract -p lemonfiber-api || bad=1
+          git diff --exit-code || bad=1
+          exit $bad
+      - uses: taiki-e/install-action@75a348306ce8f67c0b06fc62c32a8546140ba955 # cargo-llvm-cov
+        if: ${{ !cancelled() }}
+        with:
+          tool: cargo-llvm-cov
+      - uses: taiki-e/install-action@75a348306ce8f67c0b06fc62c32a8546140ba955 # nextest
+        if: ${{ !cancelled() }}
+        with:
+          tool: cargo-nextest
+      - name: Every test, measured
+        if: ${{ !cancelled() }}
+        timeout-minutes: 60
+        run: |
+          rm -rf target/debug
+          cargo llvm-cov nextest --workspace --no-fail-fast --profile ci --no-report
+      - name: Tests only root can ask, by root
+        if: ${{ !cancelled() }}
+        env:
+          CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER: sudo --preserve-env=LLVM_PROFILE_FILE,LEMONFIBER_TESTED_BY_ROOT
+          LEMONFIBER_TESTED_BY_ROOT: "1"
+        run: cargo llvm-cov nextest --workspace --no-fail-fast --profile by-root --no-report
+      - name: Coverage
+        if: ${{ !cancelled() }}
+        run: |
+          skipped="$(cat .config/coverage-skipped)"
+          cargo llvm-cov report --ignore-filename-regex "$skipped" --fail-under-lines 100 --lcov --output-path lcov.info && exit 0
+          cargo llvm-cov report --ignore-filename-regex "$skipped" --show-missing-lines | sed -n '/ncovered/,$p'
+          cargo llvm-cov report --ignore-filename-regex "$skipped" --json --output-path report.json
+          python3 scripts/counted_but_not_named.py < report.json
+          cat > per_build.py <<'E'
+          """For each file the report counts a miss in, the functions no one build covers whole."""
+          import collections, json, sys
+          report = json.load(open(sys.argv[1]))["data"][0]
+          bad = {f["filename"] for f in report["files"] if f["summary"]["lines"]["count"] != f["summary"]["lines"]["covered"]}
+          groups = collections.defaultdict(list)
+          for f in report["functions"]:
+              if f["filenames"][0] in bad:
+                  r = [x for x in f["regions"] if x[7] == 0]
+                  if r: groups[(f["filenames"][0], tuple(r[0][:2]))].append((f["name"], r))
+          for (name, at), made in sorted(groups.items()):
+              missed = [(n, sorted({(x[0], x[1], x[2], x[3]) for x in r if x[4] == 0})) for n, r in made]
+              def lines(r):
+                  return {x[0] for x in r}
+              if min(len(lines(m)) for _, m in missed) > 0:
+                  print(name[-60:], at)
+                  for n, m in missed: print("   ", n[:90], m)
+          E
+          python3 per_build.py report.json
+          exit 1
+  live:
+    needs: lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+      - name: Room
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc || true
+      - name: The build
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/bin"
+          cargo build --locked -p lemonfiber
+          cp target/debug/lemonfiber "$RUNNER_TEMP/bin/lemonfiber"
+          cp target/debug/lemonfiber "$RUNNER_TEMP/bin/lemonfiber-before"
+      - name: Room again
+        if: ${{ !cancelled() }}
+        run: rm -rf target; df -h /
+      - name: Images by way of a mirror of the hub
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          held="$(sudo cat /etc/docker/daemon.json 2>/dev/null || echo '{}')"
+          printf '%s' "$held" | jq '. + {"registry-mirrors": ["https://mirror.gcr.io"]}' | sudo tee /etc/docker/daemon.json
+          sudo systemctl restart docker
+          docker info --format '{{.RegistryConfig.Mirrors}}'
+      - name: One sudo on an operator's stack, root's own stack, and an engine the operator runs
+        if: ${{ !cancelled() }}
+        env:
+          BIN: ${{ runner.temp }}/bin
+        run: bash probe-root/live.sh trap root rootless
+  platform:
+    needs: lint
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy
+      - name: Clippy
+        run: cargo clippy -p lemonfiber-platform --all-targets --locked -- -D warnings
+      - name: The tests
+        if: ${{ !cancelled() }}
+        run: cargo test -p lemonfiber-error -p lemonfiber-platform --lib --locked --no-fail-fast
+      - name: The tests, run by root
+        if: ${{ !cancelled() && runner.os == 'Linux' }}
+        env:
+          CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER: sudo --preserve-env=LEMONFIBER_TESTED_BY_ROOT
+          LEMONFIBER_TESTED_BY_ROOT: "1"
+        run: |
+          cargo test -p lemonfiber-platform --lib --locked -- beneath fs::
+      - name: The tests, run by root on macOS
+        if: ${{ !cancelled() && runner.os == 'macOS' }}
+        env:
+          CARGO_TARGET_AARCH64_APPLE_DARWIN_RUNNER: sudo --preserve-env=LEMONFIBER_TESTED_BY_ROOT,TMPDIR
+          TMPDIR: /private/tmp
+          LEMONFIBER_TESTED_BY_ROOT: "1"
+        run: |
+          cargo test -p lemonfiber-platform --lib --locked -- beneath fs::
