@@ -137,7 +137,7 @@ fn playback_stats() -> lemonfiber_core::model::PlaybackStatsReport {
             cleanup_from: Some(Instant::from_seconds(1_778_112_000)),
         }),
         deleted: Some(Instant::from_seconds(1_778_112_000)),
-        unfinished: true,
+        deletion: Some(lemonfiber_core::model::HistoryDeletion::CutOff),
         rehearsed: false,
     }
 }
