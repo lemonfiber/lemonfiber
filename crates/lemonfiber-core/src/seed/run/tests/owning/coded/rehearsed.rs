@@ -26,7 +26,11 @@ async fn a_rehearsal_neither_records_nor_forgets_who_holds_a_part() {
     )
     .await;
     assert!(crate::seed::run::owning::forgotten(&rehearsing, &installed).is_ok());
-    crate::seed::run::owning::carried_back(&rehearsing, (&installed, &installed), &[]);
+    crate::seed::run::owning::carried_back(
+        &rehearsing,
+        (&installed, &installed),
+        &crate::seed::run::owning::Under::default(),
+    );
     assert!(crate::seed::run::owning::unvouched(&rehearsing, &installed).is_ok());
     let mut would = installed.clone();
     would.installed_at = Some(crate::instant::Instant::from_seconds(200));

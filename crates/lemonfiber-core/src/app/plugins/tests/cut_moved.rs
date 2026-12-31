@@ -81,7 +81,7 @@ async fn brought(ctx: &Ctx, way: &str) -> Option<String> {
                 offer: None,
             };
             match crate::app::dispatch(every, ctx).await {
-                Ok(Outcome::Lifecycle(report)) => report.opened,
+                Ok(Outcome::Lifecycle(report)) => report.first.opened,
                 _ => Vec::new(),
             }
         }
