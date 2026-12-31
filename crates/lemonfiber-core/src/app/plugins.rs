@@ -375,6 +375,12 @@ async fn sourced(
     }
 }
 
+/// Every answer outside a contract kept against an installed plugin, or none where the
+/// record cannot be read.
+pub(crate) fn nonconforming(ctx: &Ctx) -> Vec<crate::plugin::Nonconforming> {
+    conformance::held(ctx).unwrap_or_default()
+}
+
 /// What the record holds, or why nothing can be said about it.
 ///
 /// Three answers and never two. No file at all is a machine that has installed

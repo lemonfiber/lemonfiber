@@ -35,11 +35,19 @@ pub(crate) fn held(ctx: &Ctx) -> Result<Vec<Nonconforming>, Box<Problem>> {
 /// Whether `plugin` may fill `capability`: nothing is kept against it for that
 /// capability, and the record says so.
 pub(crate) fn fills(ctx: &Ctx, plugin: &str, capability: &str) -> bool {
-    held(ctx).is_ok_and(|held| {
-        !held
+    against(ctx, plugin, capability).is_none()
+}
+
+/// What keeps `plugin` from filling `capability`, in words: the answer kept against it, or
+/// that the record cannot be read. Nothing where nothing does.
+pub(crate) fn against(ctx: &Ctx, plugin: &str, capability: &str) -> Option<String> {
+    match held(ctx) {
+        Ok(kept) => kept
             .iter()
-            .any(|one| one.plugin == plugin && one.capability == capability)
-    })
+            .find(|one| one.plugin == plugin && one.capability == capability)
+            .map(Nonconforming::said),
+        Err(unread) => Some(format!("{}. {}", unread.summary, unread.meaning)),
+    }
 }
 
 /// Take every answer kept against `plugin` off the record.

@@ -46,6 +46,7 @@ pub(crate) mod gate;
 mod keys;
 mod managing;
 mod minted;
+mod outside;
 pub(crate) mod owning;
 pub(crate) mod provider;
 mod published;
@@ -303,6 +304,7 @@ async fn pass(ctx: &Ctx, adopt: bool) -> Result<crate::seed::Report, Box<Problem
     wirings.extend(older.map(unopened));
     wirings.extend(rendering::seed_renderer(ctx, &fillers, &reaching, false).await);
     wirings.extend(recounting::seed_events_here(ctx, &fillers, &reaching, &|_| true).await);
+    wirings.extend(outside::kept(ctx));
 
     // Persist what this pass recorded as the baseline a later run compares against —
     // unless the record was lost and this is not an adopt pass, in which case the

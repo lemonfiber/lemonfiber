@@ -172,7 +172,8 @@ pub(crate) enum Spoken {
     Not,
 }
 
-/// How `filler` is asked for `capability` at `major`.
+/// How `filler` is asked for `capability` at `major`, saying once why its plugin is asked
+/// nothing where an answer is kept against it.
 pub(crate) async fn spoken(ctx: &Ctx, filler: &Filler, capability: &str, major: u32) -> Spoken {
     spoken_with(ctx, filler, (capability, major), None).await
 }
@@ -193,16 +194,16 @@ pub(super) async fn spoken_with(
     if !filler.contracted(capability, major) {
         return Spoken::Not;
     }
-    let is_inside = ctx.keeping == Keeping::Inside;
-    let Some(named) = filler
-        .brought_by()
-        .filter(|named| is_inside || conformance::fills(ctx, named, capability))
-    else {
+    let Some(named) = filler.brought_by() else {
         return Spoken::Unanswered;
     };
-    if is_inside {
+    if ctx.keeping == Keeping::Inside {
         let adapter = crate::plugin::reaching::filling(ctx, filler).await;
         return adapter.map_or(Spoken::Unanswered, Spoken::Over);
+    }
+    if let Some(why) = conformance::against(ctx, named, capability) {
+        ctx.said_once(&why).await;
+        return Spoken::Unanswered;
     }
     if ctx.asker.is_nobody() && credential.is_some_and(|one| super::last_refused(ctx, one)) {
         return Spoken::Unanswered;

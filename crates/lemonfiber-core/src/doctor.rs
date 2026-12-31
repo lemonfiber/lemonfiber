@@ -43,6 +43,7 @@ pub(crate) mod left_over;
 pub(crate) mod listening;
 pub mod moving;
 pub mod narrowing;
+pub(crate) mod outside_contract;
 pub mod overlay;
 pub mod owned;
 pub mod permissions;
