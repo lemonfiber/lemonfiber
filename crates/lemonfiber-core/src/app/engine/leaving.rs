@@ -3,11 +3,20 @@
 use crate::app::Ctx;
 use crate::stack::compose::Action;
 
+/// `command`, which carries `action` out, less what it may not do since the files of a service
+/// could not be carried over.
+pub(super) async fn settled(ctx: &Ctx, action: &Action, command: &[String]) -> Vec<String> {
+    match action {
+        Action::Down => down(ctx, command).await,
+        _ => ctx.carrying.without(command),
+    }
+}
+
 /// `command`, which takes every container of the project away, once the files services kept in
 /// volumes nobody named are carried over. Where those of a service could not be, that service
 /// is stopped and keeps its container, and the command answered takes every other away and
 /// leaves the networks, which the one that stays is on.
-pub(super) async fn down(ctx: &Ctx, command: &[String]) -> Vec<String> {
+async fn down(ctx: &Ctx, command: &[String]) -> Vec<String> {
     let containers = ctx
         .seams
         .engine

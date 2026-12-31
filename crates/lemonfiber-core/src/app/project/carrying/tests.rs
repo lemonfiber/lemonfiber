@@ -18,7 +18,7 @@ use lemonfiber_ports::process::{Failure as Unran, Output, Runner};
 use tokio::sync::mpsc::Receiver;
 
 use super::{
-    adrift, carried_over, into_their_trees, keeping, mounted, unmounted, Mounting, Recorded,
+    adrift, carried_over, into_their_trees, keeping, left, mounted, unmounted, Mounting, Recorded,
     LEFT_FREE,
 };
 use crate::app::fixtures::{paths, FakeArchive};
@@ -733,4 +733,22 @@ async fn a_volume_on_record_is_not_told_of_as_nobodys() {
     let machine = created_since("adrift-recorded", &[]).await;
 
     assert!(adrift(&machine.ctx, &[machine.library()]).await.is_empty());
+}
+
+#[tokio::test]
+async fn volumes_left_are_named_for_a_container_that_is_there_and_one_that_went() {
+    let machine = running("left-there");
+    let books = ["books".to_owned()];
+    let named = |over: CarriedOver| -> Vec<String> {
+        over.left.into_iter().map(|one| one.volume).collect()
+    };
+
+    assert_eq!(named(left(&machine.ctx, &books).await), [library()]);
+
+    let bare = |_: &str| Vec::new();
+    let _ = carried_over(&machine.ctx, (&books, &[]), &bare).await;
+    if let Ok(mut doing) = machine.standing.doing.lock() {
+        doing.remove("books");
+    }
+    assert_eq!(named(left(&machine.ctx, &books).await), [library()]);
 }

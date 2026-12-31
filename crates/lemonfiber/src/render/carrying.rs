@@ -21,6 +21,15 @@ pub(super) fn said(over: &CarriedOver) -> Lines {
         let beside = format!("{}-from-volume", one.to);
         lines.put(copying(&one.volume, &beside));
     }
+    for one in &over.left {
+        lines.put(format!(
+            "{}: its files stay in the Docker volume {}, which only Docker lists from now on.",
+            one.service, one.volume
+        ));
+        if !one.to.is_empty() {
+            lines.put(copying(&one.volume, &one.to));
+        }
+    }
     for one in &over.carried {
         lines.put(format!(
             "{}: {} files ({}) were copied to {}.",

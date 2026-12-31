@@ -23,6 +23,10 @@ pub struct CarriedOver {
     /// empty yet. Whose it was nothing says.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub adrift: Vec<Adrift>,
+    /// Each volume whose files stay in it, as the operator said, with a directory they can be
+    /// copied to.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub left: Vec<Outside>,
     /// Whether the engine could not be reached to say which volumes there are.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub unasked: bool,
@@ -101,6 +105,7 @@ impl CarriedOver {
             && self.outside.is_empty()
             && self.lost.is_empty()
             && self.adrift.is_empty()
+            && self.left.is_empty()
             && !self.unasked
     }
 
@@ -118,6 +123,7 @@ impl CarriedOver {
         self.outside.extend(other.outside);
         self.lost.extend(other.lost);
         self.adrift.extend(other.adrift);
+        self.left.extend(other.left);
         self.unasked |= other.unasked;
         self
     }

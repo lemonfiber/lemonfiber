@@ -67,7 +67,7 @@ pub(super) async fn staying(
 ///
 /// Where the files of one of them could not be carried over: what ran of them runs again, on
 /// the volumes it had.
-pub(super) async fn before_an_update(
+async fn before_an_update(
     ctx: &Ctx,
     (was, would): (&Installed, &Installed),
     stack: &Path,
@@ -109,7 +109,7 @@ pub(super) async fn before_an_update(
 ///
 /// Where the files of one of them could not be carried over: what ran of them runs again, on
 /// the volumes it had.
-pub(super) async fn before_a_removal(
+async fn before_a_removal(
     ctx: &Ctx,
     going: &Installed,
     stack: &Path,
@@ -137,6 +137,46 @@ pub(super) async fn before_a_removal(
                 )),
         ),
     ))
+}
+
+/// What becomes of the files of the services of `going` before their containers go for good:
+/// carried over, or named where they stay as `leaves_volumes` says; with each directory people
+/// put things in, which stays.
+///
+/// # Errors
+///
+/// As [`before_a_removal`] and [`left`].
+pub(super) async fn before_it_goes(
+    ctx: &Ctx,
+    going: &Installed,
+    leaves_volumes: bool,
+) -> Result<(CarriedOver, Vec<Spared>), Box<Problem>> {
+    let over = if leaves_volumes {
+        super::super::project::left(ctx, &services(going)).await
+    } else {
+        let stack = super::super::project::directory(ctx).unwrap_or_default();
+        before_a_removal(ctx, going, &stack).await?
+    };
+    Ok((over, left(ctx, going, true).await?))
+}
+
+/// What `was` is once its files came along into what `would` mounts, the register that says so,
+/// and each service whose container is only stopped, for `would` to take its volumes over.
+///
+/// # Errors
+///
+/// As [`before_an_update`], and where the register cannot be written.
+pub(super) async fn brought(
+    ctx: &Ctx,
+    (was, would): (&Installed, &Installed),
+    (held, stack): (&Register, &Path),
+    over: &mut CarriedOver,
+) -> Result<(Installed, Register, Vec<String>), Box<Problem>> {
+    *over = before_an_update(ctx, (was, would), stack).await?;
+    let was = with_filled(was, would, stack, over);
+    let held = on_record(ctx, held, &was, over)?;
+    let staying = staying(ctx, (&was, would), stack).await;
+    Ok((was, held, staying))
 }
 
 /// Each directory people put things in that belongs to a service of `going`, written down for
@@ -186,12 +226,7 @@ fn kept(summary: String, service: &str, why: &str, remedy: &str) -> Problem {
 
 /// `was` with each mount of `would` whose directory `over` filled, so that it finds its files
 /// there where it is put back.
-pub(super) fn with_filled(
-    was: &Installed,
-    would: &Installed,
-    stack: &Path,
-    over: &CarriedOver,
-) -> Installed {
+fn with_filled(was: &Installed, would: &Installed, stack: &Path, over: &CarriedOver) -> Installed {
     let mut was = was.clone();
     for placed in &mut was.services {
         let own = mount_tree(stack, &placed.service);
@@ -222,7 +257,7 @@ pub(super) fn with_filled(
 /// # Errors
 ///
 /// Where the record cannot be written.
-pub(super) fn on_record(
+fn on_record(
     ctx: &Ctx,
     held: &Register,
     was: &Installed,

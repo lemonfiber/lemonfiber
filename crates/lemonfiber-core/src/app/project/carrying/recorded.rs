@@ -60,6 +60,16 @@ impl Recorded {
         self.0.iter().any(|one| one.volume == volume)
     }
 
+    /// Each volume `service` had.
+    pub(super) fn had(&self, service: &str) -> Vec<Nameless> {
+        let had = self.0.iter().filter(|one| one.service == service);
+        had.map(|one| Nameless {
+            volume: one.volume.clone(),
+            at: one.at.clone().into(),
+        })
+        .collect()
+    }
+
     /// Each path `service` had a volume at.
     pub(super) fn paths(&self, service: &str) -> Vec<String> {
         let had = self.0.iter().filter(|one| one.service == service);

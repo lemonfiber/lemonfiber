@@ -771,6 +771,50 @@ pub(crate) async fn into_their_trees(
     }
 }
 
+/// Each volume nobody named the containers of `services` have, or had where they are gone, with
+/// the directory its files would be copied to: named for an act that leaves them there. One
+/// that holds nothing is not named, and one that cannot be read is.
+pub(crate) async fn left(ctx: &Ctx, services: &[String]) -> CarriedOver {
+    let mut over = CarriedOver::default();
+    let listed = ctx.seams.engine.list(&ctx.settings.project).await;
+    over.unasked = listed.is_err();
+    let containers = listed.unwrap_or_default();
+    let record = Recorded::read(ctx).unwrap_or_default();
+    for service in services {
+        let container = containers
+            .iter()
+            .find(|one| one.service == *service && !one.one_off);
+        let had = match container {
+            Some(one) => {
+                let had = ctx.seams.engine_volumes.nameless(&one.id).await;
+                had.unwrap_or_default()
+            }
+            None => record.had(service),
+        };
+        let owner = Owner {
+            project: ctx.settings.project.clone(),
+            service: service.clone(),
+        };
+        for one in had {
+            let volume = Volume {
+                engine: ctx.seams.engine_volumes.as_ref(),
+                name: &one.volume,
+            };
+            let holds = weighed(&volume, &owner).await;
+            if holds.is_ok_and(|holds| files(&holds.taken) == 0) {
+                continue;
+            }
+            let to = unmounted(ctx, service, &said(&one.at));
+            over.left.push(Outside {
+                service: service.clone(),
+                volume: one.volume,
+                to: to.map_or_else(String::new, |place| place.from.display().to_string()),
+            });
+        }
+    }
+    over
+}
+
 /// `own`, what `service` mounts, with a directory of its own tree for each path it has a volume
 /// nobody named at that neither `own` nor `handed`, the paths whose volume the next container
 /// is handed, names.

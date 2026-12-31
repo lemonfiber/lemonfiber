@@ -445,12 +445,8 @@ async fn worked(
     if restarting.is_some() {
         super::project::created_anew(ctx, &addressed).await?;
     }
-    let command = match action {
-        Action::Down => leaving::down(ctx, &command).await,
-        _ => ctx.carrying.without(&command),
-    };
+    let command = &leaving::settled(ctx, action, &command).await;
     report.carried_over = ctx.carrying.taken();
-    let command = &command;
     let ran = registry::ran(ctx.narrator.as_ref(), &|| {
         Box::pin(async move {
             if matches!(action, Action::Pull(_)) || starts(action) {

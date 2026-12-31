@@ -151,7 +151,7 @@ async fn a_removal_leaves_the_books_in_a_directory_named_after_where_they_were()
 
 #[tokio::test]
 async fn a_removal_is_refused_where_the_books_cannot_come_along_unless_they_are_to_stay() {
-    let (ctx, runner, volumes) = keeping("bringing-kept", Lifecycle::Exited, u64::MAX).await;
+    let (ctx, runner, _) = keeping("bringing-kept", Lifecycle::Exited, u64::MAX).await;
     let mut ctx = ctx;
     ctx.seams.trees = Handing::unpacking_nothing();
     let removed = told(&runner, "rm");
@@ -164,7 +164,6 @@ async fn a_removal_is_refused_where_the_books_cannot_come_along_unless_they_are_
     assert_eq!(told(&runner, "rm"), removed);
     assert_eq!(on(&ctx).await.as_deref(), Some("1.2.0"));
 
-    let read = volumes.handed_over().len();
     let left = answered(
         &ctx,
         Asked::Remove {
@@ -175,8 +174,15 @@ async fn a_removal_is_refused_where_the_books_cannot_come_along_unless_they_are_
     )
     .await;
 
-    assert_eq!(removal(left).map(|one| one.removed), Some(true));
-    assert_eq!(volumes.handed_over().len(), read, "no volume was read");
+    let left = removal(left);
+    let named: Vec<String> = left
+        .iter()
+        .flat_map(|one| &one.carried_over.left)
+        .map(|one| one.volume.clone())
+        .collect();
+    assert_eq!(named, [volume()]);
+    assert_eq!(left.map(|one| one.removed), Some(true));
+    assert!(!book(&ctx, "library").exists(), "nothing was copied");
 }
 
 #[tokio::test]

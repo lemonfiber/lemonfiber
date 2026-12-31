@@ -155,16 +155,13 @@ async fn removed(
 }
 
 /// Carry over what the services keep in volumes nobody named, since only the containers this
-/// tier takes away point to it. Nothing where the operator said that the files stay there, and
+/// tier takes away point to it. Only named where the operator said that they stay there, and nothing
 /// where the engine cannot be reached: no container goes then.
 ///
 /// # Errors
 ///
 /// Where the files of a service could not be carried over. Nothing has been removed then.
 async fn brought_along(ctx: &Ctx) -> Result<CarriedOver, Box<Problem>> {
-    if ctx.carrying.lets_be() {
-        return Ok(CarriedOver::default());
-    }
     let Ok(listed) = ctx.seams.engine.list(&ctx.settings.project).await else {
         return Ok(CarriedOver {
             unasked: true,
@@ -178,6 +175,9 @@ async fn brought_along(ctx: &Ctx) -> Result<CarriedOver, Box<Problem>> {
         .collect();
     services.sort();
     services.dedup();
+    if ctx.carrying.lets_be() {
+        return Ok(crate::app::project::left(ctx, &services).await);
+    }
     let mounts = |service: &str| crate::app::project::mounted(ctx, service);
     let over = crate::app::project::into_their_trees(ctx, &services, &mounts)
         .await

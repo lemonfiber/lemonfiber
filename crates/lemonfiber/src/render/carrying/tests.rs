@@ -152,3 +152,23 @@ fn an_engine_nobody_could_ask_is_said() {
 
     assert!(said(&over).text().contains("could not be reached"));
 }
+
+#[test]
+fn files_left_in_their_volume_are_named_with_how_to_get_them_out() {
+    let one = |to: &str| Outside {
+        service: "books".to_owned(),
+        volume: "0a0a".to_owned(),
+        to: to.to_owned(),
+    };
+    for (to, is_told) in [("/srv/mounts/books/library", true), ("", false)] {
+        let over = CarriedOver {
+            left: vec![one(to)],
+            ..CarriedOver::default()
+        };
+
+        let said = said(&over).text();
+
+        assert!(said.contains("stay in the Docker volume 0a0a"), "{said}");
+        assert_eq!(said.contains("To copy them out"), is_told, "{said}");
+    }
+}

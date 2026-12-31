@@ -41,12 +41,22 @@ async fn a_removal_of_the_containers_is_refused_where_files_cannot_come_along() 
 }
 
 #[tokio::test]
-async fn files_that_are_to_stay_in_their_volume_are_not_read() {
-    let (mut ctx, volumes) = keeping();
+async fn files_that_are_to_stay_in_their_volume_are_named_and_not_copied() {
+    let (mut ctx, _) = keeping();
     ctx.seams.trees = Handing::unpacking_nothing();
 
-    assert_eq!(refused(&ctx, Tier::Services, true).await, None);
-    assert!(volumes.handed_over().is_empty());
+    let asked = Removing::surveying(Tier::Services)
+        .confirmed(true)
+        .leaving_volumes(true);
+    let done = answer(&ctx, asked).await;
+
+    let left: Vec<String> = done
+        .iter()
+        .flat_map(|one| &one.carried_over.left)
+        .map(|one| one.volume.clone())
+        .collect();
+    assert_eq!(left, [Volumed::given(1)]);
+    assert!(done.is_some_and(|one| one.carried_over.carried.is_empty()));
 }
 
 #[tokio::test]
