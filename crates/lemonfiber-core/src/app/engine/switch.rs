@@ -273,7 +273,7 @@ async fn moving(
     let held = renewal.carried_out(ctx).await?.installing(installed);
     let ran = super::registry::ran(ctx.narrator.as_ref(), &|| ctx.seams.runner.run(&command)).await;
     let started = super::first::ran_or_judged(ctx, ran, Some((&held, &addressed))).await?;
-    came_up(ctx, (&manifest, forms), &started, &mut report).await;
+    came_up(ctx, (&Action::Up, &manifest, forms), &started, &mut report).await;
     if !started.succeeded() {
         report.first = super::first::started(ctx, &held, &addressed).await;
         return Ok(report);
@@ -286,17 +286,18 @@ async fn moving(
     Ok(report)
 }
 
-/// What the start `started` came to, noted in `report` and for the next start of `forms`.
+/// What the start `started`, carried out as `action`, came to, noted in `report` and for the
+/// next start of `forms`.
 async fn came_up(
     ctx: &Ctx,
-    (manifest, forms): (&Manifest, &[String]),
+    (action, manifest, forms): (&Action, &Manifest, &[String]),
     started: &crate::ports::process::Output,
     report: &mut LifecycleReport,
 ) {
     report.status = started.status;
     report.compose_said = super::failing::said(ctx, started);
-    crate::app::autostart::noted(ctx, &Action::Up, forms, report);
-    crate::app::scheduled::started(ctx, &Action::Up, report);
+    crate::app::autostart::noted(ctx, action, forms, report);
+    crate::app::scheduled::started(ctx, action, report);
     report.outside_fence = crate::app::project::outside::left_outside(ctx, manifest).await;
 }
 
