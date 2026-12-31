@@ -15,9 +15,6 @@ use crate::ports::service::Filed;
 use crate::seed::{State, Wiring};
 use crate::wiring::Fillers;
 
-/// Why nothing is known of a client that answers and names no such folder.
-const UNSAID: &str = "it does not say which folder it puts such a download in";
-
 /// Why nothing is known of a client nothing here can ask.
 const UNREACHED: &str = "lemonfiber cannot ask it";
 
@@ -28,7 +25,9 @@ pub(crate) enum Lands {
     Beneath,
     /// Outside it, with what is said of that.
     Outside(String),
-    /// Not known, with why.
+    /// Not said: the client answers and names no folder.
+    Unsaid,
+    /// Not known, since the client gave no answer that reads, with why.
     Unknown(String),
 }
 
@@ -74,13 +73,13 @@ async fn lands(ctx: &Ctx, target: Option<&DownloadTarget>, service: &str, name: 
         Err(failure) => return Lands::Unknown(failure.to_string()),
     };
     let Some(folder) = Filed::without_a_category(&held) else {
-        return Lands::Unknown(UNSAID.to_owned());
+        return Lands::Unsaid;
     };
     if is_beneath(folder, DATA_ROOT) {
         return Lands::Beneath;
     }
     let inside = mounted(ctx, service, folder).await == Some(false);
-    Lands::Outside(outside(name, folder, inside))
+    Lands::Outside(outside(name, folder, &filed_beneath(&held), inside))
 }
 
 /// Whether anything is mounted at `folder` in the container of `service`, or above it;
@@ -98,9 +97,20 @@ async fn mounted(ctx: &Ctx, service: &str, folder: &str) -> Option<bool> {
     )
 }
 
-/// What is said of `name` putting a download without a category in `folder`, with what
-/// becomes of it where the folder is known to be `inside` the container alone.
-fn outside(name: &str, folder: &str, inside: bool) -> String {
+/// The folder a client that answers `held` has its categories filed beneath: the one it keeps
+/// everything in, where that is beneath the data location, and the one lemonfiber files
+/// every category beneath otherwise.
+fn filed_beneath(held: &[Filed]) -> String {
+    held.iter()
+        .filter_map(|one| one.one_folder.as_deref())
+        .find(|kept| is_beneath(kept, DATA_ROOT))
+        .map_or_else(complete, str::to_owned)
+}
+
+/// What is said of `name` putting a download without a category in `folder` rather than
+/// `beneath`, with what becomes of it where the folder is known to be `inside` the container
+/// alone. Every folder is named by its path inside the container.
+fn outside(name: &str, folder: &str, beneath: &str, inside: bool) -> String {
     let lost = if inside {
         " Nothing is mounted there, so such a download fails, or is lost when the container is \
          made again."
@@ -108,12 +118,11 @@ fn outside(name: &str, folder: &str, inside: bool) -> String {
         ""
     };
     format!(
-        "{name} puts a download without a category in {folder}, which is not beneath \
-         {DATA_ROOT}. lemonfiber does not file such a download.{lost} To change the folder, in \
+        "{name} puts a download without a category in {folder} inside its container, which is \
+         not beneath {DATA_ROOT}. lemonfiber does not file such a download.{lost} To change the folder, in \
          {name}'s own settings and in this order: turn off that what is downloaded moves along \
-         with the folder, change the folder to {}, and turn moving along on again if you want \
-         it",
-        complete()
+         with the folder, change the folder to {beneath}, which is its path inside the \
+         container, and turn moving along on again if you want it"
     )
 }
 
@@ -128,7 +137,7 @@ pub(super) async fn noted(ctx: &Ctx, fillers: &Fillers) -> Vec<Wiring> {
                 format!("{} downloads without a category", landing.name),
                 State::Noted { note },
             )),
-            Lands::Beneath | Lands::Unknown(_) => None,
+            Lands::Beneath | Lands::Unsaid | Lands::Unknown(_) => None,
         })
         .collect()
 }

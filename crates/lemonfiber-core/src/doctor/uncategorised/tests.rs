@@ -1,4 +1,4 @@
-use super::{findings, UncategorisedCheck, CHECK, NO_CLIENT, UNREAD};
+use super::{findings, UncategorisedCheck, CHECK, NO_CLIENT, UNREAD, UNSAID};
 use crate::app::Ctx;
 use crate::doctor::{Category, Check, Finding, Verdict};
 use crate::seed::run::uncategorised::tests::{answering, mounting, naming, IMAGES_OWN};
@@ -41,16 +41,45 @@ async fn a_folder_outside_the_data_is_a_note_and_no_fault() {
     }
 }
 
-/// **A client that does not tell its folder is skipped by name, and one beside it that does
-/// tell does not pass for both.**
-#[test]
-fn a_client_nothing_is_known_of_is_skipped_by_name_beside_one_that_passes() {
-    let landing = |name: &str, lands: Lands| Landing {
+/// The client `name`, putting a download without a category where `lands` says.
+fn landing(name: &str, lands: Lands) -> Landing {
+    Landing {
         service: name.to_lowercase(),
         name: name.to_owned(),
         lands,
-    };
+    }
+}
 
+/// **A client that answers without its folder is not named**: three of them come to the one
+/// line that nothing is reported, and none is named beside one that tells.
+#[test]
+fn no_client_that_answers_without_its_folder_is_named() {
+    let silent = || ["NZBGet", "SABnzbd", "Transmission"].map(|one| landing(one, Lands::Unsaid));
+
+    let alone = findings(silent().into());
+    assert!(
+        matches!(alone.as_slice(), [one] if one.service.is_none()
+            && matches!(&one.verdict, Verdict::Skipped { reason } if reason == UNSAID)),
+        "{alone:?}"
+    );
+
+    let beside = findings(
+        silent()
+            .into_iter()
+            .chain([landing("qBittorrent", Lands::Beneath)])
+            .collect(),
+    );
+    assert!(
+        matches!(beside.as_slice(), [one] if one.service.as_deref() == Some("qbittorrent")
+            && matches!(one.verdict, Verdict::Pass { note: None })),
+        "{beside:?}"
+    );
+}
+
+/// **A client that gives no answer is skipped by name, and one beside it that tells
+/// its folder does not pass for both.**
+#[test]
+fn a_client_nothing_is_known_of_is_skipped_by_name_beside_one_that_passes() {
     let findings = findings(vec![
         landing("qBittorrent", Lands::Beneath),
         landing("SABnzbd", Lands::Unknown("it is not answering".to_owned())),
@@ -78,11 +107,7 @@ async fn a_folder_nobody_tells_is_skipped_and_never_passed() {
     theirs.settings.unmanaged = vec![("qbittorrent".to_owned(), "mine to run".to_owned())];
     let mut unread = untold.clone();
     unread.stack = crate::stack::Source::External(std::path::Path::new("/nowhere/at/all"));
-    for (ctx, why) in [
-        (untold, "nothing is known of qBittorrent"),
-        (theirs, NO_CLIENT),
-        (unread, UNREAD),
-    ] {
+    for (ctx, why) in [(untold, UNSAID), (theirs, NO_CLIENT), (unread, UNREAD)] {
         let findings = found(ctx).await;
 
         assert!(

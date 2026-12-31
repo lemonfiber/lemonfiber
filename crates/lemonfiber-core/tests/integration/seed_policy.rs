@@ -149,6 +149,31 @@ fn a_pass_where_everything_settled_is_complete() {
     assert!(report.outstanding().is_empty());
 }
 
+/// A note beside what is wired leaves the pass complete, with nothing outstanding, blocked or
+/// warned of.
+#[test]
+fn a_note_leaves_a_pass_complete() {
+    let report = Report {
+        assessment: Assessment::Assessed,
+        wirings: vec![
+            wiring("SABnzbd into Sonarr", State::Wired),
+            wiring(
+                "qBittorrent downloads without a category",
+                State::Noted {
+                    note: "it puts them somewhere else".to_owned(),
+                },
+            ),
+        ],
+        rehearsed: false,
+        unstopped: Vec::new(),
+        stopped: Vec::new(),
+    };
+    assert!(report.is_complete());
+    assert!(report.outstanding().is_empty());
+    assert!(report.blocked().is_empty());
+    assert!(report.warnings().is_empty());
+}
+
 #[test]
 fn a_skip_or_a_failure_leaves_a_pass_incomplete_and_named() {
     let report = Report {

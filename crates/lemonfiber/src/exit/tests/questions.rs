@@ -361,6 +361,47 @@ fn a_seed_that_left_work_undone_says_so_and_a_conflict_says_it_differently() {
     assert_ne!(format!("{:?}", settled(&Outcome::Seed(blocked))), success());
 }
 
+/// **A note changes no exit code**: a seed that ended well still does, and one that did not
+/// ends as it would have without the note.
+#[test]
+fn a_note_leaves_the_exit_code_of_a_seed_as_it_is() {
+    let noted = SeedState::Noted {
+        note: "it lands somewhere else".to_owned(),
+    };
+    let left = |states: &[&SeedState]| {
+        let report = SeedReport {
+            wirings: states
+                .iter()
+                .map(|state| Wiring {
+                    connection: "a".to_owned(),
+                    state: (*state).clone(),
+                    severity: SeedSeverity::Informational,
+                })
+                .collect(),
+            assessment: Assessment::Assessed,
+            rehearsed: false,
+            unstopped: Vec::new(),
+            stopped: Vec::new(),
+        };
+        format!("{:?}", settled(&Outcome::Seed(report)))
+    };
+
+    assert_eq!(left(&[&noted]), success());
+    assert_eq!(left(&[&SeedState::Wired, &noted]), success());
+    for unsettled in [
+        SeedState::Skipped {
+            reason: "not up".to_owned(),
+        },
+        SeedState::Refused {
+            reason: "two arrs".to_owned(),
+        },
+    ] {
+        let without = left(&[&unsettled]);
+        assert_ne!(without, success());
+        assert_eq!(left(&[&unsettled, &noted]), without);
+    }
+}
+
 #[test]
 fn a_music_choice_still_recorded_is_a_success_however_the_service_answered() {
     // Recorded is the point; reaching the service is a bonus a later run can

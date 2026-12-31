@@ -4,11 +4,12 @@ use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::located::Located;
 use lemonfiber_fixtures::support::Reporting;
 
-use super::{landings, noted, Landing, Lands, UNREACHED, UNSAID};
+use super::{landings, noted, Landing, Lands, UNREACHED};
 use crate::app::targets::fillers_here;
 use crate::app::Ctx;
 use crate::ports::docker::{Health, Lifecycle};
 use crate::ports::service::Filed;
+use crate::seed::run::filing::{complete, completed};
 use crate::seed::State;
 use crate::test_support::{a_context, env_without_password, torrent};
 use crate::wiring::Fillers;
@@ -91,19 +92,52 @@ async fn a_folder_outside_the_data_is_said_with_what_becomes_of_it_and_how_to_ch
     let said = note("uncategorised-outside", IMAGES_OWN, mounting(&[])).await;
 
     let steps = [
-        "qBittorrent puts a download without a category in /downloads",
+        "qBittorrent puts a download without a category in /downloads inside its container",
         "not beneath /data",
         "lemonfiber does not file such a download",
         "Nothing is mounted there",
         "fails, or is lost when the container is made again",
         "qBittorrent's own settings",
         "turn off that what is downloaded moves along",
-        "change the folder to /data/downloads/complete",
+        "change the folder to /data/downloads/complete, which is its path inside the container",
         "turn moving along on again if you want it",
     ];
     let places: Vec<Option<usize>> = steps.iter().map(|step| said.find(step)).collect();
     assert!(places.iter().all(Option::is_some), "{said}");
     assert!(places.is_sorted(), "{said}");
+}
+
+/// **The folder to change to is the one the filing uses for that client**: where each of its
+/// categories lands is beneath it, whether lemonfiber files them or the client keeps them all
+/// in a folder of the operator's; one outside the data location is never offered.
+#[tokio::test]
+async fn the_folder_to_change_to_is_where_that_clients_categories_are_filed() {
+    for (name, one_folder, beneath) in [
+        ("uncategorised-to-filed", None, complete()),
+        (
+            "uncategorised-to-kept",
+            Some("/data/mine"),
+            "/data/mine".to_owned(),
+        ),
+        ("uncategorised-to-outside", Some("/srv/mine"), complete()),
+    ] {
+        let filed = torrent::answered(&vec![Filed {
+            one_folder: one_folder.map(str::to_owned),
+            uncategorised: Some(IMAGES_OWN.to_owned()),
+            ..Filed::landing("tv", completed("tv"))
+        }]);
+        let ctx = answering(name, filed, mounting(&[]));
+
+        let landings = landings(&ctx, &fillers(&ctx)).await;
+
+        assert!(
+            matches!(landings.as_slice(), [one]
+                if matches!(&one.lands, Lands::Outside(said)
+                    if said.contains(&format!("change the folder to {beneath},")))),
+            "{name}: {landings:?}"
+        );
+    }
+    assert_eq!(completed("tv"), format!("{}/tv", complete()));
 }
 
 /// **What becomes of the download is claimed only where nothing is known to be mounted**: not
@@ -160,7 +194,10 @@ async fn a_download_is_said_to_be_lost_only_where_nothing_is_known_to_be_mounted
             said.contains("does not file such a download"),
             "{name}: {said}"
         );
-        assert!(said.contains(&format!("in {folder},")), "{name}: {said}");
+        assert!(
+            said.contains(&format!("in {folder} inside")),
+            "{name}: {said}"
+        );
     }
 }
 
@@ -221,8 +258,8 @@ async fn the_seed_notes_a_folder_outside_the_data_and_none_beneath_it() {
     }
 }
 
-/// **Nothing is known of a client that does not tell its folder, with why**: none on its
-/// entries, no entry at all, two folders, or no answer. The seed says nothing of it.
+/// **A client that answers without the folder has said nothing of it, and one that gives no
+/// answer that reads is unknown, with why**. The seed says nothing of either.
 #[tokio::test]
 async fn nothing_is_said_of_a_client_that_does_not_tell_its_folder() {
     let filed = |category: &str, folder: &str| Filed {
@@ -231,21 +268,21 @@ async fn nothing_is_said_of_a_client_that_does_not_tell_its_folder() {
     };
     let two = vec![filed("tv", IMAGES_OWN), filed("movies", "/elsewhere")];
     for (name, answer, why) in [
-        ("uncategorised-unsaid", naming(None), UNSAID),
+        ("uncategorised-unsaid", naming(None), None),
         (
             "uncategorised-empty",
             torrent::answered(&Vec::<Filed>::new()),
-            UNSAID,
+            None,
         ),
         (
             "uncategorised-two",
             torrent::answered(&two),
-            "names two folders",
+            Some("names two folders"),
         ),
         (
             "uncategorised-silent",
             torrent::unavailable(),
-            "is not answering",
+            Some("is not answering"),
         ),
     ] {
         let ctx = answering(name, answer, mounting(&[]));
@@ -253,11 +290,17 @@ async fn nothing_is_said_of_a_client_that_does_not_tell_its_folder() {
 
         let landings = landings(&ctx, &fillers).await;
 
-        assert!(
-            matches!(landings.as_slice(), [one] if one.service == torrent::PLUGIN
-                && matches!(&one.lands, Lands::Unknown(said) if said.contains(why))),
-            "{name}: {landings:?}"
-        );
+        let [one] = landings.as_slice() else {
+            unreachable!("{name}: one client: {landings:?}")
+        };
+        assert_eq!(one.service, torrent::PLUGIN);
+        match why {
+            None => assert_eq!(one.lands, Lands::Unsaid, "{name}"),
+            Some(why) => assert!(
+                matches!(&one.lands, Lands::Unknown(said) if said.contains(why)),
+                "{name}: {one:?}"
+            ),
+        }
         assert!(noted(&ctx, &fillers).await.is_empty(), "{name}");
     }
 }
