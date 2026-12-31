@@ -122,9 +122,10 @@ async fn a_lost_devices_account_is_switched_off_only_by_the_offer_of_that() {
     assert_eq!(home.asked("suspend"), ["9"]);
 }
 
-/// A yes to a reset is none to a switching off, though the reset can no longer be made.
+/// A yes to a reset that cannot even be begun is none to a switching off: what it was a yes to is
+/// read again, and nothing is done.
 #[tokio::test]
-async fn a_yes_to_a_reset_never_switches_an_account_off() {
+async fn a_yes_to_a_reset_that_cannot_begin_switches_nobody_off() {
     let whole = Home::new("web-lost-whole", Lifecycle::Running, Vec::new());
     let reset = whole.reset_over_the_web(true, None).await;
     let reset = reset.ok().and_then(|said| said.offer);
@@ -210,4 +211,213 @@ async fn nobody_by_that_name_is_refused_without_a_reading() {
     let refused = shut_out(&home, None).await;
 
     assert!(refused.is_err() && home.changed().is_empty() && !home.ended());
+}
+
+/// One way a reset stops once it was agreed to.
+struct Stops {
+    /// What it is called.
+    tag: &'static str,
+    /// What answers so.
+    routes: Vec<(&'static str, Vec<Answer>)>,
+    /// Why there is no new way in.
+    why: &'static str,
+    /// What became of the password they had.
+    password: &'static str,
+}
+
+/// Each step of a reset that something else answers, refused after the ones before it were taken.
+fn each_step_refused() -> [Stops; 4] {
+    let handing = |answers| vec![(media::declining("apply_invitations"), answers)];
+    [
+        Stops {
+            tag: "stops-before",
+            routes: handing(vec![media::refusing()]),
+            why: "did not take what it was handed",
+            password: "The password they had was not changed.",
+        },
+        Stops {
+            tag: "stops-at-the-reset",
+            routes: vec![(media::identity("reset"), vec![media::refusing()])],
+            why: "did not finish resetting",
+            password: "The password they had may have stopped working.",
+        },
+        Stops {
+            tag: "stops-at-readying",
+            routes: vec![(media::identity("claimable"), vec![media::refusing()])],
+            why: "would not ready",
+            password: "The password they had no longer works.",
+        },
+        Stops {
+            tag: "stops-at-handing-over",
+            routes: handing(vec![media::taken(), media::refusing()]),
+            why: "its link would open nothing",
+            password: "The password they had no longer works.",
+        },
+    ]
+}
+
+/// The yes to a reset for a lost device is the yes to keeping it out where the reset stops
+/// halfway, which its reading says. So the account is switched off at once, and what is answered
+/// is why, what became of the password and what is left: never that nothing was reset.
+#[tokio::test]
+async fn a_lost_devices_reset_that_stops_halfway_keeps_the_device_out_at_once() {
+    for step in each_step_refused() {
+        let home = Home::new(step.tag, Lifecycle::Running, step.routes);
+        let read = home.reset_over_the_web(true, None).await.ok();
+        let first = read
+            .as_ref()
+            .and_then(|read| read.entry.signed_out.first())
+            .map(|place| place.said.clone())
+            .unwrap_or_default();
+        assert!(
+            first.contains("cannot be finished, their account is switched off instead"),
+            "{}: {first}",
+            step.tag
+        );
+        let offer = read.and_then(|read| read.offer);
+
+        let done = shut_out(&home, offer.as_deref()).await;
+
+        let done = done.unwrap_or_else(|problem| unreachable!("{}: {problem:?}", step.tag));
+        assert_eq!(done.does, ShutOutBy::SwitchOff, "{}", step.tag);
+        assert!(!done.rehearsed && done.offer.is_none(), "{}", step.tag);
+        assert!(done.why.contains(step.why), "{}: {}", step.tag, done.why);
+        for told in [
+            "account is switched off",
+            step.password,
+            step.why,
+            "do this again: it switches the account on with a new way in",
+        ] {
+            assert!(
+                done.said.contains(told),
+                "{}: {told}: {}",
+                step.tag,
+                done.said
+            );
+        }
+        assert!(!done.said.contains("nothing was reset"), "{}", step.tag);
+        assert_eq!(home.asked("suspend"), ["9"], "{}", step.tag);
+        assert!(home.ended(), "{}", step.tag);
+    }
+}
+
+/// Where the account cannot be switched off either, that is the refusal, with why there is no
+/// new way in and what became of the password.
+#[tokio::test]
+async fn a_lost_devices_reset_that_stops_and_cannot_switch_off_says_both() {
+    let refusing = ["claimable", "suspend"]
+        .map(|operation| (media::identity(operation), vec![media::refusing()]));
+    let home = Home::new("stops-still-on", Lifecycle::Running, Vec::from(refusing));
+    let offer = home.reset_over_the_web(true, None).await.ok();
+    let offer = offer.and_then(|read| read.offer);
+
+    let refused = shut_out(&home, offer.as_deref()).await.err();
+
+    let said = refused.map(|problem| (problem.code.as_str().to_owned(), problem.meaning));
+    let (code, meaning) = said.unwrap_or_default();
+    assert_eq!(code, "REISSUE-8");
+    for told in ["no longer works", "would not ready"] {
+        assert!(meaning.contains(told), "{told}: {meaning}");
+    }
+}
+
+/// An offer is good once: sent again it would end the password chosen since, and the link just
+/// sent would open nothing.
+#[tokio::test]
+async fn an_offer_that_was_acted_on_resets_nobody_again() {
+    let home = Home::new("web-again", Lifecycle::Running, Vec::new());
+    let offer = home.reset_over_the_web(false, None).await.ok();
+    let offer = offer.and_then(|read| read.offer);
+    assert!(home
+        .reset_over_the_web(false, offer.as_deref())
+        .await
+        .is_ok());
+
+    let again = home.reset_over_the_web(false, offer.as_deref()).await;
+
+    assert_eq!(code(again), Some("REISSUE-13".to_owned()));
+    assert_eq!(resets(&home), 1);
+}
+
+/// Two yeses to one reading, sent at once, are one reset.
+#[tokio::test]
+async fn of_two_yeses_at_once_one_resets() {
+    let home = Home::new("web-both", Lifecycle::Running, Vec::new());
+    let offer = home.reset_over_the_web(false, None).await.ok();
+    let offer = offer.and_then(|read| read.offer);
+
+    let (one, other) = tokio::join!(
+        home.reset_over_the_web(false, offer.as_deref()),
+        home.reset_over_the_web(false, offer.as_deref())
+    );
+
+    assert_ne!(one.is_ok(), other.is_ok(), "{one:?} {other:?}");
+    assert_eq!(code(one).or(code(other)), Some("REISSUE-13".to_owned()));
+    assert_eq!(resets(&home), 1);
+}
+
+/// A password chosen since the reading, as lemonfiber's own record has it, is not ended by the
+/// yes to that reading.
+#[tokio::test]
+async fn a_password_chosen_since_the_reading_is_not_ended() {
+    let home = Home::new("web-chosen", Lifecycle::Running, Vec::new());
+    let offer = home.reset_over_the_web(false, None).await.ok();
+    let offer = offer.and_then(|read| read.offer);
+    let at = lemonfiber_fixtures::ports::stamp(0);
+    home.recorded(&format!(
+        r#"{{"accounts":{{"9":{{"name":"ana","chosen":{{"at":"{at}Z","by":"page","finished":true}}}}}}}}"#
+    ));
+
+    let refused = home.reset_over_the_web(false, offer.as_deref()).await;
+
+    assert_eq!(code(refused), Some("REISSUE-13".to_owned()));
+    assert_eq!(resets(&home), 0);
+}
+
+/// A password chosen at the media server itself moves nothing lemonfiber reads, so a reading is
+/// agreed to within a quarter of an hour or read again. One from later than now is no newer.
+#[tokio::test]
+async fn an_offer_is_good_for_a_quarter_of_an_hour() {
+    for (tag, read_at, answered_at, resets_ana) in [
+        ("web-in-time", 1_000, 1_900, true),
+        ("web-too-late", 1_000, 1_901, false),
+        ("web-from-later", 1_000, 999, false),
+    ] {
+        let home = Home::new(tag, Lifecycle::Running, Vec::new()).later(read_at);
+        let offer = home.reset_over_the_web(false, None).await.ok();
+        let offer = offer.and_then(|read| read.offer);
+        let home = home.later(answered_at);
+
+        let done = home.reset_over_the_web(false, offer.as_deref()).await;
+
+        assert_eq!(done.is_ok(), resets_ana, "{tag}: {done:?}");
+        if !resets_ana {
+            assert_eq!(code(done), Some("REISSUE-13".to_owned()), "{tag}");
+        }
+        assert_eq!(resets(&home), usize::from(resets_ana), "{tag}");
+    }
+}
+
+/// Without a lost device the same failures say which of them ended the password, too.
+#[tokio::test]
+async fn a_reset_that_stops_halfway_says_what_became_of_the_password() {
+    for (step, told) in each_step_refused().into_iter().zip([
+        "still works",
+        "may have stopped working",
+        "no longer works",
+        "Nobody can sign in to the account",
+    ]) {
+        let tag = format!("{}-alone", step.tag);
+        let home = Home::new(&tag, Lifecycle::Running, step.routes);
+        let offer = home.reset_over_the_web(false, None).await.ok();
+        let offer = offer.and_then(|read| read.offer);
+
+        let refused = home.reset_over_the_web(false, offer.as_deref()).await.err();
+
+        let refused = refused.map(|problem| (problem.summary, problem.meaning));
+        let (summary, meaning) = refused.unwrap_or_default();
+        assert!(summary.contains(step.why), "{tag}: {summary}");
+        assert!(meaning.contains(told), "{tag}: {told}: {meaning}");
+        assert!(home.asked("suspend").is_empty(), "{tag}");
+    }
 }

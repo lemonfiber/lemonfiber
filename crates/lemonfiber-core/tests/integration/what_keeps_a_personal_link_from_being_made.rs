@@ -122,10 +122,16 @@ async fn a_plugin_that_cannot_keep_an_account_resets_none_lemonfiber_did_not_mak
 /// brings the two together.
 #[tokio::test]
 async fn a_page_that_cannot_reach_the_media_server_is_handed_to_nobody() {
-    for (tag, reaching, why) in [
-        ("silent", Reaching::Silent, "does not answer it"),
-        ("refused", Reaching::Refused, "does not take the key"),
-        ("unheld", Reaching::Unheld, "handed no key"),
+    let (start, connect) = ("lemonfiber up --service jellyfin", "lemonfiber seed");
+    for (tag, reaching, why, first) in [
+        ("silent", Reaching::Silent, "does not answer it", start),
+        (
+            "refused",
+            Reaching::Refused,
+            "does not take the key",
+            connect,
+        ),
+        ("unheld", Reaching::Unheld, "handed no key", connect),
     ] {
         let said = || {
             vec![(
@@ -142,9 +148,10 @@ async fn a_page_that_cannot_reach_the_media_server_is_handed_to_nobody() {
             refused.as_ref().is_err_and(|problem| {
                 problem.summary.contains("Jellyfin")
                     && problem.summary.contains(why)
-                    && problem.remedies.iter().any(|remedy| {
-                        remedy.detail.as_deref() == Some("lemonfiber up --service jellyfin")
-                    })
+                    && problem
+                        .remedies
+                        .first()
+                        .is_some_and(|remedy| remedy.detail.as_deref() == Some(first))
             }),
             "{tag}: {refused:?}"
         );

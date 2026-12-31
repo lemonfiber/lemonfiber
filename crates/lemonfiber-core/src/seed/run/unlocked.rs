@@ -9,21 +9,26 @@ use crate::app::members::is_lemonfibers_own;
 use crate::app::targets::MediaServer;
 use crate::app::Ctx;
 use crate::ports::service::{Failure, Locks, Member};
-use crate::seed::{unreached, State, Wiring};
+use crate::seed::{unreached, State, Wiring, NOT_ANSWERING};
 
 /// The minor of `identity.source` a limit can be taken off an account from.
 const TAKEN_OFF_FROM: u32 = 5;
 
-/// The limit taken off lemonfiber's own account on `server`, where it has one, and nothing where
-/// it has none, the server's adapter cannot take it off or the account could not be read.
+/// The limit taken off lemonfiber's own account on `server`, and nothing where it has none. An
+/// adapter that cannot take it off, one that does not answer and an account that could not be
+/// read are each said: with the limit on, anybody can still lock lemonfiber out.
 pub(super) async fn seed_own_account(ctx: &Ctx, server: Option<&MediaServer>) -> Option<Wiring> {
     let server = server?;
-    let declared = server.filler.declares(source::CAPABILITY, source::MAJOR);
-    if declared.is_some_and(|minor| minor < TAKEN_OFF_FROM) {
-        return None;
-    }
-    let client = server.identifying(ctx).await?;
-    let state = taken_off(server.name(), client.as_ref(), ctx.dry_run).await?;
+    let minor = server.filler.declares(source::CAPABILITY, source::MAJOR)?;
+    let state = if minor < TAKEN_OFF_FROM {
+        cannot(server.name())
+    } else if let Some(client) = server.identifying(ctx).await {
+        taken_off(server.name(), client.as_ref(), ctx.dry_run).await?
+    } else {
+        State::Skipped {
+            reason: NOT_ANSWERING.to_owned(),
+        }
+    };
     let connection = format!(
         "{}'s limit of wrong passwords on lemonfiber's own account, taken off",
         server.name()
@@ -31,10 +36,24 @@ pub(super) async fn seed_own_account(ctx: &Ctx, server: Option<&MediaServer>) ->
     Some(Wiring::settled(connection, state))
 }
 
+/// Said where the plugin of the server called `name` has no way to take a limit off.
+fn cannot(name: &str) -> State {
+    State::Unmatched {
+        reason: format!(
+            "{name}'s plugin cannot take a limit off an account yet, so where that account has \
+             one, wrong passwords can still lock lemonfiber out. A newer version of that plugin \
+             does"
+        ),
+    }
+}
+
 /// What taking the limit off lemonfiber's own account at the server called `name` came to, read
 /// back from it.
 async fn taken_off(name: &str, client: &dyn source::Fills, rehearsing: bool) -> Option<State> {
-    let (own, wrong) = limited(client).await.ok()??;
+    let (own, wrong) = match limited(client).await {
+        Ok(limited) => limited?,
+        Err(failure) => return Some(unreached(&failure)),
+    };
     if rehearsing {
         return Some(State::WouldWire {
             yours: Some(format!("locked after {wrong} wrong passwords")),
@@ -43,7 +62,7 @@ async fn taken_off(name: &str, client: &dyn source::Fills, rehearsing: bool) -> 
     }
     match client.never_lock(&own.id).await {
         Ok(()) => {}
-        Err(Failure::Unsupported { .. }) => return None,
+        Err(Failure::Unsupported { .. }) => return Some(cannot(name)),
         Err(failure) => return Some(unreached(&failure)),
     }
     let now = match ours(client).await {

@@ -55,7 +55,7 @@ crate::contract! {
                 name: Placeholder::Upstream("username".to_owned()).written(),
                 password: Placeholder::Upstream("password".to_owned()).written(),
             };
-            /// Change its administrator's password, signed in with the one in force.
+            /// Change its administrator's password, signed in with the one in force. A closed account is answered as closed only where nothing was changed yet.
             fn replace_admin_password(str replacement: &str) -> () where asks = Asked {
                 replacement: Placeholder::MintedUpstream("password".to_owned()).written(),
             };

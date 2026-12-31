@@ -14,7 +14,7 @@ use super::refusals::{
     again, of_keys, share_stays, still_on, switched_off, Ended, Here, Unswitched, NOBODYS_KEYS,
     SEVERAL_KEYS, WATCHING,
 };
-use super::{named, of_the_request_service, would_be_asked};
+use super::{named, of_the_request_service, would_be_asked, Password};
 use crate::accesses::{on_record, OnRecord};
 use crate::app::invite::offering;
 use crate::app::{Ctx, Reissuing};
@@ -53,6 +53,9 @@ pub(super) struct Shutting<'s> {
     pub(super) name: &'s str,
     /// Whether nothing is to be done, only said.
     pub(super) rehearsed: bool,
+    /// What became of the password they had, where the reset was agreed to and begun. A yes to
+    /// that is a yes to this too, which its reading said.
+    pub(super) password: Option<Password>,
 }
 
 /// A lost device something can still be done about.
@@ -91,7 +94,7 @@ impl Shutting<'_> {
     }
 
     /// The same as `asked` over the web API: what can be done, with the offer that agrees to it,
-    /// or that it was done.
+    /// or that it was done. Done at once where the reset was begun.
     ///
     /// # Errors
     ///
@@ -124,8 +127,10 @@ impl Shutting<'_> {
             rehearsed: true,
             offer: None,
         };
-        if let Agreed::Said(offer) = agreeing::to_shut_out(ctx, asked, &report)? {
-            return Ok(DeviceShutOut { offer, ..report });
+        if self.password.is_none() {
+            if let Agreed::Said(offer) = agreeing::to_shut_out(ctx, asked, &report)? {
+                return Ok(DeviceShutOut { offer, ..report });
+            }
         }
         let done = self.did(ctx, &found, why).await;
         if does == ShutOutBy::SwitchOff && done.code != codes::reissue::SWITCHED_OFF {
@@ -201,7 +206,10 @@ impl Shutting<'_> {
             Whose::Nobodys | Whose::Untold => Err(Unswitched::Untold),
         };
         let keys = keys_of(ctx, whose).await;
-        let requests = everybody_out(ctx, manifest, keys).await;
+        let mut requests = everybody_out(ctx, manifest, keys).await;
+        if let Some(password) = self.password {
+            requests = format!("{requests} {}", password.said());
+        }
         match shut {
             Ok(()) => switched_off(self.name, why, requests),
             Err(how) => still_on(self.name, why, (how, requests)),

@@ -342,7 +342,9 @@ pub trait MediaServer: Send + Sync {
     /// # Errors
     ///
     /// Returns [`Failure`] when the server is unreachable, refuses the password in force
-    /// or the change, or will not take the replacement at a sign-in.
+    /// or the change, or will not take the replacement at a sign-in. [`Failure::Closed`] says that
+    /// the account is locked or switched off and that nothing was changed: once the change was
+    /// sent, whatever becomes of the sign-in that proves it is [`Failure::Unavailable`].
     async fn replace_admin_password(&self, replacement: &str) -> Result<(), Failure>;
 }
 

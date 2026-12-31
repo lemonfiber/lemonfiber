@@ -272,6 +272,7 @@ fn starting(action: &str) -> Acting {
     acting
 }
 
+mod agreed;
 mod asking_more;
 mod choosing;
 mod door;

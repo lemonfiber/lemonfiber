@@ -16,8 +16,14 @@ use lemonfiber_ports::service::{
     Lapsed, LockedOuts, Reaching,
 };
 
+use std::time::Duration;
+
 use super::{CERTIFICATE_PIN, NAMED, NOWHERE, TOKEN_HASH};
 use crate::conformance::Placeholder;
+
+/// How long a chosen password may take. The decline service answers whoever chose one within 150
+/// seconds, with what is certain by then, so the core is never the first to stop waiting.
+pub const CLAIM_DEADLINE: Duration = Duration::from_secs(160);
 
 /// When the conformance cases' invitation was issued: the start of 2026, in seconds since
 /// the Unix epoch.
@@ -72,7 +78,7 @@ crate::contract! {
             /// Every invitation it took back, or looked at and left, as its window closed.
             fn lapses() -> Vec<Lapsed> where asks = Asked {};
             /// Choose a password for the account of the invitation a secret opens.
-            fn claim(str secret: &str, str password: &str) -> Claiming where since = 1, asks = Asked {
+            fn claim(str secret: &str, str password: &str) -> Claiming where since = 1, deadline = CLAIM_DEADLINE, asks = Asked {
                 secret: NAMED.to_owned(),
                 password: Placeholder::Minted.written(),
             };

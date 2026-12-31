@@ -68,7 +68,9 @@ fn the_question_and_how_to_answer_it_stay_on_the_box() {
     assert_eq!(drawn.len(), rows);
     assert!(drawn.contains(&"Reset ana?".to_owned()), "{drawn:?}");
     assert!(
-        drawn.last().is_some_and(|hint| hint.contains("y")),
+        drawn
+            .last()
+            .is_some_and(|hint| hint.contains("y goes ahead")),
         "{drawn:?}"
     );
     assert!(drawn.iter().any(|line| line.contains("more lines below")));

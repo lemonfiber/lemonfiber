@@ -28,7 +28,7 @@ fn every() -> Vec<Problem> {
         *choose_first(),
         *unanswered(),
         *reset_unfinished(),
-        *uncertain(),
+        *uncertain(true),
         *earlier_counts(),
     ]
     .into()
@@ -74,7 +74,7 @@ fn only_the_refusals_that_are_not_faults_are_warnings() {
             Caller::held(Duration::ZERO).code,
             too_many_codes(Duration::ZERO).code,
             unanswered().code,
-            uncertain().code,
+            uncertain(true).code,
         ]
     );
 }
@@ -82,7 +82,7 @@ fn only_the_refusals_that_are_not_faults_are_warnings() {
 /// Whether nothing changed is said only where it is known.
 #[test]
 fn a_claim_nobody_answered_for_is_not_said_to_have_changed_nothing() {
-    let (unanswered, uncertain) = (unanswered(), uncertain());
+    let (unanswered, uncertain) = (unanswered(), uncertain(true));
 
     assert_ne!(unanswered.code, uncertain.code);
     assert!(format!("{unanswered:?}").contains("Nothing was changed"));

@@ -25,7 +25,8 @@ pub(super) fn revoked_on(http: &Fake) -> Vec<String> {
 struct Before<'b> {
     /// Whether lemonfiber can administer it.
     reached: bool,
-    /// What it files under the service's name, each time it is asked.
+    /// What it files under the service's name, each time it is asked; nothing where it does not
+    /// say.
     filed: &'b [&'b [&'b str]],
     /// What it answers a revocation with.
     revoking: Answer,
@@ -72,7 +73,11 @@ async fn moved_away(name: &str, before: Before<'_>) -> Moved {
         };
         served.at("media.serve", 1, operation)
     };
-    let filed = before.filed.iter().map(media::answered).collect();
+    let filed = if before.filed.is_empty() {
+        vec![media::refusing()]
+    } else {
+        before.filed.iter().map(media::answered).collect()
+    };
     let http = Fake::by_path_in_turn(vec![
         (left("filed_as"), filed),
         (left("revoke"), vec![before.revoking]),
@@ -196,6 +201,15 @@ async fn a_key_left_behind_is_said_under_the_server_it_is_at() {
             "does not know any more",
         ),
         (
+            "another",
+            Before {
+                filed: &[&["other"]],
+                revoking: media::refusing(),
+                ..Before::giving_up()
+            },
+            "",
+        ),
+        (
             "untold",
             Before {
                 astray: media::refusing(),
@@ -263,4 +277,60 @@ async fn a_key_whose_place_cannot_be_written_down_is_said() {
 
     let words = format!("{said:?}");
     assert!(words.contains("could not be written down"), "{words}");
+}
+
+/// A server from before that does not say what it holds is named, whether or not a key is on
+/// record there: silence would read as there being none.
+#[tokio::test]
+async fn a_server_that_does_not_say_what_it_holds_is_named() {
+    for (name, recorded) in [
+        ("decline-left-mute", true),
+        ("decline-left-mute-new", false),
+    ] {
+        let before = Before {
+            filed: &[],
+            recorded,
+            ..Before::giving_up()
+        };
+
+        let moved = moved_away(name, before).await;
+
+        let connections: Vec<_> = moved.said.iter().map(|one| &one.connection).collect();
+        assert_eq!(connections.len(), 2, "{name}: {connections:?}");
+        assert!(
+            matches!(
+                moved.said.last().map(|one| &one.state),
+                Some(State::Failed { .. })
+            ),
+            "{name}: {:?}",
+            moved.said
+        );
+    }
+}
+
+/// A key is on record before it is handed over, so a run cut off right after leaves none that
+/// nobody knows of. One the service did not take stays on record until it is seen to be gone.
+#[tokio::test]
+async fn a_key_is_on_record_before_it_is_handed_over() {
+    let http = Fake::by_path(vec![
+        (media::serve("filed_as"), media::answered(&["other"])),
+        (media::serve("mint"), media::answered(&"fresh")),
+        (media::serve("revoke"), media::refusing()),
+    ]);
+    let refusing = Decline::holding("lost", &[]).refusing(&["hold"]);
+    let (ctx, at, _) = decline_ctx_beside("decline-cut-off", true, refusing, http);
+
+    let said = super::super::super::decline::seed_decline_key(
+        &ctx,
+        &stack(true),
+        &guarded(stack(true), &at),
+    )
+    .await;
+
+    let held = on_record(&ctx).unwrap_or_default();
+    let fresh = TokenHash::of("fresh");
+    assert!(
+        held.iter().any(|one| one.hash == fresh.as_str()),
+        "{held:?} {said:?}"
+    );
 }

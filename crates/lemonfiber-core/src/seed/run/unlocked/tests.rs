@@ -67,8 +67,8 @@ async fn the_limit_is_taken_off_our_own_account_and_no_other() {
     assert_eq!(asked, ["1"]);
 }
 
-/// Nothing is said or written where there is no limit, where the account does not administer the
-/// server, and where the server cannot take one off.
+/// Nothing is said or written where there is no limit and where the account does not administer
+/// the server.
 #[tokio::test]
 async fn an_account_without_a_limit_is_left_alone() {
     let mut member = own(LIMITED);
@@ -79,8 +79,27 @@ async fn an_account_without_a_limit_is_left_alone() {
         assert_eq!(state, None);
         assert!(asked.is_empty());
     }
+}
+
+/// A limit that stays, since the plugin cannot take it off or the account could not be read, is
+/// never passed over in silence: that would read as there being none.
+#[tokio::test]
+async fn a_limit_that_could_not_be_taken_off_is_said() {
     let unsupported = media::refused(lemonfiber_contract::wire::Kind::Unsupported);
-    assert_eq!(seeded(&[own(LIMITED)], unsupported, false).await.0, None);
+    let (cannot, _) = seeded(&[own(LIMITED)], unsupported, false).await;
+    assert!(
+        matches!(&cannot, Some(State::Unmatched { reason }) if reason.contains("still lock")),
+        "{cannot:?}"
+    );
+
+    let http = Fake::by_path_in_turn(vec![(
+        media::identity("household"),
+        vec![media::refusing()],
+    )]);
+    let adapter = media::MOVED.contracted(http as Arc<_>);
+    let client = source::Adapter(adapter.declaring(&["identity.source@1.5".to_owned()]));
+    let unread = taken_off("Jellyfin", &client, false).await;
+    assert!(matches!(unread, Some(State::Failed { .. })), "{unread:?}");
 }
 
 /// A rehearsal says what it would do and does not do it.

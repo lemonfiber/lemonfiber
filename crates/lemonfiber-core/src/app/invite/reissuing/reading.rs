@@ -41,7 +41,11 @@ impl Kept<'_> {
     /// What `done`, which names what was done, says of it.
     pub(super) fn did(self, does: ShutOutBy, done: &Problem) -> String {
         match does {
-            ShutOutBy::SwitchOff => format!("{}. {}", done.summary, done.meaning),
+            ShutOutBy::SwitchOff => format!(
+                "{}. {}. Once that is put right, do this again: it switches the account on with a \
+                 new way in.",
+                done.summary, done.meaning
+            ),
             ShutOutBy::EndHere => format!("{} {}", done.meaning, self.stays_open()),
         }
     }

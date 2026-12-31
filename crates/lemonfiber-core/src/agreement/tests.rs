@@ -128,3 +128,14 @@ fn an_offer_joined_from_named_parts_reads_back_part_by_part() {
         ["checked"]
     );
 }
+
+/// An offer good for a while says when it was read, and one that does not say is told apart.
+#[test]
+fn an_offer_says_when_it_was_read() {
+    let offer = parted(&[&["ana"], &["lost"]]);
+    let at = crate::instant::Instant::from_seconds(1_800_000_000);
+
+    assert_eq!(undated(&dated(&offer, at)), Some((offer.as_str(), at)));
+    assert_eq!(undated("yes"), None);
+    assert_eq!(undated("ana-lost"), None);
+}

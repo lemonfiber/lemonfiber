@@ -223,16 +223,27 @@ pub fn unanswered() -> Box<Problem> {
 /// Whether the password chosen at a claim was set is not known: nobody could be certain, or no
 /// answer came.
 #[must_use]
-pub fn uncertain() -> Box<Problem> {
+pub fn uncertain(is_open: bool) -> Box<Problem> {
+    let (meaning, remedy) = if is_open {
+        (
+            "What sets it could not make certain which password opens the account. The \
+             invitation stays open.",
+            "Try to sign in with the password you chose, and if that does not work, use the \
+             invitation again",
+        )
+    } else {
+        (
+            "What sets it could not make certain which password opens the account, and the \
+             invitation is not open any more.",
+            "Try to sign in with the password you chose, and if that does not work, ask whoever \
+             invited you for a new link",
+        )
+    };
     Box::new(Problem::new(
         CLAIM_UNCERTAIN,
         "It is not certain that the password was set.",
-        "What sets it could not make certain which password opens the account. The invitation \
-         stays open.",
-        Remedy::new(
-            "Try to sign in with the password you chose, and if that does not work, use the \
-             invitation again",
-        ),
+        meaning,
+        Remedy::new(remedy),
     ))
 }
 

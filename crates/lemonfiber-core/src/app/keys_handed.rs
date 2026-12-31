@@ -57,7 +57,34 @@ pub(crate) fn on_record(ctx: &Ctx) -> Result<Vec<Handed>, Box<Problem>> {
     super::record::read::<KeysHanded>(path.as_deref()).map(|held| held.keys)
 }
 
-/// Write down that `server` holds the key whose SHA-256 is `hash`, in place of any other there.
+/// Write down that `server` may hold the key whose SHA-256 is `hash`, beside any other there:
+/// before it is handed over, so a run cut off right after leaves none that nobody knows of.
+///
+/// # Errors
+///
+/// Where it cannot be written, and then the key is not to be handed over.
+pub(crate) fn added(ctx: &Ctx, server: &MediaServer, hash: &str) -> Result<(), Box<Problem>> {
+    let now = ctx.stamp();
+    super::record::changed(ctx, RECORD, &mut |held: &mut KeysHanded| {
+        let is_known = |one: &Handed| one.server == server.id() && one.hash == hash;
+        if !held.keys.iter().any(is_known) {
+            held.keys.push(handed(server, hash, now));
+        }
+    })
+}
+
+/// The key whose SHA-256 is `hash`, handed out `at` that moment for `server`.
+fn handed(server: &MediaServer, hash: &str, at: Instant) -> Handed {
+    Handed {
+        server: server.id().to_owned(),
+        name: server.name().to_owned(),
+        hash: hash.to_owned(),
+        at,
+    }
+}
+
+/// Write down that `server` holds the key whose SHA-256 is `hash` and no other, once every other
+/// there was revoked.
 ///
 /// # Errors
 ///
@@ -65,17 +92,11 @@ pub(crate) fn on_record(ctx: &Ctx) -> Result<Vec<Handed>, Box<Problem>> {
 pub(crate) fn noted(ctx: &Ctx, server: &MediaServer, hash: &str) -> Result<(), Box<Problem>> {
     let now = ctx.stamp();
     super::record::changed(ctx, RECORD, &mut |held: &mut KeysHanded| {
-        let is_known = |one: &Handed| one.server == server.id() && one.hash == hash;
-        if held.keys.iter().any(is_known) {
-            return;
+        held.keys
+            .retain(|one| one.server != server.id() || one.hash == hash);
+        if held.keys.iter().all(|one| one.server != server.id()) {
+            held.keys.push(handed(server, hash, now));
         }
-        held.keys.retain(|one| one.server != server.id());
-        held.keys.push(Handed {
-            server: server.id().to_owned(),
-            name: server.name().to_owned(),
-            hash: hash.to_owned(),
-            at: now,
-        });
     })
 }
 
@@ -109,8 +130,9 @@ pub(crate) async fn stands(
 
 /// How `one` stands at its server, asked as `client`.
 ///
-/// A server lists a key only while its own plugin knows of it, so one it does not list is gone
-/// only where the server says too that it holds nothing else under that name.
+/// It is gone only once the server is seen to hold nothing under that name at all: neither a key
+/// it lists, which may be one that was put in this one's place, nor one it holds without its own
+/// plugin knowing of it, which it does not list.
 async fn stands_at(client: &dyn AppKeys, one: &Handed) -> Stands {
     let name = &one.name;
     let Ok(filed) = client.filed_as(DECLINE_APP).await else {
@@ -118,6 +140,11 @@ async fn stands_at(client: &dyn AppKeys, one: &Handed) -> Stands {
     };
     if named_by(&filed, &one.hash).is_some() {
         return Stands::Left(format!("{name} still holds it"));
+    }
+    if !filed.is_empty() {
+        return Stands::Left(format!(
+            "{name} still holds another key called {DECLINE_APP}"
+        ));
     }
     match client.astray(DECLINE_APP).await {
         Ok(others) if others.is_empty() => Stands::Gone,

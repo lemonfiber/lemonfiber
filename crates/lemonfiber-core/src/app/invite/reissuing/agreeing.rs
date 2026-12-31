@@ -5,9 +5,11 @@
 //! yes: somebody who only asks what a reset comes to never takes a password off.
 
 use super::AskedWhere;
+use crate::accesses::Last;
 use crate::app::{Ctx, Reissuing};
 use crate::error::codes::reissue::REISSUE_MOVED;
 use crate::error::{Problem, Remedy, State};
+use crate::invitation::Offer;
 use crate::model::{DeviceShutOut, ResetSignedOut};
 use crate::ports::service::Member;
 
@@ -22,6 +24,13 @@ const OFFERED: [&str; 3] = [
 /// a reset's, so a yes to the one is never a yes to the other.
 const OFFERED_WITHOUT: [&str; 2] = ["what would be done", "what that comes to"];
 
+/// How many minutes an offer is good for. A password somebody chose at the media server itself
+/// moves nothing that is read here, so a reading older than this is read again.
+const GOOD_FOR_MINUTES: u64 = 15;
+
+/// How many seconds a minute has.
+const MINUTE: u64 = 60;
+
 /// What may be done now.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum Agreed {
@@ -31,8 +40,21 @@ pub(super) enum Agreed {
     Said(Option<String>),
 }
 
-/// Whether the reset `asked` of `member`, which signs its person out as `places` say, is agreed
-/// to.
+/// What a reset is made of, as it was read.
+#[derive(Clone, Copy)]
+pub(super) struct Read<'r> {
+    /// Whose account.
+    pub(super) member: &'r Member,
+    /// When it was last given a password.
+    pub(super) last: Last,
+    /// The invitation out for it, where there is one.
+    pub(super) offer: Option<&'r Offer>,
+    /// Where its person would be signed out.
+    pub(super) places: &'r [ResetSignedOut],
+}
+
+/// Whether the reset `asked`, of what was `read`, is agreed to. What it names moves with every
+/// reset and every password chosen, so an offer that was acted on is good for nothing more.
 ///
 /// # Errors
 ///
@@ -40,16 +62,29 @@ pub(super) enum Agreed {
 pub(super) fn to_reset(
     ctx: &Ctx,
     asked: &Reissuing,
-    member: &Member,
-    places: &[ResetSignedOut],
+    read: Read<'_>,
 ) -> Result<Agreed, Box<Problem>> {
+    let Read {
+        member,
+        last,
+        offer,
+        places,
+    } = read;
     let word = |is_so: bool| if is_so { "yes" } else { "no" };
-    let account = [
+    let last = last.words();
+    let offered = offer.map_or_else(String::new, |offer| offer.offered.seconds().to_string());
+    let claim = offer
+        .and_then(|offer| offer.claim.as_ref())
+        .map_or("", |claim| claim.as_str());
+    let mut account = vec![
         member.id.as_str(),
         &member.name,
         word(member.claimed),
         word(member.access.disabled),
+        &offered,
+        claim,
     ];
+    account.extend(last.iter().map(String::as_str));
     let forms = [word(asked.with_code), word(asked.lost)];
     let signed_out: Vec<&str> = places.iter().map(|place| place.said.as_str()).collect();
     let standing = crate::agreement::parted(&[&account, &forms, &signed_out]);
@@ -92,29 +127,44 @@ fn agreed(
     if asked.asked == AskedWhere::Terminal {
         return Ok(at_the_terminal(ctx, asked));
     }
+    let now = ctx.stamp();
+    let said = || Agreed::Said(Some(crate::agreement::dated(&standing, now)));
     let Some(answered) = asked.agreement.as_deref() else {
-        return Ok(Agreed::Said(Some(standing)));
+        return Ok(said());
     };
+    let name = asked.name.trim();
+    let (answered, read_at) = crate::agreement::undated(answered).unwrap_or((answered, now));
     let moved = crate::agreement::differs(answered, &standing, parts);
     if !moved.is_empty() {
-        return Err(Box::new(offer_moved(asked.name.trim(), &moved)));
+        let since = format!("Since it was read, {} changed", moved.join(" and "));
+        return Err(Box::new(offer_moved(name, &since)));
     }
-    Ok(if ctx.dry_run {
-        Agreed::Said(Some(standing))
-    } else {
-        Agreed::Yes
-    })
+    if read_at > now || now.since(read_at) > GOOD_FOR_MINUTES * MINUTE {
+        let old = format!(
+            "It was not read in the last {GOOD_FOR_MINUTES} minutes, and a password chosen at the \
+             media server itself since is not seen here"
+        );
+        return Err(Box::new(offer_moved(name, &old)));
+    }
+    Ok(if ctx.dry_run { said() } else { Agreed::Yes })
 }
 
-/// A reset answering a reading that has since moved.
-fn offer_moved(name: &str, moved: &[&str]) -> Problem {
+/// Said where `name` was given a password after the reset was read.
+pub(in crate::app::invite) fn given_since(name: &str) -> Problem {
+    offer_moved(
+        name,
+        "Since it was read, another reset was made or a password was chosen",
+    )
+}
+
+/// A reset answering a reading that no longer stands, `because` of what.
+fn offer_moved(name: &str, because: &str) -> Problem {
     Problem::new(
         REISSUE_MOVED,
         format!("that reset of {name} was agreed to against a different reading of it"),
         format!(
-            "Since it was read, {} changed, so nothing was reset. Agreeing to it now would be \
-             agreeing to something nobody read",
-            moved.join(" and ")
+            "{because}, so nothing was reset. Agreeing to it now would be agreeing to something \
+             nobody read"
         ),
         Remedy::new("Read what the reset comes to again, and answer the offer it gives"),
     )

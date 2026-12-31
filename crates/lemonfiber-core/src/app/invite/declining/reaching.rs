@@ -29,23 +29,33 @@ pub(super) async fn asked(
     let Some(server) = MediaServer::of(fillers) else {
         return Ok(true);
     };
-    let reaching = if super::from_before(filler, SAID_FROM) {
-        match shared(ctx, &filler.id, server.id()).await {
-            Some(false) => Reaching::Silent,
-            Some(true) => Reaching::Answered,
-            None => return Ok(true),
-        }
-    } else {
-        let said = declining.reaches().await;
-        said.map_err(|_| Box::new(super::unanswered(filler)))?
-    };
-    let why = match reaching {
+    if super::from_before(filler, SAID_FROM) {
+        return match shared(ctx, &filler.id, server.id()).await {
+            Some(true) => Ok(false),
+            None => Ok(true),
+            Some(false) => {
+                let why = format!("it is on no network {} is on", server.name());
+                Err(Box::new(out_of_reach(filler, &server, (&why, false))))
+            }
+        };
+    }
+    let reaching = declining
+        .reaches()
+        .await
+        .map_err(|_| Box::new(super::unanswered(filler)))?;
+    let (why, may_be_down) = match reaching {
         Reaching::Answered => return Ok(false),
-        Reaching::Silent => format!("{} does not answer it", server.name()),
-        Reaching::Refused => format!("{} does not take the key it holds", server.name()),
-        Reaching::Unheld => format!("it was handed no key of {} yet", server.name()),
+        Reaching::Silent => (format!("{} does not answer it", server.name()), true),
+        Reaching::Refused => (
+            format!("{} does not take the key it holds", server.name()),
+            false,
+        ),
+        Reaching::Unheld => (
+            format!("it was handed no key of {} yet", server.name()),
+            false,
+        ),
     };
-    Err(Box::new(out_of_reach(filler, &server, &why)))
+    Err(Box::new(out_of_reach(filler, &server, (&why, may_be_down))))
 }
 
 /// Whether the containers of the services `one` and `other` are on a network together, nothing
@@ -71,10 +81,24 @@ fn networks<'c>(containers: &'c [Container], service: &str) -> Option<&'c [Strin
     (!at.networks.is_empty()).then_some(at.networks.as_slice())
 }
 
-/// Said where `filler` cannot do its work at `server`, as `why` says.
-fn out_of_reach(filler: &Filler, server: &MediaServer, why: &str) -> Problem {
+/// Said where `filler` cannot do its work at `server`, as `why` says, with what helps: starting
+/// that server first only where it `may_be_down`.
+fn out_of_reach(
+    filler: &Filler,
+    server: &MediaServer,
+    (why, may_be_down): (&str, bool),
+) -> Problem {
     let name = &filler.name;
-    Problem::new(
+    let start = Remedy::new(format!("Start {}, then run this again", server.name()))
+        .with_detail(format!("lemonfiber up --service {}", server.id()));
+    let connect = |said: &str| Remedy::new(said).with_detail("lemonfiber seed");
+    let (first, second) = if may_be_down {
+        let runs = "Where it runs already, connect the two again, then run this again";
+        (start, Some(connect(runs)))
+    } else {
+        (connect("Connect the two again, then run this again"), None)
+    };
+    let problem = Problem::new(
         codes::invite::OUT_OF_REACH,
         format!(
             "{name} cannot reach {}, where the account is: {why}",
@@ -82,13 +106,12 @@ fn out_of_reach(filler: &Filler, server: &MediaServer, why: &str) -> Problem {
         ),
         "Nothing was made or reset. Whoever is invited chooses their password on its page, and \
          that page could not set it",
-        Remedy::new(format!("Start {}, then run this again", server.name()))
-            .with_detail(format!("lemonfiber up --service {}", server.id())),
-    )
-    .or_try(
-        Remedy::new("Where it runs already, connect the two again, then run this again")
-            .with_detail("lemonfiber seed"),
-    )
+        first,
+    );
+    match second {
+        Some(second) => problem.or_try(second),
+        None => problem,
+    }
 }
 
 #[cfg(test)]

@@ -133,6 +133,8 @@ async fn held_here(
         .as_ref()
         .is_some_and(|held| held.pins == pins && (acts_on.is_none() || held.server == acts_on));
     let handing = &Handing {
+        ctx,
+        server,
         decline: decline.as_ref(),
         pins,
         acts_on,
@@ -159,6 +161,12 @@ async fn held_here(
 /// could not be written.
 async fn noted(ctx: &Ctx, server: &MediaServer, decline: &dyn Declining, wiring: &mut Wiring) {
     let Ok(Some(held)) = decline.held().await else {
+        wiring.escalate(
+            "The decline service does not say which key it holds now, so an earlier one may be \
+             kept on record as well."
+                .to_owned(),
+            "Run lemonfiber seed again once it answers.".to_owned(),
+        );
         return;
     };
     if let Err(problem) = keys_handed::noted(ctx, server, &held.key) {
@@ -174,6 +182,10 @@ async fn noted(ctx: &Ctx, server: &MediaServer, decline: &dyn Declining, wiring:
 
 /// The decline service, with everything it is handed beside a key.
 struct Handing<'h> {
+    /// What it runs in.
+    ctx: &'h Ctx,
+    /// The media server the key is for.
+    server: &'h MediaServer,
     /// The service.
     decline: &'h dyn Declining,
     /// The certificates the media server's internal TLS port presents now, by their SHA-256.
@@ -184,6 +196,17 @@ struct Handing<'h> {
 }
 
 impl Handing<'_> {
+    /// Write down where `key` is held, before it is handed over.
+    fn written(&self, key: &str) -> Result<(), String> {
+        let hash = TokenHash::of(key.trim());
+        keys_handed::added(self.ctx, self.server, hash.as_str()).map_err(|problem| {
+            format!(
+                "it was not handed over, because where it is held could not be written down: {}",
+                problem.summary
+            )
+        })
+    }
+
     /// Hand the service `key`.
     async fn hold(&self, key: &str) -> Result<(), Failure> {
         let acts_on = self.acts_on.clone();
@@ -217,12 +240,22 @@ async fn left(
     (server, declining): (&MediaServer, bool),
 ) -> Vec<Wiring> {
     let in_use = declining.then_some(server);
-    let mut wirings = Vec::new();
+    let mut wirings: Vec<Wiring> = Vec::new();
+    let mut unread = Vec::new();
     for server in crate::app::targets::declined_before(fillers, Some(server)) {
         let Some(client) = server.administering(ctx).await else {
             continue;
         };
-        let filed = client.filed_as(DECLINE_APP).await.unwrap_or_default();
+        let filed = match client.filed_as(DECLINE_APP).await {
+            Ok(filed) => filed,
+            Err(failure) => {
+                unread.push(Wiring::settled(
+                    connected(server.name()),
+                    crate::seed::unreached(&failure),
+                ));
+                continue;
+            }
+        };
         if let Err(failure) = super::minted::revoked(client.as_ref(), &filed).await {
             wirings.push(kept_there(server.name(), failure.to_string()));
         }
@@ -244,6 +277,14 @@ async fn left(
                     wirings.push(kept_there(&one.name, why));
                 }
             }
+        }
+    }
+    for one in unread {
+        if wirings
+            .iter()
+            .all(|wiring| wiring.connection != one.connection)
+        {
+            wirings.push(one);
         }
     }
     wirings
@@ -269,6 +310,9 @@ async fn repinned(
     handing: &Handing<'_>,
     key: &str,
 ) -> State {
+    if let Err(detail) = handing.written(key) {
+        return State::Failed { detail };
+    }
     if let Err(failure) = handing.hold(key).await {
         return crate::seed::unreached(&failure);
     }
@@ -309,6 +353,10 @@ async fn minted(client: &dyn AppKeys, filed: &[String], handing: &Handing<'_>) -
         Ok(key) => key,
         Err(state) => return state,
     };
+    if let Err(detail) = handing.written(&key) {
+        let _ = client.revoke(&key).await;
+        return State::Failed { detail };
+    }
     if let Err(failure) = handing.hold(&key).await {
         let _ = client.revoke(&key).await;
         return State::Failed {

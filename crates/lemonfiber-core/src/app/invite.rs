@@ -191,7 +191,9 @@ pub(crate) async fn offer(
             let (member, secret) = match already {
                 Some(member) => {
                     let secret =
-                        renewing::renewed(ctx, server, &held, &member, allowed, opening).await?;
+                        renewing::renewed(ctx, server, &held, &member, allowed, opening, None)
+                            .await
+                            .map_err(|unfinished| unfinished.why)?;
                     (member, secret)
                 }
                 None => making::made(ctx, server, &held, &name, allowed, opening).await?,
