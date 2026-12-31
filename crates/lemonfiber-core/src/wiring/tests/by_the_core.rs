@@ -107,6 +107,28 @@ fn the_stacks_choice_for_what_only_the_core_asks_settles_its_one_ask() {
     );
 }
 
+/// The operator's choice of a service that is here and provides the capability no more is
+/// none, and the stack's own settles the ask.
+#[test]
+fn a_choice_of_a_service_that_provides_it_no_more_leaves_the_ask_to_the_stacks() {
+    let manifest = written(&format!(
+        "{}{}{}\n[[wiring]]\nby = \"lemonfiber\"\nasks = \"quality.sync\"\n\
+         filled_by = \"recycler\"\nwhy = \"It is the stack's\"\n",
+        service("recycler", "\"quality.sync\""),
+        service("configurer", "\"quality.sync\""),
+        service("former", "\"indexer.search\"")
+    ));
+    let former = Chosen::read(Some("quality.sync=former"));
+
+    let settled = the_cores(manifest.as_ref(), &former, "quality.sync");
+
+    assert!(
+        matches!(&settled, Some((_, services, Settled::Chosen { whose: Whose::Stack, .. }))
+            if *services == ["recycler"]),
+        "{settled:?}"
+    );
+}
+
 #[test]
 fn two_claimants_of_what_only_the_core_asks_stand_contested_until_one_is_chosen() {
     let manifest = two_syncs();
