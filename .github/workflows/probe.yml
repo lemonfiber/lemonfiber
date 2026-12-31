@@ -1,0 +1,33 @@
+name: probe
+on:
+  push:
+    branches: ['probe/union-*']
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  touched:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Format and clippy
+        run: |
+          cargo fmt --all --check
+          cargo clippy --workspace --all-targets --locked --keep-going -- -D warnings
+      - name: What was touched since
+        if: "!cancelled()"
+        run: cargo test --locked -p lemonfiber-core --lib -- update::run app::plugins::verifying app::plugins::tests::updating wiring::tests::declining
+      - name: The rules over the tree
+        if: "!cancelled()"
+        run: cargo test --locked -p lemonfiber-core --test architecture
