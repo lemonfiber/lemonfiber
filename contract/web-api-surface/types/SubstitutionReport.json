@@ -18,6 +18,12 @@
       ],
       "required": false
     },
+    "created_again_unread": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
     "ended": {
       "type": [
         "array[ref:CredentialGrantEnded]"
