@@ -2,9 +2,10 @@ use std::ffi::{OsStr, OsString};
 use std::os::unix::fs::{symlink, MetadataExt as _, PermissionsExt as _};
 use std::path::Path;
 
+use rustix::io::Errno;
 use rustix::process::geteuid;
 
-use super::{entries, fresh, led, reached, trusted};
+use super::{entries, fresh, led, or_looked, reached, trusted};
 use crate::scratch::Scratch;
 
 /// The user and group a directory is given to where root runs these.
@@ -126,9 +127,11 @@ fn root_is_led_by_somebodys_link_only_to_what_is_theirs() {
         ("bobs", at("own"), 1002),
         ("missing", at("own/later"), 1000),
         ("nowhere", at("roots/later"), 1000),
+        ("chain", at("roots/bobs"), 1000),
     ] {
         linked(&to, &at("ana").join(name), user);
     }
+    linked(&at("own"), &at("roots/bobs"), 1002);
 
     let found = |name: &str| led(&at("ana").join(name)).ok();
 
@@ -136,7 +139,7 @@ fn root_is_led_by_somebodys_link_only_to_what_is_theirs() {
     assert_eq!(found("home/new"), Some(at("own/new")));
     assert_eq!(found("missing"), Some(at("own/later")));
     assert_eq!(found("deep"), Some(at("ana/deep")));
-    for name in ["etc", "third", "through", "bobs", "nowhere"] {
+    for name in ["etc", "third", "through", "bobs", "nowhere", "chain"] {
         assert_eq!(found(name), None, "{name}");
         assert!(
             reached(&at("ana").join(name), Some(0o700)).is_err(),
@@ -144,4 +147,55 @@ fn root_is_led_by_somebodys_link_only_to_what_is_theirs() {
         );
     }
     assert!(!at("roots/later").exists());
+}
+
+/// A way steps back up as far as it is there, and one that steps back out of what is not there
+/// leads nowhere.
+#[test]
+fn a_way_that_steps_back_up_is_followed_only_where_it_is_there() {
+    let dir = Scratch::new("back-up");
+    let real = std::fs::canonicalize(dir.path()).unwrap_or_default();
+    assert!(std::fs::create_dir(real.join("one")).is_ok());
+
+    assert_eq!(led(&real.join("one/../two")).ok(), Some(real.join("two")));
+    assert!(led(&real.join("absent/../two")).is_err());
+}
+
+/// A directory that may not be written in says so of one to be made there.
+#[test]
+fn a_directory_that_cannot_be_made_says_why() {
+    if geteuid().is_root() {
+        return;
+    }
+    let dir = Scratch::new("unmade");
+    let closed = dir.path().join("closed");
+    assert!(std::fs::create_dir(&closed).is_ok());
+    assert!(opened_to(&closed, 0o500));
+
+    let made = reached(&closed.join("one"), Some(0o700));
+
+    assert!(opened_to(&closed, 0o700));
+    assert_eq!(made.err(), Some(Errno::ACCESS));
+}
+
+/// Where the volume cannot refuse to move over something, a directory is moved to its name once
+/// nothing was seen there, and over nothing that was.
+#[test]
+fn a_volume_that_cannot_refuse_is_looked_at_first() {
+    let dir = Scratch::new("looked");
+    let here = reached(dir.path(), None);
+    let here = here.unwrap_or_else(|why| unreachable!("the directory was just made: {why}"));
+    let os = |name: &'static str| OsStr::new(name);
+    for name in ["making", "stands"] {
+        assert!(std::fs::create_dir(dir.path().join(name)).is_ok());
+    }
+    let moved = |came: Errno, name| or_looked(Err(came), &here, os("making"), os(name));
+
+    assert_eq!(moved(Errno::INVAL, "stands"), Err(Errno::EXIST));
+    assert_eq!(moved(Errno::ACCESS, "free"), Err(Errno::ACCESS));
+    assert_eq!(moved(Errno::NOSYS, "free"), Ok(()));
+
+    let mut left = entries(&here).unwrap_or_default();
+    left.sort();
+    assert_eq!(left, ["free", "stands"].map(OsString::from));
 }

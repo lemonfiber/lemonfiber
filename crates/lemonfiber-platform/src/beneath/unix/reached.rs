@@ -274,10 +274,9 @@ pub(super) fn step(
 ) -> rustix::io::Result<OwnedFd> {
     let open = || openat(here, name, passing() | OFlags::NOFOLLOW, Mode::empty());
     match (open(), making) {
-        (Err(Errno::NOENT), Some(mode)) => match fresh(here, name, mode) {
-            Err(Errno::EXIST) => open(),
-            other => other,
-        },
+        (Err(Errno::NOENT), Some(mode)) => {
+            fresh(here, name, mode).or_else(|why| open().map_err(|_| why))
+        }
         (held, _) => held,
     }
 }
@@ -307,9 +306,8 @@ pub(super) fn fresh(here: &OwnedFd, name: &OsStr, mode: u32) -> rustix::io::Resu
 fn given(here: &OwnedFd, making: &OsStr) -> rustix::io::Result<OwnedFd> {
     let opening = OFlags::DIRECTORY | OFlags::RDONLY | OFlags::NONBLOCK | OFlags::CLOEXEC;
     let made = openat(here, making, opening | OFlags::NOFOLLOW, Mode::empty())?;
-    if !entries(&made)?.is_empty() {
-        return Err(Errno::NOTEMPTY);
-    }
+    let empty = entries(&made)?.is_empty();
+    empty.then_some(()).ok_or(Errno::NOTEMPTY)?;
     noted(&made);
     inherited(&made, here)?;
     Ok(made)
@@ -318,15 +316,24 @@ fn given(here: &OwnedFd, making: &OsStr) -> rustix::io::Result<OwnedFd> {
 /// `making` moved to `name` in the directory `here`, over nothing where the volume can refuse
 /// that, and otherwise over nothing but an empty directory.
 fn named(here: &OwnedFd, making: &OsStr, name: &OsStr) -> rustix::io::Result<()> {
-    match renameat_with(here, making, here, name, RenameFlags::NOREPLACE) {
-        Err(Errno::INVAL | Errno::NOSYS | Errno::NOTSUP) => {
-            match statat(here, name, AtFlags::SYMLINK_NOFOLLOW) {
-                Err(Errno::NOENT) => renameat(here, making, here, name),
-                Err(error) => Err(error),
-                Ok(_) => Err(Errno::EXIST),
-            }
-        }
-        moved => moved,
+    let moved = renameat_with(here, making, here, name, RenameFlags::NOREPLACE);
+    or_looked(moved, here, making, name)
+}
+
+/// `moved`, or, where it says that the volume cannot refuse to move over something, `making`
+/// moved to `name` once nothing was seen there.
+fn or_looked(
+    moved: rustix::io::Result<()>,
+    here: &OwnedFd,
+    making: &OsStr,
+    name: &OsStr,
+) -> rustix::io::Result<()> {
+    if !matches!(moved, Err(Errno::INVAL | Errno::NOSYS | Errno::NOTSUP)) {
+        return moved;
+    }
+    match statat(here, name, AtFlags::SYMLINK_NOFOLLOW) {
+        Err(Errno::NOENT) => renameat(here, making, here, name),
+        found => found.and(Err(Errno::EXIST)),
     }
 }
 

@@ -3,7 +3,9 @@ use std::os::unix::process::CommandExt as _;
 use std::path::Path;
 use std::process::Command;
 
-use super::{created, directory, given_over, opened, written};
+use super::super::reached::reached;
+use super::{created, directory, given_over, opened, or_gone, written};
+use crate::fs::settled::settle_root;
 use crate::fs::{private_directory, shared_directory, write_owner_only, write_shared, OWNER_FILE};
 use crate::scratch::Scratch;
 
@@ -322,4 +324,41 @@ fn root_gives_a_directory_away_only_once_all_it_holds_is_given() {
     }
     assert_eq!(whose(&outside), Some((0, 0)));
     assert!(given_over(&lent.join("link"), 0, 0).is_err());
+}
+
+/// A file that could not be given to whoever it is for is taken away again, and one that was
+/// stays.
+#[test]
+fn a_file_that_cannot_be_given_away_does_not_stay() {
+    let dir = Scratch::new("ungiven");
+    let here = reached(dir.path(), None);
+    let here = here.unwrap_or_else(|why| unreachable!("the directory was just made: {why}"));
+    let (at, name) = (dir.path().join("made"), std::ffi::OsStr::new("made"));
+    assert!(std::fs::write(&at, "ours").is_ok());
+
+    assert_eq!(or_gone(&here, name, Ok(())), Ok(()));
+    assert!(at.exists());
+    let refused = Err(rustix::io::Errno::PERM);
+    assert_eq!(or_gone(&here, name, refused), refused);
+    assert!(!at.exists());
+}
+
+/// Run by root, a directory of lemonfiber's own that was given away is gone into as its new
+/// owner's, and what is made in it is theirs.
+#[test]
+fn a_directory_of_lemonfibers_given_away_is_its_new_owners() {
+    let dir = Scratch::new("given-own");
+    if owned(dir.path()).is_none_or(|(uid, _, _)| uid != 0) {
+        return;
+    }
+    let own = dir.path().join("own");
+    assert!(std::fs::create_dir(&own).is_ok());
+    settle_root(&own);
+
+    assert!(given_over(&own, OPERATOR.0, OPERATOR.1).is_ok());
+
+    let made = own.join("made");
+    assert!(created(&made, OWNER_FILE).is_ok());
+    let whose = owned(&made).map(|(uid, gid, _)| (uid, gid));
+    assert_eq!(whose, Some(OPERATOR));
 }

@@ -477,7 +477,8 @@ coverage:
 # The tests only root can ask, run by root and measured beside the ones before them. `sudo`
 # asks for a password where the machine asks one.
 by-root:
-    env "CARGO_TARGET_$(rustc -vV | sed -n 's/^host: //p' | tr 'a-z-' 'A-Z_')_RUNNER=sudo --preserve-env" \
+    env "CARGO_TARGET_$(rustc -vV | sed -n 's/^host: //p' | tr 'a-z-' 'A-Z_')_RUNNER=sudo --preserve-env=LLVM_PROFILE_FILE,LEMONFIBER_TESTED_BY_ROOT" \
+        LEMONFIBER_TESTED_BY_ROOT=1 \
         cargo llvm-cov nextest --workspace --no-fail-fast --profile by-root --no-report
 
 # What the gate counted and could not name, from the profile already gathered.

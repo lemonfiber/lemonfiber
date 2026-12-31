@@ -86,13 +86,13 @@ pub(super) fn sole(
         if names == Names::Any {
             return Ok(Some(file));
         }
-        match statat(here, name, AtFlags::SYMLINK_NOFOLLOW) {
-            Ok(there) if same(&there, &held) => {
-                let led = there.st_nlink != 1 && !(names == Names::Theirs && theirs(here, &there)?);
-                return Ok((!led).then_some(file));
-            }
-            Ok(_) | Err(Errno::NOENT) => {}
-            Err(error) => return Err(error),
+        let there = match statat(here, name, AtFlags::SYMLINK_NOFOLLOW) {
+            Err(Errno::NOENT) => continue,
+            there => there?,
+        };
+        if same(&there, &held) {
+            let led = there.st_nlink != 1 && !(names == Names::Theirs && theirs(here, &there)?);
+            return Ok((!led).then_some(file));
         }
     }
     Ok(None)
@@ -122,10 +122,17 @@ pub(super) fn new(here: &OwnedFd, name: &OsStr, mode: u32) -> rustix::io::Result
         | OFlags::CLOEXEC;
     let file = openat(here, name, flags, permitted(mode))?;
     noted(&file);
-    inherited(&file, here).inspect_err(|_| {
-        let _ = unlinkat(here, name, AtFlags::empty());
-    })?;
+    or_gone(here, name, inherited(&file, here))?;
     Ok(File::from(file))
+}
+
+/// `given`, with the file `name` in the directory `here` taken away again where it says that one
+/// could not be given to whoever it is for.
+fn or_gone(here: &OwnedFd, name: &OsStr, given: rustix::io::Result<()>) -> rustix::io::Result<()> {
+    if given.is_err() {
+        let _ = unlinkat(here, name, AtFlags::empty());
+    }
+    given
 }
 
 /// `contents` written new as `staging` in the directory `here`, flushed, and renamed over

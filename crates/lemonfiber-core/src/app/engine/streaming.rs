@@ -196,12 +196,9 @@ pub async fn start_progress(
     agreed: Option<&super::InstallsAgreed>,
 ) -> Result<(Receiver<Progress>, Containers), Box<Problem>> {
     let action = aimed(services);
-    let engine = if ctx.dry_run {
-        Ok(())
-    } else {
-        super::remote::rooted(ctx).await
-    };
-    engine?;
+    if !ctx.dry_run {
+        super::remote::rooted(ctx).await?;
+    }
     let mut installed = super::installing::Brought::default();
     if matches!(action, Action::Up) && !ctx.dry_run {
         if let Some(offline) = Box::pin(super::installing::pending(ctx, forms)).await {

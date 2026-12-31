@@ -11,7 +11,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use rustix::fd::OwnedFd;
-use rustix::fs::{fstat, openat, statat, AtFlags, FileType, Mode, OFlags, CWD};
+use rustix::fs::{fstat, openat, statat, AtFlags, FileType, Mode, OFlags, Stat, CWD};
 use rustix::io::Errno;
 use rustix::process::geteuid;
 
@@ -148,6 +148,18 @@ fn astray(link: &Path) -> String {
     )
 }
 
+/// What stands at `name` in a tree, read as `found`.
+fn inside(name: OsString, found: &Stat) -> Inside {
+    let kind = match FileType::from_raw_mode(found.st_mode) {
+        FileType::RegularFile => Kind::File,
+        FileType::Directory => Kind::Directory,
+        FileType::Symlink => Kind::Link,
+        _ => Kind::Other,
+    };
+    let bytes = u64::try_from(found.st_size).unwrap_or_default();
+    Inside { name, kind, bytes }
+}
+
 /// A directory being copied, held open, so that nothing put at its name meanwhile is copied in
 /// its place.
 #[derive(Debug)]
@@ -183,20 +195,13 @@ impl Tree {
         let mut names = entries(&self.held)?;
         names.sort();
         let looked = names.into_iter().filter_map(|name| {
-            match statat(&self.held, &name, AtFlags::SYMLINK_NOFOLLOW) {
-                Ok(found) => Some(Ok(Inside {
-                    kind: match FileType::from_raw_mode(found.st_mode) {
-                        FileType::RegularFile => Kind::File,
-                        FileType::Directory => Kind::Directory,
-                        FileType::Symlink => Kind::Link,
-                        _ => Kind::Other,
-                    },
-                    bytes: u64::try_from(found.st_size).unwrap_or_default(),
-                    name,
-                })),
-                Err(Errno::NOENT) => None,
-                Err(error) => Some(Err(error.into())),
-            }
+            let found = statat(&self.held, &name, AtFlags::SYMLINK_NOFOLLOW);
+            let gone = matches!(found, Err(Errno::NOENT));
+            (!gone).then(|| {
+                found
+                    .map(|found| inside(name, &found))
+                    .map_err(io::Error::from)
+            })
         });
         looked.collect()
     }

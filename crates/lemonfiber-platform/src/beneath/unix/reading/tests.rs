@@ -194,6 +194,7 @@ fn root_copies_through_a_link_only_what_is_its_owners() {
     assert_eq!(source(&at("home/own-file")), Some(false));
     assert_eq!(source(&at("home/moved/file/deeper")), None);
     assert_eq!(source(&at("home/nowhere")), None);
+    assert_eq!(source(&at("home/absent/deeper")), None);
     assert_eq!(source(Path::new("/dev/null")), Some(false));
     for (name, directory) in [("roots", true), ("roots-file", false), ("second", false)] {
         let led = source(&at("home").join(name));

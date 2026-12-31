@@ -358,6 +358,19 @@ async fn a_streamed_start_answering_the_offer_installs_and_starts() {
     assert!(brought_the_form_up(&serving));
 }
 
+/// A streamed start that is rehearsed installs nothing.
+#[tokio::test]
+async fn a_rehearsed_streamed_start_installs_nothing() {
+    let serving = watching();
+    let ctx = fresh("offline-streamed-rehearsed", &serving);
+    let rehearsing = ctx.clone().rehearsing();
+
+    let opened = crate::app::start_progress(&rehearsing, &library(), &[], None).await;
+
+    assert!(opened.is_ok(), "{:?}", opened.err());
+    assert_eq!(counted(reading(&ctx).await), Some(0));
+}
+
 /// A streamed start of named services offers no install and answers none: it installs
 /// nothing and starts what it names.
 #[tokio::test]

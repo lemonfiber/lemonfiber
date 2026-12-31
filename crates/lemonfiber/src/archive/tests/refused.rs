@@ -38,21 +38,6 @@ fn as_installed() -> [Option<String>; 3] {
     ["<Config/>", "services: {}", "current"].map(|text| Some(text.to_owned()))
 }
 
-/// `length` bytes that compress to no fewer, so that an archive of them cut in half ends within
-/// them.
-fn incompressible(length: usize) -> Vec<u8> {
-    let mut state: u32 = 1;
-    std::iter::repeat_with(|| {
-        state ^= state << 13;
-        state ^= state >> 17;
-        state ^= state << 5;
-        let [first, ..] = state.to_be_bytes();
-        first
-    })
-    .take(length)
-    .collect()
-}
-
 /// The areas a restore of the one service `sonarr` writes.
 fn of_sonarr(paths: &Paths) -> Vec<(String, std::path::PathBuf)> {
     backup::restored_areas(
@@ -73,7 +58,7 @@ async fn an_archive_cut_short_is_refused_before_anything_is_moved() {
         regular(
             builder,
             "services/sonarr/config.xml",
-            &incompressible(64 * 1024),
+            "x".repeat(64 * 1024).as_bytes(),
         );
         regular(builder, "stack/compose.yaml", b"services: {restored: {}}");
     });
@@ -132,6 +117,28 @@ async fn a_link_is_refused_before_anything_is_moved_and_one_outside_the_service_
         assert!(!ran.load(Ordering::SeqCst), "{name}");
         assert_eq!(held(&paths), as_installed(), "{name}");
     }
+}
+
+/// A file named as the area itself lands nowhere in it, so the archive is refused as one that
+/// cannot be read.
+#[tokio::test]
+async fn an_area_that_is_a_file_is_refused_before_anything_is_moved() {
+    let root = scratch("refused-area");
+    let paths = install(&root);
+    write_file(&paths.config_dir().join("baseline.json"), "current");
+    let dest = root.join("area.tar.gz");
+    let _ = forge(&dest, |builder| {
+        regular(builder, "services/sonarr", b"<Restored/>");
+    });
+    let (ready, ran) = watched();
+
+    let unpacked = Tar
+        .extract_when(&dest, &of_sonarr(&paths), unmetered(), ready)
+        .await;
+
+    assert!(unpacked.is_err_and(|fault| !fault.committed));
+    assert!(!ran.load(Ordering::SeqCst));
+    assert_eq!(held(&paths), as_installed());
 }
 
 /// Each staging inside the targets of `paths`.

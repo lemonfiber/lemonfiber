@@ -177,9 +177,8 @@ pub(super) fn listed(here: &OwnedFd, name: &OsStr) -> rustix::io::Result<OwnedFd
 /// What stands at `name` in the directory `here`, no link followed; nothing where nothing does.
 fn kind(here: &OwnedFd, name: &OsStr) -> rustix::io::Result<Option<FileType>> {
     match statat(here, name, AtFlags::SYMLINK_NOFOLLOW) {
-        Ok(found) => Ok(Some(FileType::from_raw_mode(found.st_mode))),
         Err(Errno::NOENT) => Ok(None),
-        Err(error) => Err(error),
+        found => found.map(|found| Some(FileType::from_raw_mode(found.st_mode))),
     }
 }
 
@@ -202,9 +201,8 @@ pub(super) fn cleared(here: &OwnedFd, name: &OsStr) -> rustix::io::Result<()> {
 fn holding(here: &OwnedFd) -> rustix::io::Result<bool> {
     for name in entries(here)? {
         let held = match kind(here, &name)? {
-            Some(FileType::RegularFile) => true,
             Some(FileType::Directory) => holding(&listed(here, &name)?)?,
-            _ => false,
+            found => found == Some(FileType::RegularFile),
         };
         if held {
             return Ok(true);

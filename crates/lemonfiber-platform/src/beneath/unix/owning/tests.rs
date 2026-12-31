@@ -6,7 +6,8 @@ use rustix::fs::{lstat, Stat};
 
 use super::super::super::{created, handed, made, make, replaced, rooted, Kept, Refusal};
 use super::{
-    goes_to, hand, handable, handed_by, handing, heir, kept_from_others, own, passed_on, unopened,
+    goes_to, hand, handable, handed_by, handing, heir, kept_from_others, own, passed_on,
+    roots_alone, unopened,
 };
 use crate::scratch::Scratch;
 
@@ -120,6 +121,7 @@ fn what_is_handed_over_is_what_was_opened_and_a_refusal_names_it() {
     assert_eq!(goes_to(&opened, &opened), Ok(None));
     assert_eq!(passed_on(opened.as_fd(), None), Ok(()));
     assert_eq!(passed_on(opened.as_fd(), Some(us)), Ok(()));
+    crate::fs::settled::settle_root(&service);
     assert_eq!(hand(&service, &opened, us), Ok(()));
     assert_eq!(owner(&service), Some(us));
 
@@ -340,4 +342,18 @@ fn a_directory_for_a_while_that_somebody_else_could_change_is_not_roots() {
     let open = std::fs::Permissions::from_mode(0o777);
     assert!(std::fs::set_permissions(&named, open).is_ok());
     assert_eq!(kept_from_others(named, true), shared);
+}
+
+/// A record that names nothing, or that a link nobody may follow stands on the way to, is not
+/// root's alone; one that is not there is, where only root could put it there.
+#[test]
+fn a_record_is_roots_alone_only_where_its_way_can_be_told() {
+    let dir = Scratch::new("alone");
+    let round = dir.path().join("round");
+    assert!(symlink(&round, &round).is_ok());
+
+    for record in [Path::new(""), Path::new("/"), &round.join("record")] {
+        assert!(!roots_alone(record), "{record:?}");
+    }
+    assert!(roots_alone(Path::new("/lemonfiber-is-not-here")));
 }
