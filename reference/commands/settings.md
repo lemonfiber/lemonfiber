@@ -48,11 +48,13 @@ Record a value for one or more settings at once, regenerating every entry that r
 
 The settings named are checked together, so settings whose choices depend on each other move in one act. Named on its own it says what the change would come to — the entries it regenerates and the running services it restarts — changes nothing, and prints a name for that offer; answering with that name is the yes.
 
+A new VPN provider and its login go in one act: name each secret without a value, such as `gluetun:provider=mullvad gluetun:wireguard-key`. Answering the offer asks for each value, unshown at a terminal, and otherwise reads them from standard input, one to a line in the order they are named. The login is tried first, and all of it is kept or none.
+
 Usage: lemonfiber settings set [OPTIONS] <SETTING=VALUE>...
 
 Arguments:
   <SETTING=VALUE>...
-          Each setting and its value as `SETTING=VALUE`, such as `gluetun:countries=Belgium`; the value is written exactly as given
+          Each setting and its value as `SETTING=VALUE`, such as `gluetun:countries=Belgium`, the value written exactly as given; and each secret of a VPN login by its name alone
 
 Options:
       --json
@@ -124,7 +126,7 @@ Options:
 ```text
 Enter the value of a secret only you hold, which a service is held back waiting for, read from standard input and never from an argument.
 
-At a terminal it is asked for without being shown as it is typed; otherwise one line is read from standard input. Only a secret a service waits for and that holds no value is taken, so this replaces nothing.
+At a terminal it is asked for without being shown as it is typed; otherwise one line is read from standard input. A VPN login is tried first, and may replace the one held. Of any other secret only one a service waits for and that holds no value is taken.
 
 Usage: lemonfiber settings secret [OPTIONS] <SECRET>
 

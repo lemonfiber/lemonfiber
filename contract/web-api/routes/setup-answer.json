@@ -4,6 +4,7 @@
     "path": "/api/setup/answer",
     "body": true,
     "kinds": [
+      "job",
       "wizard"
     ]
   }

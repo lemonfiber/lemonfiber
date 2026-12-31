@@ -29,6 +29,11 @@
     "status": 400,
     "description": "Raised where a secret's value entered is empty or spans more than one line."
   },
+  "SETTING-17": {
+    "name": "HALF_A_LOGIN",
+    "status": 409,
+    "description": "Raised where one part of a login is given without the rest of it, and where the provider moves without the login that goes with it."
+  },
   "SETTING-2": {
     "name": "A_SECRET",
     "status": 400,

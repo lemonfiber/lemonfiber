@@ -17352,6 +17352,17 @@
             "description": "Whose credential it is.",
             "type": "string"
           },
+          "tried": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SecretTried"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The one request that tells whether a value the operator enters is accepted."
+          },
           "was": {
             "description": "The variable an earlier release kept its value under in the stack's environment\nfile.",
             "type": [
@@ -21297,7 +21308,7 @@
         "type": "string"
       },
       "SecretEntered": {
-        "description": "A secret the operator entered for a service waiting for it, never with its value.",
+        "description": "A secret the operator entered, never with its value.",
         "properties": {
           "claimed": {
             "description": "Each claim the first start of a service it starts asked, as a seed reports one: a\npart somebody else holds reads as refused and was left running. On a rehearsal, each\nclaim it would ask.",
@@ -21348,6 +21359,13 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "tried": {
+            "description": "What trying the value before it was kept was seen to do, or on a rehearsal what would\nbe done to try it. Absent where nothing tries it.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "unasked": {
             "description": "Why the proofs owed the services it started could not be asked, or what they came to\ncould not be kept, where it could not.",
@@ -21458,6 +21476,120 @@
           "whose",
           "readers",
           "held"
+        ],
+        "type": "object"
+      },
+      "SecretTried": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/SecretTriedRequest",
+            "description": "By a request of its own."
+          },
+          {
+            "$ref": "#/components/schemas/SecretTriedWith",
+            "description": "By the request another secret of the same service declares."
+          }
+        ],
+        "description": "How a secret the operator enters is tried before it is kept."
+      },
+      "SecretTriedRequest": {
+        "additionalProperties": false,
+        "description": "A request whose status tells whether what it presents is accepted: a `POST` where it\nsends `json`, and a `GET` otherwise.",
+        "properties": {
+          "headers": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/SecretTriedValue"
+            },
+            "description": "Each header it sends, by name.",
+            "type": "object"
+          },
+          "json": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/SecretTriedValue"
+            },
+            "description": "The object it sends as `application/json`, by name.",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "refused": {
+            "description": "The statuses that say it is refused.",
+            "items": {
+              "format": "uint16",
+              "maximum": 65535,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "taken": {
+            "description": "The statuses that say the value is accepted.",
+            "items": {
+              "format": "uint16",
+              "maximum": 65535,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "url": {
+            "description": "The one address asked, over `https`, at a DNS name.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "taken",
+          "refused"
+        ],
+        "type": "object"
+      },
+      "SecretTriedSecret": {
+        "additionalProperties": false,
+        "description": "A declared secret, as a request presents it.",
+        "properties": {
+          "secret": {
+            "description": "The declared secret's id.",
+            "type": "string"
+          },
+          "within": {
+            "description": "The text the secret stands in, at the one `{secret}`, where it is not sent alone.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "secret"
+        ],
+        "type": "object"
+      },
+      "SecretTriedValue": {
+        "anyOf": [
+          {
+            "description": "Written exactly as declared.",
+            "type": "string"
+          },
+          {
+            "$ref": "#/components/schemas/SecretTriedSecret",
+            "description": "A declared secret."
+          }
+        ],
+        "description": "One value a request presents."
+      },
+      "SecretTriedWith": {
+        "additionalProperties": false,
+        "description": "The secret whose request this one is part of.",
+        "properties": {
+          "with": {
+            "description": "The id of that secret, of the same service.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "with"
         ],
         "type": "object"
       },
@@ -22971,6 +23103,13 @@
             },
             "type": "array"
           },
+          "secrets": {
+            "description": "Each secret given in the same act, by the name the settings read lists it under, never\nwith its value. Absent where none is.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "settings": {
             "description": "Each setting the act moves, in name order.",
             "items": {
@@ -22991,6 +23130,13 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "tried": {
+            "description": "What trying them before anything was written was seen to do, or on a reading what would\nbe done to try them. Absent where no secret is given.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "unasked": {
             "description": "Why the proofs owed the services it started could not be asked, or what they came to\ncould not be kept, where it could not.",
@@ -41306,6 +41452,18 @@
                       "null"
                     ]
                   },
+                  "secrets": {
+                    "additionalProperties": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "default": {},
+                    "description": "Each secret of a VPN login to give with them, by the name the settings read lists it\nunder, with its value where the offer is answered and nothing on the reading before\nit: tried together with the settings, and kept together with them or not at all.",
+                    "type": "object",
+                    "x-lemonfiber-secret": true
+                  },
                   "values": {
                     "additionalProperties": {
                       "type": "string"
@@ -46092,11 +46250,28 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/kind-wizard"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/kind-job"
+                    },
+                    {
+                      "$ref": "#/components/schemas/kind-wizard"
+                    }
+                  ]
                 }
               }
             },
             "description": "Answered."
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/kind-job"
+                }
+              }
+            },
+            "description": "Still going."
           },
           "default": {
             "content": {

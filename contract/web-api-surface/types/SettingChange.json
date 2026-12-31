@@ -42,6 +42,12 @@
       ],
       "required": true
     },
+    "secrets": {
+      "type": [
+        "array[string]"
+      ],
+      "required": false
+    },
     "settings": {
       "type": [
         "array[ref:SettingMove]"
@@ -59,6 +65,12 @@
         "array[string]"
       ],
       "required": true
+    },
+    "tried": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
     },
     "unasked": {
       "type": [

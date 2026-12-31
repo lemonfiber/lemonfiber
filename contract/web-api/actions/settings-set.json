@@ -13,6 +13,21 @@
       }
     },
     {
+      "name": "secrets",
+      "type": {
+        "additionalProperties": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "default": {},
+        "description": "Each secret of a VPN login to give with them, by the name the settings read lists it\nunder, with its value where the offer is answered and nothing on the reading before\nit: tried together with the settings, and kept together with them or not at all.",
+        "type": "object",
+        "x-lemonfiber-secret": true
+      }
+    },
+    {
       "name": "offer",
       "type": {
         "default": null,
