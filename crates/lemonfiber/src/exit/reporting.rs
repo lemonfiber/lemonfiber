@@ -67,6 +67,17 @@ pub(crate) fn reported(problem: &Problem, parsed: bool) -> Lines {
         lines.put(format!("  {said}"));
     }
 
+    for cause in std::iter::successors(problem.cause.as_deref(), |one| one.cause.as_deref()) {
+        lines.put("");
+        lines.put(format!("  Why: {}", cause.summary));
+        for remedy in &cause.remedies {
+            lines.remedy(remedy, "    ");
+        }
+        for line in cause.detail.iter().flat_map(|detail| detail.lines()) {
+            lines.put(format!("    {line}"));
+        }
+    }
+
     // Last, and indented: available to whoever wants it, and never the first
     // thing the operator has to read.
     if let Some(detail) = &problem.detail {

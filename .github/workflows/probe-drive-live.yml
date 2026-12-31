@@ -46,7 +46,7 @@ jobs:
             taking=$!
             sleep 2
           }
-          over() { docker ps -q | xargs -r docker inspect --format '{{.Name}} {{range .Mounts}}{{if eq .Destination "/data"}}{{.Source}}{{end}}{{end}}' | awk 'NF == 2'; }
+          over() { docker ps -q | xargs -r docker inspect --format '{{.Name}} {{range .Mounts}}{{if eq .Destination "/data"}}{{.Source}}{{end}}{{end}}' | awk -v drive="$drive/" 'index($2, drive) == 1'; }
           # What was written to the folder beneath the drive, looked at with the drive away.
           beneath() { sudo umount -l $drive 2>/dev/null; sudo find $drive -mindepth 1 ! -type d; }
           sees() { docker exec "$1" sh -c 'touch /data/.seen' && [ -e $library/.seen ]; sudo rm -f $library/.seen; }
@@ -95,17 +95,23 @@ jobs:
 
           echo "== the drive goes while an update is under way"
           pinned=$(docker inspect --format '{{.Config.Image}}' "$sonarr"); echo "$pinned"
-          printf 'services:\n  sonarr:\n    image: lscr.io/linuxserver/sonarr:4.0.14\n' > "$config/overlay.yml"
-          timeout 900 "$HOME/bin/cured" up tv < /dev/null > "$RUNNER_TEMP/said" 2>&1; echo "exit $?"
-          docker inspect --format '{{.Config.Image}}' "$sonarr"
-          rm "$config/overlay.yml"
+          # Sonarr on another version than the pinned one, so an update has it to move.
+          behind() {
+            there; printf 'services:\n  sonarr:\n    image: lscr.io/linuxserver/sonarr:4.0.14\n' > "$config/overlay.yml"
+            timeout 900 "$HOME/bin/cured" up tv < /dev/null > "$RUNNER_TEMP/said" 2>&1; echo "exit $?"
+            docker inspect --format '{{.Config.Image}}' "$sonarr"; rm "$config/overlay.yml"
+          }
+          behind
+          timeout 1200 "$HOME/bin/cured" update stack --service sonarr --confirm --interrupt < /dev/null > "$RUNNER_TEMP/plain" 2>&1; ended=$?
+          echo "== an update with the drive there: exit $ended"; cat "$RUNNER_TEMP/plain"; docker inspect --format '{{.Config.Image}}' "$sonarr"
+          [ $ended = 0 ] || { find "$HOME/.local/share/lemonfiber" ! -readable 2>/dev/null | head -20; sudo chmod -R a+rX "$HOME/.local/share/lemonfiber"; }
           for one in uncured cured; do
-            there; docker ps -aq --filter status=exited | xargs -r docker start > /dev/null; sleep 5
+            behind
             timeout 300 "$HOME/bin/$one" update stack --service sonarr --dry-run < /dev/null | tail -15
             away_at start
             timeout 1200 "$HOME/bin/$one" update stack --service sonarr --confirm --interrupt < /dev/null > "$RUNNER_TEMP/said" 2>&1; ended=$?
             kill $taking 2>/dev/null; wait $taking; sleep 5
-            echo "== $one: exit $ended"; tail -30 "$RUNNER_TEMP/said"; echo "-- still over the folder:"; over
+            echo "== $one: exit $ended"; cat "$RUNNER_TEMP/said"; echo "-- still over the folder:"; over
             echo "-- written beneath:"; beneath
             if [ $one = cured ]; then
               [ -s "$RUNNER_TEMP/event" ] || fails "the update started nothing"
@@ -136,7 +142,7 @@ jobs:
             state=$(systemctl --user show lemonfiber-boot.service -p ActiveState --value)
             [ "$state" = inactive ] || [ "$state" = failed ] && break; sleep 5
           done
-          echo "the job is $state"; find "$HOME/.local" -name 'boot*.log' -exec tail -40 {} +
+          echo "the job is $state"; grep -n "drive\|trying again\|Stopped\|data location" "$HOME/.local/share/lemonfiber/hosted/boot.log"
           grep -rq "trying again" "$HOME/.local/share/lemonfiber/hosted/boot.log" || fails "the boot was not hit in the middle"
           sees "$sonarr" || fails "$sonarr does not see the drive after the boot"
           cat "$config/boot.json"
