@@ -57,6 +57,17 @@
     "target": {
       "description": "What it was made to.",
       "type": "string"
+    },
+    "update": {
+      "description": "What undoing it does, where it is an update of a plugin whose earlier version is kept.",
+      "anyOf": [
+        {
+          "$ref": "UndoneUpdate.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
     }
   },
   "required": [

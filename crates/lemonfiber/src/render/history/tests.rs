@@ -14,6 +14,7 @@ fn change(did: &str, reversal: Reversal) -> ChangeReport {
         reversal,
         because: None,
         instead: None,
+        update: None,
         alongside: 1,
         deletes_files: false,
         deleted: None,

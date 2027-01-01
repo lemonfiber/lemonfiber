@@ -232,9 +232,10 @@ fn reached(consumers: &mut [Propagation]) {
     }
 }
 
-/// What `reversal` notes, without any line of a service it quotes.
+/// What `reversal` notes and each step left after it, without any line of a service it quotes.
 fn noted(reversal: &mut Reversal) {
     each(reversal.noted.iter_mut().map(|one| &mut one.because));
+    after(&mut reversal.unsettled, &mut []);
 }
 
 /// Each of `reasons` without the lines it quotes.

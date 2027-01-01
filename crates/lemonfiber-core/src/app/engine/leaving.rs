@@ -1,18 +1,18 @@
-//! What a start at boot leaves out while an install waits for its answer.
+//! What a start nobody is there to answer leaves out, so the rest of its forms start.
 
-use super::{offered, Offline};
-use crate::app::engine::{estimating, resolved};
+use super::installing::{offered, Offline};
 use crate::app::Ctx;
 use crate::error::Problem;
 
-/// What a start at boot starts while installs wait: every service the forms hold, those an
-/// installed plugin brings into their profiles among them, but each
-/// part awaiting its install and every service placed inside one's network, which Compose
-/// would otherwise start with it. Nothing where no install waits.
+/// What a start at boot starts while installs wait or services stand `halfway`, a plugin's
+/// whose update was cut off and is not put back: every service the forms hold, those an
+/// installed plugin brings into their profiles among them, but each of those and every service
+/// placed inside one's network, which Compose would otherwise start with it. Nothing where
+/// neither is so, and with it the installs that wait, where any does.
 ///
 /// Boot is no `up`: nobody is there to answer, and a machine left with nothing running
 /// after a restart costs the household everything, so the rest of the forms start and
-/// the waiting install is left for the operator to answer.
+/// what waits is left for the operator.
 ///
 /// # Errors
 ///
@@ -20,23 +20,23 @@ use crate::error::Problem;
 pub(crate) async fn without_waiting(
     ctx: &Ctx,
     forms: &[String],
-) -> Result<Option<(Vec<String>, Offline)>, Box<Problem>> {
-    let (manifest, plan) = resolved(ctx, forms)?;
-    let Some(offline) = Box::pin(offered(ctx, &plan)).await else {
+    halfway: &[String],
+) -> Result<Option<(Vec<String>, Option<Offline>)>, Box<Problem>> {
+    let (manifest, plan) = super::resolved(ctx, forms)?;
+    let offline = Box::pin(offered(ctx, &plan)).await;
+    if offline.is_none() && halfway.is_empty() {
         return Ok(None);
-    };
+    }
     let topology = crate::app::project::topology(ctx, &manifest)?;
+    let installs = offline.iter().flat_map(|offline| &offline.installs);
+    let waiting = installs.map(|one| one.plugin.clone());
     let left = left_out(
-        offline
-            .installs
-            .iter()
-            .map(|one| one.plugin.clone())
-            .collect(),
+        waiting.chain(halfway.iter().cloned()).collect(),
         &topology.placed,
     );
-    let installed = estimating::beside(ctx, &[]);
-    let started =
-        estimating::Running::of(ctx, &manifest, (&installed, &[]), &plan).started_without(&left);
+    let installed = super::estimating::beside(ctx, &[]);
+    let started = super::estimating::Running::of(ctx, &manifest, (&installed, &[]), &plan)
+        .started_without(&left);
     Ok(Some((started, offline)))
 }
 

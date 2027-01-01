@@ -1,4 +1,4 @@
-use super::{changes, state, Applied, Change, Ending, Reversal, State};
+use super::{changes, state, Applied, Change, Earlier, Ending, Reversal, State};
 use crate::migration::tests::{image, ours};
 use crate::migration::version::Jump;
 
@@ -37,12 +37,83 @@ fn a_major_step_is_told_apart_from_the_two_below_it() {
 }
 
 #[test]
-fn the_step_says_it_cannot_be_walked_back_before_it_is_taken() {
+fn the_step_says_only_the_backup_leads_back_before_it_is_taken() {
     let said = moving("4.0.15", "4.1.0")
         .map(|one| one.because)
         .unwrap_or_default();
-    assert!(said.contains("4.0.15"), "{said}");
-    assert!(said.contains("not possible"), "{said}");
+    assert!(
+        said.contains("only restoring the backup") && said.contains("leads back to 4.0.15"),
+        "{said}"
+    );
+}
+
+/// A step of an update that keeps the earlier version says until when it can be undone and
+/// what that sets aside.
+#[test]
+fn a_step_whose_earlier_version_is_kept_says_for_how_long() {
+    for (days, how_long) in [
+        (None, "for as long as the history holds the update:"),
+        (Some(1), "for 1 day at most:"),
+        (Some(30), "for 30 days at most:"),
+    ] {
+        let (irreversible, because) = left(Earlier::of(false, false, days));
+        assert!(!irreversible, "{because}");
+        assert!(
+            because.contains("4.0.15 is kept with its data"),
+            "{because}"
+        );
+        assert!(because.contains(how_long), "{because}");
+        assert!(
+            because.contains("sets aside what was stored since"),
+            "{because}"
+        );
+    }
+}
+
+/// A step nothing undoes says why, and what restoring the backup comes to.
+#[test]
+fn a_step_nothing_undoes_says_why_and_what_a_restore_comes_to() {
+    for (earlier, why, restored) in [
+        (
+            Earlier::of(false, false, Some(0)),
+            "as you set it",
+            "leads back to 4.0.15",
+        ),
+        (
+            Earlier::of(false, true, None),
+            "4.0.15 was withdrawn",
+            "handed no credential",
+        ),
+        (
+            Earlier::of(true, true, Some(30)),
+            "lemonfiber's own guards",
+            "until the stack next starts",
+        ),
+    ] {
+        let (irreversible, because) = left(earlier);
+        assert!(irreversible, "{because}");
+        assert!(because.contains(why), "{because}");
+        assert!(because.contains("restoring the backup"), "{because}");
+        assert!(because.contains(restored), "{because}");
+    }
+}
+
+/// A step that is refused says why it is, whatever an update would keep.
+#[test]
+fn a_refused_step_says_nothing_of_going_back() {
+    let refused = moving("4.1.0", "4.0.15");
+    assert_eq!(
+        refused.clone().map(|one| one.leaving(Earlier::WhileHeld)),
+        refused
+    );
+}
+
+/// Whether a step whose update leaves `earlier` is irreversible, and what it says.
+fn left(earlier: Earlier) -> (bool, String) {
+    moving("4.0.15", "4.1.0")
+        .map(|one| one.leaving(earlier))
+        .map(|one| (one.irreversible, one.because))
+        .unwrap_or_default()
 }
 
 #[test]

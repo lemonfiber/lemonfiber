@@ -30,7 +30,9 @@ use lemonfiber_core::config::Settings;
 use lemonfiber_core::instant::Instant;
 use lemonfiber_core::model::{Invitation, InvitationStanding, Linked};
 use lemonfiber_core::ports::http::Request;
-use lemonfiber_core::ports::service::{Invited, Member};
+use lemonfiber_core::ports::service::{
+    HoldAside, Invited, LockStanding, LockUntold, LockedOut, LockedOuts, Member,
+};
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::ports::{moment, HOUR};
 use lemonfiber_testing::media;
@@ -257,6 +259,83 @@ async fn the_account_it_signs_in_as_is_refused() {
     );
 }
 
+/// An administrator whose account wrong passwords locked is reset at once, as long as that lock
+/// is not over and the service that lifts it has not switched the account on yet. Any other who
+/// is switched off is refused, naming that such a lock may be why.
+#[tokio::test]
+async fn only_a_lock_over_wrong_passwords_opens_a_switched_off_administrators_reset() {
+    let standing = |standing, aside| {
+        media::answered(&LockedOuts {
+            locks: vec![LockedOut {
+                account: "9".to_owned(),
+                name: Some("Ana".to_owned()),
+                administrator: true,
+                at: 1,
+                until: 2,
+                standing,
+                aside,
+                refused_since: None,
+            }],
+            ..LockedOuts::default()
+        })
+    };
+    let opened = Some(HoldAside {
+        provider: "a-provider-set-aside".to_owned(),
+        allowed: 5,
+    });
+    let untold = LockStanding::NotTold {
+        why: LockUntold::Late,
+    };
+    for (scratch, locks, resets) in [
+        ("lock-held", standing(LockStanding::Held, None), true),
+        (
+            "lock-taken-over",
+            standing(LockStanding::Held, opened),
+            false,
+        ),
+        (
+            "lock-left-off",
+            standing(LockStanding::LeftOff, None),
+            false,
+        ),
+        ("lock-not-told", standing(untold, None), false),
+        ("lock-unasked", media::refusing(), false),
+    ] {
+        let mut ana = media::member("9", "Ana", true);
+        ana.access.disabled = true;
+        ana.access.administrator = true;
+        let mut routes = vec![(media::declining("locks"), vec![locks])];
+        routes.extend(media::household(&[owner(), ana.clone()], &ana, &[]));
+        let http = Fake::by_path_in_turn(routes);
+        let env = recorded_admin(scratch);
+        let ctx = context(&env, http.clone(), false);
+
+        let said = dispatch(
+            Command::Reissue(Reissuing::at_the_terminal("ana".to_owned())),
+            &ctx,
+        )
+        .await;
+        let _ = std::fs::remove_dir_all(env.parent().unwrap_or(std::path::Path::new("/")));
+
+        let asked = !media::asked(&http.requests(), "reset").is_empty();
+        assert_eq!(
+            (said.is_ok(), asked),
+            (resets, resets),
+            "{scratch}: {said:?}"
+        );
+        let refused = said.err();
+        assert!(
+            resets
+                || refused.is_some_and(|problem| problem.code.as_str() == "REISSUE-11"
+                    && problem
+                        .remedies
+                        .iter()
+                        .any(|remedy| remedy.action.contains("wrong passwords"))),
+            "{scratch}"
+        );
+    }
+}
+
 /// Another administrator is given a random password, shown in the answer and nowhere else,
 /// and the right a server takes away meanwhile is written down until it is given back.
 #[tokio::test]
@@ -350,6 +429,24 @@ async fn a_right_left_owing_is_given_back_by_the_same_command() {
         "{said:?}"
     );
     assert!(!kept.contains("owed"), "{kept}");
+}
+
+/// Somebody switched off whose account still administers the server is refused a new way in,
+/// which would hand that role back, and is reset once the role is gone there.
+#[tokio::test]
+async fn somebody_switched_off_gets_a_way_in_only_once_the_role_is_gone() {
+    for (scratch, administers) in [("role-kept", true), ("role-gone", false)] {
+        let mut ana = media::member("9", "Ana", true);
+        ana.access.disabled = true;
+        ana.access.administrator = administers;
+        let http = Fake::by_path_in_turn(media::household(&[owner(), ana.clone()], &ana, &[]));
+
+        let ran = reissuing(scratch, "ana", http, false).await;
+
+        let refused = administers.then(|| "REISSUE-11".to_owned());
+        assert_eq!(ran.refusal, refused, "{scratch}");
+        assert_eq!(ran.reset_somebody(), !administers, "{scratch}");
+    }
 }
 
 /// Nobody by that name is said as such, and nothing is sent.

@@ -681,6 +681,18 @@
         }
       },
       {
+        "category": "storage",
+        "check": "storage.set-aside",
+        "origin": {
+          "origin": "bundled"
+        },
+        "title": "What was moved out of the way",
+        "verdict": {
+          "note": null,
+          "outcome": "pass"
+        }
+      },
+      {
         "category": "services",
         "check": "services.outside-contract",
         "origin": {

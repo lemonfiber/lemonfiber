@@ -5,6 +5,7 @@
 
 use lemonfiber_core::app::putting_back::EVERYTHING;
 use lemonfiber_core::journal::Action;
+use lemonfiber_core::model::UndoneUpdate;
 use lemonfiber_core::repair::run::{Report, Reversal};
 use lemonfiber_core::repair::{Outcome, ASK_FOR_REPAIRS, IRREVERSIBLE};
 
@@ -121,12 +122,20 @@ pub(crate) fn reversed(report: &Reversal) -> Lines {
     // What going back means beyond going back. Neither list above can carry it: it did
     // not fail, so it is not what was left, and saying only that it went back would send
     // somebody looking for their files at an address that no longer names them.
-    if !report.noted.is_empty() {
+    let update = report.update.iter().flat_map(UndoneUpdate::said);
+    let noted = report
+        .noted
+        .iter()
+        .map(|note| note.because.to_the_operator());
+    let worth_knowing: Vec<String> = update.chain(noted).collect();
+    if !worth_knowing.is_empty() {
         lines.put("Worth knowing:");
-        for note in &report.noted {
-            lines.put(format!("  {}", note.because.to_the_operator()));
+        for one in worth_knowing {
+            lines.put(format!("  {one}"));
         }
     }
+    lines.extend(super::left_over::unsettled(&report.unsettled));
+    lines.extend(super::left_over::watched(report.watched.as_deref()));
     if report.rehearsed {
         lines.spaced("Nothing has been put back. Run it without --dry-run to do it.");
     }

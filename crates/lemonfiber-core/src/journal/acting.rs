@@ -116,12 +116,11 @@ pub enum Action {
         /// Where the copy is.
         to: String,
     },
-    /// Pin a service back to the version it was standing on.
+    /// Put a service or a plugin back to the version it was standing on.
     ///
-    /// The one reversal nothing in this product carries out. Which version runs is
-    /// decided by the materialised stack and by what Compose was told to start, and
-    /// a reversal of settings and files reaches neither — so this is worked out,
-    /// reported, and left for the operator rather than attempted.
+    /// A plugin's update goes back this way, with the data of each service it moved to
+    /// another image. A service of the stack itself does not: the newer version has
+    /// opened its data, so this is worked out, reported, and left for the operator.
     Repin {
         /// The version to put back.
         previous: String,

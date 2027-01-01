@@ -301,6 +301,11 @@ pub(crate) const LISTENING_SERVER_USER: &str = "admin";
 /// library read authenticates as it, all under the same name.
 pub(crate) const MEDIA_SERVER_ADMIN_USER: &str = "admin";
 
+/// The device the administrator's password is proven on: one of its own, since a media server
+/// ends the session an account has on a device when it signs in there again, and the media
+/// server's adapter keeps its session on the device named [`crate::PRODUCT`].
+pub(crate) const PROVING_DEVICE: &str = "lemonfiber-proving";
+
 /// The name of the stack's own torrent client's web UI account.
 ///
 /// Separate from the media server's although both spell it `admin`: they are two

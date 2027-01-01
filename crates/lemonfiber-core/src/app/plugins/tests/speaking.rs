@@ -6,6 +6,7 @@ use crate::ports::docker::{Health, Lifecycle};
 use lemonfiber_fixtures::support::Reporting;
 
 mod accounts;
+mod declaring;
 mod offering;
 
 /// The proving manifest with an adapter beside its service, speaking one contract.
@@ -88,14 +89,14 @@ fn answering_as(
     )
 }
 
-/// As [`answering_as`], the adapter declaring `declared` over `media.serve`.
-fn declaring_as(
-    name: &str,
-    published: &[(&str, &str, u16)],
-    (told, unkeyed): (&str, lemonfiber_fixtures::http::Answer),
+/// What the speaking adapter answers, declaring `declared`, giving `told` as its account
+/// and answering `unkeyed` to a call without the key.
+fn answered_by(
     declared: &crate::ports::service::Declared,
-) -> Ctx {
-    let http = Fake::by_path(vec![
+    told: &str,
+    unkeyed: lemonfiber_fixtures::http::Answer,
+) -> Arc<Fake> {
+    Fake::by_path(vec![
         (
             crate::test_support::media::serve("declared"),
             crate::test_support::media::answered(declared),
@@ -109,7 +110,26 @@ fn declaring_as(
             lemonfiber_fixtures::http::Answer::reply(200, told),
         ),
         (UNKEYED, unkeyed),
-    ]);
+    ])
+}
+
+/// What the speaking adapter whose recordings were taken from the image at `digest` answers.
+pub(super) fn released_at(digest: &str) -> Arc<Fake> {
+    answered_by(
+        &lemonfiber_fixtures::declaring::enforceable(),
+        &about(r#"["media.serve@1"]"#, digest),
+        lemonfiber_fixtures::http::Answer::reply(401, ""),
+    )
+}
+
+/// As [`answering_as`], the adapter declaring `declared` over `media.serve`.
+fn declaring_as(
+    name: &str,
+    published: &[(&str, &str, u16)],
+    (told, unkeyed): (&str, lemonfiber_fixtures::http::Answer),
+    declared: &crate::ports::service::Declared,
+) -> Ctx {
+    let http = answered_by(declared, told, unkeyed);
     let mut ctx = proving(name, Arc::new(Recording::answering(Ok(spoke("")))), http);
     ctx.seams.engine = Arc::new(
         Reporting::holding(&["komga-adapter"], Lifecycle::Running, Health::Healthy)
@@ -692,77 +712,6 @@ async fn an_adapter_whose_recordings_do_not_answer_every_case_is_refused_naming_
         "{detail}"
     );
     assert_eq!(counted(reading(&ctx).await), Some(0));
-}
-
-/// An adapter whose declaration admits a byte path no question guards is refused at
-/// install, naming why, rather than first met by the guard.
-#[tokio::test]
-async fn an_adapter_declaring_what_no_guard_could_enforce_is_not_installed() {
-    let name = "adapter-undeclarable";
-    let unguarded = crate::ports::service::Declared {
-        question: None,
-        ..lemonfiber_fixtures::declaring::enforceable()
-    };
-    let ctx = declaring_as(
-        name,
-        &[("komga-adapter", "127.0.0.1", 8080)],
-        (
-            &about(r#"["media.serve@1"]"#, UPSTREAM),
-            lemonfiber_fixtures::http::Answer::reply(401, ""),
-        ),
-        &unguarded,
-    );
-    let outcome = installing(&ctx, &source(name, &speaking())).await;
-    let verdicts = verdicts(outcome);
-    assert!(
-        matches!(
-            verdicts.last().and_then(Option::as_ref),
-            Some(Verdict::Failed { faults })
-                if faults.iter().any(|fault| fault.contains("media.serve@1: its declaration was refused"))
-        ),
-        "{verdicts:?}"
-    );
-}
-
-/// An adapter answering that no guard of lemonfiber's stands in front of its server, as
-/// one for a server no member reaches through the guard does, declares nothing to hold
-/// and is installed.
-#[tokio::test]
-async fn an_adapter_with_no_declaration_to_offer_is_installed() {
-    let http = Fake::by_path(vec![
-        (
-            crate::test_support::media::serve("declared"),
-            lemonfiber_fixtures::http::Answer::served(
-                500,
-                "application/problem+json",
-                r#"{"type":"unsupported","detail":"it serves no member through a guard of lemonfiber's"}"#,
-            ),
-        ),
-        (
-            "/api/v1/libraries",
-            lemonfiber_fixtures::http::Answer::reply(200, "[]"),
-        ),
-        (
-            "/lemonfiber/adapter/v1/about",
-            lemonfiber_fixtures::http::Answer::reply(200, about(r#"["media.serve@1"]"#, UPSTREAM)),
-        ),
-        (UNKEYED, lemonfiber_fixtures::http::Answer::reply(401, "")),
-    ]);
-    let name = "adapter-undeclared";
-    let mut ctx = proving(name, Arc::new(Recording::answering(Ok(spoke("")))), http);
-    ctx.seams.engine = Arc::new(
-        Reporting::holding(&["komga-adapter"], Lifecycle::Running, Health::Healthy)
-            .publishing(&[("komga-adapter", "127.0.0.1", 8080)]),
-    );
-    let verdicts = verdicts(installing(&ctx, &source(name, &speaking())).await);
-    assert_eq!(
-        verdicts
-            .iter()
-            .map(|verdict| came_to(verdict.as_ref()))
-            .collect::<Vec<_>>(),
-        ["passed", "passed"],
-        "{verdicts:?}"
-    );
 }
 
 /// One scripted answer, given at every turn.

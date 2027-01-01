@@ -59,6 +59,7 @@ pub(crate) use serving::behind;
 pub(crate) use settling::asked_by_the_core;
 pub use settling::{filled, settle, settle_trusting, unfilled};
 pub use signing::Along;
+pub(crate) use substituting::asks_for;
 pub use substituting::{substitute, Refused, Substitution};
 
 /// Every code the wiring, or the record of what is installed, is refused with where

@@ -25,7 +25,9 @@ mod refusals;
 mod switching;
 
 pub(super) use refusals::would_not_reissue;
-use refusals::{at_the_terminal, held_outside, itself, nobody_here, of_keys, unreadable};
+use refusals::{
+    at_the_terminal, held_outside, itself, nobody_here, of_keys, still_administers, unreadable,
+};
 
 /// Give somebody a new way in to the account they have, and hand back what to send them.
 ///
@@ -38,7 +40,9 @@ use refusals::{at_the_terminal, held_outside, itself, nobody_here, of_keys, unre
 /// where the stack has no media server or it will not answer, where nobody is named or nobody
 /// by that name is here, where the account is the one lemonfiber signs in as, where a service
 /// outside the stack holds it, where another
-/// administrator's is asked for anywhere but at the command line, where nothing serves the page
+/// administrator's is asked for anywhere but at the command line, where somebody switched off
+/// administers the server still and no lock over wrong passwords is known to be why, where
+/// nothing serves the page
 /// a new password is chosen on, and where the media server would not take the reset. Each but
 /// the last comes before anything is changed. Asked for a lost device, one that stops short of
 /// a new way in keeps the device out by everything else there is instead, and says what of it was
@@ -99,6 +103,14 @@ async fn attempted(
         OnRecord::Unreadable(problem) => return Err(problem),
         held => held.of(&member.id).and_then(|access| access.owed),
     };
+    if member.access.administrator && member.access.disabled && owed.is_none() {
+        let fillers = crate::app::targets::fillers_here(ctx, manifest);
+        let declining = declining::asked(ctx, &fillers).await;
+        let lock = renewing::locked(declining.as_deref(), &member).await;
+        if lock.is_none_or(|lock| lock.aside.is_some()) {
+            return Err(Box::new(still_administers(&member.name)));
+        }
+    }
     if member.access.administrator || owed.is_some() {
         if asked.asked != AskedWhere::Terminal {
             return Err(Box::new(at_the_terminal(&member.name)));

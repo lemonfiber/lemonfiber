@@ -50,6 +50,34 @@ pub(super) fn at_the_terminal(name: &str) -> Problem {
     )
 }
 
+/// Said where `name`'s account is switched off and administers the media server still.
+pub(super) fn still_administers(name: &str) -> Problem {
+    Problem::new(
+        codes::reissue::STILL_ADMINISTERS,
+        format!("{name} is switched off and still administers the media server"),
+        "Nothing was reset. A new way in would let them administer it again, and lemonfiber cannot \
+         tell whether they are meant to",
+        Remedy::new(format!(
+            "If {name} is not to administer it any more, switch the account on and take that right \
+             away on the media server's own page, in one save where that page allows it: the \
+             server may refuse to take the right while the account stays off. Then run this again \
+             straight away: until that is done, the password they had opens the account"
+        ))
+        .with_detail(reissue(name)),
+    )
+    .or_try(
+        Remedy::new(format!(
+            "If you switched {name} off yourself and want them back as an administrator, switch \
+             the account on there first, then run this again"
+        ))
+        .with_detail(reissue(name)),
+    )
+    .or_try(Remedy::new(
+        "If wrong passwords made the media server lock the account, switch it on there, which \
+         ends that lock",
+    ))
+}
+
 /// Said where the media server would not finish `name`'s reset.
 ///
 /// How far it came is not known here, so nothing is claimed of the password they had. The offer it

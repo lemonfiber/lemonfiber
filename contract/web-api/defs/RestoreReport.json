@@ -21,10 +21,18 @@
     "scope": {
       "description": "What was restored.",
       "$ref": "Scope.json"
+    },
+    "set_aside": {
+      "description": "What each plugin update that was cut off before a restore of everything kept, moved out\nof the way.",
+      "type": "array",
+      "items": {
+        "$ref": "RestoreSetAside.json"
+      }
     }
   },
   "required": [
     "scope",
-    "from_version"
+    "from_version",
+    "set_aside"
   ]
 }

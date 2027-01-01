@@ -6,9 +6,11 @@
 
 use std::path::Path;
 
+use crate::config::paths::PLUGINS;
 use crate::config::store;
 use crate::error::{Diagnose as _, Problem, Remedy};
-use crate::journal::{kept, scrubbed, store_of, Change, Journal, Seal};
+use crate::journal::{kept, scrubbed, store_of, Change, Held, Journal, Seal};
+use crate::plugin::Register;
 
 /// The change journal saved at `path`, empty where none is there.
 ///
@@ -105,7 +107,7 @@ pub fn journalled(path: &Path, changes: &[Change]) -> Result<(), store::Failure>
     let mut held: Vec<Change> = journal_at(path)?.changes().to_vec();
     held.extend(changes.iter().cloned());
     let store = store_of(path)?;
-    let written = kept(&held)
+    let written = kept(&held, updates(path).as_ref())
         .iter()
         .filter_map(|change| serde_json::to_string(&scrubbed(change, &store)).ok())
         .fold(String::new(), |mut lines, line| {
@@ -116,6 +118,25 @@ pub fn journalled(path: &Path, changes: &[Change]) -> Result<(), store::Failure>
     store::write(path, &written)?;
     Seal::retired(path);
     Ok(())
+}
+
+/// Which updates of a plugin the journal at `path` keeps past its bound, as what is set and
+/// what is installed beside it say: none where the version an update replaced is kept for as
+/// long as the journal holds the update. Settings that cannot be read let none go.
+fn updates(path: &Path) -> Option<Held> {
+    let days = crate::settings::plugin_undo_days_beside(path)?;
+    let installed = std::fs::read_to_string(path.with_file_name(PLUGINS)).map_or_else(
+        |why| (why.kind() == std::io::ErrorKind::NotFound).then(Register::empty),
+        |text| Register::parse(&text).ok(),
+    );
+    let named = |register: Register| {
+        let installed = register.installed().iter();
+        installed.map(|one| one.plugin.clone()).collect()
+    };
+    Some(Held {
+        days,
+        installed: installed.map(named),
+    })
 }
 
 /// What a change that was made and could not be recorded amounts to.

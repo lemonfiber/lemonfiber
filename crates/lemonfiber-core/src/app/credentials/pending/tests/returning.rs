@@ -37,9 +37,10 @@ fn unsaid() -> Answer {
     media::refused(Kind::Unavailable)
 }
 
-/// The devices signed in as the administrator: lemonfiber's own, and `others`.
+/// The devices signed in as the administrator: lemonfiber's own two, and `others`.
 fn devices(others: &[&str]) -> Answer {
-    let listed: Vec<serde_json::Value> = std::iter::once(&crate::PRODUCT)
+    let listed: Vec<serde_json::Value> = [crate::PRODUCT, crate::config::PROVING_DEVICE]
+        .iter()
         .chain(others)
         .map(|one| serde_json::json!({"device_id": one, "device": one, "client": "an app"}))
         .collect();

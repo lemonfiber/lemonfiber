@@ -1,8 +1,9 @@
 //! Reading the services and host ports a stack's Compose files declare.
 
+use std::collections::BTreeSet;
 use std::path::PathBuf;
 
-use super::read;
+use super::{closed, read};
 
 /// What `text` declares, with `LAN_PORT` set to 9000 and nothing else set.
 fn declared(text: &str) -> (Vec<String>, Vec<(u16, String)>) {
@@ -181,4 +182,88 @@ fn a_crowded_service_says_how_many_mounts_it_would_see_and_which() {
     assert!(crowded.to_string().starts_with(
         "service sonarr mounts 2 paths beneath the data root (/srv/media:/data, /srv/media/tv:/tv);"
     ));
+}
+
+/// `text` with what it says of where `server` is reached left out, the network `own` being
+/// one it alone joins.
+fn server_closed(text: &str) -> Result<serde_json::Value, String> {
+    let own = BTreeSet::from(["own".to_owned()]);
+    let closed = closed(text, &["server".to_owned()], &own)?;
+    Ok(serde_norway::from_str(&closed).unwrap_or_default())
+}
+
+/// An overlay publishing the server in either form, on the host's network or on one of the
+/// operator's says none of it once closed, and still says everything else.
+#[test]
+fn an_overlay_no_longer_opens_a_service_once_closed() {
+    for opening in [
+        "ports: ['8096:8096']",
+        "ports: ['${LAN_IP}:8096:8096/tcp']",
+        "ports: [{ target: 8096, published: 8096 }]",
+        "ports: !override ['8096:8096']",
+        "network_mode: host",
+        "networks: [lan]",
+        "networks: { lan: { ipv4_address: 192.0.2.4 } }",
+    ] {
+        let text = format!(
+            "services:\n  server:\n    {opening}\n    mem_limit: 2g\n  other:\n    \
+             ports: ['7:7']\n    networks: [lan]\nnetworks:\n  lan:\n    external: true\n"
+        );
+        assert_eq!(
+            server_closed(&text),
+            Ok(serde_json::json!({
+                "services": {
+                    "server": { "mem_limit": "2g" },
+                    "other": { "ports": ["7:7"], "networks": ["lan"] },
+                },
+                "networks": { "lan": { "external": true } },
+            })),
+            "{opening}"
+        );
+    }
+}
+
+/// What an anchor merges into the server is taken away with the rest.
+#[test]
+fn an_overlay_merging_what_opens_a_service_is_closed_too() {
+    let text = "x-open: &open\n  ports: ['8096:8096']\nservices:\n  server:\n    <<: *open\n";
+    let closed = server_closed(text).unwrap_or_default();
+    assert_eq!(
+        closed.pointer("/services/server"),
+        Some(&serde_json::json!({}))
+    );
+}
+
+#[test]
+fn an_overlay_saying_nothing_of_a_service_is_closed() {
+    for text in ["", "services:\n", "services:\n  server:\n", "volumes: {}\n"] {
+        assert!(server_closed(text).is_ok(), "{text}");
+    }
+}
+
+#[test]
+fn an_overlay_that_cannot_be_told_to_leave_a_service_closed_says_why() {
+    for (text, why) in [
+        ("services: [", "it cannot be read"),
+        ("include: [other.yml]\n", "it includes another file"),
+        (
+            "services:\n  server:\n    extends: { file: other.yml, service: server }\n",
+            "server extends a service of another file in it",
+        ),
+        (
+            "networks:\n  own:\n    driver: macvlan\n",
+            "it changes the network own",
+        ),
+        (
+            "services:\n  tunnel:\n    networks: [own]\n",
+            "it joins tunnel to the network own",
+        ),
+        (
+            "services:\n  tunnel:\n    networks: { own: {} }\n",
+            "it joins tunnel to the network own",
+        ),
+    ] {
+        let said = server_closed(text).err().unwrap_or_default();
+        assert!(said.contains(why), "{said}");
+    }
 }

@@ -110,8 +110,7 @@ pub(crate) async fn remove(
     // judges it whole and touches nothing, and stop there: a run that stopped a
     // container here would have changed the machine it only said it would.
     if !acting {
-        let went_back =
-            super::super::putting_back::everything(&ctx.clone().rehearsing(), &at, &whose).await?;
+        let went_back = rehearsed(ctx, (&at, &going.plugin), &whose).await?;
         return Ok(answering(
             held.installed().to_vec(),
             Removal {
@@ -183,7 +182,7 @@ pub(crate) async fn remove(
     )?;
     super::granting::ended(ctx, &mut after, &lapsing, ctx.stamp()).await?;
 
-    forget_kept(ctx, &going, &kept, &mut went_back.left);
+    forget_kept(ctx, &going, &kept, &mut went_back);
     let followed = crate::seed::run::reinstalled(ctx).await;
 
     Ok(answering(
@@ -198,6 +197,23 @@ pub(crate) async fn remove(
         },
         (offer, followed),
     ))
+}
+
+/// What taking `plugin`, whose changes are `whose` and called `at`, off would put back and do with
+/// what an act on it that was cut off kept, with nothing touched.
+///
+/// # Errors
+///
+/// Where the rollback layer will not put it back.
+async fn rehearsed(
+    ctx: &Ctx,
+    (at, plugin): (&str, &str),
+    whose: &(dyn Fn(&crate::journal::Change) -> bool + Sync),
+) -> Result<crate::app::putting_back::Reversal, Box<Problem>> {
+    let ctx = &ctx.clone().rehearsing();
+    let mut back = super::super::putting_back::everything(ctx, at, whose).await?;
+    back.noted.extend(super::aside::leaving(ctx, plugin));
+    Ok(back)
 }
 
 /// Take `going`'s containers, its pictures and the runs of its scheduled services off the
@@ -216,17 +232,20 @@ async fn taken_off(ctx: &Ctx, going: &Installed) -> bool {
 
 /// Forget everything kept for `going`: the credentials `kept` for its services, which the
 /// next service to take one of their ids would otherwise be handed, its settings and
-/// secrets, taken out of `left` too, and its files as shipped.
+/// secrets, taken out of what `back` left too, its files as shipped, and the version its last
+/// update replaced. What an act on it that was cut off kept is moved away, and `back` says so.
 fn forget_kept(
     ctx: &Ctx,
     going: &Installed,
     kept: &[String],
-    left: &mut Vec<crate::app::putting_back::Left>,
+    back: &mut crate::app::putting_back::Reversal,
 ) {
     forget_credentials(ctx, &going.plugin, kept);
     crate::settings::forgotten(ctx, going);
-    forget_left(ctx, &going.plugin, left);
+    forget_left(ctx, &going.plugin, &mut back.left);
     super::kept::forgotten(ctx, &going.plugin);
+    back.noted
+        .extend(super::aside::forgotten(ctx, &going.plugin));
 }
 
 /// Every path the journal says `plugin` made, each of which its removal takes away.
@@ -370,7 +389,7 @@ fn interrupting(plugin: &str, services: &[String]) -> String {
 /// and a second claimant leaving is a contest resolving rather than a capability going.
 /// What is named here is a capability only this plugin fills, which is the one case an
 /// operator cannot find out about any other way.
-fn unfilled(
+pub(super) fn unfilled(
     going: &Installed,
     held: &[Installed],
     stack: &[lemonfiber_manifest::Service],

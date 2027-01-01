@@ -360,6 +360,16 @@ impl Behind {
         document(&self.asked(("GET", &path), &session.presenting, ""), &path)
     }
 
+    /// Hold `member`, whose password is `word`, to signing in there.
+    ///
+    /// # Panics
+    ///
+    /// Where that server does not hold them, or does not let them in.
+    pub fn lets_in(&self, core: &Core, member: &str, word: &str) {
+        let session = self.session(core, member, word);
+        assert!(session.is_some(), "{member} cannot sign in");
+    }
+
     /// The password `member`, whom `link` invites, chooses on its page, the server held to
     /// refusing them without one before that and after. Nothing where they are not
     /// [`Self::presented`].

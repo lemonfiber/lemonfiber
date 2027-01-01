@@ -1,3 +1,5 @@
+use std::collections::BTreeSet;
+
 use serde_norway::Value as Yaml;
 
 use super::super::{generated, Project, Reading};
@@ -156,4 +158,86 @@ fn a_stack_service_s_declared_hostname_is_its_container_s_and_no_other_is_writte
                 && written(&project, &service.id).is_some()),
         "a service that declares no hostname is written"
     );
+}
+
+/// Every port of the services named is on this machine's own interface alone, once each,
+/// and every other service is published as it was.
+#[test]
+fn a_closed_project_is_reached_from_this_machine_alone() {
+    let text = "services:\n  server:\n    ports:\n      - 0.0.0.0:8096:8096\n  narrowed:\n    \
+                ports:\n      - 192.0.2.4:80:81\n      - 127.0.0.1:80:81\n      - 127.0.0.1::9\n  \
+                other:\n    ports:\n      - 0.0.0.0:7:7\n  silent:\n    networks:\n";
+
+    let (closed, _) = closed(text, &["server", "narrowed", "silent"]).unwrap_or_default();
+
+    let ports: Vec<&str> = closed
+        .lines()
+        .filter_map(|line| line.trim().strip_prefix("- "))
+        .map(|port| port.trim_matches('\''))
+        .collect();
+    assert_eq!(
+        ports,
+        vec![
+            "127.0.0.1:80:81",
+            "127.0.0.1::9",
+            "0.0.0.0:7:7",
+            "127.0.0.1:8096:8096"
+        ],
+        "{closed}"
+    );
+}
+
+/// `text` with each of `names` closed, and the networks they alone join.
+fn closed(text: &str, names: &[&str]) -> Result<(String, BTreeSet<String>), String> {
+    let names: Vec<String> = names.iter().map(|one| (*one).to_owned()).collect();
+    crate::project::document::closed(text, &names)
+}
+
+/// Each closed service is left on the networks none but closed ones join, and on none at all
+/// where it joins no such network.
+#[test]
+fn a_closed_project_leaves_no_service_on_a_network_another_joins() {
+    let text = r"
+services:
+  server:
+    networks:
+      own: {}
+      front: {}
+      asked:
+        ipv4_address: 10.80.96.19
+  adapter:
+    networks: [front, asked]
+  beside:
+    networks: [asked]
+  asker:
+    networks: [asked]
+  inside:
+    network_mode: service:server
+";
+
+    let (closed, own) =
+        closed(text, &["server", "adapter", "beside", "inside"]).unwrap_or_default();
+
+    assert_eq!(own.into_iter().collect::<Vec<_>>(), ["front", "own"]);
+    let read: serde_json::Value = serde_norway::from_str(&closed).unwrap_or_default();
+    let of = |at: &str| read.pointer(&format!("/services/{at}")).cloned();
+    assert_eq!(
+        of("server/networks"),
+        Some(serde_json::json!({ "front": {}, "own": {} }))
+    );
+    assert_eq!(of("adapter/networks"), Some(serde_json::json!(["front"])));
+    assert_eq!(of("beside/networks"), None);
+    assert_eq!(of("beside/network_mode"), Some("none".into()));
+    assert_eq!(of("asker/networks"), Some(serde_json::json!(["asked"])));
+    assert_eq!(of("inside/network_mode"), Some("service:server".into()));
+}
+
+#[test]
+fn a_service_inside_the_network_of_one_left_open_cannot_be_closed() {
+    let text = "services:\n  server:\n    network_mode: service:vpn\n  vpn: {}\n";
+    assert_eq!(
+        closed(text, &["server"]).err().as_deref(),
+        Some("server runs inside the network of vpn")
+    );
+    assert!(closed(text, &["server", "vpn"]).is_ok());
 }

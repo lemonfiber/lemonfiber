@@ -99,7 +99,7 @@ pub(super) async fn fetched(
                 vouched: source.vouched,
                 pinned: None,
             };
-            super::carried(ctx, held, &into, Some(&from), errand, consent).await
+            super::holding::carried(ctx, held, &into, Some(&from), errand, consent).await
         }
         Err(problem) => Err(problem),
     };

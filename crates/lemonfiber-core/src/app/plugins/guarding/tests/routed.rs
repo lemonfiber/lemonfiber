@@ -55,7 +55,7 @@ async fn a_gate_moved_with_a_route_to_an_earlier_major_is_handed_the_one_that_ru
     let mut ctx = media::MOVED.keyed(unmoved("guards-moved-with-routes").with_http(http));
     ctx.seams.engine = Arc::new(running(&[GATE, DECLINE]).alongside(media::running()));
 
-    let moved = super::super::taken(&ctx, &manifest(&ctx)).await;
+    let moved = super::super::taken_alone(&ctx, &manifest(&ctx)).await;
 
     assert_eq!(moved, both_moved());
     let majors = answered_in(&ctx);

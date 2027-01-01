@@ -10,6 +10,7 @@ use crate::model::LifecycleReport;
 use crate::ports::docker::{Health, Lifecycle};
 use crate::stack::compose::Action;
 use crate::test_support::{a_context, spoke, Reporting, Scripted};
+use lemonfiber_fixtures::support::{refused, Keyed};
 
 /// A machine whose indexer manager was chosen over another, holding everything the `search`
 /// form runs healthy and each part taken out of it stopped.
@@ -45,6 +46,12 @@ fn chosen_over(place: &str) -> (Ctx, Vec<String>) {
     (ctx, taken_out)
 }
 
+/// The same machine, on which no start completes.
+fn falling_short(mut ctx: Ctx) -> Ctx {
+    ctx.seams.runner = Keyed::answering(vec![("up", Ok(refused("no")))], Ok(spoke("")));
+    ctx
+}
+
 /// Whether `report` names one of `taken_out` among the services it reports.
 fn names_one(report: &LifecycleReport, taken_out: &[String]) -> bool {
     report
@@ -73,9 +80,9 @@ async fn a_start_does_not_wait_on_a_part_taken_out_of_its_form() {
 #[tokio::test]
 async fn a_start_that_falls_short_does_not_report_a_part_taken_out_of_its_form() {
     let (ctx, taken_out) = chosen_over("short");
-    let before = crate::app::Containers::default();
+    let ctx = falling_short(ctx);
 
-    let started = crate::app::started(&ctx, &["search".to_owned()], &[], (Some(1), &before)).await;
+    let started = super::super::lifecycle(&ctx, &["search".to_owned()], &Action::Up).await;
 
     let report = started.unwrap_or_else(|why| unreachable!("the start answers: {why:?}"));
     assert_eq!(report.condition, Some(Condition::Active));
@@ -88,10 +95,10 @@ async fn a_start_that_falls_short_does_not_report_a_part_taken_out_of_its_form()
 async fn a_part_taken_out_of_its_form_and_started_by_name_is_waited_for() {
     let (ctx, _) = chosen_over("named");
     let prowlarr = vec!["prowlarr".to_owned()];
-    let before = crate::app::Containers::default();
+    let named = Action::Start(prowlarr.clone());
 
-    let waited = super::super::lifecycle(&ctx, &[], &Action::Start(prowlarr.clone())).await;
-    let short = crate::app::started(&ctx, &[], &prowlarr, (Some(1), &before)).await;
+    let waited = super::super::lifecycle(&ctx, &[], &named).await;
+    let short = super::super::lifecycle(&falling_short(ctx), &[], &named).await;
 
     assert_eq!(waited.err().map(|why| why.code), Some(NEVER_SETTLED));
     assert!(

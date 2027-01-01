@@ -55,7 +55,6 @@ mod seed_policy;
 mod seed_roots;
 mod seed_wholesale_drift;
 mod self_update;
-mod starting;
 mod stored;
 mod switch;
 mod the_command_nobody_has_taught_yet;

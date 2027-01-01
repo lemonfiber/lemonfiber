@@ -309,6 +309,6 @@ pub fn substitute(
 }
 
 /// Whether this link is an ask for that capability.
-pub(super) fn asks_for(wired: &Wired, capability: &str) -> bool {
+pub(crate) fn asks_for(wired: &Wired, capability: &str) -> bool {
     matches!(&wired.reaches, Reaches::Asked { capability: asked, .. } if asked == capability)
 }

@@ -198,8 +198,8 @@ fn installed(ctx: &Ctx) -> Vec<String> {
 async fn the_guards_are_moved_once_each_as_a_run_of_its_own() {
     let ctx = unmoved("guards-moved");
 
-    let first = super::taken(&ctx, &manifest(&ctx)).await;
-    let second = super::taken(&ctx, &manifest(&ctx)).await;
+    let first = super::taken_alone(&ctx, &manifest(&ctx)).await;
+    let second = super::taken_alone(&ctx, &manifest(&ctx)).await;
 
     assert_eq!(first, both_moved());
     assert!(second.is_empty(), "{second:?}");
@@ -233,7 +233,7 @@ fn both_read() -> Vec<Moved> {
 async fn a_rehearsal_reads_each_move_and_takes_none() {
     let ctx = unmoved("guards-rehearsed").rehearsing();
 
-    let read = super::taken(&ctx, &manifest(&ctx)).await;
+    let read = super::taken_alone(&ctx, &manifest(&ctx)).await;
 
     assert_eq!(read, both_read());
     assert!(installed(&ctx).is_empty());
@@ -276,7 +276,7 @@ async fn a_guard_whose_capability_went_to_another_filler_is_left_where_it_is() {
         .into_iter()
         .map(|one| one.plugin)
         .collect();
-    let moved = super::taken(&ctx, &stack).await;
+    let moved = super::taken_alone(&ctx, &stack).await;
 
     assert_eq!(offered, vec![DECLINE.to_owned()]);
     assert_eq!(
@@ -295,7 +295,7 @@ async fn a_guard_whose_capability_went_to_a_filler_that_is_gone_moves() {
     let ctx = unmoved("guards-given-to-none");
     gate_given_away(&ctx);
 
-    let moved = super::taken(&ctx, &manifest(&ctx)).await;
+    let moved = super::taken_alone(&ctx, &manifest(&ctx)).await;
 
     assert_eq!(moved, both_moved());
 }
@@ -315,7 +315,7 @@ async fn a_move_the_install_refuses_stays_on_offer_saying_why() {
     let _ = std::fs::write(&overlay, format!("services:\n  {GATE}:\n    image: x\n"));
     ctx.settings.overlays = vec![overlay];
 
-    let moved = super::taken(&ctx, &manifest(&ctx)).await;
+    let moved = super::taken_alone(&ctx, &manifest(&ctx)).await;
     let still: Vec<String> = super::on_offer(&ctx, &manifest(&ctx))
         .await
         .into_iter()
@@ -341,7 +341,7 @@ async fn a_move_the_install_refuses_stays_on_offer_saying_why() {
 async fn a_move_taken_back_names_the_proof_that_did_not_hold() {
     let ctx = unmoved("guards-unproven").with_http(answering(false));
 
-    let moved = super::taken(&ctx, &manifest(&ctx)).await;
+    let moved = super::taken_alone(&ctx, &manifest(&ctx)).await;
 
     assert_eq!(
         moved
@@ -374,7 +374,7 @@ async fn a_move_taken_back_names_the_proof_that_did_not_hold() {
 async fn a_move_whose_adapter_names_another_minor_than_its_manifest_is_taken_back() {
     let ctx = unmoved("guards-other-minor").with_http(saying(true, ".0"));
 
-    let moved = super::taken(&ctx, &manifest(&ctx)).await;
+    let moved = super::taken_alone(&ctx, &manifest(&ctx)).await;
 
     assert_eq!(
         moved
@@ -573,7 +573,7 @@ fn a_move_that_cannot_be_journalled_is_refused() {
 #[tokio::test]
 async fn undoing_a_move_is_refused_naming_the_release() {
     let ctx = unmoved("guards-undone");
-    let _ = super::taken(&ctx, &manifest(&ctx)).await;
+    let _ = super::taken_alone(&ctx, &manifest(&ctx)).await;
     let at = moved_at(&ctx, GATE);
 
     for asking in [ctx.clone().rehearsing(), ctx.clone()] {
@@ -603,7 +603,7 @@ async fn undoing_a_move_is_refused_naming_the_release() {
 #[tokio::test]
 async fn removing_a_moved_guard_is_refused_naming_the_release() {
     let ctx = unmoved("guards-removed");
-    let _ = super::taken(&ctx, &manifest(&ctx)).await;
+    let _ = super::taken_alone(&ctx, &manifest(&ctx)).await;
 
     for agreement in [None, Some("yes")] {
         let removed = crate::app::plugins::plugins(
@@ -637,7 +637,7 @@ async fn removing_a_moved_guard_is_refused_naming_the_release() {
 #[tokio::test]
 async fn a_moved_guard_is_updated_and_its_move_is_kept() {
     let ctx = unmoved("guards-moved-then-updated");
-    let _ = super::taken(&ctx, &manifest(&ctx)).await;
+    let _ = super::taken_alone(&ctx, &manifest(&ctx)).await;
     let moved = moved_at(&ctx, GATE);
     let updating = |agreement: Option<String>| Asked::Update {
         plugin: GATE.to_owned(),

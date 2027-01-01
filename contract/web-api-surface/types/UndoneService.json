@@ -1,0 +1,23 @@
+{
+  "fields": {
+    "accounts": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    },
+    "goes_back_to": {
+      "type": [
+        "anyOf(null,ref:Instant)"
+      ],
+      "required": false
+    },
+    "service": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}
