@@ -100,8 +100,10 @@ pub struct Release {
 pub struct Site {
     /// The port it answers on, on every address of this machine.
     pub port: u16,
-    /// Every NZB or torrent it served, by the release's id.
-    served: Arc<Mutex<Vec<String>>>,
+    /// Where it serves the release's NZB or torrent.
+    file: String,
+    /// What each request asked it for, in the order they came.
+    asked: Arc<Mutex<Vec<String>>>,
 }
 
 /// The size of one article of it, as a Usenet poster splits a file; a download client
@@ -141,29 +143,37 @@ impl Site {
             .local_addr()
             .map(|at| at.port())
             .unwrap_or_default();
-        let served = Arc::new(Mutex::new(Vec::new()));
-        let kept = Arc::clone(&served);
+        let file = format!("{}{ID}", release.carried.path());
+        let asked = Arc::new(Mutex::new(Vec::new()));
+        let kept = Arc::clone(&asked);
         std::thread::spawn(move || {
             for stream in listener.incoming().flatten() {
                 answer(stream, &release, &kept);
             }
         });
-        Self { port, served }
+        Self { port, file, asked }
     }
 
     /// Whether the site has served its release's NZB or torrent.
     #[must_use]
     pub fn grabbed(&self) -> bool {
-        self.served
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .iter()
-            .any(|one| one == ID)
+        let asked = self.asked.lock().unwrap_or_else(PoisonError::into_inner);
+        asked.iter().any(|one| one.starts_with(&self.file))
+    }
+
+    /// What the site was asked for so far, a line to each request, without its key.
+    #[must_use]
+    pub fn asked(&self) -> String {
+        let asked = self.asked.lock().unwrap_or_else(PoisonError::into_inner);
+        if asked.is_empty() {
+            return "nothing".to_owned();
+        }
+        asked.join("\n").replace(KEY, "<key>")
     }
 }
 
 /// Answer one request on `stream`: the capabilities, a search, or the release's file.
-fn answer(mut stream: TcpStream, release: &Release, served: &Mutex<Vec<String>>) {
+fn answer(mut stream: TcpStream, release: &Release, asked: &Mutex<Vec<String>>) {
     let mut line = String::new();
     let mut reading = BufReader::new(&stream);
     if reading.read_line(&mut line).is_err() {
@@ -184,12 +194,12 @@ fn answer(mut stream: TcpStream, release: &Release, served: &Mutex<Vec<String>>)
         .nth(1)
         .unwrap_or_default()
         .to_owned();
+    asked
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .push(target.clone());
     let carried = release.carried;
     let (kind, body) = if target.starts_with(&format!("{}{ID}", carried.path())) {
-        served
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .push(ID.to_owned());
         let file = match carried {
             Carried::Nzb => release
                 .nzb
@@ -313,4 +323,32 @@ fn nzb(release: &Release) -> String {
          </file></nzb>",
         title = release.title,
     )
+}
+
+#[test]
+fn a_site_says_what_it_was_asked_without_its_key_and_whether_it_served_the_release() {
+    let site = Site::serving(Release {
+        title: "A.Release".to_owned(),
+        category: "5000",
+        size: ARTICLE,
+        carried: Carried::Nzb,
+        nzb: None,
+    });
+    let ask = |target: &str| {
+        let Ok(mut stream) = TcpStream::connect(("127.0.0.1", site.port)) else {
+            unreachable!("the site answers on its port");
+        };
+        let _ = write!(stream, "GET {target} HTTP/1.1\r\nHost: site\r\n\r\n");
+        let mut said = Vec::new();
+        let _ = std::io::Read::read_to_end(&mut stream, &mut said);
+        assert!(!said.is_empty(), "{target}");
+    };
+    assert_eq!((site.asked().as_str(), site.grabbed()), ("nothing", false));
+
+    ask(&format!("/api?t=search&q=release&apikey={KEY}"));
+    assert_eq!(site.asked(), "/api?t=search&q=release&apikey=<key>");
+    assert!(!site.grabbed());
+
+    ask(&format!("/nzb/{ID}.nzb"));
+    assert!(site.grabbed());
 }

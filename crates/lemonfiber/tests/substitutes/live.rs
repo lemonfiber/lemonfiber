@@ -98,6 +98,9 @@ pub const IDENTIFIES: &str = lemonfiber_contract::capabilities::identity::source
 /// How long the request may take to reach a grab, and the grab the queue.
 const GRAB_WITHIN: Duration = Duration::from_secs(20 * 60);
 
+/// How many of its last lines each service is read for where no grab came.
+const LAST_SAID: &str = "60";
+
 /// Every stage a trace reports once a release was imported.
 const IMPORTED: [&str; 2] = ["imported", "available"];
 
@@ -574,13 +577,15 @@ fn indexer(core: &Core) -> Option<(String, u16)> {
 ///
 /// # Panics
 ///
-/// Where either does not come within [`GRAB_WITHIN`].
+/// Where either does not come within [`GRAB_WITHIN`], with what the site was asked and what
+/// every service said last where it never served the release.
 fn grabbed(core: &Core, site: &Site, asked: &Asked) {
-    assert!(
-        waited(GRAB_WITHIN, || site.grabbed()),
-        "the site never served {}",
-        asked.release
-    );
+    let served = waited(GRAB_WITHIN, || site.grabbed());
+    if !served {
+        println!("the site was asked for:\n{}", site.asked());
+        let _ = core.run(&["logs", "--tail", LAST_SAID], "");
+    }
+    assert!(served, "the site never served {}", asked.release);
     assert!(
         waited(GRAB_WITHIN, || {
             strings_under(&core.run(&["trace", asked.traced], "").said, "furthest")
