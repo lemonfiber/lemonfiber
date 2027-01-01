@@ -57,13 +57,12 @@ async fn a_root_this_machine_was_told_to_trust_opens_nothing() {
     let Some(root) = std::env::var_os(TOLD) else {
         let trusted = lemonfiber_fixtures::scratch::Scratch::new("a-private-root");
         let root = trusted.join("root.pem");
-        let ran = std::env::current_exe().and_then(|tests| {
-            std::process::Command::new(tests)
-                .args(["--exact", ITSELF])
-                .env("SSL_CERT_FILE", &root)
-                .env(TOLD, &root)
-                .output()
-        });
+        let ran = tokio::process::Command::new(std::env::current_exe().unwrap_or_default())
+            .args(["--exact", ITSELF])
+            .env("SSL_CERT_FILE", &root)
+            .env(TOLD, &root)
+            .output()
+            .await;
         let said = ran.map(|ran| String::from_utf8_lossy(&ran.stdout).into_owned());
         assert!(
             said.as_ref().is_ok_and(|said| said.contains("1 passed")),
