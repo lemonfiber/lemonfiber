@@ -1,7 +1,7 @@
 //! The administrator's credential, handed to the media server's adapter wherever a version of its
 //! plugin is put on or back on.
 
-use lemonfiber_fixtures::support::{a_password, another_password};
+use lemonfiber_fixtures::passwords::{a_password, another_password};
 
 use lemonfiber_contract::adapter::UPSTREAM_FILE;
 
