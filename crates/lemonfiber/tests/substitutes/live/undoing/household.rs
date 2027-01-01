@@ -88,7 +88,8 @@ pub fn run(release: &Path, root: &Path) {
     let core = Core::beneath(root);
     step(&core.run(&["seed"], ""), "seed by this build");
     let before = reached(&core, &behind, &chosen);
-    held_to(&core.approved(&["plugin", "update", PLUGIN]), "update");
+    let update = ["plugin", "update", PLUGIN, PLUGIN];
+    held_to(&core.approved(&update), "update");
     let after = reached(&core, &behind, &chosen);
     for (was, is) in before.iter().zip(&after) {
         assert_ne!(was, is, "the update moved no image");
