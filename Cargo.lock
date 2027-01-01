@@ -2167,11 +2167,12 @@ dependencies = [
 [[package]]
 name = "lemonfiber-sdk"
 version = "0.1.0"
-source = "git+https://github.com/lemonfiber/sdk-rust?rev=92bc56f630faf81cfe314882bacbd5e3568fffc3#92bc56f630faf81cfe314882bacbd5e3568fffc3"
+source = "git+https://github.com/lemonfiber/sdk-rust?rev=aaa432cbe5e52f50cae76107946223c6d939312a#aaa432cbe5e52f50cae76107946223c6d939312a"
 dependencies = [
+ "aws-lc-rs",
  "futures-util",
+ "lunarlight-sse",
  "reqwest",
- "ring",
  "rustls",
  "serde",
  "serde_json",
@@ -2522,6 +2523,15 @@ source = "git+https://github.com/nightworksio/lunarlight?rev=3a4e75ec4591042bea9
 dependencies = [
  "lunarlight-lines",
  "lunarlight-unicode",
+]
+
+[[package]]
+name = "lunarlight-sse"
+version = "0.0.0"
+source = "git+https://github.com/nightworksio/lunarlight?rev=3a4e75ec4591042bea97911ae6e676106ceedb0a#3a4e75ec4591042bea97911ae6e676106ceedb0a"
+dependencies = [
+ "lunarlight-http",
+ "lunarlight-said",
 ]
 
 [[package]]
@@ -3333,7 +3343,6 @@ checksum = "4f50569e424c72a5b49c9f321ca3ecde65f8eb362d4e4c97d651575eb6bec11f"
 dependencies = [
  "aws-lc-rs",
  "once_cell",
- "ring",
  "rustls-pki-types",
  "rustls-webpki",
  "subtle",
