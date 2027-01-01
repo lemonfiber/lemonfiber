@@ -102,7 +102,7 @@ fn listing_the_credentials_is_a_question_and_a_replacement_that_did_not_happen_i
 #[test]
 fn a_reveal_that_shows_no_value_is_refused_saying_why() {
     use crate::exit::unshown;
-    use lemonfiber_core::credential::{Inventory, Revealed, REVEALED, SHOULDER};
+    use lemonfiber_core::credential::{Inventory, REVEALED, Revealed, SHOULDER};
 
     let revealing = |value: Option<&str>, warning: &str| {
         Inventory::of(Vec::new()).showing(Revealed {
@@ -182,7 +182,7 @@ fn accounting_for_the_disk_is_a_question_and_a_half_done_cleanup_is_not() {
 /// in and a household that cannot feel it.
 #[test]
 fn accounting_for_the_line_is_a_question_and_a_limit_that_did_not_take_is_not() {
-    use lemonfiber_core::bandwidth::{weigh, Answer, Held, Holding, Measured};
+    use lemonfiber_core::bandwidth::{Answer, Held, Holding, Measured, weigh};
 
     let ignoring = || Holding {
         client: "qbittorrent".to_owned(),

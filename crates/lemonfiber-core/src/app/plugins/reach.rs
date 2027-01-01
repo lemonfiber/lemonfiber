@@ -27,7 +27,7 @@ use std::net::IpAddr;
 use crate::app::Ctx;
 use crate::error::codes::plugin::{ADDRESS_REFUSED, SCHEME_REFUSED};
 use crate::error::{Problem, Remedy, State};
-use crate::outward::{literal, located, Inward};
+use crate::outward::{Inward, literal, located};
 
 /// The git setting the checked addresses are handed over in.
 const RESOLVE: &str = "http.curloptResolve";

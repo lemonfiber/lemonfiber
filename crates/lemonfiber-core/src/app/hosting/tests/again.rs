@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use lemonfiber_fixtures::hosting::Hosting as Fake;
 
-use super::{a_machine, read, recording, HOSTABLE};
+use super::{HOSTABLE, a_machine, read, recording};
 use crate::app::hosting::{hosting, waking};
 use crate::app::{Hostable, Keeping};
 use crate::model::HostingReport;
@@ -44,18 +44,22 @@ async fn a_guard_installed_again_with_no_form_named_goes_on_guarding_what_it_gua
     let first = read(&ctx, a_guard(&["tv", "movies"])).await;
     let both = Some(vec!["tv".to_owned(), "movies".to_owned()]);
     assert_eq!(forms(&first), both);
-    assert!(first
-        .changed
-        .is_some_and(|changed| changed.forms == both && changed.forms_before.is_none()));
+    assert!(
+        first
+            .changed
+            .is_some_and(|changed| changed.forms == both && changed.forms_before.is_none())
+    );
 
     let again = read(&ctx, a_guard(&[])).await;
 
     assert_eq!(manager.placed().len(), 2, "it was started again");
     assert_eq!(Some(guarding(&manager)), both);
     assert_eq!(forms(&again), both);
-    assert!(again
-        .changed
-        .is_some_and(|changed| changed.forms == both && changed.forms_before == both));
+    assert!(
+        again
+            .changed
+            .is_some_and(|changed| changed.forms == both && changed.forms_before == both)
+    );
 }
 
 #[tokio::test]
@@ -195,9 +199,11 @@ async fn a_first_guard_with_no_form_named_is_refused_naming_the_forms_there_are(
 
     let mut stackless = a_machine(Fake::with(Manager::Launchd));
     stackless.stack = crate::test_support::nowhere();
-    assert!(hosting(&stackless, a_guard(&[]))
-        .await
-        .is_err_and(|problem| problem.code.as_str() != "HOST-6"));
+    assert!(
+        hosting(&stackless, a_guard(&[]))
+            .await
+            .is_err_and(|problem| problem.code.as_str() != "HOST-6")
+    );
 }
 
 #[tokio::test]
@@ -219,10 +225,12 @@ async fn only_an_installed_command_that_wakes_on_a_rhythm_says_how_it_wakes() {
     let report = read(&ctx, install(Hostable::Metrics)).await;
     assert!(says(&report, "metrics"));
     assert!(!says(&report, "boot"));
-    assert!(report
-        .commands
-        .iter()
-        .all(|command| command.name == "watch" || command.forms.is_none()));
+    assert!(
+        report
+            .commands
+            .iter()
+            .all(|command| command.name == "watch" || command.forms.is_none())
+    );
 }
 
 #[tokio::test]

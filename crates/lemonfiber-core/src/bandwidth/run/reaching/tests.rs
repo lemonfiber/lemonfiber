@@ -4,7 +4,7 @@ use lemonfiber_fixtures::http::{Answer as Replies, Fake};
 
 use lemonfiber_contract::Contracted;
 
-use super::{answer, holding, opened, said, DownloadTarget, Fetch};
+use super::{DownloadTarget, Fetch, answer, holding, opened, said};
 use crate::bandwidth::{Answer, Held, Period, Pulling, Verdict};
 use crate::dashboard::Protocol;
 use crate::ports::service::{Failure, Hours, Moved, Pulling as Answered, Rates, Throttled, Wanted};
@@ -249,10 +249,12 @@ async fn a_client_that_will_not_say_whether_it_is_fetching_reports_nothing_rathe
         "no client answered, so nothing below was asked"
     );
     for client in clients {
-        assert!(holding(client, &wanted(), Some(Fetch::Ask), false)
-            .await
-            .pulling
-            .is_none());
+        assert!(
+            holding(client, &wanted(), Some(Fetch::Ask), false)
+                .await
+                .pulling
+                .is_none()
+        );
     }
 }
 
@@ -378,14 +380,18 @@ fn a_client_that_would_not_answer_says_so_in_its_own_words() {
         }),
         "never that"
     );
-    assert!(said(&Failure::Unavailable {
-        service: "qbittorrent".to_owned(),
-    })
-    .contains("not answering"));
-    assert!(said(&Failure::Unauthorised {
-        service: "qbittorrent".to_owned(),
-    })
-    .contains("credential"));
+    assert!(
+        said(&Failure::Unavailable {
+            service: "qbittorrent".to_owned(),
+        })
+        .contains("not answering")
+    );
+    assert!(
+        said(&Failure::Unauthorised {
+            service: "qbittorrent".to_owned(),
+        })
+        .contains("credential")
+    );
 }
 
 /// A client asked over the contract of `protocol`, answering every limit and metering
@@ -449,10 +455,12 @@ async fn a_client_speaking_its_protocols_contract_is_limited_and_metered_over_it
                 "{:?}",
                 reported.answer
             );
-            assert!(client
-                .moved("2026-09")
-                .await
-                .is_some_and(|moved| moved.down == 900 && moved.up == 80));
+            assert!(
+                client
+                    .moved("2026-09")
+                    .await
+                    .is_some_and(|moved| moved.down == 900 && moved.up == 80)
+            );
         }
         let base = format!("http://127.0.0.1:8080/lemonfiber/{capability}/v1/");
         let asked: Vec<String> = http.requests().into_iter().map(|one| one.url).collect();

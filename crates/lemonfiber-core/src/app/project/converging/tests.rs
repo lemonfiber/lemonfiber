@@ -8,8 +8,8 @@ use std::sync::Arc;
 use lemonfiber_fixtures::networked::Networked;
 use lemonfiber_fixtures::pulled::Pulled;
 use lemonfiber_fixtures::scratch::Scratch;
-use lemonfiber_fixtures::support::{refused, spoke, Keyed, Recording, Reporting};
-use lemonfiber_ports::docker::{Endpoint, Health, Lifecycle, ENTRY_LABEL};
+use lemonfiber_fixtures::support::{Keyed, Recording, Reporting, refused, spoke};
+use lemonfiber_ports::docker::{ENTRY_LABEL, Endpoint, Health, Lifecycle};
 use lemonfiber_ports::process::Failure;
 
 use crate::app::Ctx;

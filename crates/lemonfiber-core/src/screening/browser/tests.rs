@@ -4,7 +4,7 @@ use lemonfiber_fixtures::http::{Answer, Fake as Transport};
 
 use super::{play_of, played, reopened};
 use crate::app::{Ctx, PlayFrom};
-use crate::pass::{Key, Session, KEY_BYTES, NONCE_BYTES};
+use crate::pass::{KEY_BYTES, Key, NONCE_BYTES, Session};
 use crate::test_support::{media, moved_household};
 
 /// A title on the shelf, by an identifier shaped like the server's.
@@ -61,9 +61,10 @@ fn every_new_pass_names_a_fresh_play_and_a_renewal_names_the_same_one() {
     let second = sealed(FILM, &adas(), 2);
     let play = play_of(&first);
     assert_eq!(play.len(), 32);
-    assert!(play
-        .chars()
-        .all(|digit| matches!(digit, '0'..='9' | 'a'..='f')));
+    assert!(
+        play.chars()
+            .all(|digit| matches!(digit, '0'..='9' | 'a'..='f'))
+    );
     assert_eq!(play, play_of(&first));
     assert_ne!(play, play_of(&second));
 }
@@ -110,14 +111,18 @@ async fn with_nowhere_to_play_it_no_session_is_opened_and_why_is_a_fault_of_the_
     let Ok(report) = answered else {
         unreachable!("answered as unlocated");
     };
-    assert!(report
-        .unlocated
-        .is_some_and(|why| crate::error::household::Words::of(why.code).fault));
+    assert!(
+        report
+            .unlocated
+            .is_some_and(|why| crate::error::household::Words::of(why.code).fault)
+    );
     assert!(report.stream_from.is_none());
-    assert!(!transport
-        .requests()
-        .iter()
-        .any(|request| request.url.ends_with("/signed_in")));
+    assert!(
+        !transport
+            .requests()
+            .iter()
+            .any(|request| request.url.ends_with("/signed_in"))
+    );
 }
 
 mod playing;

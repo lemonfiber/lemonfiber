@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 
-use super::{candidates, Standing, RATIO_CONSEQUENCE};
+use super::{RATIO_CONSEQUENCE, Standing, candidates};
 use crate::ports::filesystem::Identity;
 use crate::ports::occupancy::Occupant;
 use crate::ports::service::Seeded;
@@ -165,9 +165,11 @@ fn a_download_named_as_the_file_itself_is_matched_by_its_stem() {
         &[file("/srv/media/downloads/A.Film.2019.mkv", 9_000, 42, 1)],
     );
     assert_eq!(found.len(), 1);
-    assert!(found
-        .first()
-        .is_some_and(|one| one.standing == Standing::NeverImported));
+    assert!(
+        found
+            .first()
+            .is_some_and(|one| one.standing == Standing::NeverImported)
+    );
 }
 
 #[test]

@@ -10,7 +10,7 @@ use lemonfiber_ports::service::{
 };
 use lemonfiber_ports::service::{Asked, Detail, Found, Page, Searching, Season, Wish};
 
-use super::{json, Upstream, SERVICE};
+use super::{SERVICE, Upstream, json};
 
 /// A service at `host`, on the port every one here answers on.
 #[must_use]

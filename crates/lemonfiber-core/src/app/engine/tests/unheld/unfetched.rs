@@ -6,11 +6,11 @@ use std::sync::Arc;
 use lemonfiber_fixtures::heard::Heard;
 use lemonfiber_fixtures::proving::Proving;
 
-use super::{asked, form, up, Machine, FENCED};
-use crate::config::{Reaching, REACH_REGISTRY_KEY};
+use super::{FENCED, Machine, asked, form, up};
+use crate::config::{REACH_REGISTRY_KEY, Reaching};
+use crate::error::Code;
 use crate::error::codes::life::PULL_THROTTLED;
 use crate::error::codes::stack::{FENCE_UNHELD, SERVICE_UNFENCED};
-use crate::error::Code;
 use crate::ports::program::{Ran, Unran};
 use crate::stack::compose::Action;
 

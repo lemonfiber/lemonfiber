@@ -2,10 +2,10 @@
 
 use std::collections::BTreeSet;
 
-use lemonfiber_manifest::container::{Value, MEDIA};
+use lemonfiber_manifest::container::{MEDIA, Value};
 
 use crate::schema::Manifest;
-use crate::{claiming, vocabulary, Violation};
+use crate::{Violation, claiming, vocabulary};
 
 /// Every ask held to its own service and to the published core vocabulary.
 pub(super) fn asked(manifest: &Manifest, found: &mut Vec<Violation>) {

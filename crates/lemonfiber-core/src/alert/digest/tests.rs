@@ -1,4 +1,4 @@
-use super::{Digest, Moment, Reach, Wants, FLAPPING};
+use super::{Digest, FLAPPING, Moment, Reach, Wants};
 use crate::alert::Appetite;
 use crate::condition::{Condition, Fault};
 use crate::error::{Remedy, Severity};

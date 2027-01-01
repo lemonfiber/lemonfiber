@@ -10,7 +10,7 @@ use lemonfiber_core::app::Ctx;
 use tokio::net::TcpListener;
 
 use super::reach::Offered;
-use super::{answering, Ending, Until};
+use super::{Ending, Until, answering};
 
 /// What one run of the serving loop holds open.
 pub(super) struct Held {

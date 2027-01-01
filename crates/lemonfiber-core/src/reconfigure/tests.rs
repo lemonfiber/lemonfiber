@@ -1,4 +1,4 @@
-use super::{consequential, decision, Cost, DecisionKey, DECISIONS};
+use super::{Cost, DECISIONS, DecisionKey, consequential, decision};
 use crate::config::{DATA_ROOT_KEY, FRONT_DOOR_KEY, VPN_PORT_FORWARDING_KEY};
 
 /// Every decision names a setting once. Two rows for one key would let the surface

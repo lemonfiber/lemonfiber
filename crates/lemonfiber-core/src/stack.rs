@@ -31,10 +31,10 @@ pub mod standing;
 use std::path::{Path, PathBuf};
 
 use include_dir::{Dir, DirEntry};
-use lemonfiber_manifest::{validate, Date, Manifest};
+use lemonfiber_manifest::{Date, Manifest, validate};
 
 use failure::refused;
-pub use failure::{Failure, FAILURES};
+pub use failure::{FAILURES, Failure};
 
 /// The version of lemonfiber running, which a stack's `min_cli_version` is held to.
 pub(crate) const RUNNING: &str = env!("CARGO_PKG_VERSION");

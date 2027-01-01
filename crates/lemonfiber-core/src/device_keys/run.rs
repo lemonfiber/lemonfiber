@@ -24,16 +24,16 @@ use crate::journal::{Change, Kind};
 use super::attestation::webauthn::Console;
 use super::authenticator;
 use super::identity::{self, AppIdentity};
-use super::{Attestation, Kept, Listed, Listing, Record, FILE};
+use super::{Attestation, FILE, Kept, Listed, Listing, Record};
 use browsing::count_did_not_rise;
 pub use browsing::{not_the_console, user_not_verified};
-use heard::{heard, Heard, Revoked};
+use heard::{Heard, Revoked, heard};
 #[cfg(feature = "testing")]
 pub use importing::import_under;
 pub use importing::{import, kept as kept_metadata, metadata_at};
 pub use refused::{challenge_not_standing, no_challenge, signature_wrong};
 use refused::{not_registered, nowhere};
-pub use registering::{challenged, register, registering, Registering};
+pub use registering::{Registering, challenged, register, registering};
 pub use trusting::makers_changed;
 
 /// What was asked of the device keys.

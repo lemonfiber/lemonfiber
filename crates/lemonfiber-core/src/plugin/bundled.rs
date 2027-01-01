@@ -24,8 +24,8 @@ use std::path::Path;
 use lemonfiber_manifest::Manifest;
 use serde::Serialize;
 
-use super::claimed::{pinned_to, Asks, ASKS_NO_ONE_THING};
 use super::Verdict;
+use super::claimed::{ASKS_NO_ONE_THING, Asks, pinned_to};
 use lemonfiber_plugin::Violation;
 
 /// One probe of one bundled claim, and what its recording came to.

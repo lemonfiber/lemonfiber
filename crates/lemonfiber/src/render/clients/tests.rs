@@ -1,8 +1,8 @@
 use super::guidance;
-use lemonfiber_core::clients::{Support, A_LIGHTER_PRESET, DEVICES, PLAYBACK_WILL_STRUGGLE};
+use lemonfiber_core::clients::{A_LIGHTER_PRESET, DEVICES, PLAYBACK_WILL_STRUGGLE, Support};
 use lemonfiber_core::platform::Environment;
 use lemonfiber_core::quality::Preset;
-use lemonfiber_core::transcoding::{warn_before_confirming, Playback};
+use lemonfiber_core::transcoding::{Playback, warn_before_confirming};
 use lemonfiber_core::wizard::Library;
 
 /// What playback will struggle with is said before the devices, and says what

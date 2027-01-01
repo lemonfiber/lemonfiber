@@ -1,7 +1,7 @@
 use lemonfiber_plugin::BuiltOn;
 use lemonfiber_ports::registry::{Built, Image, Statement, Unanswerable};
 
-use super::{based, Basis};
+use super::{Basis, based};
 
 const AMD64: &str = "sha256:1e9c97cdf2d474af28ce81c8517264524edfdf47b44dfe8b9d1d802177e20c2e";
 const ARM64: &str = "sha256:71b3c15c8a14b6dd713318886b1a705e25d124afce2577dbe6ab16e9070c4841";

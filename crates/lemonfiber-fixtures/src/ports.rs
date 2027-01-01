@@ -10,18 +10,18 @@
 //! passes against one copy and would have failed against the other.
 
 use std::net::{IpAddr, Ipv4Addr};
-use std::sync::atomic::{AtomicU64, AtomicU8, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicU8, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
 
 use async_trait::async_trait;
 pub use lemonfiber_manifest::TODAY;
+use lemonfiber_ports::Instant;
 use lemonfiber_ports::network::Site;
 use lemonfiber_ports::process::{Failure as RunFailure, Output, Runner};
 use lemonfiber_ports::random::Random;
 use lemonfiber_ports::resolve::Resolver;
 use lemonfiber_ports::time::{Clock, Stopwatch};
-use lemonfiber_ports::Instant;
 
 /// A runner that spawns nothing.
 ///

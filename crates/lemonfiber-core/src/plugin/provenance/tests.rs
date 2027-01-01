@@ -1,9 +1,9 @@
 use lemonfiber_fixtures::registered::Registered;
 use lemonfiber_ports::registry::{Built, Image, Offered, Statement, Unanswerable};
 use ring::rand::SystemRandom;
-use ring::signature::{EcdsaKeyPair, KeyPair, ECDSA_P256_SHA256_ASN1_SIGNING};
+use ring::signature::{ECDSA_P256_SHA256_ASN1_SIGNING, EcdsaKeyPair, KeyPair};
 
-use super::{either, held, Basis, Identity, Key, Named, Provenance, Vouched, P256_SPKI_PREFIX};
+use super::{Basis, Identity, Key, Named, P256_SPKI_PREFIX, Provenance, Vouched, either, held};
 
 /// The image every case here is about.
 fn komga() -> Image {

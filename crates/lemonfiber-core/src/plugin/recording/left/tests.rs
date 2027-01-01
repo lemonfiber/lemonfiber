@@ -1,6 +1,6 @@
 use lemonfiber_fixtures::scratch::Scratch;
 
-use super::{read, MOST_BYTES, MOST_FILES};
+use super::{MOST_BYTES, MOST_FILES, read};
 
 /// A plugin's source of this test's own, its service `syncer` shipping `files` as its
 /// recording files.

@@ -4,8 +4,8 @@ use std::sync::Arc;
 
 use lemonfiber_contract::capabilities::dashboard::show;
 
-use crate::app::targets::{spoken, Spoken};
 use crate::app::Ctx;
+use crate::app::targets::{Spoken, spoken};
 use crate::ports::service::Showing;
 use crate::wiring::Fillers;
 

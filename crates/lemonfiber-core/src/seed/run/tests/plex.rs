@@ -1,8 +1,8 @@
 //! The request service linked to Plex in the mode `PLEX_LINK_MODE` names, through the request
 //! gate's Plex route.
 
-use lemonfiber_contract::capabilities::request::intake;
 use lemonfiber_contract::Contracted;
+use lemonfiber_contract::capabilities::request::intake;
 
 use super::*;
 use crate::ports::digest::sha256;
@@ -69,11 +69,13 @@ fn plex_ctx(
     let env = at.join(".env");
     let _ = std::fs::write(&env, "DATA_ROOT=/srv/media\n");
     if let Some(mode) = mode {
-        assert!(crate::settings::store::recorded(
-            &env.with_file_name(crate::config::paths::SETTINGS),
-            &[(crate::plex_link::SETTING, Some(mode))].into(),
-        )
-        .is_ok());
+        assert!(
+            crate::settings::store::recorded(
+                &env.with_file_name(crate::config::paths::SETTINGS),
+                &[(crate::plex_link::SETTING, Some(mode))].into(),
+            )
+            .is_ok()
+        );
     }
     let ctx = a_context()
         .holding(at_scratch)

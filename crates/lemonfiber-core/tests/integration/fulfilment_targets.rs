@@ -14,11 +14,11 @@ use lemonfiber_core::ports::media::Kind;
 use lemonfiber_core::ports::service::{
     Endpoint, FulfilmentTarget, QualityProfile, RegisteredTarget, TargetFiling,
 };
-use lemonfiber_core::seed::{wire_fulfilment_targets, Fetchable, State};
+use lemonfiber_core::seed::{Fetchable, State, wire_fulfilment_targets};
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_testing::adapted::refused;
 use lemonfiber_testing::requests::{
-    answered, intake, refusing, taken, told, unavailable, REQUESTS,
+    REQUESTS, answered, intake, refusing, taken, told, unavailable,
 };
 use std::sync::Arc;
 

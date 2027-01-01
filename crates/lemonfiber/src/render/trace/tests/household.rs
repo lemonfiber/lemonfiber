@@ -568,9 +568,11 @@ fn an_empty_household_says_whether_it_was_read() {
     };
     // Empty means the media server holds nobody, not that nobody has asked for
     // anything — the list is of members now, so those are different sentences.
-    assert!(household(&asked_nothing)
-        .text()
-        .contains("The media server holds no accounts yet."));
+    assert!(
+        household(&asked_nothing)
+            .text()
+            .contains("The media server holds no accounts yet.")
+    );
     // Unread is not the same as empty: no such claim is made.
     let unread = HouseholdReport {
         rehearsed: false,

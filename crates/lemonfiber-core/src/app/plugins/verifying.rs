@@ -19,13 +19,13 @@
 //! default route or spend a live indexer search, twice — which is the same care a
 //! repair takes when it proves its own work, for the same reason.
 
-use crate::doctor::{locked_out, Check, Finding, Narrowing, Verdict};
+use crate::doctor::{Check, Finding, Narrowing, Verdict, locked_out};
 use crate::error::Problem;
 use crate::patience::Patience;
-use crate::plugin::{against, brought, Installed, Verification};
+use crate::plugin::{Installed, Verification, against, brought};
 
-use super::super::engine::Stack;
 use super::super::Ctx;
+use super::super::engine::Stack;
 
 /// The first reading, and the one thing in this that can refuse.
 ///

@@ -1,5 +1,5 @@
 use super::{refusal, refused};
-use crate::config::{Reaching, Settings, REACH_REGISTRY_KEY};
+use crate::config::{REACH_REGISTRY_KEY, Reaching, Settings};
 use crate::stack::compose::Action;
 use crate::test_support::a_context;
 

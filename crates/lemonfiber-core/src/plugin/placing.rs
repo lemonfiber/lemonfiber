@@ -22,11 +22,11 @@
 
 use std::path::{Path, PathBuf};
 
-use lemonfiber_manifest::container::{is_target, PICTURES};
+use lemonfiber_manifest::container::{PICTURES, is_target};
 
 use super::container::Reading;
 use super::installed::{Installed, Placed};
-use crate::project::entry::{service_config_dir, MOUNT_TREE};
+use crate::project::entry::{MOUNT_TREE, service_config_dir};
 
 /// One thing an install puts on the machine.
 ///

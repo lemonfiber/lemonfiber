@@ -19,18 +19,18 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use lemonfiber_adapters::Daemon;
-use lemonfiber_core::app::{dispatch, Command, Ctx};
+use lemonfiber_core::app::{Command, Ctx, dispatch};
 use lemonfiber_core::config::{Protocols, Settings};
-use lemonfiber_core::error::codes::life::ABSENT_THERE;
 use lemonfiber_core::error::Diagnose as _;
+use lemonfiber_core::error::codes::life::ABSENT_THERE;
 use lemonfiber_core::platform::Environment;
+use lemonfiber_core::ports::Narrator;
 use lemonfiber_core::ports::docker::{
     Engine as _, Health, Lifecycle, Locations, Origin, Presence, Target,
 };
 use lemonfiber_core::ports::process::Output;
-use lemonfiber_core::ports::Narrator;
 use lemonfiber_core::stack::closure::resolve;
-use lemonfiber_core::stack::compose::{build, Action};
+use lemonfiber_core::stack::compose::{Action, build};
 use lemonfiber_fixtures::heard::Heard;
 use lemonfiber_fixtures::located::Located;
 use lemonfiber_fixtures::support::{Recording, Reporting};

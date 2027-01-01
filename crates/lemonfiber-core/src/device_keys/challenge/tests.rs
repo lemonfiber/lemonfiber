@@ -115,14 +115,18 @@ async fn forgetting_a_device_key_spends_its_challenges_and_no_others() {
 #[tokio::test]
 async fn no_challenge_is_made_from_too_few_bytes_or_none() {
     let challenges = Challenges::default();
-    assert!(challenges
-        .issued(&Chance::exactly(Some(vec![1; 31])), "token", "pixel", now())
-        .await
-        .is_none());
-    assert!(challenges
-        .issued(&Chance::exactly(None), "token", "pixel", now())
-        .await
-        .is_none());
+    assert!(
+        challenges
+            .issued(&Chance::exactly(Some(vec![1; 31])), "token", "pixel", now())
+            .await
+            .is_none()
+    );
+    assert!(
+        challenges
+            .issued(&Chance::exactly(None), "token", "pixel", now())
+            .await
+            .is_none()
+    );
 }
 
 #[tokio::test]

@@ -9,8 +9,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use lemonfiber_manifest::container::{choices, Value};
 use lemonfiber_manifest::Manifest;
+use lemonfiber_manifest::container::{Value, choices};
 
 use crate::error::codes::setup::GUARD_UNANSWERED;
 use crate::error::{Problem, Remedy, State};

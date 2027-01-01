@@ -1,4 +1,4 @@
-use super::{by_record, would_not_reissue, would_not_reset, Ended};
+use super::{Ended, by_record, would_not_reissue, would_not_reset};
 use crate::instant::Instant;
 
 /// A reset that stopped short says whether its person is an administrator still.

@@ -1,4 +1,4 @@
-use super::{consequence, cost, declared, refused, switch, switched, CARRIED};
+use super::{CARRIED, consequence, cost, declared, refused, switch, switched};
 use crate::outbound::OnBehalf;
 use crate::plugin::{Register, Stopped, Stopping};
 

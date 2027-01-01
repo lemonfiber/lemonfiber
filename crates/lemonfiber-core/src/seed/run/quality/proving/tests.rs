@@ -118,14 +118,18 @@ async fn an_unreadable_catalogue_leaves_every_curator_unasked() {
     let synced = read(&ctx).await;
 
     assert!(!synced.is_empty());
-    assert!(synced
-        .iter()
-        .all(|one| one.state == SyncState::SourceUnavailable
-            && one.proof.state == ProofState::Unknown));
-    assert!(!http
-        .requests()
-        .iter()
-        .any(|asked| asked.url.contains("custom_formats")));
+    assert!(
+        synced
+            .iter()
+            .all(|one| one.state == SyncState::SourceUnavailable
+                && one.proof.state == ProofState::Unknown)
+    );
+    assert!(
+        !http
+            .requests()
+            .iter()
+            .any(|asked| asked.url.contains("custom_formats"))
+    );
 }
 
 #[tokio::test]
@@ -142,9 +146,11 @@ async fn a_write_the_sync_has_not_run_since_waits_rather_than_failing() {
     let synced = read(&ctx).await;
 
     assert!(!synced.is_empty());
-    assert!(states(&synced)
-        .iter()
-        .all(|state| *state == SyncState::Waiting));
+    assert!(
+        states(&synced)
+            .iter()
+            .all(|state| *state == SyncState::Waiting)
+    );
 }
 
 /// What a sync that has not fetched its catalogue yet answers for it.
@@ -166,9 +172,11 @@ async fn a_write_waiting_on_an_unfetched_catalogue_whose_curator_cannot_be_read_
     let synced = read(&ctx).await;
 
     assert!(!synced.is_empty());
-    assert!(states(&synced)
-        .iter()
-        .all(|state| *state == SyncState::Unreached));
+    assert!(
+        states(&synced)
+            .iter()
+            .all(|state| *state == SyncState::Unreached)
+    );
 }
 
 #[tokio::test]
@@ -186,9 +194,11 @@ async fn an_unfetched_catalogue_after_a_confirmed_write_is_unavailable_and_not_w
     for curator in crate::test_support::curators::ALL {
         written(&confirming, curator.plugin).await;
     }
-    assert!(states(&read(&confirming).await)
-        .iter()
-        .all(|state| *state == SyncState::InSync));
+    assert!(
+        states(&read(&confirming).await)
+            .iter()
+            .all(|state| *state == SyncState::InSync)
+    );
     let unfetched = confirming.with_http(Fake::by_path(vec![
         ("/intended", Answer::reply(200, NOT_FETCHED)),
         ("/custom_formats", Answer::reply(200, curator(1_700))),
@@ -197,9 +207,11 @@ async fn an_unfetched_catalogue_after_a_confirmed_write_is_unavailable_and_not_w
     let synced = read(&unfetched).await;
 
     assert!(!synced.is_empty());
-    assert!(states(&synced)
-        .iter()
-        .all(|state| *state == SyncState::SourceUnavailable));
+    assert!(
+        states(&synced)
+            .iter()
+            .all(|state| *state == SyncState::SourceUnavailable)
+    );
 }
 
 #[tokio::test]
@@ -211,9 +223,11 @@ async fn a_divergence_after_a_confirmed_read_back_is_a_conflict() {
             ("/custom_formats", Answer::reply(200, curator(1_700))),
         ]),
     );
-    assert!(states(&read(&confirming).await)
-        .iter()
-        .all(|state| *state == SyncState::InSync));
+    assert!(
+        states(&read(&confirming).await)
+            .iter()
+            .all(|state| *state == SyncState::InSync)
+    );
     let diverged = confirming.with_http(Fake::by_path(vec![
         ("/intended", Answer::reply(200, catalogue(100))),
         ("/custom_formats", Answer::reply(200, curator(50))),
@@ -222,9 +236,11 @@ async fn a_divergence_after_a_confirmed_read_back_is_a_conflict() {
     let synced = read(&diverged).await;
 
     assert!(!synced.is_empty());
-    assert!(states(&synced)
-        .iter()
-        .all(|state| *state == SyncState::Conflict));
+    assert!(
+        states(&synced)
+            .iter()
+            .all(|state| *state == SyncState::Conflict)
+    );
 }
 
 #[tokio::test]
@@ -245,9 +261,11 @@ async fn a_secret_store_that_cannot_be_read_shows_no_word_of_the_sync() {
     let synced = read(&ctx).await;
 
     assert!(!synced.is_empty());
-    assert!(synced
-        .iter()
-        .all(|one| one.state == SyncState::Unconfigured));
+    assert!(
+        synced
+            .iter()
+            .all(|one| one.state == SyncState::Unconfigured)
+    );
     let said = serde_json::to_string(&synced).unwrap_or_default();
     assert!(!said.contains("the-key-held"), "{said}");
     assert!(!http.asked_for("/intended"));
@@ -262,13 +280,13 @@ async fn a_write_landing_while_curators_are_read_is_kept_beside_the_confirmation
     let landing: Arc<std::sync::Mutex<Option<std::path::PathBuf>>> = Arc::default();
     let at = Arc::clone(&landing);
     let http = Fake::handing(move |request| {
-        if request.url.contains("custom_formats") {
-            if let Some(path) = at.lock().ok().and_then(|held| held.clone()) {
-                let _ = std::fs::write(
-                    path,
-                    r#"{"elsewhere":{"written":5,"confirmed":null,"previewed":null}}"#,
-                );
-            }
+        if request.url.contains("custom_formats")
+            && let Some(path) = at.lock().ok().and_then(|held| held.clone())
+        {
+            let _ = std::fs::write(
+                path,
+                r#"{"elsewhere":{"written":5,"confirmed":null,"previewed":null}}"#,
+            );
         }
         let inner = Arc::clone(&inner);
         Box::pin(async move { crate::ports::http::Http::send(&*inner, &request).await })
@@ -425,18 +443,22 @@ async fn pruning_switched_on_lists_the_format_the_preset_does_not_name() {
         .as_deref()
         .map(|env| env.with_file_name(crate::config::paths::SETTINGS))
         .unwrap_or_default();
-    assert!(crate::settings::store::recorded(
-        &settings,
-        &[(crate::settings::own::QUALITY_PRUNE, Some("on"))].into()
-    )
-    .is_ok());
+    assert!(
+        crate::settings::store::recorded(
+            &settings,
+            &[(crate::settings::own::QUALITY_PRUNE, Some("on"))].into()
+        )
+        .is_ok()
+    );
 
     let synced = read(&ctx).await;
 
     assert!(!synced.is_empty());
-    assert!(synced
-        .iter()
-        .all(|one| one.diff.formats_removed == vec!["Mine".to_owned()]));
+    assert!(
+        synced
+            .iter()
+            .all(|one| one.diff.formats_removed == vec!["Mine".to_owned()])
+    );
 }
 
 #[tokio::test]

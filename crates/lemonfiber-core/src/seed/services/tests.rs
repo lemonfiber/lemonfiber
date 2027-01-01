@@ -1,12 +1,12 @@
-use super::telling::{said, tell_the_household, wanted_telling, TELLING};
-use super::{wire_request_source, Carried};
+use super::telling::{TELLING, said, tell_the_household, wanted_telling};
+use super::{Carried, wire_request_source};
 use crate::baseline::Baseline;
 use crate::instant::Instant;
 use crate::ports::service::{IdentitySource, Occasion, Protocol, Telling};
-use crate::seed::drift::{intent, Intent, Observed};
-use crate::seed::report::NOT_ANSWERING;
 use crate::seed::State;
-use crate::test_support::requests::{answered, intake, refusing, taken, REQUESTS};
+use crate::seed::drift::{Intent, Observed, intent};
+use crate::seed::report::NOT_ANSWERING;
+use crate::test_support::requests::{REQUESTS, answered, intake, refusing, taken};
 use lemonfiber_contract::capabilities::request::intake as contract;
 use lemonfiber_fixtures::http::{Answer, Fake};
 use std::sync::Arc;

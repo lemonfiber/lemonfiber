@@ -4,14 +4,14 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use lemonfiber_contract::adapter::KEY_FILE;
-use rustix::process::{getpid, kill_process, Signal as Sent};
+use rustix::process::{Signal as Sent, getpid, kill_process};
 use tokio::net::TcpListener;
-use tokio::signal::unix::{signal, SignalKind};
+use tokio::signal::unix::{SignalKind, signal};
 
-use super::{health, run, EMPTY_KEY, UNKEYED};
+use super::{EMPTY_KEY, UNKEYED, health, run};
 use crate::settings::Settings;
-use crate::tests::{kit, KEY};
-use crate::{serving, Kit};
+use crate::tests::{KEY, kit};
+use crate::{Kit, serving};
 
 /// Where the upstream these tests name answers.
 const UPSTREAM: &str = "http://upstream:8080";
@@ -182,16 +182,20 @@ async fn health_fails_without_a_key_a_port_or_an_answer() {
     let unkeyed = configuration("health-unkeyed", None);
     let keyed = configuration("health-keyed", Some(KEY));
     let closed = a_closed_port().await;
-    assert!(healthy("0.0.0.0:8080", &unkeyed)
-        .await
-        .is_err_and(|why| why.starts_with(UNKEYED)));
+    assert!(
+        healthy("0.0.0.0:8080", &unkeyed)
+            .await
+            .is_err_and(|why| why.starts_with(UNKEYED))
+    );
     assert_eq!(
         healthy("nowhere", &keyed).await,
         Err("nowhere names no port".to_owned())
     );
-    assert!(healthy(&format!("0.0.0.0:{closed}"), &keyed)
-        .await
-        .is_err_and(|why| why.starts_with("nothing answered")));
+    assert!(
+        healthy(&format!("0.0.0.0:{closed}"), &keyed)
+            .await
+            .is_err_and(|why| why.starts_with("nothing answered"))
+    );
 }
 
 #[tokio::test]
@@ -232,11 +236,7 @@ async fn ran_until(name: &str, sent: Sent) -> Option<(ExitCode, Vec<String>)> {
         }
     };
     let stopped = tokio::time::timeout(STOPS_WITHIN, stopping).await.is_ok();
-    if stopped {
-        running.await.ok()
-    } else {
-        None
-    }
+    if stopped { running.await.ok() } else { None }
 }
 
 #[tokio::test(flavor = "multi_thread")]

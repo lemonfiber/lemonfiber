@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use bollard::models::{Ipam, IpamConfig};
 use lemonfiber_ports::docker::{Network, Shape, Wanted};
 
-use super::{read, request, MASQUERADE, NETWORK_LABEL, NO_MASQUERADE, PROJECT_LABEL};
+use super::{MASQUERADE, NETWORK_LABEL, NO_MASQUERADE, PROJECT_LABEL, read, request};
 
 fn shape(internal: bool, masquerade: bool) -> Shape {
     Shape {

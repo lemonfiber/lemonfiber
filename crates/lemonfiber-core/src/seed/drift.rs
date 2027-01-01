@@ -4,7 +4,7 @@
 //! wants. Two of them can only say *different*; three can say which of the two changed,
 //! which is the whole difference between preserving an edit and reverting one.
 
-use super::{client_field, Baseline, DownloadClient, RegisteredClient};
+use super::{Baseline, DownloadClient, RegisteredClient, client_field};
 
 /// What lemonfiber observed about a connection it wants to make — the outcome of
 /// the three-way comparison of what it last wrote, what the service now holds, and
@@ -107,16 +107,16 @@ pub fn reconcile(
     // even once lemonfiber's desired later moves — rather than being taken back as
     // lemonfiber's own. While the service still holds it, it stands; moved away from
     // it, in sync if now at desired, otherwise a fresh edit to preserve.
-    if let Some(base) = expected {
-        if base.origin.is_adopted() {
-            return if actual == Some(base.value.as_str()) {
-                Observed::Adopted
-            } else if actual == Some(desired) {
-                Observed::Present
-            } else {
-                Observed::Drifted
-            };
-        }
+    if let Some(base) = expected
+        && base.origin.is_adopted()
+    {
+        return if actual == Some(base.value.as_str()) {
+            Observed::Adopted
+        } else if actual == Some(desired) {
+            Observed::Present
+        } else {
+            Observed::Drifted
+        };
     }
     if actual == Some(desired) {
         return Observed::Present;

@@ -28,9 +28,9 @@ use futures_util::future::OptionFuture;
 
 use lemonfiber_contract::capabilities::owner::claim;
 
-use super::restarting::Restarting;
 use super::Ctx;
-use crate::app::targets::{spoken, Spoken};
+use super::restarting::Restarting;
+use crate::app::targets::{Spoken, spoken};
 use crate::baseline::Baseline;
 use crate::instant::Instant;
 use crate::plugin::{Accounts, Installed};
@@ -41,14 +41,14 @@ pub(crate) use carrying::{carried, read_open};
 pub(crate) use claiming::{claimed, held};
 use claiming::{claimed_answering, closed, closed_unclaimed, unheld};
 use coded::Coded;
-pub(crate) use installing::{claimed_as_installed, Installing};
+pub(crate) use installing::{Installing, claimed_as_installed};
 #[cfg(test)]
 pub(crate) use recording::UNDER;
 pub(crate) use recording::{carried_back, claimed_under, forgotten, ours, unvouched};
 use recording::{record_not_ours, record_ours};
 pub(super) use resetting::put_back;
 pub(crate) use restarts::{Left, Reaching, Restarted, Restarts, Shut};
-pub(crate) use restoring::{resting, unrestoring, Replaced, Unforgotten};
+pub(crate) use restoring::{Replaced, Unforgotten, resting, unrestoring};
 #[cfg(test)]
 pub(crate) use starting::Asked;
 pub(crate) use starting::{claimable_parts, claimed_at_start, held_among};
@@ -300,7 +300,7 @@ async fn owning(
             return claimed_with(ctx, claimable, reaching, coded).await;
         }
         Ok(Owner::Open) if recorded => {
-            return drifted(name, closed(reaching, Ok(Owner::Open)).await)
+            return drifted(name, closed(reaching, Ok(Owner::Open)).await);
         }
         Ok(Owner::Open) => State::WouldWire {
             yours: Some(NOBODY.to_owned()),

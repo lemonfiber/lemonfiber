@@ -1,5 +1,5 @@
 use crate::validate::tests::today;
-use crate::{validate, Manifest};
+use crate::{Manifest, validate};
 
 /// The stack this build ships.
 const SHIPPED: &str = lemonfiber_bundled::STACK;

@@ -1,4 +1,4 @@
-use super::{listed, withheld, NONE_INSTALLED, WITHHELD};
+use super::{NONE_INSTALLED, WITHHELD, listed, withheld};
 use crate::test_support::{a_placed, an_installed};
 
 #[test]

@@ -33,7 +33,7 @@ pub use narration::{Line, Narrator, Speed, Unheard};
 pub use shape::{Shape, Why};
 pub use state::State;
 pub use step::{Link, Step};
-pub use suggestion::{Availability, Suggestion, SUGGESTIONS};
+pub use suggestion::{Availability, SUGGESTIONS, Suggestion};
 
 /// How large a download has to be before its size alone is worth calling out ahead of
 /// the wait, in bytes. Below this the wait is short enough that a figure is noise.

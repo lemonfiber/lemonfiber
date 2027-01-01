@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use lemonfiber_contract::capabilities::request::intake;
 
-use crate::app::{record, targets, Ctx};
+use crate::app::{Ctx, record, targets};
 use crate::error::codes::quota::{UNREACHABLE, UNRECORDED};
 use crate::error::household::Obstacle;
 use crate::ports::service::{Approving, Holding};

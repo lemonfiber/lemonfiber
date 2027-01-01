@@ -47,23 +47,23 @@ pub(crate) mod run;
 mod services;
 mod taking_back;
 
-pub use clients::{client_field, wire_download_clients, Baselines, CLIENT};
+pub use clients::{Baselines, CLIENT, client_field, wire_download_clients};
 pub(crate) use drift::observe_client;
+pub use drift::{Intent, Observed, intent, reconcile, same_endpoint, wholesale_drift};
 use drift::{canonical_root, same_base_url, same_path};
-pub use drift::{intent, reconcile, same_endpoint, wholesale_drift, Intent, Observed};
 pub(crate) use report::NOT_ANSWERING;
-use report::{observe_or_skip, observe_or_untold, record_outcome, unreached, unread};
 pub use report::{Assessment, Report, Severity, State, Wiring};
+use report::{observe_or_skip, observe_or_untold, record_outcome, unreached, unread};
 pub(crate) use roots::on_host;
-pub use roots::{contested_roots, wire_root_folders, Backing, Placing};
-pub(crate) use services::{
-    described_target, observed_telling, reached_at, said, wanted_telling, TELLING,
-};
+pub use roots::{Backing, Placing, contested_roots, wire_root_folders};
 pub use services::{
-    wire_applications, wire_fulfilment_targets, wire_household_telling, wire_media_server_admin,
-    wire_request_identity, wire_request_source, Carried, Fetchable, Handing, Keep, Left, IDENTITY,
+    Carried, Fetchable, Handing, IDENTITY, Keep, Left, wire_applications, wire_fulfilment_targets,
+    wire_household_telling, wire_media_server_admin, wire_request_identity, wire_request_source,
 };
-pub use taking_back::{folded, kept, take_back_clients, TakenBack};
+pub(crate) use services::{
+    TELLING, described_target, observed_telling, reached_at, said, wanted_telling,
+};
+pub use taking_back::{TakenBack, folded, kept, take_back_clients};
 
 use std::collections::BTreeMap;
 use std::future::Future;

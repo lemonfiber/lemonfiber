@@ -1,4 +1,4 @@
-use super::{keep, load, NAME};
+use super::{NAME, keep, load};
 use crate::collected::Reference;
 use crate::config::Settings;
 use crate::test_support::{a_context, a_password, env_at};

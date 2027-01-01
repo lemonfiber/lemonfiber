@@ -1,9 +1,9 @@
 use std::path::Path;
 
-use lemonfiber_fixtures::serving::{Serves, CHOSEN};
+use lemonfiber_fixtures::serving::{CHOSEN, Serves};
 
-use super::super::tests::asking::{answering, recorded, sonarr, source, SERVED};
 use super::super::Recorded;
+use super::super::tests::asking::{SERVED, answering, recorded, sonarr, source};
 use crate::certificate::Unkept;
 use crate::ports::program::Unran;
 use crate::ports::serving::{Body, Host, Hosts, Said};
@@ -271,10 +271,12 @@ async fn a_service_reaching_its_stand_ins_in_the_clear_trusts_nothing_new() {
     )
     .await;
     assert!(read.is_some_and(|read| read.failed.is_empty()));
-    assert!(serving
-        .asked()
-        .iter()
-        .all(|served| served.binds.iter().all(|bound| bound.target != TRUSTS)));
+    assert!(
+        serving
+            .asked()
+            .iter()
+            .all(|served| served.binds.iter().all(|bound| bound.target != TRUSTS))
+    );
 }
 
 #[tokio::test]

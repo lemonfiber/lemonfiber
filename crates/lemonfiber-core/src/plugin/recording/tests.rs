@@ -7,7 +7,7 @@ use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::serving::Serves;
 
 use super::super::program::tests::RUNNING;
-use super::{record, Recorder, Took};
+use super::{Recorder, Took, record};
 use crate::ports::program::{Program, Unran};
 
 pub(super) mod asking;
@@ -17,8 +17,7 @@ mod minting;
 mod standing_in;
 
 /// The fence image every recording in a test is held inside.
-pub(super) const FENCE_IMAGE: &str =
-    "ghcr.io/lemonfiber/fence@sha256:283da301c4fefae3bd195dedbd090ab5e1f0da7d0ba44db5f5b4e101b5f614eb";
+pub(super) const FENCE_IMAGE: &str = "ghcr.io/lemonfiber/fence@sha256:283da301c4fefae3bd195dedbd090ab5e1f0da7d0ba44db5f5b4e101b5f614eb";
 
 const PINNED: &str = "ghcr.io/recyclarr/recyclarr@sha256:9c6c74d52cfc6f740a5a3624aa83867e171bb70b90453ddb7a4048b8c80445f9";
 const FIXTURE: &str = "recordings/recyclarr/runs-version.json";
@@ -111,10 +110,12 @@ async fn a_run_is_recorded_with_the_pin_its_arguments_and_the_first_kibibyte_it_
     assert!(kept.get("request").is_none());
     let asked = program.asked();
     assert_eq!(asked.len(), 1);
-    assert!(asked
-        .first()
-        .is_some_and(|one| one.env.contains(&"TZ=Europe/Amsterdam".to_owned())
-            && one.user.as_deref() == Some("1000:1000")));
+    assert!(
+        asked
+            .first()
+            .is_some_and(|one| one.env.contains(&"TZ=Europe/Amsterdam".to_owned())
+                && one.user.as_deref() == Some("1000:1000"))
+    );
 }
 
 #[tokio::test]
@@ -231,11 +232,13 @@ async fn a_proof_naming_no_fixture_or_one_outside_the_source_is_not_recorded() {
     );
     let read = ran(&outside, Proving::exiting(0, "v").as_ref()).await;
     assert!(read.as_ref().is_ok_and(|read| !read.holds), "{read:?}");
-    assert!(!outside
-        .path()
-        .parent()
-        .map(|up| up.join("escaped.json"))
-        .is_some_and(|at: PathBuf| at.exists()));
+    assert!(
+        !outside
+            .path()
+            .parent()
+            .map(|up| up.join("escaped.json"))
+            .is_some_and(|at: PathBuf| at.exists())
+    );
 }
 
 #[cfg(unix)]
@@ -262,8 +265,11 @@ async fn a_refused_manifest_runs_nothing() {
     );
     let program = Proving::exiting(0, "v");
     let read = ran(&at, program.as_ref()).await;
-    assert!(read
-        .is_ok_and(|read| !read.refusals.is_empty() && read.recordings.is_empty() && !read.holds));
+    assert!(
+        read.is_ok_and(|read| !read.refusals.is_empty()
+            && read.recordings.is_empty()
+            && !read.holds)
+    );
     assert!(program.asked().is_empty());
 }
 

@@ -1,19 +1,19 @@
 use std::path::{Path, PathBuf};
 
 use lemonfiber_core::app::setup::Asking;
-use lemonfiber_core::config::{store, Protocols};
+use lemonfiber_core::config::{Protocols, store};
 use lemonfiber_core::locale::Locale;
 use lemonfiber_core::model::{SettingReport, StorageFinding};
 use lemonfiber_core::origin::Origin;
 use lemonfiber_core::platform::Environment;
 use lemonfiber_core::ports::service::IndexerProtocol;
 use lemonfiber_core::prerequisites::PrerequisiteMap;
-use lemonfiber_core::validate::{refused, Credential, Validation};
+use lemonfiber_core::validate::{Credential, Validation, refused};
 use lemonfiber_core::wizard::{Answer, House, Indexer, Library, Plan, Provider};
 use lemonfiber_core::zone::Zone;
 
-use super::{reviewed, Terminal};
-use crate::prompt::fixtures::{answered, answered_watching, wizard, Script};
+use super::{Terminal, reviewed};
+use crate::prompt::fixtures::{Script, answered, answered_watching, wizard};
 use crate::prompt::{CredentialChoice, Prompt, ProviderEntry};
 
 /// Worth reading the first time and noise every time after — the rule the

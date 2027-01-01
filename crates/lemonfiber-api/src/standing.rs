@@ -1,7 +1,7 @@
 //! What this surface composes its routes and its answers from, read through the dispatcher.
 
 use lemonfiber_core::app::standing::StackStanding;
-use lemonfiber_core::app::{dispatch, Command, Ctx, Outcome, Surfacing};
+use lemonfiber_core::app::{Command, Ctx, Outcome, Surfacing, dispatch};
 use lemonfiber_error::Problem;
 
 /// What this surface composes its routes and its answers from, as `ctx`'s machine stands:

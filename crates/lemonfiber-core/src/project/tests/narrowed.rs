@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use super::super::entry::{HOUSEHOLD, LOOPBACK};
-use super::super::{generated, Project, Reading};
+use super::super::{Project, Reading, generated};
 use super::{carried, entry, ports};
 use crate::config::LAN_BIND_KEY;
 use crate::wiring::Chosen;

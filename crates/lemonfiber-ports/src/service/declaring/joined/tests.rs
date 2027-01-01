@@ -1,4 +1,4 @@
-use super::{joined, Locations};
+use super::{Locations, joined};
 
 const BASE: &str = "https://house.local:8920";
 

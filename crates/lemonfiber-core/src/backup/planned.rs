@@ -4,7 +4,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
-use super::{rebuilt, Grounds, Item, Scope};
+use super::{Grounds, Item, Scope, rebuilt};
 
 /// What says that something has run, and so keeps files.
 #[derive(Debug, Clone, PartialEq, Eq)]

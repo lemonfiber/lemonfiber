@@ -18,8 +18,8 @@ use lemonfiber_core::app::Outcome;
 use lemonfiber_core::walkthrough::Line as Step;
 use lemonfiber_error::Problem;
 
-use super::reading::{complaint, lines_of, unexpected, Reading};
-use super::{errand, lasting, mending, narrowing, offer, quality, Acting, Asked, Chooser, Stage};
+use super::reading::{Reading, complaint, lines_of, unexpected};
+use super::{Acting, Asked, Chooser, Stage, errand, lasting, mending, narrowing, offer, quality};
 
 impl Acting {
     /// What the stack answered when it was asked what there is to act on.

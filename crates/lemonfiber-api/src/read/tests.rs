@@ -2,7 +2,7 @@ use axum::http::StatusCode;
 use lemonfiber_error::codes::wish::{NOT_ASKABLE, NOT_CHECKED};
 use lemonfiber_error::{Problem, Remedy};
 
-use super::{failed, Reply, RETRY_AFTER};
+use super::{RETRY_AFTER, Reply, failed};
 
 /// A refusal under `code`.
 fn refusal(code: lemonfiber_error::Code) -> Problem {

@@ -20,17 +20,17 @@
 use std::borrow::Cow;
 use std::sync::Arc;
 
+use axum::Router;
 use axum::body::Body;
 use axum::extract::State;
-use axum::http::{header, HeaderValue, Response, StatusCode};
+use axum::http::{HeaderValue, Response, StatusCode, header};
 use axum::routing::any;
-use axum::Router;
 use lemonfiber_core::app::Ctx;
 use lemonfiber_core::frontend::{Asset, Larger, Source};
 use lemonfiber_core::screening::Origin;
 
 use crate::refusal::Refusal;
-use crate::serve::{carrying, SENTENCE};
+use crate::serve::{SENTENCE, carrying};
 
 /// What this page may load, and what may load it.
 ///

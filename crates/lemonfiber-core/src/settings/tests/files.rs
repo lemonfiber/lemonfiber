@@ -1,7 +1,7 @@
 use crate::app::Ctx;
 use crate::config::env::quoted;
 use crate::plugin::{Holding, Variable};
-use crate::test_support::{a_context, env_without_password, A_MINTED_KEY};
+use crate::test_support::{A_MINTED_KEY, a_context, env_without_password};
 
 fn machine(name: &str) -> Ctx {
     let env = env_without_password(&format!("files-{name}"));
@@ -31,13 +31,15 @@ fn kept(ctx: &Ctx, name: &str, value: &str) {
         from: crate::settings::Source::Operator,
         at: 1,
     }];
-    assert!(crate::settings::kept(
-        &at,
-        &keeping,
-        &lemonfiber_fixtures::ports::Chance::cycling(),
-        &|_| Ok(())
-    )
-    .is_ok());
+    assert!(
+        crate::settings::kept(
+            &at,
+            &keeping,
+            &lemonfiber_fixtures::ports::Chance::cycling(),
+            &|_| Ok(())
+        )
+        .is_ok()
+    );
 }
 
 #[test]

@@ -6,7 +6,7 @@ use crate::plugin::Installed;
 use crate::stack::compose::Action;
 
 use super::super::super::Ctx;
-use super::{invocation, Addressed};
+use super::{Addressed, invocation};
 
 /// Stop the containers of a plugin sitting in a profile of its own, leaving them on the
 /// machine, where none of the forms it joins is running: what it waits for, or nothing

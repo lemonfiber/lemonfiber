@@ -11,7 +11,7 @@ use url::Url;
 
 use super::collect::curator_of;
 use super::poster::{handed, no_picture, outward};
-use super::{no_such_title, not_working, reached, Cause};
+use super::{Cause, no_such_title, not_working, reached};
 use crate::app::Ctx;
 use crate::collected::{Reference, Unit};
 use crate::config::REACH_POSTERS_KEY;

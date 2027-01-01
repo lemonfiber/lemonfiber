@@ -584,7 +584,9 @@ fn a_part_from_another_copy_stands_in_and_is_trusted_as_a_third_party() {
         .filter(|one| one.id == "jellyfin")
         .collect();
     assert_eq!(jellyfin.len(), 1);
-    assert!(jellyfin
-        .iter()
-        .all(|one| { one.stands_in() && one.holder() == super::Holder::ThirdParty("jellyfin") }));
+    assert!(
+        jellyfin.iter().all(|one| {
+            one.stands_in() && one.holder() == super::Holder::ThirdParty("jellyfin")
+        })
+    );
 }

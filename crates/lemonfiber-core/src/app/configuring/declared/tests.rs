@@ -1,4 +1,4 @@
-use super::{declared, things, Declared, LONGEST, MOST_COVERED, MOST_DECLARED};
+use super::{Declared, LONGEST, MOST_COVERED, MOST_DECLARED, declared, things};
 use crate::config::env::EnvFile;
 use crate::unmanaged::CoveredKind;
 

@@ -1,15 +1,15 @@
 use std::sync::Arc;
 
-use super::{assess, supervise, Availability, Loss, ALREADY_GONE, NOTHING_TO_WATCH};
+use super::{ALREADY_GONE, Availability, Loss, NOTHING_TO_WATCH, assess, supervise};
 use crate::app::Ctx;
 use crate::config::paths::Paths;
-use crate::config::{Protocols, Settings, Surroundings, DATA_ROOT_KEY};
+use crate::config::{DATA_ROOT_KEY, Protocols, Settings, Surroundings};
 use crate::error::Problem;
 use crate::model::SupervisionReport;
 use crate::ports::docker::{Health, Lifecycle};
 use crate::ports::filesystem::Presence;
 use crate::ports::process::{Failure, Output};
-use crate::test_support::{a_context, spoke, Reporting, Scripted};
+use crate::test_support::{Reporting, Scripted, a_context, spoke};
 use lemonfiber_fixtures::mounted::Drive;
 use lemonfiber_fixtures::scratch::Scratch;
 

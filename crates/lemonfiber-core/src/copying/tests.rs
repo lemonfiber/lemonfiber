@@ -1,13 +1,13 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use lemonfiber_fixtures::ports::{Stopped, Waited, STAMPED};
+use lemonfiber_fixtures::ports::{STAMPED, Stopped, Waited};
 use lemonfiber_fixtures::scratch::Scratch;
 
 use super::kept::Kept;
 use super::pacing::Stopwatch;
-use super::run::{read, Starting};
-use super::{Copied, Copying, Meter as _, Running, State, What, EXISTING_PART};
+use super::run::{Starting, read};
+use super::{Copied, Copying, EXISTING_PART, Meter as _, Running, State, What};
 use crate::backup::{self, Grounds, Scope};
 use crate::config::paths::Paths;
 use crate::instant::{Instant, MINUTE};
@@ -184,11 +184,13 @@ fn a_reading_left_by_a_copy_that_is_gone_reads_as_none() {
         wrote: STAMPED,
         limit: None,
     };
-    assert!(crate::config::store::write(
-        &super::kept::reading(&dir),
-        &serde_json::to_string(&left).unwrap_or_default()
-    )
-    .is_ok());
+    assert!(
+        crate::config::store::write(
+            &super::kept::reading(&dir),
+            &serde_json::to_string(&left).unwrap_or_default()
+        )
+        .is_ok()
+    );
     assert!(std::fs::write(dir.join("reading.lock"), "").is_ok());
 
     assert_eq!(read(&dir, STAMPED, STALLED), Copying::default());
@@ -445,7 +447,7 @@ fn an_entry_is_named_by_its_area_and_by_its_service_inside_the_services_area() {
 
 #[test]
 fn the_backup_limit_is_whole_mebibytes_a_second_or_off() {
-    use crate::settings::own::{backup_limit, code_count, COPY_STALLED};
+    use crate::settings::own::{COPY_STALLED, backup_limit, code_count};
     assert_eq!(backup_limit("off"), Ok(None));
     assert_eq!(backup_limit("1"), Ok(Some(1)));
     assert_eq!(backup_limit("100000"), Ok(Some(100_000)));

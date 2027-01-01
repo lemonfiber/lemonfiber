@@ -3,12 +3,12 @@
 
 use lemonfiber_fixtures::http::{Answer, Fake};
 
-use super::{add, code, file, machine, ntfy, quiet, run, TOKEN};
+use super::{TOKEN, add, code, file, machine, ntfy, quiet, run};
 use crate::app::{Ctx, Outcome};
-use crate::error::codes::notify::{NOT_A_RETRY_SCHEDULE, NO_SUCH_BACKEND};
+use crate::error::codes::notify::{NO_SUCH_BACKEND, NOT_A_RETRY_SCHEDULE};
 use crate::model::BackendProof;
 use crate::notify::backends;
-use crate::notify::configuring::{asked, Asked, Setting};
+use crate::notify::configuring::{Asked, Setting, asked};
 
 const REKEYED: &str = "tk_rekeyed";
 
@@ -226,8 +226,10 @@ fn what_was_asked_prints_its_names_and_never_a_secret() {
     for what in every("home-ntfy") {
         let printed = format!("{what:?}");
         assert!(!printed.contains(TOKEN) && !printed.contains(REKEYED));
-        assert!(["List", "home-ntfy", "ana"]
-            .iter()
-            .any(|named| printed.contains(named)));
+        assert!(
+            ["List", "home-ntfy", "ana"]
+                .iter()
+                .any(|named| printed.contains(named))
+        );
     }
 }

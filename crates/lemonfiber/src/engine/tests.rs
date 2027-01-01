@@ -1,6 +1,6 @@
 use crate::exit::{shown, success};
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use lemonfiber_core::config::Settings;
 use lemonfiber_core::ports::docker::{Engine, Health, Lifecycle, LogLine, LogQuery, Stream};
@@ -9,13 +9,13 @@ use lemonfiber_core::stack::Source;
 use lemonfiber_fixtures::support::{Question, Reporting, Scripted};
 use lemonfiber_testing::torrent;
 
-use lemonfiber_core::app::{claimed, released, Halting, Restarting, Teardown, Waiting};
+use lemonfiber_core::app::{Halting, Restarting, Teardown, Waiting, claimed, released};
 use lemonfiber_core::stack::compose::Action;
 
 use lemonfiber_core::model::kind;
 
 use super::{
-    emit_line, pull, pull_showing, stopped_by, stream, would_interrupt, Command, Ctx, Outcome,
+    Command, Ctx, Outcome, emit_line, pull, pull_showing, stopped_by, stream, would_interrupt,
 };
 
 /// An engine that answers nothing, which is all these paths ask of it.

@@ -11,11 +11,11 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use async_trait::async_trait;
-use reqwest::header::HeaderValue;
 use reqwest::Url;
+use reqwest::header::HeaderValue;
 
-use lemonfiber_error::withheld::without_credentials;
 use lemonfiber_error::withheld::REDACTED;
+use lemonfiber_error::withheld::without_credentials;
 use lemonfiber_ports::http::{Fetched, Http, Method, Request, Response, Sessions, Unreachable};
 
 /// How long to wait for a service to accept a connection before treating it as

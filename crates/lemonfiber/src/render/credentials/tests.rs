@@ -1,6 +1,6 @@
 use lemonfiber_core::app::Outcome;
 use lemonfiber_core::credential::{
-    Held, Inventory, Origin, Propagation, Revealed, Rotation, Settled, State, REVEALED, SHOULDER,
+    Held, Inventory, Origin, Propagation, REVEALED, Revealed, Rotation, SHOULDER, Settled, State,
 };
 use lemonfiber_core::instant::Instant;
 

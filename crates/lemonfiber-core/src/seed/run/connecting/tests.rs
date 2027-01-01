@@ -1,4 +1,4 @@
-use super::{pairings, unmatched, Connection, Unmade};
+use super::{Connection, Unmade, pairings, unmatched};
 
 use crate::ports::media::Kind;
 use crate::ports::service::{ApplicationKind, Protocol};
@@ -323,11 +323,13 @@ fn a_curator_filing_media_nothing_hands_the_asker_is_said_naming_it() {
         })
         .collect();
 
-    assert!(request_services.contains(
-        &"Radarr fills library.curate, which Seerr asks for, and names no media it files, so \
+    assert!(
+        request_services.contains(
+            &"Radarr fills library.curate, which Seerr asks for, and names no media it files, so \
           lemonfiber cannot say what to hand Seerr"
-            .to_owned()
-    ));
+                .to_owned()
+        )
+    );
     assert!(request_services.contains(
         &"Lidarr fills library.curate, which Seerr asks for, and files music, which lemonfiber \
           does not hand Seerr"
@@ -411,12 +413,16 @@ fn an_asker_speaking_no_contract_is_not_paired_here() {
         },
     );
 
-    assert!(pairings(&fillers)
-        .iter()
-        .all(|pairing| pairing.ask.by != "sonarr"));
-    assert!(unmatched(&fillers)
-        .iter()
-        .all(|wiring| !wiring.connection.ends_with("into Sonarr")));
+    assert!(
+        pairings(&fillers)
+            .iter()
+            .all(|pairing| pairing.ask.by != "sonarr")
+    );
+    assert!(
+        unmatched(&fillers)
+            .iter()
+            .all(|wiring| !wiring.connection.ends_with("into Sonarr"))
+    );
 }
 
 /// An asker that is not on this machine is passed over, and an ask answered elsewhere
@@ -527,12 +533,14 @@ fn a_plugin_asker_is_connected_to_nothing() {
         "{made:?}"
     );
     assert_eq!(said.len(), made.len(), "{said:?}");
-    assert!(said.contains(
-        &"Sonarr fills library.curate, which prowlarr the stand-in asks for, and prowlarr the \
+    assert!(
+        said.contains(
+            &"Sonarr fills library.curate, which prowlarr the stand-in asks for, and prowlarr the \
           stand-in is a third-party plugin's service, which is handed another service's \
           credential only where the operator granted it in an install or update"
-            .to_owned()
-    ));
+                .to_owned()
+        )
+    );
 }
 
 mod crossing;

@@ -1,4 +1,4 @@
-use super::{covered, covering, covers, parse, CoveredKind};
+use super::{CoveredKind, covered, covering, covers, parse};
 
 /// One declaration, with a reason long enough to be one.
 fn declared(pairs: &[(&str, &str)]) -> Vec<(String, String)> {

@@ -1,4 +1,4 @@
-use super::{errand, keys, mending, OFFERED};
+use super::{OFFERED, errand, keys, mending};
 use crate::acting::question::{HINT, KEY};
 
 /// Every action is on the footer, or the operator has no way to learn a key

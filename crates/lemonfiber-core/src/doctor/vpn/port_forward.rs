@@ -1,9 +1,9 @@
 //! The pure port-forward logic: what the egress guard said it was forwarded, and what a
 //! missing port can honestly be called.
 
-use super::findings::finding;
-use super::VpnCheck;
 use super::NOT_ENABLED;
+use super::VpnCheck;
+use super::findings::finding;
 use crate::doctor::{Finding, Verdict};
 use crate::error::codes::vpn::NO_FORWARDED_PORT;
 use crate::error::{Problem, Remedy, State};
@@ -111,7 +111,9 @@ fn proton_trap() -> Problem {
             "Regenerate the ProtonVPN WireGuard credentials with NAT-PMP enabled and a P2P server, \
              then replace WIREGUARD_PRIVATE_KEY",
         )
-        .with_detail("account.protonvpn.com → Downloads → WireGuard: enable NAT-PMP, pick a P2P server"),
+        .with_detail(
+            "account.protonvpn.com → Downloads → WireGuard: enable NAT-PMP, pick a P2P server",
+        ),
     )
     .in_state(State::Guided)
 }

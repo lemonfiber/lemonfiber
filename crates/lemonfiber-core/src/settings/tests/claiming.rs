@@ -8,11 +8,11 @@ use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::support::{Keyed, Question};
 use lemonfiber_ports::process::Output;
 
-use super::changing::{holding, Machine};
+use super::changing::{Machine, holding};
 use super::owing::SECRET;
 use crate::app::Entered;
-use crate::error::codes::life::UNCLAIMED_STOPPED;
 use crate::error::Problem;
+use crate::error::codes::life::UNCLAIMED_STOPPED;
 use crate::model::SettingsReport;
 use crate::seed::State;
 use crate::stack::compose::Action;
@@ -140,18 +140,20 @@ fn claiming_over(
     let value = minted();
     let name = crate::settings::named("answering", "admin-password");
     let at = crate::settings::secrets_at(&machine.ctx).unwrap_or_default();
-    assert!(crate::settings::kept(
-        &at,
-        &[crate::settings::Keeping {
-            name: &name,
-            value: &value,
-            from: crate::settings::Source::Minted,
-            at: 1,
-        }],
-        &lemonfiber_fixtures::ports::Chance::cycling(),
-        &|_| Ok(()),
-    )
-    .is_ok());
+    assert!(
+        crate::settings::kept(
+            &at,
+            &[crate::settings::Keeping {
+                name: &name,
+                value: &value,
+                from: crate::settings::Source::Minted,
+                at: 1,
+            }],
+            &lemonfiber_fixtures::ports::Chance::cycling(),
+            &|_| Ok(()),
+        )
+        .is_ok()
+    );
     machine.ctx = machine.ctx.clone().with_http(http);
     machine
 }
@@ -321,10 +323,12 @@ async fn a_part_still_open_after_its_claim_is_stopped_again_and_the_act_refused_
     );
     let seen = machine.runner.seen();
     assert!(stopped_the_part(&seen), "{seen:?}");
-    assert!(crate::settings::Stores::of(&machine.ctx)
-        .secrets
-        .value(SECRET)
-        .is_some());
+    assert!(
+        crate::settings::Stores::of(&machine.ctx)
+            .secrets
+            .value(SECRET)
+            .is_some()
+    );
 }
 
 #[tokio::test(start_paused = true)]

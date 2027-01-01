@@ -1,4 +1,4 @@
-use super::{acts, came_to, unheld, Asking, CameTo, Client, Last, Pass};
+use super::{Asking, CameTo, Client, Last, Pass, acts, came_to, unheld};
 use crate::instant::Instant;
 use crate::journal::{Action, Kind};
 
@@ -143,10 +143,12 @@ fn a_moved_port_is_journalled_as_the_clients_own_field_and_put_back_through_it()
             ),
         ]
     );
-    assert!(changes
-        .iter()
-        .all(|change| change.operation == "vpn port forwarding"
-            && matches!(change.undo().action, Action::Reconfigure { .. })));
+    assert!(
+        changes
+            .iter()
+            .all(|change| change.operation == "vpn port forwarding"
+                && matches!(change.undo().action, Action::Reconfigure { .. }))
+    );
     assert_eq!(pass.said().len(), 3);
     assert_eq!(pass.said().last().map(String::as_str), Some("not recorded"));
 }

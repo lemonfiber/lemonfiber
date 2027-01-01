@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use crate::error::Problem;
 use crate::patience::Patience;
-use crate::seed::{Report, State, Wiring, NOT_ANSWERING};
+use crate::seed::{NOT_ANSWERING, Report, State, Wiring};
 
 /// How long a service still starting is given to answer a connection it was not answering:
 /// a pass again every fifteen seconds for a minute, past a solver's first solve.

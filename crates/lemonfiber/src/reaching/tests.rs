@@ -1,4 +1,4 @@
-use super::{reached, ACTS, ALSO, ASKS, OPENS, SHOWS};
+use super::{ACTS, ALSO, ASKS, OPENS, SHOWS, reached};
 
 /// Every request is reached one way, or a reader of the table has two rows'
 /// worth of claim to reconcile against one row.

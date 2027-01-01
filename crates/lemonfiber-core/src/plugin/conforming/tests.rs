@@ -1,7 +1,7 @@
 use lemonfiber_fixtures::scratch::Scratch;
 
 use super::CaseVerdict as Verdict;
-use super::{conformed, conformed_to, Conformed};
+use super::{Conformed, conformed, conformed_to};
 
 /// A plugin whose adapter speaks `subtitles.fetch@1` in front of its own finder.
 const MANIFEST: &str = r#"
@@ -39,8 +39,7 @@ fronts      = "subber"
 "#;
 
 /// The upstream's pin, as a recording names it.
-const PINNED: &str =
-    "example.invalid/subber@sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945";
+const PINNED: &str = "example.invalid/subber@sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945";
 
 /// A recording of `path` taken from `from`, answered with `response`.
 fn recording(from: &str, path: &str, response: &str) -> String {
@@ -121,11 +120,12 @@ async fn an_adapter_whose_recordings_answer_every_case_conforms() {
         verdicts(&read),
         each_passed(&[lemonfiber_contract::capabilities::subtitles::fetch::capability()])
     );
-    assert!(read
-        .cases
-        .iter()
-        .all(|one| one.contract == "subtitles.fetch@1"
-            && one.recording == format!("conformance/subtitles.fetch@1/{}.json", one.case)));
+    assert!(
+        read.cases
+            .iter()
+            .all(|one| one.contract == "subtitles.fetch@1"
+                && one.recording == format!("conformance/subtitles.fetch@1/{}.json", one.case))
+    );
 }
 
 /// A plugin no service of which speaks a contract is told so by its own tests, and conforms here.
@@ -252,10 +252,11 @@ async fn an_adapter_naming_no_upstream_or_an_unspoken_contract_is_refused_and_ju
     let first = fetch_adding(&[]);
     let read = judged_against(&source("unfronted", &unfronted, &conforming()), &first).await;
     assert!(!read.conforms);
-    assert!(read
-        .refusals
-        .iter()
-        .any(|one| one.location == "service subber-adapter.fronts"));
+    assert!(
+        read.refusals
+            .iter()
+            .any(|one| one.location == "service subber-adapter.fronts")
+    );
     assert!(read.cases.iter().all(|one| matches!(
         &one.verdict,
         Verdict::Unproven { why } if why.contains("names no upstream")
@@ -289,9 +290,11 @@ async fn an_adapter_naming_no_upstream_or_an_unspoken_contract_is_refused_and_ju
         read.cases
     );
 
-    assert!(conformed(&Scratch::named("conforming-nothing-here"))
-        .await
-        .is_err());
+    assert!(
+        conformed(&Scratch::named("conforming-nothing-here"))
+            .await
+            .is_err()
+    );
 }
 
 #[tokio::test]

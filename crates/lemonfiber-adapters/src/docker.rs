@@ -21,13 +21,13 @@ use std::collections::HashMap;
 use std::path::Path;
 
 use async_trait::async_trait;
+use bollard::Docker;
 use bollard::models::ContainerSummary;
 use bollard::query_parameters::{
     ListContainersOptionsBuilder, ListImagesOptions, LogsOptionsBuilder, StatsOptionsBuilder,
 };
-use bollard::Docker;
-use tokio::sync::mpsc::{channel, Receiver, Sender};
 use tokio::sync::OnceCell;
+use tokio::sync::mpsc::{Receiver, Sender, channel};
 use tokio_stream::StreamExt as _;
 
 use lemonfiber_ports::docker::{

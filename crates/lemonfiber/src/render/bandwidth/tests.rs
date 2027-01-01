@@ -1,7 +1,7 @@
 use super::{pausing, sharing};
 use lemonfiber_core::bandwidth::{
-    weigh, Answer, Cap, Capacity, Declared, Held, Holding, Limit, Measured, Metered, Paused,
-    Pauses, Pausing, Period, Pulling, Respite, Rhythm, WhenExceeded,
+    Answer, Cap, Capacity, Declared, Held, Holding, Limit, Measured, Metered, Paused, Pauses,
+    Pausing, Period, Pulling, Respite, Rhythm, WhenExceeded, weigh,
 };
 
 /// A moment every case here reads against.
@@ -302,8 +302,8 @@ fn a_client_that_said_nothing_is_not_described_as_doing_anything() {
 
 #[test]
 fn an_hourly_wake_is_shown_as_what_it_learned_and_nothing_else_is_shown_here() {
-    use lemonfiber_core::app::upkeep::UpkeepReport;
     use lemonfiber_core::app::Outcome;
+    use lemonfiber_core::app::upkeep::UpkeepReport;
     let woke = Outcome::Upkeep(UpkeepReport {
         line: None,
         unread: Some("no stack is set up here".to_owned()),

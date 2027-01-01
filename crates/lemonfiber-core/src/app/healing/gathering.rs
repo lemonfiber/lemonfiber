@@ -6,10 +6,10 @@ use std::sync::Arc;
 
 use lemonfiber_contract::capabilities::library::curate;
 
-use crate::app::targets::{
-    curator_targets, download_targets, fillers_here, DownloadTarget, Downloading as Client,
-};
 use crate::app::Ctx;
+use crate::app::targets::{
+    DownloadTarget, Downloading as Client, curator_targets, download_targets, fillers_here,
+};
 use crate::model::Unreached;
 use crate::ports::media::TitleKind;
 use crate::ports::service::{CuratorId, Download, Downloading, Failure};

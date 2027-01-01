@@ -24,12 +24,12 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;
 
 use lemonfiber_plugin::vocabulary::Constraint;
-use lemonfiber_plugin::{Recipe, Retry, Step, LARGEST_ANSWER};
+use lemonfiber_plugin::{LARGEST_ANSWER, Recipe, Retry, Step};
 use serde::{Deserialize, Serialize};
 
 pub use crate::error::Came;
 
-use crate::outward::{checked, Inward};
+use crate::outward::{Inward, checked};
 use crate::ports::http::{Http, Request, Response, Unreachable};
 use crate::ports::resolve::Resolver;
 
@@ -152,11 +152,11 @@ pub async fn run(
         let made = if let Some(withheld) = undecided(step, &values, &bounds) {
             withheld
         } else {
-            if let Some(guard) = &step.when {
-                if !reading::holds(guard, &answered, &values) {
-                    steps.push(said(step, Came::Skipped, None));
-                    continue;
-                }
+            if let Some(guard) = &step.when
+                && !reading::holds(guard, &answered, &values)
+            {
+                steps.push(said(step, Came::Skipped, None));
+                continue;
             }
             made(running, step, &values, &bounds).await
         };
@@ -229,7 +229,7 @@ async fn made(
                 ..tried(running.http, step, &request, values, bounds, elsewhere).await
             }
         }
-        Err(unmade) => unmade,
+        Err(unmade) => *unmade,
     }
 }
 
@@ -240,16 +240,18 @@ async fn prepared(
     step: &Step,
     values: &BTreeMap<String, String>,
     bounds: &Bounds<'_>,
-) -> Result<(Request, BTreeMap<String, String>), Made> {
+) -> Result<(Request, BTreeMap<String, String>), Box<Made>> {
     let whither = running
         .reaching
         .ports
         .get(&step.call.to)
         .map_or(Whither::Outside, |port| Whither::Stack(*port));
-    let unmade = |came: Came, why: String| Made {
-        ran: said(step, came, Some(why)),
-        captured: BTreeMap::new(),
-        carried: BTreeMap::new(),
+    let unmade = |came: Came, why: String| {
+        Box::new(Made {
+            ran: said(step, came, Some(why)),
+            captured: BTreeMap::new(),
+            carried: BTreeMap::new(),
+        })
     };
     let built =
         calling::request(&step.call, whither, values, bounds).map_err(|unbuilt| match unbuilt {

@@ -16,11 +16,11 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 
+use lemonfiber_ports::Runner;
 use lemonfiber_ports::hosting::{
     Cadence, Failure, Held, Host, Hosted, Manager, Placed, Program, Standing,
 };
 use lemonfiber_ports::process::Output;
-use lemonfiber_ports::Runner;
 
 use super::{complaint, definition, put, put_back, take};
 
@@ -246,7 +246,7 @@ async fn placed(launchd: &Launchd, hosted: &Hosted) -> Result<Placed, Failure> {
             return Ok(Placed {
                 definition: at,
                 started: true,
-            })
+            });
         }
         Some(output) => complaint(&output),
         None => "launchctl could not be run".to_owned(),

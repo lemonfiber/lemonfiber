@@ -1,9 +1,9 @@
 use super::declared;
 use crate::ports::http::Method;
 use crate::ports::service::{
-    Addressee, Held, Holds, Item, Medium, Presentation, Statuses, BASE, ITEM,
+    Addressee, BASE, Held, Holds, ITEM, Item, Medium, Presentation, Statuses,
 };
-use crate::screening::door::{located, Door};
+use crate::screening::door::{Door, located};
 
 mod door;
 mod guard;

@@ -10,11 +10,11 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use lemonfiber_contract::adapter::KEY_FILE;
 use lemonfiber_contract::Contracted;
+use lemonfiber_contract::adapter::KEY_FILE;
 
 use super::container::LOOPBACK;
-use super::{key_file, Placed};
+use super::{Placed, key_file};
 use crate::app::Ctx;
 use crate::ports::filesystem::Beneath;
 use crate::wiring::Filler;

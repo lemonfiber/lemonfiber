@@ -26,9 +26,10 @@ fn a_scrape_is_appended_and_a_block_cut_short_is_cut_back_before_the_next() {
     let kept = Scratch::new("metrics-appended");
     let today = on("2026-12-16");
     let mut open = Open::default();
-    assert!(open
-        .append(&kept, "one", today, 1_000, &sample(1.0))
-        .is_ok());
+    assert!(
+        open.append(&kept, "one", today, 1_000, &sample(1.0))
+            .is_ok()
+    );
     let file = kept.join("one").join("2026-12-16.lfm");
     let whole = std::fs::metadata(&file)
         .map(|meta| meta.len())
@@ -38,9 +39,11 @@ fn a_scrape_is_appended_and_a_block_cut_short_is_cut_back_before_the_next() {
     let _ = std::fs::write(&file, &torn);
 
     let mut reopened = Open::default();
-    assert!(reopened
-        .append(&kept, "one", today, 31_000, &sample(2.0))
-        .is_ok());
+    assert!(
+        reopened
+            .append(&kept, "one", today, 31_000, &sample(2.0))
+            .is_ok()
+    );
     assert!(
         std::fs::metadata(&file)
             .map(|meta| meta.len())
@@ -69,24 +72,28 @@ fn a_day_that_cannot_be_written_is_read_again_from_its_file_at_the_next_scrape()
     let kept = Scratch::new("metrics-unappended");
     let today = on("2026-12-16");
     let mut open = Open::default();
-    assert!(open
-        .append(&kept, "one", today, 1_000, &sample(1.0))
-        .is_ok());
+    assert!(
+        open.append(&kept, "one", today, 1_000, &sample(1.0))
+            .is_ok()
+    );
     let file = kept.join("one").join("2026-12-16.lfm");
     let _ = std::fs::remove_file(&file);
     let _ = std::fs::create_dir(&file);
-    assert!(open
-        .append(&kept, "one", today, 31_000, &sample(2.0))
-        .is_err());
+    assert!(
+        open.append(&kept, "one", today, 31_000, &sample(2.0))
+            .is_err()
+    );
     let _ = std::fs::remove_dir(&file);
-    assert!(open
-        .append(&kept, "one", today, 61_000, &sample(3.0))
-        .is_ok());
+    assert!(
+        open.append(&kept, "one", today, 61_000, &sample(3.0))
+            .is_ok()
+    );
     assert_eq!(store::day(&kept, "one", today).last_scrape(), Some(61_000));
     let _ = std::fs::write(kept.join("two"), "");
-    assert!(open
-        .append(&kept, "two", today, 1_000, &sample(1.0))
-        .is_err());
+    assert!(
+        open.append(&kept, "two", today, 1_000, &sample(1.0))
+            .is_err()
+    );
 }
 
 #[test]

@@ -14,9 +14,9 @@ use common::stack::project;
 use std::path::Path;
 
 use crate::common;
-use lemonfiber_core::app::{dispatch, Command, Ctx, Outcome};
-use lemonfiber_core::config::paths::Paths;
+use lemonfiber_core::app::{Command, Ctx, Outcome, dispatch};
 use lemonfiber_core::config::Settings;
+use lemonfiber_core::config::paths::Paths;
 use lemonfiber_core::instant::Instant;
 use lemonfiber_core::journal::{Change, Kind};
 use lemonfiber_core::model::HistoryReport;

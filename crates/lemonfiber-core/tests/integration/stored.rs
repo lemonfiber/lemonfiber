@@ -14,7 +14,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use lemonfiber_core::app::{dispatch, Command, Ctx, Outcome};
+use lemonfiber_core::app::{Command, Ctx, Outcome, dispatch};
 use lemonfiber_core::archive::{Archive, Archiving, Fault as ArchiveFault, Found, Reader, Space};
 use lemonfiber_core::backup::{Existing, Item, Manifest};
 use lemonfiber_core::config::paths::Paths;
@@ -598,9 +598,11 @@ async fn each_services_own_files_are_named_with_where_they_lie() {
         named,
         [("postgres".to_owned(), 1), ("sonarr".to_owned(), 2)]
     );
-    assert!(report
-        .backup
-        .contains(&paths.backups().display().to_string()));
+    assert!(
+        report
+            .backup
+            .contains(&paths.backups().display().to_string())
+    );
 }
 
 /// Once everything is gone nothing here could name a job that stayed, so one that will not come
@@ -648,8 +650,10 @@ async fn a_removal_is_refused_where_a_job_stays_or_none_can_be_read() {
             if stuck.contains("it is still running") && locked.contains("it is locked")),
         "{said:?}"
     );
-    assert!(refused
-        .first()
-        .is_some_and(|problem| problem.meaning.contains("Taken off already: boot.")));
+    assert!(
+        refused
+            .first()
+            .is_some_and(|problem| problem.meaning.contains("Taken off already: boot."))
+    );
     assert!(eraser.asked().is_empty());
 }

@@ -10,7 +10,7 @@ use crate::journal::{Change, Kind};
 use crate::ports::service::{Applied, Failure};
 use crate::seed::State;
 use crate::stack::closure::Plan;
-use crate::stack::compose::{build, Action};
+use crate::stack::compose::{Action, build};
 use crate::wiring::{Filler, Fillers};
 
 /// An adapter, the upstream it fronts and the sibling it configures as that upstream's

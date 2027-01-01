@@ -1,6 +1,6 @@
 //! The core's own settings, recorded, read back and told of through a change.
 
-use super::changing::{agreed, machine, recorded, running, Machine};
+use super::changing::{Machine, agreed, machine, recorded, running};
 
 #[tokio::test]
 async fn a_core_setting_is_recorded_in_the_store_and_read_back_as_the_cores() {
@@ -37,8 +37,8 @@ async fn a_core_setting_is_recorded_in_the_store_and_read_back_as_the_cores() {
 #[tokio::test]
 async fn every_core_setting_is_read_with_what_the_core_reads_while_none_is_recorded() {
     use crate::settings::own::{
-        refusal, CORE, DEVICE_KEY_APPS, DEVICE_KEY_AUTHENTICATORS, GUIDE_HOURS, SUBTITLE_LANGUAGES,
-        SUBTITLE_PROVIDERS,
+        CORE, DEVICE_KEY_APPS, DEVICE_KEY_AUTHENTICATORS, GUIDE_HOURS, SUBTITLE_LANGUAGES,
+        SUBTITLE_PROVIDERS, refusal,
     };
     let machine = machine("core-defaults", running(&[]));
     let read = |machine: &Machine| {
@@ -112,9 +112,9 @@ async fn changing_the_device_key_apps_tells_the_operator_of_each_identity_gained
 
 #[tokio::test]
 async fn every_core_setting_and_every_one_the_core_publishes_says_what_it_is_for() {
-    use lemonfiber_manifest::container::{undescribed, PUBLISHED};
+    use lemonfiber_manifest::container::{PUBLISHED, undescribed};
 
-    use crate::settings::own::{described, CORE};
+    use crate::settings::own::{CORE, described};
     let machine = machine("core-described", running(&[]));
     let listed = crate::settings::run::listing(&machine.ctx)
         .map(|report| report.settings)

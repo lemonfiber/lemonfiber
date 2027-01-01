@@ -7,8 +7,8 @@
 //! is asked over its contract like any adapter, and taken away with its network and its
 //! throwaway configuration whatever it came to.
 
-use lemonfiber_contract::adapter::KEY_FILE;
 use lemonfiber_contract::Contracted;
+use lemonfiber_contract::adapter::KEY_FILE;
 
 use super::installed::{Installed, Placed};
 use super::program::{Operator, Starting, Throwaway};

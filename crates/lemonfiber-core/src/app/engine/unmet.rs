@@ -2,8 +2,8 @@
 //! companion the project gives it that only a start creates.
 
 use crate::app::Ctx;
-use crate::error::codes::life::RESTART_UNMET;
 use crate::error::Problem;
+use crate::error::codes::life::RESTART_UNMET;
 use crate::project::Project;
 use crate::stack::closure::Plan;
 use crate::stack::compose::Action;

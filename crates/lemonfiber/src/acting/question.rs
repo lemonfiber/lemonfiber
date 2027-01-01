@@ -56,7 +56,7 @@ use lemonfiber_core::app::Command;
 
 use super::chooser::Chooser;
 use super::disturbing::{self, Widening};
-use super::reading::{moved, Reading};
+use super::reading::{Reading, moved};
 use super::{Press, Stage, Wanted};
 
 /// The key that opens the list of questions.
@@ -162,10 +162,10 @@ pub(super) fn typing(
 
 /// Take back the last character, or the last word where there is no character left.
 fn back(said: &mut Vec<String>, typed: &mut String) {
-    if typed.pop().is_none() {
-        if let Some(before) = said.pop() {
-            *typed = before;
-        }
+    if typed.pop().is_none()
+        && let Some(before) = said.pop()
+    {
+        *typed = before;
     }
 }
 

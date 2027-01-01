@@ -1,6 +1,6 @@
 //! What a proof asks, the headers its request sends, and what it expects back.
 
-use super::{parse, WHOLE};
+use super::{WHOLE, parse};
 
 #[test]
 fn reads_what_a_proof_asks_and_why_it_is_worth_asking() {

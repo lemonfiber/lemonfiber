@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use lemonfiber_contract::adapter::{PASSWORD_MARKS, UPSTREAM_FILE};
 
 use super::{
-    spelled_as_a_key, Account, AccountHolding, Holding, Upstream, UpstreamAccount, KEY_LIMIT,
+    Account, AccountHolding, Holding, KEY_LIMIT, Upstream, UpstreamAccount, spelled_as_a_key,
 };
 
 /// The field these tests read the key from.

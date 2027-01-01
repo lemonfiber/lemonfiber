@@ -3,14 +3,14 @@ use std::time::Duration;
 
 use tokio::time::Instant;
 
-use super::{drained, Clients, Ways, AGAIN, GO_AHEAD, SILENT_FOR};
+use super::{AGAIN, Clients, GO_AHEAD, SILENT_FOR, Ways, drained};
 use crate::app::Ctx;
 use crate::config::Settings;
-use crate::error::codes::life::CLIENT_SILENT;
 use crate::error::Problem;
+use crate::error::codes::life::CLIENT_SILENT;
+use crate::ports::Narrator;
 use crate::ports::docker::{Engine, Health, Lifecycle};
 use crate::ports::http::Http;
-use crate::ports::Narrator;
 use crate::test_support::{a_context, env_without_password, torrent};
 use lemonfiber_fixtures::heard::Heard;
 use lemonfiber_fixtures::http::{Answer, Fake};

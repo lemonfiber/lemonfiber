@@ -10,7 +10,7 @@
 use lemonfiber_core::app::Outcome;
 use lemonfiber_core::model::{Applied, Invitation, InvitationStanding, Linked};
 
-use super::{qr, Lines};
+use super::{Lines, qr};
 
 // Where a device handed that address stands: the same address and the same code,
 // asked about again once somebody has it.

@@ -2,9 +2,9 @@ use std::collections::BTreeMap;
 
 use lemonfiber_fixtures::scratch::Scratch;
 
-use super::{close_taken_up, RECORD};
+use super::{RECORD, close_taken_up};
 use crate::accesses::judging::{Judged, Stand};
-use crate::accesses::{on_record as accesses, Chosen, OnRecord, Way};
+use crate::accesses::{Chosen, OnRecord, Way, on_record as accesses};
 use crate::app::Ctx;
 use crate::config::Settings;
 use crate::invitation::{Offer, Offers};

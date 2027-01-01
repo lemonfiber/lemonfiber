@@ -54,10 +54,12 @@ async fn a_directory_that_will_not_take_a_file_says_which_path_it_refused() {
         refused.err().map(|fault| fault.message),
         Some("permission denied: /usr/bin/.probe".to_owned())
     );
-    assert!(Program::ordinary()
-        .touch(Path::new("/tmp/.probe"))
-        .await
-        .is_ok());
+    assert!(
+        Program::ordinary()
+            .touch(Path::new("/tmp/.probe"))
+            .await
+            .is_ok()
+    );
 }
 
 /// The stub half of the contract, which nothing else reaches. A test that asks

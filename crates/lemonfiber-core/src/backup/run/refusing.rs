@@ -3,7 +3,7 @@
 use crate::archive::{Fault, Space};
 use crate::backup::Scope;
 use crate::error::codes::backup::{
-    NOTHING_TO_KEEP, NOT_MEASURED, NOT_WRITTEN, NOWHERE_TO_KEEP, NO_ROOM,
+    NO_ROOM, NOT_MEASURED, NOT_WRITTEN, NOTHING_TO_KEEP, NOWHERE_TO_KEEP,
 };
 use crate::error::{Code, Problem, Remedy, State};
 

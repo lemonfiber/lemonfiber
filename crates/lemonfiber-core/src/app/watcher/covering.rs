@@ -4,12 +4,12 @@
 
 use lemonfiber_manifest::{Criticality, HealthKind, Service};
 
-use crate::app::command::Hostable;
 use crate::app::Ctx;
-use crate::door::{candidates, Candidate, Place};
+use crate::app::command::Hostable;
+use crate::door::{Candidate, Place, candidates};
 use crate::model::{Unconfigured, WatchPath};
-use crate::plugin::answering::{up, ANSWERED};
 use crate::plugin::Installed;
+use crate::plugin::answering::{ANSWERED, up};
 use crate::ports::hosting::Standing;
 use crate::ports::service::{Covers, MonitorKind, Provision, Statuses};
 use crate::wiring::Fillers;

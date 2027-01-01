@@ -3,9 +3,9 @@ use std::sync::Arc;
 
 use lemonfiber_fixtures::http::{Answer, Fake};
 
-use super::{held, rotate, value, LOCATION, SETTING};
-use crate::app::gating::{PORT, SERVICE};
+use super::{LOCATION, SETTING, held, rotate, value};
 use crate::app::Ctx;
+use crate::app::gating::{PORT, SERVICE};
 use crate::config::Settings;
 use crate::credential::{Held, Reach, Settled, State};
 use crate::ports::digest::sha256;
@@ -14,7 +14,7 @@ use crate::test_support::curators::TELEVISION;
 use crate::test_support::guards::{Gate, Serving};
 use crate::test_support::media::serve;
 use crate::test_support::requests::REQUESTS;
-use crate::test_support::{a_contracted_gate, json, GATE_TRUSTED};
+use crate::test_support::{GATE_TRUSTED, a_contracted_gate, json};
 /// A service in the stack, with the shape this module reads.
 fn service(id: &str, port: u16) -> lemonfiber_manifest::Service {
     lemonfiber_manifest::Service {
@@ -299,9 +299,11 @@ async fn a_key_not_there_yet_or_a_gate_not_asked_is_absent_and_says_how_to_get_o
 
     for listed in [Some(listed(&ctx, &at).await), unreached] {
         assert_eq!(listed.as_ref().map(|one| one.state), Some(State::Absent));
-        assert!(listed
-            .and_then(|one| one.advisory)
-            .is_some_and(|said| said.contains("lemonfiber seed")));
+        assert!(
+            listed
+                .and_then(|one| one.advisory)
+                .is_some_and(|said| said.contains("lemonfiber seed"))
+        );
     }
     assert_eq!(
         unfilled, None,
@@ -318,13 +320,17 @@ async fn without_the_gate_or_the_media_server_there_is_no_line() {
         serving((200, "fresh"), &["kept"], 204, 204),
     );
 
-    assert!(held(&ctx, &stack(false), &filling(stack(false), Some(&at)))
-        .await
-        .is_none());
+    assert!(
+        held(&ctx, &stack(false), &filling(stack(false), Some(&at)))
+            .await
+            .is_none()
+    );
     let gate_alone = vec![service(SERVICE, PORT)];
-    assert!(held(&ctx, &gate_alone, &unserved(gate_alone.clone(), &at))
-        .await
-        .is_none());
+    assert!(
+        held(&ctx, &gate_alone, &unserved(gate_alone.clone(), &at))
+            .await
+            .is_none()
+    );
     let contracted = crate::test_support::stack_fillers(
         gate_alone.clone(),
         &[crate::test_support::a_contracted_media_server(Some(
@@ -336,8 +342,10 @@ async fn without_the_gate_or_the_media_server_there_is_no_line() {
     assert!(crate::app::targets::MediaServer::of(&contracted).is_some());
     assert!(held(&ctx, &gate_alone, &contracted).await.is_none());
     let rotation = rotate(&ctx, &unlisted(), &contracted).await;
-    assert!(unproven(&rotation.settled)
-        .is_some_and(|said| said == crate::app::credentials::declining::NO_ADMINISTRATOR));
+    assert!(
+        unproven(&rotation.settled)
+            .is_some_and(|said| said == crate::app::credentials::declining::NO_ADMINISTRATOR)
+    );
 }
 
 #[tokio::test]
@@ -408,8 +416,10 @@ async fn a_new_key_the_media_server_refuses_is_revoked_and_the_old_routes_handed
 
     let rotation = rotated(&ctx, &listed, &at).await;
 
-    assert!(unproven(&rotation.settled)
-        .is_some_and(|said| said.starts_with("The media server did not take")));
+    assert!(
+        unproven(&rotation.settled)
+            .is_some_and(|said| said.starts_with("The media server did not take"))
+    );
     assert_eq!(gate.routes(), routes("old"));
     assert_eq!(revoked(&http), vec!["fresh".to_owned()]);
 }
@@ -587,11 +597,15 @@ async fn without_an_administrator_or_on_a_rehearsal_nothing_is_minted() {
     let listed = listed(&ctx, &at).await;
 
     let unadministered = rotated(&ctx, &listed, &at).await;
-    assert!(unproven(&unadministered.settled).is_some_and(|said| said.contains("no administrator")));
+    assert!(
+        unproven(&unadministered.settled).is_some_and(|said| said.contains("no administrator"))
+    );
     let gate_alone = vec![service(SERVICE, PORT)];
     let serverless = rotate(&ctx, &listed, &unserved(gate_alone, &at)).await;
-    assert!(unproven(&serverless.settled)
-        .is_some_and(|said| said == crate::app::credentials::declining::NO_ADMINISTRATOR));
+    assert!(
+        unproven(&serverless.settled)
+            .is_some_and(|said| said == crate::app::credentials::declining::NO_ADMINISTRATOR)
+    );
 
     let (mut rehearsing, keyed, rehearsed_gate) = scene(
         "gate-rotate-rehearsed",

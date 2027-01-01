@@ -1,5 +1,5 @@
-use lemonfiber_ports::media::preset::Preset;
 use lemonfiber_ports::media::Kind;
+use lemonfiber_ports::media::preset::Preset;
 use lemonfiber_ports::service::{
     AppKeys, Catalogued, Clearing, CuratorId, CustomFormats, Deletion, IdentitySource, MediaServer,
     Profiled, Protocol, QualityProfile, Recounting, RegisteredTarget, Requests, Subtitles, Syncing,
@@ -30,35 +30,47 @@ async fn what_the_upstream_is_told_is_written_down_and_its_answers_name_what_was
     assert!(upstream.replace_admin_password("secret").await.is_ok());
     assert!(upstream.establish(&source).await.is_ok());
     assert!(upstream.watch(&watched).await.is_ok());
-    assert!(upstream
-        .events(Some("http://media"), None, Some("key"), Some(30))
-        .await
-        .is_ok_and(|heard| heard.is_some_and(|heard| heard.every == Some(30))));
-    assert!(upstream
-        .events(None, Some("pin"), None, None)
-        .await
-        .is_ok_and(|heard| heard.is_none()));
+    assert!(
+        upstream
+            .events(Some("http://media"), None, Some("key"), Some(30))
+            .await
+            .is_ok_and(|heard| heard.is_some_and(|heard| heard.every == Some(30)))
+    );
+    assert!(
+        upstream
+            .events(None, Some("pin"), None, None)
+            .await
+            .is_ok_and(|heard| heard.is_none())
+    );
     assert_eq!(
         upstream.operations(),
         ["rotated", "establish", "watch", "events", "events"]
     );
 
-    assert!(upstream
-        .minted_as()
-        .await
-        .is_ok_and(|minted| minted == "Seerr"));
-    assert!(upstream
-        .astray("lemonfiber")
-        .await
-        .is_ok_and(|astray| astray.iter().all(|one| one.name == "lemonfiber")));
-    assert!(upstream
-        .account("lemonfiber")
-        .await
-        .is_ok_and(|account| account.username == "lemonfiber"));
-    assert!(upstream
-        .listed_as()
-        .await
-        .is_ok_and(|server| !server.name.is_empty()));
+    assert!(
+        upstream
+            .minted_as()
+            .await
+            .is_ok_and(|minted| minted == "Seerr")
+    );
+    assert!(
+        upstream
+            .astray("lemonfiber")
+            .await
+            .is_ok_and(|astray| astray.iter().all(|one| one.name == "lemonfiber"))
+    );
+    assert!(
+        upstream
+            .account("lemonfiber")
+            .await
+            .is_ok_and(|account| account.username == "lemonfiber")
+    );
+    assert!(
+        upstream
+            .listed_as()
+            .await
+            .is_ok_and(|server| !server.name.is_empty())
+    );
     assert!(WatchingNothing.watch(&watched).await.is_ok());
 }
 
@@ -82,14 +94,18 @@ async fn a_target_is_named_fetching_at_one_profile_and_its_refiling_is_written_d
         folder: "/data/media/tv".to_owned(),
     };
 
-    assert!(upstream
-        .fulfilment_target_filing(&held)
-        .await
-        .is_ok_and(|held| held == filing));
-    assert!(upstream
-        .refile_fulfilment_target(&held, &filing)
-        .await
-        .is_ok());
+    assert!(
+        upstream
+            .fulfilment_target_filing(&held)
+            .await
+            .is_ok_and(|held| held == filing)
+    );
+    assert!(
+        upstream
+            .refile_fulfilment_target(&held, &filing)
+            .await
+            .is_ok()
+    );
     assert_eq!(upstream.operations(), ["refile"]);
 }
 
@@ -100,24 +116,28 @@ async fn a_target_is_named_fetching_at_one_profile_and_its_refiling_is_written_d
 #[tokio::test]
 async fn the_upstream_holds_no_file_and_deletes_each_it_is_named_writing_down_the_ask() {
     let upstream = Upstream::default();
-    assert!(upstream
-        .files(Kind::Movies, &CuratorId::from(7))
-        .await
-        .is_ok_and(|files| files.is_empty()));
-    assert!(upstream
-        .delete_files(
-            Kind::Tv,
-            &CuratorId::from(9),
-            &[CuratorId::from(70), CuratorId::from(71)],
-        )
-        .await
-        .is_ok_and(|deleted| deleted
-            .iter()
-            .map(|file| (file.id.clone(), file.came_to))
-            .eq([
-                (CuratorId::from(70), Deletion::Deleted),
-                (CuratorId::from(71), Deletion::Deleted)
-            ])));
+    assert!(
+        upstream
+            .files(Kind::Movies, &CuratorId::from(7))
+            .await
+            .is_ok_and(|files| files.is_empty())
+    );
+    assert!(
+        upstream
+            .delete_files(
+                Kind::Tv,
+                &CuratorId::from(9),
+                &[CuratorId::from(70), CuratorId::from(71)],
+            )
+            .await
+            .is_ok_and(|deleted| deleted
+                .iter()
+                .map(|file| (file.id.clone(), file.came_to))
+                .eq([
+                    (CuratorId::from(70), Deletion::Deleted),
+                    (CuratorId::from(71), Deletion::Deleted)
+                ]))
+    );
     assert_eq!(upstream.operations(), ["files", "delete"]);
 }
 
@@ -132,19 +152,25 @@ async fn the_upstream_answers_scores_and_the_catalogue_and_writes_down_what_it_r
         preset: Preset::Balanced,
     };
 
-    assert!(upstream
-        .custom_formats()
-        .await
-        .is_ok_and(|held| held.formats.len() == 1 && held.profiles.len() == 1));
+    assert!(
+        upstream
+            .custom_formats()
+            .await
+            .is_ok_and(|held| held.formats.len() == 1 && held.profiles.len() == 1)
+    );
     assert!(upstream.remove_custom_format(2).await.is_ok());
-    assert!(upstream
-        .matched("A.Release.1080p")
-        .await
-        .is_ok_and(|matched| matched.profile == Some(1)));
-    assert!(upstream
-        .intended(&profiled)
-        .await
-        .is_ok_and(|read| matches!(read, Catalogued::Read { .. })));
+    assert!(
+        upstream
+            .matched("A.Release.1080p")
+            .await
+            .is_ok_and(|matched| matched.profile == Some(1))
+    );
+    assert!(
+        upstream
+            .intended(&profiled)
+            .await
+            .is_ok_and(|read| matches!(read, Catalogued::Read { .. }))
+    );
     assert_eq!(upstream.operations(), ["remove", "matched", "intended"]);
 }
 
@@ -188,22 +214,30 @@ async fn the_upstream_as_a_subtitle_finder_answers_and_writes_down_what_it_is_to
     );
     assert_eq!(providers, subtitles::providers());
     assert!(providers.iter().any(|one| one.paid) && providers.iter().any(|one| one.account));
-    assert!(upstream
-        .use_providers(&ChosenProviders::default())
-        .await
-        .is_ok());
-    assert!(upstream
-        .fetch(tv.clone())
-        .await
-        .is_ok_and(|fetched| fetched.placed == placed && fetched.unfound.len() == 1));
-    assert!(upstream
-        .missing()
-        .await
-        .is_ok_and(|missing| missing.iter().all(|one| one.item == films)));
-    assert!(upstream
-        .placed(films.clone())
-        .await
-        .is_ok_and(|placed| placed.is_empty()));
+    assert!(
+        upstream
+            .use_providers(&ChosenProviders::default())
+            .await
+            .is_ok()
+    );
+    assert!(
+        upstream
+            .fetch(tv.clone())
+            .await
+            .is_ok_and(|fetched| fetched.placed == placed && fetched.unfound.len() == 1)
+    );
+    assert!(
+        upstream
+            .missing()
+            .await
+            .is_ok_and(|missing| missing.iter().all(|one| one.item == films))
+    );
+    assert!(
+        upstream
+            .placed(films.clone())
+            .await
+            .is_ok_and(|placed| placed.is_empty())
+    );
     if let Some(flag) = flagged {
         assert!(matches!(
             upstream.flag(&flag).await,
@@ -240,36 +274,50 @@ async fn a_finder_watching_nothing_holds_and_has_placed_nothing() {
         },
     };
 
-    assert!(WatchingNothing
-        .languages(&SubtitleLanguages {
-            codes: vec!["en".to_owned()],
-        })
-        .await
-        .is_ok_and(|held| held.codes.is_empty()));
-    assert!(WatchingNothing
-        .held_languages()
-        .await
-        .is_ok_and(|held| held.codes.is_empty()));
-    assert!(WatchingNothing
-        .providers()
-        .await
-        .is_ok_and(|providers| providers.is_empty()));
-    assert!(WatchingNothing
-        .use_providers(&ChosenProviders::default())
-        .await
-        .is_ok());
-    assert!(WatchingNothing
-        .fetch(item.clone())
-        .await
-        .is_ok_and(|fetched| fetched.placed.is_empty() && fetched.unfound.is_empty()));
-    assert!(WatchingNothing
-        .missing()
-        .await
-        .is_ok_and(|missing| missing.is_empty()));
-    assert!(WatchingNothing
-        .placed(item.clone())
-        .await
-        .is_ok_and(|placed| placed.is_empty()));
+    assert!(
+        WatchingNothing
+            .languages(&SubtitleLanguages {
+                codes: vec!["en".to_owned()],
+            })
+            .await
+            .is_ok_and(|held| held.codes.is_empty())
+    );
+    assert!(
+        WatchingNothing
+            .held_languages()
+            .await
+            .is_ok_and(|held| held.codes.is_empty())
+    );
+    assert!(
+        WatchingNothing
+            .providers()
+            .await
+            .is_ok_and(|providers| providers.is_empty())
+    );
+    assert!(
+        WatchingNothing
+            .use_providers(&ChosenProviders::default())
+            .await
+            .is_ok()
+    );
+    assert!(
+        WatchingNothing
+            .fetch(item.clone())
+            .await
+            .is_ok_and(|fetched| fetched.placed.is_empty() && fetched.unfound.is_empty())
+    );
+    assert!(
+        WatchingNothing
+            .missing()
+            .await
+            .is_ok_and(|missing| missing.is_empty())
+    );
+    assert!(
+        WatchingNothing
+            .placed(item.clone())
+            .await
+            .is_ok_and(|placed| placed.is_empty())
+    );
     assert!(matches!(
         WatchingNothing.flag(&flag).await,
         Ok(SubtitleFlagged::Unreplaced { why }) if why == subtitles::NOTHING_PLACED
@@ -320,27 +368,31 @@ async fn the_upstream_as_a_cross_seed_tool_answers_and_writes_down_what_it_is_to
 
     let upstream = Upstream::default();
 
-    assert!(upstream.paths().await.is_ok_and(|paths| paths
-        .sources
-        .iter()
-        .all(|source| source.starts_with("/data/torrents/"))));
-    assert!(upstream
-        .search(CrossSeedAsked { dry_run: true })
-        .await
-        .is_ok_and(|started| started == CrossSeedStarted::Started));
-    assert!(upstream
-        .pass()
-        .await
-        .is_ok_and(|pass| pass.is_some_and(|pass| pass.ended.is_some())));
+    assert!(upstream.paths().await.is_ok_and(|paths| {
+        paths
+            .sources
+            .iter()
+            .all(|source| source.starts_with("/data/torrents/"))
+    }));
+    assert!(
+        upstream
+            .search(CrossSeedAsked { dry_run: true })
+            .await
+            .is_ok_and(|started| started == CrossSeedStarted::Started)
+    );
+    assert!(
+        upstream
+            .pass()
+            .await
+            .is_ok_and(|pass| pass.is_some_and(|pass| pass.ended.is_some()))
+    );
     assert!(upstream.matches().await.is_ok_and(|items| items.len() == 1));
     assert!(upstream.credentials().await.is_ok());
-    assert!(upstream
-        .proved()
-        .await
-        .is_ok_and(
-            |proved| proved.is_some_and(|proved| proved.link.inode == proved.source.inode
-                && proved.link.device == proved.source.device)
-        ));
+    assert!(upstream.proved().await.is_ok_and(|proved| {
+        proved.is_some_and(|proved| {
+            proved.link.inode == proved.source.inode && proved.link.device == proved.source.device
+        })
+    }));
     let client = CrossSeedClient {
         dry_run: false,
         host: "qbittorrent".to_owned(),
@@ -348,18 +400,22 @@ async fn the_upstream_as_a_cross_seed_tool_answers_and_writes_down_what_it_is_to
         protocol: Protocol("qbittorrent".to_owned()),
         credential: Credential::ApiKey("the-clients-key".to_owned()),
     };
-    assert!(upstream
-        .use_client(&client)
-        .await
-        .is_ok_and(|handed| handed == Handed::Changed));
+    assert!(
+        upstream
+            .use_client(&client)
+            .await
+            .is_ok_and(|handed| handed == Handed::Changed)
+    );
     let indexers = CrossSeedIndexers {
         dry_run: true,
         indexers: Vec::new(),
     };
-    assert!(upstream
-        .use_indexers(&indexers)
-        .await
-        .is_ok_and(|handed| handed == Handed::Unchanged));
+    assert!(
+        upstream
+            .use_indexers(&indexers)
+            .await
+            .is_ok_and(|handed| handed == Handed::Unchanged)
+    );
     assert_eq!(
         upstream.told(),
         [
@@ -397,41 +453,51 @@ async fn the_upstream_as_an_announce_watcher_answers_and_writes_down_what_it_is_
         filter: None,
     };
 
-    assert!(upstream
-        .channels()
-        .await
-        .is_ok_and(|channels| channels.len() == 1));
+    assert!(
+        upstream
+            .channels()
+            .await
+            .is_ok_and(|channels| channels.len() == 1)
+    );
     assert!(upstream.held().await.is_ok_and(|held| held.len() == 1));
     assert!(upstream.unparsed().await.is_ok());
     assert!(upstream.destinations().await.is_ok());
-    assert!(upstream
-        .reload()
-        .await
-        .is_ok_and(|filters| filters.len() == 1));
-    assert!(upstream
-        .replay(&replay)
-        .await
-        .is_ok_and(|decision| matches!(
-            decision,
-            AnnounceDecision::Caught { filter }
-                if last.as_ref().is_some_and(|last| last.filter == filter)
-        )));
+    assert!(
+        upstream
+            .reload()
+            .await
+            .is_ok_and(|filters| filters.len() == 1)
+    );
+    assert!(
+        upstream
+            .replay(&replay)
+            .await
+            .is_ok_and(|decision| matches!(
+                decision,
+                AnnounceDecision::Caught { filter }
+                    if last.as_ref().is_some_and(|last| last.filter == filter)
+            ))
+    );
     assert_eq!(
         upstream.operations().first().map(String::as_str),
         Some("last_matched")
     );
-    assert!(upstream
-        .told()
-        .iter()
-        .any(|told| told == &format!("replay {}", replay.tracker)));
+    assert!(
+        upstream
+            .told()
+            .iter()
+            .any(|told| told == &format!("replay {}", replay.tracker))
+    );
     let destinations = AnnounceDestinations {
         dry_run: true,
         destinations: Vec::new(),
     };
-    assert!(upstream
-        .use_destinations(&destinations)
-        .await
-        .is_ok_and(|handed| handed == Handed::OnRestart));
+    assert!(
+        upstream
+            .use_destinations(&destinations)
+            .await
+            .is_ok_and(|handed| handed == Handed::OnRestart)
+    );
     assert_eq!(
         upstream.told().last().map(String::as_str),
         Some("use_destinations true 0")
@@ -445,9 +511,11 @@ async fn the_upstream_as_an_indexer_hands_its_feeds_and_writes_down_the_ask() {
 
     let upstream = Upstream::default();
 
-    assert!(upstream
-        .feeds()
-        .await
-        .is_ok_and(|feeds| feeds.iter().all(|feed| !feed.url.is_empty()) && feeds.len() == 1));
+    assert!(
+        upstream
+            .feeds()
+            .await
+            .is_ok_and(|feeds| feeds.iter().all(|feed| !feed.url.is_empty()) && feeds.len() == 1)
+    );
     assert_eq!(upstream.told(), ["feeds"]);
 }

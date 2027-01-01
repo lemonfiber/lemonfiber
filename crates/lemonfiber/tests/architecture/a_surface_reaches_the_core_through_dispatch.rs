@@ -340,13 +340,15 @@ fn the_check_sees_a_function_however_it_is_named_through_the_core() {
 
 #[test]
 fn the_check_lets_dispatch_types_constants_and_their_functions_through() {
-    assert!(unreachable_names(
-        "use lemonfiber_core::app::{dispatch, Command, Ctx as Context};\n\
+    assert!(
+        unreachable_names(
+            "use lemonfiber_core::app::{dispatch, Command, Ctx as Context};\n\
          use lemonfiber_core::PRODUCT;\n\
          use lemonfiber_core::model::kind::{Kind, VERSION};\n\
          // lemonfiber_core::text::plain is named in a comment alone\n\
          fn asked() { lemonfiber_core::app::Command::polled(&x); \"lemonfiber_core::text\"; }\n",
-    )
-    .is_empty());
+        )
+        .is_empty()
+    );
     assert_eq!(seamed("let x = ctx.seams.clock; // seams\n"), [1]);
 }

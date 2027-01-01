@@ -10,7 +10,7 @@ use lemonfiber_core::journal::Journal;
 use lemonfiber_core::ports::service::{
     AppSync, Application, ApplicationKind, RegisteredApplication,
 };
-use lemonfiber_core::seed::{wire_applications, State};
+use lemonfiber_core::seed::{State, wire_applications};
 use lemonfiber_fixtures::applications::Applications;
 
 fn app(base_url: &str) -> Application {

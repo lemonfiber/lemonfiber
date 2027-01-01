@@ -1,8 +1,8 @@
 use lemonfiber_manifest::{Criticality, Manifest};
 
 use super::{
-    condition, condition_of_the_stack, read, survey, undeclared, unsettled, Condition, Halted,
-    Service, State, UNDESCRIBED,
+    Condition, Halted, Service, State, UNDESCRIBED, condition, condition_of_the_stack, read,
+    survey, undeclared, unsettled,
 };
 use crate::config::Protocols;
 use crate::ports::docker::{Container, Health, Lifecycle};
@@ -532,9 +532,11 @@ fn starting_waits_only_on_what_may_still_change() {
 #[test]
 fn a_survey_carries_what_a_summary_needs_to_weigh_a_service() {
     let services = media(Lifecycle::Running, Health::Healthy);
-    assert!(services
-        .iter()
-        .any(|service| service.criticality != Criticality::Optional));
+    assert!(
+        services
+            .iter()
+            .any(|service| service.criticality != Criticality::Optional)
+    );
     assert!(services.iter().all(|service| !service.name.is_empty()));
 }
 

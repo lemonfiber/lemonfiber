@@ -4,12 +4,12 @@
 
 use std::collections::BTreeMap;
 
+use lemonfiber_manifest::Manifest;
 use lemonfiber_manifest::container::egressed::{Egress, Host};
 use lemonfiber_manifest::container::{Network, Posture, Publish};
-use lemonfiber_manifest::Manifest;
 use serde_norway::Value as Yaml;
 
-use super::super::{generated, Project, Reading};
+use super::super::{Project, Reading, generated};
 use super::{carried, entry, inside_the_guard, ports, sequence, text};
 use crate::fence::{Answered, Rules};
 use crate::plugin::{Installed, Reached};

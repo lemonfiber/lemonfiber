@@ -2,8 +2,8 @@
 
 use super::*;
 use crate::ports::service::{Identity, IndexerAdded, IndexerProtocol, TorznabApi, TorznabIndexer};
-use crate::test_support::adapted::{answered, asked_at, refused};
 use crate::test_support::CONTRACTED_PORT;
+use crate::test_support::adapted::{answered, asked_at, refused};
 use lemonfiber_contract::capabilities::indexer::SOURCE_TAG;
 use lemonfiber_contract::wire::Kind;
 

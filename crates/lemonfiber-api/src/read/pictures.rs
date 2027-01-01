@@ -10,19 +10,19 @@
 
 use axum::body::Body;
 use axum::extract::{Path, RawQuery, State};
-use axum::http::{header, HeaderValue, StatusCode};
+use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::Response;
 use lemonfiber_core::app::{
-    dispatch, Command, Ctx, Fetching, Outcome, Surfacing, Viewing, Whom, Wishing,
+    Command, Ctx, Fetching, Outcome, Surfacing, Viewing, Whom, Wishing, dispatch,
 };
 use lemonfiber_core::collected::Unit;
 use lemonfiber_core::model::Octets;
 use lemonfiber_core::ports::service::Picture;
 
 use crate::admission::Caller;
-use crate::entitled::{may, Door};
+use crate::entitled::{Door, may};
 use crate::read::table::{
-    named, wanted, Wanted, ASKABLE_POSTER, BACKDROP, POSTER, REQUEST_POSTER, TITLE,
+    ASKABLE_POSTER, BACKDROP, POSTER, REQUEST_POSTER, TITLE, Wanted, named, wanted,
 };
 use crate::refusal::Refusal;
 use crate::router::Serving;

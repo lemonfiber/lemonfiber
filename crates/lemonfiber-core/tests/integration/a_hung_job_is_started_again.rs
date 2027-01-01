@@ -7,13 +7,13 @@ use std::sync::Arc;
 use lemonfiber_adapters::hosting::launchd::Launchd;
 use lemonfiber_adapters::hosting::systemd::Systemd;
 use lemonfiber_adapters::hosting::task_scheduler::TaskScheduler;
-use lemonfiber_core::app::{dispatch, Command, Ctx, Diagnosing, Hostable, Keeping, Outcome};
+use lemonfiber_core::app::{Command, Ctx, Diagnosing, Hostable, Keeping, Outcome, dispatch};
 use lemonfiber_core::config::Settings;
 use lemonfiber_core::doctor::{Narrowing, Verdict};
 use lemonfiber_core::ports::{Host, Runner};
 use lemonfiber_fixtures::ports::Following;
 use lemonfiber_fixtures::scratch::Scratch;
-use lemonfiber_fixtures::support::{spoke, Recording};
+use lemonfiber_fixtures::support::{Recording, spoke};
 use lemonfiber_testing::Holds as _;
 
 /// A machine whose services `hosting` keeps, with its records beneath `scratch`.

@@ -1,4 +1,4 @@
-use super::{as_adapter, handed_over_whole, lent_whole, owner, running_as, HANDED_TO};
+use super::{HANDED_TO, as_adapter, handed_over_whole, lent_whole, owner, running_as};
 
 #[test]
 fn an_adapter_runs_as_the_owner_of_what_lemonfiber_writes_and_never_as_root() {

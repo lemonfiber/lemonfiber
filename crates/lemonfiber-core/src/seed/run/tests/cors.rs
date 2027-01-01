@@ -294,9 +294,11 @@ async fn without_a_credential_or_a_media_server_nothing_is_asked() {
         })
     );
 
-    assert!(seeded(&rehearsing, &[published(media_server_svc())])
-        .await
-        .is_some());
+    assert!(
+        seeded(&rehearsing, &[published(media_server_svc())])
+            .await
+            .is_some()
+    );
     assert!(seeded(&ctx, &[published(requests_svc())]).await.is_none());
     assert!(http.requests().is_empty(), "{:?}", http.requests());
 }
@@ -392,13 +394,15 @@ async fn a_strangers_door_never_puts_its_origin_on_the_allow_list() {
     let kept = crate::app::targets::beside_env(&ctx, crate::config::paths::PLUGINS);
     let mut register =
         crate::app::plugins::read(&ctx).unwrap_or_else(|_| crate::plugin::Register::empty());
-    assert!(register
-        .record(crate::door::fixtures::fronted(
-            "requests",
-            Some("request.intake@1"),
-            Some("ask"),
-        ))
-        .is_ok());
+    assert!(
+        register
+            .record(crate::door::fixtures::fronted(
+                "requests",
+                Some("request.intake@1"),
+                Some("ask"),
+            ))
+            .is_ok()
+    );
     assert!(crate::app::record::keep(kept.as_deref(), &register).is_ok());
 
     let wiring = seeded(&ctx, &stack()).await;

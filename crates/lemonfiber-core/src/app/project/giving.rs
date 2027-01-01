@@ -19,8 +19,8 @@ use crate::certificate::{fronted, internal};
 use crate::error::{Diagnose, Problem};
 use crate::journal::Kind;
 use crate::pass::File;
-use crate::plugin::adapting::{running_as, HANDED_TO};
-use crate::plugin::{user_of, Installed};
+use crate::plugin::adapting::{HANDED_TO, running_as};
+use crate::plugin::{Installed, user_of};
 use crate::project::belonging::belonging;
 use crate::stack::Failure;
 

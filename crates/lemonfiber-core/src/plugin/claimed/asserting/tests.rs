@@ -4,7 +4,7 @@ use lemonfiber_plugin::Manifest;
 
 use lemonfiber_plugin::vocabulary::Constraint;
 
-use super::{both, checked, proved, Asserted, Assertion, FailingAsDeclared, Verdict};
+use super::{Asserted, Assertion, FailingAsDeclared, Verdict, both, checked, proved};
 
 /// A plugin whose evidence is a proof and a contributed check rather than a claim.
 ///
@@ -394,7 +394,10 @@ fn a_failure_the_declaration_does_not_name_is_failed_naming_every_fault() {
         );
         verdict_of(
             &changed(&[
-                ("expect    = { status = 401 }\n", "expect    = { status = 401, json = { claimed = true } }\n"),
+                (
+                    "expect    = { status = 401 }\n",
+                    "expect    = { status = 401, json = { claimed = true } }\n",
+                ),
                 (
                     "fixture   = \"fixtures/guarded.json\"\n",
                     "fixture   = \"fixtures/guarded.json\"\nexpected  = [{ fixture = \"fixtures/guarded.json\", verdict = \"fails\", constraint = \"json\", place = \"claimed\", reason = \"Unclaimed.\" }]\n",

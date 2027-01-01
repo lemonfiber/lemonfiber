@@ -102,9 +102,11 @@ async fn a_plugin_whose_key_was_replaced_is_removed_writing_none_of_its_files_ag
 
     assert!(removed.is_ok(), "{removed:?}");
     assert_eq!(removal(removed).map(|one| one.removed), Some(true));
-    assert!(!stack_of(&ctx)
-        .join("config/komga-adapter/upstream.json")
-        .exists());
+    assert!(
+        !stack_of(&ctx)
+            .join("config/komga-adapter/upstream.json")
+            .exists()
+    );
 }
 
 #[cfg(unix)]

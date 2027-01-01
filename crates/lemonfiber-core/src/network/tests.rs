@@ -1,7 +1,7 @@
-use super::{Here, HOSTNAME};
+use super::{HOSTNAME, Here};
 use crate::ports::network::Site;
 use crate::ports::process::Output;
-use lemonfiber_fixtures::support::{spoke, Recording, Scripted, Sequenced};
+use lemonfiber_fixtures::support::{Recording, Scripted, Sequenced, spoke};
 use std::sync::Arc;
 
 /// A runner answering every program with the given output.

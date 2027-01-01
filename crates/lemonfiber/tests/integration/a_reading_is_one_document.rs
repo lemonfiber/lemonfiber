@@ -7,7 +7,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use lemonfiber_api::read::table::{self, Wanted};
-use lemonfiber_core::app::{dispatch, rehearsal, Command, Diagnosing};
+use lemonfiber_core::app::{Command, Diagnosing, dispatch, rehearsal};
 use lemonfiber_core::condition::{Conditions, Fault};
 use lemonfiber_core::doctor::Narrowing;
 use lemonfiber_core::error::Severity;

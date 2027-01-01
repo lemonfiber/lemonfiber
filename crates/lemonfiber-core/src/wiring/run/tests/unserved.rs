@@ -1,8 +1,8 @@
 //! A media server chosen that would leave media with nothing to serve them.
 
 use super::{ctx, fill, recorded, substituting};
-use crate::error::codes::wire::MEDIA_UNSERVED;
 use crate::error::Problem;
+use crate::error::codes::wire::MEDIA_UNSERVED;
 use crate::wiring::run::{bringing, unserved};
 
 /// What refusing `navidrome` in the place of `jellyfin` says on `ctx`, over `media`.

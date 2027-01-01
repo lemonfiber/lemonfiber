@@ -2,11 +2,11 @@ use std::sync::Arc;
 
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::passwords::{a_password, another_password};
-use lemonfiber_fixtures::providing::{held_at, Provided};
+use lemonfiber_fixtures::providing::{Provided, held_at};
 
-use super::{clients, described, login, propagated, same, set, tag, unset, Reached, Set};
+use super::{Reached, Set, clients, described, login, propagated, same, set, tag, unset};
 use crate::app::{Ctx, Setting};
-use crate::config::{env::EnvFile, provider_login_from_env, store, Settings, PROVIDER_PASS_KEY};
+use crate::config::{PROVIDER_PASS_KEY, Settings, env::EnvFile, provider_login_from_env, store};
 use crate::credential::Reach;
 use crate::ports::service::{Failure, ProviderAt, ProviderLogin};
 use crate::stack::Source;
@@ -366,8 +366,8 @@ async fn words_a_client_answers_with_never_carry_the_login() {
 }
 
 #[tokio::test]
-async fn an_unapproved_third_party_usenet_client_is_never_handed_the_login_and_is_named_with_the_cure(
-) {
+async fn an_unapproved_third_party_usenet_client_is_never_handed_the_login_and_is_named_with_the_cure()
+ {
     let http = answering(&[at(&a_login())]);
     let ctx = a_stack("stranger", Arc::clone(&http), true);
 

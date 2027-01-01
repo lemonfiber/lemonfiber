@@ -8,14 +8,14 @@ use std::path::Path;
 
 use rustix::fd::OwnedFd;
 use rustix::fs::{
-    fstat, fsync, mkdirat, openat, renameat, renameat_with, statat, unlinkat, AtFlags, FileType,
-    Mode, OFlags, RawMode, RenameFlags, Stat, CWD,
+    AtFlags, CWD, FileType, Mode, OFlags, RawMode, RenameFlags, Stat, fstat, fsync, mkdirat,
+    openat, renameat, renameat_with, statat, unlinkat,
 };
 use rustix::io::Errno;
 use rustix::process::geteuid;
 
 use super::{
-    ends, staging, steps, unmoved, unpacked, unread, unremoved, unwritten, Kept, Lies, Refusal,
+    Kept, Lies, Refusal, ends, staging, steps, unmoved, unpacked, unread, unremoved, unwritten,
 };
 use crate::fs::{PERMISSION_BITS, SHARED_DIRECTORY};
 

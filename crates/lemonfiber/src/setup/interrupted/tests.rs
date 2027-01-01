@@ -1,15 +1,15 @@
 use crate::exit::{shown, success};
 use lemonfiber_core::alert::Appetite;
 use lemonfiber_core::app::Ctx;
-use lemonfiber_core::config::paths::Paths;
 use lemonfiber_core::config::Protocols;
+use lemonfiber_core::config::paths::Paths;
 use lemonfiber_core::instant::Instant;
 use lemonfiber_core::journal::{Change, Kind};
 use lemonfiber_core::platform::Environment;
 use lemonfiber_core::wizard::{Answer, Choice, Library, Phase, Vpn, Wizard};
 
 use super::{about_to, ask_recovery_choice, recover_setup};
-use crate::setup::tests::{ctx, working_ctx, Scripted};
+use crate::setup::tests::{Scripted, ctx, working_ctx};
 
 /// What the interrupted run wrote, read back the way setup's first step reads it.
 fn written(paths: &Paths) -> Vec<String> {

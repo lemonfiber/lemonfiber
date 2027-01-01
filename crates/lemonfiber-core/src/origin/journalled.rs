@@ -25,7 +25,7 @@ use std::path::Path;
 use crate::error::withheld::is_secret;
 
 use super::{Origin, Replaced};
-use crate::journal::{is_sealed, Change, Kind};
+use crate::journal::{Change, Kind, is_sealed};
 
 /// The operation a reversal records its own changes under.
 const UNDO: &str = crate::app::putting_back::OPERATION;

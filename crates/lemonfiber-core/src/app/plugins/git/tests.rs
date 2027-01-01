@@ -3,9 +3,9 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use lemonfiber_fixtures::support::{spoke, Recording};
+use lemonfiber_fixtures::support::{Recording, spoke};
 
-use super::{command, environment, run, run_pinned, ASKING};
+use super::{ASKING, command, environment, run, run_pinned};
 use crate::test_support::a_context;
 
 /// A git that answers every command, remembering what it was run with.

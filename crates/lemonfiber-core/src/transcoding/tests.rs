@@ -1,4 +1,4 @@
-use super::{warn_before_confirming, Playback, Warning};
+use super::{Playback, Warning, warn_before_confirming};
 use crate::platform::Environment;
 use crate::quality::Preset;
 use crate::wizard::Library;

@@ -7,13 +7,13 @@ use lemonfiber_core::device_keys::identity::SETTING;
 use lemonfiber_core::device_keys::metadata::SIGNER;
 use lemonfiber_core::device_keys::run::import_under;
 use lemonfiber_fixtures::attestations::ANDROID_RSA_ROOT;
-use lemonfiber_fixtures::metadata::{entry, payload, Service, SIGNED_AT};
+use lemonfiber_fixtures::metadata::{SIGNED_AT, Service, entry, payload};
 use lemonfiber_fixtures::passwords::a_password;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
+use crate::Seen;
 use crate::surface::Surface;
 use crate::world::World;
-use crate::Seen;
 
 /// The name the phone's key is registered under.
 const PHONE: &str = "pixel";

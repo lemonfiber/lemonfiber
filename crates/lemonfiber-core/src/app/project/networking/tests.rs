@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use lemonfiber_fixtures::networked::Networked;
 use lemonfiber_fixtures::scratch::Scratch;
-use lemonfiber_fixtures::support::{spoke, Scripted};
+use lemonfiber_fixtures::support::{Scripted, spoke};
 use lemonfiber_ports::docker::Network;
 
 use crate::app::{Command, Ctx, Outcome};
@@ -203,9 +203,10 @@ async fn a_rehearsed_start_names_what_it_would_create_and_creates_nothing() {
 
     assert!(networks.made().is_empty());
     assert!(networks.taken().is_empty());
-    assert!(report
-        .is_ok_and(|report| report.networks_recreated == [named(OWN)]
-            && !report.networks_created.is_empty()));
+    assert!(
+        report.is_ok_and(|report| report.networks_recreated == [named(OWN)]
+            && !report.networks_created.is_empty())
+    );
     assert!(kept(&ctx).is_empty());
 }
 
@@ -374,9 +375,11 @@ async fn a_start_whose_networks_cannot_be_kept_for_the_fence_is_refused() {
     let (_dir, ctx) = machine("unkept", &networks);
     let kept_at = crate::app::project::directory(&ctx)
         .map(|directory| directory.join(crate::fence::NETWORKS_HELD));
-    assert!(kept_at
-        .as_ref()
-        .is_some_and(|at| std::fs::create_dir_all(at).is_ok()));
+    assert!(
+        kept_at
+            .as_ref()
+            .is_some_and(|at| std::fs::create_dir_all(at).is_ok())
+    );
 
     assert_eq!(
         started(&ctx).await.err(),
@@ -466,9 +469,11 @@ async fn a_start_whose_project_holds_a_service_twice_is_refused_before_anything_
     let mut register = crate::plugin::Register::empty();
     for plugin in ["comics", "magazines"] {
         let twin = crate::test_support::a_placed("twin", &[], None);
-        assert!(register
-            .record(crate::test_support::an_installed(plugin, vec![twin]))
-            .is_ok());
+        assert!(
+            register
+                .record(crate::test_support::an_installed(plugin, vec![twin]))
+                .is_ok()
+        );
     }
     assert!(
         crate::app::record::keep(crate::app::plugins::kept_at(&ctx).as_deref(), &register).is_ok()

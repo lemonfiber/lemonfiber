@@ -3,13 +3,13 @@
 //! alike: a failure is named after the service the core called, as the core names it.
 
 use lemonfiber_fixtures::upstream::library::FINGERPRINT;
+use lemonfiber_ports::Client;
 use lemonfiber_ports::media::{Format, Kind, TitleKind};
 use lemonfiber_ports::service::{
     AddPlan, Carried, Carrying, Catalogue, CatalogueEntry, Category, Credential, CuratorId,
     DownloadClient, Fulfilling, Importing, Maintenance, MusicQuality, Pipeline, Protocol,
     QualityReleases, Queues, Record, RootFolder, TitleRequest,
 };
-use lemonfiber_ports::Client;
 
 use super::{crosses_alike, curate};
 
@@ -269,9 +269,11 @@ fn the_client_the_cases_register_answers_a_curators_tests_and_files_under_each_c
 
     assert_eq!(answering.port, 8080);
     assert_eq!(categories, vec!["*", "conformance", "tv", "movies"]);
-    assert!(said("version").is_some_and(|version| version
-        .get("version")
-        .is_some_and(serde_json::Value::is_string)));
+    assert!(said("version").is_some_and(|version| {
+        version
+            .get("version")
+            .is_some_and(serde_json::Value::is_string)
+    }));
     assert!(said("queue").is_some() && said("history").is_some());
     assert_eq!(
         said("get_cats").and_then(|cats| cats.get("categories").cloned()),

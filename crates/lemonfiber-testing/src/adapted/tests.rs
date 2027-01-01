@@ -1,8 +1,8 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use lemonfiber_core::config::paths::STARTING_KEPT;
 use lemonfiber_core::config::Settings;
+use lemonfiber_core::config::paths::STARTING_KEPT;
 use lemonfiber_core::plugin::Register;
 use lemonfiber_core::ports::filesystem::{Beneath, Confined, Lying, Readable};
 use lemonfiber_core::ports::http::{Method, Request};
@@ -13,7 +13,7 @@ use super::super::context::a_context;
 use super::super::curators::TELEVISION;
 use super::super::guards::DECLINE;
 use super::super::usenet::{ADAPTER, PLUGIN};
-use super::{asked_at, holding_keys, installed_parts, operation, responded, Adapted, KEY, PORT};
+use super::{Adapted, KEY, PORT, asked_at, holding_keys, installed_parts, operation, responded};
 use lemonfiber_contract::wire;
 
 const MOVED: Adapted = Adapted {
@@ -179,9 +179,11 @@ fn a_context_naming_no_env_file_is_keyed_and_records_no_plugin() {
 
     let key = MOVED.key_at(&ctx).unwrap_or_default();
     assert_eq!(std::fs::read_to_string(key).unwrap_or_default(), KEY);
-    assert!(!directory
-        .join(lemonfiber_core::config::paths::PLUGINS)
-        .exists());
+    assert!(
+        !directory
+            .join(lemonfiber_core::config::paths::PLUGINS)
+            .exists()
+    );
 }
 
 #[test]
@@ -327,9 +329,11 @@ fn keyed_records_the_plugin_and_holds_its_key_without_writing_one() {
         ctx.seams.confined.read(&key, &directory),
         Beneath::Read(KEY.to_owned())
     );
-    assert!(directory
-        .join(lemonfiber_core::config::paths::PLUGINS)
-        .exists());
+    assert!(
+        directory
+            .join(lemonfiber_core::config::paths::PLUGINS)
+            .exists()
+    );
 }
 
 #[test]

@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use lemonfiber_manifest::container::{answering, choices, Setting, Value};
+use lemonfiber_manifest::container::{Setting, Value, answering, choices};
 
 use super::{Unit, Values};
 

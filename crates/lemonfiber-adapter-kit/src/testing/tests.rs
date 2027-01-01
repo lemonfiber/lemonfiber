@@ -1,8 +1,8 @@
 use axum::http::StatusCode;
 
-use super::{answered, answers_under_its_key_alone, asked, request, KEY};
-use crate::tests::{about, statement};
+use super::{KEY, answered, answers_under_its_key_alone, asked, request};
 use crate::Kit;
+use crate::tests::{about, statement};
 
 fn router() -> axum::Router {
     Kit::new(KEY, statement()).router()

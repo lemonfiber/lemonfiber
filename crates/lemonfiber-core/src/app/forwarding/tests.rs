@@ -3,7 +3,7 @@ use std::sync::Arc;
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::support::{Reporting, Tunnel};
 
-use super::{after_start, listening_port, pass, Asking, CameTo, Last, CHECK, RECORD};
+use super::{Asking, CHECK, CameTo, Last, RECORD, after_start, listening_port, pass};
 use crate::app::Ctx;
 use crate::config::Settings;
 use crate::instant::Instant;
@@ -372,9 +372,10 @@ async fn a_port_set_where_nothing_can_be_journalled_says_so() {
         .map(|pass| pass.said())
         .unwrap_or_default();
     assert_eq!(said.len(), 2);
-    assert!(said
-        .last()
-        .is_some_and(|line| line.contains("could not be recorded")));
+    assert!(
+        said.last()
+            .is_some_and(|line| line.contains("could not be recorded"))
+    );
 }
 
 #[tokio::test]

@@ -22,7 +22,7 @@ use std::path::Path;
 
 use lemonfiber_platform::beneath::{self, Kept, Lies, Refusal};
 use lemonfiber_platform::fs;
-use lemonfiber_ports::filesystem::{Beneath, Confined, Fault, Lying, Readable, READ_LIMIT};
+use lemonfiber_ports::filesystem::{Beneath, Confined, Fault, Lying, READ_LIMIT, Readable};
 
 use super::Disk;
 
@@ -267,7 +267,7 @@ const fn kept(readable: Readable) -> Kept {
 }
 
 mod unpacking;
-pub(crate) use unpacking::{unpacked, UNPACKED_AT_MOST};
+pub(crate) use unpacking::{UNPACKED_AT_MOST, unpacked};
 
 #[cfg(test)]
 mod tests;

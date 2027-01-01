@@ -1,5 +1,5 @@
-use super::exec::{refused_exec, spoken, EXEC_SAID_AT_MOST, EXEC_WITHIN};
-use super::{chained, connect, Failure};
+use super::exec::{EXEC_SAID_AT_MOST, EXEC_WITHIN, refused_exec, spoken};
+use super::{Failure, chained, connect};
 use lemonfiber_ports::docker::{Origin, Target};
 
 /// An error with an optional cause, for driving a chain without a socket.

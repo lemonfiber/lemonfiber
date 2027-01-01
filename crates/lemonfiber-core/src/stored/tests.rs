@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use super::{every, stored, Removal};
+use super::{Removal, every, stored};
 use crate::config::paths::Paths;
 
 fn a_layout() -> Paths {

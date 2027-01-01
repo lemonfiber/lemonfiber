@@ -1,6 +1,6 @@
 use super::{
-    recorded, settle, substitute, unfilled, Chosen, LeftBehind, Reaches, Refused, Settled,
-    Substitution, Unfilled, Whose, FILLS_KEY,
+    Chosen, FILLS_KEY, LeftBehind, Reaches, Refused, Settled, Substitution, Unfilled, Whose,
+    recorded, settle, substitute, unfilled,
 };
 use crate::instant::Instant;
 use lemonfiber_manifest::Manifest;

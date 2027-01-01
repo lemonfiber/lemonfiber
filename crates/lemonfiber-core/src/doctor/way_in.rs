@@ -231,7 +231,7 @@ impl WayInCheck {
             Err(why) => {
                 return Verdict::Skipped {
                     reason: why.clone(),
-                }
+                };
             }
         };
         if let Some(waiting) = way.waiting() {

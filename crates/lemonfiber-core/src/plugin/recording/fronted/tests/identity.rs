@@ -4,7 +4,7 @@ use lemonfiber_fixtures::http::{Answer, Fake};
 use serde_json::json;
 
 use super::super::first_run::unfinished;
-use super::{body, engine, failed_at, filing, json_at, posted, recorded, source, FRONTED, MINTED};
+use super::{FRONTED, MINTED, body, engine, failed_at, filing, json_at, posted, recorded, source};
 use crate::ports::http::PROBLEM;
 
 fn identifying() -> String {
@@ -118,8 +118,8 @@ async fn an_adapter_speaking_identity_is_first_run_through_and_asked_with_what_i
 }
 
 #[tokio::test]
-async fn a_source_claimed_over_owner_claim_is_claimed_not_first_run_and_asked_with_minted_credentials(
-) {
+async fn a_source_claimed_over_owner_claim_is_claimed_not_first_run_and_asked_with_minted_credentials()
+ {
     let manifest = identifying().replace(
         "speaks      = [\"identity.source@1\"]",
         "speaks      = [\"identity.source@1\", \"owner.claim@1\"]",

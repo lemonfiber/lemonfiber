@@ -1,12 +1,12 @@
 //! The values a plugin's settings accept and the values of other settings each reference
 //! and secret is read under, held to the rules every manifest is.
 
+use lemonfiber_manifest::container::Value;
 use lemonfiber_manifest::container::choices::{self, Reading};
 use lemonfiber_manifest::container::within;
-use lemonfiber_manifest::container::Value;
 
-use crate::schema::Manifest;
 use crate::Violation;
+use crate::schema::Manifest;
 
 /// Every rule what the manifest declares about choices and needs breaks, each secret's
 /// needs judged in each service that reads it.

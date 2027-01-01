@@ -37,12 +37,12 @@ mod unread;
 mod waiting;
 
 pub use unread::{Because, Unread};
-pub(crate) use waiting::{drained, Ways, GO_AHEAD};
+pub(crate) use waiting::{GO_AHEAD, Ways, drained};
 
+use crate::app::Ctx;
 use crate::app::targets::{
     answered_transfers, chosen_fillers, declared_downloads, project_directory,
 };
-use crate::app::Ctx;
 use crate::dashboard::Protocol;
 use crate::error::Problem;
 use crate::model::LifecycleReport;

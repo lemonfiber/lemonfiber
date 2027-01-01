@@ -41,8 +41,8 @@ use super::command::{
 use super::disturbance::Situation;
 use super::engine::Waiting;
 use super::setup::SetupAction;
-use super::{authoring, plugins};
 use super::{Command, Ctx, Wishing};
+use super::{authoring, plugins};
 
 /// Why a search cannot be rehearsed.
 ///
@@ -75,8 +75,7 @@ const A_RECORDING_IS_THE_RUN: &str = "a recording is what the plugin's services 
      run to what is recorded and writes nothing";
 
 /// Why setting the password cannot be rehearsed.
-pub(super) const A_PASSWORD_IS_TYPED: &str =
-    "a password is what the operator types, and a rehearsal \
+pub(super) const A_PASSWORD_IS_TYPED: &str = "a password is what the operator types, and a rehearsal \
      would take one and throw it away";
 
 /// What a rehearsal means for one command.
@@ -475,7 +474,7 @@ mod withheld;
 
 use choosing::held;
 pub use kept::keeps_its_own_record;
-pub use refusing::{not_taught_yet, verdict, REFUSALS};
+pub use refusing::{REFUSALS, not_taught_yet, verdict};
 pub use withheld::carried;
 /// Whether a command is carried out without what `dispatch` settles about a stack first.
 ///

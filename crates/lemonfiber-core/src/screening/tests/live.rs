@@ -1,7 +1,7 @@
 //! Live TV and a browser play asked through a member's viewing for someone the household
 //! does not hold.
 
-use super::{code, ctx_over, server, FILM, PHONE};
+use super::{FILM, PHONE, code, ctx_over, server};
 use crate::app::{Live, PlayFrom, Viewing};
 use crate::screening::viewed;
 

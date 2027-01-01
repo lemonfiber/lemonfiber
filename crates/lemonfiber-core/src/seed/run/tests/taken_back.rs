@@ -557,9 +557,11 @@ async fn a_curator_key_taken_back_reaches_every_file_that_reads_it() {
         .ok()
         .and_then(|text| crate::plugin::Register::parse(&text).ok())
         .unwrap_or_else(crate::plugin::Register::empty);
-    assert!(register
-        .record(crate::test_support::a_trusted_crossing_reader())
-        .is_ok());
+    assert!(
+        register
+            .record(crate::test_support::a_trusted_crossing_reader())
+            .is_ok()
+    );
     assert!(std::fs::write(&kept, register.to_json().unwrap_or_default()).is_ok());
     let file = env.with_file_name("env").join("reader.env");
     let _ = std::fs::create_dir_all(env.with_file_name("env"));

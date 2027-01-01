@@ -16,7 +16,7 @@
 //! itself, so its route carries the port it declares as the one the proxy answers it on
 //! by no name, and the proxy publishes that port on the household network in its place.
 
-use lemonfiber_manifest::container::{exposes, inside, Reach};
+use lemonfiber_manifest::container::{Reach, exposes, inside};
 use lemonfiber_manifest::{Bind, Service};
 
 use super::installed::{Installed, Reached};

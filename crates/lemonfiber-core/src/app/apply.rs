@@ -33,7 +33,7 @@ use crate::config::store::{self, is_secret};
 use crate::error::codes::setup::{DIR_NOT_MADE, NOT_REVIEWED};
 use crate::error::{Diagnose, Problem, Remedy};
 use crate::instant::Instant;
-use crate::journal::{scrubbed, store_of, Change, Journal, Kind, Seal};
+use crate::journal::{Change, Journal, Kind, Seal, scrubbed, store_of};
 use crate::ports::filesystem::Confined;
 use crate::ports::random::Random;
 use crate::settings::Keeping;

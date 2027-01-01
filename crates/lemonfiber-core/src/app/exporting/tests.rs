@@ -5,9 +5,9 @@ use lemonfiber_fixtures::files::Files;
 use lemonfiber_fixtures::ports::Chance;
 use lemonfiber_fixtures::remembering::Remembering;
 
-use super::{cleared, Exported};
+use super::{Exported, cleared};
 use crate::app::surfacing::Answer;
-use crate::app::{dispatch, Command, Ctx, Exporting, Outcome, Surfacing};
+use crate::app::{Command, Ctx, Exporting, Outcome, Surfacing, dispatch};
 use crate::bundle::Terms;
 use crate::error::codes::bundle::{BUNDLE_LEAK, BUNDLE_NO_MARKS, BUNDLE_UNWRITTEN};
 use crate::test_support::a_context;

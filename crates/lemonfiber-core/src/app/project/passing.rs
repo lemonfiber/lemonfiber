@@ -7,11 +7,11 @@ use std::sync::Mutex;
 
 use lemonfiber_contract::capabilities::stream::guard;
 use lemonfiber_manifest::Manifest;
-use lemonfiber_ports::registry::{is_digest, Image, Tagged, Unanswerable};
+use lemonfiber_ports::registry::{Image, Tagged, Unanswerable, is_digest};
 
 use super::super::Ctx;
 use crate::config::REACH_REGISTRY_KEY;
-use crate::pass::{renewed_as, File, Key, Paths, Renewals, Renewed, KEY_BYTES, PINNED, SERVICE};
+use crate::pass::{File, KEY_BYTES, Key, PINNED, Paths, Renewals, Renewed, SERVICE, renewed_as};
 use crate::ports::filesystem::Readable;
 use crate::project::entry::service_config_dir;
 use crate::stack::RUNNING;
@@ -79,12 +79,12 @@ async fn pinning(ctx: &Ctx) -> Result<String, String> {
         Ok(Some(digest)) => {
             return Err(format!(
                 "the registry named {digest} for {product} {RUNNING}, which is no digest"
-            ))
+            ));
         }
         Ok(None) => {
             return Err(format!(
                 "no image of {product} {RUNNING} is published, so {IMAGELESS}"
-            ))
+            ));
         }
         Err(why) => return Err(unpinned(why)),
     };

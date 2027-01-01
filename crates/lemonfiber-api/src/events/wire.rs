@@ -12,7 +12,7 @@ use lemonfiber_core::dashboard::Snapshot;
 use lemonfiber_core::keys::Scope;
 use lemonfiber_core::logs::Line as LogLine;
 use lemonfiber_core::model::kind::{
-    Kind, ALERT, COPYING, DASHBOARD, HELD, HOUSEHOLD, LOG, NEWS, PLAYING, PLUGINS, PULL, REPLAY,
+    ALERT, COPYING, DASHBOARD, HELD, HOUSEHOLD, Kind, LOG, NEWS, PLAYING, PLUGINS, PULL, REPLAY,
     SETTINGS, START, STEP, WIRING,
 };
 use lemonfiber_core::model::{
@@ -21,7 +21,7 @@ use lemonfiber_core::model::{
 use lemonfiber_core::news::Newest;
 use lemonfiber_core::plugin::Installs;
 use lemonfiber_core::walkthrough::Line as StepLine;
-use schemars::{schema_for, Schema};
+use schemars::{Schema, schema_for};
 use serde::Serialize;
 
 use super::backlog::Replay;

@@ -1,11 +1,11 @@
+use lemonfiber_core::app::Outcome;
 use lemonfiber_core::app::admitting::{Admitted, Answer, Caller, Calling, SignInCode, SignedOut};
 use lemonfiber_core::app::standing::StackStanding;
-use lemonfiber_core::app::Outcome;
 use lemonfiber_core::device_keys::Challenged;
 use lemonfiber_core::instant::Instant;
 use lemonfiber_core::keys::Scope;
 
-use super::super::{shaped, Lines};
+use super::super::{Lines, shaped};
 
 fn admitted(session: &Admitted) -> Lines {
     shaped(&Outcome::Admitting(Answer::Admission(session.clone())))
@@ -56,9 +56,11 @@ fn a_code_says_where_to_approve_it_until_it_waits() {
         lapses_at: at(),
         waiting: "h".to_owned(),
     };
-    assert!(coded(&asked)
-        .text()
-        .contains("Approve ABCD at https://example.org/link."));
+    assert!(
+        coded(&asked)
+            .text()
+            .contains("Approve ABCD at https://example.org/link.")
+    );
     let waiting = SignInCode {
         code: None,
         approve_at: None,

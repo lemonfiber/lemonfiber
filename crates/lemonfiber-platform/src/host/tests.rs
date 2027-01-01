@@ -1,4 +1,4 @@
-use super::{Environment, HostOs, HOST_OS};
+use super::{Environment, HOST_OS, HostOs};
 
 #[test]
 fn linux_splits_on_whether_the_daemon_is_desktop() {

@@ -1,6 +1,6 @@
 use super::{
-    answering, engine, failed_at, json_at, recorded, source, FRONTED, PINNED, REFUSES, WATCH,
-    WATCHING,
+    FRONTED, PINNED, REFUSES, WATCH, WATCHING, answering, engine, failed_at, json_at, recorded,
+    source,
 };
 
 /// `FRONTED` with its upstream run only at the times its schedule names: it publishes no

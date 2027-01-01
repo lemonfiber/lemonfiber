@@ -11,11 +11,11 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 pub use super::waking::Waking;
-use super::{sealing, Kept, Listed, Listing, PushKey, Record, Registered, FILE};
+use super::{FILE, Kept, Listed, Listing, PushKey, Record, Registered, sealing};
 use crate::alert::Alert;
 use crate::app::{Ctx, Outcome};
-use crate::config::store::Failure;
 use crate::config::REACH_WAKING_KEY;
+use crate::config::store::Failure;
 use crate::error::codes::push::{
     BROWSER_PUSH_OFF, NOT_A_PUSH_NAME, PUSH_KEYS_UNREADABLE, PUSH_NAME_TAKEN, PUSH_NOT_HTTPS,
     PUSH_NOT_REGISTERED,

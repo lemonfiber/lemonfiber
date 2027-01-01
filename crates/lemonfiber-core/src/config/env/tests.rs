@@ -1,4 +1,4 @@
-use super::{is_one_line, EnvFile};
+use super::{EnvFile, is_one_line};
 
 /// The settings template a stack on disk ships as an operator's starting point.
 fn example() -> &'static str {

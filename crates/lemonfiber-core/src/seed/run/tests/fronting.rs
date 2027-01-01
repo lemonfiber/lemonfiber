@@ -217,12 +217,14 @@ fn proxied_beside(
     let key = crate::plugin::key_file(&stack, "proxy");
     let _ = std::fs::create_dir_all(key.parent().unwrap_or(&stack));
     let _ = std::fs::write(&key, crate::test_support::CONTRACTED_KEY);
-    assert!(crate::config::store::set(
-        ctx.settings.env_file.as_deref().unwrap_or(project),
-        crate::wiring::FILLS_KEY,
-        "proxy.front=proxy",
-    )
-    .is_ok());
+    assert!(
+        crate::config::store::set(
+            ctx.settings.env_file.as_deref().unwrap_or(project),
+            crate::wiring::FILLS_KEY,
+            "proxy.front=proxy",
+        )
+        .is_ok()
+    );
     let kept = crate::app::targets::beside_env(&ctx, crate::config::paths::PLUGINS);
     let mut register = crate::plugin::Register::empty();
     for one in installed {
@@ -242,10 +244,12 @@ async fn the_proxy_is_applied_again_over_what_is_installed_and_read_back() {
     let ctx = proxied_beside(&project, http.clone(), installed(true));
 
     assert_eq!(refront(&ctx).await, Some(State::Wired));
-    assert!(applied(&http)
-        .iter()
-        .all(|table| table.routes.contains(&comics_route())
-            && table.routes.iter().all(|route| route.host != "proxy")));
+    assert!(
+        applied(&http)
+            .iter()
+            .all(|table| table.routes.contains(&comics_route())
+                && table.routes.iter().all(|route| route.host != "proxy"))
+    );
     assert_eq!(served(&ctx).await, vec![comics_route()]);
 }
 

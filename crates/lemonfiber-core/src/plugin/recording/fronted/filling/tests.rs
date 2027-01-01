@@ -2,7 +2,7 @@ use std::path::Path;
 
 use lemonfiber_contract::adapter::UPSTREAM_FILE;
 use lemonfiber_fixtures::support::FixedRandom;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use super::Filling;
 use crate::plugin::program::Throwaway;
@@ -298,9 +298,11 @@ fn each_minted_credential_is_kept_with_its_lower_case_sha256() {
         return;
     };
     let mut filling = filler.filling();
-    assert!(filling
-        .filled(&json!(["{minted}", "{minted:upstream:key}"]))
-        .is_ok());
+    assert!(
+        filling
+            .filled(&json!(["{minted}", "{minted:upstream:key}"]))
+            .is_ok()
+    );
     let hashed = crate::secret::render(
         ring::digest::digest(&ring::digest::SHA256, MINTED.as_bytes()).as_ref(),
     );

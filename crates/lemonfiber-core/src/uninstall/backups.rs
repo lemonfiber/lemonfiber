@@ -5,7 +5,7 @@ use std::path::Path;
 use serde::Serialize;
 
 use crate::app::engine::LOCKFILE;
-use crate::backup::run::spared::{spared, NOTED};
+use crate::backup::run::spared::{NOTED, spared};
 use crate::config::paths::Paths;
 use crate::instant::Instant;
 

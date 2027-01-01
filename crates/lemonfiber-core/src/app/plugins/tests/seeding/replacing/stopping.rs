@@ -6,8 +6,8 @@ use std::sync::Mutex;
 use lemonfiber_ports::process::Failure;
 
 use super::*;
-use crate::ports::docker::{Health, Lifecycle};
 use crate::ports::Runner;
+use crate::ports::docker::{Health, Lifecycle};
 use lemonfiber_fixtures::support::Reporting;
 
 /// What the upstream's settings held as the engine was told each thing.

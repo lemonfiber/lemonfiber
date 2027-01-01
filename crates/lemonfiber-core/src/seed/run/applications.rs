@@ -5,9 +5,9 @@
 
 use lemonfiber_contract::capabilities::indexer::search;
 
-use super::connecting::{pairings, Cleared, Connection};
 use super::Ctx;
-use crate::app::targets::{spoken, Spoken};
+use super::connecting::{Cleared, Connection, pairings};
+use crate::app::targets::{Spoken, spoken};
 use crate::ports::service::Application;
 use crate::wiring::{Filler, Fillers};
 

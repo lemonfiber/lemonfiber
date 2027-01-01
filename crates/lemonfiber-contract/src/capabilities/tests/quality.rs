@@ -1,8 +1,8 @@
 //! `quality.sync` across its contract: one script run against a quality sync in process
 //! and through the contract, which must answer alike and be told alike.
 
-use lemonfiber_ports::media::preset::Preset;
 use lemonfiber_ports::media::Kind;
+use lemonfiber_ports::media::preset::Preset;
 use lemonfiber_ports::service::{Profiled, Syncing};
 
 use super::{crosses_alike, sync};

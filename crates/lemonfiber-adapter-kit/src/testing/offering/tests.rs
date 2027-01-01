@@ -7,8 +7,8 @@ use lemonfiber_ports::service::Failure;
 use serde_json::json;
 
 use super::unborne;
-use crate::testing::KEY;
 use crate::Kit;
+use crate::testing::KEY;
 
 const WATCH_WITHHELD: &[Reasoned] = &[Reasoned {
     operation: fetch::watch::OPERATION,

@@ -10,8 +10,8 @@ use crate::ports::service::{Detail, Found, MediaStatus, Page, Season};
 use crate::test_support::requests::{answered, intake, unavailable};
 use crate::wishing::place::Place;
 use crate::wishing::tests::{
-    about, account, asked_about, asked_for, call, code, ctx_over, ctx_running, found, house, rated,
-    titled_as, Route,
+    Route, about, account, asked_about, asked_for, call, code, ctx_over, ctx_running, found, house,
+    rated, titled_as,
 };
 
 /// A title the search finds.

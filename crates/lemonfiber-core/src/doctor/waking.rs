@@ -11,10 +11,10 @@ use lemonfiber_contract::capabilities::network::egress as guard;
 use lemonfiber_contract::capabilities::subtitles::fetch;
 
 use super::{Category, Check, Finding, Reported, Verdict};
-use crate::app::command::{Hostable, HOSTABLE};
-use crate::app::hosting::judging::{judged, Judged};
+use crate::app::command::{HOSTABLE, Hostable};
+use crate::app::hosting::judging::{Judged, judged};
 use crate::app::hosting::{meant_to_end, settled};
-use crate::app::{boot, Ctx};
+use crate::app::{Ctx, boot};
 use crate::error::codes::host::{BOOT_NOT_BACK, JOB_NOT_RUNNING, JOB_NOT_WAKING};
 use crate::error::{Problem, Remedy};
 use crate::model::{BootOutcome, BootReport, HostedWakes, Hosting, WakesState};

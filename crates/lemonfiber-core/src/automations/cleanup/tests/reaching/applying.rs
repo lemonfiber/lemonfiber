@@ -175,9 +175,11 @@ async fn an_apply_once_nothing_matches_is_refused_saying_so() {
     let refused = super::super::super::answered(&ctx, CleanupAction::Apply { id }).await;
     let detail = refused.err().map(|problem| (problem.code, problem.detail));
     assert_eq!(detail.as_ref().map(|(code, _)| *code), Some(PLAN_CHANGED));
-    assert!(detail
-        .and_then(|(_, said)| said)
-        .is_some_and(|said| said.contains("nothing matches now")));
+    assert!(
+        detail
+            .and_then(|(_, said)| said)
+            .is_some_and(|said| said.contains("nothing matches now"))
+    );
 }
 
 #[tokio::test]

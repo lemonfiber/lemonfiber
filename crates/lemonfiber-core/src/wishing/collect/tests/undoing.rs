@@ -9,12 +9,12 @@ use lemonfiber_fixtures::ports::Stopped;
 use lemonfiber_fixtures::typing::Typing;
 use lemonfiber_fixtures::walking::Walking;
 
-use super::flows::{asked, candidate, ctx, curator, journalled, kept, sent, the_house, ALBUM};
-use crate::app::putting_back::{Agreed, Became, Reversal, EVERYTHING};
-use crate::app::{dispatch, Command, Ctx, Outcome};
+use super::flows::{ALBUM, asked, candidate, ctx, curator, journalled, kept, sent, the_house};
+use crate::app::putting_back::{Agreed, Became, EVERYTHING, Reversal};
+use crate::app::{Command, Ctx, Outcome, dispatch};
 use crate::collected::store::Standing;
-use crate::error::codes::undo::{DELETES_FILES, DELETION_MOVED};
 use crate::error::Problem;
+use crate::error::codes::undo::{DELETES_FILES, DELETION_MOVED};
 use crate::ports::occupancy::Occupant;
 use crate::ports::service::CandidateState;
 use crate::test_support::adapted::{answered, taken, unavailable};

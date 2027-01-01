@@ -5,7 +5,7 @@
 //! the operator's go-ahead back from the commands that already answer twice.
 
 use super::super::command::{Gathering, MigrateAction, Restoring};
-use super::super::{repair, restore, update, Command, Ctx};
+use super::super::{Command, Ctx, repair, restore, update};
 
 /// The command as this run should carry it out.
 ///

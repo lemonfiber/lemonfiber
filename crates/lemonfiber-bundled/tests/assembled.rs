@@ -275,10 +275,12 @@ fn the_embedded_gluetun_declares_its_wireguard_key_as_its_own() {
             .and_then(Value::as_str),
         Some("gluetun")
     );
-    assert!(declared
-        .and_then(|secret| secret.get("why"))
-        .and_then(Value::as_str)
-        .is_some_and(|why| !why.is_empty()));
+    assert!(
+        declared
+            .and_then(|secret| secret.get("why"))
+            .and_then(Value::as_str)
+            .is_some_and(|why| !why.is_empty())
+    );
 }
 
 /// The `[plugin].id` of every plugin in the catalogue with a service speaking `facet`.

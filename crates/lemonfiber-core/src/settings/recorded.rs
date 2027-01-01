@@ -1,7 +1,7 @@
 use crate::app::Ctx;
 use crate::config::env::EnvFile;
 
-use super::{legacy, Stores};
+use super::{Stores, legacy};
 
 /// What this run reads as recorded: the stores, and lemonfiber's own lines of the
 /// environment file, which hold no setting and no secret.

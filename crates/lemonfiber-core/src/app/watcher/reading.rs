@@ -1,8 +1,8 @@
 //! `lemonfiber watcher`: what the outside watcher sees, beside what each of its monitors
 //! covers.
 
-use crate::app::here::Here;
 use crate::app::Ctx;
+use crate::app::here::Here;
 use crate::error::Problem;
 use crate::instant::Instant;
 use crate::model::{Heartbeat, WatchState, WatchedTarget, WatcherReport};
@@ -11,7 +11,7 @@ use crate::ports::service::{Covers, Monitor, MonitorState};
 use lemonfiber_contract::capabilities::status::watch::CAPABILITY;
 
 use super::covering::wanted;
-use super::kept::{read, Kept, Made};
+use super::kept::{Kept, Made, read};
 
 /// Why a watcher is answered blind where it says it does not answer and not why.
 const UNSAID: &str = "it says it does not answer";
@@ -80,7 +80,7 @@ async fn seen(watcher: &dyn crate::ports::service::Monitoring) -> Result<Vec<Mon
     match watcher.reachable().await {
         Err(failure) => return Err(failure.to_string()),
         Ok(reach) if !reach.reachable => {
-            return Err(reach.why.unwrap_or_else(|| UNSAID.to_owned()))
+            return Err(reach.why.unwrap_or_else(|| UNSAID.to_owned()));
         }
         Ok(_) => {}
     }

@@ -1,4 +1,4 @@
-use super::{fingerprint_of, host_of, is_a_browsers, named_host, Listed, Record};
+use super::{Listed, Record, fingerprint_of, host_of, is_a_browsers, named_host};
 
 /// What a listing shows of a record holds no key.
 #[test]
@@ -60,9 +60,10 @@ fn the_host_is_the_host_alone() {
 fn a_fingerprint_is_sixteen_digits_of_the_whole_address() {
     let one = fingerprint_of("https://push.example/abc");
     assert_eq!(one.len(), 16);
-    assert!(one
-        .chars()
-        .all(|digit| matches!(digit, '0'..='9' | 'a'..='f')));
+    assert!(
+        one.chars()
+            .all(|digit| matches!(digit, '0'..='9' | 'a'..='f'))
+    );
     assert_ne!(one, fingerprint_of("https://push.example/abd"));
 }
 

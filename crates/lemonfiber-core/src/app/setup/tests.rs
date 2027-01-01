@@ -1,10 +1,10 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use super::{guarded, progress_at, resume, Applying};
+use super::{Applying, guarded, progress_at, resume};
 use crate::alert::Appetite;
 use crate::config::paths::{Paths, SECRETS};
-use crate::config::{store, Protocols};
+use crate::config::{Protocols, store};
 use crate::error::codes::setup::GUARD_UNANSWERED;
 use crate::platform::Environment;
 use crate::stack::Source;

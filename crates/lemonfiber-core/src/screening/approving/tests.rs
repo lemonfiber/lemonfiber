@@ -285,9 +285,10 @@ async fn a_member_past_the_codes_a_period_allows_waits_and_other_members_do_not(
             .as_deref(),
         Some("PLAY-24")
     );
-    assert!(held
-        .and_then(|problem| problem.retry_after)
-        .is_some_and(|seconds| seconds > 0));
+    assert!(
+        held.and_then(|problem| problem.retry_after)
+            .is_some_and(|seconds| seconds > 0)
+    );
     assert_eq!(
         media::served(&transport.requests(), "approve_code").len(),
         10

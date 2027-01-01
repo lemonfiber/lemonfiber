@@ -2,8 +2,8 @@
 
 use lemonfiber_core::model::RunReport;
 
-use super::news::moment;
 use super::Lines;
+use super::news::moment;
 
 /// Whether it ran and how that run ended, why nothing was looked at, or that nothing was
 /// due.

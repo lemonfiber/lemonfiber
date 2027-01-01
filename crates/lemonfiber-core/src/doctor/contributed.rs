@@ -25,10 +25,10 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
-use lemonfiber_plugin::extension;
 use lemonfiber_plugin::Contribution;
+use lemonfiber_plugin::extension;
 
-use super::asking::{put, Asks};
+use super::asking::{Asks, put};
 use super::{Category, Check, Finding, Reported, Verdict};
 use crate::error::codes::plugin::CONTRIBUTED_FAILED;
 use crate::error::{Problem, Remedy, State};

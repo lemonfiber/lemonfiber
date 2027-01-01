@@ -6,7 +6,7 @@ use lemonfiber_core::model::{
 };
 use lemonfiber_core::rating::Rated;
 use lemonfiber_core::trace::{
-    Confidence, Coverage, Outcome as TraceOutcome, Part, Stage, HISTORY_HORIZON,
+    Confidence, Coverage, HISTORY_HORIZON, Outcome as TraceOutcome, Part, Stage,
 };
 
 mod entered;

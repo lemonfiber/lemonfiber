@@ -1,4 +1,4 @@
-use super::{answered, asking, Asking, Choice, ASK_TO_WAIT};
+use super::{ASK_TO_WAIT, Asking, Choice, answered, asking};
 
 /// An operator who typed `--wait` has decided; asking again would be asking a
 /// question they have already answered.

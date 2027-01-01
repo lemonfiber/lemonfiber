@@ -13,7 +13,7 @@ use lemonfiber_core::screening::Renewed;
 
 use super::held::titled;
 use super::news::moment;
-use super::{qr, Lines};
+use super::{Lines, qr};
 
 /// One title, its details and where it is served.
 pub(super) fn title(report: &TitleReport) -> Lines {

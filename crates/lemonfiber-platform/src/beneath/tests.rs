@@ -2,8 +2,8 @@ use std::ffi::OsStr;
 use std::path::Path;
 
 use super::{
-    bytes, created, lies, made, make, moved, removed, replaced, staging, steps, unpacked_directory,
-    unpacked_file, Kept, Lies, Refusal,
+    Kept, Lies, Refusal, bytes, created, lies, made, make, moved, removed, replaced, staging,
+    steps, unpacked_directory, unpacked_file,
 };
 use crate::fs::{OWNER_DIRECTORY, OWNER_FILE, SHARED_DIRECTORY, SHARED_FILE};
 use crate::scratch::Scratch;

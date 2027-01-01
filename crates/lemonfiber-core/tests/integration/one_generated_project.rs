@@ -13,13 +13,13 @@ use std::fs;
 use std::net::{IpAddr, Ipv4Addr};
 use std::path::{Path, PathBuf};
 
-use lemonfiber_core::fence::{expected, Answered};
+use lemonfiber_core::fence::{Answered, expected};
 use lemonfiber_core::plugin::Installed;
-use lemonfiber_core::project::{generated, Project, Reading};
+use lemonfiber_core::project::{Project, Reading, generated};
 use lemonfiber_core::topology::Placed;
 use lemonfiber_core::wiring::Chosen;
-use lemonfiber_manifest::container::Posture;
 use lemonfiber_manifest::Manifest;
+use lemonfiber_manifest::container::Posture;
 use serde_norway::Value;
 
 /// The stack this repository carries.

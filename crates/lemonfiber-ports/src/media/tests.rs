@@ -1,4 +1,4 @@
-use super::{offered, Kind, TitleKind, AUDIOBOOKS, BOOKS, COMICS, MEDIA, MUSIC, PODCASTS};
+use super::{AUDIOBOOKS, BOOKS, COMICS, Kind, MEDIA, MUSIC, PODCASTS, TitleKind, offered};
 
 fn declared(of: &[&str]) -> Vec<String> {
     of.iter().map(|&media| media.to_owned()).collect()
@@ -115,9 +115,11 @@ fn every_kind_of_title_is_written_as_the_media_type_it_names() {
             Some(serde_json::Value::String(kind.media_type().to_owned()))
         );
     }
-    assert!(TitleKind::CURATED
-        .iter()
-        .all(|kind| TitleKind::ALL.contains(kind)));
+    assert!(
+        TitleKind::CURATED
+            .iter()
+            .all(|kind| TitleKind::ALL.contains(kind))
+    );
 }
 
 #[test]

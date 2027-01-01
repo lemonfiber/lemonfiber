@@ -26,8 +26,8 @@ use async_trait::async_trait;
 use base64::Engine as _;
 use lemonfiber_ports::http::{Http, Method, Request, Response};
 use lemonfiber_ports::registry::{
-    is_digest, Built, Certified, Image, Offered, Registry, Tagged, Unanswerable, DEFAULT_REGISTRY,
-    DEFAULT_REGISTRY_HOST, DEFAULT_REGISTRY_LIBRARY, REVISION,
+    Built, Certified, DEFAULT_REGISTRY, DEFAULT_REGISTRY_HOST, DEFAULT_REGISTRY_LIBRARY, Image,
+    Offered, REVISION, Registry, Tagged, Unanswerable, is_digest,
 };
 
 mod building;

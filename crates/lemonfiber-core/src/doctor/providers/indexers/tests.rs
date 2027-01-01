@@ -2,7 +2,7 @@ use crate::instant::Instant;
 use crate::ports::service::Limits;
 
 use super::{
-    findings, Duration, IndexerUse, Verdict, INDEXERS_ALL_FAILING, INDEXER_CAPPED, INDEXER_RESTED,
+    Duration, INDEXER_CAPPED, INDEXER_RESTED, INDEXERS_ALL_FAILING, IndexerUse, Verdict, findings,
 };
 
 /// An indexer answering normally.

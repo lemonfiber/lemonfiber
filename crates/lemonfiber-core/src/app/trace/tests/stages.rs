@@ -117,10 +117,12 @@ fn a_grab_that_never_reached_the_queue_is_stuck_at_grabbed() {
         frags(vec![event(Outcome::Grabbed)], Vec::new(), None),
     );
     assert_eq!(report.furthest, Stage::Grabbed);
-    assert!(report
-        .stall
-        .as_deref()
-        .is_some_and(|reason| reason.contains("download client never took it")));
+    assert!(
+        report
+            .stall
+            .as_deref()
+            .is_some_and(|reason| reason.contains("download client never took it"))
+    );
 }
 
 #[test]
@@ -157,10 +159,12 @@ fn a_stuck_queue_item_stalls_whatever_stage_it_reached() {
             None,
         ),
     );
-    assert!(report
-        .stall
-        .as_deref()
-        .is_some_and(|reason| reason.contains("not progressing")));
+    assert!(
+        report
+            .stall
+            .as_deref()
+            .is_some_and(|reason| reason.contains("not progressing"))
+    );
 }
 
 #[test]
@@ -203,10 +207,12 @@ fn imported_but_absent_from_the_library_stalls_as_not_scanned() {
     );
     assert_eq!(report.furthest, Stage::Imported);
     assert_eq!(report.confidence, crate::trace::Confidence::Certain);
-    assert!(report
-        .stall
-        .as_deref()
-        .is_some_and(|reason| reason.contains("has not been scanned")));
+    assert!(
+        report
+            .stall
+            .as_deref()
+            .is_some_and(|reason| reason.contains("has not been scanned"))
+    );
 }
 
 #[test]
@@ -223,14 +229,18 @@ fn a_library_match_for_an_unmonitored_item_is_a_disagreement_not_availability() 
     );
     assert_eq!(report.furthest, Stage::NotMonitored);
     assert_eq!(report.confidence, crate::trace::Confidence::Certain);
-    assert!(report
-        .stall
-        .as_deref()
-        .is_some_and(|reason| reason.contains("nobody has asked")));
-    assert!(report
-        .findings
-        .iter()
-        .any(|finding| finding.contains("no service is monitoring it")));
+    assert!(
+        report
+            .stall
+            .as_deref()
+            .is_some_and(|reason| reason.contains("nobody has asked"))
+    );
+    assert!(
+        report
+            .findings
+            .iter()
+            .any(|finding| finding.contains("no service is monitoring it"))
+    );
 }
 
 #[test]
@@ -273,10 +283,12 @@ fn an_unreadable_history_is_not_read_as_never_found() {
     );
     assert_eq!(report.furthest, Stage::Monitored);
     assert!(report.stall.is_none());
-    assert!(report
-        .findings
-        .iter()
-        .any(|finding| finding.contains("history could not be read")));
+    assert!(
+        report
+            .findings
+            .iter()
+            .any(|finding| finding.contains("history could not be read"))
+    );
 }
 
 #[test]
@@ -301,8 +313,10 @@ fn an_unreadable_queue_does_not_prove_a_grab_stuck() {
     );
     assert_eq!(report.furthest, Stage::Grabbed);
     assert!(report.stall.is_none());
-    assert!(report
-        .findings
-        .iter()
-        .any(|finding| finding.contains("queue could not be read")));
+    assert!(
+        report
+            .findings
+            .iter()
+            .any(|finding| finding.contains("queue could not be read"))
+    );
 }

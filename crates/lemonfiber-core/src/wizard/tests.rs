@@ -3,11 +3,11 @@ use crate::test_support::a_fresh_write;
 use std::path::PathBuf;
 
 use super::{
-    described, offer_setup, Answer, Choice, Guarded, Library, Phase, Progress, Recovery,
-    Resolution, Status, Step, Vpn, Wizard,
+    Answer, Choice, Guarded, Library, Phase, Progress, Recovery, Resolution, Status, Step, Vpn,
+    Wizard, described, offer_setup,
 };
-use crate::config::env::EnvFile;
 use crate::config::Protocols;
+use crate::config::env::EnvFile;
 use crate::journal::{Action, Change, Journal, Kind, Undo};
 use crate::platform::Environment;
 

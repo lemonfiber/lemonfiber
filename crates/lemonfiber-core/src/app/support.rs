@@ -21,8 +21,8 @@ use crate::bundle::Contents;
 use crate::error::{Code, Problem, Remedy, State};
 use crate::model::Octets;
 
-use super::bundle::{collect, measure, unconfirmed, without_marks, write, Wanted};
 use super::Ctx;
+use super::bundle::{Wanted, collect, measure, unconfirmed, without_marks, write};
 use crate::error::codes::bundle::{BUNDLE_NOT_HELD, NOWHERE_HELD, NOWHERE_TO_KEEP};
 
 /// Every refusal asking for a kept bundle by name answers with, which a client names by

@@ -17,7 +17,7 @@ use common::stack::project;
 use std::path::Path;
 
 use crate::common;
-use lemonfiber_core::app::{dispatch, BandwidthAsked, Command, Ctx, Outcome};
+use lemonfiber_core::app::{BandwidthAsked, Command, Ctx, Outcome, dispatch};
 use lemonfiber_core::bandwidth::Restraint;
 use lemonfiber_core::error::codes::rate::NOTHING_TO_LIMIT;
 use lemonfiber_core::error::codes::stack::STACK_UNREADABLE;

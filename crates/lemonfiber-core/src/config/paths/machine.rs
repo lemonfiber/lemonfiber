@@ -4,7 +4,7 @@
 
 use std::path::PathBuf;
 
-use super::{Paths, AUTOSTART, BOOT, RUN_LOCKS, SCHEDULED, WAKES};
+use super::{AUTOSTART, BOOT, Paths, RUN_LOCKS, SCHEDULED, WAKES};
 
 impl Paths {
     /// The operator's autostart answer: whether they asked for the stack to come

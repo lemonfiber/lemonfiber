@@ -1,7 +1,7 @@
-use super::{every, Read};
+use super::{Read, every};
 use crate::read::table::{
-    self, Wanted, ASKABLE_POSTER, BACKDROP, BUNDLE, LOGS, OFFERED, POSTER, REQUEST_POSTER,
-    THE_STACK, THIS_BINARY,
+    self, ASKABLE_POSTER, BACKDROP, BUNDLE, LOGS, OFFERED, POSTER, REQUEST_POSTER, THE_STACK,
+    THIS_BINARY, Wanted,
 };
 
 /// The read served at `path`, as it is published.
@@ -162,8 +162,8 @@ fn however_a_read_is_asked_it_answers_under_a_published_kind() {
 /// answer a key with the record it settles.
 #[test]
 fn no_read_is_an_act_on_a_plugin() {
-    use lemonfiber_core::app::plugins::Asked;
     use lemonfiber_core::app::Command;
+    use lemonfiber_core::app::plugins::Asked;
     let asked = every_asking();
     let mut reached = 0;
     let mut listed = 0;

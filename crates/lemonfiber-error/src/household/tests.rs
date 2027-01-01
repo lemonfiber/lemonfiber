@@ -1,5 +1,5 @@
-use super::{spoken, Obstacle, Words, FAULT, FAULT_REMEDY, TOLD};
-use crate::codes::{every_declared, play, serve, wish, Household};
+use super::{FAULT, FAULT_REMEDY, Obstacle, TOLD, Words, spoken};
+use crate::codes::{Household, every_declared, play, serve, wish};
 use crate::{Code, Problem, Remedy, State, Stepped};
 
 /// A fault of the stack reads as not working right now, with whoever runs the house told.
@@ -105,9 +105,11 @@ fn a_sentence_that_says_the_operator_was_told_tells_them() {
         .map(|declared| (declared.code(), Words::of(declared.code())))
         .filter(|(_, words)| words.said.replace("being told", "").contains(" told"))
         .collect();
-    assert!(promised
-        .iter()
-        .any(|(code, words)| words.said != FAULT && *code == play::SERVER_SILENT));
+    assert!(
+        promised
+            .iter()
+            .any(|(code, words)| words.said != FAULT && *code == play::SERVER_SILENT)
+    );
     for (code, words) in promised {
         assert!(words.told, "{code} says it was told and tells nobody");
         assert!(words.said.contains(TOLD), "{code}: {}", words.said);

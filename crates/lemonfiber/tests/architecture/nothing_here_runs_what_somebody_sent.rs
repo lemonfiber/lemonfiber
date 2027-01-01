@@ -35,7 +35,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::refused::{banned, belongs, family, resolved, RUNNING};
+use crate::refused::{RUNNING, banned, belongs, family, resolved};
 use crate::source_tree::shipped;
 
 /// Words an operator-facing surface would use if some part of a plugin executed.

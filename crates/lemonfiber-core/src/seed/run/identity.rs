@@ -9,9 +9,9 @@
 //! here changing, which is the test of whether the wiring was really converted.
 
 use super::Ctx;
-use crate::app::credentials::pending::{pending, promoted, settle};
 use crate::app::credentials::Replacing;
-use crate::app::targets::{record_secret, recorded_secret, MediaServer};
+use crate::app::credentials::pending::{pending, promoted, settle};
+use crate::app::targets::{MediaServer, record_secret, recorded_secret};
 use crate::instant::Instant;
 
 /// The media server's administrator, as the first half of the identity left it: how the

@@ -1,4 +1,4 @@
-use super::{all, every, Accepts, Errand, Given, Going, Needs, Outcome, Stage, KEY, LINES};
+use super::{Accepts, Errand, Given, Going, KEY, LINES, Needs, Outcome, Stage, all, every};
 use crate::acting::offer::OFFERED as KEYED;
 use lemonfiber::reaching::{ACTS, ALSO};
 use lemonfiber_api::actions::{

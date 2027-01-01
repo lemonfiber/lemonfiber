@@ -1,4 +1,4 @@
-use super::{found, held, taken, unwatched, updates, Read, UNRECORDED};
+use super::{Read, UNRECORDED, found, held, taken, unwatched, updates};
 use crate::app::plugins::MoveOffered;
 use crate::doctor::{Category, Finding, Verdict};
 use crate::plugin::{Changed, Restored, Update, Verification};

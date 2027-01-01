@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use super::{conformance, files, path_item, DIRECTORY};
+use super::{DIRECTORY, conformance, files, path_item};
 
 /// The committed documents are exactly what the types generate: run `just capability-contracts`
 /// after changing a capability.
@@ -83,13 +83,15 @@ fn every_operation_has_a_case_and_every_adapter_refuses_a_call_without_its_key()
             .map(|operation| operation.filed.len() + usize::from(operation.asks_its_own_case()))
             .sum();
         assert_eq!(cases.len(), asked + capability.steps.len() + 1);
-        assert!(cases
-            .iter()
-            .filter(|case| case.get("media_type").is_some())
-            .all(|case| case
-                .pointer("/case")
-                .and_then(serde_json::Value::as_str)
-                .is_some_and(|named| named.contains("-answers-"))));
+        assert!(
+            cases
+                .iter()
+                .filter(|case| case.get("media_type").is_some())
+                .all(|case| case
+                    .pointer("/case")
+                    .and_then(serde_json::Value::as_str)
+                    .is_some_and(|named| named.contains("-answers-")))
+        );
         assert!(cases.iter().any(|case| {
             case.pointer("/keyed") == Some(&serde_json::Value::Bool(false))
                 && case.pointer("/expect/status/0") == Some(&serde_json::json!(401))
@@ -180,9 +182,11 @@ fn an_operation_publishes_the_bound_its_answer_is_held_to() {
             })
     };
     assert_eq!(largest("title"), Some(crate::client::LARGEST.into()));
-    assert!(largest("picture")
-        .and_then(|bound| bound.as_u64())
-        .is_some_and(|bound| bound > 2 * 1024 * 1024 * 4 / 3));
+    assert!(
+        largest("picture")
+            .and_then(|bound| bound.as_u64())
+            .is_some_and(|bound| bound > 2 * 1024 * 1024 * 4 / 3)
+    );
 }
 
 #[test]
@@ -204,8 +208,10 @@ fn an_operation_publishes_how_long_its_answer_is_awaited() {
         deadline(solver(), "answers"),
         Some(crate::client::DEADLINE.as_secs())
     );
-    assert!(deadline(solver(), "solve")
-        .is_some_and(|seconds| seconds > crate::client::DEADLINE.as_secs()));
+    assert!(
+        deadline(solver(), "solve")
+            .is_some_and(|seconds| seconds > crate::client::DEADLINE.as_secs())
+    );
 }
 
 /// Where an answer holds a credential the upstream issues is published with its operation,

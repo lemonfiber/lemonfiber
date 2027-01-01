@@ -1,8 +1,8 @@
 //! What a start at boot leaves out while an install waits for its answer.
 
-use super::{offered, Offline};
-use crate::app::engine::{estimating, resolved};
+use super::{Offline, offered};
 use crate::app::Ctx;
+use crate::app::engine::{estimating, resolved};
 use crate::error::Problem;
 
 /// What a start at boot starts while installs wait: every service the forms hold, those an

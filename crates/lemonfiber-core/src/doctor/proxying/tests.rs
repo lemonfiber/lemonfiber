@@ -1,4 +1,4 @@
-use super::{ProxyCheck, CHECK};
+use super::{CHECK, ProxyCheck};
 use crate::doctor::{Check, Verdict};
 
 async fn said(check: ProxyCheck) -> Vec<(String, Verdict)> {

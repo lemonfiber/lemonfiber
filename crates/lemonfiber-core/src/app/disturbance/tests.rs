@@ -1,8 +1,8 @@
 use super::*;
-use crate::app::engine::Waiting;
-use crate::app::plugins::Asked;
 use crate::app::Restarting;
 use crate::app::Teardown;
+use crate::app::engine::Waiting;
+use crate::app::plugins::Asked;
 
 /// A patience unlike any default, so a length read from it cannot be a
 /// constant that happens to match.

@@ -1,8 +1,8 @@
 use super::{
-    for_key, marking, or_refused, over, subjects, taking, Choice, Chooser, Command, Fills, Offer,
-    Over, Press, Stage, Taken, OFFERED, WHOLE,
+    Choice, Chooser, Command, Fills, OFFERED, Offer, Over, Press, Stage, Taken, WHOLE, for_key,
+    marking, or_refused, over, subjects, taking,
 };
-use lemonfiber_api::actions::{named, Arguments, OFFERED as WEB};
+use lemonfiber_api::actions::{Arguments, OFFERED as WEB, named};
 use lemonfiber_core::model::{FormReport, FormsReport};
 
 /// A stack declaring two forms, as a listing shows them.

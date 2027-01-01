@@ -29,11 +29,11 @@ pub use lemonfiber_ports::fingerprint::fingerprint;
 
 pub use granting::{Ended, Given, GrantState, Granted, Revoked};
 pub(crate) use held::MEDIA_SERVER_ADMIN_PASSWORD_NAME;
-pub(crate) use held::{account, names_an_account};
 pub use held::{
-    catalogue, read_by_lemonfiber, Consumer, Entry, Needed, Origin, Reached, CATALOGUE,
-    VPN_PRIVATE_KEY,
+    CATALOGUE, Consumer, Entry, Needed, Origin, Reached, VPN_PRIVATE_KEY, catalogue,
+    read_by_lemonfiber,
 };
+pub(crate) use held::{account, names_an_account};
 pub use protection::Protection;
 pub use rotation::{Propagation, Reach, Rotation, Settled};
 

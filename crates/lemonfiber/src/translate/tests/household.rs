@@ -74,11 +74,13 @@ fn a_shelf_with_no_count_takes_the_one_both_surfaces_share() {
 fn a_count_outside_what_one_shelf_shows_is_refused_at_either_end() {
     let ceiling = lemonfiber_api::read::table::MOST_AT_ONCE;
     assert!(super::super::held(whom(Some("Ada".to_owned()), false), counted(Some(0))).is_err());
-    assert!(super::super::held(
-        whom(Some("Ada".to_owned()), false),
-        counted(Some(ceiling + 1))
-    )
-    .is_err());
+    assert!(
+        super::super::held(
+            whom(Some("Ada".to_owned()), false),
+            counted(Some(ceiling + 1))
+        )
+        .is_err()
+    );
     assert!(
         super::super::held(whom(Some("Ada".to_owned()), false), counted(Some(ceiling))).is_ok()
     );

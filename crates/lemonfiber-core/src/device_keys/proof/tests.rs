@@ -1,4 +1,4 @@
-use super::{Mint, CLAIM, FORM, KEY};
+use super::{CLAIM, FORM, KEY, Mint};
 use crate::device_keys::encoded;
 use crate::device_keys::testing::{pair, public, signed};
 

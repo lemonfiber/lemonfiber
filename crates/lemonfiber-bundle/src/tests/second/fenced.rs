@@ -1,4 +1,4 @@
-use super::{bundle, catalogue, files, refused, PART, TABLES};
+use super::{PART, TABLES, bundle, catalogue, files, refused};
 use crate::read;
 
 /// The fence's image as the bundle pins it, before the pins.

@@ -11,18 +11,18 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use lemonfiber_core::app::{dispatch, started, Command, Containers, Ctx, Outcome};
+use lemonfiber_core::app::{Command, Containers, Ctx, Outcome, dispatch, started};
 use lemonfiber_core::config::{Protocols, Settings};
 use lemonfiber_core::docker::State;
 use lemonfiber_core::model::LifecycleReport;
+use lemonfiber_core::ports::Narrator;
 use lemonfiber_core::ports::docker::{Health, Lifecycle};
 use lemonfiber_core::ports::process::Output;
-use lemonfiber_core::ports::Narrator;
 use lemonfiber_fixtures::files::Files;
 use lemonfiber_fixtures::heard::Heard;
 use lemonfiber_fixtures::ports::Following;
 use lemonfiber_fixtures::stack::LIBRARY;
-use lemonfiber_fixtures::support::{spoke, Keyed, Reporting};
+use lemonfiber_fixtures::support::{Keyed, Reporting, spoke};
 
 /// A start whose Compose ended on this status, every image it needs fetched, over services
 /// the engine reports this way, with the budget a real start is given.

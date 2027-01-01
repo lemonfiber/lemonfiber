@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use crate::app::command::polling::tests::every_polled;
-use crate::app::{dispatch, Command, Ctx, Surfacing};
+use crate::app::{Command, Ctx, Surfacing, dispatch};
 use crate::config::store;
 use crate::test_support::{a_context, env_without_password};
 

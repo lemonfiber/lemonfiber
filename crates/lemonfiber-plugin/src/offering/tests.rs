@@ -1,4 +1,4 @@
-use super::{offered, offers, BESIDE_THE_POINTS};
+use super::{BESIDE_THE_POINTS, offered, offers};
 use crate::extension;
 
 /// What a point asks for is what this build offers by publishing the point.

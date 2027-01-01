@@ -2,7 +2,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use lemonfiber_fixtures::scratch::Scratch;
-use lemonfiber_ports::filesystem::{Confined, Readable, READ_LIMIT};
+use lemonfiber_ports::filesystem::{Confined, READ_LIMIT, Readable};
 
 use super::super::super::Disk;
 
@@ -39,12 +39,14 @@ fn a_file_is_replaced_whole_beneath_a_directory_made_for_it_and_read_back() {
     let (_dir, owned, _) = owned();
     let path = owned.join("lemonfiber").join("internal.p12");
 
-    assert!(Disk
-        .replaced(&path, &owned, b"first", Readable::Owner)
-        .is_ok());
-    assert!(Disk
-        .replaced(&path, &owned, b"second", Readable::Owner)
-        .is_ok());
+    assert!(
+        Disk.replaced(&path, &owned, b"first", Readable::Owner)
+            .is_ok()
+    );
+    assert!(
+        Disk.replaced(&path, &owned, b"second", Readable::Owner)
+            .is_ok()
+    );
 
     assert_eq!(
         Disk.bytes(&path, &owned).ok().flatten().as_deref(),
@@ -60,12 +62,14 @@ fn a_file_is_replaced_whole_beneath_a_directory_made_for_it_and_read_back() {
         assert_eq!(mode(&owned.join("lemonfiber")).ok(), Some(0o700));
         assert_eq!(mode(&path).ok(), Some(0o600));
     }
-    assert!(Disk
-        .replaced(&owned.join("shared"), &owned, b"open", Readable::Shared)
-        .is_ok());
-    assert!(Disk
-        .made(&owned.join("a").join("b"), &owned, Readable::Shared)
-        .is_ok());
+    assert!(
+        Disk.replaced(&owned.join("shared"), &owned, b"open", Readable::Shared)
+            .is_ok()
+    );
+    assert!(
+        Disk.made(&owned.join("a").join("b"), &owned, Readable::Shared)
+            .is_ok()
+    );
     assert!(owned.join("a").join("b").is_dir());
 }
 
@@ -78,15 +82,18 @@ fn a_link_planted_at_any_step_is_refused_and_nothing_is_written_outside() {
 
     let _ = symlink(&operator, owned.join("lemonfiber"));
     let through_directory = owned.join("lemonfiber").join("internal.p12");
-    assert!(Disk
-        .replaced(&through_directory, &owned, b"ours", Readable::Owner)
-        .is_err());
-    assert!(Disk
-        .made(&owned.join("lemonfiber"), &owned, Readable::Owner)
-        .is_err());
-    assert!(Disk
-        .bytes(&owned.join("lemonfiber").join("secret"), &owned)
-        .is_err());
+    assert!(
+        Disk.replaced(&through_directory, &owned, b"ours", Readable::Owner)
+            .is_err()
+    );
+    assert!(
+        Disk.made(&owned.join("lemonfiber"), &owned, Readable::Owner)
+            .is_err()
+    );
+    assert!(
+        Disk.bytes(&owned.join("lemonfiber").join("secret"), &owned)
+            .is_err()
+    );
     assert_eq!(entries(&operator), before);
 
     let _ = std::fs::remove_file(owned.join("lemonfiber"));
@@ -98,9 +105,10 @@ fn a_link_planted_at_any_step_is_refused_and_nothing_is_written_outside() {
         operator.join("planted"),
         owned.join("lemonfiber").join(".internal.p12.writing"),
     );
-    assert!(Disk
-        .replaced(&file, &owned, b"ours", Readable::Owner)
-        .is_ok());
+    assert!(
+        Disk.replaced(&file, &owned, b"ours", Readable::Owner)
+            .is_ok()
+    );
     assert_eq!(
         std::fs::read_to_string(operator.join("secret"))
             .ok()
@@ -128,39 +136,45 @@ fn nothing_there_reads_as_nothing_and_what_is_not_a_plain_file_is_refused() {
         Err(fault) if fault.message.ends_with(&format!("is larger than the {READ_LIMIT} bytes lemonfiber reads"))
     ));
     assert!(Disk.bytes(&owned.join(".."), &owned).is_err());
-    assert!(Disk
-        .replaced(&owned.join(".."), &owned, b"x", Readable::Owner)
-        .is_err());
-    assert!(Disk
-        .replaced(&owned.join("directory"), &owned, b"x", Readable::Owner)
-        .is_err());
-    assert!(Disk
-        .made(&owned.join("..").join("elsewhere"), &owned, Readable::Owner)
-        .is_err());
+    assert!(
+        Disk.replaced(&owned.join(".."), &owned, b"x", Readable::Owner)
+            .is_err()
+    );
+    assert!(
+        Disk.replaced(&owned.join("directory"), &owned, b"x", Readable::Owner)
+            .is_err()
+    );
+    assert!(
+        Disk.made(&owned.join("..").join("elsewhere"), &owned, Readable::Owner)
+            .is_err()
+    );
     let _ = std::fs::write(owned.join("plain"), "a file");
-    assert!(Disk
-        .made(
+    assert!(
+        Disk.made(
             &owned.join("plain").join("x"),
             &owned.join("plain"),
             Readable::Owner
         )
-        .is_err());
+        .is_err()
+    );
     assert_eq!(
         Disk.bytes(&owned.join("nowhere").join("file"), &owned.join("nowhere"))
             .ok(),
         Some(None)
     );
-    assert!(Disk
-        .bytes(&owned.join("plain").join("file"), &owned.join("plain"))
-        .is_err());
-    assert!(Disk
-        .replaced(
+    assert!(
+        Disk.bytes(&owned.join("plain").join("file"), &owned.join("plain"))
+            .is_err()
+    );
+    assert!(
+        Disk.replaced(
             &owned.join("made").join("file"),
             &owned.join("made"),
             b"x",
             Readable::Shared
         )
-        .is_ok());
+        .is_ok()
+    );
 }
 
 #[cfg(unix)]
@@ -189,16 +203,18 @@ fn a_directory_of_somebody_elses_on_the_way_is_refused_for_a_file_of_the_owners(
 fn a_file_is_taken_away_and_one_not_there_is_nothing_to_take() {
     let (_dir, owned, _) = owned();
     let path = owned.join("lemonfiber").join("internal.previous.p12");
-    assert!(Disk
-        .replaced(&path, &owned, b"old", Readable::Owner)
-        .is_ok());
+    assert!(
+        Disk.replaced(&path, &owned, b"old", Readable::Owner)
+            .is_ok()
+    );
 
     assert!(Disk.removed(&path, &owned).is_ok());
     assert!(!path.exists());
     assert!(Disk.removed(&path, &owned).is_ok());
-    assert!(Disk
-        .removed(&owned.join("absent").join("internal.p12"), &owned)
-        .is_ok());
+    assert!(
+        Disk.removed(&owned.join("absent").join("internal.p12"), &owned)
+            .is_ok()
+    );
     assert!(Disk.removed(&owned, &owned).is_err());
     assert!(Disk.removed(&owned.join("lemonfiber"), &owned).is_err());
     assert!(Disk.removed(std::path::Path::new("/"), &owned).is_err());
@@ -210,9 +226,10 @@ fn a_link_on_the_way_to_a_file_taken_away_is_refused_and_one_at_its_name_is_what
     use std::os::unix::fs::symlink;
     let (_dir, owned, operator) = owned();
     let _ = symlink(&operator, owned.join("lemonfiber"));
-    assert!(Disk
-        .removed(&owned.join("lemonfiber").join("secret"), &owned)
-        .is_err());
+    assert!(
+        Disk.removed(&owned.join("lemonfiber").join("secret"), &owned)
+            .is_err()
+    );
     assert!(operator.join("secret").exists());
 
     let _ = std::fs::remove_file(owned.join("lemonfiber"));

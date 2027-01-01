@@ -1,4 +1,4 @@
-use super::{read_all, trusted, AppIdentity, OFFICIAL, SETTING};
+use super::{AppIdentity, OFFICIAL, SETTING, read_all, trusted};
 
 /// A digest written in hex.
 const DIGEST: &str = "ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12";

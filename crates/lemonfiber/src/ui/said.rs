@@ -10,11 +10,11 @@
 
 use std::net::SocketAddr;
 
+use lemonfiber_core::PRODUCT;
 use lemonfiber_core::platform::HostOs;
 use lemonfiber_core::ports::process::Runner;
-use lemonfiber_core::PRODUCT;
 
-use crate::ui::reach::{address, Offered};
+use crate::ui::reach::{Offered, address};
 
 /// What asking this desktop to open a browser came to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

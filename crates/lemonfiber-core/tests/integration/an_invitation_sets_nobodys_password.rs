@@ -22,7 +22,7 @@
 use std::sync::Arc;
 
 use crate::common::household::recorded_admin;
-use lemonfiber_core::app::{dispatch, Allowance, Command, Ctx, Inviting, Outcome, Reissuing};
+use lemonfiber_core::app::{Allowance, Command, Ctx, Inviting, Outcome, Reissuing, dispatch};
 use lemonfiber_core::config::Settings;
 use lemonfiber_core::ports::http::Request;
 use lemonfiber_core::ports::service::{Certificate, Member};

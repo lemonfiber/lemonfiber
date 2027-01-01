@@ -365,7 +365,7 @@ pub fn derived(
         networks.insert(name.clone(), internal(None));
         join(&name, &host(id), None);
     }
-    let guard = guard.map(&host);
+    let guard = guard.map(host);
     let settled: BTreeSet<(String, &str, String)> = asks
         .iter()
         .map(|ask| (host(ask.asker), ask.capability, host(ask.reached)))
@@ -388,10 +388,10 @@ pub fn derived(
         networks.insert(name.clone(), internal(fixed.map(|fixed| fixed.subnet)));
         join(&name, &asker, fixed.map(|fixed| fixed.asker));
         join(&name, &reached, fixed.and_then(|fixed| fixed.reached));
-        if fixed.is_some_and(|fixed| fixed.past_an_adapter) {
-            if let Some(upstream) = fronted(members, ask.reached, &host) {
-                join(&name, &upstream, None);
-            }
+        if fixed.is_some_and(|fixed| fixed.past_an_adapter)
+            && let Some(upstream) = fronted(members, ask.reached, &host)
+        {
+            join(&name, &upstream, None);
         }
     }
     if let Some(guard) = guard.as_deref().filter(|_| pass) {

@@ -1,4 +1,4 @@
-use super::{fills, Claimant, Filling, Shown};
+use super::{Claimant, Filling, Shown, fills};
 
 /// The answer where one service fills it.
 fn filled(service: &str) -> Filling {

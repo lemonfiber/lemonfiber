@@ -3,11 +3,11 @@
 
 use std::sync::Arc;
 
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine as _;
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use lemonfiber_fixtures::phones::{a_phone_key, a_phone_secret};
 use lemonfiber_fixtures::ports::Stopped;
-use ring::agreement::{EphemeralPrivateKey, ECDH_P256};
+use ring::agreement::{ECDH_P256, EphemeralPrivateKey};
 use ring::rand::SystemRandom;
 
 use super::{alert, machine, messages, owed, refused, registering, soon};
@@ -15,7 +15,7 @@ use crate::alert::Moment;
 use crate::app::{Ctx, Outcome};
 use crate::error::codes::push::{BROWSER_PUSH_OFF, NO_WAKE_TO_READ, PUSH_NOT_HTTPS};
 use crate::model::DeliveryOutcome;
-use crate::push::run::{asked, Asked, Waking, HELD_FOR};
+use crate::push::run::{Asked, HELD_FOR, Waking, asked};
 use crate::push::sealing::tests::opened;
 
 /// Where a browser's vendor wakes it.

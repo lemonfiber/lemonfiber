@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use lemonfiber_fixtures::http::{Answer, Fake};
 
-use super::{Shut, Standing, WayIn, WayInCheck, CHECK, WITHIN};
+use super::{CHECK, Shut, Standing, WITHIN, WayIn, WayInCheck};
 use crate::docker::State;
 use crate::doctor::{Category, Check as _, Finding, Verdict};
 use crate::error::codes::library::SHUT_OUT;

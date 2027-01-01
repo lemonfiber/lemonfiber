@@ -1,5 +1,5 @@
 use super::{
-    acting, answered, judged, none_stray, Consent, Standing, INSTALLING, NOTHING_ON_OFFER, UPDATING,
+    Consent, INSTALLING, NOTHING_ON_OFFER, Standing, UPDATING, acting, answered, judged, none_stray,
 };
 
 /// An offer of six parts, as an install names one.
@@ -92,10 +92,12 @@ fn a_pair_not_approved_is_refused_by_name() {
     };
     let result = acting(&ctx, &consent, "komga", &standing(), &INSTALLING, &["a@b"]);
     assert_eq!(refused(&result), Some("PLUGIN-26"));
-    assert!(result
-        .err()
-        .and_then(|problem| problem.remedies.first().and_then(|one| one.detail.clone()))
-        .is_some_and(|detail| detail.contains("a@b")));
+    assert!(
+        result
+            .err()
+            .and_then(|problem| problem.remedies.first().and_then(|one| one.detail.clone()))
+            .is_some_and(|detail| detail.contains("a@b"))
+    );
 }
 
 #[test]
@@ -109,9 +111,11 @@ fn an_approval_of_a_pair_nothing_carries_is_refused() {
     };
     let result = acting(&ctx, &consent, "komga", &standing(), &INSTALLING, &["a@b"]);
     assert_eq!(refused(&result), Some("PLUGIN-26"));
-    assert!(result
-        .err()
-        .is_some_and(|problem| problem.summary.contains("token@elsewhere.example")));
+    assert!(
+        result
+            .err()
+            .is_some_and(|problem| problem.summary.contains("token@elsewhere.example"))
+    );
 }
 
 /// A pair to a service in the stack carries nothing off the machine and asks for no
@@ -150,9 +154,11 @@ fn an_approval_of_a_pair_inside_the_stack_is_refused_as_one_nothing_asks_for() {
     };
     let result = acting(&ctx, &consent, "komga", &standing(), &INSTALLING, &asked);
     assert_eq!(refused(&result), Some("PLUGIN-26"));
-    assert!(result
-        .err()
-        .is_some_and(|problem| problem.summary.contains("token@komga")));
+    assert!(
+        result
+            .err()
+            .is_some_and(|problem| problem.summary.contains("token@komga"))
+    );
 }
 
 /// An approval is the asker's own words, so the refusal that repeats one repeats it

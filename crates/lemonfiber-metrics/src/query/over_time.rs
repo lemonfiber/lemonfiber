@@ -3,12 +3,12 @@
 
 use promql_parser::parser::Expr;
 
-use super::eval::{failed, merged, Evaluator};
+use super::eval::{Evaluator, failed, merged};
 use super::functions::absent_labels;
 use super::quantile::quantile;
 use super::select::loaded;
-use super::value::{counted as float_count, kahan_inc, nameless, seconds, Series};
-use super::{eval, subquery, Refused};
+use super::value::{Series, counted as float_count, kahan_inc, nameless, seconds};
+use super::{Refused, eval, subquery};
 use crate::day::Point;
 
 /// A range argument's series and where each step reads them.

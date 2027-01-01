@@ -109,16 +109,46 @@ fn a_query_that_is_not_promql_is_refused_with_the_parsers_reason() {
 #[test]
 fn what_promql_parser_cannot_read_is_named() {
     let cases = [
-        ("info(info, {version=~\".*\"})", "info is not evaluated: Prometheus evaluates it only with promql-experimental-functions"),
-        ("requests_total smoothed", "the smoothed modifier is not evaluated"),
-        ("requests_total[1m] anchored", "the anchored modifier is not evaluated"),
-        ("rate(requests_total[5m * 2])", "duration expressions are not evaluated"),
-        ("requests_total offset STEP()", "duration expressions are not evaluated"),
-        ("requests_total bitand 4", "the bitand operator is not evaluated"),
-        ("latency </ 0.5", "the </ operator is not evaluated: it reads native histograms, which the store does not hold"),
-        ("latency >/ on() vector(1)", "the >/ operator is not evaluated: it reads native histograms, which the store does not hold"),
-        ("http.requests", "a name with a dot or a letter outside ASCII is read only quoted, as {\"http.requests\"}"),
-        ("温度", "a name with a dot or a letter outside ASCII is read only quoted, as {\"http.requests\"}"),
+        (
+            "info(info, {version=~\".*\"})",
+            "info is not evaluated: Prometheus evaluates it only with promql-experimental-functions",
+        ),
+        (
+            "requests_total smoothed",
+            "the smoothed modifier is not evaluated",
+        ),
+        (
+            "requests_total[1m] anchored",
+            "the anchored modifier is not evaluated",
+        ),
+        (
+            "rate(requests_total[5m * 2])",
+            "duration expressions are not evaluated",
+        ),
+        (
+            "requests_total offset STEP()",
+            "duration expressions are not evaluated",
+        ),
+        (
+            "requests_total bitand 4",
+            "the bitand operator is not evaluated",
+        ),
+        (
+            "latency </ 0.5",
+            "the </ operator is not evaluated: it reads native histograms, which the store does not hold",
+        ),
+        (
+            "latency >/ on() vector(1)",
+            "the >/ operator is not evaluated: it reads native histograms, which the store does not hold",
+        ),
+        (
+            "http.requests",
+            "a name with a dot or a letter outside ASCII is read only quoted, as {\"http.requests\"}",
+        ),
+        (
+            "温度",
+            "a name with a dot or a letter outside ASCII is read only quoted, as {\"http.requests\"}",
+        ),
     ];
     for (query, reason) in cases {
         assert_eq!(
@@ -135,14 +165,38 @@ fn what_promql_parser_cannot_read_is_named() {
 #[test]
 fn what_the_store_does_not_evaluate_is_refused() {
     let cases = [
-        ("histogram_count(latency_bucket)", "histogram_count is not evaluated: it reads native histograms, which the store does not hold"),
-        ("sum(limitk(2, requests_total))", "limitk is not evaluated: Prometheus evaluates it only with promql-experimental-functions"),
-        ("1 + abs(-sort_by_label(requests_total))", "sort_by_label is not evaluated: Prometheus evaluates it only with promql-experimental-functions"),
-        ("topk(scalar(mad_over_time(requests_total[1m])), requests_total)", "mad_over_time is not evaluated: Prometheus evaluates it only with promql-experimental-functions"),
-        ("(max_over_time(ts_of_max_over_time(requests_total[1m])[5m:]))", "ts_of_max_over_time is not evaluated: Prometheus evaluates it only with promql-experimental-functions"),
-        ("requests_total{job=\"api\" or job=\"web\"}", "\"or\" between label matchers is not PromQL"),
-        ("rate(requests_total{job=\"api\" or job=\"web\"}[1m])", "\"or\" between label matchers is not PromQL"),
-        ("requests_total + fill(0) requests_total", "fill modifiers are not evaluated: Prometheus evaluates them only with promql-binop-fill-modifiers"),
+        (
+            "histogram_count(latency_bucket)",
+            "histogram_count is not evaluated: it reads native histograms, which the store does not hold",
+        ),
+        (
+            "sum(limitk(2, requests_total))",
+            "limitk is not evaluated: Prometheus evaluates it only with promql-experimental-functions",
+        ),
+        (
+            "1 + abs(-sort_by_label(requests_total))",
+            "sort_by_label is not evaluated: Prometheus evaluates it only with promql-experimental-functions",
+        ),
+        (
+            "topk(scalar(mad_over_time(requests_total[1m])), requests_total)",
+            "mad_over_time is not evaluated: Prometheus evaluates it only with promql-experimental-functions",
+        ),
+        (
+            "(max_over_time(ts_of_max_over_time(requests_total[1m])[5m:]))",
+            "ts_of_max_over_time is not evaluated: Prometheus evaluates it only with promql-experimental-functions",
+        ),
+        (
+            "requests_total{job=\"api\" or job=\"web\"}",
+            "\"or\" between label matchers is not PromQL",
+        ),
+        (
+            "rate(requests_total{job=\"api\" or job=\"web\"}[1m])",
+            "\"or\" between label matchers is not PromQL",
+        ),
+        (
+            "requests_total + fill(0) requests_total",
+            "fill modifiers are not evaluated: Prometheus evaluates them only with promql-binop-fill-modifiers",
+        ),
     ];
     for (query, reason) in cases {
         assert_eq!(
@@ -212,10 +266,30 @@ fn a_range_query_is_held_to_prometheus_bounds() {
         ranged("1", 60, 0, 1),
         ["invalid parameter \"end\": end timestamp must not be before start time"]
     );
-    assert_eq!(ranged("1", 0, 60, 0), ["invalid parameter \"step\": zero or negative query resolution step widths are not accepted. Try a positive integer"]);
-    assert_eq!(ranged("1", 0, 11_001, 1), ["exceeded maximum resolution of 11,000 points per timeseries. Try decreasing the query resolution (?step=XX)"]);
-    assert_eq!(ranged("requests_total[1m]", 0, 60, 30), ["invalid parameter \"query\": invalid expression type \"range vector\" for range query, must be Scalar or instant Vector"]);
-    assert_eq!(ranged("\"text\"", 0, 60, 30), ["invalid parameter \"query\": invalid expression type \"string\" for range query, must be Scalar or instant Vector"]);
+    assert_eq!(
+        ranged("1", 0, 60, 0),
+        [
+            "invalid parameter \"step\": zero or negative query resolution step widths are not accepted. Try a positive integer"
+        ]
+    );
+    assert_eq!(
+        ranged("1", 0, 11_001, 1),
+        [
+            "exceeded maximum resolution of 11,000 points per timeseries. Try decreasing the query resolution (?step=XX)"
+        ]
+    );
+    assert_eq!(
+        ranged("requests_total[1m]", 0, 60, 30),
+        [
+            "invalid parameter \"query\": invalid expression type \"range vector\" for range query, must be Scalar or instant Vector"
+        ]
+    );
+    assert_eq!(
+        ranged("\"text\"", 0, 60, 30),
+        [
+            "invalid parameter \"query\": invalid expression type \"string\" for range query, must be Scalar or instant Vector"
+        ]
+    );
     assert!(crate::query::matrix(Value::Text(String::new())).is_empty());
 }
 
@@ -383,26 +457,40 @@ fn vectors_match_one_to_one_on_their_labels() {
         ["{__name__=\"requests_total\", job=\"api\"} 20"]
     );
     assert_eq!(
-        at("requests_total{instance=\"b\"} < bool ignoring(instance) requests_total{instance=\"a\"}", 60),
+        at(
+            "requests_total{instance=\"b\"} < bool ignoring(instance) requests_total{instance=\"a\"}",
+            60
+        ),
         ["{job=\"api\"} 0"]
     );
     assert!(at("requests_total + temperature", 60).is_empty());
     assert!(at("requests_total + nothing", 60).is_empty());
     assert_eq!(
         at("requests_total{job=\"api\"} + on(job) group_right info", 60),
-        ["found duplicate series for the match group {job=\"api\"} on the left hand-side of the operation: [{__name__=\"requests_total\", instance=\"a\", job=\"api\"}, {__name__=\"requests_total\", instance=\"b\", job=\"api\"}];many-to-many matching not allowed: matching labels must be unique on one side"]
+        [
+            "found duplicate series for the match group {job=\"api\"} on the left hand-side of the operation: [{__name__=\"requests_total\", instance=\"a\", job=\"api\"}, {__name__=\"requests_total\", instance=\"b\", job=\"api\"}];many-to-many matching not allowed: matching labels must be unique on one side"
+        ]
     );
     assert_eq!(
         at("info + on(job) requests_total{job=\"api\"}", 60),
-        ["found duplicate series for the match group {job=\"api\"} on the right hand-side of the operation: [{__name__=\"requests_total\", instance=\"a\", job=\"api\"}, {__name__=\"requests_total\", instance=\"b\", job=\"api\"}];many-to-many matching not allowed: matching labels must be unique on one side"]
+        [
+            "found duplicate series for the match group {job=\"api\"} on the right hand-side of the operation: [{__name__=\"requests_total\", instance=\"a\", job=\"api\"}, {__name__=\"requests_total\", instance=\"b\", job=\"api\"}];many-to-many matching not allowed: matching labels must be unique on one side"
+        ]
     );
     assert_eq!(
-        at("info + ignoring(instance, version) requests_total{job=\"api\"}", 60),
-        ["found duplicate series for the match group {job=\"api\"} on the right hand-side of the operation: [{__name__=\"requests_total\", instance=\"a\", job=\"api\"}, {__name__=\"requests_total\", instance=\"b\", job=\"api\"}];many-to-many matching not allowed: matching labels must be unique on one side"]
+        at(
+            "info + ignoring(instance, version) requests_total{job=\"api\"}",
+            60
+        ),
+        [
+            "found duplicate series for the match group {job=\"api\"} on the right hand-side of the operation: [{__name__=\"requests_total\", instance=\"a\", job=\"api\"}, {__name__=\"requests_total\", instance=\"b\", job=\"api\"}];many-to-many matching not allowed: matching labels must be unique on one side"
+        ]
     );
     assert_eq!(
         at("requests_total{job=\"api\"} + on(job) info", 60),
-        ["multiple matches for labels: many-to-one matching must be explicit (group_left/group_right)"]
+        [
+            "multiple matches for labels: many-to-one matching must be explicit (group_left/group_right)"
+        ]
     );
 }
 
@@ -453,7 +541,10 @@ fn vectors_match_many_to_one_with_group_modifiers() {
         ]
     );
     assert_eq!(
-        at("requests_total{job=\"api\"} * on(job) group_left(instance) label_replace(info, \"instance\", \"z\", \"\", \"\")", 60),
+        at(
+            "requests_total{job=\"api\"} * on(job) group_left(instance) label_replace(info, \"instance\", \"z\", \"\", \"\")",
+            60
+        ),
         ["multiple matches for labels: grouping labels must ensure unique matches"]
     );
 }

@@ -25,7 +25,7 @@ use crate::error::Problem;
 use crate::migration::importing::{carryable, missing, unmatched};
 use crate::model::{ImportReport, MigrationReport, RecordReport, UnsupportedReport};
 use crate::plugin::first_party::FirstParty;
-use crate::plugin::lending::{lent, Borrowing};
+use crate::plugin::lending::{Borrowing, lent};
 use crate::ports::docker::Container;
 use crate::ports::service::{Carried, Record};
 use crate::reconfigure::Stance;

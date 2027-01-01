@@ -1,7 +1,7 @@
 use lemonfiber_fixtures::scratch::Scratch;
 use lemonfiber_plugin::Manifest;
 
-use super::{chosen, judged, own, shipped, Unfit, GENERIC, MOST_BYTES, OWN};
+use super::{GENERIC, MOST_BYTES, OWN, Unfit, chosen, judged, own, shipped};
 use crate::plugin::first_party::FirstParty;
 
 /// A PNG's signature and header giving `wide` and `high`, padded to `weighs` bytes.
@@ -207,11 +207,13 @@ fn no_picture_is_read_through_a_link() {
 
     let one = Scratch::new("picture-one-linked");
     let _ = std::fs::create_dir_all(one.join("pictures"));
-    assert!(std::os::unix::fs::symlink(
-        outside.join("qualitysync.png"),
-        one.join("pictures/qualitysync.png")
-    )
-    .is_ok());
+    assert!(
+        std::os::unix::fs::symlink(
+            outside.join("qualitysync.png"),
+            one.join("pictures/qualitysync.png")
+        )
+        .is_ok()
+    );
     let refused = shipping(&one, &[], &[]);
     assert!(
         matches!(&refused, Err(why) if why.iter().any(|one| one.contains("through no link"))),
@@ -224,7 +226,9 @@ fn no_wiring_shows_the_picture_another_plugin_ships_for_its_own_service() {
     let held = |name: &str| name == own("shower") || name == GENERIC;
     assert_eq!(chosen("shower", None, &held), own("shower"));
     assert_eq!(chosen("other", Some(&own("shower")), &held), GENERIC);
-    assert!(lemonfiber_bundled::PICTURES
-        .iter()
-        .all(|(name, _)| !name.ends_with(OWN)));
+    assert!(
+        lemonfiber_bundled::PICTURES
+            .iter()
+            .all(|(name, _)| !name.ends_with(OWN))
+    );
 }

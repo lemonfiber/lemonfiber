@@ -305,10 +305,12 @@ fn an_assembled_part_keeps_every_secret_its_plugin_declares() {
         .map(|secret| (secret.id.as_str(), secret.of.as_str()))
         .collect();
     assert_eq!(held, [("api-key", "curator")]);
-    assert!(manifest
-        .services
-        .iter()
-        .all(|service| service.container().broken().is_empty()));
+    assert!(
+        manifest
+            .services
+            .iter()
+            .all(|service| service.container().broken().is_empty())
+    );
 }
 
 /// An ask of each filler is carried into the stack's wiring row as one, and an ask of one

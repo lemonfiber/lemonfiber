@@ -8,7 +8,7 @@
 
 use lemonfiber::cli::Authoring;
 use lemonfiber_core::app::authoring::{Asked, Document};
-use lemonfiber_core::app::{dispatch, Command, Ctx, Outcome};
+use lemonfiber_core::app::{Command, Ctx, Outcome, dispatch};
 use lemonfiber_error::Problem;
 
 use crate::render;

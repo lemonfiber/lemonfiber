@@ -5,8 +5,8 @@
 //! A walkthrough that narrated to the screen and reported something else would be two
 //! accounts of one event, and the operator would have no way to tell which was true.
 
-use crate::app::targets::OpenCurator;
 use crate::app::Ctx;
+use crate::app::targets::OpenCurator;
 use crate::model::WalkthroughReport;
 use crate::ports::media::Kind;
 use crate::walkthrough::{

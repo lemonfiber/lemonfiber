@@ -11,7 +11,7 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use tokio::sync::mpsc::Receiver;
 
-use super::{leaves_this_machine, stamped, Ledger};
+use super::{Ledger, leaves_this_machine, stamped};
 use crate::error::withheld::{withheld, without_credentials};
 use crate::ports::docker::{Container, Engine, ExecOutput, Failure, LogLine, LogQuery, Stats};
 use crate::ports::time::Clock;

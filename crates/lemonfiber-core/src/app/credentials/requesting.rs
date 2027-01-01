@@ -14,12 +14,12 @@
 use lemonfiber_manifest::Service;
 
 use super::rotating::{unproven, would_rotate};
-use crate::app::gating;
 use crate::app::Ctx;
-use crate::credential::{fingerprint, Held, Origin, Propagation, Reach, Rotation, State};
+use crate::app::gating;
+use crate::credential::{Held, Origin, Propagation, Reach, Rotation, State, fingerprint};
 use crate::ports::service::{Admitted, Gated, Requests};
 use crate::seed::run::request_keys::Keys;
-use crate::seed::run::tokens::{through_the_gate, Kept};
+use crate::seed::run::tokens::{Kept, through_the_gate};
 use crate::wiring::{Filler, Fillers};
 
 /// What each key is recorded as, before the route it is presented on.

@@ -12,7 +12,7 @@ use lemonfiber_ports::service::{
     TorznabIndexer,
 };
 
-use super::{Upstream, SERVICE};
+use super::{SERVICE, Upstream};
 
 #[async_trait]
 impl AppSync for Upstream {

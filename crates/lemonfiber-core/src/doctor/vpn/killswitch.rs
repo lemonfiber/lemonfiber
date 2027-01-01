@@ -25,7 +25,7 @@
 
 use std::time::Duration;
 
-use tokio::time::{timeout, Instant};
+use tokio::time::{Instant, timeout};
 
 use crate::error::Remedy;
 

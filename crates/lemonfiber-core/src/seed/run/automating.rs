@@ -9,12 +9,12 @@ use lemonfiber_contract::capabilities::indexer::search;
 use lemonfiber_contract::capabilities::release::announce;
 use lemonfiber_contract::capabilities::torrent::crossseed;
 
-use super::clients::{held, Held, Holder};
-use super::connecting::{pairings, Cleared, Connection};
-use super::restarting::Restarting;
 use super::Ctx;
+use super::clients::{Held, Holder, held};
+use super::connecting::{Cleared, Connection, pairings};
+use super::restarting::Restarting;
 use crate::app::needing::Needed;
-use crate::app::targets::{spoken, Spoken};
+use crate::app::targets::{Spoken, spoken};
 use crate::ports::service::{
     AnnounceDestinations, AnnounceTarget, Announcing, Applied, Credential, CrossSeedClient,
     CrossSeedIndexers, CrossSeeding, Failure, Feeding, Handed, Protocol, TorznabFeed,

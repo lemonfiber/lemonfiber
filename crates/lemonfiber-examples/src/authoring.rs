@@ -5,11 +5,11 @@
 use std::path::Path;
 
 use lemonfiber_core::app::authoring::Asked;
-use lemonfiber_core::app::{dispatch, Command};
+use lemonfiber_core::app::{Command, dispatch};
 use lemonfiber_core::plugin::Retaking;
 
-use crate::world::World;
 use crate::Seen;
+use crate::world::World;
 
 /// The plugin asked about, as the bundle carries it.
 const PLUGIN: &str = "flaresolverr";

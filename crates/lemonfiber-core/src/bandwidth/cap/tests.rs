@@ -1,4 +1,4 @@
-use super::{Cap, Metered, Reached, WhenExceeded, ONLY_THE_STACK, WARN_AT};
+use super::{Cap, Metered, ONLY_THE_STACK, Reached, WARN_AT, WhenExceeded};
 
 /// A hundred-gigabyte month.
 fn capped(exceeded: WhenExceeded) -> Cap {

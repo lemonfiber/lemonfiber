@@ -9,19 +9,19 @@ use std::path::Path;
 
 use lemonfiber_manifest::Manifest;
 
-use crate::app::at_work::Working;
 use crate::app::Ctx;
+use crate::app::at_work::Working;
 use crate::condition::Conditions;
-use crate::dashboard::{eta, Hardlink, Panel, Queue, Reading, Snapshot, Storage, Transfer, Vpn};
-use crate::docker::{survey_beside, Service};
-use crate::doctor::vpn::{read_vpn, Grant, Told, Up, VpnReading};
+use crate::dashboard::{Hardlink, Panel, Queue, Reading, Snapshot, Storage, Transfer, Vpn, eta};
+use crate::docker::{Service, survey_beside};
+use crate::doctor::vpn::{Grant, Told, Up, VpnReading, read_vpn};
 use crate::error::Diagnose;
 use crate::health::observed::check_of;
-use crate::health::{observed, Egress, Reach, Summary};
+use crate::health::{Egress, Reach, Summary, observed};
 use crate::model::FrontDoorReport;
 use crate::ports::service::QueueDepth;
 use crate::queue::run::Answered;
-use crate::storage::{test_link, Linked};
+use crate::storage::{Linked, test_link};
 
 use crate::app::targets::{curator_targets, download_targets, host_fillers, read_transfers};
 

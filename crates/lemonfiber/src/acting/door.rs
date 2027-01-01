@@ -5,7 +5,7 @@
 //! panels, where it moves like any reading. The footer leaves it out: it is named
 //! where it is needed.
 
-use super::reading::{lines_of, moved, Reading};
+use super::reading::{Reading, lines_of, moved};
 use super::{Press, Stage, Wanted};
 
 /// The key that opens the front door's code full size.

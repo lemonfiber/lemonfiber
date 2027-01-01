@@ -2,7 +2,7 @@
 // would act on, the one edit each case makes to it, and the two ways of reading
 // what came back. Shared rather than copied, so a rule proved against a fixture
 // nobody else uses is a rule proved against nothing in particular.
-use crate::refusing::tests::{names, paired, said, INSTALLABLE};
+use crate::refusing::tests::{INSTALLABLE, names, paired, said};
 
 /// A wiring that does not say which service it is about, where there are two.
 #[test]

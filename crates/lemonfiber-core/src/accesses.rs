@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::app::{record, Ctx};
+use crate::app::{Ctx, record};
 use crate::config::paths::ACCESSES as RECORD;
 use crate::error::Problem;
 use crate::instant::Instant;

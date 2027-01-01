@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use lemonfiber_core::stack::Source;
 use lemonfiber_fixtures::scratch::Scratch;
 
-use super::{a_context, Holds};
+use super::{Holds, a_context};
 
 #[test]
 fn a_held_directory_goes_when_the_last_context_holding_it_drops() {

@@ -1,7 +1,7 @@
 mod chosen;
 
 use super::fixtures::{asking, brought, fronted, installed, service, serving, watching};
-use super::{begins_at, facing, Facing};
+use super::{Facing, begins_at, facing};
 use crate::plugin::Installed;
 use lemonfiber_manifest::Bind;
 
@@ -261,9 +261,11 @@ fn a_shelf_stands_beside_the_door_rather_than_being_it() {
 #[test]
 fn the_shelf_media_are_the_vocabulary_but_what_is_watched() {
     let vocabulary = lemonfiber_manifest::container::MEDIA;
-    assert!(super::SHELF_MEDIA
-        .iter()
-        .all(|one| vocabulary.contains(one)));
+    assert!(
+        super::SHELF_MEDIA
+            .iter()
+            .all(|one| vocabulary.contains(one))
+    );
     let watched: Vec<&str> = vocabulary
         .into_iter()
         .filter(|one| !super::SHELF_MEDIA.contains(one))

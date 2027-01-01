@@ -47,7 +47,9 @@ fn the_host_side_of_every_mapping_is_read() {
     let found: Vec<u16> = ports.into_iter().map(|(port, _)| port).collect();
     assert_eq!(
         found,
-        [80, 9696, 5055, 7000, 9000, 8443, 6000, 6001, 6002, 4533, 3000]
+        [
+            80, 9696, 5055, 7000, 9000, 8443, 6000, 6001, 6002, 4533, 3000
+        ]
     );
 }
 

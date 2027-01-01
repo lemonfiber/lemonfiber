@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use lemonfiber_fixtures::http::{Answer, Fake as Transport};
 
-use super::{referenced, Referenced};
+use super::{Referenced, referenced};
 use crate::app::{Ctx, Outcome, Viewing};
 use crate::error::codes::play;
 use crate::model::{SubtitleFlagReport, SubtitleFlagging};
@@ -14,7 +14,7 @@ use crate::ports::service::{
 use crate::screening::viewed;
 use crate::seed::run::television_at;
 use crate::test_support::adapted::{answered, asked_at, refusing};
-use crate::test_support::curators::{self, curating, TELEVISION};
+use crate::test_support::curators::{self, TELEVISION, curating};
 use crate::test_support::subtitles::{self as finding, operation, watching_at};
 use crate::test_support::{media, moved_household};
 

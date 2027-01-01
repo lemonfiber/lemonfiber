@@ -5,8 +5,8 @@ use std::time::Duration;
 
 use tokio::time::Instant;
 
-use crate::app::members::{self, Stands};
 use crate::app::Ctx;
+use crate::app::members::{self, Stands};
 use crate::ports::service::Household;
 
 /// How long a household opened once is asked again before it is opened afresh.

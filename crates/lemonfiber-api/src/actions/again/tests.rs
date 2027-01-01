@@ -7,7 +7,7 @@ use lemonfiber_fixtures::ports::Chance;
 
 use lemonfiber_core::config::Resending;
 
-use super::{Answer, Answered, Asked, Claim, Key, Slot, HEADER, LONGEST};
+use super::{Answer, Answered, Asked, Claim, HEADER, Key, LONGEST, Slot};
 use crate::actions::{Arguments, Handed};
 use crate::admission::Caller;
 use crate::jobs::Job;

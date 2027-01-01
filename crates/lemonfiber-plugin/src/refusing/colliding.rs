@@ -20,10 +20,10 @@
 //! mistake in it, and the author is the only one who can say which of the two names
 //! they meant.
 
-use lemonfiber_manifest::container::{doubled, published, PASS_SERVICE};
+use lemonfiber_manifest::container::{PASS_SERVICE, doubled, published};
 
-use crate::schema::{Manifest, Service};
 use crate::Violation;
+use crate::schema::{Manifest, Service};
 
 use super::bundled;
 use super::held::{self, answered, answering, on_port, spelled_as, taking};

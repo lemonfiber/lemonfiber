@@ -9,11 +9,11 @@
 //! by a code the outside service holding the accounts issues; and whether an account opens
 //! without a password.
 
+use lemonfiber_ports::Instant;
 use lemonfiber_ports::service::{
     Allowed, Certificate, HoldAside, Household, Invited, MediaServer, Member, NamedLibrary,
     Opening, PasswordsChanged, Session, SignInCode, Signed, Unrated,
 };
-use lemonfiber_ports::Instant;
 
 use crate::conformance::Placeholder;
 

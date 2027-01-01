@@ -1,4 +1,4 @@
-use crate::refusing::tests::{names, said, INSTALLABLE};
+use crate::refusing::tests::{INSTALLABLE, names, said};
 
 /// The fixture with `asks` appended as its `[[ask]]` tables.
 fn asking(asks: &str) -> Vec<String> {

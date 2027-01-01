@@ -9,8 +9,8 @@
 //! their own.
 
 use crate::config::{
-    env::EnvFile, Protocols, BESIDE_KEY, DATA_ROOT_KEY, INDEXER_PROTOCOL_KEY, OVERLAY_KEY,
-    PGID_KEY, PUID_KEY, SETTINGS, ZONE_KEY,
+    BESIDE_KEY, DATA_ROOT_KEY, INDEXER_PROTOCOL_KEY, OVERLAY_KEY, PGID_KEY, PUID_KEY, Protocols,
+    SETTINGS, ZONE_KEY, env::EnvFile,
 };
 use crate::ports::service::IndexerProtocol;
 use crate::stack::Source;
@@ -70,7 +70,7 @@ async fn declared(stack: Source) -> Vec<String> {
         Source::Embedded(_) => {
             return crate::settings::read_by_the_stack()
                 .map(str::to_owned)
-                .collect()
+                .collect();
         }
         Source::External(path) => path,
     };

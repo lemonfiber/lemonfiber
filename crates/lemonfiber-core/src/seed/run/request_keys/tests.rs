@@ -126,9 +126,11 @@ fn what_cannot_be_read_or_written_is_said_and_nothing_is_followed() {
 
     let mut homeless = adapter.clone();
     homeless.confined_to = None;
-    assert!(Keys::of(&ctx, &homeless)
-        .err()
-        .is_some_and(|why| why.contains("no configuration on this machine")));
+    assert!(
+        Keys::of(&ctx, &homeless)
+            .err()
+            .is_some_and(|why| why.contains("no configuration on this machine"))
+    );
 
     let keys = Keys::of(&ctx, &adapter);
     assert!(keys.is_ok());
@@ -149,7 +151,9 @@ fn what_cannot_be_read_or_written_is_said_and_nothing_is_followed() {
     let elsewhere = held.join("elsewhere");
     let _ = std::fs::write(&elsewhere, "not-the-gates\n");
     let _ = std::os::unix::fs::symlink(&elsewhere, held.join(REQUEST_KEY_FILE));
-    assert!(Keys::of(&ctx, &adapter)
-        .err()
-        .is_some_and(|why| why.contains("not a plain file of its own")));
+    assert!(
+        Keys::of(&ctx, &adapter)
+            .err()
+            .is_some_and(|why| why.contains("not a plain file of its own"))
+    );
 }

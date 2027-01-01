@@ -4,8 +4,8 @@
 
 use lemonfiber_contract::capabilities::dashboard::show;
 
-use crate::schema::{Manifest, Service};
 use crate::Violation;
+use crate::schema::{Manifest, Service};
 
 /// Whether `service` declares `pictures` where, and only where, it is the one whose page a
 /// speaker of `dashboard.show@1` among the services of `manifest` applies: the service that

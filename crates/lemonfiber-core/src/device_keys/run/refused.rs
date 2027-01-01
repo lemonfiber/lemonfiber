@@ -1,15 +1,15 @@
 //! Every refusal asking the device keys for something can meet, each in its own words.
 
+use crate::PRODUCT;
 use crate::error::codes::device::{
     ATTESTATION_REVOKED, ATTESTATION_UNVERIFIED, CHALLENGE_NOT_STANDING, DEVICE_NAME_TAKEN,
-    IN_SOFTWARE, NOT_A_DEVICE_NAME, NOT_P256, NOT_REGISTERED, NO_ATTESTATION, NO_CHALLENGE,
+    IN_SOFTWARE, NO_ATTESTATION, NO_CHALLENGE, NOT_A_DEVICE_NAME, NOT_P256, NOT_REGISTERED,
     PUBLIC_HALF_TAKEN, SIGNATURE_WRONG, UNTRUSTED_APP,
 };
 use crate::error::{Diagnose, Problem, Remedy};
-use crate::PRODUCT;
 
 use super::super::identity::SETTING;
-use super::super::{Record, Unattested, CURVE};
+use super::super::{CURVE, Record, Unattested};
 use crate::keys::LONGEST_NAME;
 
 /// There is nowhere on this machine device keys are kept, or no password to keep them

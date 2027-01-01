@@ -9,10 +9,10 @@
 //! keeps this from becoming a second copy of an enumeration, silently disagreeing
 //! with the first about what a service is allowed to say.
 
-use crate::container::{Posture, Shape, UserMode};
-use crate::names::{refused, scan, undeclared, Closed};
-use crate::schema::{Bind, Criticality, HealthKind, Protocol};
 use crate::Violation;
+use crate::container::{Posture, Shape, UserMode};
+use crate::names::{Closed, refused, scan, undeclared};
+use crate::schema::{Bind, Criticality, HealthKind, Protocol};
 
 /// What a profile declares by name.
 const ON_PROFILE: &[Closed] = &[Closed {

@@ -10,11 +10,11 @@
 //! unanswerable rather than read in part.
 
 use lemonfiber_ports::http::Http;
-use lemonfiber_ports::registry::{is_digest, Image, Unanswerable};
+use lemonfiber_ports::registry::{Image, Unanswerable, is_digest};
 
 use super::building::LARGEST_MANIFEST;
 use super::served::{by_digest, json_by_digest};
-use super::{addressed, authorised_within, ANYTHING, MANIFESTS};
+use super::{ANYTHING, MANIFESTS, addressed, authorised_within};
 
 /// The most referrers read for one image.
 pub(crate) const MOST_REFERRERS: usize = 16;

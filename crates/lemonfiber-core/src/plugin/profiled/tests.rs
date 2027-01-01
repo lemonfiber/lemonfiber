@@ -39,9 +39,11 @@ fn every_service_of_a_plugin_the_bundle_installs_is_a_service_of_its_profile() {
 
     let ids: Vec<&str> = found.iter().map(|one| one.id.as_str()).collect();
     assert_eq!(ids, vec![media::PLUGIN, media::ADAPTER]);
-    assert!(found
-        .iter()
-        .all(|one| Some(one.profile.as_str()) == pinned_profile() && !one.name.is_empty()));
+    assert!(
+        found
+            .iter()
+            .all(|one| Some(one.profile.as_str()) == pinned_profile() && !one.name.is_empty())
+    );
 }
 
 #[test]

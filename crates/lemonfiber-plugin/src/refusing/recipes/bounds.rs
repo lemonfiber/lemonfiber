@@ -12,9 +12,9 @@
 
 use std::collections::BTreeSet;
 
-use crate::pointing;
-use crate::schema::{Condition, Recipe, Step, ALL_WAITING, HEADER, LONGEST_WAIT, MOST_RETRIES};
 use crate::Violation;
+use crate::pointing;
+use crate::schema::{ALL_WAITING, Condition, HEADER, LONGEST_WAIT, MOST_RETRIES, Recipe, Step};
 
 /// What one recipe has seen by the time it reaches a step: the steps before it and the
 /// values brought in or captured before it.

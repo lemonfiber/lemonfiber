@@ -2,13 +2,13 @@
 //! registration refused, a signature that did not verify, and an app the operator added
 //! to or removed from the ones that may register one.
 
+use crate::PRODUCT;
 use crate::alert::{Alert, Moment};
 use crate::app::Ctx;
 use crate::error::{Problem, Remedy, Severity};
-use crate::PRODUCT;
 
-use super::super::authenticator::PREFIX;
 use super::super::Record;
+use super::super::authenticator::PREFIX;
 
 /// What the alerts about device keys are filed under, ahead of the device key's name.
 const CHECK: &str = "device-key.";

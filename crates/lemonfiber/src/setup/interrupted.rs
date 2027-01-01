@@ -11,15 +11,15 @@
 
 use std::process::ExitCode;
 
-use lemonfiber_core::app::{dispatch, Command, Ctx, SetupAction};
+use lemonfiber_core::PRODUCT;
+use lemonfiber_core::app::{Command, Ctx, SetupAction, dispatch};
 use lemonfiber_core::config::paths::Paths;
 use lemonfiber_core::wizard::Choice;
-use lemonfiber_core::PRODUCT;
 
 use super::boot::start;
-use super::{aside, Surface};
+use super::{Surface, aside};
 use crate::context::settings_at;
-use crate::exit::{complain, USAGE};
+use crate::exit::{USAGE, complain};
 use crate::say::{complain, for_a_parser, say};
 
 /// Offer the operator a way out of a setup whose apply stopped part-way, having

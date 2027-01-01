@@ -6,15 +6,15 @@
 
 use std::time::Duration;
 
-use crate::app::{members, Ctx, Diagnosing};
+use crate::app::{Ctx, Diagnosing, members};
 use crate::doctor::open_accounts::CHECK;
 use crate::doctor::{Category, Narrowing};
 use crate::instant::Instant;
 use crate::invitation;
 use crate::ports::service::{Household, Member, Opening};
 
-use super::judging::{judged, Judged, Stand};
-use super::{noted, Answered, OnRecord, Tried};
+use super::judging::{Judged, Stand, judged};
+use super::{Answered, OnRecord, Tried, noted};
 
 /// How long after a try an account is not tried again, in seconds.
 const AGAIN_AFTER: u64 = 60 * 60;

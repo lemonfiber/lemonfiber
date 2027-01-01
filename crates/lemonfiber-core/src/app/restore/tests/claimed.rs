@@ -2,9 +2,9 @@
 
 use std::sync::Arc;
 
-use super::super::{run, Consent, Kept};
-use crate::app::fixtures::{ctx_at, keeping, FakeArchive, CURRENT};
+use super::super::{Consent, Kept, run};
 use crate::app::Ctx;
+use crate::app::fixtures::{CURRENT, FakeArchive, ctx_at, keeping};
 use crate::archive::Fault;
 use crate::backup::SCHEMA;
 use crate::baseline::Baseline;
@@ -137,8 +137,8 @@ fn unregistered(ctx: &Ctx) {
 }
 
 #[tokio::test]
-async fn a_restore_of_one_service_is_judged_by_what_runs_and_refused_as_unread_where_it_could_not_look(
-) {
+async fn a_restore_of_one_service_is_judged_by_what_runs_and_refused_as_unread_where_it_could_not_look()
+ {
     let stacked = Arc::new(FakeArchive::of_service(SERVICE));
     let unregistered_ctx = recorded("restore-claimed-named-unregistered", &stacked);
     unregistered(&unregistered_ctx);
@@ -359,7 +359,7 @@ async fn a_restore_refused_before_it_overwrote_anything_revokes_no_device_key() 
 mod unwritable {
     use std::sync::Arc;
 
-    use super::{recorded, restored, SERVICE};
+    use super::{SERVICE, recorded, restored};
     use crate::app::fixtures::FakeArchive;
     use crate::error::codes::restore::CLAIM_UNFORGOTTEN;
     use crate::test_support::Unwritable;

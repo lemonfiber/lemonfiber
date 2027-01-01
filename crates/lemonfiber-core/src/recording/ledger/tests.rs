@@ -1,4 +1,4 @@
-use super::{Ledger, KEPT, TRIM_AT};
+use super::{KEPT, Ledger, TRIM_AT};
 
 /// A directory of its own for one test's record.
 ///
@@ -54,10 +54,12 @@ async fn whoever_writes_next_takes_every_line_queued_and_the_other_writes_nothin
     assert!(first.is_ok() && second.is_ok());
     let written = std::fs::read_to_string(&at).unwrap_or_default();
     assert_eq!(written, "1 first\n2 second\n");
-    assert!(ledger
-        .waiting
-        .lock()
-        .is_ok_and(|waiting| waiting.is_empty()));
+    assert!(
+        ledger
+            .waiting
+            .lock()
+            .is_ok_and(|waiting| waiting.is_empty())
+    );
     let _ = at.parent().map(std::fs::remove_dir_all);
 }
 

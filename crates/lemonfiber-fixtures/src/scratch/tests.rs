@@ -1,6 +1,6 @@
 use std::time::{Duration, SystemTime};
 
-use super::{own, process, sweep, Scratch, PREFIX, STALE};
+use super::{PREFIX, STALE, Scratch, own, process, sweep};
 
 #[test]
 fn a_scratch_directory_exists_while_held_and_is_gone_once_dropped() {

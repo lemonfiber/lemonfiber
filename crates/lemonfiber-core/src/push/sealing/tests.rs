@@ -1,10 +1,10 @@
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine as _;
-use ring::agreement::{self, EphemeralPrivateKey, UnparsedPublicKey, ECDH_P256};
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use ring::agreement::{self, ECDH_P256, EphemeralPrivateKey, UnparsedPublicKey};
 use ring::rand::{self, SystemRandom};
 use ring::{aead, hkdf};
 
-use super::{composed, readable, sealed, Long, Parties, LAST_RECORD};
+use super::{LAST_RECORD, Long, Parties, composed, readable, sealed};
 
 /// Base64url, read for a test.
 fn read(written: &str) -> Vec<u8> {

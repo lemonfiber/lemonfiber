@@ -7,7 +7,7 @@
 use lemonfiber_ports::media::Kind;
 use lemonfiber_ports::service::{Applied, Curated, Extracting, Extraction};
 
-use super::{curator_address, FOLDER};
+use super::{FOLDER, curator_address};
 use crate::conformance::Placeholder;
 
 crate::contract! {

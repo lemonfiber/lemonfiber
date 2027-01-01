@@ -10,7 +10,7 @@ use lemonfiber_core::instant::Instant;
 use lemonfiber_core::keys::{Claim, Kept, Minter, Purpose, Record, Scope};
 
 use crate::door::*;
-use crate::what_a_key_admits::{code, presented, sent, NEXT_DOOR};
+use crate::what_a_key_admits::{NEXT_DOOR, code, presented, sent};
 
 /// A machine keeping one key waiting on `claim`, its lapse far ahead of the stopped
 /// clock, and nothing served on the network.
@@ -33,11 +33,13 @@ fn waiting_machine(named: &str, claim: &Claim) -> (axum::Router, String, PathBuf
         Instant::from_seconds(1_791_180_000),
         Minter::Operator,
     );
-    assert!(Kept {
-        keys: vec![waiting]
-    }
-    .keep(&kept_at)
-    .is_ok());
+    assert!(
+        Kept {
+            keys: vec![waiting]
+        }
+        .keep(&kept_at)
+        .is_ok()
+    );
     let admitting = unhoused();
     let env_at = env.to_path_buf();
     let (router, token) = surface(ctx.holding(env).holding(admission), &admitting);

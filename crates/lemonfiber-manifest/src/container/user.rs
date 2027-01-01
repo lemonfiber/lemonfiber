@@ -3,8 +3,8 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::words::{is_variable, UNVARIABLE};
-use super::{Container, Posture, PGID, PUID, ZONE};
+use super::words::{UNVARIABLE, is_variable};
+use super::{Container, PGID, PUID, Posture, ZONE};
 
 /// Who the container runs as.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]

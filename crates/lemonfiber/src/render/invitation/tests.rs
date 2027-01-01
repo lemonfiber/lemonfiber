@@ -562,9 +562,11 @@ fn an_invitation_is_said_as_offered_and_any_other_outcome_says_nothing_here() {
         super::offered(&Outcome::Invitation(waiting())).text(),
         invitation(&waiting()).text()
     );
-    assert!(super::offered(&Outcome::Stuck(StuckReport::default()))
-        .text()
-        .is_empty());
+    assert!(
+        super::offered(&Outcome::Stuck(StuckReport::default()))
+            .text()
+            .is_empty()
+    );
 }
 
 /// Somebody whose account is held outside the stack is told where they accept, and nothing of a

@@ -6,12 +6,12 @@ use std::sync::Arc;
 use lemonfiber_fixtures::http::{Answer, Fake as Transport};
 use lemonfiber_fixtures::ports::Resolving;
 
-use super::flows::{asked, candidate, ctx, ALBUM};
+use super::flows::{ALBUM, asked, candidate, ctx};
 use crate::app::Ctx;
 use crate::collected::Unit;
-use crate::config::{Reaching, REACH_POSTERS_KEY};
-use crate::error::codes::wish::{CANNOT_FETCH, NOT_ASKABLE, NOT_WORKING, NO_PICTURE};
+use crate::config::{REACH_POSTERS_KEY, Reaching};
 use crate::error::Code;
+use crate::error::codes::wish::{CANNOT_FETCH, NO_PICTURE, NOT_ASKABLE, NOT_WORKING};
 use crate::model::Octets;
 use crate::ports::service::{BookUnit, Candidate, CandidateState};
 use crate::test_support::adapted::answered;
@@ -183,6 +183,8 @@ async fn a_cover_whose_host_cannot_be_noted_is_not_working_and_keeps_why() {
 
     assert_eq!(code(&handed), Some(NOT_WORKING));
     assert_eq!(reached_covers(&transport), 0, "nothing was fetched");
-    assert!(crate::wishing::fault::kept(&ctx)
-        .contains_key(crate::wishing::fault::Cause::HostUnnoted.code().as_str()));
+    assert!(
+        crate::wishing::fault::kept(&ctx)
+            .contains_key(crate::wishing::fault::Cause::HostUnnoted.code().as_str())
+    );
 }

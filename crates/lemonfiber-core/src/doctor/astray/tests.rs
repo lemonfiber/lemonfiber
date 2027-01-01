@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use lemonfiber_fixtures::keying::{Astrayed, Keys};
 
-use super::{AstrayCheck, Named, ASTRAY, CHECK, TITLE};
+use super::{ASTRAY, AstrayCheck, CHECK, Named, TITLE};
 use crate::app_keys::{DECLINE_APP, GATE_APP};
 use crate::doctor::{Category, Check, Finding, Verdict};
 use crate::error::{Problem, Remedy};

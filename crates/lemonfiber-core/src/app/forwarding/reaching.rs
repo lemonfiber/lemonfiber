@@ -3,8 +3,8 @@
 use lemonfiber_contract::capabilities::download::torrent;
 use lemonfiber_contract::capabilities::network::egress;
 
-use crate::app::targets::{declared_downloads, spoken, DownloadTarget, Spoken};
 use crate::app::Ctx;
+use crate::app::targets::{DownloadTarget, Spoken, declared_downloads, spoken};
 use crate::doctor::vpn::{Guard, Up};
 use crate::error::Diagnose as _;
 use crate::wiring::{Filler, Fillers};

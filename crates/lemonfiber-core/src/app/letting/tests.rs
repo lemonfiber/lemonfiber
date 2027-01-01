@@ -8,17 +8,17 @@ use lemonfiber_fixtures::walking::Walking;
 use super::stop_seeding;
 use crate::config::Settings;
 use crate::error::codes::space::ANOTHER_OFFER;
-use crate::error::codes::space::NOTHING_TO_ASK;
 use crate::error::codes::space::NOT_HELD;
+use crate::error::codes::space::NOTHING_TO_ASK;
 use crate::error::codes::space::STILL_HELD;
 use crate::ports::filesystem::{FsKind, Identity, StorageFacts};
 use crate::ports::occupancy::Occupant;
 use crate::ports::service::Seeded;
 use crate::space::letting::agreement;
-use crate::space::{Candidate, Standing, RATIO_CONSEQUENCE};
+use crate::space::{Candidate, RATIO_CONSEQUENCE, Standing};
 use crate::test_support::{
-    a_context, contracted, contracted_context, env_without_password, json, torrent, SeedFs,
-    CONTRACTED_KEY,
+    CONTRACTED_KEY, SeedFs, a_context, contracted, contracted_context, env_without_password, json,
+    torrent,
 };
 
 /// The download every case here names, and what it is called on both sides.
@@ -251,9 +251,11 @@ async fn a_client_that_will_not_let_it_go_is_reported_rather_than_called_done() 
 async fn a_torrent_client_speaking_its_contract_is_told_over_it_to_let_go() {
     let project = Scratch::new("letting-contracted");
     let mut register = crate::plugin::Register::empty();
-    assert!(register
-        .record(contracted("seeding", "fetcher", "download.torrent"))
-        .is_ok());
+    assert!(
+        register
+            .record(contracted("seeding", "fetcher", "download.torrent"))
+            .is_ok()
+    );
     let held = Seeded {
         name: HELD.to_owned(),
         bytes: 8_000,
@@ -291,9 +293,11 @@ async fn a_torrent_client_speaking_its_contract_is_told_over_it_to_let_go() {
     assert!(!asking.asked_for("stop_seeding"));
 
     let taken = stop_seeding(&ctx, HELD.to_owned(), Some(standing())).await;
-    assert!(taken.is_ok_and(|taken| taken
-        .gone
-        .is_some_and(|gone| !gone.rehearsed && gone.name == HELD)));
+    assert!(taken.is_ok_and(|taken| {
+        taken
+            .gone
+            .is_some_and(|gone| !gone.rehearsed && gone.name == HELD)
+    }));
     let told: Vec<_> = asking
         .requests()
         .into_iter()

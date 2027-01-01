@@ -3,8 +3,8 @@ use std::sync::Arc;
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::scratch::Scratch;
 
-use super::{changes, claims_read, marked, merged, paid, stand, Stand, UNDER_WAY};
-use crate::accesses::{noted, on_record, Access, Accesses, Answered, Chosen, OnRecord, Tried, Way};
+use super::{Stand, UNDER_WAY, changes, claims_read, marked, merged, paid, stand};
+use crate::accesses::{Access, Accesses, Answered, Chosen, OnRecord, Tried, Way, noted, on_record};
 use crate::instant::Instant;
 use crate::invitation::{Offer, Offers};
 use crate::ports::service::{ClaimMade, ClaimedAt, Claims, CodeUsed, Member, PasswordsChanged};
@@ -369,9 +369,11 @@ async fn a_record_that_cannot_be_read_takes_no_claims() {
     let answering = vec![(media::declining("claims"), media::answered(&claims))];
     let (ctx, _) = machine("damaged", answering);
     let record = crate::app::targets::beside_env(&ctx, crate::config::paths::ACCESSES);
-    assert!(record
-        .as_ref()
-        .is_some_and(|at| std::fs::write(at, "not a record").is_ok()));
+    assert!(
+        record
+            .as_ref()
+            .is_some_and(|at| std::fs::write(at, "not a record").is_ok())
+    );
 
     let (held, read) = claims_read(&ctx).await;
 

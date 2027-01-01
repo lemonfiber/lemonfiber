@@ -1,7 +1,7 @@
 use lemonfiber_manifest::container::{Fields, Publish};
 
 use super::super::super::installed::{Placed, Reached};
-use super::{document, placed, HOUSEHOLD, LOOPBACK};
+use super::{HOUSEHOLD, LOOPBACK, document, placed};
 
 fn speaking(listens: u16, contract: Option<u16>, port: u16, publish: Vec<Publish>) -> Placed {
     Placed {

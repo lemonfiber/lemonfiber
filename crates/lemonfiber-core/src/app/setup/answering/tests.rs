@@ -3,17 +3,17 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 
-use super::{setup, SetupAction, ALREADY_SET_UP, NOTHING_TO_RECOVER};
+use super::{ALREADY_SET_UP, NOTHING_TO_RECOVER, SetupAction, setup};
 use crate::alert::Appetite;
-use crate::app::setup::DOES_NOT_APPLY;
 use crate::app::Ctx;
+use crate::app::setup::DOES_NOT_APPLY;
 use crate::config::paths::Paths;
 use crate::config::{
-    store, Protocols, Settings, INDEXER_APIKEY_KEY, INDEXER_URL_KEY, PROVIDER_PASS_KEY,
+    INDEXER_APIKEY_KEY, INDEXER_URL_KEY, PROVIDER_PASS_KEY, Protocols, Settings, store,
 };
+use crate::error::Code;
 use crate::error::codes::cred::{GIVEN_REJECTED, GIVEN_UNANSWERED};
 use crate::error::codes::setup::NOT_REVIEWED;
-use crate::error::Code;
 use crate::journal::{Change, Kind};
 use crate::model::WizardReport;
 use crate::stack::Source;

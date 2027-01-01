@@ -19,7 +19,7 @@
 use std::sync::Arc;
 
 use crate::common::household::recorded_admin;
-use lemonfiber_core::app::{dispatch, Allowance, Command, Ctx, Inviting, Outcome};
+use lemonfiber_core::app::{Allowance, Command, Ctx, Inviting, Outcome, dispatch};
 use lemonfiber_core::config::Settings;
 use lemonfiber_core::instant::Instant;
 use lemonfiber_core::model::{Invitation, InvitationStanding};
@@ -100,11 +100,7 @@ fn context(env: &std::path::Path, http: Arc<Fake>, rehearsing: bool) -> Ctx {
             .build()
             .with_http(http),
     );
-    if rehearsing {
-        ctx.rehearsing()
-    } else {
-        ctx
-    }
+    if rehearsing { ctx.rehearsing() } else { ctx }
 }
 
 /// What one run said, and everything it sent.

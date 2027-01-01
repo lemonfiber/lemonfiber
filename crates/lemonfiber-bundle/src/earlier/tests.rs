@@ -1,4 +1,4 @@
-use super::{earlier, Earlier};
+use super::{Earlier, earlier};
 use crate::{Pin, Refused, Stage};
 
 const ONE: &str = "1111111111111111111111111111111111111111111111111111111111111111";

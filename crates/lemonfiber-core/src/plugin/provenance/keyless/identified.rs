@@ -3,7 +3,7 @@
 
 use x509_parser::prelude::{GeneralName, X509Certificate};
 
-use super::{Identity, ISSUER_V1, ISSUER_V2, SOURCE_REPOSITORY};
+use super::{ISSUER_V1, ISSUER_V2, Identity, SOURCE_REPOSITORY};
 
 /// Whether `certificate` names exactly the issuer, the subject and the source repository
 /// `identity` names, and may sign code.

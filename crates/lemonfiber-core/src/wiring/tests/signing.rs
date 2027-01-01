@@ -3,9 +3,9 @@
 use std::collections::BTreeMap;
 
 use super::serving::server;
-use super::{service, written, Chosen};
+use super::{Chosen, service, written};
 use crate::plugin::Installed;
-use crate::wiring::{apart, filled, settle, substitute, Along, Fillers, Substitution};
+use crate::wiring::{Along, Fillers, Substitution, apart, filled, settle, substitute};
 
 const SERVE: &str = lemonfiber_contract::capabilities::media::serve::CAPABILITY;
 const SOURCE: &str = lemonfiber_contract::capabilities::identity::source::CAPABILITY;

@@ -1,7 +1,7 @@
 //! What each target's dashboard is named after, and what is left unmonitored.
 
 use super::super::targets::derived;
-use super::{declared, exporter, Declared};
+use super::{Declared, declared, exporter};
 use crate::topology::Topology;
 
 /// What each target of `services`, all placed plainly, is drawn as, and what is unmonitored.

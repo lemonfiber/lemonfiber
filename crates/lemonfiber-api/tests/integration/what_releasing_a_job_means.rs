@@ -15,8 +15,8 @@ use lemonfiber_core::app::{Command, QualityAction};
 use lemonfiber_core::ports::filesystem::Volume;
 
 use crate::idle::ctx;
-use crate::reading::{refused, Refusal};
-use crate::what_became_of_a_job::{asked, minted, over, settled, there, watching, LOOKS, WATCH};
+use crate::reading::{Refusal, refused};
+use crate::what_became_of_a_job::{LOOKS, WATCH, asked, minted, over, settled, there, watching};
 
 /// What releasing one name over the job route answered, as its status and what it
 /// said.

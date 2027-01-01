@@ -1,4 +1,4 @@
-use super::{is_worth_saying, spoken, Narrating, Quiet, COLUMN, DONE};
+use super::{COLUMN, DONE, Narrating, Quiet, is_worth_saying, spoken};
 use lemonfiber_core::walkthrough::{Line, Narrator, Step};
 
 #[test]

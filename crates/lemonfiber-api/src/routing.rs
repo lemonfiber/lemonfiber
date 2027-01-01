@@ -5,11 +5,11 @@
 //! declaration, so a route the surface gains is a route the list names, and the list
 //! cannot name a route nothing serves.
 
+use axum::Router;
 use axum::extract::DefaultBodyLimit;
 use axum::handler::Handler;
 use axum::http::Method;
-use axum::routing::{delete, get, post, MethodRouter};
-use axum::Router;
+use axum::routing::{MethodRouter, delete, get, post};
 use lemonfiber_core::model::kind::Kind;
 use serde::{Serialize, Serializer};
 

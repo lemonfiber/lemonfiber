@@ -84,14 +84,18 @@ pub(super) async fn ended(ctx: &Ctx, fillers: &Fillers, filler: &Filler) -> Rese
         Err(why) => {
             return came_to(
                 SignedOutHow::StillSignedIn,
-                format!("Nothing was done at {name}, so a lost device stays signed in there: {why}. Do this again."),
-            )
+                format!(
+                    "Nothing was done at {name}, so a lost device stays signed in there: {why}. Do this again."
+                ),
+            );
         }
     };
     let Some(requests) = crate::app::targets::requests_as_owner(ctx, filler).await else {
         return came_to(
             SignedOutHow::StillSignedIn,
-            format!("{name} could not be asked, so a lost device stays signed in there. Do this again once it answers."),
+            format!(
+                "{name} could not be asked, so a lost device stays signed in there. Do this again once it answers."
+            ),
         );
     };
     let stopped = if running.is_empty() {
@@ -126,20 +130,22 @@ pub(super) async fn ended(ctx: &Ctx, fillers: &Fillers, filler: &Filler) -> Rese
         ),
         (Some(Err(Failure::Unsupported { .. })), _, _) => (
             SignedOutHow::StillSignedIn,
-            format!("{name} does not sign anybody out when asked, so a lost device stays signed in there."),
+            format!(
+                "{name} does not sign anybody out when asked, so a lost device stays signed in there."
+            ),
         ),
         (
             None
             | Some(Err(
-                Failure::Refused { .. }
-                | Failure::Disallowed { .. }
-                | Failure::Unauthorised { .. },
+                Failure::Refused { .. } | Failure::Disallowed { .. } | Failure::Unauthorised { .. },
             )),
             _,
             _,
         ) => (
             SignedOutHow::StillSignedIn,
-            format!("Nobody could be signed out of {name}, so a lost device stays signed in there. Do this again."),
+            format!(
+                "Nobody could be signed out of {name}, so a lost device stays signed in there. Do this again."
+            ),
         ),
         (Some(Err(Failure::Unavailable { .. })), _, _) => (
             SignedOutHow::NotKnown,

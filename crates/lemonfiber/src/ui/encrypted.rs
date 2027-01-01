@@ -13,9 +13,9 @@
 use std::sync::Arc;
 
 use lemonfiber_api::guard::Binding;
+use lemonfiber_core::PRODUCT;
 use lemonfiber_core::certificate::Kept;
 use lemonfiber_core::companion::served::ServedReport;
-use lemonfiber_core::PRODUCT;
 use lemonfiber_error::codes::serve::UNSETTLED_PORT;
 use lemonfiber_error::{Problem, Remedy};
 use rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer};

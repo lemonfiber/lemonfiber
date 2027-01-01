@@ -1,6 +1,6 @@
 use lemonfiber_manifest::ApiKind;
 
-use super::{account, catalogue, Consumer, Entry, Needed, Origin, CATALOGUE, USENET};
+use super::{CATALOGUE, Consumer, Entry, Needed, Origin, USENET, account, catalogue};
 use crate::config::Protocols;
 use crate::credential::Reach;
 
@@ -145,10 +145,12 @@ fn what_records_a_proof_is_recorded_only_where_proceeding_unproven_was_a_choice(
         .map(|entry| entry.setting)
         .collect();
     assert_eq!(minted.len(), 1, "{minted:?}");
-    assert!(CATALOGUE
-        .iter()
-        .filter(|entry| entry.origin.mints_its_own())
-        .all(|entry| entry.proven_by.is_none()));
+    assert!(
+        CATALOGUE
+            .iter()
+            .filter(|entry| entry.origin.mints_its_own())
+            .all(|entry| entry.proven_by.is_none())
+    );
 }
 
 #[test]

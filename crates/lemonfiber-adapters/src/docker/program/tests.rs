@@ -8,7 +8,7 @@ use lemonfiber_ports::program::{Bound, Joined, Run, Unran};
 
 use lemonfiber_ports::program::LEFT_BEHIND;
 
-use super::{body, left_behind, read, status, uncreated, unstarted, PROOF_LABEL, STARTED_WITHIN};
+use super::{PROOF_LABEL, STARTED_WITHIN, body, left_behind, read, status, uncreated, unstarted};
 
 fn run() -> Run {
     Run {
@@ -100,11 +100,13 @@ fn a_proofs_container_has_no_network_no_shell_and_only_what_the_run_settled() {
         asked.labels,
         Some(HashMap::from([(PROOF_LABEL.to_owned(), "run".to_owned())]))
     );
-    assert!(asked
-        .labels
-        .iter()
-        .flatten()
-        .all(|(name, _)| !name.starts_with("com.docker.compose")));
+    assert!(
+        asked
+            .labels
+            .iter()
+            .flatten()
+            .all(|(name, _)| !name.starts_with("com.docker.compose"))
+    );
     let host = asked.host_config.unwrap_or_default();
     assert_eq!(host.network_mode.as_deref(), Some("none"));
     assert_eq!(host.cap_drop, Some(vec!["ALL".to_owned()]));

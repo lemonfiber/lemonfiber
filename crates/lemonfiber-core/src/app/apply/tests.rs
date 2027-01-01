@@ -5,11 +5,11 @@ use std::path::Path;
 use lemonfiber_fixtures::ports::Chance;
 use lemonfiber_fixtures::ports::STAMPED;
 
-use super::{apply, Applying, Baseline, SETTINGS};
+use super::{Applying, Baseline, SETTINGS, apply};
 use crate::alert::{Appetite, Wants};
 use crate::autostart::Wanted;
 use crate::config::paths::Paths;
-use crate::config::{store, Protocols};
+use crate::config::{Protocols, store};
 use crate::journal::{Change, Kind};
 use crate::platform::Environment;
 use crate::stack::Source;
@@ -361,11 +361,13 @@ fn the_embedded_stack_is_written_where_compose_reads_it_but_not_journalled() {
     let paths = layout(&dir);
     let mut wizard = reviewed(&dir.join("data-root"));
 
-    assert!(apply(
-        &mut wizard,
-        &applying(&paths, Source::Embedded(&crate::stack::BUNDLED), STAMPED)
-    )
-    .is_ok());
+    assert!(
+        apply(
+            &mut wizard,
+            &applying(&paths, Source::Embedded(&crate::stack::BUNDLED), STAMPED)
+        )
+        .is_ok()
+    );
 
     // The stack's files are on disk where its services and claims read them, and
     // never its manifest, which is read where it is carried. They are lemonfiber's
@@ -410,11 +412,13 @@ fn a_second_apply_leaves_a_stack_file_the_operator_edited_exactly_as_they_set_it
     let dir = scratch("stack-edited");
     let paths = layout(&dir);
     let mut first = reviewed(&dir.join("data-root"));
-    assert!(apply(
-        &mut first,
-        &applying(&paths, Source::Embedded(&crate::stack::BUNDLED), STAMPED)
-    )
-    .is_ok());
+    assert!(
+        apply(
+            &mut first,
+            &applying(&paths, Source::Embedded(&crate::stack::BUNDLED), STAMPED)
+        )
+        .is_ok()
+    );
 
     let edited = paths.stack().join("LICENSE");
     let theirs = "my own words\n";
@@ -424,11 +428,13 @@ fn a_second_apply_leaves_a_stack_file_the_operator_edited_exactly_as_they_set_it
     );
 
     let mut again = reviewed(&dir.join("data-root"));
-    assert!(apply(
-        &mut again,
-        &applying(&paths, Source::Embedded(&crate::stack::BUNDLED), STAMPED)
-    )
-    .is_ok());
+    assert!(
+        apply(
+            &mut again,
+            &applying(&paths, Source::Embedded(&crate::stack::BUNDLED), STAMPED)
+        )
+        .is_ok()
+    );
 
     assert_eq!(
         std::fs::read_to_string(&edited).unwrap_or_default(),
@@ -446,11 +452,13 @@ fn an_apply_records_the_checksums_of_what_it_wrote() {
     let dir = scratch("stack-recorded");
     let paths = layout(&dir);
     let mut wizard = reviewed(&dir.join("data-root"));
-    assert!(apply(
-        &mut wizard,
-        &applying(&paths, Source::Embedded(&crate::stack::BUNDLED), STAMPED)
-    )
-    .is_ok());
+    assert!(
+        apply(
+            &mut wizard,
+            &applying(&paths, Source::Embedded(&crate::stack::BUNDLED), STAMPED)
+        )
+        .is_ok()
+    );
 
     let recorded = std::fs::read_to_string(paths.materialised()).unwrap_or_default();
     assert!(recorded.contains("LICENSE"), "{recorded}");
@@ -534,11 +542,13 @@ fn the_notification_answer_is_written_where_a_later_run_reads_it() {
     let paths = layout(&dir);
     let root = dir.join("data-root");
     let mut wizard = reviewed(&root);
-    assert!(apply(
-        &mut wizard,
-        &applying(&paths, external(), Instant::from_seconds(1000))
-    )
-    .is_ok());
+    assert!(
+        apply(
+            &mut wizard,
+            &applying(&paths, external(), Instant::from_seconds(1000))
+        )
+        .is_ok()
+    );
 
     let written = std::fs::read_to_string(paths.notifications()).unwrap_or_default();
     assert_eq!(
@@ -565,11 +575,13 @@ fn the_autostart_answer_is_written_where_a_later_run_reads_it() {
         let paths = layout(&dir);
         let mut wizard = answering_autostart(&dir.join("data-root"), asked);
 
-        assert!(apply(
-            &mut wizard,
-            &applying(&paths, external(), Instant::from_seconds(1000))
-        )
-        .is_ok());
+        assert!(
+            apply(
+                &mut wizard,
+                &applying(&paths, external(), Instant::from_seconds(1000))
+            )
+            .is_ok()
+        );
 
         assert_eq!(kept_autostart(&paths), Some(Wanted::answered(asked)));
     }

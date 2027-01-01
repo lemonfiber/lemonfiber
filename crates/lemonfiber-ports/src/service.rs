@@ -76,17 +76,17 @@ pub use announcing::{
     AnnounceUncaught, AnnounceUnparsed, Announcing, GrabCap, HeldBecause, HeldMatch,
 };
 pub use applications::{AppSync, Application, ApplicationKind, RegisteredApplication};
-pub use applying::{may_restart, on_restart, Applied, Handed, Restart};
+pub use applying::{Applied, Handed, Restart, may_restart, on_restart};
 pub use arrivals::{Arrivals, LeftOff};
 pub use asking::{Approving, Asking, Headroom, Holding, Left, Quota};
 pub use carrying::{Carried, Carrying, Record};
 pub use catalogue::{AddPlan, Added, Catalogue, CatalogueEntry};
 pub use clearing::{Clearing, CuratedFile, DeletedFile, Deletion};
 pub use clients::{
-    Category, ClientProbe, Credential, Download, DownloadClient, Endpoint, FulfilmentTarget,
-    Protocol, QualityProfile, Queue, QueueDepth, Queued, Queues, RegisteredClient,
-    RegisteredFolder, RegisteredTarget, RootFolder, Seeded, Seeding, TargetFiling, TransferState,
-    Transfers, COMPLETED_FROM,
+    COMPLETED_FROM, Category, ClientProbe, Credential, Download, DownloadClient, Endpoint,
+    FulfilmentTarget, Protocol, QualityProfile, Queue, QueueDepth, Queued, Queues,
+    RegisteredClient, RegisteredFolder, RegisteredTarget, RootFolder, Seeded, Seeding,
+    TargetFiling, TransferState, Transfers,
 };
 pub use collecting::{
     AskedWith, BookAsk, BookCurating, BookUnit, Candidate, CandidateState, Candidates, CuratedUnit,
@@ -98,11 +98,11 @@ pub use crossseeding::{
     CrossSeedProved, CrossSeedStarted, CrossSeeding, IndexerAnswered, IndexerCredential, Inoded,
     MatchDecision, MatchedItem, TorznabFeed,
 };
-pub use curator_id::{CuratorId, TextFrom, SUBTITLE_TEXT_IDS, TEXT_IDS};
+pub use curator_id::{CuratorId, SUBTITLE_TEXT_IDS, TEXT_IDS, TextFrom};
 pub use declaring::{
-    joined, spelled_as_a_space, Addressee, Answered, Answers, Bound, BytePath, Declared, Declaring,
-    Held, InQuery, LivePath, Locations, Naming, Ports, Presentation, Question, Statuses, Token,
-    TokenField, Undeclarable, BASE, ITEM, MAY, PLAY, SPACE, SPACE_MOST, STREAM_NAME, TOKEN,
+    Addressee, Answered, Answers, BASE, Bound, BytePath, Declared, Declaring, Held, ITEM, InQuery,
+    LivePath, Locations, MAY, Naming, PLAY, Ports, Presentation, Question, SPACE, SPACE_MOST,
+    STREAM_NAME, Statuses, TOKEN, Token, TokenField, Undeclarable, joined, spelled_as_a_space,
 };
 pub use declining::{
     ActedOn, ClaimMade, Claimed, ClaimedAt, Claiming, Claims, CodeUsed, Declinable, Declined,
@@ -111,7 +111,7 @@ pub use declining::{
 };
 pub use encrypting::Encrypting;
 pub use extracting::{Curated, Extracting, Extraction};
-pub use failure::{not_yet, updating, Failure, ASK_FOR_REPAIRS};
+pub use failure::{ASK_FOR_REPAIRS, Failure, not_yet, updating};
 pub use fetching::{Fetching, Pulling};
 pub use filing::{Filed, Filing};
 pub use fronting::{Allowing, AppKeys, Astray, Dated, Fronted, OutsideAccount, OutsideServer};
@@ -121,32 +121,32 @@ pub use fulfilling::{
 };
 pub use furnishing::{FiledAt, Furnished, Furnishing};
 pub use gating::{
-    Admitted, GateEntry, GateOutcome, GateRecord, Gated, Gating, PlexLink, PlexMember, Target,
-    PLEX_PORT,
+    Admitted, GateEntry, GateOutcome, GateRecord, Gated, Gating, PLEX_PORT, PlexLink, PlexMember,
+    Target,
 };
 pub use guarding::{Guarded, Guarding, Presented, Tried};
 pub use household::{
     Access, Allowed, Certificate, Household, Locks, Member, NamedLibrary, Opening, Playback,
     Session, SignInCode, Signed, TakenOut, Unrated, Untried,
 };
-pub use languages::{is_language, language_code, language_name, ISO_639_1};
+pub use languages::{ISO_639_1, is_language, language_code, language_name};
 pub use metering::{Metering, Moved};
-pub use minor::{optional_since, since, since_in, OPTIONAL_SINCE, SINCE};
+pub use minor::{OPTIONAL_SINCE, SINCE, optional_since, since, since_in};
 pub use monitoring::{
     Beat, Covers, Instead, Monitor, MonitorKind, MonitorState, Monitoring, Provision, Provisioned,
-    Reach, Settling, ToldMonitor, TAG_PREFIX,
+    Reach, Settling, TAG_PREFIX, ToldMonitor,
 };
 pub use notices::Noticing;
 pub use ownership::{Claim, Owner, Ownership, Unheld};
 pub use peering::Peering;
 pub use providers::{
-    Feeding, IndexerUse, Indexers, Limits, ProviderAt, ProviderLogin, Recorded, Standing,
-    UsenetAccount, UsenetAccounts, PROVIDER_CONNECTIONS,
+    Feeding, IndexerUse, Indexers, Limits, PROVIDER_CONNECTIONS, ProviderAt, ProviderLogin,
+    Recorded, Standing, UsenetAccount, UsenetAccounts,
 };
 pub use proxying::{Proxying, Route, Routing, Tls};
 pub use quality::{MusicQuality, QualityReleases, ReleaseProbe};
 pub use recorded::{Invited, PasswordChanged, PasswordsChanged};
-pub use recounting::{Event, Happened, Heard, Hearing, Recounting, EVERY, EVERY_DEFAULT};
+pub use recounting::{EVERY, EVERY_DEFAULT, Event, Happened, Heard, Hearing, Recounting};
 pub use rendering::{Dashboard, Datasource, Panel, Provisioning, Rendering};
 pub use reporting::{Played, PlayedItem, Reporting, Streaming};
 pub use requests::{
@@ -157,14 +157,14 @@ pub use routing_out::{RouteOut, RoutingOut};
 pub use scoring::{CustomFormat, CustomFormats, FormatScore, Matched, Scored, ScoredProfile};
 pub use screening::{
     EpisodeDetail, EpisodeNumbers, Holds, HowFar, Image, Item, ItemDetail, ItemProgress, Medium,
-    Picture, Screening, SeasonDetail, PICTURE_MOST, PLAYER,
+    PICTURE_MOST, PLAYER, Picture, Screening, SeasonDetail,
 };
 pub use searching::{Asked, Detail, Found, Page, Searching, Season, Wish};
 pub use showing::{Entry, EntryWidget, Group, PageWidget, Panels, Showing};
 pub use solving::{Cookie, KnownSolver, Solved, SolverAt, Solvers, Solving};
 pub use sourcing::{
-    AddsIndexers, IndexerAdded, IndexerProtocol, IndexerRemoval, IndexerRemoved, RemovesIndexers,
-    Sourcing, TorznabApi, TorznabIndexer, PROTOCOL_AND_REMOVAL_FROM, REKEYED_FROM,
+    AddsIndexers, IndexerAdded, IndexerProtocol, IndexerRemoval, IndexerRemoved,
+    PROTOCOL_AND_REMOVAL_FROM, REKEYED_FROM, RemovesIndexers, Sourcing, TorznabApi, TorznabIndexer,
 };
 pub use subtitles::{
     ChosenProviders, Finding, MissingSubtitles, SubtitleFlag, SubtitleFlagged, SubtitleLanguages,
@@ -174,9 +174,9 @@ pub use subtitles::{
 pub use syncing::{Catalogued, Edited, Intended, IntendedProfile, Profiled, Reapplied, Syncing};
 pub use throttling::{Hours, Rates, Throttled, Throttling, Wanted, Window};
 pub use trace::{FoundItem, ItemPart, Library, Pipeline, QueueItem, StuckItem, TraceEvent};
-pub use tuning::{Airing, Channel, Listing, Programme, Tuned, Tuning, GUIDE_HOURS};
+pub use tuning::{Airing, Channel, GUIDE_HOURS, Listing, Programme, Tuned, Tuning};
 pub use tunnelling::Tunnelling;
-pub use upkeep::{SeriesHeld, Upkeep, SERIES_MOST};
+pub use upkeep::{SERIES_MOST, SeriesHeld, Upkeep};
 
 /// Who a service says it is, once it answers.
 #[derive(

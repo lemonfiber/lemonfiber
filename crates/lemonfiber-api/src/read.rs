@@ -28,28 +28,28 @@ pub mod table;
 
 use std::net::IpAddr;
 
+use axum::Extension;
 use axum::body::Body;
 use axum::extract::{Path, RawQuery, State};
 use axum::http::StatusCode;
 use axum::response::Response;
-use axum::Extension;
-use lemonfiber_core::app::{dispatch, Command, Ctx, Doorway, Outcome};
+use lemonfiber_core::app::{Command, Ctx, Doorway, Outcome, dispatch};
 use lemonfiber_core::household::Told;
-use lemonfiber_core::model::kind::ERROR;
 use lemonfiber_core::model::Envelope;
+use lemonfiber_core::model::kind::ERROR;
 use lemonfiber_error::{Code, Problem};
 
 use crate::admission::{Caller, RETRY_AFTER};
-use crate::entitled::{may, Door};
+use crate::entitled::{Door, may};
 use crate::guard::Arrived;
-use crate::read::table::{named, wanted, Wanted, METRICS_DASHBOARD, OFFERED, TITLE};
+use crate::read::table::{METRICS_DASHBOARD, OFFERED, TITLE, Wanted, named, wanted};
 
 /// The reads whose path names what they read, each routed apart to take it.
 const NAMED_IN_THE_PATH: [&str; 2] = [TITLE, METRICS_DASHBOARD];
 use crate::refusal::{Refusal, UNRENDERED};
 use crate::router::Serving;
 use crate::routing::Serves;
-use crate::serve::{answered, carrying, JSON};
+use crate::serve::{JSON, answered, carrying};
 use crate::spoken::{Audience, Met};
 
 /// The status a read that this machine could not answer is refused with.

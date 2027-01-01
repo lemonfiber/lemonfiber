@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use super::lock::{lockfile, Claim};
+use super::lock::{Claim, lockfile};
 use crate::app::Ctx;
 use crate::ports::filesystem::Fault;
 

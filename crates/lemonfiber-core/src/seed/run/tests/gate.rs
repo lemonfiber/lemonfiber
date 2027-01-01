@@ -295,11 +295,12 @@ async fn the_routes_are_written_with_a_key_of_the_gates_own() {
         Some(moved_majors())
     );
     assert!(revoked.is_empty(), "{revoked:?}");
-    assert!(http
-        .requests()
-        .iter()
-        .any(|asked| asked.url.ends_with(media::serve("filed_as"))
-            && asked.body.as_deref() == Some(format!(r#"{{"app":"{APP}"}}"#).as_str())));
+    assert!(
+        http.requests()
+            .iter()
+            .any(|asked| asked.url.ends_with(media::serve("filed_as"))
+                && asked.body.as_deref() == Some(format!(r#"{{"app":"{APP}"}}"#).as_str()))
+    );
 }
 
 /// Routes that already say what they should, under a key the media server lists, are left

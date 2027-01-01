@@ -1,6 +1,6 @@
 //! Which parts a choice of filler takes out of their form.
 
-use super::{service, stack, written, Chosen};
+use super::{Chosen, service, stack, written};
 use crate::wiring::replaced;
 
 /// A stack where `asker` asks one media server of the two the stack and a plugin bring.

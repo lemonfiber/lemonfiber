@@ -33,28 +33,28 @@ use std::time::Duration;
 
 use axum::Router;
 use lemonfiber::cli::RawUi;
+use lemonfiber_api::events::Streaming;
 use lemonfiber_api::events::live::Live;
 use lemonfiber_api::events::saying::Saying;
 use lemonfiber_api::events::stepping::Stepping;
-use lemonfiber_api::events::Streaming;
 use lemonfiber_api::frontend as serving;
 use lemonfiber_api::guard::Token;
 use lemonfiber_api::jobs::{Jobs, LEASE};
 use lemonfiber_api::router::{self, Own, Serving};
-use lemonfiber_core::app::{dispatch, Command, Ctx, Outcome, Surfacing};
+use lemonfiber_core::PRODUCT;
+use lemonfiber_core::app::{Command, Ctx, Outcome, Surfacing, dispatch};
 use lemonfiber_core::companion::served::{Served, ServedReport};
 use lemonfiber_core::frontend::Source;
 use lemonfiber_core::listener::{Holder, Keeping};
 use lemonfiber_core::platform::HOST_OS;
 use lemonfiber_core::ports::asking::Asking;
-use lemonfiber_core::PRODUCT;
 use lemonfiber_error::{Problem, Remedy, State as Standing};
 
 use crate::exit::complain;
 use crate::say::say;
-use crate::ui::reach::{address, held, permitted, unauthenticated, Offered, Reach};
-use crate::ui::said::{announcement, opening, reverted, Browser};
-use holding::{holding, Held};
+use crate::ui::reach::{Offered, Reach, address, held, permitted, unauthenticated};
+use crate::ui::said::{Browser, announcement, opening, reverted};
+use holding::{Held, holding};
 
 use lemonfiber_error::codes::serve::NO_TOKEN;
 

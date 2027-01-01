@@ -75,8 +75,8 @@ fn a_code_is_finished_by_its_handle_for_the_session_that_asked_and_by_no_other()
 }
 
 #[test]
-fn a_code_asked_for_without_a_session_is_finished_by_its_handle_from_anywhere_unless_bound_to_the_address(
-) {
+fn a_code_asked_for_without_a_session_is_finished_by_its_handle_from_anywhere_unless_bound_to_the_address()
+ {
     let codes = SignInCodes::default();
     let phone = Asker::new(None, address("192.0.2.7"));
     let handle = issued(&codes, &phone, "adapter-id", &Chance::turning(1));
@@ -169,9 +169,11 @@ fn addresses_on_one_ipv6_network_are_one_source_and_no_address_is_one_source_too
             codes.asking(&Asker::new(None, address(first)), &one, now()),
             Ok(())
         );
-        assert!(codes
-            .asking(&Asker::new(None, address(second)), &one, now())
-            .is_err());
+        assert!(
+            codes
+                .asking(&Asker::new(None, address(second)), &one, now())
+                .is_err()
+        );
     }
     assert_eq!(codes.asking(&Asker::new(None, None), &one, now()), Ok(()));
     assert!(codes.asking(&Asker::new(None, None), &one, now()).is_err());

@@ -409,11 +409,7 @@ fn words(text: &str) -> Vec<String> {
         .map(|token| {
             let said = word(token);
             let commanded = std::mem::replace(&mut after_the_product, said == COMMANDED);
-            if commanded {
-                String::new()
-            } else {
-                said
-            }
+            if commanded { String::new() } else { said }
         })
         .collect()
 }

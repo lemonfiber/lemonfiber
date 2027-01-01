@@ -7,8 +7,8 @@ use lemonfiber_core::model::{
 use lemonfiber_words::bytes::humanize;
 
 use super::proved_by;
-use crate::render::news::moment;
 use crate::render::Lines;
+use crate::render::news::moment;
 
 /// What the pipeline's proof is called where its lines say it.
 const PROOF: &str = "Its proof";

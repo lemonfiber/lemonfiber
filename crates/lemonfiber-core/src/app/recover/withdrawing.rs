@@ -2,8 +2,8 @@
 
 use std::path::{Path, PathBuf};
 
-use super::refusing::Fault;
 use super::Step;
+use super::refusing::Fault;
 use crate::ports::filesystem::Confined;
 
 /// Take the region `owner` wrote under `key` out of the file at `path`, as `written` left

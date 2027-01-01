@@ -1,4 +1,4 @@
-use super::super::{Addressee, Answers, Declared, Undeclarable, MAY};
+use super::super::{Addressee, Answers, Declared, MAY, Undeclarable};
 use super::with;
 
 /// `declared()` asking its adapter, every byte path naming `space`.

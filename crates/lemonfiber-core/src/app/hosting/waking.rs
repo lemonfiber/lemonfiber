@@ -13,11 +13,11 @@ use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
+use crate::app::Ctx;
 use crate::app::watcher::checking::checked_in;
 use crate::app::watcher::covering::Job;
-use crate::app::Ctx;
 use crate::config::paths::WAKES as RECORDS;
-use crate::error::{codes, Problem};
+use crate::error::{Problem, codes};
 use crate::instant::Instant;
 
 /// How long a record saying nothing new is left before it is written again.

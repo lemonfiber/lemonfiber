@@ -4,8 +4,8 @@
 use lemonfiber_contract::capabilities::subtitles::fetch;
 
 use super::super::Ctx;
-use super::proving::{self, Proved, TestFetch, Unanswered};
 use super::Watching;
+use super::proving::{self, Proved, TestFetch, Unanswered};
 use crate::app::SubtitlesAction;
 use crate::error::Problem;
 use crate::model::{

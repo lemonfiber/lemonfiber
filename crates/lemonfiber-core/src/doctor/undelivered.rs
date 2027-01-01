@@ -6,9 +6,9 @@ use std::path::PathBuf;
 use async_trait::async_trait;
 
 use super::{Category, Check, Finding, Reported, Verdict};
-use crate::error::codes::notify::ALERTS_WAITING;
 use crate::error::Problem;
-use crate::notify::fanning::{untried, LATE};
+use crate::error::codes::notify::ALERTS_WAITING;
+use crate::notify::fanning::{LATE, untried};
 
 /// The name this check and anything answering it share.
 const CHECK: &str = "services.alerts-waiting";
@@ -45,7 +45,7 @@ impl UndeliveredCheck {
                     reason: format!("whether an alert waits to be sent is not known: {why}"),
                     remedy: crate::error::Remedy::new("Look at what keeps it from being read")
                         .with_detail("lemonfiber notify list"),
-                }
+                };
             }
         };
         Verdict::Warn(Problem::declared(

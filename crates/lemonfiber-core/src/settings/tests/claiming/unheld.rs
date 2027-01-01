@@ -5,8 +5,8 @@
 use lemonfiber_fixtures::http::{Answer, Fake};
 
 use super::{
-    answering, asked_at, claiming_from, left_the_part_unclaimed, stopped_the_part, CLAIM, OWNER,
-    PLUGIN, READY,
+    CLAIM, OWNER, PLUGIN, READY, answering, asked_at, claiming_from, left_the_part_unclaimed,
+    stopped_the_part,
 };
 use crate::seed::State;
 use crate::stack::compose::Action;

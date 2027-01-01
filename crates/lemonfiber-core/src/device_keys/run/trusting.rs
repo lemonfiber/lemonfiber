@@ -4,7 +4,7 @@
 use crate::app::Ctx;
 use crate::error::Problem;
 
-use super::super::{authenticator, identity, AppIdentity};
+use super::super::{AppIdentity, authenticator, identity};
 use super::heard;
 use super::swept;
 

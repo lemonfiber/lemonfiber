@@ -1,11 +1,11 @@
 use std::sync::Arc;
 
 use super::{
-    awake, drawing, online, proc_moment, sysctl_moment, ticked, Asking, PMSET, PS, SYSCTL,
+    Asking, PMSET, PS, SYSCTL, awake, drawing, online, proc_moment, sysctl_moment, ticked,
 };
+use crate::ports::Runner;
 use crate::ports::machine::{Power, Running, Started, Supply};
 use crate::ports::process::{Failure, Output};
-use crate::ports::Runner;
 use lemonfiber_fixtures::support::{Keyed, Recording, Scripted};
 
 /// What macOS answers when asked when it started.

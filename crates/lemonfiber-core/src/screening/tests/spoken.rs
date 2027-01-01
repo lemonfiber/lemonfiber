@@ -1,7 +1,7 @@
 //! A member's grant renewed as their client speaks.
 
 use super::{ctx_over, server};
-use crate::app::{dispatch, Command, Outcome, Viewing};
+use crate::app::{Command, Outcome, Viewing, dispatch};
 
 /// A member whose client spoke has their grant renewed, until the day it runs out.
 #[tokio::test]

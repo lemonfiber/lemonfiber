@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use lemonfiber_core::validate::{Credential, Validation, Validator};
 
-use super::{engine_quiet, scratch, setting_up, within, working_ctx, Scripted};
+use super::{Scripted, engine_quiet, scratch, setting_up, within, working_ctx};
 use crate::setup::{Environment, Paths, SetupFlags};
 
 /// A validator that says the same of every credential.

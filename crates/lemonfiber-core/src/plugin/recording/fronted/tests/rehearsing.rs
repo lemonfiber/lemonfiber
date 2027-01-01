@@ -1,6 +1,6 @@
 use lemonfiber_fixtures::serving::Serves;
 
-use super::{adapter, answering, failed_at, recorded, source, FRONTED};
+use super::{FRONTED, adapter, answering, failed_at, recorded, source};
 use crate::ports::program::Unran;
 
 /// The fronted manifest with its adapter sharing its upstream's configuration and
@@ -109,8 +109,8 @@ async fn a_rehearsal_sibling_is_served_over_the_file_that_replaces_its_starting_
 }
 
 #[tokio::test]
-async fn a_rehearsal_sibling_naming_its_upstreams_key_is_served_holding_the_key_the_adapter_presents(
-) {
+async fn a_rehearsal_sibling_naming_its_upstreams_key_is_served_holding_the_key_the_adapter_presents()
+ {
     let manifest = rehearsing().replace(
         "fronts      = \"jellyfin\"\n",
         "fronts      = \"jellyfin\"\nupstream    = { api_key = { secret = \"upstream-key\" } }\n",

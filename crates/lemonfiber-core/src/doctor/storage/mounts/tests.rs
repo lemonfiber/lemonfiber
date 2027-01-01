@@ -1,4 +1,4 @@
-use super::{findings, CHECK};
+use super::{CHECK, findings};
 use crate::doctor::{Finding, Verdict};
 use crate::project::overlay::Crowded;
 

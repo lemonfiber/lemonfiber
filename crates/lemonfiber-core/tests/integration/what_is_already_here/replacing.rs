@@ -10,12 +10,12 @@ use lemonfiber_core::app::{Ctx, MigrateAction};
 use lemonfiber_core::error::codes::migrate::OFFER_MOVED;
 use lemonfiber_core::migration::mode::Mode;
 use lemonfiber_core::model::ReplaceReport;
-use lemonfiber_core::ports::docker::{Health, Lifecycle};
 use lemonfiber_core::ports::Runner;
+use lemonfiber_core::ports::docker::{Health, Lifecycle};
 use lemonfiber_core::reconfigure::Stance;
 use lemonfiber_core::stack::Source;
 use lemonfiber_fixtures::pulled::Pulled;
-use lemonfiber_fixtures::support::{refused, spoke, Recording, Reporting};
+use lemonfiber_fixtures::support::{Recording, Reporting, refused, spoke};
 use std::sync::Arc;
 
 /// Somebody else's curator, standing here, with every command run recorded.

@@ -1,4 +1,4 @@
-use crate::refusing::tests::{names, said, speaking, INSTALLABLE};
+use crate::refusing::tests::{INSTALLABLE, names, said, speaking};
 
 /// A secret lemonfiber mints for the plugin's upstream, `of` naming whose it is.
 fn minted(of: &str) -> String {
@@ -149,8 +149,7 @@ fn a_secret_lemonfiber_mints_is_never_stood_in_for_when_recorded() {
 
 #[test]
 fn a_secret_stood_in_for_by_a_value_holding_a_control_character_is_refused() {
-    let entered =
-        "\n[[secret]]\nid            = \"tunnel\"\nof            = \"komga\"\nwhy           = \
+    let entered = "\n[[secret]]\nid            = \"tunnel\"\nof            = \"komga\"\nwhy           = \
                    \"Reach the tunnel\"\nrecorded_with = \"a\\tb\"\n";
     let refused = said(&(INSTALLABLE.to_owned() + entered));
     assert!(

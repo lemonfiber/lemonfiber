@@ -106,9 +106,11 @@ async fn a_release_asked_about_is_the_explanation_the_command_renders() {
     )
     .await;
 
-    assert!(expected
-        .as_deref()
-        .is_some_and(|body| body.contains("\"explained\"")));
+    assert!(
+        expected
+            .as_deref()
+            .is_some_and(|body| body.contains("\"explained\""))
+    );
     assert_eq!(
         asked(
             world(running(), stack()),

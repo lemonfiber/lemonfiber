@@ -8,7 +8,7 @@ use std::time::Duration;
 use async_trait::async_trait;
 use lemonfiber_plugin::extension;
 
-use super::asking::{asked, put, Asks};
+use super::asking::{Asks, asked, put};
 use super::proved::reproving;
 use super::{Category, Check, Finding, Reported, Verdict};
 use crate::error::codes::plugin::PROOF_ASKED_FAILED;

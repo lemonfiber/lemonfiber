@@ -1,14 +1,14 @@
 //! Where a container's paths land: its configuration directory, its mounts, its
 //! temporary filesystems and the configuration it shares, each a target of its own.
 
-use super::{holds_pictures, is_source, lies_inside, shares_a_source, target, Container};
+use super::{Container, holds_pictures, is_source, lies_inside, shares_a_source, target};
 
 impl Container<'_> {
     pub(super) fn placed(&self, found: &mut Vec<(String, String)>) {
-        if let Some(path) = self.config_path {
-            if let Some(wrong) = target(path, true) {
-                found.push((self.at("config_path"), format!("{path} {wrong}")));
-            }
+        if let Some(path) = self.config_path
+            && let Some(wrong) = target(path, true)
+        {
+            found.push((self.at("config_path"), format!("{path} {wrong}")));
         }
     }
 

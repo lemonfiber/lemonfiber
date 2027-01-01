@@ -1,7 +1,7 @@
 //! What a rehearsal refuses, and how each refusal is told apart from the other.
 
 use super::super::refusing::refused;
-use super::super::{not_taught_yet, verdict, Asked, Rehearsal, THE_WALK_IS_THE_OBSERVATION};
+use super::super::{Asked, Rehearsal, THE_WALK_IS_THE_OBSERVATION, not_taught_yet, verdict};
 use super::reasoning;
 use crate::app::Command;
 

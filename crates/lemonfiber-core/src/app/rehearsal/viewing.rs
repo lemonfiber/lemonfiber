@@ -1,6 +1,6 @@
 //! What a rehearsal of what a member asks to watch, or of a device let in, comes to.
 
-use super::{reports, Asked};
+use super::{Asked, reports};
 use crate::app::Viewing;
 use crate::model::kind;
 

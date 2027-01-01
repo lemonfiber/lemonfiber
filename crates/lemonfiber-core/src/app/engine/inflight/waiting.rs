@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use tokio::time::Instant;
 
-use super::{coming_down, Clients, InFlightReport, Unread};
+use super::{Clients, InFlightReport, Unread, coming_down};
 use crate::app::Ctx;
 use crate::error::codes::life::CLIENT_SILENT;
 use crate::error::{Problem, Remedy, State};

@@ -13,8 +13,8 @@ use crate::journal::{Change, Kind};
 use crate::ports::filesystem::{Beneath, Readable};
 use crate::rollback::Standing;
 
-use super::refusing::Fault;
 use super::Ctx;
+use super::refusing::Fault;
 
 /// What is said of a starting file reached through a link.
 const LINKED: &str = "it is reached through a link";
@@ -128,11 +128,11 @@ pub(super) fn reseeded(
     let Some((file, value)) = held else {
         return Ok(());
     };
-    let file = file.map_err(&refused)?;
+    let file = file.map_err(refused)?;
     let random = ctx.seams.random.as_ref();
     let current = file.current.as_bytes();
     let bytes = crate::plugin::seeding::replaced(&file.template, current, secret, value, random)
-        .map_err(&refused)?;
+        .map_err(refused)?;
     bytes.map_or(Ok(()), |bytes| {
         ctx.seams
             .confined

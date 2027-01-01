@@ -4,7 +4,7 @@
 use super::*;
 use crate::app::gating::{EMBY_API, PORT};
 use crate::ports::service::{Endpoint, IdentitySource, Protocol};
-use crate::test_support::embying::{embied, emby_gate, PINNED, SERVER};
+use crate::test_support::embying::{PINNED, SERVER, embied, emby_gate};
 use crate::test_support::{media, requests};
 
 /// The key Emby mints for the gate over `media.serve`.
@@ -170,10 +170,12 @@ async fn emby_hands_the_gate_an_emby_route_under_a_key_minted_over_media_serve()
         })
     );
     assert!(http.asked_for(media::serve("mint")));
-    assert!(!gate
-        .routes()
-        .iter()
-        .any(|route| matches!(route.target, Target::MediaServer { .. })));
+    assert!(
+        !gate
+            .routes()
+            .iter()
+            .any(|route| matches!(route.target, Target::MediaServer { .. }))
+    );
 }
 
 /// Whether a route reaching `target` reaches the media server.

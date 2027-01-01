@@ -156,10 +156,12 @@ fn what_the_surface_answers_itself_is_said_in_a_line() {
     let heard = Heard {
         service: "sonarr".to_owned(),
     };
-    assert!(said(&Outcome::Surfaced(
-        lemonfiber_core::app::surfacing::Answer::Heard(heard)
-    ))
-    .contains("from sonarr"));
+    assert!(
+        said(&Outcome::Surfaced(
+            lemonfiber_core::app::surfacing::Answer::Heard(heard)
+        ))
+        .contains("from sonarr")
+    );
     let closed = |closed| {
         said(&Outcome::Surfaced(
             lemonfiber_core::app::surfacing::Answer::Untuned(Untuned { closed }),
@@ -175,9 +177,11 @@ fn pairing_or_a_certificate_is_drawn_and_nothing_else() {
         paired(&Outcome::Pairing(made(None))).text(),
         pairing(&made(None)).text()
     );
-    assert!(paired(&Outcome::Playing(
-        lemonfiber_core::model::PlayingReport::default()
-    ))
-    .text()
-    .is_empty());
+    assert!(
+        paired(&Outcome::Playing(
+            lemonfiber_core::model::PlayingReport::default()
+        ))
+        .text()
+        .is_empty()
+    );
 }

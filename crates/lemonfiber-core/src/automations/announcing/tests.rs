@@ -2,10 +2,10 @@ use std::sync::Arc;
 
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::scratch::Scratch;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use super::super::fixtures::{answered, bare, down, installed, ready, unkeyed};
-use super::{answered as announced, kept, state, Kept, LONGEST_LINE};
+use super::{Kept, LONGEST_LINE, answered as announced, kept, state};
 use crate::app::{AnnounceAction, Ctx, Outcome};
 use crate::error::codes::{announce, automation};
 use crate::instant::Instant;
@@ -157,9 +157,11 @@ async fn a_replay_naming_no_line_or_too_long_a_one_is_refused_and_asks_nothing()
         asked(&ctx, replay(&long, None)).await,
         Err(announce::NO_LINE)
     );
-    assert!(asked(&ctx, replay(&"a".repeat(LONGEST_LINE), None))
-        .await
-        .is_ok());
+    assert!(
+        asked(&ctx, replay(&"a".repeat(LONGEST_LINE), None))
+            .await
+            .is_ok()
+    );
 }
 
 #[tokio::test]

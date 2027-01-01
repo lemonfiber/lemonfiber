@@ -10,11 +10,11 @@ use std::collections::BTreeMap;
 use std::future::Future;
 use std::sync::Mutex;
 
-use super::{Tries, FETCHED};
+use super::{FETCHED, Tries};
 use crate::error::Problem;
+use crate::ports::Narrator;
 use crate::ports::process::Output;
 use crate::ports::program::{Program, Ran, Run, Unran};
-use crate::ports::Narrator;
 
 /// What the engine is asked again with where it may fetch the image it is asked to use.
 #[derive(Clone, Copy)]

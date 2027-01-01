@@ -1,7 +1,7 @@
 //! `NZBHydra2` standing in for the stack's indexer, given the site as its operator gives it
 //! one: in its own configuration, signed in as the administrator lemonfiber minted for it.
 
-use super::core::{strings_under, Core};
+use super::core::{Core, strings_under};
 use super::http;
 
 /// The plugin, and its service whose configuration holds the indexers it searches.

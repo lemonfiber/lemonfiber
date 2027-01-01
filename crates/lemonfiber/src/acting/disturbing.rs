@@ -50,7 +50,7 @@
 //! the answer — the rule the five actions on their own keys build their subjects by,
 //! rather than a refusal produced after somebody has agreed to something.
 
-use lemonfiber_api::actions::{named, Arguments, Disturbing, Only};
+use lemonfiber_api::actions::{Arguments, Disturbing, Only, named};
 use lemonfiber_api::read::table::{CHECKS, TRACE};
 use lemonfiber_core::app::Command;
 

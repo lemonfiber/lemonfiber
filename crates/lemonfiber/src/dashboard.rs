@@ -19,10 +19,10 @@
 mod panels;
 
 use lemonfiber_core::dashboard::{Snapshot, Telemetry};
+use ratatui::Frame;
 use ratatui::layout::{Constraint, Direction, Layout, Rect};
 use ratatui::text::Line;
 use ratatui::widgets::{Block, Borders, Clear, Paragraph};
-use ratatui::Frame;
 
 use crate::acting::{Acting, Pane};
 

@@ -1,6 +1,6 @@
 //! Which kinds a member may ask for now, each with the units it is asked for in.
 
-use super::{not_working, reached, Cause};
+use super::{Cause, not_working, reached};
 use crate::app::Ctx;
 use crate::collected::Medium;
 use crate::error::Problem;

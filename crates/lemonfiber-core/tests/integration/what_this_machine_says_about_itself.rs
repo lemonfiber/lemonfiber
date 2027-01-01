@@ -19,7 +19,7 @@ use std::sync::Arc;
 use common::stack::project;
 
 use crate::common;
-use lemonfiber_core::app::{dispatch, started, Command, Containers, Ctx, Outcome};
+use lemonfiber_core::app::{Command, Containers, Ctx, Outcome, dispatch, started};
 use lemonfiber_core::config::{Protocols, Settings};
 use lemonfiber_core::model::{FrontDoorReport, LifecycleReport};
 use lemonfiber_core::ports::docker::{Health, Lifecycle};

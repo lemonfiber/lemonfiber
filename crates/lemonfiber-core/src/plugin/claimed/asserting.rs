@@ -15,7 +15,7 @@ use std::path::Path;
 
 use lemonfiber_plugin::{Declaration, Manifest, Service};
 
-use super::super::judging::{faults, ran, Fault};
+use super::super::judging::{Fault, faults, ran};
 use super::super::recorded::{self, Of, Recording};
 use super::{FailingAsDeclared, Verdict};
 

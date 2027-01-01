@@ -4,8 +4,8 @@ use async_trait::async_trait;
 
 use super::{Applied, Failure, FormatScore};
 use crate::instant::Instant;
-use crate::media::preset::Preset;
 use crate::media::Kind;
+use crate::media::preset::Preset;
 
 /// One curator, and the preset its profiles are held to.
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema)]

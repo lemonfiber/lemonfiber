@@ -25,8 +25,8 @@ use crate::plugin::Installed;
 use made::{brought, bundled};
 use naming::keeps_the_stacks_names;
 
-pub use super::handing::{crosses, granted, Holder};
-use super::{choosing, settle_trusting, Chosen, Reaches};
+pub use super::handing::{Holder, crosses, granted};
+use super::{Chosen, Reaches, choosing, settle_trusting};
 
 /// Where a service answers inside the stack's network.
 #[derive(Debug, Clone, PartialEq, Eq)]

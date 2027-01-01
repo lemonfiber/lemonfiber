@@ -4,14 +4,14 @@ use std::time::Duration;
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::phones::{a_phone_key, a_phone_secret};
 
-use super::{any_waiting, asked, Asked, Waking};
+use super::{Asked, Waking, any_waiting, asked};
 use crate::alert::{Alert, Moment, Notification};
 use crate::app::{Ctx, Outcome};
 use crate::config::Settings;
+use crate::error::Severity;
 use crate::error::codes::push::{
     NOT_A_PUSH_NAME, PUSH_KEYS_UNREADABLE, PUSH_NAME_TAKEN, PUSH_NOT_HTTPS, PUSH_NOT_REGISTERED,
 };
-use crate::error::Severity;
 use crate::ports::http::Http;
 use crate::push::Kept;
 
@@ -448,14 +448,16 @@ fn an_endpoint_removed_is_owed_nothing() {
     let (ctx, _distributor) = machine("push-removed-owed", 201);
     assert!(asked(&ctx, registering("pixel", "https://push.example/a")).is_ok());
     let path = super::at(&ctx).unwrap_or_default();
-    assert!(asked(
-        &ctx,
-        Asked::Remove {
-            name: "pixel".to_owned(),
-            owner: None,
-        }
-    )
-    .is_ok());
+    assert!(
+        asked(
+            &ctx,
+            Asked::Remove {
+                name: "pixel".to_owned(),
+                owner: None,
+            }
+        )
+        .is_ok()
+    );
     assert!(super::read(&path).is_ok_and(|kept| kept.endpoints.is_empty()));
 }
 
@@ -501,14 +503,16 @@ fn what_was_asked_prints_no_key_and_no_address() {
         format!("{:?}", Asked::List { owner: None }),
         "List { owner: None }"
     );
-    assert!(format!(
-        "{:?}",
-        Asked::Remove {
-            name: "pixel".to_owned(),
-            owner: None,
-        }
-    )
-    .contains("pixel"));
+    assert!(
+        format!(
+            "{:?}",
+            Asked::Remove {
+                name: "pixel".to_owned(),
+                owner: None,
+            }
+        )
+        .contains("pixel")
+    );
     assert_eq!(
         format!("{:?}", Asked::Key { owner: None }),
         "Key { owner: None }"
@@ -532,14 +536,16 @@ fn a_machine_keeping_no_configuration_keeps_no_endpoint() {
     let ctx = crate::test_support::a_context().build();
     assert!(asked(&ctx, registering("pixel", "https://push.example/a")).is_err());
     assert!(asked(&ctx, Asked::List { owner: None }).is_err());
-    assert!(asked(
-        &ctx,
-        Asked::Remove {
-            name: "pixel".to_owned(),
-            owner: None,
-        }
-    )
-    .is_err());
+    assert!(
+        asked(
+            &ctx,
+            Asked::Remove {
+                name: "pixel".to_owned(),
+                owner: None,
+            }
+        )
+        .is_err()
+    );
 }
 
 /// A removal the journal cannot record is refused, and the endpoint stays.
@@ -597,14 +603,16 @@ fn removing_one_endpoint_of_two_keeps_what_was_sent() {
     });
     assert!(written.is_ok());
 
-    assert!(asked(
-        &ctx,
-        Asked::Remove {
-            name: "pixel".to_owned(),
-            owner: None,
-        }
-    )
-    .is_ok());
+    assert!(
+        asked(
+            &ctx,
+            Asked::Remove {
+                name: "pixel".to_owned(),
+                owner: None,
+            }
+        )
+        .is_ok()
+    );
 
     let kept = super::read(&path).unwrap_or_default();
     assert_eq!(kept.told, Some(vec!["service.sonarr#1 started".to_owned()]));

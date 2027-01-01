@@ -21,12 +21,12 @@ use async_trait::async_trait;
 use lemonfiber_contract::adapter::EVENTS_KEY_FILE;
 use lemonfiber_ports::narration::Narrator;
 use lemonfiber_ports::random::Random;
-use lemonfiber_ports::service::{Event, Failure, Heard, Hearing, Recounting, EVERY, EVERY_DEFAULT};
+use lemonfiber_ports::service::{EVERY, EVERY_DEFAULT, Event, Failure, Heard, Hearing, Recounting};
 use tokio::sync::{Mutex, Notify};
 use tokio::task::JoinHandle;
 
-use kept::Kept;
 pub use kept::EVENTS_FILE;
+use kept::Kept;
 use told::Told;
 
 /// Where beneath an adapter's address its upstream pushes, before the secret.
@@ -245,7 +245,7 @@ impl Recounter {
             Err(why) => {
                 return shared
                     .said(&format!("what it kept could not be read: {why}"))
-                    .await
+                    .await;
             }
         };
         let key = tokio::fs::read_to_string(shared.configuration.join(EVENTS_KEY_FILE))

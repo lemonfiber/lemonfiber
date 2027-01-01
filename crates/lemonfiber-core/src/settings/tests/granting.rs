@@ -1,4 +1,4 @@
-use super::changing::{machine, running, Machine};
+use super::changing::{Machine, machine, running};
 use super::reaching::{refused_as_unreached, unwritable_files};
 use crate::config::store;
 use crate::instant::Instant;
@@ -34,11 +34,13 @@ fn granting_on(name: &str, installed: Installed, engine: Reporting) -> Machine {
     crate::test_support::recorded_as(&machine.env, CROSSING, "series-key");
     let mut register = Register::empty();
     assert!(register.record(installed).is_ok());
-    assert!(std::fs::write(
-        machine.env.with_file_name(crate::config::paths::PLUGINS),
-        serde_json::to_string(&register).unwrap_or_default()
-    )
-    .is_ok());
+    assert!(
+        std::fs::write(
+            machine.env.with_file_name(crate::config::paths::PLUGINS),
+            serde_json::to_string(&register).unwrap_or_default()
+        )
+        .is_ok()
+    );
     machine
 }
 
@@ -164,9 +166,11 @@ async fn a_revoke_is_read_first_then_ends_the_grant_rewrites_and_restarts_what_r
         return;
     };
     assert!(!read.ended);
-    assert!(unchanged
-        .holds("reader")
-        .is_some_and(|one| one.granted == vec![the_grant()]));
+    assert!(
+        unchanged
+            .holds("reader")
+            .is_some_and(|one| one.granted == vec![the_grant()])
+    );
     assert_eq!(read.restarts, vec!["reader", "reader-worker"]);
     assert_eq!(recorded(&machine), vec![the_grant()]);
 
@@ -231,17 +235,21 @@ async fn a_revoke_of_a_grant_not_held_or_over_a_moved_offer_is_refused_and_ends_
     let unheld = unheld.err();
     let elsewhere =
         crate::app::plugins::granting::revoke(&machine.ctx, "elsewhere", CROSSING, None).await;
-    assert!(elsewhere
-        .err()
-        .and_then(|problem| problem.detail)
-        .is_some_and(|detail| detail == "it holds none"));
+    assert!(
+        elsewhere
+            .err()
+            .and_then(|problem| problem.detail)
+            .is_some_and(|detail| detail == "it holds none")
+    );
     assert_eq!(
         unheld.as_ref().map(|problem| problem.code.as_str()),
         Some("PLUGIN-47")
     );
-    assert!(unheld
-        .and_then(|problem| problem.detail)
-        .is_some_and(|detail| detail.contains(CROSSING)));
+    assert!(
+        unheld
+            .and_then(|problem| problem.detail)
+            .is_some_and(|detail| detail.contains(CROSSING))
+    );
     assert!(moved.is_err());
     assert_eq!(recorded(&machine), vec![the_grant()]);
     assert!(journalled(&machine).is_empty());
@@ -261,9 +269,11 @@ fn an_undone_grant_gives_back_only_what_is_absent_and_ends_only_the_approval_it_
     assert!(!register.regrant("reader", &later, false));
     assert!(!register.regrant("elsewhere", &the_grant(), true));
     assert!(register.regrant("reader", &the_grant(), false));
-    assert!(register
-        .holds("reader")
-        .is_some_and(|one| one.granted.is_empty()));
+    assert!(
+        register
+            .holds("reader")
+            .is_some_and(|one| one.granted.is_empty())
+    );
 }
 
 #[test]
@@ -276,14 +286,16 @@ fn a_grant_is_journalled_as_ended_where_an_act_drops_it_and_given_where_it_adds_
     };
 
     assert!(given(&machine.ctx, "reader", &[], &[], Instant::from_seconds(3)).is_ok());
-    assert!(given(
-        &machine.ctx,
-        "reader",
-        &[the_grant()],
-        &[later],
-        Instant::from_seconds(3)
-    )
-    .is_ok());
+    assert!(
+        given(
+            &machine.ctx,
+            "reader",
+            &[the_grant()],
+            &[later],
+            Instant::from_seconds(3)
+        )
+        .is_ok()
+    );
 
     assert_eq!(
         journalled(&machine),
@@ -344,22 +356,26 @@ fn a_grant_change_with_no_journal_to_take_it_is_refused() {
     let journal = crate::app::targets::layout(&machine.ctx).map(|paths| paths.journal());
     assert!(journal.is_some_and(|journal| std::fs::create_dir_all(journal).is_ok()));
 
-    assert!(given(
-        &homeless,
-        "reader",
-        &[],
-        &[the_grant()],
-        Instant::from_seconds(3)
-    )
-    .is_err());
-    assert!(given(
-        &machine.ctx,
-        "reader",
-        &[],
-        &[the_grant()],
-        Instant::from_seconds(3)
-    )
-    .is_err());
+    assert!(
+        given(
+            &homeless,
+            "reader",
+            &[],
+            &[the_grant()],
+            Instant::from_seconds(3)
+        )
+        .is_err()
+    );
+    assert!(
+        given(
+            &machine.ctx,
+            "reader",
+            &[],
+            &[the_grant()],
+            Instant::from_seconds(3)
+        )
+        .is_err()
+    );
 }
 
 #[tokio::test]
@@ -621,14 +637,16 @@ async fn an_undone_grant_ends_it_and_writes_the_credential_out() {
         Reporting::absent(),
     );
     let file = handed(&machine);
-    assert!(crate::app::plugins::granting::journalled(
-        &machine.ctx,
-        "reader",
-        &[],
-        &[the_grant()],
-        Instant::from_seconds(2)
-    )
-    .is_ok());
+    assert!(
+        crate::app::plugins::granting::journalled(
+            &machine.ctx,
+            "reader",
+            &[],
+            &[the_grant()],
+            Instant::from_seconds(2)
+        )
+        .is_ok()
+    );
 
     let undone = crate::app::putting_back::undo(
         &machine.ctx,
@@ -658,10 +676,12 @@ async fn a_revoke_that_cannot_read_what_runs_says_nothing_was_restarted_and_why(
         crate::app::plugins::granting::revoke(&machine.ctx, "reader", CROSSING, Some(&agreement))
             .await;
 
-    assert!(ended.is_ok_and(|(ended, _)| ended.ended
-        && ended
-            .unrestarted
-            .is_some_and(|why| why.why().contains("what runs could not be read"))));
+    assert!(ended.is_ok_and(|(ended, _)| {
+        ended.ended
+            && ended
+                .unrestarted
+                .is_some_and(|why| why.why().contains("what runs could not be read"))
+    }));
     assert!(std::fs::read_to_string(&file).is_ok_and(|text| !text.contains("series-key")));
 }
 

@@ -1,5 +1,5 @@
 use super::super::clients::Held;
-use super::super::connecting::{pairings, Connection, Unmade};
+use super::super::connecting::{Connection, Unmade, pairings};
 use super::super::curating::{curators, wanted_clients};
 use super::stack_root;
 use crate::plugin::first_party::FirstParty;
@@ -187,10 +187,12 @@ fn a_first_party_curator_asking_for_downloads_is_told_of_each_client() {
 fn a_first_party_subtitle_finder_is_paired_with_every_curator_by_its_own_id() {
     let fillers = fillers(&FIRST_PARTY);
     let made = made(&fillers, SUBBER);
-    assert!(fillers
-        .services()
-        .filter(|one| one.id == SUBBER)
-        .all(|one| one.brought_by() == Some(PLUGIN)));
+    assert!(
+        fillers
+            .services()
+            .filter(|one| one.id == SUBBER)
+            .all(|one| one.brought_by() == Some(PLUGIN))
+    );
     assert!(
         made.iter()
             .any(|(filler, capability, made)| filler == "sonarr"

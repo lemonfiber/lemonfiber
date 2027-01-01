@@ -1,4 +1,4 @@
-use super::{Locale, DEFAULT};
+use super::{DEFAULT, Locale};
 
 #[test]
 fn a_language_and_a_region_of_letters_or_digits_is_a_tag() {

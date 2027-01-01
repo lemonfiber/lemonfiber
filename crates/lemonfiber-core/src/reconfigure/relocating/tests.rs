@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use super::{moving, unresolvable, Existing};
+use super::{Existing, moving, unresolvable};
 
 /// A path a service holds, with whether the host directory behind it is there.
 fn holding(service: &str, path: &str, present: bool) -> Existing {

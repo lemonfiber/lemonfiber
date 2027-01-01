@@ -1,9 +1,9 @@
 //! Encrypting a message to a phone's `WebPush` keys, as RFC 8291 has it, in the `aes128gcm`
 //! content coding of RFC 8188.
 
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine as _;
-use ring::agreement::{self, EphemeralPrivateKey, UnparsedPublicKey, ECDH_P256};
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use ring::agreement::{self, ECDH_P256, EphemeralPrivateKey, UnparsedPublicKey};
 use ring::rand::{self, SystemRandom};
 use ring::{aead, hkdf};
 

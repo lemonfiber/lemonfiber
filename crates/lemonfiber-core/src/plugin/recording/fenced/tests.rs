@@ -6,9 +6,9 @@ use lemonfiber_fixtures::serving::Serves;
 use lemonfiber_fixtures::support::FixedRandom;
 
 use super::super::discovering::discovered;
-use super::super::tests::asking::{answering, sonarr, source, SERVED};
 use super::super::tests::FENCE_IMAGE;
-use super::super::{record, Failed, Recorded, Recorder, Took};
+use super::super::tests::asking::{SERVED, answering, sonarr, source};
+use super::super::{Failed, Recorded, Recorder, Took, record};
 use super::Fences;
 use crate::ports::http::Http;
 use crate::ports::program::{Program, Unran};
@@ -106,10 +106,12 @@ async fn every_container_runs_inside_a_fence_on_the_run_s_network_handed_what_it
 
     let probed: Vec<Vec<String>> = program.asked().iter().map(|run| run.args.clone()).collect();
     assert_eq!(probed, [vec!["nftables", "reported"], vec!["addresses"]]);
-    assert!(program
-        .asked()
-        .iter()
-        .all(|run| run.image == FENCE_IMAGE && !run.pull));
+    assert!(
+        program
+            .asked()
+            .iter()
+            .all(|run| run.image == FENCE_IMAGE && !run.pull)
+    );
 }
 
 #[tokio::test]
@@ -138,10 +140,11 @@ async fn what_a_fence_refused_fails_the_service_at_the_request_naming_each_host_
                 .to_owned()
         ))
     );
-    assert!(read.is_some_and(|read| read
-        .recordings
-        .iter()
-        .all(|one| matches!(one.took, Took::Unrecorded { .. }))));
+    assert!(read.is_some_and(|read| {
+        read.recordings
+            .iter()
+            .all(|one| matches!(one.took, Took::Unrecorded { .. }))
+    }));
     assert!(!at.join("recordings").exists(), "nothing is written");
     assert_eq!(serving.unfenced().len(), 1);
 }
@@ -426,8 +429,8 @@ async fn a_container_inside_another_runs_inside_its_fence_which_goes_once_both_h
 }
 
 #[tokio::test]
-async fn a_container_handed_a_directory_outside_the_copies_or_refused_inside_another_starts_nothing(
-) {
+async fn a_container_handed_a_directory_outside_the_copies_or_refused_inside_another_starts_nothing()
+ {
     let serving = sonarr().besides(Err(Unran::Refused {
         reason: "no namespace".to_owned(),
     }));

@@ -36,7 +36,9 @@ fn an_adapter_inside_the_guard_it_fronts_has_its_contract_port_published_by_that
         Some("service_healthy")
     );
     assert!(ports(&written).is_empty());
-    assert!(ports(&entry(&project, "tunnel"))
-        .iter()
-        .any(|one| *one == format!("{}::18998", super::super::entry::LOOPBACK)));
+    assert!(
+        ports(&entry(&project, "tunnel"))
+            .iter()
+            .any(|one| *one == format!("{}::18998", super::super::entry::LOOPBACK))
+    );
 }

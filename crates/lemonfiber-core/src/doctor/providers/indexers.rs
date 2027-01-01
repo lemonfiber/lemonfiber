@@ -20,7 +20,7 @@ use crate::plural;
 use crate::ports::service::IndexerUse;
 use crate::provider::Allowance;
 
-use super::{INDEXERS_ALL_FAILING, INDEXER_CAPPED, INDEXER_RESTED};
+use super::{INDEXER_CAPPED, INDEXER_RESTED, INDEXERS_ALL_FAILING};
 
 /// Seconds in an hour, for reading a window back as a sentence names it.
 const SECONDS_AN_HOUR: u64 = 3_600;

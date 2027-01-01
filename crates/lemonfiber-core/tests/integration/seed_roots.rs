@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 
 use crate::common;
 use lemonfiber_core::ports::service::RegisteredFolder;
-use lemonfiber_core::seed::{contested_roots, Backing, State};
+use lemonfiber_core::seed::{Backing, State, contested_roots};
 use lemonfiber_fixtures::support::SeedFs;
 
 /// A rehearsal names the folder it would register, registers none, and leaves the

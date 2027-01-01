@@ -4,13 +4,13 @@
 //! Named on its own it says what it would ask and what a pass would clear, and asks
 //! nothing; answered with the offer that reading named, it asks.
 
-use crate::error::codes::plugin::NOTHING_TO_PROVE;
 use crate::error::Problem;
+use crate::error::codes::plugin::NOTHING_TO_PROVE;
 use crate::plugin::program::Starting;
 use crate::plugin::{Installed, Installs, Register, Reproof, Verdict};
 
 use super::super::Ctx;
-use super::{conformance, offering, proving, Consent};
+use super::{Consent, conformance, offering, proving};
 
 /// Prove `plugin` again, or say what proving it would ask.
 ///

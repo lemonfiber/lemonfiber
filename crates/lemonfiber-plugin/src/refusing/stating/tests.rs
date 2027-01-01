@@ -62,12 +62,16 @@ fn what_a_service_cannot_say_it_offers_is_refused_by_name() {
 fn a_service_saying_what_it_offers_says_it_of_every_contract_it_speaks() {
     let refused = refused(r#"{ "media.serve@1.1" = { operations = ["title"] } }"#);
     assert_eq!(refused.len(), 2, "{refused:?}");
-    assert!(refused
-        .iter()
-        .any(|one| one.contains("says nothing of media.serve@1, which the service speaks")));
-    assert!(refused
-        .iter()
-        .any(|one| one.contains("names \"media.serve@1.1\", which the service does not speak")));
+    assert!(
+        refused
+            .iter()
+            .any(|one| one.contains("says nothing of media.serve@1, which the service speaks"))
+    );
+    assert!(
+        refused
+            .iter()
+            .any(|one| one.contains("names \"media.serve@1.1\", which the service does not speak"))
+    );
 }
 
 /// A character a diff cannot show is refused wherever `offers` can hold one: a contract, an

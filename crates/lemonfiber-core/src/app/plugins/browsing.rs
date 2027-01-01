@@ -14,13 +14,13 @@
 use crate::app::{Command, Ctx, Outcome};
 use crate::config::REACH_CATALOGUE_KEY;
 use crate::error::Problem;
-use crate::migration::version::{among_versions, Standing};
+use crate::migration::version::{Standing, among_versions};
 use crate::model::{
     CatalogueFailure, CataloguedPlugin, InstalledVersion, PluginCatalogueReport,
     PluginCatalogueState, ReachSetting, SettingWrite,
 };
-use crate::plugin::catalogue::{Entry, Index};
 use crate::plugin::Installed;
+use crate::plugin::catalogue::{Entry, Index};
 
 /// What a plugin command came to: what is installed or what installing one came to, or
 /// what the catalogue offers.

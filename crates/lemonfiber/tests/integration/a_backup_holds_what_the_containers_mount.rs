@@ -7,11 +7,11 @@ use std::sync::Arc;
 use lemonfiber::archive::Tar;
 use lemonfiber::carried::STACK;
 use lemonfiber_core::app::restore::{self, Consent, Kept};
-use lemonfiber_core::app::{dispatch, Command, Ctx, Outcome, Removing};
+use lemonfiber_core::app::{Command, Ctx, Outcome, Removing, dispatch};
 use lemonfiber_core::archive::Archiving;
-use lemonfiber_core::backup::run::{backup, Report};
-use lemonfiber_core::config::paths::Paths;
+use lemonfiber_core::backup::run::{Report, backup};
 use lemonfiber_core::config::Settings;
+use lemonfiber_core::config::paths::Paths;
 use lemonfiber_core::ports::docker::{Health, Lifecycle};
 use lemonfiber_core::stack::Source;
 use lemonfiber_core::stored;
@@ -291,11 +291,13 @@ async fn a_backup_of_a_service_that_keeps_nothing_here_is_refused_and_writes_no_
             "{service}"
         );
     }
-    assert!(!machine
-        .scratch
-        .path()
-        .join("share/lemonfiber/backups")
-        .exists());
+    assert!(
+        !machine
+            .scratch
+            .path()
+            .join("share/lemonfiber/backups")
+            .exists()
+    );
 }
 
 /// The name of everything in `directory`.
@@ -386,11 +388,13 @@ async fn a_removal_that_keeps_the_configuration_makes_no_backup_and_leaves_every
             Some("sonarr"),
             "{name}"
         );
-        assert!(!machine
-            .scratch
-            .path()
-            .join("share/lemonfiber/backups")
-            .exists());
+        assert!(
+            !machine
+                .scratch
+                .path()
+                .join("share/lemonfiber/backups")
+                .exists()
+        );
     }
 }
 

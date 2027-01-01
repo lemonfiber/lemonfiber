@@ -12,16 +12,16 @@
 use std::sync::Arc;
 
 use crate::common::household::recorded_admin;
-use lemonfiber_core::app::{dispatch, Allowance, Command, Ctx, Inviting, Outcome};
+use lemonfiber_core::app::{Allowance, Command, Ctx, Inviting, Outcome, dispatch};
 use lemonfiber_core::config::Settings;
 use lemonfiber_core::model::Linked;
 use lemonfiber_core::ports::http::Request;
 use lemonfiber_core::stack::Source;
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::support::Reporting;
+use lemonfiber_testing::Holds as _;
 use lemonfiber_testing::media;
 use lemonfiber_testing::requests::{self, REQUESTS};
-use lemonfiber_testing::Holds as _;
 
 /// A media server that signs in and takes the account it is given, beside a request
 /// service that takes lemonfiber's key and whose adapter answers being told about the

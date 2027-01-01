@@ -1,6 +1,6 @@
+use lemonfiber_core::app::Outcome;
 use lemonfiber_core::app::admitting::{Answer, Calling};
 use lemonfiber_core::app::standing::StackStanding;
-use lemonfiber_core::app::Outcome;
 
 use super::stood;
 

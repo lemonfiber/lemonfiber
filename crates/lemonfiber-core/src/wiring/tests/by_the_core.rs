@@ -1,9 +1,9 @@
 //! What the core asks over a contract that nothing the stack carries asks: a slot each
 //! claimant can be chosen for, and no ask where nothing claims it.
 
-use super::{plugin_filling, service, substituting, written, Chosen};
+use super::{Chosen, plugin_filling, service, substituting, written};
 use crate::origin::Origin;
-use crate::wiring::{replaced, settle, substitute, Fillers, Reaches, Settled, Whose};
+use crate::wiring::{Fillers, Reaches, Settled, Whose, replaced, settle, substitute};
 
 /// A stack of two quality syncs and nothing asking for either.
 fn two_syncs() -> Option<lemonfiber_manifest::Manifest> {

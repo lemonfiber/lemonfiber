@@ -19,10 +19,10 @@ use lemonfiber_core::ports::service::{
 use lemonfiber_fixtures::http::Answer;
 use lemonfiber_fixtures::support::Reporting;
 
+use super::adapted::{Adapted, asked_at, path_of, running as running_all};
 pub use super::adapted::{
-    answered, holding_keys, refused, refusing, taken, unavailable, KEY, PORT,
+    KEY, PORT, answered, holding_keys, refused, refusing, taken, unavailable,
 };
-use super::adapted::{asked_at, path_of, running as running_all, Adapted};
 use super::guards::DECLINE;
 
 /// The plugin the media server moved into.

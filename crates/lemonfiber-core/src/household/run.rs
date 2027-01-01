@@ -30,9 +30,9 @@ use std::collections::BTreeMap;
 
 use crate::app::targets::{household_requests, identity};
 use crate::app::{Ctx, Hostable, Whom};
-pub(crate) use allowance::{allowance_of, made_by, OwnAllowance};
+pub(crate) use allowance::{OwnAllowance, allowance_of, made_by};
 use grouping::{grouped, names};
-use naming::{library_titles, named_access, named_by_the_server, unheld_titles, Naming};
+use naming::{Naming, library_titles, named_access, named_by_the_server, unheld_titles};
 
 use crate::asking::Policy;
 use crate::error::codes::play::{NOTHING_TO_PLAY_FROM, SERVER_SILENT};

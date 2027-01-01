@@ -1,8 +1,8 @@
-use super::{defined, quoted, quoting, read_back, written, Host, Hosted, Standing, TaskScheduler};
+use super::{Host, Hosted, Standing, TaskScheduler, defined, quoted, quoting, read_back, written};
 use lemonfiber_fixtures::support::Sequenced;
+use lemonfiber_ports::Runner;
 use lemonfiber_ports::hosting::{Cadence, Failure, Manager, Placed};
 use lemonfiber_ports::process::Output;
-use lemonfiber_ports::Runner;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -85,10 +85,12 @@ async fn a_command_installed_over_one_that_runs_is_ended_and_then_started() {
             spoke(0, ""),
         ],
     );
-    assert!(scheduler
-        .place(&a_command(dir.join("watch.log")))
-        .await
-        .is_ok_and(|placed| placed.started));
+    assert!(
+        scheduler
+            .place(&a_command(dir.join("watch.log")))
+            .await
+            .is_ok_and(|placed| placed.started)
+    );
     assert_eq!(
         asked(&runner),
         ["/Create", "/Query", "/End", "/Query", "/Query", "/Run"]
@@ -102,10 +104,12 @@ async fn a_run_that_will_not_end_is_not_said_to_have_been_started_again() {
     answers.extend((0..super::LOOKS).map(|_| running()));
     answers.push(spoke(0, ""));
     let (scheduler, _) = over(&dir, answers);
-    assert!(scheduler
-        .place(&a_command(dir.join("watch.log")))
-        .await
-        .is_ok_and(|placed| !placed.started));
+    assert!(
+        scheduler
+            .place(&a_command(dir.join("watch.log")))
+            .await
+            .is_ok_and(|placed| !placed.started)
+    );
 }
 
 #[test]
@@ -235,10 +239,12 @@ async fn a_registration_refused_leaves_no_script_behind() {
 async fn a_registration_that_could_not_run_schtasks_leaves_nothing_behind() {
     let dir = scripts("tasks-absent");
     let (scheduler, _) = over(&dir, vec![operator()]);
-    assert!(scheduler
-        .place(&a_command(dir.join("watch.log")))
-        .await
-        .is_err());
+    assert!(
+        scheduler
+            .place(&a_command(dir.join("watch.log")))
+            .await
+            .is_err()
+    );
     assert!(!script(&dir).exists());
 }
 
@@ -262,10 +268,12 @@ async fn a_registration_refused_over_a_task_that_was_held_puts_its_script_back()
 async fn an_account_that_cannot_be_named_is_refused_before_anything_is_written() {
     let dir = scripts("tasks-nobody");
     let (scheduler, _) = over(&dir, vec![spoke(0, "  \r\n")]);
-    assert!(scheduler
-        .place(&a_command(dir.join("watch.log")))
-        .await
-        .is_err());
+    assert!(
+        scheduler
+            .place(&a_command(dir.join("watch.log")))
+            .await
+            .is_err()
+    );
     assert!(!script(&dir).exists());
 }
 
@@ -403,10 +411,12 @@ async fn a_task_the_scheduler_will_not_delete_keeps_its_script() {
 async fn an_account_that_cannot_be_asked_for_is_refused_before_anything_is_written() {
     let dir = scripts("tasks-unasked");
     let (scheduler, runner) = over(&dir, Vec::new());
-    assert!(scheduler
-        .place(&a_command(dir.join("watch.log")))
-        .await
-        .is_err());
+    assert!(
+        scheduler
+            .place(&a_command(dir.join("watch.log")))
+            .await
+            .is_err()
+    );
     assert!(!script(&dir).exists());
     assert!(!runner.ran("/Create"));
 }

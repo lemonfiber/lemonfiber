@@ -2,7 +2,7 @@
 //! form, and one it brings back.
 
 use crate::stack::closure::{Footprint, Plan, Running};
-use crate::stack::compose::{build, Action};
+use crate::stack::compose::{Action, build};
 
 use super::super::Ctx;
 

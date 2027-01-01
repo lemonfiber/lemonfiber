@@ -6,24 +6,24 @@ use std::time::Duration;
 use lemonfiber_core::app::admitting::{
     Answer as Answered, Arrived, Asked, Calling, Carried, Opened,
 };
-use lemonfiber_core::app::{dispatch, Allowance, Command, Ctx, Inviting, Outcome, Reissuing};
+use lemonfiber_core::app::{Allowance, Command, Ctx, Inviting, Outcome, Reissuing, dispatch};
 use lemonfiber_core::config::Settings;
 use lemonfiber_core::error::Problem;
-use lemonfiber_core::keys::run::Asked as Minting;
 use lemonfiber_core::keys::Minter;
+use lemonfiber_core::keys::run::Asked as Minting;
 use lemonfiber_core::model::Invitation;
 use lemonfiber_core::ports::docker::{Health, Lifecycle};
 use lemonfiber_core::ports::process::Output;
 use lemonfiber_core::ports::service::{Member, Signed};
 use lemonfiber_core::stack::Source;
 use lemonfiber_fixtures::http::{Answer, Fake};
-use lemonfiber_fixtures::ports::{stamp, Chance, Stopped, HOUR};
+use lemonfiber_fixtures::ports::{Chance, HOUR, Stopped, stamp};
 use lemonfiber_fixtures::proving::Proving;
-use lemonfiber_fixtures::support::{refused, Question, Recording, Reporting};
+use lemonfiber_fixtures::support::{Question, Recording, Reporting, refused};
 use lemonfiber_sidecar::TokenHash;
 use lemonfiber_testing::adapted::Adapted;
 use lemonfiber_testing::requests::{self, REQUESTS};
-use lemonfiber_testing::{media, Holds as _};
+use lemonfiber_testing::{Holds as _, media};
 
 use super::household::recorded_admin;
 

@@ -1,4 +1,4 @@
-use super::{draws_nothing, undescribed, LONGEST_DESCRIPTION};
+use super::{LONGEST_DESCRIPTION, draws_nothing, undescribed};
 
 #[test]
 fn one_paragraph_of_plain_text_describes() {

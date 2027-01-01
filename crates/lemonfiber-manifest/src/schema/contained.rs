@@ -1,7 +1,7 @@
 //! A stack service's container fields, as the one model every service's are.
 
-use crate::container::{Container, Reached};
 use crate::Service;
+use crate::container::{Container, Reached};
 
 impl Service {
     /// Its container fields, its settings in its own id's namespace.

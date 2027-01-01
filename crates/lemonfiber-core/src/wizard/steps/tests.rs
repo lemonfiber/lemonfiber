@@ -1,4 +1,4 @@
-use super::{offer_setup, Step};
+use super::{Step, offer_setup};
 
 #[test]
 fn every_step_is_called_something() {

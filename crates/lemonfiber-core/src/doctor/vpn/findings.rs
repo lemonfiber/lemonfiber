@@ -4,10 +4,10 @@
 //! read for different reasons: a probe is about reaching a container, and a
 //! finding is about the sentence an operator acts on.
 
-use super::killswitch::{self, not_attempted, Held};
+use super::Pair;
+use super::killswitch::{self, Held, not_attempted};
 use super::leak::Reach;
 use super::leak::{egress_verdict, tunnel_verdict};
-use super::Pair;
 use super::{Category, Finding, Verdict};
 use crate::error::codes::vpn::{NO_TUNNEL, PORT_MISMATCH};
 use crate::error::{Problem, Remedy, State};

@@ -3,12 +3,12 @@
 
 use futures_util::future::OptionFuture;
 
+use crate::PRODUCT;
 use crate::alert::{Alert, Moment, Notification};
 use crate::app::Ctx;
 use crate::bytes::humanize;
 use crate::error::{Remedy, Severity};
 use crate::model::CleanupPlan;
-use crate::PRODUCT;
 
 /// The check a plan ready under pressure is raised under.
 const CHECK: &str = "cleanup.ready";
@@ -56,10 +56,12 @@ fn alert(plan: &CleanupPlan) -> Alert {
             humanize(plan.reclaims)
         ),
         meaning: "Nothing is removed until you review the plan and apply it.".to_owned(),
-        remedies: vec![Remedy::new(format!(
-            "Review it with {PRODUCT} cleanup show, then apply it"
-        ))
-        .with_detail(format!("{PRODUCT} cleanup apply {}", plan.id))],
+        remedies: vec![
+            Remedy::new(format!(
+                "Review it with {PRODUCT} cleanup show, then apply it"
+            ))
+            .with_detail(format!("{PRODUCT} cleanup apply {}", plan.id)),
+        ],
         affected: vec![CHECK.to_owned()],
         exit: None,
     }

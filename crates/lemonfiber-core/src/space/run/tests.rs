@@ -13,7 +13,7 @@ use crate::ports::filesystem::{FsKind, Identity, StorageFacts};
 use crate::ports::occupancy::Occupant;
 use crate::ports::service::Seeded;
 use crate::space::{Level, Role, Room, Standing};
-use crate::test_support::{a_context, env_without_password, nowhere, torrent, SeedFs};
+use crate::test_support::{SeedFs, a_context, env_without_password, nowhere, torrent};
 
 /// A walked file with a given number of names pointing at it.
 fn file(path: &str, bytes: u64, inode: u64, links: u64) -> Occupant {
@@ -111,9 +111,11 @@ async fn the_reckoning_measures_the_volume_and_walks_what_is_on_it() {
 #[tokio::test]
 async fn a_full_volume_halts_what_would_fetch_more_and_says_what_it_protects() {
     let ctx = measuring_a_volume(500);
-    assert!(space(&ctx, None, &[])
-        .await
-        .is_ok_and(|reckoned| reckoned.halted));
+    assert!(
+        space(&ctx, None, &[])
+            .await
+            .is_ok_and(|reckoned| reckoned.halted)
+    );
 
     let refused = admits(&ctx).await;
     assert!(refused.is_err_and(
@@ -220,14 +222,16 @@ async fn what_could_not_be_removed_is_reported_rather_than_counted_as_freed() {
     let ctx =
         holding_one("Never.Taken", "space-refused").with_eraser(Arc::clone(&erasing) as Arc<_>);
     let taken = answered(&ctx).await;
-    assert!(taken.is_ok_and(
-        |taken| taken.reclaimed.is_some_and(|reclaimed| reclaimed.bytes == 0
-            && reclaimed.gone.is_empty()
-            && reclaimed
-                .left
-                .first()
-                .is_some_and(|left| left.why == "permission denied"))
-    ));
+    assert!(
+        taken.is_ok_and(
+            |taken| taken.reclaimed.is_some_and(|reclaimed| reclaimed.bytes == 0
+                && reclaimed.gone.is_empty()
+                && reclaimed
+                    .left
+                    .first()
+                    .is_some_and(|left| left.why == "permission denied"))
+        )
+    );
 }
 
 #[tokio::test]
@@ -293,9 +297,11 @@ async fn an_answer_narrows_only_to_what_its_offer_holds() {
 
     let taken = space(&ctx, offer, &["orphaned".to_owned()]).await;
 
-    assert!(taken.is_ok_and(|reckoned| reckoned
-        .reclaimed
-        .is_some_and(|reclaimed| !reclaimed.gone.is_empty())));
+    assert!(taken.is_ok_and(|reckoned| {
+        reckoned
+            .reclaimed
+            .is_some_and(|reclaimed| !reclaimed.gone.is_empty())
+    }));
     assert!(!erasing.asked().is_empty());
 }
 
@@ -588,8 +594,10 @@ async fn a_data_location_the_next_thing_will_not_fit_on_is_critical_and_one_with
 async fn a_full_services_disk_is_named_as_why_a_service_does_not_start() {
     let said = |free: u64| async move { super::no_room_to_start(&measuring_a_volume(free)).await };
 
-    assert!(said(1_000_000_000)
-        .await
-        .is_some_and(|said| said.starts_with("only ")));
+    assert!(
+        said(1_000_000_000)
+            .await
+            .is_some_and(|said| said.starts_with("only "))
+    );
     assert_eq!(said(900_000_000_000).await, None);
 }

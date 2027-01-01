@@ -1,8 +1,8 @@
 //! Which licence a service may declare: one on the OSI list, as the catalogue keeps it,
 //! and lemonfiber's own on an image lemonfiber builds from its own code alone.
 
-use super::super::{identifiers, OSI};
-use super::{edited, messages, SHIPPED};
+use super::super::{OSI, identifiers};
+use super::{SHIPPED, edited, messages};
 
 /// The plugin catalogue's copy of the same list, which this one follows.
 const THEIRS: &str = include_str!("../../../../../assets/plugins/registry/spdx_osi.txt");
@@ -52,9 +52,11 @@ fn in_service(text: &str, id: &str, from: &str, to: &str) -> String {
 #[test]
 fn a_licence_outside_the_osi_list_is_caught() {
     let text = edited(r#"license = "GPL-3.0-only""#, r#"license = "Nonesuch-1.0""#);
-    assert!(messages(&text)
-        .iter()
-        .any(|m| m.contains("not a recognised OSI identifier")));
+    assert!(
+        messages(&text)
+            .iter()
+            .any(|m| m.contains("not a recognised OSI identifier"))
+    );
 }
 
 #[test]
@@ -145,9 +147,11 @@ fn an_image_lemonfiber_builds_from_someone_else_s_code_keeps_its_osi_licence() {
         r#"license = "MIT""#,
         r#"license = "Hippocratic-3.0""#,
     );
-    assert!(messages(&relicensed)
-        .iter()
-        .any(|m| m.contains("Hippocratic-3.0, which is not a recognised OSI identifier")));
+    assert!(
+        messages(&relicensed)
+            .iter()
+            .any(|m| m.contains("Hippocratic-3.0, which is not a recognised OSI identifier"))
+    );
 }
 
 #[test]
@@ -156,7 +160,9 @@ fn lemonfiber_s_licence_on_an_image_it_does_not_build_is_caught() {
         r#"license = "GPL-3.0-only""#,
         r#"license = "Hippocratic-3.0""#,
     );
-    assert!(messages(&text)
-        .iter()
-        .any(|m| m.contains("Hippocratic-3.0, which is not a recognised OSI identifier")));
+    assert!(
+        messages(&text)
+            .iter()
+            .any(|m| m.contains("Hippocratic-3.0, which is not a recognised OSI identifier"))
+    );
 }

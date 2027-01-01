@@ -1,4 +1,4 @@
-use super::{kind, Envelope, VersionReport, API_VERSION};
+use super::{API_VERSION, Envelope, VersionReport, kind};
 
 /// These are plain data, so serialising cannot fail; an empty string on the
 /// impossible branch keeps the helper free of a line no test can cover.

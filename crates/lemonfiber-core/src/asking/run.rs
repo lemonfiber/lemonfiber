@@ -28,9 +28,9 @@ use crate::error::{Diagnose, Problem};
 use crate::model::HouseholdReport;
 use crate::ports::service::{Asking, Failure, Headroom, Member, Quota, Requesting};
 
-use crate::app::command::Chosen;
-use crate::app::targets::{identity, HouseholdAccess};
 use crate::app::Ctx;
+use crate::app::command::Chosen;
+use crate::app::targets::{HouseholdAccess, identity};
 
 /// Choose the policy, the limit, or both — for the household or for one person.
 ///
@@ -75,7 +75,7 @@ async fn reached(
     ctx: &Ctx,
     manifest: &lemonfiber_manifest::Manifest,
 ) -> Result<HouseholdAccess, Box<Problem>> {
-    use crate::household::run::{signed_in, Unreached, NO_REQUEST_SERVICE};
+    use crate::household::run::{NO_REQUEST_SERVICE, Unreached, signed_in};
     signed_in(ctx, manifest)
         .await
         .map_err(|unreached| match unreached {

@@ -1,7 +1,7 @@
 //! A context reaching the services of contracted plugins, and the guards standing in for
 //! the stack's own over their contracts.
 
-use super::{a_context, context, guards, media, Reporting, CONTRACTED_KEY, CONTRACTED_PORT};
+use super::{CONTRACTED_KEY, CONTRACTED_PORT, Reporting, a_context, context, guards, media};
 
 /// A context reaching `service` on loopback [`CONTRACTED_PORT`], holding its key in
 /// `project` where `keyed`, beside the media server's adapter running where a moved server

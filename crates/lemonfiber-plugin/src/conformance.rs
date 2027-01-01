@@ -5,7 +5,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-use lemonfiber_conformance::{judged_now, Judged, Speaker, Verdict};
+use lemonfiber_conformance::{Judged, Speaker, Verdict, judged_now};
 use lemonfiber_contract::adapter::About;
 use lemonfiber_contract::{Capability, Offers};
 

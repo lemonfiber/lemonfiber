@@ -5,7 +5,7 @@ use super::{service, written};
 use crate::plugin::Installed;
 use crate::test_support::{a_curator as curator, asking_every};
 use crate::wiring::{
-    parted, replaced, settle, substitute, Chosen, Reaches, Refused, Settled, Substitution,
+    Chosen, Reaches, Refused, Settled, Substitution, parted, replaced, settle, substitute,
 };
 
 const CURATE: &str = lemonfiber_contract::capabilities::library::curate::CAPABILITY;

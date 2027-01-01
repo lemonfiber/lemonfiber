@@ -1,9 +1,9 @@
 //! What a finished run records, and what it waits for first.
 
 use super::{
-    asking, behind, curator_pin, recording, reported, Coming, Kept, Machine, CURATOR_BEHIND,
+    CURATOR_BEHIND, Coming, Kept, Machine, asking, behind, curator_pin, recording, reported,
 };
-use lemonfiber_core::app::{dispatch, Command, Ctx, Waiting};
+use lemonfiber_core::app::{Command, Ctx, Waiting, dispatch};
 use lemonfiber_core::archive::{Archiving, Vault};
 use lemonfiber_core::config::paths::Paths;
 use lemonfiber_core::config::{Protocols, Settings};
@@ -11,8 +11,8 @@ use lemonfiber_core::ports::docker::Engine;
 use lemonfiber_core::ports::http::Http;
 use lemonfiber_core::ports::process::Runner;
 use lemonfiber_core::stack::Source;
-use lemonfiber_core::update::run::{Asked, Underway};
 use lemonfiber_core::update::State;
+use lemonfiber_core::update::run::{Asked, Underway};
 use lemonfiber_fixtures::files::Files;
 use lemonfiber_fixtures::http::Fake;
 use lemonfiber_fixtures::pulled::Pulled;

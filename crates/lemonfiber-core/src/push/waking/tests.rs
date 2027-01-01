@@ -154,7 +154,7 @@ async fn nothing_is_sent_where_no_id_can_be_drawn_for_a_wake() {
 /// the words a phone then reads from the stack are those every other delivery carries.
 #[test]
 fn a_wake_carries_no_name_and_is_read_in_words_that_hold_none() {
-    use crate::test_support::every_alert::{kinds, naming, NAMES};
+    use crate::test_support::every_alert::{NAMES, kinds, naming};
 
     assert_eq!(
         serde_json::from_str::<serde_json::Value>(&carried(&readable(), "w1")).ok(),

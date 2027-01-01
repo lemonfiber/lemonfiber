@@ -3,11 +3,11 @@
 //! One of the renderers, its own file so each answer's shape is read on its own.
 //! Every one of them builds lines and hands them back; the printer is at the edge.
 
+use lemonfiber_core::PRODUCT;
 use lemonfiber_core::seed::{
     Assessment as SeedAssessment, Report as SeedReport, Severity as SeedSeverity,
     State as SeedState,
 };
-use lemonfiber_core::PRODUCT;
 
 use super::Lines;
 

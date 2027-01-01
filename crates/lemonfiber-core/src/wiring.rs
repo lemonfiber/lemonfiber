@@ -22,12 +22,12 @@ use std::collections::BTreeMap;
 
 use serde::Serialize;
 
+use crate::error::Code;
 use crate::error::codes::plugin::UNRECORDED;
 use crate::error::codes::wire::{
-    ALREADY_FILLS, CANNOT_FILL, CHOICE_UNWRITABLE, MEDIA_SHARED, MEDIA_UNSERVED, NOTHING_ASKS,
-    NO_SUCH_FILLER, UNREASONABLE, VPN_DECLINED,
+    ALREADY_FILLS, CANNOT_FILL, CHOICE_UNWRITABLE, MEDIA_SHARED, MEDIA_UNSERVED, NO_SUCH_FILLER,
+    NOTHING_ASKS, UNREASONABLE, VPN_DECLINED,
 };
-use crate::error::Code;
 use crate::instant::Instant;
 
 mod apart;
@@ -47,19 +47,19 @@ mod settling;
 mod signing;
 mod substituting;
 
-pub(crate) use apart::{apart, Apart};
+pub(crate) use apart::{Apart, apart};
 pub use carrying::LeftBehind;
 pub(crate) use choosing::{choice, given_from};
 pub use chosen::{Chosen, REASON_MOST};
-pub use entrusting::{Entrusted, Withheld, ENTRUSTED, INDEXER_KEY, USENET_LOGIN};
-pub use fillers::{crosses, granted, Address, Ask, Filler, Fillers, Holder};
-pub use installing::{asked_by, contested_by, standing_by, Candidate, StandingBy};
+pub use entrusting::{ENTRUSTED, Entrusted, INDEXER_KEY, USENET_LOGIN, Withheld};
+pub use fillers::{Address, Ask, Filler, Fillers, Holder, crosses, granted};
+pub use installing::{Candidate, StandingBy, asked_by, contested_by, standing_by};
 pub use replacing::replaced;
 pub(crate) use serving::behind;
 pub(crate) use settling::asked_by_the_core;
 pub use settling::{filled, settle, settle_trusting, unfilled};
 pub use signing::Along;
-pub use substituting::{substitute, Refused, Substitution};
+pub use substituting::{Refused, Substitution, substitute};
 
 /// Every code the wiring, or the record of what is installed, is refused with where
 /// something it is read from cannot be read.

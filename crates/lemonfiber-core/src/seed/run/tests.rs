@@ -3,25 +3,25 @@ use std::sync::Arc;
 
 use super::applications::application_kind;
 use super::baseline::escalate_broken_roots;
-use super::clients::{category_for, Held};
+use super::clients::{Held, category_for};
 use super::curating::curators;
 use crate::app::targets::{project_directory, recorded_secret};
-use crate::app::{dispatch, Command, Ctx, Outcome};
-use crate::config::{store, Settings};
+use crate::app::{Command, Ctx, Outcome, dispatch};
+use crate::config::{Settings, store};
 use crate::model::VersionReport;
 use crate::ports::docker::{Health, Lifecycle};
 use crate::ports::service::{Credential, Gated, RootFolder, Target};
 use crate::seed::{Severity, State, Wiring};
 use crate::stack::Source;
+use crate::test_support::Holds as _;
 use crate::test_support::curators::curated;
 use crate::test_support::guards::Gate;
 use crate::test_support::indexer::INDEXER;
 use crate::test_support::requests::REQUESTS;
 use crate::test_support::syncing::minted_for_every_part;
-use crate::test_support::Holds as _;
 use crate::test_support::{
-    a_context, a_contracted_decline, a_contracted_gate, contracted, first_party, seeding,
-    seeding_with, FixedRandom, Reporting, SeedFs, DECLINE_TRUSTED, GATE_TRUSTED,
+    DECLINE_TRUSTED, FixedRandom, GATE_TRUSTED, Reporting, SeedFs, a_context, a_contracted_decline,
+    a_contracted_gate, contracted, first_party, seeding, seeding_with,
 };
 use lemonfiber_fixtures::http::{Answer, Fake};
 
@@ -175,13 +175,15 @@ fn keeping_minted(
         })
         .collect();
     let at = crate::settings::secrets_at(ctx).unwrap_or_default();
-    assert!(crate::settings::kept(
-        &at,
-        &keeping,
-        &lemonfiber_fixtures::ports::Chance::cycling(),
-        &|_| Ok(())
-    )
-    .is_ok());
+    assert!(
+        crate::settings::kept(
+            &at,
+            &keeping,
+            &lemonfiber_fixtures::ports::Chance::cycling(),
+            &|_| Ok(())
+        )
+        .is_ok()
+    );
 }
 
 /// A context as [`seed_ctx`] reaching every service builds it, its settings beside a

@@ -1,11 +1,11 @@
 //! Every action, every reason the stack holds a service back, and every chooser, through
 //! the one gate.
 
-use super::{gated, Chooser, Hold};
+use super::{Chooser, Hold, gated};
+use crate::error::Code;
 use crate::error::codes::stack::{
     SERVICE_OWED, SERVICE_UNEGRESSED, SERVICE_UNFENCED, SERVICE_WAITING,
 };
-use crate::error::Code;
 use crate::stack::compose::Action;
 
 use super::super::holding::tests::holding_back;

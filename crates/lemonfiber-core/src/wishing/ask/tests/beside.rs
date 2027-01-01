@@ -3,8 +3,8 @@
 
 use super::*;
 
-use crate::collected::store::Standing;
 use crate::collected::Reference;
+use crate::collected::store::Standing;
 use crate::household::run::as_owner::beside::Beside;
 use crate::wishing::beside::NOT_ASKED_AGAIN;
 
@@ -95,10 +95,12 @@ async fn a_member_asking_for_what_another_members_request_waits_on_is_told_only_
         done.as_ref().map(|report| report.outcome),
         Some(Became::Waiting)
     );
-    assert!(done.is_some_and(|report| report
-        .said
-        .starts_with("Asked. Whoever runs the house will say yes or no.")
-        && !report.said.contains("Ada")));
+    assert!(done.is_some_and(|report| {
+        report
+            .said
+            .starts_with("Asked. Whoever runs the house will say yes or no.")
+            && !report.said.contains("Ada")
+    }));
     assert!(filed(&transport).is_empty());
     assert_eq!(
         beside(&ctx)
@@ -164,8 +166,8 @@ async fn declining_the_request_an_ask_waits_beside_asks_for_the_members_own() {
 }
 
 #[tokio::test]
-async fn an_ask_that_cannot_be_asked_for_once_the_request_beside_is_declined_never_reads_the_reason_kept_for_that_request(
-) {
+async fn an_ask_that_cannot_be_asked_for_once_the_request_beside_is_declined_never_reads_the_reason_kept_for_that_request()
+ {
     let transport = waiting_then(
         RequestStatus::Declined,
         vec![
@@ -265,9 +267,11 @@ async fn an_ask_kept_beside_that_cannot_be_written_stays_as_it_was_kept() {
 
     assert_eq!(requests_read(&transport), before + 1);
     assert_eq!(standings(&ctx), [Standing::Waiting]);
-    assert!(crate::household::run::as_owner::kept(&ctx)
-        .requests
-        .is_empty());
+    assert!(
+        crate::household::run::as_owner::kept(&ctx)
+            .requests
+            .is_empty()
+    );
 }
 
 #[tokio::test]
@@ -307,8 +311,8 @@ async fn an_ask_that_cannot_be_kept_beside_the_request_it_waits_on_is_asking_not
 }
 
 #[tokio::test]
-async fn an_ask_kept_beside_a_declined_request_in_a_house_with_no_room_is_declined_as_a_fresh_ask_is(
-) {
+async fn an_ask_kept_beside_a_declined_request_in_a_house_with_no_room_is_declined_as_a_fresh_ask_is()
+ {
     let transport = waiting_then(
         RequestStatus::Declined,
         vec![titled_as("550", film(MediaStatus::Unknown))],

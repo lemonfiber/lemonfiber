@@ -5,15 +5,15 @@ use std::sync::Arc;
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::ports::Chance;
 
-use super::{intake, minted, notification, told, Event, Happened};
+use super::{Event, Happened, intake, minted, notification, told};
 use crate::alert::Notification;
 use crate::app::Ctx;
 use crate::config::Settings;
-use crate::error::codes::notify::EVENTS_REFUSED;
 use crate::error::Severity;
+use crate::error::codes::notify::EVENTS_REFUSED;
 use crate::model::BackendKind;
 use crate::notify::backends;
-use crate::notify::configuring::{asked, Adding, Asked};
+use crate::notify::configuring::{Adding, Asked, asked};
 use crate::ports::http::Http;
 
 fn machine(name: &str) -> Ctx {

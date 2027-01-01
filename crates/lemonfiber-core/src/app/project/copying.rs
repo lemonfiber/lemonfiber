@@ -23,7 +23,7 @@ use crate::error::{Diagnose, Problem, Remedy};
 use crate::journal::{Change, Kind};
 use crate::ports::docker::{Uncopied, VolumeCopy};
 use crate::ports::filesystem::Lying;
-use crate::project::entry::{mounts, MOUNT_TREE};
+use crate::project::entry::{MOUNT_TREE, mounts};
 use crate::stack::Source;
 
 /// One volume to copy, and where to.

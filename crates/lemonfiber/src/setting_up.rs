@@ -8,8 +8,8 @@ mod walk;
 use std::path::PathBuf;
 
 use lemonfiber_core::app::Ctx;
-use lemonfiber_core::config::paths::Paths;
 use lemonfiber_core::config::Settings;
+use lemonfiber_core::config::paths::Paths;
 use lemonfiber_core::model::kind::SETUP;
 use lemonfiber_core::model::{Envelope, SetupOutcome, SetupReport};
 use lemonfiber_core::wizard::Step;
@@ -17,7 +17,7 @@ use lemonfiber_error::Problem;
 
 pub use flags::{Flags, SetupFlags};
 pub use prompt::{CredentialChoice, Prompt, ProviderEntry};
-pub use walk::{standing, walk, Walked};
+pub use walk::{Walked, standing, walk};
 
 /// Why a run answered by flags ended before it had a report to give.
 #[derive(Debug)]

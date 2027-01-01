@@ -11,11 +11,11 @@
 //! What to do next arrives as a remedy with no words of its own, and here it is the
 //! command that does it: this surface is a terminal, so that is how it is taken.
 
+use lemonfiber_core::PRODUCT;
 use lemonfiber_core::config::HOUSEHOLD_HOST_SETTING;
 use lemonfiber_core::model::{Handoff, HandoffRemedy, HandoffState};
-use lemonfiber_core::PRODUCT;
 
-use super::super::{qr, Lines};
+use super::super::{Lines, qr};
 
 /// What an operator is told about handing one person's device over.
 pub(crate) fn handoff(report: &Handoff) -> Lines {

@@ -5,10 +5,10 @@ use std::sync::Arc;
 
 use lemonfiber_fixtures::http::{Answer, Fake};
 
-use crate::app::targets::project_directory;
 use crate::app::Ctx;
+use crate::app::targets::project_directory;
 use crate::config::Settings;
-use crate::test_support::{contracted_engine, CONTRACTED_KEY};
+use crate::test_support::{CONTRACTED_KEY, contracted_engine};
 
 /// Where the adapter of any plugin says whether its upstream answers.
 pub(super) const READY: &str = "/lemonfiber/adapter/v1/ready";

@@ -137,9 +137,11 @@ async fn a_run_whose_lock_cannot_be_opened_is_refused_and_runs_nothing() {
     let (ctx, runner) = holding(&scratch, "0 0 1 1 *", true, spoke(""));
     let records = directory(&ctx);
     let locks = kept::locks(&records);
-    assert!(locks
-        .parent()
-        .is_some_and(|parent| std::fs::create_dir_all(parent).is_ok()));
+    assert!(
+        locks
+            .parent()
+            .is_some_and(|parent| std::fs::create_dir_all(parent).is_ok())
+    );
     assert!(std::fs::write(&locks, "in the way").is_ok());
 
     let refused = run(&ctx, "configarr", true).await.err();

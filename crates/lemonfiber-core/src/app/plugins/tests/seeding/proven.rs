@@ -88,9 +88,11 @@ async fn a_starting_file_an_update_brings_holding_a_secret_is_owners_alone_and_j
         format!("added-key: {}\n", before.unwrap_or_default())
     );
     assert_eq!(mode(&added), Some(0o600));
-    assert!(made_paths(&ctx)
-        .iter()
-        .any(|path| path.ends_with("config/komga/added.yml")));
+    assert!(
+        made_paths(&ctx)
+            .iter()
+            .any(|path| path.ends_with("config/komga/added.yml"))
+    );
     let reshipped = updated
         .ok()
         .and_then(|one| one.update)

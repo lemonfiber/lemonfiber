@@ -1,4 +1,4 @@
-use super::{answering, engine, failed_at, recorded, source, FRONTED};
+use super::{FRONTED, answering, engine, failed_at, recorded, source};
 
 #[tokio::test]
 async fn an_adapter_sharing_its_upstreams_configuration_is_recorded_with_its_upstreams_copy() {
@@ -42,10 +42,12 @@ async fn an_adapter_sharing_its_upstreams_configuration_is_recorded_with_its_ups
         Some(7),
     )
     .await;
-    assert!(unshared
-        .asked()
-        .iter()
-        .all(|one| one.binds.iter().all(|bound| bound.target != "/upstream")));
+    assert!(
+        unshared
+            .asked()
+            .iter()
+            .all(|one| one.binds.iter().all(|bound| bound.target != "/upstream"))
+    );
 }
 
 #[tokio::test]

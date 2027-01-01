@@ -1,9 +1,9 @@
 //! The images a start creates containers again on, fetched before any container is taken
 //! away: one a registry refuses leaves every container as it is.
 
-use crate::app::engine::registry::{ran, Unrun};
-use crate::app::engine::{fetching_refusal, fetching_refused, narrated};
 use crate::app::Ctx;
+use crate::app::engine::registry::{Unrun, ran};
+use crate::app::engine::{fetching_refusal, fetching_refused, narrated};
 use crate::error::codes::stack::CONTAINER_NOT_RENEWED;
 use crate::error::{Problem, Remedy};
 use crate::stack::compose::Action;

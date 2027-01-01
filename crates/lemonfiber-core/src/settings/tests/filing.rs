@@ -65,11 +65,13 @@ fn machine_declaring(name: &str, value: Option<&str>, text: &str) -> Ctx {
     for one in installing {
         assert!(register.record(one).is_ok());
     }
-    assert!(std::fs::write(
-        env.with_file_name(crate::config::paths::PLUGINS),
-        serde_json::to_string(&register).unwrap_or_default()
-    )
-    .is_ok());
+    assert!(
+        std::fs::write(
+            env.with_file_name(crate::config::paths::PLUGINS),
+            serde_json::to_string(&register).unwrap_or_default()
+        )
+        .is_ok()
+    );
     if let Some(value) = value {
         assert!(store::set(&env, &key(), value).is_ok());
     }
@@ -184,13 +186,15 @@ fn a_value_already_held_is_never_overwritten() {
         from: crate::settings::Source::Operator,
         at: 1,
     }];
-    assert!(crate::settings::kept(
-        &at,
-        &keeping,
-        &lemonfiber_fixtures::ports::Chance::cycling(),
-        &|_| Ok(())
-    )
-    .is_ok());
+    assert!(
+        crate::settings::kept(
+            &at,
+            &keeping,
+            &lemonfiber_fixtures::ports::Chance::cycling(),
+            &|_| Ok(())
+        )
+        .is_ok()
+    );
     super::super::filing::filed(&ctx);
     assert_eq!(held(&ctx).as_deref(), Some("kept"));
     assert_eq!(line(&ctx), None);

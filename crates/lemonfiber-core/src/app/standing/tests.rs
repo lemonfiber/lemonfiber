@@ -2,9 +2,9 @@ use std::sync::Arc;
 
 use lemonfiber_fixtures::ports::Chance;
 
-use super::{standing, StackStanding};
-use crate::app::{dispatch, Command, Ctx, Outcome, Surfacing};
-use crate::config::{Reaching, Settings, MEMBER_KEYS_KEY, REACH_REGISTRY_KEY};
+use super::{StackStanding, standing};
+use crate::app::{Command, Ctx, Outcome, Surfacing, dispatch};
+use crate::config::{MEMBER_KEYS_KEY, REACH_REGISTRY_KEY, Reaching, Settings};
 use crate::settings::own::BROWSER_PUSH;
 use crate::test_support::a_context;
 

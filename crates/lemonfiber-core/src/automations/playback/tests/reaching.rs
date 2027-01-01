@@ -7,13 +7,13 @@ use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::scratch::Scratch;
 use lemonfiber_fixtures::upstream::Upstream;
 
-use super::super::record::{self, Recorded, RECORDER};
-use super::super::recording::{paged, woke, PAGE, PAGE_PAUSE, WAKE};
-use super::super::{answered as counted, proving, rested, turned_off, woken, SESSIONS};
-use super::{at, machine, session, ACCOUNT};
+use super::super::record::{self, RECORDER, Recorded};
+use super::super::recording::{PAGE, PAGE_PAUSE, WAKE, paged, woke};
+use super::super::{SESSIONS, answered as counted, proving, rested, turned_off, woken};
+use super::{ACCOUNT, at, machine, session};
 use crate::app::{Ctx, Outcome, PlaybackStatsAction};
 use crate::automations::fixtures::{answered, ready, unregistered};
-use crate::automations::{listed, Came};
+use crate::automations::{Came, listed};
 use crate::instant::DAY;
 use crate::model::{AutomationKind, HistoryState, PlaybackState, PlaybackStatsReport, ProofState};
 use crate::test_support::media;

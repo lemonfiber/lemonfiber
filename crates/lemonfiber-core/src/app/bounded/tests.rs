@@ -1,5 +1,5 @@
-use super::{record_beside, rewritten, withdraw, written, Withdrawn};
-use crate::materialised::{checksum, Materialised};
+use super::{Withdrawn, record_beside, rewritten, withdraw, written};
+use crate::materialised::{Materialised, checksum};
 
 const SHIPPED: &str = "watch {\n}\n";
 
@@ -166,15 +166,17 @@ fn a_file_that_is_gone_has_nothing_left_to_take() {
 fn a_file_that_will_not_read_is_a_failure_rather_than_nothing() {
     let dir = scratch("unread", false);
 
-    assert!(withdraw(
-        &lemonfiber_adapters::Disk,
-        &dir,
-        "config",
-        "plugin komga",
-        0,
-        None
-    )
-    .is_err());
+    assert!(
+        withdraw(
+            &lemonfiber_adapters::Disk,
+            &dir,
+            "config",
+            "plugin komga",
+            0,
+            None
+        )
+        .is_err()
+    );
 }
 
 /// A file that reads and will not be written is a failure, and the record is left

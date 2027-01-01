@@ -3,9 +3,9 @@
 //! is, and keeps its record; one found lemonfiber's again is recorded so.
 
 use super::{
-    answered, claimed, claimed_with, closed, closed_unclaimed, connection, not_known, opted, ours,
-    parts, record_not_ours, record_ours, unasked, unchecked, Coded, Left, Reaching, Restarted,
-    FIELD, NOBODY,
+    Coded, FIELD, Left, NOBODY, Reaching, Restarted, answered, claimed, claimed_with, closed,
+    closed_unclaimed, connection, not_known, opted, ours, parts, record_not_ours, record_ours,
+    unasked, unchecked,
 };
 use crate::app::Ctx;
 use crate::baseline::Baseline;

@@ -1,5 +1,5 @@
 use super::{frees_up, waiting_for};
-use crate::instant::{Instant, DAY};
+use crate::instant::{DAY, Instant};
 
 /// A moment the calendar holds, for the arithmetic to run against: 2026-08-17T21:04:09.
 const ASKED: Instant = Instant::from_seconds(1_787_000_649);

@@ -9,8 +9,8 @@ use super::super::Ctx;
 use crate::error::codes::life::MOUNT_LINKED;
 use crate::error::{Problem, Remedy, State};
 use crate::ports::filesystem::{Beneath, Lying};
-use crate::project::document::{sources, started_with};
 use crate::project::FILE;
+use crate::project::document::{sources, started_with};
 
 /// Refuse where the project on disk, or a directory it mounts into any of its services, is
 /// reached through a link beneath the project directory; and otherwise make each such

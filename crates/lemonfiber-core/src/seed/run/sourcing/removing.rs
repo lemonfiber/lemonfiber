@@ -8,11 +8,11 @@
 //! asked about, whatever it is named. The fingerprint is forgotten once the indexer search
 //! says the indexer is gone or was never there; a rehearsal keeps it.
 
-use lemonfiber_contract::capabilities::indexer::{search, SOURCE_TAG};
+use lemonfiber_contract::capabilities::indexer::{SOURCE_TAG, search};
 
-use super::{field, Ctx, SOURCE_KEY};
+use super::{Ctx, SOURCE_KEY, field};
 use crate::app::needing::Needed;
-use crate::app::targets::{spoken, Spoken};
+use crate::app::targets::{Spoken, spoken};
 use crate::baseline::Baseline;
 use crate::ports::service::{Failure, IndexerRemoval, IndexerRemoved, RemovesIndexers as _};
 use crate::seed::{State, Wiring};

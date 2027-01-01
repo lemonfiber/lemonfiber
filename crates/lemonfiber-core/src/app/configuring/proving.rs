@@ -18,8 +18,8 @@
 //! impossible to make.
 
 use crate::config::{
-    env::EnvFile, reads_as_on, INDEXER_APIKEY_KEY, INDEXER_URL_KEY, PROVIDER_HOST_KEY,
-    PROVIDER_PASS_KEY, PROVIDER_PORT_KEY, PROVIDER_TLS_KEY, PROVIDER_USER_KEY,
+    INDEXER_APIKEY_KEY, INDEXER_URL_KEY, PROVIDER_HOST_KEY, PROVIDER_PASS_KEY, PROVIDER_PORT_KEY,
+    PROVIDER_TLS_KEY, PROVIDER_USER_KEY, env::EnvFile, reads_as_on,
 };
 use crate::validate::Credential;
 

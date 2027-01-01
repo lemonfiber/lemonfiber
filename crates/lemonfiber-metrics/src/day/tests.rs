@@ -1,4 +1,4 @@
-use super::{framed, Day, Point, Written, MOST_AHEAD_MS, MOST_BEHIND_MS, MOST_SERIES, STALE};
+use super::{Day, MOST_AHEAD_MS, MOST_BEHIND_MS, MOST_SERIES, Point, STALE, Written, framed};
 use crate::labels::{Labels, NAME};
 
 fn series(name: &str, pairs: &[(&str, &str)]) -> Labels {

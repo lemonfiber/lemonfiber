@@ -7,8 +7,8 @@ use axum::http::{HeaderMap, HeaderName, HeaderValue, Method};
 use axum::response::Response;
 
 use super::{
-    asked_by_the_surface, carried, cleared, from_the_surface, kept, wakeable, WAKE_COOKIE,
-    WAKE_HEADER,
+    WAKE_COOKIE, WAKE_HEADER, asked_by_the_surface, carried, cleared, from_the_surface, kept,
+    wakeable,
 };
 use crate::guard::{Arrived, Binding};
 

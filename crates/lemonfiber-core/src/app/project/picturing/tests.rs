@@ -2,10 +2,10 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use lemonfiber_fixtures::http::Fake;
-use lemonfiber_fixtures::support::{spoke, Question, Recording, Reporting};
-use lemonfiber_ports::docker::{Health, Lifecycle, ENTRY_LABEL};
+use lemonfiber_fixtures::support::{Question, Recording, Reporting, spoke};
+use lemonfiber_ports::docker::{ENTRY_LABEL, Health, Lifecycle};
 
-use super::{cleared, given, renewed, runs, set, taken_up, Given};
+use super::{Given, cleared, given, renewed, runs, set, taken_up};
 use crate::app::Ctx;
 use crate::journal::Kind;
 use crate::plugin::Installed;
@@ -38,12 +38,14 @@ fn machine(name: &str) -> (Ctx, PathBuf) {
 fn giving(ctx: &Ctx) -> Option<(usize, usize, bool)> {
     match given(ctx, &[page()], None, &|_| true).as_deref() {
         Ok(
-            [Given {
-                service,
-                written,
-                removed,
-                owed,
-            }],
+            [
+                Given {
+                    service,
+                    written,
+                    removed,
+                    owed,
+                },
+            ],
         ) if service == PAGE => Some((*written, *removed, *owed)),
         _ => None,
     }
@@ -123,9 +125,11 @@ fn what_the_pictures_are_shipped_under_stays_in_the_stack_and_is_never_given_to_
     assert_eq!(names(&notices), before);
     assert!(!names(&notices.join("licences")).is_empty());
     assert_eq!(names(&at).len(), CARRIED);
-    assert!(names(&at)
-        .iter()
-        .all(|name| lemonfiber_manifest::container::is_picture(name)));
+    assert!(
+        names(&at)
+            .iter()
+            .all(|name| lemonfiber_manifest::container::is_picture(name))
+    );
 }
 
 #[test]

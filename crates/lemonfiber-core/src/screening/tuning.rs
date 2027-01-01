@@ -29,14 +29,14 @@ mod guide;
 
 use crate::app::targets::Media;
 use crate::app::{Ctx, Live};
+use crate::error::Problem;
 use crate::error::codes::play::{
-    NOT_ON_THEIR_SHELF, NOT_THEIR_STREAM, NO_LIVE_TV, PASSLESS, UNDECLARED, UNPLACED,
+    NO_LIVE_TV, NOT_ON_THEIR_SHELF, NOT_THEIR_STREAM, PASSLESS, UNDECLARED, UNPLACED,
 };
 use crate::error::household::Obstacle;
-use crate::error::Problem;
 use crate::model::{ChannelsReport, TunedReport};
-use crate::pass::{Key, Watching, LIFETIME};
-use crate::ports::service::{joined, Channel, Failure, Member};
+use crate::pass::{Key, LIFETIME, Watching};
+use crate::ports::service::{Channel, Failure, Member, joined};
 use crate::rating::Limits;
 
 pub(super) use guide::guide;

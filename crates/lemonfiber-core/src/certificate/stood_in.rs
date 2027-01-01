@@ -13,7 +13,7 @@ use rcgen::{
 
 use lemonfiber_manifest::container::egressed::wildcard_suffix;
 
-use super::{pem, Unkept, CERTIFIED};
+use super::{CERTIFIED, Unkept, pem};
 use crate::ports::serving::Tls;
 
 /// The key the authority and the certificate are each made with.

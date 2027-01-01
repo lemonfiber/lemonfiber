@@ -14,10 +14,10 @@
 use std::collections::BTreeSet;
 
 use super::evidence::places;
+use crate::Violation;
 use crate::claiming::{carries, listed};
 use crate::schema::{Declaration, Expect, Manifest};
 use crate::vocabulary::Constraint;
-use crate::Violation;
 
 /// Every declaration in a manifest, refused wherever it does not describe its assertion.
 pub(super) fn declared(manifest: &Manifest, found: &mut Vec<Violation>) {

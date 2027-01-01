@@ -13,10 +13,10 @@ use std::net::IpAddr;
 use futures_util::future::BoxFuture;
 use lemonfiber_ports::docker::{Container, Health};
 
-use super::converging::{fetched, placed_inside, running, unasked, Placing};
+use super::converging::{Placing, fetched, placed_inside, running, unasked};
 use super::handing;
 use crate::app::Ctx;
-use crate::fence::asking::{within, Engine};
+use crate::fence::asking::{Engine, within};
 
 /// How often the service whose network one belongs in is asked whether it is ready.
 const POLL: std::time::Duration = std::time::Duration::from_millis(500);

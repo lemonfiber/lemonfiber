@@ -1,4 +1,4 @@
-use super::{kind_of, read, Kind, Unreadable};
+use super::{Kind, Unreadable, kind_of, read};
 use crate::labels::{Labels, NAME};
 
 fn labels(pairs: &[(&str, &str)]) -> Labels {

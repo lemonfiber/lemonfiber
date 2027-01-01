@@ -223,9 +223,11 @@ fn a_drift_that_breaks_the_stack_is_raised_beneath_its_line() {
 #[test]
 fn what_a_seed_still_owes_is_the_last_thing_said() {
     // Everything settled.
-    assert!(seeding(&seed_report(vec![wiring("a", SeedState::Wired)]))
-        .text()
-        .contains("Everything is wired."));
+    assert!(
+        seeding(&seed_report(vec![wiring("a", SeedState::Wired)]))
+            .text()
+            .contains("Everything is wired.")
+    );
     // Outstanding but nothing blocked.
     let waiting = seed_report(vec![wiring(
         "a",
@@ -257,9 +259,11 @@ fn what_a_seed_still_owes_is_the_last_thing_said() {
             },
         ),
     ]);
-    assert!(seeding(&mixed)
-        .text()
-        .contains("2 left: 1 to wire once ready"));
+    assert!(
+        seeding(&mixed)
+            .text()
+            .contains("2 left: 1 to wire once ready")
+    );
 }
 
 #[test]
@@ -308,9 +312,11 @@ fn a_connection_taken_up_by_a_restart_says_what_restarted() {
             left: None,
         },
     )]);
-    assert!(seeding(&report)
-        .text()
-        .contains("wired, recyclarr restarted to take it up"));
+    assert!(
+        seeding(&report)
+            .text()
+            .contains("wired, recyclarr restarted to take it up")
+    );
 }
 
 #[test]

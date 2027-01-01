@@ -5,13 +5,13 @@
 //! media server answers for it, never by its title, and the member is answered only
 //! whether another subtitle is being looked for.
 
-use super::{an_item, failed, member, not_an_item, refused, server, Ctx};
-use crate::error::codes::play::{NOT_A_LANGUAGE, NOT_ON_THEIR_SHELF, UNFLAGGED};
+use super::{Ctx, an_item, failed, member, not_an_item, refused, server};
 use crate::error::Problem;
+use crate::error::codes::play::{NOT_A_LANGUAGE, NOT_ON_THEIR_SHELF, UNFLAGGED};
 use crate::model::SubtitleFlagReport;
 use crate::ports::media::Kind;
-use crate::ports::service::{is_language, language_code, Item, Medium};
-use crate::seed::run::{flag_subtitle, Referenced};
+use crate::ports::service::{Item, Medium, is_language, language_code};
+use crate::seed::run::{Referenced, flag_subtitle};
 
 /// Flag the subtitle placed in `language` for the title `id` on the shelf of the member
 /// `named`.

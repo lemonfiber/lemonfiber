@@ -14,20 +14,20 @@ use std::sync::Arc;
 use lemonfiber_fixtures::erasing::Erasing;
 use lemonfiber_fixtures::pulled::Pulled;
 use lemonfiber_fixtures::scratch::Scratch;
-use lemonfiber_fixtures::support::{spoke, Recording, Reporting, SeedFs};
+use lemonfiber_fixtures::support::{Recording, Reporting, SeedFs, spoke};
 use lemonfiber_fixtures::walking::Walking;
 use lemonfiber_ports::docker::{Health, Lifecycle};
 use lemonfiber_ports::occupancy::Occupant;
 
 use super::uninstall;
 use crate::app::{Ctx, Removing};
-use crate::config::paths::Paths;
 use crate::config::Settings;
-use crate::ports::filesystem::{Eraser, FsKind, StorageFacts};
+use crate::config::paths::Paths;
 use crate::ports::Runner;
+use crate::ports::filesystem::{Eraser, FsKind, StorageFacts};
 use crate::test_support::{a_context, nowhere, usenet};
 use crate::uninstall::{
-    Item, Left, Manifest, Removal, Sort, Tier, ANOTHER_READING, NEEDS_AGREEING,
+    ANOTHER_READING, Item, Left, Manifest, NEEDS_AGREEING, Removal, Sort, Tier,
 };
 
 /// The data location every case here is about.

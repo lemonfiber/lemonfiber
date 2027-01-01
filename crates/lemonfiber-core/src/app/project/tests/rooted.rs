@@ -39,9 +39,11 @@ async fn a_run_starting_nothing_over_a_refused_data_root_leaves_the_project_as_i
     rooted_at(&ctx, "/srv/media");
     assert_eq!(preparing(&ctx, false).await, Ok(()));
     let written = std::fs::read_to_string(project.join(crate::project::FILE)).ok();
-    assert!(written
-        .as_deref()
-        .is_some_and(|text| text.contains("/srv/media")));
+    assert!(
+        written
+            .as_deref()
+            .is_some_and(|text| text.contains("/srv/media"))
+    );
     rooted_at(&ctx, REFUSED);
 
     assert_eq!(preparing(&ctx, false).await, Ok(()));

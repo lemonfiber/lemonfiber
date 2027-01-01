@@ -4,7 +4,7 @@
 use lemonfiber_core::app::{Command, Outcome};
 
 use super::offer::{Offer, Taken};
-use super::reading::{lines_of, moved, unexpected, Reading};
+use super::reading::{Reading, lines_of, moved, unexpected};
 use super::{Press, Stage, Wanted};
 
 /// Whether `command` stops something that may be downloading.

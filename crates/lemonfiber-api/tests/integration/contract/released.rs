@@ -3,10 +3,10 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use lemonfiber_api::contract::layout;
-use lemonfiber_api::contract::released::{Diff, Moved, Snapshot, DIFF, RELEASED_DIR, VERSION};
+use lemonfiber_api::contract::released::{DIFF, Diff, Moved, RELEASED_DIR, Snapshot, VERSION};
 use lemonfiber_fixtures::scratch::Scratch;
 
 use super::fresh;
@@ -97,11 +97,13 @@ fn a_single_file_committed_as_the_previous_release_is_read_as_one() {
         "reads": [{ "path": "/api/version" }],
     });
     assert!(std::fs::create_dir_all(scratch.path()).is_ok());
-    assert!(std::fs::write(
-        scratch.path().join("web-api.contract.json"),
-        document.to_string()
-    )
-    .is_ok());
+    assert!(
+        std::fs::write(
+            scratch.path().join("web-api.contract.json"),
+            document.to_string()
+        )
+        .is_ok()
+    );
     let read = Snapshot::read(scratch.path());
     assert_eq!(read.ok(), Some(Snapshot::of_single(&document)));
 }

@@ -10,7 +10,7 @@ use crate::journal::Kind;
 use super::super::claiming::{Claim, Claimed, KEY_LINK, MINUTES_TO_COLLECT};
 use super::super::{Kept, Minted, Minter, Record, Secret};
 use super::refused::{claim_not_open, no_secret, nowhere, unkept, unlinkable};
-use super::{added, at, heard, journalled, prepared, Heard, Opened, Prepared};
+use super::{Heard, Opened, Prepared, added, at, heard, journalled, prepared};
 
 /// Mint a key as a claim, and answer with the link that collects it.
 ///

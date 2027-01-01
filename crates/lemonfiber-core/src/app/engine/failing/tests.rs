@@ -1,4 +1,4 @@
-use super::{said, LAST};
+use super::{LAST, said};
 use crate::ports::process::Output;
 use crate::test_support::a_context;
 

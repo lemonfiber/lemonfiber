@@ -20,12 +20,14 @@ fn every_address_the_engine_reports_is_read_back() {
         reported(Some("::"), Some(8989)),
     ]);
     assert_eq!(read.len(), 2);
-    assert!(read
-        .first()
-        .is_some_and(|first| first.address.is_loopback()));
-    assert!(read
-        .get(1)
-        .is_some_and(|second| second.address.is_unspecified()));
+    assert!(
+        read.first()
+            .is_some_and(|first| first.address.is_loopback())
+    );
+    assert!(
+        read.get(1)
+            .is_some_and(|second| second.address.is_unspecified())
+    );
     assert!(read.iter().all(|entry| entry.port == 8989));
 }
 
@@ -84,12 +86,14 @@ fn both_ends_of_each_mount_are_what_comes_back() {
 /// the operator's tree, so it has no path to ask a hardlink question about.
 #[test]
 fn a_mount_with_no_host_path_is_not_somewhere_on_this_machine() {
-    assert!(mounted(vec![
-        point(None, Some("/config")),
-        point(Some(""), Some("/config")),
-        point(Some("/srv/sonarr"), None),
-    ])
-    .is_empty());
+    assert!(
+        mounted(vec![
+            point(None, Some("/config")),
+            point(Some(""), Some("/config")),
+            point(Some("/srv/sonarr"), None),
+        ])
+        .is_empty()
+    );
 }
 
 /// A container run in the network of another names that container, and one on networks of its

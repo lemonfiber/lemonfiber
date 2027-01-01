@@ -1,8 +1,8 @@
-use super::{SharingCheck, CHECK};
+use super::{CHECK, SharingCheck};
 use crate::config::credentials::ORDINALS_KEY;
 use crate::config::store;
-use crate::doctor::open_accounts::tests::{machine, said};
 use crate::doctor::Check as _;
+use crate::doctor::open_accounts::tests::{machine, said};
 
 /// What the check says on a machine whose services hold `ordinals`, and the numbers it gives.
 async fn found(tag: &str, ordinals: &str) -> (String, String) {

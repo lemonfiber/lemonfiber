@@ -6,7 +6,7 @@ use crate::alert::{Alert, Moment};
 use crate::config::Settings;
 use crate::error::codes::notify::NO_SUCH_WAKE;
 use crate::model::{BackendKind, BackendProof, ChosenBy};
-use crate::push::run::{asked, said_as, Asked};
+use crate::push::run::{Asked, asked, said_as};
 
 fn woken(id: &str) -> Asked {
     Asked::Woken {

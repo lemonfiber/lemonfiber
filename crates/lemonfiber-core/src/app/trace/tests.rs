@@ -3,15 +3,15 @@ use std::sync::Arc;
 use lemonfiber_fixtures::http::{Answer, Fake as Transport};
 
 use super::{
-    account_explainable, assemble, beside, library_presence, trace, troubles, Ctx, Fragments,
-    Reads, TraceReport,
+    Ctx, Fragments, Reads, TraceReport, account_explainable, assemble, beside, library_presence,
+    trace, troubles,
 };
 use crate::doctor::{Category, Finding, Verdict};
 use crate::error::{Problem, Remedy};
 use crate::instant::Instant;
 use crate::ports::media::TitleKind;
 use crate::ports::service::{CuratorId, FoundItem, ItemPart, QueueItem, StuckItem, TraceEvent};
-use crate::test_support::curators::{self, answered, curated, curating, refusing, TELEVISION};
+use crate::test_support::curators::{self, TELEVISION, answered, curated, curating, refusing};
 use crate::test_support::{a_context, nowhere};
 use crate::trace::{Coverage, Outcome, Presence, Stage};
 

@@ -6,24 +6,24 @@
 
 use std::sync::Arc;
 
+use axum::Extension;
 use axum::body::Body;
 use axum::extract::State;
 use axum::http::{HeaderMap, HeaderName, HeaderValue, Response};
-use axum::Extension;
 use futures_util::StreamExt;
 use lemonfiber_api::admission::{Caller, Keyed};
 use lemonfiber_api::events::extending::Together;
 use lemonfiber_api::events::live::Live;
 use lemonfiber_api::events::settings::Settings;
 use lemonfiber_api::events::wire::{Audience, EventKind, Rendered};
-use lemonfiber_api::events::{stream, Streaming};
-use lemonfiber_api::guard::{Arrived, Binding, Token, TOKEN_HEADER};
+use lemonfiber_api::events::{Streaming, stream};
+use lemonfiber_api::guard::{Arrived, Binding, TOKEN_HEADER, Token};
 use lemonfiber_core::app::{Command, Ctx, Settling};
 use lemonfiber_core::keys::Scope;
 use lemonfiber_fixtures::ports::{Chance, Stopped};
 
 use crate::reading::{as_the_command_renders_it, configured};
-use crate::what_a_key_admits::{keeping_keys, HERE};
+use crate::what_a_key_admits::{HERE, keeping_keys};
 
 /// The name an event goes by on the wire.
 fn named(said: &str) -> Option<&str> {

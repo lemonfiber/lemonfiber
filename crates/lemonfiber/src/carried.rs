@@ -1,7 +1,7 @@
 //! What this binary carries inside itself: the stack and the web app, both read at
 //! compile time, so neither can fail at run time.
 
-use include_dir::{include_dir, Dir};
+use include_dir::{Dir, include_dir};
 
 /// The stack this binary carries.
 ///

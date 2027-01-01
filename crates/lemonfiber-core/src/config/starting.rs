@@ -9,16 +9,16 @@ use super::env::EnvFile;
 use super::paths::Paths;
 use super::store::Failure;
 use super::{
+    AUTOSTART_ON_BATTERY_KEY, EXPLANATIONS_KEY, Protocols, Reaching, Resending, Settings,
     data_root_from_env, events_address_from_env, exposed_from_env, front_door_from_env,
     household_domain_from_env, household_host_from_env, indexer_from_env, ip_echo_from_env,
     nfs_from_env, port_forward_from_env, project_from_env, provider_host_from_env, quiet_from_env,
-    service_user_from_env, store, unmanaged_from_env, vpn_declined_from_env, Protocols, Reaching,
-    Resending, Settings, AUTOSTART_ON_BATTERY_KEY, EXPLANATIONS_KEY,
+    service_user_from_env, store, unmanaged_from_env, vpn_declined_from_env,
 };
 use crate::app::Ctx;
 use crate::ports::docker::Target;
-use crate::settings::legacy::{answered, overlaid, unstored};
 use crate::settings::Stores;
+use crate::settings::legacy::{answered, overlaid, unstored};
 
 /// What only the surface starting a run knows about where it runs.
 #[derive(Debug, Clone, Default)]

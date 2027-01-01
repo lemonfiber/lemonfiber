@@ -1,6 +1,6 @@
 //! Where a service's network takes it, and what an egress service may not hold.
 
-use super::{Container, Network, Posture, Value, VIA};
+use super::{Container, Network, Posture, VIA, Value};
 
 /// The capabilities that let a process mark a socket, which a service held inside the
 /// stack never holds, so only its fence's own questions reach the engine's resolver.

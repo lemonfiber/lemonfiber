@@ -1,4 +1,4 @@
-use super::{for_the_house, NO_ROOM, RETURNS};
+use super::{NO_ROOM, RETURNS, for_the_house};
 
 /// Every notice the house could be shown.
 fn every_notice() -> Vec<String> {

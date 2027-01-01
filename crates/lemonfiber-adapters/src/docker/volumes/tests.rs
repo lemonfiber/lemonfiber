@@ -1,6 +1,6 @@
 use bollard::models::MountType;
 
-use super::{bounded, reaching, FROM};
+use super::{FROM, bounded, reaching};
 
 #[test]
 fn the_container_reaching_a_volume_mounts_it_read_only_and_reaches_no_network() {

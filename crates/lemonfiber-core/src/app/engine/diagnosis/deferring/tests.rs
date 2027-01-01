@@ -1,8 +1,8 @@
 //! Each deferred check declares the family and budget of the check it builds.
 
-use super::{astray, owned, plex_link, providing, seasons, stored, tunnel, wired, Stack};
-use crate::doctor::deferred::Deferred;
+use super::{Stack, astray, owned, plex_link, providing, seasons, stored, tunnel, wired};
 use crate::doctor::Check;
+use crate::doctor::deferred::Deferred;
 use crate::test_support::a_context;
 
 /// Whether `deferred`, once run, built a check of the family and budget it declared
@@ -150,11 +150,13 @@ async fn plex_findings(
     use crate::test_support::media;
     let env = crate::test_support::env_without_password(name);
     if let Some(mode) = mode {
-        assert!(crate::settings::store::recorded(
-            &env.with_file_name(crate::config::paths::SETTINGS),
-            &[(crate::plex_link::SETTING, Some(mode))].into(),
-        )
-        .is_ok());
+        assert!(
+            crate::settings::store::recorded(
+                &env.with_file_name(crate::config::paths::SETTINGS),
+                &[(crate::plex_link::SETTING, Some(mode))].into(),
+            )
+            .is_ok()
+        );
     }
     let ctx = a_context()
         .settings(crate::config::Settings {
@@ -414,11 +416,13 @@ async fn a_refused_administrators_password_is_asked_about_again_only_where_someb
     let _ = std::fs::create_dir_all(key.parent().unwrap_or(&stack));
     assert!(std::fs::write(&key, crate::test_support::CONTRACTED_KEY).is_ok());
     let mut register = crate::plugin::Register::empty();
-    assert!(register
-        .record(crate::test_support::a_contracted_media_server(Some(
-            "upstream"
-        )))
-        .is_ok());
+    assert!(
+        register
+            .record(crate::test_support::a_contracted_media_server(Some(
+                "upstream"
+            )))
+            .is_ok()
+    );
     let kept = crate::app::targets::beside_env(&ctx, crate::config::paths::PLUGINS);
     assert!(crate::app::record::keep(kept.as_deref(), &register).is_ok());
     crate::test_support::recorded_as(

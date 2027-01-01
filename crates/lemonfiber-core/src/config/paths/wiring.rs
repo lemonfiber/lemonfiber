@@ -5,7 +5,7 @@
 
 use std::path::PathBuf;
 
-use super::{Paths, ANNOUNCE, CROSS_SEED, QUALITY, QUALITY_SYNC, SUBTITLES, SUBTITLES_FETCH};
+use super::{ANNOUNCE, CROSS_SEED, Paths, QUALITY, QUALITY_SYNC, SUBTITLES, SUBTITLES_FETCH};
 
 impl Paths {
     /// The operator's quality choice: which preset is in force, globally and per

@@ -25,7 +25,7 @@ mod reach;
 mod standing;
 mod summary;
 
-pub use observed::{observed, Egress};
+pub use observed::{Egress, observed};
 pub use reach::Reach;
 pub use standing::Standing;
 pub use summary::{Affected, Summary};

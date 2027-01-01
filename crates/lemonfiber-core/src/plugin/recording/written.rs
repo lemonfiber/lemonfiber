@@ -11,8 +11,8 @@ use super::alike::apart;
 use super::issued::written_out;
 use super::scrubbed::REDACTED as WRITTEN;
 use super::{Retaking, Took};
-use crate::error::withheld::{is_secret, names_a_secret, withheld, REDACTED};
-use crate::plugin::recorded::{self, authored, noted, Answer, Of, Recording};
+use crate::error::withheld::{REDACTED, is_secret, names_a_secret, withheld};
+use crate::plugin::recorded::{self, Answer, Of, Recording, authored, noted};
 
 /// Where `fixture` lands beneath `root`, refused where it leads outside the source or
 /// a link stands on the way to it or at its name.
@@ -403,7 +403,7 @@ fn unvaried(
                 return Err(Unshaped {
                     place: pointer,
                     shape,
-                })
+                });
             }
         }
     }

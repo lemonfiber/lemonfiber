@@ -3,7 +3,7 @@
 use x509_parser::prelude::FromDer;
 use x509_parser::x509::SubjectPublicKeyInfo;
 
-use super::{decoded, hexed, made_by, LogEntry, Root, ENTRY};
+use super::{ENTRY, LogEntry, Root, decoded, hexed, made_by};
 
 /// Whether the log signed an entry for this envelope, signed by this certificate, under a
 /// key the root trusted at `at`.

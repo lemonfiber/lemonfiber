@@ -1,13 +1,13 @@
 //! A setting edited by hand, shown before anything is written.
 
 use super::{
-    changing, env_at, held, over, reaching, refusal, remembering, stance, AGREED, DATA_ROOT,
-    UNSAID, USENET,
+    AGREED, DATA_ROOT, UNSAID, USENET, changing, env_at, held, over, reaching, refusal,
+    remembering, stance,
 };
 #[cfg(unix)]
 use super::{common, library, stood_up};
 #[cfg(unix)]
-use lemonfiber_core::app::{dispatch, Command, Setting};
+use lemonfiber_core::app::{Command, Setting, dispatch};
 use lemonfiber_core::config::Protocols;
 #[cfg(unix)]
 use lemonfiber_core::config::Settings;

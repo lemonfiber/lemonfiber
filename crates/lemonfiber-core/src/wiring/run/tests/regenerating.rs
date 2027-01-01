@@ -108,9 +108,11 @@ async fn a_choice_journals_the_setting_and_one_rewrite_of_the_project_and_nothin
         Kind::Rewritten { .. } => true,
         _ => false,
     }));
-    assert!(changes
-        .iter()
-        .all(|change| change.operation == crate::wiring::OPERATION));
+    assert!(
+        changes
+            .iter()
+            .all(|change| change.operation == crate::wiring::OPERATION)
+    );
 
     let back = agreed(&ctx, fill("identity.source", "jellyfin")).await.ok();
 
@@ -423,11 +425,13 @@ async fn a_choice_names_the_unvetted_overlay_it_would_be_merged_under() {
     assert_eq!(offered.and_then(|report| report.unvetted), None);
     let env = ctx.settings.env_file.clone().unwrap_or_default();
     let overlay = crate::overlay::at(&env);
-    assert!(std::fs::write(
-        &overlay,
-        "services:\n  jellyfin:\n    environment:\n      X: y\n"
-    )
-    .is_ok());
+    assert!(
+        std::fs::write(
+            &overlay,
+            "services:\n  jellyfin:\n    environment:\n      X: y\n"
+        )
+        .is_ok()
+    );
 
     let offered = super::substituting(&ctx, &fill("identity.source", "server"))
         .await

@@ -2,8 +2,8 @@
 //! told the addresses it answers at, where the household is handed that name. Asked again
 //! every time, so a machine renamed since is written under the name it has now.
 
-use lemonfiber_manifest::container::answering;
 use lemonfiber_manifest::Service;
+use lemonfiber_manifest::container::answering;
 
 use super::super::Ctx;
 use crate::plugin::Installed;

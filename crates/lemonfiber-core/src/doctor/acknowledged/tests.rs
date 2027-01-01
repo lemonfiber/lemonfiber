@@ -1,4 +1,4 @@
-use super::{suppressing, Accepted};
+use super::{Accepted, suppressing};
 use crate::doctor::{Category, Finding, Verdict};
 use crate::error::{Code, Problem, Remedy, State};
 
@@ -52,9 +52,11 @@ fn an_acknowledged_choice_is_never_shown_as_fine() {
     // "You chose this" and "this is not happening" are different claims, and
     // only one of them is true. It stays a warning; only its state moves.
     let suppressed = suppressing(vec![warned("vpn.tunnel")], &answered("vpn.tunnel"));
-    assert!(suppressed
-        .iter()
-        .all(|finding| matches!(finding.verdict, Verdict::Warn(_))));
+    assert!(
+        suppressed
+            .iter()
+            .all(|finding| matches!(finding.verdict, Verdict::Warn(_)))
+    );
     // A pass would be telling the operator something they can check and find
     // untrue; only the state moves.
     assert_eq!(states(&suppressed), vec![Some(State::Suppressed)]);
@@ -88,9 +90,11 @@ fn a_failure_is_never_acknowledged_away() {
         )),
     );
     let after = suppressing(vec![failing], &answered("vpn.egress"));
-    assert!(after
-        .iter()
-        .all(|finding| matches!(finding.verdict, Verdict::Fail(_))));
+    assert!(
+        after
+            .iter()
+            .all(|finding| matches!(finding.verdict, Verdict::Fail(_)))
+    );
     // Still exactly where it was: an answer to a fault changes nothing about it.
     assert_eq!(states(&after), vec![Some(State::Actionable)]);
 }
@@ -110,7 +114,9 @@ fn a_check_that_did_not_apply_is_left_alone_however_it_was_answered() {
     );
     let after = suppressing(vec![skipped], &answered("vpn.tunnel"));
     assert_eq!(states(&after), vec![None]);
-    assert!(after
-        .iter()
-        .all(|finding| matches!(finding.verdict, Verdict::Skipped { .. })));
+    assert!(
+        after
+            .iter()
+            .all(|finding| matches!(finding.verdict, Verdict::Skipped { .. }))
+    );
 }

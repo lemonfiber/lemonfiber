@@ -24,7 +24,7 @@ use crate::error::{Diagnose, Problem};
 use crate::model::{ConfigReport, DecisionReport, SettingReport};
 use crate::origin;
 use crate::reconfigure::{Consent, Review, Stance};
-use crate::validate::{correcting, reaching, Credential, Validation};
+use crate::validate::{Credential, Validation, correcting, reaching};
 
 use proving::Proving;
 

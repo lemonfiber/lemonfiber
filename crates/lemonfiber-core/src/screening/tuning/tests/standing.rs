@@ -363,8 +363,8 @@ fn kids_until(certificate: &str, ends: u64) -> Vec<crate::ports::service::Channe
 }
 
 #[tokio::test]
-async fn a_pass_lapses_when_its_programme_ends_and_a_renewal_into_one_outside_the_limits_is_refused(
-) {
+async fn a_pass_lapses_when_its_programme_ends_and_a_renewal_into_one_outside_the_limits_is_refused()
+ {
     let (probe, _) = standing(
         "ends-probe",
         true,

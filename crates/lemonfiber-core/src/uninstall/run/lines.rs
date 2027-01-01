@@ -9,9 +9,9 @@
 //! still holding: leaving those off would tell an operator the machine is clean when
 //! it is not, which is the failure the manifest exists to prevent.
 
-use crate::uninstall::{ours, Foreign, Item, Sort, Tier};
+use crate::uninstall::{Foreign, Item, Sort, Tier, ours};
 
-use super::gathering::{network_of, Gathered};
+use super::gathering::{Gathered, network_of};
 
 /// The reason an image is left where it is.
 const SHARED: &str = "another project on this machine is standing on it";
@@ -20,13 +20,11 @@ const SHARED: &str = "another project on this machine is standing on it";
 const NO_ENGINE: &str = "the container engine could not be reached";
 
 /// The reason lemonfiber's own files are left where they are.
-const NOWHERE_KNOWN: &str =
-    "this run could not confirm where lemonfiber keeps its own files, and a guess at \
+const NOWHERE_KNOWN: &str = "this run could not confirm where lemonfiber keeps its own files, and a guess at \
      the usual place could name somebody else's directory";
 
 /// The reason a data location is left as one tree.
-const NOT_ALL_OURS: &str =
-    "there are files beneath it the stack did not put there, so it is never removed as \
+const NOT_ALL_OURS: &str = "there are files beneath it the stack did not put there, so it is never removed as \
      one tree";
 
 /// The reason a job that starts something stays where the settings stay.

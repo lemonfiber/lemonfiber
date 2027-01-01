@@ -19,9 +19,9 @@ use lemonfiber_manifest::Service;
 
 use super::declining::{NO_ADMINISTRATOR, UNTAKEN};
 use super::rotating::{said, unproven, would_rotate};
+use crate::app::Ctx;
 use crate::app::gating;
 use crate::app::targets::MediaServer;
-use crate::app::Ctx;
 use crate::app_keys::GATE_APP;
 use crate::credential::{Held, Origin, Propagation, Reach, Rotation, State};
 use crate::ports::digest::sha256;
@@ -38,8 +38,7 @@ const NAME: &str = "Jellyfin request-gate key";
 const LOCATION: &str = "held by the request gate on its media server route";
 
 /// The one thing that authenticates with it.
-const CONSUMER: &str =
-    "the request gate, which reads the media server's libraries and members for the request service";
+const CONSUMER: &str = "the request gate, which reads the media server's libraries and members for the request service";
 
 /// What is said where the key is not there.
 const ABSENT: &str = "The media server's request-gate key is not there yet, so the request \
@@ -65,8 +64,7 @@ const ROTATING: &str = "a real run would mint a new key on the media server, han
 const LANDED: &str = "The media server took the new key, and the request gate holds it";
 
 /// Why a new key was revoked before it was ever used.
-const UNWRITTEN: &str =
-    "the new key could not be handed to the request gate, so it was revoked and the \
+const UNWRITTEN: &str = "the new key could not be handed to the request gate, so it was revoked and the \
      old routes handed back";
 
 /// Why a new key was revoked once the gate did not answer holding it.

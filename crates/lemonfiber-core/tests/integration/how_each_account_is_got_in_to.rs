@@ -7,13 +7,13 @@ use std::path::Path;
 use std::sync::Arc;
 
 use crate::common::household::recorded_admin;
-use lemonfiber_core::app::{dispatch, Command, Outcome, Whom};
+use lemonfiber_core::app::{Command, Outcome, Whom, dispatch};
 use lemonfiber_core::config::Settings;
 use lemonfiber_core::model::{HouseholdReport, MemberEntry, MemberStanding, WayIn};
 use lemonfiber_core::ports::service::{ClaimMade, ClaimedAt, Claiming, Claims, CodeUsed, Member};
 use lemonfiber_core::stack::Source;
 use lemonfiber_fixtures::http::{Answer, Fake};
-use lemonfiber_testing::guards::{with_decline, Decline};
+use lemonfiber_testing::guards::{Decline, with_decline};
 use lemonfiber_testing::media;
 
 /// `hours` from now, in seconds.
@@ -210,9 +210,10 @@ async fn a_record_that_cannot_be_read_leaves_everybody_not_known() {
     }
     assert!(read.taken.is_empty(), "{:?}", read.taken);
     assert_eq!(read.accesses, "not a record");
-    assert!(read
-        .noted()
-        .contains("how anybody here gets in is not known"));
+    assert!(
+        read.noted()
+            .contains("how anybody here gets in is not known")
+    );
 }
 
 /// Somebody reading their own household is told nothing of how the operator sees them get in.
@@ -252,8 +253,9 @@ async fn claims_that_are_not_read_are_said_to_be() {
     let answers = (refusing, media::changed(&[]));
     let read = read("unclaimed", None, 2, answers, None).await;
 
-    assert!(read
-        .noted()
-        .contains("the service people choose their password at did not say who did"));
+    assert!(
+        read.noted()
+            .contains("the service people choose their password at did not say who did")
+    );
     assert!(read.accesses.is_empty(), "{}", read.accesses);
 }

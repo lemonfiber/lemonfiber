@@ -100,9 +100,11 @@ fn a_refusal_keeps_the_lines_it_quotes_apart_from_why() {
         "{told}"
     );
     assert_eq!(problem.for_a_key().detail_to_the_operator(), problem.detail);
-    assert!(problem
-        .detail
-        .is_some_and(|why| why.contains("it did not come up") && !why.contains("a line")));
+    assert!(
+        problem
+            .detail
+            .is_some_and(|why| why.contains("it did not come up") && !why.contains("a line"))
+    );
 }
 
 #[test]
@@ -214,10 +216,11 @@ async fn a_start_that_cannot_read_what_is_held_back_takes_what_it_started_as_unc
             .collect::<Vec<_>>(),
         vec![("trackarr", None)]
     );
-    assert!(first.unclaimed.iter().all(|one| one
-        .why
-        .why()
-        .starts_with("whether it is held back could not be read: ")));
+    assert!(first.unclaimed.iter().all(|one| {
+        one.why
+            .why()
+            .starts_with("whether it is held back could not be read: ")
+    }));
     assert!(stopped_it(&first, &runner), "{first:?} {:?}", runner.seen());
     assert!(refused(&first).is_err());
 }
@@ -230,11 +233,13 @@ async fn a_claim_that_cannot_read_what_is_installed_takes_each_part_as_unclaimed
     let first = ran(&ctx, (&["trackarr".to_owned()], &[])).await;
 
     assert_eq!(first.unclaimed.len(), 1, "{first:?}");
-    assert!(first.unclaimed.iter().all(|one| one.adapter.is_none()
-        && one
-            .why
-            .why()
-            .starts_with("who holds it could not be asked: ")));
+    assert!(first.unclaimed.iter().all(|one| {
+        one.adapter.is_none()
+            && one
+                .why
+                .why()
+                .starts_with("who holds it could not be asked: ")
+    }));
     assert!(stopped_it(&first, &runner), "{first:?} {:?}", runner.seen());
 }
 

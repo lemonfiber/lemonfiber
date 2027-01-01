@@ -11,7 +11,7 @@ use lemonfiber_contract::capabilities::media::serve;
 use lemonfiber_contract::capabilities::stream::guard;
 
 use super::Ctx;
-use crate::app::targets::{spoken, Spoken};
+use crate::app::targets::{Spoken, spoken};
 use crate::pass::{File, PATH, PORT, SERVICE};
 use crate::ports::filesystem::Readable;
 use crate::ports::service::{Declared, Declaring, Guarded, Guarding};
@@ -147,7 +147,7 @@ async fn declared(ctx: &Ctx, served: &Filler) -> Result<Declared, State> {
         Spoken::Unanswered => {
             return Err(State::Skipped {
                 reason: format!("{} cannot be asked over media.serve", served.name),
-            })
+            });
         }
         Spoken::Not => {
             return Err(State::Skipped {
@@ -155,7 +155,7 @@ async fn declared(ctx: &Ctx, served: &Filler) -> Result<Declared, State> {
                     "{} speaks no media.serve contract, so nothing declares the paths it serves",
                     served.name
                 ),
-            })
+            });
         }
     };
     let declared = asked

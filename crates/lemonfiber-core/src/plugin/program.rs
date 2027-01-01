@@ -9,19 +9,19 @@ use std::time::Duration;
 use lemonfiber_manifest::container::{Posture, UserMode, Value};
 use lemonfiber_plugin::{Expect, RUN_TIMEOUT};
 
+use super::Verdict;
 use super::container::user_of;
 use super::installed::Placed;
 use super::judging::ran;
 use super::recorded::RunResult;
-use super::Verdict;
 use crate::app::Ctx;
 use crate::config::{DEFAULT_ZONE, ZONE_KEY};
 use crate::ports::program::{Bound, Ended, Joined, Program, Run, Unran};
-use crate::project::entry::{configuration, DROPPED, KEPT, OPERATOR_FALLBACK, PROCESSES, SECURITY};
+use crate::project::entry::{DROPPED, KEPT, OPERATOR_FALLBACK, PROCESSES, SECURITY, configuration};
 
 pub(crate) use throwaway::{
-    digest as starting_digest, held as shipped, keep, shipped_at, sourced, tree, unlinked,
-    Starting, Throwaway, MOST_BYTES,
+    MOST_BYTES, Starting, Throwaway, digest as starting_digest, held as shipped, keep, shipped_at,
+    sourced, tree, unlinked,
 };
 
 /// The most of a run's standard output that is read.

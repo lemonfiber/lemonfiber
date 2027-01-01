@@ -1,4 +1,4 @@
-use super::fixtures::{installed, SETTING};
+use super::fixtures::{SETTING, installed};
 use super::{all, checked, named, reading};
 
 #[test]

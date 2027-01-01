@@ -4,7 +4,7 @@ use lemonfiber_ports::serving::{Body, Host, Hosts, Said, StandIn, Tls};
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::net::{TcpListener, TcpStream};
 
-use super::{accepting, answer, answering, filled, host_of, response, Heard};
+use super::{Heard, accepting, answer, answering, filled, host_of, response};
 use crate::AFTER_A_FAILED_ACCEPT;
 
 mod kept;

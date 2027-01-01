@@ -1,13 +1,13 @@
 use std::time::Duration;
 
+use axum::Router;
 use axum::extract::ConnectInfo;
 use axum::routing::{get, post};
-use axum::Router;
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::watch;
 
-use super::{answering, Accepting, Limits, Shares};
+use super::{Accepting, Limits, Shares, answering};
 
 /// Tight bounds, so each case below takes a fraction of a second.
 const TIGHT: Limits = Limits {
@@ -103,10 +103,10 @@ async fn answer_at(at: std::net::SocketAddr) -> String {
 /// What `at` answers these bytes with.
 async fn sent(at: std::net::SocketAddr, request: &[u8]) -> String {
     let mut answer = String::new();
-    if let Ok(mut stream) = TcpStream::connect(at).await {
-        if stream.write_all(request).await.is_ok() {
-            let _ = stream.read_to_string(&mut answer).await;
-        }
+    if let Ok(mut stream) = TcpStream::connect(at).await
+        && stream.write_all(request).await.is_ok()
+    {
+        let _ = stream.read_to_string(&mut answer).await;
     }
     answer
 }
@@ -215,10 +215,12 @@ async fn a_connection_given_a_life_ends_with_it() {
         let Ok(mut stream) = TcpStream::connect(at).await else {
             unreachable!("the socket did not accept");
         };
-        assert!(stream
-            .write_all(b"GET /forever HTTP/1.1\r\nhost: here\r\n\r\n")
-            .await
-            .is_ok());
+        assert!(
+            stream
+                .write_all(b"GET /forever HTTP/1.1\r\nhost: here\r\n\r\n")
+                .await
+                .is_ok()
+        );
         assert_eq!(closed(&mut stream, Duration::from_secs(1)).await, ends);
     }
 }
@@ -232,10 +234,12 @@ async fn a_body_that_never_finishes_arriving_is_cut_off() {
     let Ok(mut stream) = TcpStream::connect(at).await else {
         unreachable!("the socket did not accept");
     };
-    assert!(stream
-        .write_all(b"POST /read HTTP/1.1\r\nhost: here\r\ncontent-length: 2000000\r\n\r\nx")
-        .await
-        .is_ok());
+    assert!(
+        stream
+            .write_all(b"POST /read HTTP/1.1\r\nhost: here\r\ncontent-length: 2000000\r\n\r\nx")
+            .await
+            .is_ok()
+    );
     let mut answer = String::new();
     let read = tokio::time::timeout(Duration::from_secs(3), stream.read_to_string(&mut answer));
     assert!(
@@ -282,10 +286,12 @@ async fn stopping_lets_go_of_a_response_that_never_ends() {
     let Ok(mut stream) = TcpStream::connect(at).await else {
         unreachable!("the socket did not accept");
     };
-    assert!(stream
-        .write_all(b"GET /forever HTTP/1.1\r\nhost: here\r\n\r\n")
-        .await
-        .is_ok());
+    assert!(
+        stream
+            .write_all(b"GET /forever HTTP/1.1\r\nhost: here\r\n\r\n")
+            .await
+            .is_ok()
+    );
     tokio::time::sleep(Duration::from_millis(100)).await;
     let _ = stop.send(true);
     assert!(
@@ -307,9 +313,9 @@ mod encrypted {
     use tokio::net::{TcpListener, TcpStream};
     use tokio::sync::watch;
 
-    use super::{answer_at, surface, TIGHT};
+    use super::{TIGHT, answer_at, surface};
     use crate::ui::answering::answering;
-    use crate::ui::encrypted::{encrypting, Encrypting};
+    use crate::ui::encrypted::{Encrypting, encrypting};
 
     /// A client that trusts one certificate by its digest and nothing else, which is
     /// what a paired phone is.

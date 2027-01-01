@@ -7,12 +7,12 @@ use lemonfiber_manifest::Manifest;
 
 use super::{request_service, requests_as_owner, requests_from};
 use crate::app::Ctx;
-use crate::plugin::first_party::FirstParty;
 use crate::plugin::Installed;
+use crate::plugin::first_party::FirstParty;
 use crate::ports::docker::{Health, Lifecycle};
 use crate::test_support::{
-    a_context, a_placed, an_installed, Reporting, SeedFs, CONTRACTED_REQUESTS,
-    CONTRACTED_REQUESTS_AT,
+    CONTRACTED_REQUESTS, CONTRACTED_REQUESTS_AT, Reporting, SeedFs, a_context, a_placed,
+    an_installed,
 };
 use crate::wiring::{Chosen, Fillers};
 

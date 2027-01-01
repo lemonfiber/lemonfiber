@@ -9,8 +9,8 @@
 use std::path::Path;
 
 use lemonfiber_api::contract::openapi::{self, OPENAPI};
-use lemonfiber_api::contract::released::{Diff, Snapshot, DIFF, RELEASED_DIR, VERSION};
-use lemonfiber_api::contract::{layout, Contract, CONTRACT_DIR};
+use lemonfiber_api::contract::released::{DIFF, Diff, RELEASED_DIR, Snapshot, VERSION};
+use lemonfiber_api::contract::{CONTRACT_DIR, Contract, layout};
 
 fn main() {
     let examples = match lemonfiber_examples::gathered() {

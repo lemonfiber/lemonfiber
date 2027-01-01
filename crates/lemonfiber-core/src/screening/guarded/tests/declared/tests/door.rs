@@ -3,7 +3,7 @@
 //! not the declaration, and are not here.
 
 use super::declared;
-use super::guard::{matching, passes, CLOSED, MEMBER, OPEN};
+use super::guard::{CLOSED, MEMBER, OPEN, matching, passes};
 
 /// One case: the request it makes, what it presents, and whether the door passes it.
 #[derive(serde::Deserialize)]

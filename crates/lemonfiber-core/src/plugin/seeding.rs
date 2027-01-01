@@ -13,13 +13,13 @@ use std::path::Path;
 
 use base64::Engine as _;
 use lemonfiber_contract::adapter::{MINTED_DOMAIN, MINTED_HEX};
-use lemonfiber_manifest::container::{Minted, RecordedWith, RECORDED_MINTED};
-use lemonfiber_plugin::seeding::{filled, placeholders, Form, Placeholder};
+use lemonfiber_manifest::container::{Minted, RECORDED_MINTED, RecordedWith};
 use lemonfiber_plugin::Manifest;
+use lemonfiber_plugin::seeding::{Form, Placeholder, filled, placeholders};
 use lemonfiber_ports::random::Random;
 
-use super::placing::{configuration, Lands, Write};
-use super::program::{shipped as held, Starting};
+use super::placing::{Lands, Write, configuration};
+use super::program::{Starting, shipped as held};
 use super::stating::placeholding;
 
 mod recorded;
@@ -182,21 +182,20 @@ const CLASSES: [&[u8]; 4] = [
 fn password(random: &dyn Random) -> Option<String> {
     let alphabet: Vec<u8> = CLASSES.concat();
     let drawn = random.bytes(2 * (PASSWORD_LENGTH + 2 * CLASSES.len()))?;
-    let mut choices = drawn.chunks_exact(2).map(|pair| {
-        Some(usize::from(u16::from_be_bytes([
-            *pair.first()?,
-            *pair.get(1)?,
-        ])))
-    });
+    let mut choices = drawn
+        .as_chunks()
+        .0
+        .iter()
+        .map(|pair| usize::from(u16::from_be_bytes(*pair)));
     let mut chars = Vec::with_capacity(PASSWORD_LENGTH);
     for _ in 0..PASSWORD_LENGTH {
-        chars.push(*alphabet.get(choices.next()?? % alphabet.len())?);
+        chars.push(*alphabet.get(choices.next()? % alphabet.len())?);
     }
     let mut places: Vec<usize> = (0..PASSWORD_LENGTH).collect();
     for (at, class) in CLASSES.iter().enumerate() {
-        let place = at + choices.next()?? % (PASSWORD_LENGTH - at);
+        let place = at + choices.next()? % (PASSWORD_LENGTH - at);
         places.swap(at, place);
-        *chars.get_mut(*places.get(at)?)? = *class.get(choices.next()?? % class.len())?;
+        *chars.get_mut(*places.get(at)?)? = *class.get(choices.next()? % class.len())?;
     }
     String::from_utf8(chars).ok()
 }

@@ -6,10 +6,11 @@ use super::*;
 async fn every_key_question_is_recorded_and_holds_nothing() {
     let keys = Keys::answering(&[]);
 
-    assert!(keys
-        .filed_as("gate")
-        .await
-        .is_ok_and(|filed| filed.is_empty()));
+    assert!(
+        keys.filed_as("gate")
+            .await
+            .is_ok_and(|filed| filed.is_empty())
+    );
     assert!(keys.dated("gate").await.is_ok_and(|dated| dated.is_empty()));
     assert!(keys.mint("gate").await.is_ok_and(|key| key.is_empty()));
     assert!(keys.answers_to("k").await.is_ok());

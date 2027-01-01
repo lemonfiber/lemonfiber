@@ -1,4 +1,4 @@
-use super::{answering, engine, failed_at, recorded, source, FRONTED};
+use super::{FRONTED, answering, engine, failed_at, recorded, source};
 
 /// `FRONTED` with its upstream started over `upstream` and its adapter, whose
 /// configuration is mounted at `/adapter`, over `adapter`, each a file laid at a path

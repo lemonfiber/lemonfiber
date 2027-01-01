@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use crate::common::household::recorded_admin;
 use crate::common::losing::Home;
-use lemonfiber_core::app::{dispatch, Command, Outcome};
+use lemonfiber_core::app::{Command, Outcome, dispatch};
 use lemonfiber_core::config::Settings;
 use lemonfiber_core::instant::Instant;
 use lemonfiber_core::model::{HouseholdReport, MemberStanding};
@@ -17,9 +17,9 @@ use lemonfiber_core::ports::http::Request;
 use lemonfiber_core::ports::service::{Lapsed, LeftBecause, Member, TakenBack};
 use lemonfiber_core::stack::Source;
 use lemonfiber_fixtures::http::Fake;
-use lemonfiber_fixtures::ports::{moment, DAY, HOUR};
+use lemonfiber_fixtures::ports::{DAY, HOUR, moment};
 use lemonfiber_sidecar::TokenHash;
-use lemonfiber_testing::guards::{with_decline, Decline};
+use lemonfiber_testing::guards::{Decline, with_decline};
 use lemonfiber_testing::media;
 
 /// The shipped stack, which runs the decline service, under a scratch directory of its

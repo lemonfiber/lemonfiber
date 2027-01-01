@@ -1,15 +1,15 @@
 use std::sync::Arc;
 
-use lemonfiber_contract::capabilities::media::serve;
 use lemonfiber_contract::Contracted;
+use lemonfiber_contract::capabilities::media::serve;
 use lemonfiber_fixtures::http::{Answer, Fake};
 
-use super::{SeasonsCheck, CHECK, REWRITTEN};
+use super::{CHECK, REWRITTEN, SeasonsCheck};
 use crate::doctor::{Category, Check, Finding, Mend, Verdict};
 use crate::error::codes::library::UNSEASONED;
 use crate::patience::REFRESH;
 use crate::ports::service::{
-    Holds, Item, ItemDetail, Medium, SeasonDetail, SeriesHeld, SERIES_MOST,
+    Holds, Item, ItemDetail, Medium, SERIES_MOST, SeasonDetail, SeriesHeld,
 };
 use crate::repair::{Attempt, Repair};
 
@@ -176,14 +176,16 @@ async fn a_series_holding_episodes_and_no_seasons_is_a_warning_of_its_own() {
         "{:?}",
         finding.verdict
     );
-    assert!(fake
-        .requests()
-        .iter()
-        .all(|request| request.url.ends_with(HELD)));
-    assert!(fake
-        .request()
-        .and_then(|request| request.body)
-        .is_some_and(|body| body.contains(&format!("\"most\":{SERIES_MOST}"))));
+    assert!(
+        fake.requests()
+            .iter()
+            .all(|request| request.url.ends_with(HELD))
+    );
+    assert!(
+        fake.request()
+            .and_then(|request| request.body)
+            .is_some_and(|body| body.contains(&format!("\"most\":{SERIES_MOST}")))
+    );
 }
 
 #[tokio::test]

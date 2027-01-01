@@ -11,8 +11,8 @@
 
 use crate::ports::http::Method;
 use crate::ports::service::{
-    Addressee, Answers, BytePath, Declared, Held, LivePath, Locations, Naming, Picture, Ports,
-    Presentation, Question, Statuses, Token, BASE, ITEM, TOKEN,
+    Addressee, Answers, BASE, BytePath, Declared, Held, ITEM, LivePath, Locations, Naming, Picture,
+    Ports, Presentation, Question, Statuses, TOKEN, Token,
 };
 use crate::screening::door::GUARDED;
 

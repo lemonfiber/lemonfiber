@@ -2,7 +2,7 @@
 //! the same forms, services and tail, narrowed as the log viewer narrows them, handed to
 //! the core to read, redact and write itself.
 
-use lemonfiber_api::actions::{named, Arguments, Refused};
+use lemonfiber_api::actions::{Arguments, Refused, named};
 use lemonfiber_core::app::{Command, Exporting, Selecting, Surfacing};
 use lemonfiber_core::logs::Level;
 use lemonfiber_core::ports::docker::LogQuery;

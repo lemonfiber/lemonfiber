@@ -1,6 +1,6 @@
 //! How often an adapter that polls looks.
 
-use super::{events_poll_from_env, refusal, EVENTS_POLL_KEY, EVERY_DEFAULT};
+use super::{EVENTS_POLL_KEY, EVERY_DEFAULT, events_poll_from_env, refusal};
 use crate::config::env::EnvFile;
 
 #[test]

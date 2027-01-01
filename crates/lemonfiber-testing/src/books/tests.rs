@@ -10,9 +10,9 @@ use lemonfiber_fixtures::scratch::Scratch;
 
 use super::super::context::a_context;
 use super::{
-    add_aggregator, added, aggregators, asking, clients_registered, curating, curating_here,
-    download_clients, folders_registered, keyed, moved, pulling, reaching, reading_from,
-    root_folders, running, taken, ADAPTER, PLUGIN,
+    ADAPTER, PLUGIN, add_aggregator, added, aggregators, asking, clients_registered, curating,
+    curating_here, download_clients, folders_registered, keyed, moved, pulling, reaching,
+    reading_from, root_folders, running, taken,
 };
 
 #[test]
@@ -169,12 +169,16 @@ fn a_curator_moved_in_is_keyed_where_its_stack_is_and_one_asked_holds_its_key_un
             Beneath::Read(super::super::adapted::KEY.to_owned())
         );
     }
-    assert!(shared
-        .join(lemonfiber_core::config::paths::PLUGINS)
-        .exists());
-    assert!(!elsewhere
-        .join(lemonfiber_core::config::paths::PLUGINS)
-        .exists());
+    assert!(
+        shared
+            .join(lemonfiber_core::config::paths::PLUGINS)
+            .exists()
+    );
+    assert!(
+        !elsewhere
+            .join(lemonfiber_core::config::paths::PLUGINS)
+            .exists()
+    );
 }
 
 #[test]

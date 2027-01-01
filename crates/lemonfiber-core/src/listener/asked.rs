@@ -3,8 +3,8 @@
 
 use std::path::Path;
 
-use super::record;
 use super::HOSTED;
+use super::record;
 use crate::app::Ctx;
 use crate::certificate::{Kept, Unkept};
 use crate::fence::asking::Engine;

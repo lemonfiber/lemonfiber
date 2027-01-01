@@ -689,7 +689,9 @@ async fn a_dispatched_upgrade_over_an_unreadable_stack_is_an_error() {
         .engine(Arc::new(Reporting::default()))
         .over(nowhere())
         .build();
-    assert!(dispatch(Command::QualityUpgrade { confirm: true }, &ctx)
-        .await
-        .is_err());
+    assert!(
+        dispatch(Command::QualityUpgrade { confirm: true }, &ctx)
+            .await
+            .is_err()
+    );
 }

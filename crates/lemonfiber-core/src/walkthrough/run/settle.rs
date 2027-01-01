@@ -11,8 +11,8 @@
 
 use super::choose::Chosen;
 use super::walk::Walk;
-use crate::app::targets::{data_root, filling_serve, household_requests};
 use crate::app::Ctx;
+use crate::app::targets::{data_root, filling_serve, household_requests};
 use crate::model::WalkthroughReport;
 use crate::storage::Linked;
 use crate::walkthrough::{Line, Link, Reason, Shape, Step};

@@ -4,8 +4,8 @@ use std::path::Path;
 
 use crate::app::Ctx;
 use crate::error::Problem;
-use crate::plugin::running::Ran;
 use crate::plugin::Installed;
+use crate::plugin::running::Ran;
 use crate::seed::run::Followed;
 
 /// What a recorded install took up once it held.

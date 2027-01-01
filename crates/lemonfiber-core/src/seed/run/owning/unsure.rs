@@ -1,7 +1,7 @@
 //! How a part is said whose holder lemonfiber cannot be sure of: one its record says it
 //! holds that could not be checked, and one whose lapsed code could not be dropped.
 
-use super::{connection, theirs, Claimable};
+use super::{Claimable, connection, theirs};
 use crate::ports::service::{Failure, Owner};
 use crate::seed::{State, Wiring};
 

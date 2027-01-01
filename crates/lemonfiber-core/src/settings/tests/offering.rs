@@ -130,8 +130,10 @@ async fn a_source_held_back_is_offered_once_given_its_key_and_held_back_again_on
         !offered(&machine),
         "a source waiting for its key is offered"
     );
-    assert!(crate::seed::run::settled_fillers(&machine.ctx)
-        .is_some_and(|fillers| fillers.services().any(|one| one.id == "tracker")));
+    assert!(
+        crate::seed::run::settled_fillers(&machine.ctx)
+            .is_some_and(|fillers| fillers.services().any(|one| one.id == "tracker"))
+    );
 
     let keeping = [crate::settings::Keeping {
         name: KEY,
@@ -139,13 +141,15 @@ async fn a_source_held_back_is_offered_once_given_its_key_and_held_back_again_on
         from: crate::settings::Source::Operator,
         at: 1,
     }];
-    assert!(crate::settings::kept(
-        &at,
-        &keeping,
-        &lemonfiber_fixtures::ports::Chance::cycling(),
-        &|_| Ok(())
-    )
-    .is_ok());
+    assert!(
+        crate::settings::kept(
+            &at,
+            &keeping,
+            &lemonfiber_fixtures::ports::Chance::cycling(),
+            &|_| Ok(())
+        )
+        .is_ok()
+    );
 
     assert!(offered(&machine), "a source given its key is not offered");
 

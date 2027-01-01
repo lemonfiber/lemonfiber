@@ -10,10 +10,12 @@ async fn a_mode_is_reported_for_a_path_it_was_given_and_for_no_other() {
         .ownership(Path::new("/somewhere/lemonfiber/.env"))
         .await;
     assert_eq!(found.map(|one| one.mode), Some(0o644));
-    assert!(files
-        .ownership(Path::new("/somewhere/lemonfiber/admission.json"))
-        .await
-        .is_none());
+    assert!(
+        files
+            .ownership(Path::new("/somewhere/lemonfiber/admission.json"))
+            .await
+            .is_none()
+    );
 }
 
 /// The stub half of the contract, which the doc above states and nothing checked.

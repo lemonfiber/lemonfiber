@@ -39,13 +39,13 @@ pub mod retrying;
 pub mod time;
 mod tls;
 
-pub use docker::context::from_environment as docker_target;
 pub use docker::Daemon;
+pub use docker::context::from_environment as docker_target;
 pub use filesystem::Disk;
+pub use hosting::Unhosted;
 pub use hosting::launchd::Launchd;
 pub use hosting::systemd::Systemd;
 pub use hosting::task_scheduler::TaskScheduler;
-pub use hosting::Unhosted;
 pub use http::Web;
 pub use lemonfiber_random::Os;
 pub use nntp::Dialer;

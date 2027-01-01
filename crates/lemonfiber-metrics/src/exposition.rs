@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use lemonfiber_manifest::container::is_series_name;
 
-use crate::labels::{is_label_name, Labels, NAME};
+use crate::labels::{Labels, NAME, is_label_name};
 
 /// What a family declares itself to be.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

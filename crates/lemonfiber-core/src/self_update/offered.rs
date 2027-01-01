@@ -24,7 +24,7 @@
 
 use serde::Deserialize;
 
-use crate::migration::version::{against, among_versions, Standing};
+use crate::migration::version::{Standing, against, among_versions};
 use crate::ports::http::{Method, Request};
 
 /// How many of the most recent releases to read.

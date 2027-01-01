@@ -6,7 +6,7 @@ use lemonfiber_contract::capabilities::dashboard::show;
 use lemonfiber_contract::capabilities::proxy::front;
 use lemonfiber_contract::capabilities::status::watch;
 
-use super::{fronting, gate, showing, watching, Ctx};
+use super::{Ctx, fronting, gate, showing, watching};
 use crate::app::engine::Containers;
 use crate::app::plugins::conformance;
 use crate::error::{Problem, Remedy};

@@ -12,7 +12,7 @@ use lemonfiber_fixtures::ports::Chance;
 use super::{answering_in_turn, code, ctx_over, evening, key, showing, was_asked};
 use crate::app::{Ctx, Live};
 use crate::model::TunedReport;
-use crate::pass::{renewed_as, File, Renewals, Renewed, Session, SERVICE};
+use crate::pass::{File, Renewals, Renewed, SERVICE, Session, renewed_as};
 use crate::ports::service::{Declared, LivePath, Tuned, Unrated};
 use crate::screening::signed_in_as;
 use crate::screening::tuned::{self, Browsed, Open};
@@ -146,8 +146,8 @@ fn kept(ctx: &Ctx) -> Vec<Open> {
 }
 
 #[tokio::test]
-async fn a_browser_is_given_the_transcoded_playlist_alone_at_the_front_door_on_a_pass_sealing_its_session(
-) {
+async fn a_browser_is_given_the_transcoded_playlist_alone_at_the_front_door_on_a_pass_sealing_its_session()
+ {
     let (ctx, transport) = reached("browser-opened", true);
     let Some(report) = tuning(&ctx, in_the_browser()).await else {
         unreachable!("the channel opens");
@@ -232,9 +232,11 @@ async fn a_browser_s_pass_is_renewed_by_its_name_alone_and_stopping_it_ends_its_
             }
         )]
     );
-    assert!(key()
-        .open_live(&pass, STREAM, lapses.saturating_sub(1), &renewals(&ctx))
-        .is_some());
+    assert!(
+        key()
+            .open_live(&pass, STREAM, lapses.saturating_sub(1), &renewals(&ctx))
+            .is_some()
+    );
     assert_eq!(kept(&ctx).first().map(|open| open.lapses), Some(lapses));
     let kept_text = tuned::place(&ctx)
         .and_then(|path| std::fs::read_to_string(path).ok())

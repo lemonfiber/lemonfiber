@@ -700,9 +700,11 @@ fn what_was_vouched_for_is_carried_in_an_envelope_where_a_script_asked() {
     };
     let page = super::provenance(&read).text();
     let outcome = lemonfiber_core::app::Outcome::PluginProvenance(read);
-    assert!(crate::render::answer(&outcome, false)
-        .text()
-        .starts_with(&page));
+    assert!(
+        crate::render::answer(&outcome, false)
+            .text()
+            .starts_with(&page)
+    );
     assert_ne!(
         crate::exit::shown(crate::exit::settled(&outcome)),
         crate::exit::success()

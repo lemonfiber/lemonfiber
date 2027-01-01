@@ -20,7 +20,7 @@ use configured::{
     STREAM_GUARD,
 };
 
-use super::{Capability, Constraint, Credential, Probe, Removed, Requirement, EGRESS_GUARD};
+use super::{Capability, Constraint, Credential, EGRESS_GUARD, Probe, Removed, Requirement};
 
 /// Every capability this generation carries, in the order the artefact lists them.
 pub(super) const CARRIED: &[Capability] = &[

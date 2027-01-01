@@ -3,7 +3,7 @@ use std::os::unix::fs::PermissionsExt as _;
 use lemonfiber_fixtures::scratch::Scratch;
 use lemonfiber_ports::service::{Heard, Hearing};
 
-use super::{dropped, read, write, Kept, EVENTS_FILE, KEPT_MOST, STAGED_FILE};
+use super::{EVENTS_FILE, KEPT_MOST, Kept, STAGED_FILE, dropped, read, write};
 
 pub(crate) fn kept(hearing: Hearing) -> Kept {
     Kept {

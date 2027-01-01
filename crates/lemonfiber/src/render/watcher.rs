@@ -3,8 +3,8 @@
 use lemonfiber_core::model::{WatchPath, WatchState, WatchedTarget, WatcherReport};
 use lemonfiber_core::ports::service::{Covers, MonitorKind};
 
-use super::news::moment;
 use super::Lines;
+use super::news::moment;
 
 mod automations;
 

@@ -2,14 +2,14 @@ use std::cell::RefCell;
 use std::sync::Arc;
 
 use lemonfiber_core::app::plugins::MoveOffered;
-use lemonfiber_core::app::{dispatch, Command, Ctx, Outcome};
+use lemonfiber_core::app::{Command, Ctx, Outcome, dispatch};
 use lemonfiber_core::migration::version::Jump;
-use lemonfiber_core::update::run::{Asked, Report, Underway};
 use lemonfiber_core::update::Change;
+use lemonfiber_core::update::run::{Asked, Report, Underway};
 
 use lemonfiber_fixtures::pulled::Pulled;
 
-use super::{agreed, answered, settled_by, Agreed, ASK_TO_INTERRUPT, ASK_TO_UPDATE};
+use super::{ASK_TO_INTERRUPT, ASK_TO_UPDATE, Agreed, agreed, answered, settled_by};
 
 /// An update of every service, rehearsed, letting the downloads finish first.
 fn bare() -> Asked {

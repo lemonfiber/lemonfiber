@@ -4,12 +4,12 @@ use std::net::IpAddr;
 
 use serde::Serialize;
 
+use super::Answer;
+use super::Caller;
 use super::household::{named, opened, standing};
 use super::refused::{no_session, not_waiting, signs_in_by_password, too_many_codes};
 use super::sessions::Opened;
 use super::signing_in::device;
-use super::Answer;
-use super::Caller;
 use crate::app::members::Stands;
 use crate::app::{Ctx, Outcome};
 use crate::error::Problem;
@@ -134,7 +134,7 @@ async fn finished(ctx: &Ctx, asker: &Asker, handle: String) -> Result<Outcome, B
                 approve_at: None,
                 lapses_at: Instant::of(finishing.lapses),
                 waiting: handle,
-            })))
+            })));
         }
         Err(_) => return Err(Caller::unconfirmed()),
     };

@@ -7,11 +7,11 @@
 use lemonfiber_contract::capabilities::torrent::crossseed;
 use serde::{Deserialize, Serialize};
 
-use super::{kept, Came, Proved};
-use crate::app::targets::{spoken, Spoken};
+use super::{Came, Proved, kept};
+use crate::app::targets::{Spoken, spoken};
 use crate::app::{CrossSeedAction, Ctx, Outcome};
-use crate::error::codes::xseed::{CROSS_DEVICE, HALTED};
 use crate::error::Problem;
+use crate::error::codes::xseed::{CROSS_DEVICE, HALTED};
 use crate::model::{ClientStanding, CrossSeedReport, CrossSeedState, Proof, ProofState, Searched};
 use crate::ports::service::{
     CredentialTaken, CrossSeedAsked, CrossSeedCredentials, CrossSeedPass, CrossSeedStarted,
@@ -173,7 +173,7 @@ fn standing(ctx: &Ctx, credentials: &Result<CrossSeedCredentials, String>) -> Cl
         Err(why) => {
             return ClientStanding::Halted {
                 why: format!("its credentials could not be read: {why}"),
-            }
+            };
         }
     };
     if let Some(why) = &refused {

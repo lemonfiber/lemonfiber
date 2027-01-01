@@ -122,9 +122,11 @@ async fn a_stack_running_no_dashboard_is_not_asked() {
     let ctx = contracted_ctx(&project, SHOWER, true, http.clone());
     let fillers = fillers_at(undashboarded(), &project);
 
-    assert!(seed_dashboard(&ctx, &undashboarded(), &[], &fillers)
-        .await
-        .is_none());
+    assert!(
+        seed_dashboard(&ctx, &undashboarded(), &[], &fillers)
+            .await
+            .is_none()
+    );
     assert!(http.requests().is_empty());
 }
 
@@ -138,21 +140,25 @@ async fn the_dashboard_is_applied_again_over_the_stack_and_what_is_installed() {
     let key = crate::plugin::key_file(&stack, SHOWER);
     let _ = std::fs::create_dir_all(key.parent().unwrap_or(&stack));
     let _ = std::fs::write(&key, crate::test_support::CONTRACTED_KEY);
-    assert!(crate::config::store::set(
-        ctx.settings.env_file.as_deref().unwrap_or(project.as_ref()),
-        crate::wiring::FILLS_KEY,
-        "dashboard.show=shower",
-    )
-    .is_ok());
+    assert!(
+        crate::config::store::set(
+            ctx.settings.env_file.as_deref().unwrap_or(project.as_ref()),
+            crate::wiring::FILLS_KEY,
+            "dashboard.show=shower",
+        )
+        .is_ok()
+    );
     let kept = crate::app::targets::beside_env(&ctx, crate::config::paths::PLUGINS);
     let mut register = crate::plugin::Register::empty();
-    assert!(register
-        .record(crate::test_support::contracted(
-            SHOWER,
-            SHOWER,
-            "dashboard.show"
-        ))
-        .is_ok());
+    assert!(
+        register
+            .record(crate::test_support::contracted(
+                SHOWER,
+                SHOWER,
+                "dashboard.show"
+            ))
+            .is_ok()
+    );
     assert!(crate::app::record::keep(kept.as_deref(), &register).is_ok());
 
     assert_eq!(reshow(&ctx).await, Some(State::Wired));

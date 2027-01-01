@@ -1,8 +1,8 @@
 //! What the inventory lists, and what it never prints.
 
-use super::{asked, ctx, env_at, silent, the_recorded_password, the_service_key, SERVICE_CONFIG};
-use lemonfiber_core::app::{dispatch, Asking, Command};
-use lemonfiber_core::config::{Settings, IDENTITY_SOURCE_ADMIN_PASSWORD_KEY};
+use super::{SERVICE_CONFIG, asked, ctx, env_at, silent, the_recorded_password, the_service_key};
+use lemonfiber_core::app::{Asking, Command, dispatch};
+use lemonfiber_core::config::{IDENTITY_SOURCE_ADMIN_PASSWORD_KEY, Settings};
 use lemonfiber_core::credential::fingerprint;
 use lemonfiber_fixtures::files::Files;
 use lemonfiber_fixtures::support::Reporting;
@@ -145,11 +145,13 @@ async fn what_the_storage_protects_against_is_stated_with_what_it_does_not() {
 
     assert!(inventory.protection.summary.contains("not encrypted"));
     assert!(!inventory.protection.against.is_empty());
-    assert!(inventory
-        .protection
-        .not_against
-        .join(" ")
-        .contains("malware"));
+    assert!(
+        inventory
+            .protection
+            .not_against
+            .join(" ")
+            .contains("malware")
+    );
 }
 
 /// A reveal that names nothing is answered as a reveal, not as a replacement nobody

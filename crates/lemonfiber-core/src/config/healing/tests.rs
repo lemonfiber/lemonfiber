@@ -1,11 +1,11 @@
 use std::time::Duration;
 
 use super::{
-    refusal, Healing, QUEUE_EVERY_MINUTES_KEY, QUEUE_GRACE_MINUTES_KEY, QUEUE_SLOW_DAYS_KEY,
-    QUEUE_STRIKES_KEY,
+    Healing, QUEUE_EVERY_MINUTES_KEY, QUEUE_GRACE_MINUTES_KEY, QUEUE_SLOW_DAYS_KEY,
+    QUEUE_STRIKES_KEY, refusal,
 };
-use crate::config::env::EnvFile;
 use crate::config::STUCK_SEARCH_AGAIN_KEY;
+use crate::config::env::EnvFile;
 
 /// A file holding each of these settings.
 fn holding(settings: &[(&str, &str)]) -> EnvFile {

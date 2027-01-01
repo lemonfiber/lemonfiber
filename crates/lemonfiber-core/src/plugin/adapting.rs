@@ -19,11 +19,7 @@ pub(crate) const HANDED_TO: (u32, u32) = (OPERATOR_FALLBACK, OPERATOR_FALLBACK);
 /// `owner`: the owner itself, or the fallback user where that is root.
 #[must_use]
 pub(crate) const fn as_adapter(owner: (u32, u32)) -> (u32, u32) {
-    if owner.0 == 0 {
-        HANDED_TO
-    } else {
-        owner
-    }
+    if owner.0 == 0 { HANDED_TO } else { owner }
 }
 
 /// The user and group an adapter of the stack at `stack` runs as, or nothing where the

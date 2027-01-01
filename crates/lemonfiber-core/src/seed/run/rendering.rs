@@ -5,8 +5,8 @@ use lemonfiber_contract::capabilities::metrics::render;
 use lemonfiber_ports::service::Handed;
 
 use super::restarting::Restarting;
-use crate::app::targets::{spoken, Spoken};
 use crate::app::Ctx;
+use crate::app::targets::{Spoken, spoken};
 use crate::listener::Drawing;
 use crate::ports::service::Applied;
 use crate::seed::{State, Wiring};

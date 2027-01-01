@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 
 use lemonfiber_manifest::Manifest;
 
-use super::{build, Action, Plan, Settings};
+use super::{Action, Plan, Settings, build};
 use crate::config::Protocols;
 use crate::platform::Environment;
 use crate::stack::closure::resolve;

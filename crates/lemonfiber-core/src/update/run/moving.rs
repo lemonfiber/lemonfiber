@@ -13,8 +13,8 @@ use lemonfiber_manifest::Manifest;
 use schemars::JsonSchema;
 use serde::Serialize;
 
-use crate::app::plugins::{Consent, MoveOffered};
 use crate::app::Ctx;
+use crate::app::plugins::{Consent, MoveOffered};
 use crate::doctor::{Finding, Verdict};
 use crate::plugin::{Install, Installed, Installs};
 use crate::seed::run::Followed;

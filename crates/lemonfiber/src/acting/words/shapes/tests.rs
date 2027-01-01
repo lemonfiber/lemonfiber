@@ -29,13 +29,17 @@ fn an_answer_longer_than_the_screen_counts_what_is_off_each_end() {
     let whole: Vec<String> = read(&nine(), 40, 80).iter().map(text).collect();
 
     assert!(opened.contains(&"line 0".to_owned()));
-    assert!(opened
-        .iter()
-        .any(|line| line.contains("7 more lines below")));
+    assert!(
+        opened
+            .iter()
+            .any(|line| line.contains("7 more lines below"))
+    );
     assert!(moved.contains(&"line 1".to_owned()));
-    assert!(moved
-        .iter()
-        .any(|line| line.contains("1 more line above, 6 more lines below")));
+    assert!(
+        moved
+            .iter()
+            .any(|line| line.contains("1 more line above, 6 more lines below"))
+    );
     assert!(!whole.iter().any(|line| line.contains("more line")));
 }
 

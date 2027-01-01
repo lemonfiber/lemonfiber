@@ -4,11 +4,11 @@ use std::time::Duration;
 use lemonfiber_fixtures::proving::Proving;
 use lemonfiber_fixtures::scratch::Scratch;
 
-use super::{declared, Running};
+use super::{Running, declared};
 use crate::doctor::{Category, Verdict};
 use crate::instant::Instant;
-use crate::plugin::program::{starting_digest, Operator, Starting};
 use crate::plugin::Installed;
+use crate::plugin::program::{Operator, Starting, starting_digest};
 use crate::ports::program::Unran;
 
 /// The plugin, installed from a source whose starting files are kept under `kept`.
@@ -335,11 +335,13 @@ fn a_run_proofs_check_is_the_plugins_and_bounded_by_its_own_limit() {
     );
     let mut lost = installed;
     lost.services.clear();
-    assert!(declared(
-        &lost,
-        &running(Proving::unreachable(), &kept, Instant::from_seconds(1), "1")
-    )
-    .is_empty());
+    assert!(
+        declared(
+            &lost,
+            &running(Proving::unreachable(), &kept, Instant::from_seconds(1), "1")
+        )
+        .is_empty()
+    );
 }
 
 #[tokio::test]

@@ -431,7 +431,7 @@ async fn a_password_change_refused_after_setup_is_said(tag: &str, changed: Answe
 /// the setting its own administrator's password is kept under.
 #[tokio::test]
 async fn a_plugins_server_refusing_its_changed_password_points_at_the_server() {
-    use crate::test_support::{a_contracted_media_server, media, CONTRACTED_PORT, MEDIA_ADAPTER};
+    use crate::test_support::{CONTRACTED_PORT, MEDIA_ADAPTER, a_contracted_media_server, media};
     let env = config_scratch("jellyfin-plugin-unchanged");
     if let Some(parent) = env.parent() {
         let _ = std::fs::create_dir_all(parent);

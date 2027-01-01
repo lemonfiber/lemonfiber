@@ -337,9 +337,11 @@ fn every_source_of_a_secret_is_said_and_a_stack_reading_none_says_so() {
         secrets: Vec::new(),
         ..listing()
     };
-    assert!(super::settings(&empty)
-        .text()
-        .contains("  No service reads a secret."));
+    assert!(
+        super::settings(&empty)
+            .text()
+            .contains("  No service reads a secret.")
+    );
 }
 
 #[test]

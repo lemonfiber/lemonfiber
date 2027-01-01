@@ -12,7 +12,7 @@ use crate::ports::service::{
     ChosenProviders, MissingSubtitles, SubtitleProvider, SubtitleProviderState,
 };
 use crate::test_support::adapted::{answered as answer, refusing, taken};
-use crate::test_support::curators::{curating, TELEVISION};
+use crate::test_support::curators::{TELEVISION, curating};
 use crate::test_support::subtitles::{chosen, operation, watching_at};
 
 fn refused() -> SubtitleProviderState {

@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use lemonfiber_fixtures::http::{Answer, Fake};
-use lemonfiber_fixtures::serving::{Serves, CHOSEN};
+use lemonfiber_fixtures::serving::{CHOSEN, Serves};
 use serde_json::json;
 
 use super::{failed_at, json_at, posted, read_through, recorded, source};
@@ -49,8 +49,16 @@ request = { method = "GET", path = "/Videos/unknown/stream" }
 expect  = { status = 403, json = { error = "refused" } }
 "#;
 
-const PINNED: &str =
-    "ghcr.io/lemonfiber/guard@sha256:1111111111111111111111111111111111111111111111111111111111111111";
+const PINNED: &str = "ghcr.io/lemonfiber/guard@sha256:1111111111111111111111111111111111111111111111111111111111111111";
+
+/// The envelope the guard was handed first.
+fn envelope_handed(http: &Fake) -> serde_json::Value {
+    posted(http, "/guard")
+        .first()
+        .and_then(|request| request.body.clone())
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or_default()
+}
 
 #[tokio::test]
 async fn a_speaker_fronting_nothing_is_its_own_upstream_enveloped_before_its_proofs() {
@@ -121,25 +129,26 @@ async fn a_speaker_fronting_nothing_is_its_own_upstream_enveloped_before_its_pro
         enveloped.is_some() && enveloped < proved,
         "the envelope is applied before the proof is asked: {urls:?}"
     );
-    assert!(urls
-        .iter()
-        .filter(|url| url.contains("/lemonfiber/"))
-        .all(|url| url.starts_with("http://127.0.0.1:49155/")));
-    assert!(proved
-        .and_then(|at| urls.get(at))
-        .is_some_and(|url| url.starts_with("http://127.0.0.1:49153/")));
-    let envelope = posted(&http, "/guard")
-        .first()
-        .and_then(|request| request.body.clone())
-        .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
-        .unwrap_or_default();
+    assert!(
+        urls.iter()
+            .filter(|url| url.contains("/lemonfiber/"))
+            .all(|url| url.starts_with("http://127.0.0.1:49155/"))
+    );
+    assert!(
+        proved
+            .and_then(|at| urls.get(at))
+            .is_some_and(|url| url.starts_with("http://127.0.0.1:49153/"))
+    );
+    let envelope = envelope_handed(&http);
     assert_eq!(
         envelope.pointer("/guarded/upstream"),
         Some(&json!("http://recording-media-server:58082"))
     );
-    assert!(envelope
-        .pointer("/guarded/declared/bytes")
-        .is_some_and(|bytes| bytes.to_string().contains("Videos")));
+    assert!(
+        envelope
+            .pointer("/guarded/declared/bytes")
+            .is_some_and(|bytes| bytes.to_string().contains("Videos"))
+    );
     each_party_answers_on_a_port_chosen_for_it(&serving);
     assert_eq!(
         json_at(&at, "fixtures/refused.json").pointer("/recorded_from"),

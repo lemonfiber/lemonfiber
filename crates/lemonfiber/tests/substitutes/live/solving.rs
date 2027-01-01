@@ -6,13 +6,13 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use lemonfiber_contract::capabilities::indexer::{proxy, SOLVER_TAG};
 use lemonfiber_contract::Contracted;
+use lemonfiber_contract::capabilities::indexer::{SOLVER_TAG, proxy};
 use lemonfiber_core::fence;
 use lemonfiber_core::ports::service::{Failure, Solving as _};
 
 use super::core::Core;
-use super::{http, Substitution, INDEXER, USENET};
+use super::{INDEXER, Substitution, USENET, http};
 
 /// The forms the stack is started with: the indexer and the solver it fetches through,
 /// and the library, whose media server, request gate and pass service the seed wires too.

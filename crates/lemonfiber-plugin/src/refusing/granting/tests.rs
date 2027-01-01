@@ -1,4 +1,4 @@
-use crate::refusing::tests::{names, said, INSTALLABLE};
+use crate::refusing::tests::{INSTALLABLE, names, said};
 
 /// A secret of `of`, said to be for `serves`, under `id`.
 fn crossing(id: &str, of: &str, serves: &str) -> String {

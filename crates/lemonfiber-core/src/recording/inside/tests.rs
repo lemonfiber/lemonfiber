@@ -22,15 +22,19 @@ async fn what_is_not_a_command_is_the_engines_own_answer() {
         ))),
         Stopped::at(1),
     );
-    assert!(inside
-        .list("lemonfiber")
-        .await
-        .is_ok_and(|listed| listed.is_empty()));
+    assert!(
+        inside
+            .list("lemonfiber")
+            .await
+            .is_ok_and(|listed| listed.is_empty())
+    );
     assert!(inside.stats("lemonfiber").await.is_ok());
-    assert!(inside
-        .logs("lemonfiber", &[], LogQuery::recent(1))
-        .await
-        .is_ok());
+    assert!(
+        inside
+            .logs("lemonfiber", &[], LogQuery::recent(1))
+            .await
+            .is_ok()
+    );
 }
 
 /// A fetch run inside a container is written down, with what came of it and where

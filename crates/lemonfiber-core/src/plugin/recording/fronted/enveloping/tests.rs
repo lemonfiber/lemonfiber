@@ -39,11 +39,15 @@ fn a_recording_that_is_not_a_declaration_says_why() {
             .map(|fault| fault.why)
             .unwrap_or_default()
     };
-    assert!(super::read(None, case)
-        .is_err_and(|fault| fault.step == super::STEP && fault.why.contains("names no filler")));
+    assert!(
+        super::read(None, case)
+            .is_err_and(|fault| fault.step == super::STEP && fault.why.contains("names no filler"))
+    );
     assert!(said(&[]).contains("jellyfin carries no"));
     assert!(said(&[(case, b"not json")]).contains("does not read"));
     assert!(said(&[(case, b"{}")]).contains("holds no answer"));
-    assert!(said(&[(case, br#"{"response": {"json": {"bytes": 1}}}"#)])
-        .contains("is not a declaration"));
+    assert!(
+        said(&[(case, br#"{"response": {"json": {"bytes": 1}}}"#)])
+            .contains("is not a declaration")
+    );
 }

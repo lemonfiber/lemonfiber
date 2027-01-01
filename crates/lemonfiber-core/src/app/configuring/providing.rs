@@ -11,13 +11,13 @@
 
 use lemonfiber_contract::capabilities::download::usenet;
 
-use crate::app::targets::{spoken, Spoken};
 use crate::app::Ctx;
+use crate::app::targets::{Spoken, spoken};
 use crate::config::store;
 use crate::credential::Propagation;
 use crate::ports::service::{Failure, ProviderAt, ProviderLogin, UsenetAccounts};
 use crate::unmanaged::UNWRITTEN;
-use crate::wiring::{Fillers, Withheld, USENET_LOGIN};
+use crate::wiring::{Fillers, USENET_LOGIN, Withheld};
 
 #[cfg(test)]
 mod tests;

@@ -12,7 +12,7 @@
 //! "whose value is this" that could disagree is worse than none.
 
 use crate::baseline::Record;
-use crate::seed::{reconcile, Observed};
+use crate::seed::{Observed, reconcile};
 
 /// What the record, the file and the change together say about a setting.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

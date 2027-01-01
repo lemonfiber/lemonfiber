@@ -1,6 +1,6 @@
 use std::sync::atomic::{AtomicU32, Ordering};
 
-use super::{looked_up, vouched, vouches, VOUCHES_FOR};
+use super::{VOUCHES_FOR, looked_up, vouched, vouches};
 use crate::app::Ctx;
 use crate::model::{Askable, Stands};
 use crate::ports::media::TitleKind;

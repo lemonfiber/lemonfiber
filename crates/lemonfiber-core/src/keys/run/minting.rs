@@ -3,10 +3,10 @@
 use std::path::{Path, PathBuf};
 
 use super::{
-    at, bad_name, heard, journalled, members_may_mint, members_may_not_mint, name_held, name_taken,
-    names_a_key, no_secret, not_a_purpose, not_a_scope, not_for_yourself, nowhere, resolved,
-    unkept, Ctx, Heard, Held, Kept, Kind, Minted, Minter, Opened, Problem, Purpose, Record, Scope,
-    Secret, Wanted,
+    Ctx, Heard, Held, Kept, Kind, Minted, Minter, Opened, Problem, Purpose, Record, Scope, Secret,
+    Wanted, at, bad_name, heard, journalled, members_may_mint, members_may_not_mint, name_held,
+    name_taken, names_a_key, no_secret, not_a_purpose, not_a_scope, not_for_yourself, nowhere,
+    resolved, unkept,
 };
 
 /// Mint a key, and answer with its secret and what a client elsewhere needs beside it.
@@ -86,10 +86,10 @@ pub(super) async fn prepared(
     let purpose = Purpose::read(purpose).ok_or_else(|| Box::new(not_a_purpose(purpose)))?;
     let path = at(ctx).ok_or_else(|| Box::new(nowhere()))?;
     let scope = resolved(ctx, wanted).await?;
-    if let Minter::Member { id } = by {
-        if scope.member() != Some(id.as_str()) {
-            return Err(Box::new(not_for_yourself()));
-        }
+    if let Minter::Member { id } = by
+        && scope.member() != Some(id.as_str())
+    {
+        return Err(Box::new(not_for_yourself()));
     }
     Ok(Prepared {
         path,

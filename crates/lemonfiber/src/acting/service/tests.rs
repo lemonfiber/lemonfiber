@@ -1,10 +1,10 @@
-use super::{choosing, fills, for_the_errand, gathered, or_the_question, Fills, Inside};
+use super::{Fills, Inside, choosing, fills, for_the_errand, gathered, or_the_question};
 use crate::acting::chooser::Chooser;
-use crate::acting::errand::tests::{sending, UNTRANSLATABLE};
-use crate::acting::offer::tests::{a_form_taken, offering};
+use crate::acting::errand::tests::{UNTRANSLATABLE, sending};
 use crate::acting::offer::Choice;
+use crate::acting::offer::tests::{a_form_taken, offering};
 use crate::acting::{Press, Stage};
-use lemonfiber_api::actions::{named, Arguments, TAKES_SERVICE, TAKES_SERVICES};
+use lemonfiber_api::actions::{Arguments, TAKES_SERVICE, TAKES_SERVICES, named};
 use lemonfiber_core::app::Restarting;
 use lemonfiber_core::app::{Command, Teardown, Waiting};
 use lemonfiber_core::dashboard::Panel;

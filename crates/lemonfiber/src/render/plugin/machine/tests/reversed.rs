@@ -413,8 +413,10 @@ fn each_kind_of_evidence_has_a_sentence_of_its_own() {
         .text()
     };
     assert!(said(Some(Evidence::Service)).contains("Asked of the service itself"));
-    assert!(said(Some(Evidence::Recordings))
-        .contains("Asked of the recordings this plugin ships, and of no service."));
+    assert!(
+        said(Some(Evidence::Recordings))
+            .contains("Asked of the recordings this plugin ships, and of no service.")
+    );
     assert!(said(None).contains("Nothing was asked"));
 }
 

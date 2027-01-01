@@ -1,9 +1,9 @@
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_plugin::{Manifest, Request};
 
-use super::super::scrubbed::{Scrub, REDACTED};
-use super::super::tests::asking::{operated, SERVED};
-use super::{answered, items, kept, unrecorded, Item, ANSWERED_WITHIN};
+use super::super::scrubbed::{REDACTED, Scrub};
+use super::super::tests::asking::{SERVED, operated};
+use super::{ANSWERED_WITHIN, Item, answered, items, kept, unrecorded};
 use crate::ports::http::{Response, Unreachable};
 
 const PROVED: &str = r#"
@@ -258,12 +258,14 @@ fn a_contributed_check_asking_a_request_is_recorded_from_the_service_it_settles(
     let Ok(manifest) = manifest else {
         return;
     };
-    assert!(items(&manifest)
-        .iter()
-        .any(|item| item.named == "check sonarr:answers"
-            && item.service.as_deref() == Some("sonarr")
-            && item.fixture == Some("recordings/sonarr/checked.json")
-            && !item.keyed));
+    assert!(
+        items(&manifest)
+            .iter()
+            .any(|item| item.named == "check sonarr:answers"
+                && item.service.as_deref() == Some("sonarr")
+                && item.fixture == Some("recordings/sonarr/checked.json")
+                && !item.keyed)
+    );
 }
 
 #[test]

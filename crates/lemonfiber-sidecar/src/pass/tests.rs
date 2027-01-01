@@ -1,9 +1,9 @@
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine as _;
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 
 use super::{
-    renewed_as, File, InQuery, ItemPath, Key, LivePath, Paths, Renewals, Renewed, Session, FORMAT,
-    KEY_BYTES, LIFETIME, NONCE_BYTES,
+    FORMAT, File, InQuery, ItemPath, KEY_BYTES, Key, LIFETIME, LivePath, NONCE_BYTES, Paths,
+    Renewals, Renewed, Session, renewed_as,
 };
 
 /// A key of no randomness at all, so a pass made with it is the same every run.

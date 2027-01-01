@@ -1,9 +1,9 @@
 use super::{collector, decided, every, expired, journalled, kept_at, left, listed, unasked};
-use crate::collected::store::{filed, Ask, Asking, Standing};
+use crate::collected::store::{Ask, Asking, Standing, filed};
 use crate::collected::{Medium, Reference, Unit};
 use crate::config::Settings;
 use crate::household::State;
-use crate::instant::{Instant, DAY};
+use crate::instant::{DAY, Instant};
 use crate::model::{TitleKind, TitleUnit};
 use crate::ports::service::{BookUnit, Left, MusicUnit};
 use crate::test_support::{a_context, a_password, env_at};
@@ -175,9 +175,10 @@ async fn a_machine_with_nowhere_to_keep_asks_closes_none_and_keeps_none() {
 fn asks_that_cannot_be_read_are_not_closed_and_say_why() {
     let ctx = ctx("collected-unreadable");
     let at = kept_at(&ctx).ok();
-    assert!(at
-        .as_deref()
-        .is_some_and(|at| std::fs::write(at, "not the asks").is_ok()));
+    assert!(
+        at.as_deref()
+            .is_some_and(|at| std::fs::write(at, "not the asks").is_ok())
+    );
 
     assert!(expired(&ctx, 30, "nobody ruled on it").is_err());
 }
@@ -197,9 +198,10 @@ async fn a_stack_that_cannot_be_read_settles_no_curator() {
 async fn asks_that_cannot_be_read_are_not_ruled_on() {
     let ctx = ctx("collected-unruled");
     let at = kept_at(&ctx).ok();
-    assert!(at
-        .as_deref()
-        .is_some_and(|at| std::fs::write(at, "not the asks").is_ok()));
+    assert!(
+        at.as_deref()
+            .is_some_and(|at| std::fs::write(at, "not the asks").is_ok())
+    );
 
     assert!(decided(&ctx, Medium::Music, 1, Some("no")).await.is_err());
 }
@@ -365,15 +367,17 @@ fn a_kept_ask_lists_the_kind_and_the_unit_it_asks_for() {
 fn an_ask_with_nowhere_to_journal_it_is_refused_as_unrecorded() {
     let ctx = a_context().build();
 
-    assert!(journalled(
-        &ctx,
-        "curator",
-        Unit::Music(MusicUnit::Album),
-        "mbid-1",
-        Reference::Kept(Medium::Music, 1),
-        true,
-    )
-    .is_err());
+    assert!(
+        journalled(
+            &ctx,
+            "curator",
+            Unit::Music(MusicUnit::Album),
+            "mbid-1",
+            Reference::Kept(Medium::Music, 1),
+            true,
+        )
+        .is_err()
+    );
 }
 
 #[tokio::test]
@@ -382,10 +386,14 @@ async fn an_ask_is_not_undone_where_nowhere_keeps_asks_or_it_names_no_ask() {
     let nowhere = a_context().build();
     let ctx = ctx("collected-unasked-unnamed");
 
-    assert!(unasked(&nowhere, "curator", (album, "mbid-1", "music-1"))
-        .await
-        .is_err());
-    assert!(unasked(&ctx, "curator", (album, "mbid-1", "no ask"))
-        .await
-        .is_err());
+    assert!(
+        unasked(&nowhere, "curator", (album, "mbid-1", "music-1"))
+            .await
+            .is_err()
+    );
+    assert!(
+        unasked(&ctx, "curator", (album, "mbid-1", "no ask"))
+            .await
+            .is_err()
+    );
 }

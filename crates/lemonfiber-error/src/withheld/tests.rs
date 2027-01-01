@@ -1,6 +1,6 @@
 use super::{
-    is_secret, names_a_secret, secret, withheld, withheld_by, withheld_text, without_credentials,
-    without_query, REDACTED, SECRET_MARK,
+    REDACTED, SECRET_MARK, is_secret, names_a_secret, secret, withheld, withheld_by, withheld_text,
+    without_credentials, without_query,
 };
 
 /// A stand-in for a credential, assembled rather than written out so no value

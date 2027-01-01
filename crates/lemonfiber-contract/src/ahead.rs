@@ -8,7 +8,7 @@
 
 use serde_json::{Map, Value};
 
-use crate::conformance::{field, resolved, COMBINED};
+use crate::conformance::{COMBINED, field, resolved};
 use crate::dated::{added_after, needed_until};
 use crate::schema::{ITEMS, OTHERS, PROPERTIES, TEXT, TYPE};
 

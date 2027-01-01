@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use lemonfiber_fixtures::http::Fake;
 use lemonfiber_fixtures::upstream::downloading::Downloader;
-use lemonfiber_fixtures::upstream::{Upstream, SERVICE};
+use lemonfiber_fixtures::upstream::{SERVICE, Upstream};
 use lemonfiber_ports::http::{Http, Request, Response};
 use lemonfiber_ports::service::{
     Failure, Fetching, Filed, Filing, Metering, Peering, ProviderLogin, Pulling, Rates, Seeding,
@@ -35,7 +35,7 @@ use super::status::watch;
 use super::stream::guard;
 use super::subtitles::fetch;
 use super::torrent::crossseed;
-use crate::{wire, Contracted};
+use crate::{Contracted, wire};
 
 mod archive;
 mod collecting;

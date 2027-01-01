@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use lemonfiber_fixtures::ports::Following;
 
-use super::{supervise, Drive};
+use super::{Drive, supervise};
 use crate::config::Settings;
 use crate::ports::filesystem::Presence;
 use lemonfiber_fixtures::http::Fake;

@@ -1,11 +1,11 @@
 //! Who the session a request carried proves it to be, asked as the web API asks it.
 
 use lemonfiber_core::app::admitting::{Asked, Carried, Opened};
-use lemonfiber_core::app::{dispatch, Command};
+use lemonfiber_core::app::{Command, dispatch};
 use lemonfiber_fixtures::ports::Chance;
 
-use crate::world::World;
 use crate::Seen;
+use crate::world::World;
 
 /// The operator's session, checked as a request carrying it is, kept.
 pub(crate) async fn every(seen: &mut Seen) -> Option<()> {

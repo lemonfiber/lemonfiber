@@ -8,7 +8,7 @@
 //! beneath its key; any other file shows each line's key name at most. The diff shown is
 //! the core's own, of the two masked files.
 
-use crate::error::withheld::{is_secret, withheld_text, REDACTED};
+use crate::error::withheld::{REDACTED, is_secret, withheld_text};
 use crate::materialised::diff;
 use crate::model::StackEdit;
 use crate::ports::service::Edited;

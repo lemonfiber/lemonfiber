@@ -1,6 +1,6 @@
 use super::{admitting, gate_tokens, route};
 use crate::ports::digest::sha256;
-use crate::ports::service::{Admitted, OutsideAccount, OutsideServer, PlexLink, Target, PLEX_PORT};
+use crate::ports::service::{Admitted, OutsideAccount, OutsideServer, PLEX_PORT, PlexLink, Target};
 
 const KEY: &str = "managed-account-token";
 
@@ -50,14 +50,16 @@ fn each_mode_admits_its_own_tokens_on_the_plex_route() {
     let now = vec![sha256(KEY), gate_token.clone()];
 
     assert_eq!(admitting(&PlexLink::Managed, KEY, &now), vec![sha256(KEY)]);
-    assert!(admitting(
-        &PlexLink::Owner {
-            account: "4815162342".to_owned()
-        },
-        KEY,
-        &now
-    )
-    .is_empty());
+    assert!(
+        admitting(
+            &PlexLink::Owner {
+                account: "4815162342".to_owned()
+            },
+            KEY,
+            &now
+        )
+        .is_empty()
+    );
     assert_eq!(admitting(&fronted(), KEY, &now), vec![gate_token]);
 }
 

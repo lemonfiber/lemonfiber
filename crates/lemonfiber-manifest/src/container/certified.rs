@@ -3,8 +3,8 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::paths::is_source;
 use super::STREAM_GUARD;
+use super::paths::is_source;
 
 /// The most names one certificate is made out to.
 pub const MOST_NAMES: usize = 8;

@@ -5,8 +5,8 @@ use lemonfiber_contract::capabilities::media::serve::CAPABILITY as MEDIA_SERVE;
 use lemonfiber_contract::capabilities::proxy::front::CAPABILITY as PROXY_FRONT;
 
 use super::{
-    derived, Block, Joins, Member, Named, Placed, Settled, Topology, DOOR_ON_MEDIA, DOOR_ON_PROXY,
-    MEDIA_SUBNET, PASS_ON_PASS, PROXY_ON_PROXY, PROXY_SUBNET,
+    Block, DOOR_ON_MEDIA, DOOR_ON_PROXY, Joins, MEDIA_SUBNET, Member, Named, PASS_ON_PASS,
+    PROXY_ON_PROXY, PROXY_SUBNET, Placed, Settled, Topology, derived,
 };
 
 const fn member(id: &str) -> Member<'_> {
@@ -123,10 +123,12 @@ fn each_settled_ask_is_a_network_of_its_own_joining_the_asker_and_the_reached_al
         ["ask__seerr__library.curate__sonarr", "own__sonarr"]
     );
     assert!(!names(&topology, "radarr").contains(&"ask__seerr__library.curate__sonarr".to_owned()));
-    assert!(topology
-        .networks
-        .get("ask__seerr__library.curate__sonarr")
-        .is_some_and(|network| network.internal));
+    assert!(
+        topology
+            .networks
+            .get("ask__seerr__library.curate__sonarr")
+            .is_some_and(|network| network.internal)
+    );
 }
 
 #[test]
@@ -167,10 +169,12 @@ fn a_service_inside_another_has_no_network_and_an_ask_of_it_reaches_its_host() {
     assert!(
         names(&topology, "gluetun").contains(&"ask__sonarr__download.torrent__gluetun".to_owned())
     );
-    assert!(!topology
-        .networks
-        .keys()
-        .any(|name| name.contains("egress-guard")));
+    assert!(
+        !topology
+            .networks
+            .keys()
+            .any(|name| name.contains("egress-guard"))
+    );
 }
 
 #[test]
@@ -219,21 +223,27 @@ fn the_door_holds_fixed_addresses_on_its_asks_of_the_proxy_and_the_media_server(
         on(&topology, "jellyfin").get("ask__door__media.serve__jellyfin"),
         Some(&None)
     );
-    assert!(topology
-        .networks
-        .get("ask__door__media.serve__jellyfin")
-        .and_then(|network| network.fixed)
-        .is_some_and(|subnet| subnet == MEDIA_SUBNET));
-    assert!(topology
-        .networks
-        .get("ask__door__proxy.front__caddy")
-        .and_then(|network| network.fixed)
-        .is_some_and(|subnet| subnet == PROXY_SUBNET));
+    assert!(
+        topology
+            .networks
+            .get("ask__door__media.serve__jellyfin")
+            .and_then(|network| network.fixed)
+            .is_some_and(|subnet| subnet == MEDIA_SUBNET)
+    );
+    assert!(
+        topology
+            .networks
+            .get("ask__door__proxy.front__caddy")
+            .and_then(|network| network.fixed)
+            .is_some_and(|subnet| subnet == PROXY_SUBNET)
+    );
     let unguarded = derived(&members, &asks, &[], None, false);
-    assert!(unguarded
-        .networks
-        .values()
-        .all(|network| network.fixed.is_none()));
+    assert!(
+        unguarded
+            .networks
+            .values()
+            .all(|network| network.fixed.is_none())
+    );
 }
 
 /// An ask reaching the proxy and the adapter in front of it is one network, the proxy's,
@@ -413,10 +423,12 @@ fn the_door_holds_no_fixed_address_on_an_ask_of_anything_else() {
         on(&topology, "door").get("ask__door__identity.source__tinyauth"),
         Some(&None)
     );
-    assert!(topology
-        .networks
-        .values()
-        .all(|network| network.fixed.is_none()));
+    assert!(
+        topology
+            .networks
+            .values()
+            .all(|network| network.fixed.is_none())
+    );
 }
 
 #[test]
@@ -489,10 +501,12 @@ fn the_pass_service_shares_one_network_with_the_guard_and_nothing_else() {
             crate::pass::SERVICE.to_owned()
         ]))
     );
-    assert!(guarded
-        .networks
-        .get("pass__door")
-        .is_some_and(|network| network.internal && !network.masquerade));
+    assert!(
+        guarded
+            .networks
+            .get("pass__door")
+            .is_some_and(|network| network.internal && !network.masquerade)
+    );
     assert_eq!(
         guarded.pass(),
         Some(std::net::SocketAddr::from((
@@ -541,7 +555,9 @@ fn an_egress_service_alone_reaches_off_the_host_and_shares_one_network_with_what
             "egress__request-gate__request-gate-egress".to_owned(),
         ])
     );
-    assert!(on(&topology, "request-gate").contains_key("egress__request-gate__request-gate-egress"));
+    assert!(
+        on(&topology, "request-gate").contains_key("egress__request-gate__request-gate-egress")
+    );
     assert!(!on(&topology, "seerr").contains_key("egress__request-gate__request-gate-egress"));
 }
 
@@ -561,10 +577,12 @@ fn a_service_declaring_egress_is_given_no_route_off_the_host_whatever_its_postur
 
     let own = topology.networks.get("own__seerr");
     assert!(own.is_some_and(|network| !network.internal && !network.masquerade));
-    assert!(topology
-        .networks
-        .get("own__seerr-egress")
-        .is_some_and(|network| network.masquerade));
+    assert!(
+        topology
+            .networks
+            .get("own__seerr-egress")
+            .is_some_and(|network| network.masquerade)
+    );
     assert_eq!(
         on(&topology, "seerr").into_keys().collect::<BTreeSet<_>>(),
         BTreeSet::from([
@@ -618,10 +636,12 @@ fn a_plugins_joined_siblings_share_one_network_and_reach_nothing_else() {
         false,
     );
 
-    assert!(topology
-        .networks
-        .get("joins__trackarr")
-        .is_some_and(|network| network.internal));
+    assert!(
+        topology
+            .networks
+            .get("joins__trackarr")
+            .is_some_and(|network| network.internal)
+    );
     assert_eq!(names(&topology, "trackarr-postgres"), ["joins__trackarr"]);
     assert!(names(&topology, "trackarr").contains(&"joins__trackarr".to_owned()));
     assert!(names(&topology, "trackarr").contains(&"own__trackarr".to_owned()));

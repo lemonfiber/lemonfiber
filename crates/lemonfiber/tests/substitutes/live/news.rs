@@ -194,12 +194,14 @@ fn body(id: &str, lines: &[Vec<u8>]) -> Vec<u8> {
 /// `file` posted whole in one article: its `=ybegin` line, its bytes encoded in lines of
 /// [`LINE`], and its `=yend` line naming its size and CRC-32.
 fn encoded(file: &Posted) -> Vec<Vec<u8>> {
-    let mut lines = vec![format!(
-        "=ybegin line={LINE} size={} name={}",
-        file.bytes.len(),
-        file.name
-    )
-    .into_bytes()];
+    let mut lines = vec![
+        format!(
+            "=ybegin line={LINE} size={} name={}",
+            file.bytes.len(),
+            file.name
+        )
+        .into_bytes(),
+    ];
     let mut line = Vec::with_capacity(LINE + 1);
     for byte in &file.bytes {
         let shifted = byte.wrapping_add(SHIFTED);

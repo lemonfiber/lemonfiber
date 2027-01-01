@@ -1,4 +1,4 @@
-use super::{due, said, EVERY};
+use super::{EVERY, due, said};
 use std::time::Duration;
 
 use crate::app::PATIENCE;

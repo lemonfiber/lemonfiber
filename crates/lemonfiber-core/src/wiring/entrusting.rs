@@ -3,7 +3,7 @@
 
 use lemonfiber_contract::capabilities::{download::usenet, indexer::search};
 
-use super::{crosses, Filler, Fillers, Holder};
+use super::{Filler, Fillers, Holder, crosses};
 use crate::plugin::Owner;
 
 /// A credential the operator gave that the core hands a capability's filler over its

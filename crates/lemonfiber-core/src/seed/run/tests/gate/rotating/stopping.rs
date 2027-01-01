@@ -15,9 +15,11 @@ async fn a_media_server_lemonfiber_writes_no_certificate_for_has_none_replaced()
     };
 
     assert!(replacing::replaced(&ctx, stack, &server).await.is_empty());
-    assert!(replacing::advanced(&ctx, stack, Some(&server))
-        .await
-        .is_empty());
+    assert!(
+        replacing::advanced(&ctx, stack, Some(&server))
+            .await
+            .is_empty()
+    );
     assert!(replacing::advanced(&ctx, stack, None).await.is_empty());
     assert_eq!(kept(&at).current, Some(old));
 }

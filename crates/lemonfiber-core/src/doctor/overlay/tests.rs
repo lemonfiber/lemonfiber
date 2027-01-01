@@ -83,9 +83,11 @@ async fn a_path_under_the_retired_setting_is_named_with_where_to_move_it() {
     let (_dir, settings) = machine("retired");
     assert!(std::fs::write(&settings, "LEMONFIBER_OVERLAY=  \n").is_ok());
     let blank = found(Some(settings.clone())).await;
-    assert!(blank
-        .iter()
-        .all(|one| one.check != "config.overlay-retired"));
+    assert!(
+        blank
+            .iter()
+            .all(|one| one.check != "config.overlay-retired")
+    );
 
     assert!(std::fs::write(&settings, "LEMONFIBER_OVERLAY=/srv/old.yml\n").is_ok());
     let named = found(Some(settings.clone())).await;

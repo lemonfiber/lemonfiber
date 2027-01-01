@@ -51,7 +51,8 @@ fn every_probe_takes_names_of_its_own() {
             first.file_name().unwrap_or_default().to_string_lossy()
         ))
     );
-    assert!(first.file_name().is_some_and(|name| name
-        .to_string_lossy()
-        .starts_with(".lemonfiber-hardlink-probe")));
+    assert!(first.file_name().is_some_and(|name| {
+        name.to_string_lossy()
+            .starts_with(".lemonfiber-hardlink-probe")
+    }));
 }

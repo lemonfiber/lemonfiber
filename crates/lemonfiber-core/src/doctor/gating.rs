@@ -98,7 +98,7 @@ async fn ran(files: &dyn FileSystem, gate: Option<&Gate>) -> Vec<Finding> {
                 ),
                 remedy: Remedy::new("Check the request gate is running")
                     .with_detail("lemonfiber status"),
-            })]
+            })];
         }
     };
     if let (Some(read), Some(newest)) = (&gate.read, record.entries.last()) {

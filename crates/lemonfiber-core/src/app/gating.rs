@@ -6,8 +6,8 @@
 
 use std::sync::Arc;
 
-use crate::app::targets::{spoken, Spoken};
 use crate::app::Ctx;
+use crate::app::targets::{Spoken, spoken};
 use crate::ports::media;
 use crate::ports::service::Gating;
 use crate::wiring::Fillers;

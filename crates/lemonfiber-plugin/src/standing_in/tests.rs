@@ -1,4 +1,4 @@
-use super::{read, Answer, MOST};
+use super::{Answer, MOST, read};
 
 const STOOD: &str = r#"{
   "port": 443,

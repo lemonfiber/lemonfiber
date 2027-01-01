@@ -3,9 +3,9 @@
 //! Trackarr's announce URL where its forms run Trackarr given first, brought up, seeded,
 //! and each substitution put in place, seeded again and proved.
 
-use super::core::{offer_in, strings_under, Core, Ran};
+use super::core::{Core, Ran, offer_in, strings_under};
 use super::door::Behind;
-use super::{bridged, data_location, ports_held, step, trees, Substitution, APPLIED};
+use super::{APPLIED, Substitution, bridged, data_location, ports_held, step, trees};
 
 /// A stack this build sets up beneath `root` and starts with `forms`, given the protocol
 /// it fetches over, its household tier published on the address the household reaches it

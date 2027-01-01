@@ -27,17 +27,17 @@
 //! log; the report says what was decided and withholds every value nobody has
 //! written down a reason for showing, exactly as `config show` does.
 
-use axum::extract::rejection::JsonRejection;
+use axum::Json;
 use axum::extract::State;
+use axum::extract::rejection::JsonRejection;
 use axum::http::StatusCode;
 use axum::response::Response;
-use axum::Json;
-use lemonfiber_core::app::{dispatch, Command, SetupAction};
+use lemonfiber_core::app::{Command, SetupAction, dispatch};
 use lemonfiber_core::wizard::{Answer, Choice};
 use serde::Deserialize;
 
 use crate::admission::Caller;
-use crate::entitled::{may, Door};
+use crate::entitled::{Door, may};
 use crate::read::{enveloped, refusing};
 use crate::refusal::Refusal;
 use crate::router::Serving;

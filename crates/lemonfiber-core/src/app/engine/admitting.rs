@@ -2,7 +2,7 @@
 //! an install or update starting its plugin's services, and a seed or a claim starting an
 //! upstream again.
 
-use super::gate::{gated, Chooser};
+use super::gate::{Chooser, gated};
 use crate::app::Ctx;
 use crate::error::{Diagnose, Problem};
 use crate::plugin::Installed;

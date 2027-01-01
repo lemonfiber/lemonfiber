@@ -1,4 +1,4 @@
-use super::{Withheld, INDEXER_KEY, USENET_LOGIN};
+use super::{INDEXER_KEY, USENET_LOGIN, Withheld};
 use crate::plugin::{Grant, Owner};
 use crate::test_support::usenet;
 
@@ -28,9 +28,11 @@ fn withheld(
     client.granted = granted;
     let fillers = crate::test_support::stack_fillers(stack.services, &[client], None, trusted);
     let adapter = fillers.service(usenet::ADAPTER)?;
-    assert!(USENET_LOGIN
-        .fillers(&fillers)
-        .any(|one| one.id == adapter.id));
+    assert!(
+        USENET_LOGIN
+            .fillers(&fillers)
+            .any(|one| one.id == adapter.id)
+    );
     fillers.withholds(USENET_LOGIN, adapter)
 }
 
@@ -71,11 +73,13 @@ fn only_the_operators_grant_of_the_login_lets_it_through() {
         withheld(vec![a_grant("USENET_PASS", Owner::Operator)], &[]),
         None
     );
-    assert!(withheld(
-        vec![a_grant("USENET_PASS", Owner::Service("sabnzbd".to_owned()))],
-        &[]
-    )
-    .is_some());
+    assert!(
+        withheld(
+            vec![a_grant("USENET_PASS", Owner::Service("sabnzbd".to_owned()))],
+            &[]
+        )
+        .is_some()
+    );
     assert!(withheld(vec![a_grant(INDEXER_KEY.setting, Owner::Operator)], &[]).is_some());
 }
 

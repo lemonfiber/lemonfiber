@@ -6,16 +6,16 @@ use lemonfiber_fixtures::ports::{Chance, Stopped};
 use x509_parser::prelude::{FromDer as _, X509Certificate};
 
 use super::{
-    at, list, makers_changed, register, revoke, revoked_by, standing, swept, undone, used,
-    Registering,
+    Registering, at, list, makers_changed, register, revoke, revoked_by, standing, swept, undone,
+    used,
 };
 use crate::admission::Credential;
 use crate::app::Ctx;
 use crate::config::Settings;
 use crate::device_keys::identity::{AppIdentity, SETTING};
-use crate::device_keys::{encoded, Attestation, Backing, Kept, Unattested};
+use crate::device_keys::{Attestation, Backing, Kept, Unattested, encoded};
 use crate::error::codes::device::{
-    DEVICE_NAME_TAKEN, NOT_A_DEVICE_NAME, NOT_P256, NOT_REGISTERED, NO_ATTESTATION,
+    DEVICE_NAME_TAKEN, NO_ATTESTATION, NOT_A_DEVICE_NAME, NOT_P256, NOT_REGISTERED,
     PUBLIC_HALF_TAKEN, UNTRUSTED_APP,
 };
 use crate::journal::{Action, Kind, Undo};
@@ -102,9 +102,11 @@ fn trusting(ctx: &Ctx, apps: &[AppIdentity]) {
 async fn registered(ctx: &Ctx, name: &str) {
     trusting(ctx, &[recorded_app(ctx)]);
     let (attestation, key) = recorded();
-    assert!(register(ctx, name, phone(&key, Some(&attestation)))
-        .await
-        .is_ok());
+    assert!(
+        register(ctx, name, phone(&key, Some(&attestation)))
+            .await
+            .is_ok()
+    );
 }
 
 /// What a phone's registration of `key` with `attestation` is asked with.
@@ -271,108 +273,15 @@ async fn a_rehearsed_revoke_says_what_it_would_do_and_does_nothing() {
 }
 
 #[tokio::test]
-async fn a_changed_password_revokes_every_device_key_at_the_next_look() {
-    let (ctx, _) = a_machine("password");
-    registered(&ctx, "pixel").await;
-    password(&ctx, &lemonfiber_fixtures::passwords::another_password());
-    let Ok(listing) = list(&ctx).await else {
-        unreachable!("the listing reads");
-    };
-    assert!(listing.keys.iter().all(|key| key.revoked.is_some()));
-    assert!(journaled(&ctx).contains(&Kind::DeviceKeyRevoked {
-        name: "pixel".to_owned()
-    }));
-    assert!(told(&ctx).iter().any(|said| said.contains("was revoked")));
-}
-
-#[tokio::test]
-async fn setting_the_password_revokes_at_once_and_so_does_removing_it() {
-    let (ctx, _) = a_machine("set");
-    registered(&ctx, "pixel").await;
-    password(&ctx, &lemonfiber_fixtures::passwords::another_password());
-    assert!(swept(&ctx).await.is_ok());
-    assert!(kept(&ctx).active("pixel").is_none());
-    let (ctx, _) = a_machine("removed");
-    registered(&ctx, "pixel").await;
-    if let Some(path) = ctx.settings.admission.as_deref() {
-        assert!(crate::admission::forget(path).is_ok());
-    }
-    assert!(swept(&ctx).await.is_ok());
-    assert!(kept(&ctx).active("pixel").is_none());
-}
-
-#[tokio::test]
-async fn removing_an_app_revokes_every_device_key_it_made_and_no_other() {
-    let (ctx, _) = a_machine("apps");
-    registered(&ctx, "pixel").await;
-    let other: Vec<AppIdentity> = AppIdentity::read("ios:ABCDE12345.app.other")
-        .into_iter()
-        .collect();
-    trusting(&ctx, &[other.clone(), vec![recorded_app(&ctx)]].concat());
-    assert!(swept(&ctx).await.is_ok());
-    assert!(kept(&ctx).active("pixel").is_some());
-    trusting(&ctx, &other);
-    assert!(standing(&ctx, "pixel").await.is_err());
-    assert!(kept(&ctx).active("pixel").is_none());
-    assert!(journaled(&ctx).contains(&Kind::DeviceKeyRevoked {
-        name: "pixel".to_owned()
-    }));
-    assert!(told(&ctx)
-        .iter()
-        .any(|said| said.contains("The device key named pixel was revoked")));
-}
-
-#[tokio::test]
-async fn settings_that_cannot_be_read_revoke_nothing_and_leave_nothing_standing() {
-    let (ctx, _) = a_machine("unreadable");
-    registered(&ctx, "pixel").await;
-    let settings =
-        crate::app::targets::beside_env(&ctx, crate::config::paths::SETTINGS).unwrap_or_default();
-    assert!(std::fs::write(&settings, "not a settings store").is_ok());
-    assert!(standing(&ctx, "pixel").await.is_err());
-    assert!(kept(&ctx).active("pixel").is_some());
-    assert!(revoke(&ctx, "pixel").await.is_ok());
-    assert!(kept(&ctx).active("pixel").is_none());
-}
-
-#[tokio::test]
-async fn a_journal_that_cannot_be_written_still_leaves_every_revoke_made_and_told() {
-    let (ctx, _) = a_machine("unjournaled");
-    registered(&ctx, "pixel").await;
-    let journal = crate::app::targets::layout(&ctx)
-        .map(|paths| paths.journal())
-        .unwrap_or_default();
-    assert!(std::fs::remove_file(&journal).is_ok());
-    assert!(std::fs::create_dir_all(&journal).is_ok());
-    assert!(revoke(&ctx, "pixel").await.is_err());
-    assert!(kept(&ctx).active("pixel").is_none());
-    assert!(told(&ctx)
-        .iter()
-        .any(|said| said.contains("The device key named pixel was revoked")));
-}
-
-#[tokio::test]
-async fn a_sweep_whose_journal_cannot_be_written_revokes_every_stale_key_all_the_same() {
-    let (ctx, _) = a_machine("unjournaled-sweep");
-    registered(&ctx, "pixel").await;
-    password(&ctx, &lemonfiber_fixtures::passwords::another_password());
-    let journal = crate::app::targets::layout(&ctx)
-        .map(|paths| paths.journal())
-        .unwrap_or_default();
-    assert!(std::fs::remove_file(&journal).is_ok());
-    assert!(std::fs::create_dir_all(&journal).is_ok());
-    assert!(standing(&ctx, "pixel").await.is_err());
-    assert!(kept(&ctx).active("pixel").is_none());
-}
-
-#[tokio::test]
 async fn a_proved_mint_is_written_down_as_its_last_use() {
     let (ctx, _) = a_machine("used");
     registered(&ctx, "pixel").await;
     assert!(used(&ctx, "pixel", None).await.is_ok());
-    assert!(kept(&ctx)
-        .active("pixel")
-        .is_some_and(|record| record.used.is_some()));
+    assert!(
+        kept(&ctx)
+            .active("pixel")
+            .is_some_and(|record| record.used.is_some())
+    );
     assert_eq!(
         used(&ctx, "nobody", None)
             .await
@@ -414,10 +323,12 @@ async fn a_restore_revokes_every_device_key_and_says_why() {
     assert!(journaled(&ctx).contains(&Kind::DeviceKeyRevoked {
         name: "pixel".to_owned()
     }));
-    assert!(crate::app::outbox::load(&ctx)
-        .history()
-        .into_iter()
-        .any(|alert| alert.meaning.contains("backup was restored")));
+    assert!(
+        crate::app::outbox::load(&ctx)
+            .history()
+            .into_iter()
+            .any(|alert| alert.meaning.contains("backup was restored"))
+    );
 }
 
 #[tokio::test]
@@ -442,13 +353,13 @@ async fn a_revoked_device_keys_alert_names_the_keys_it_proved_which_stay() {
             .summary
             .contains("The device key named pixel was revoked")
     });
-    assert!(
-        revoked.is_some_and(|alert| alert.meaning.contains("the keys ha")
+    assert!(revoked.is_some_and(|alert| {
+        alert.meaning.contains("the keys ha")
             && alert
                 .remedies
                 .iter()
-                .any(|remedy| remedy.detail.as_deref() == Some("lemonfiber key revoke ha")))
-    );
+                .any(|remedy| remedy.detail.as_deref() == Some("lemonfiber key revoke ha"))
+    }));
     let keys = crate::keys::run::at(&ctx)
         .and_then(|path| crate::keys::Kept::at(&path).ok())
         .unwrap_or_default();
@@ -462,23 +373,31 @@ async fn changing_the_apps_names_each_identity_gained_or_lost_and_revokes_what_a
     let recorded = recorded_app(&ctx).written();
     let other = "ios:ABCDE12345.app.other";
     let both = format!("{recorded},{other}");
-    assert!(makers_changed(&ctx, SETTING, Some(&recorded), Some(&both))
-        .await
-        .is_ok());
-    assert!(told(&ctx)
-        .iter()
-        .any(|said| said == &format!("The app {other} may now register device keys")));
+    assert!(
+        makers_changed(&ctx, SETTING, Some(&recorded), Some(&both))
+            .await
+            .is_ok()
+    );
+    assert!(
+        told(&ctx)
+            .iter()
+            .any(|said| said == &format!("The app {other} may now register device keys"))
+    );
     assert!(kept(&ctx).active("pixel").is_some());
     trusting(
         &ctx,
         &AppIdentity::read(other).into_iter().collect::<Vec<_>>(),
     );
-    assert!(makers_changed(&ctx, SETTING, Some(&both), Some(other))
-        .await
-        .is_ok());
-    assert!(told(&ctx)
-        .iter()
-        .any(|said| said == &format!("The app {recorded} may no longer register device keys")));
+    assert!(
+        makers_changed(&ctx, SETTING, Some(&both), Some(other))
+            .await
+            .is_ok()
+    );
+    assert!(
+        told(&ctx)
+            .iter()
+            .any(|said| said == &format!("The app {recorded} may no longer register device keys"))
+    );
     assert!(kept(&ctx).active("pixel").is_none());
 }
 
@@ -494,21 +413,25 @@ async fn putting_back_the_run_that_registered_a_device_key_revokes_it_and_record
     };
     let mut today = ctx.clone();
     today.seams.clock = a_context().build().seams.clock;
-    assert!(crate::app::putting_back::undo(
-        &today,
-        Some(at),
-        &crate::app::putting_back::Agreed::Unasked
-    )
-    .await
-    .is_ok());
+    assert!(
+        crate::app::putting_back::undo(
+            &today,
+            Some(at),
+            &crate::app::putting_back::Agreed::Unasked
+        )
+        .await
+        .is_ok()
+    );
     assert!(kept(&ctx).active("pixel").is_none());
     assert!(journaled(&ctx).contains(&Kind::DeviceKeyRevoked {
         name: "pixel".to_owned()
     }));
-    assert!(heard
-        .said()
-        .iter()
-        .any(|said| said.contains("The device key named pixel was revoked")));
+    assert!(
+        heard
+            .said()
+            .iter()
+            .any(|said| said.contains("The device key named pixel was revoked"))
+    );
 }
 
 #[tokio::test]
@@ -521,9 +444,11 @@ async fn a_registration_whose_journal_cannot_be_written_registers_nothing() {
     let _ = std::fs::remove_file(&journal);
     assert!(std::fs::create_dir_all(&journal).is_ok());
     let (attestation, key) = recorded();
-    assert!(register(&ctx, "pixel", phone(&key, Some(&attestation)))
-        .await
-        .is_err());
+    assert!(
+        register(&ctx, "pixel", phone(&key, Some(&attestation)))
+            .await
+            .is_err()
+    );
     assert!(kept(&ctx).named("pixel").is_none());
 }
 
@@ -607,22 +532,28 @@ async fn a_registration_needs_a_password_kept_settings_that_read_and_a_journal()
     if let Some(path) = ctx.settings.admission.as_deref() {
         assert!(crate::admission::forget(path).is_ok());
     }
-    assert!(register(&ctx, "pixel", phone(&key, Some(&attestation)))
-        .await
-        .is_err());
+    assert!(
+        register(&ctx, "pixel", phone(&key, Some(&attestation)))
+            .await
+            .is_err()
+    );
     let (ctx, _) = a_machine("unread-settings");
     let settings =
         crate::app::targets::beside_env(&ctx, crate::config::paths::SETTINGS).unwrap_or_default();
     assert!(std::fs::write(&settings, "not a settings store").is_ok());
-    assert!(register(&ctx, "pixel", phone(&key, Some(&attestation)))
-        .await
-        .is_err());
+    assert!(
+        register(&ctx, "pixel", phone(&key, Some(&attestation)))
+            .await
+            .is_err()
+    );
     let (mut ctx, _) = a_machine("no-journal");
     trusting(&ctx, &[recorded_app(&ctx)]);
     ctx.settings.stack_dir = None;
-    assert!(register(&ctx, "pixel", phone(&key, Some(&attestation)))
-        .await
-        .is_err());
+    assert!(
+        register(&ctx, "pixel", phone(&key, Some(&attestation)))
+            .await
+            .is_err()
+    );
     assert!(kept(&ctx).named("pixel").is_none());
 }
 
@@ -731,10 +662,12 @@ async fn a_signature_a_device_key_did_not_make_is_heard() {
         unreachable!("pixel was registered");
     };
     super::misproved(&ctx, &record).await;
-    assert!(heard
-        .said()
-        .iter()
-        .any(|said| said.contains("did not make")));
+    assert!(
+        heard
+            .said()
+            .iter()
+            .any(|said| said.contains("did not make"))
+    );
 }
 
 #[test]
@@ -771,12 +704,16 @@ fn what_is_asked_of_the_device_keys_is_debugged_without_a_session() {
         || one == "List"
         || one == "Registering"
         || one.starts_with("Import")));
-    assert!(said
-        .iter()
-        .any(|one| one.starts_with("Import") && one.contains("true")));
-    assert!(said
-        .iter()
-        .all(|one| !one.contains("s3ss10n") && !one.contains("k3y") && !one.contains("m3tadata")));
+    assert!(
+        said.iter()
+            .any(|one| one.starts_with("Import") && one.contains("true"))
+    );
+    assert!(
+        said.iter().all(|one| !one.contains("s3ss10n")
+            && !one.contains("k3y")
+            && !one.contains("m3tadata"))
+    );
 }
 
 mod browsing;
+mod revoked;

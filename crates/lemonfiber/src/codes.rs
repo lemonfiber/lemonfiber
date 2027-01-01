@@ -8,9 +8,9 @@
 
 use std::fmt::Write as _;
 
-use lemonfiber_error::codes::{every_declared, families, RETIRED};
+use lemonfiber_error::codes::{RETIRED, every_declared, families};
 use lemonfiber_error::household::Words;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 /// Where the published registry is kept, relative to the workspace root.
 pub const CODES_JSON: &str = "contract/codes.json";

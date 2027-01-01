@@ -1,7 +1,7 @@
-use super::{defaulted_upload, revised, Asked};
+use super::{Asked, defaulted_upload, revised};
 use crate::bandwidth::capacity::Source;
 use crate::bandwidth::limit::UPLOAD_SHARE;
-use crate::bandwidth::{Cap, Capacity, Declared, Limit, WhenExceeded, LIMIT_UNREADABLE};
+use crate::bandwidth::{Cap, Capacity, Declared, LIMIT_UNREADABLE, Limit, WhenExceeded};
 
 /// A moment every case here reads against.
 const NOW: u64 = 1_790_812_800;
@@ -211,11 +211,13 @@ fn a_setting_can_be_taken_away_again_by_saying_so() {
         ..Asked::default()
     };
     let cleared = revised(NOW, held, &asked).ok();
-    assert!(cleared
-        .as_ref()
-        .is_some_and(|declared| declared.rhythm.is_none()
-            && declared.cap.is_none()
-            && declared.capacity.is_none()));
+    assert!(
+        cleared
+            .as_ref()
+            .is_some_and(|declared| declared.rhythm.is_none()
+                && declared.cap.is_none()
+                && declared.capacity.is_none())
+    );
 }
 
 #[test]
@@ -269,12 +271,14 @@ fn an_override_longer_than_one_may_ask_for_is_refused_with_what_may_be() {
                 .and_then(|remedy| remedy.detail.as_deref())
                 .is_some_and(|detail| detail.contains("240 minutes"))
     }));
-    assert!(revised(
-        NOW,
-        Declared::default(),
-        &asking(|asked| asked.unrestricted_for = Some(0))
-    )
-    .is_err());
+    assert!(
+        revised(
+            NOW,
+            Declared::default(),
+            &asking(|asked| asked.unrestricted_for = Some(0))
+        )
+        .is_err()
+    );
 }
 
 #[test]

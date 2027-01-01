@@ -119,7 +119,7 @@ impl Probing {
 /// Take one from a countdown, answering whether there was one to take.
 fn counted_down(remaining: &AtomicUsize) -> bool {
     remaining
-        .fetch_update(Ordering::SeqCst, Ordering::SeqCst, |left| {
+        .try_update(Ordering::SeqCst, Ordering::SeqCst, |left| {
             left.checked_sub(1)
         })
         .is_ok()

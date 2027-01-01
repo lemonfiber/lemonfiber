@@ -1,6 +1,6 @@
 use lemonfiber_core::config::{Reaching, Settings};
 use lemonfiber_core::origin::Origin;
-use lemonfiber_core::outbound::{leaving as gathered, Elsewhere, Leaving, Noted};
+use lemonfiber_core::outbound::{Elsewhere, Leaving, Noted, leaving as gathered};
 
 use super::leaving;
 

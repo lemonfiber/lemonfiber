@@ -1,7 +1,7 @@
 use lemonfiber_fixtures::scratch::Scratch;
 
 use super::{
-    der, fingerprint, kept, kept_or_made, pem, replaced, unmade, Unkept, CERTIFICATE, KEY,
+    CERTIFICATE, KEY, Unkept, der, fingerprint, kept, kept_or_made, pem, replaced, unmade,
 };
 
 /// What a phone pins is SHA-256 over the DER encoding, in lower-case hex, and nothing

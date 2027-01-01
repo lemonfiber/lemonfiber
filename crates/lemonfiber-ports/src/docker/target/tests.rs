@@ -1,4 +1,4 @@
-use super::{chosen, Choice, Origin, Reach, Target};
+use super::{Choice, Origin, Reach, Target, chosen};
 
 #[test]
 fn nothing_chosen_is_this_machines_own_daemon() {
@@ -96,9 +96,11 @@ fn a_credential_in_an_endpoint_is_not_shown() {
 #[test]
 fn an_endpoint_nothing_can_drive_refuses_the_reads_and_the_writes_together() {
     assert!(Target::local().refusal().is_none());
-    assert!(Target::at("ssh://nas.local", Origin::Variable)
-        .refusal()
-        .is_none());
+    assert!(
+        Target::at("ssh://nas.local", Origin::Variable)
+            .refusal()
+            .is_none()
+    );
 
     let beyond = Target {
         reach: Reach::Beyond("https://nas.local:2376".to_owned()),
@@ -199,9 +201,11 @@ fn each_build_drives_only_the_local_transport_its_engine_listens_on() {
             "{target:?} on {host:?}"
         );
     }
-    assert!(Target::at("tcp://nas.local:2375", Origin::Variable)
-        .refused_on(HostOs::Windows)
-        .is_none());
+    assert!(
+        Target::at("tcp://nas.local:2375", Origin::Variable)
+            .refused_on(HostOs::Windows)
+            .is_none()
+    );
 }
 
 #[test]

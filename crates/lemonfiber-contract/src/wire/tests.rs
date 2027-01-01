@@ -1,6 +1,6 @@
 use lemonfiber_ports::service::{Applied, Failure};
 
-use super::{answered, asked, Answer, Kind, Refusal};
+use super::{Answer, Kind, Refusal, answered, asked};
 
 /// Each way a port fails crosses as its own refusal and is read back as the same way.
 #[test]

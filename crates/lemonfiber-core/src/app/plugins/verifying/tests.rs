@@ -1,14 +1,14 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use lemonfiber_fixtures::support::{spoke, Recording};
+use lemonfiber_fixtures::support::{Recording, spoke};
 use tokio::time::Instant;
 
 use super::{locked_out, looked, verified};
 use crate::doctor::Verdict;
 use crate::ports::service::{LockStanding, LockedOut, LockedOuts};
-use crate::test_support::guards::{with_decline, Decline, GATE};
 use crate::test_support::Holds as _;
+use crate::test_support::guards::{Decline, GATE, with_decline};
 
 /// 2026-12-29T00:00:00Z, in seconds since the Unix epoch.
 const AT: u64 = 1_798_502_400;

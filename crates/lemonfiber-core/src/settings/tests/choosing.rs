@@ -1,4 +1,4 @@
-use super::changing::{asking, change, code, holding, journal, moved, recorded, running, Machine};
+use super::changing::{Machine, asking, change, code, holding, journal, moved, recorded, running};
 use crate::journal::Kind;
 
 const TYPE: &str = "guard:vpn-type";

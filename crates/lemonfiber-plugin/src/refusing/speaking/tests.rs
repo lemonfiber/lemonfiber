@@ -1,4 +1,4 @@
-use crate::refusing::tests::{names, said, speaking, with, INSTALLABLE};
+use crate::refusing::tests::{INSTALLABLE, names, said, speaking, with};
 
 #[test]
 fn an_adapter_names_one_other_service_of_its_plugin_that_speaks_nothing_as_its_upstream() {
@@ -98,7 +98,11 @@ fn every_way_the_compose_writer_or_the_proxy_reaches_a_contract_port_is_refused(
             "contract",
             "the port it publishes",
         ),
-        ("listens     = 8080\ncontract    = 25600\n", "contract", "the proxy's route"),
+        (
+            "listens     = 8080\ncontract    = 25600\n",
+            "contract",
+            "the proxy's route",
+        ),
         (
             "listens     = 8080\ncontract    = 8920\n[[service.publish]]\nport = 8920\n",
             "contract",
@@ -109,7 +113,11 @@ fn every_way_the_compose_writer_or_the_proxy_reaches_a_contract_port_is_refused(
             "contract",
             "a further port it publishes",
         ),
-        ("listens     = 8080\ncontract    = 8080\n", "contract", "the port it publishes"),
+        (
+            "listens     = 8080\ncontract    = 8080\n",
+            "contract",
+            "the port it publishes",
+        ),
     ] {
         let said = said(&speaking(r#"["media.serve@1"]"#, rest));
         assert!(

@@ -4,11 +4,11 @@
 
 use std::path::Path;
 
-pub use lemonfiber_conformance::{Judged, Verdict as CaseVerdict};
 pub(crate) use lemonfiber_conformance::{ASKED_WITH, RECORDINGS};
+pub use lemonfiber_conformance::{Judged, Verdict as CaseVerdict};
 use lemonfiber_plugin::Violation;
 
-use super::claimed::{sourced, Unreadable};
+use super::claimed::{Unreadable, sourced};
 use crate::doctor::BUNDLED_CHECKS;
 
 /// What a plugin's recordings say about the contracts its adapters speak.

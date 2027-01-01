@@ -1,7 +1,7 @@
 //! What a service sharing another's network namespace leaves to the one holding it: the name
 //! this machine is reached by, and being created again with it.
 
-use super::{literal, Entry, Waiting, HEALTHY};
+use super::{Entry, HEALTHY, Waiting, literal};
 use crate::topology::Placed;
 
 /// What the engine resolves to this machine from inside a container.

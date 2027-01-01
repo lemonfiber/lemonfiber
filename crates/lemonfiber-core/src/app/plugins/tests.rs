@@ -4,9 +4,9 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use lemonfiber_fixtures::http::Fake;
-use lemonfiber_fixtures::support::{refused as engine_refused, spoke, Keyed, Recording};
+use lemonfiber_fixtures::support::{Keyed, Recording, refused as engine_refused, spoke};
 
-use super::{plugins, Asked};
+use super::{Asked, plugins};
 use crate::app::Ctx;
 use crate::config::paths::PLUGINS;
 use crate::journal::Change;
@@ -574,11 +574,7 @@ fn document(ctx: &Ctx) -> String {
 fn entry_in(text: &str) -> String {
     let sliced = crate::project::document::sliced(text, &["komga"]);
     let held = sliced.contains("\n  komga:\n");
-    if held {
-        sliced
-    } else {
-        String::new()
-    }
+    if held { sliced } else { String::new() }
 }
 
 mod awaiting;

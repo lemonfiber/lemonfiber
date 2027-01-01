@@ -8,9 +8,9 @@
 use std::path::Path;
 
 use crate::ports::http::JSON;
-use lemonfiber_conformance::{owed, Owed, ASKED_WITH};
+use lemonfiber_conformance::{ASKED_WITH, Owed, owed};
 use lemonfiber_contract::conformance::Expect;
-use lemonfiber_contract::wire::{Kind, Refusal, PROBLEM};
+use lemonfiber_contract::wire::{Kind, PROBLEM, Refusal};
 
 /// Every recording the plugin whose source is at `root` owes, written beneath it.
 pub(crate) fn recordings_owed(root: &Path) {

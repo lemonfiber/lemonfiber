@@ -1,7 +1,7 @@
 //! Holding each curator's quality profiles through a quality sync speaking its contract.
 
 use super::*;
-use crate::test_support::syncing::{curator as holding, the_sync, CATALOGUE};
+use crate::test_support::syncing::{CATALOGUE, curator as holding, the_sync};
 
 /// What a sync answers for a curator it has applied nothing to.
 const NOTHING_APPLIED: &str = "null";
@@ -102,13 +102,14 @@ async fn a_first_party_sync_holds_each_video_curator_to_the_chosen_preset_over_i
             ("Radarr's quality profiles", &crate::seed::State::Wired),
         ]
     );
-    assert!(http
-        .requests()
-        .iter()
-        .filter(|one| one.url.contains("/quality.sync/"))
-        .all(|one| one
-            .url
-            .starts_with("http://127.0.0.1:8080/lemonfiber/quality.sync/v1/")));
+    assert!(
+        http.requests()
+            .iter()
+            .filter(|one| one.url.contains("/quality.sync/"))
+            .all(|one| one
+                .url
+                .starts_with("http://127.0.0.1:8080/lemonfiber/quality.sync/v1/"))
+    );
     let told: Vec<Option<(&str, u16, String, crate::quality::Preset)>> = applied_bodies(&http)
         .iter()
         .map(|body| {
@@ -142,9 +143,11 @@ async fn a_sync_already_holding_the_preset_is_told_nothing_and_a_rehearsal_says_
     let wirings = super::super::quality::seed_quality(&ctx, &fillers).await;
 
     assert_eq!(wirings.len(), 2, "{wirings:?}");
-    assert!(wirings
-        .iter()
-        .all(|wiring| wiring.state == crate::seed::State::AlreadyWired));
+    assert!(
+        wirings
+            .iter()
+            .all(|wiring| wiring.state == crate::seed::State::AlreadyWired)
+    );
     assert!(applied_bodies(&http).is_empty());
 
     let rehearsed = syncing(r#""maximum""#);
@@ -180,9 +183,11 @@ async fn a_replaced_curator_key_is_handed_to_the_sync_whatever_it_last_applied()
     let told = applied_bodies(&http);
     assert_eq!(told.len(), 1, "{told:?}");
     assert!(told.iter().all(|body| body.contains("7878")));
-    assert!(super::super::quality::reprofile(&ctx, &fillers, "lidarr")
-        .await
-        .is_empty());
+    assert!(
+        super::super::quality::reprofile(&ctx, &fillers, "lidarr")
+            .await
+            .is_empty()
+    );
 }
 
 #[tokio::test]
@@ -407,8 +412,8 @@ async fn a_sync_taking_it_up_only_once_it_restarts_is_restarted_or_said_not_to_h
 }
 
 #[tokio::test]
-async fn a_refusing_sync_or_an_unkeyed_curator_is_said_and_an_unspoken_or_unkeyed_sync_is_not_asked(
-) {
+async fn a_refusing_sync_or_an_unkeyed_curator_is_said_and_an_unspoken_or_unkeyed_sync_is_not_asked()
+ {
     let project = lemonfiber_fixtures::scratch::Scratch::new("quality-reapply-refused");
     let selection = crate::quality::Selection::everywhere(crate::quality::Preset::default_preset());
     let refusing = contracted_ctx(

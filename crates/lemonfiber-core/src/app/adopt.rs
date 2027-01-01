@@ -21,7 +21,7 @@
 
 use std::path::PathBuf;
 
-use crate::config::{store, PROJECT_KEY};
+use crate::config::{PROJECT_KEY, store};
 use crate::error::codes::backup::NOTHING_TO_KEEP;
 use crate::error::{Diagnose, Problem};
 use crate::model::{AdoptReport, CarryingReport, MigrationReport};

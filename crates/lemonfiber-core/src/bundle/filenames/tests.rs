@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 
 use super::{known_as, named};
-use crate::bundle::{prose, Filenames, Marks, Terms};
+use crate::bundle::{Filenames, Marks, Terms, prose};
 
 /// The words of the made-up title, none of which may be read anywhere.
 const TITLE: [&str; 4] = ["Zilverschip", "Boven", "Water", "Marguerite"];
@@ -24,31 +24,149 @@ fn told(line: &str) -> String {
     prose(line, &marks(), &terms)
 }
 
-/// Each message of a service that names a file, by the service, with what of it stays.
-fn lines() -> Vec<(&'static str, String, &'static str)> {
+/// Where the file named in these messages was fetched to.
+const FETCHED: &str = "/data/usenet/Zilverschip.Boven.Water.S01E02.1080p.WEB/zilverschip boven.mkv";
+
+/// A message of a service that names a file: the service, the message, and what of it stays.
+type Line = (&'static str, String, &'static str);
+
+/// Each message that names a file, of every service.
+fn lines() -> Vec<Line> {
     let whole = format!("{FOLDER}/{FILE}");
-    let fetched = "/data/usenet/Zilverschip.Boven.Water.S01E02.1080p.WEB/zilverschip boven.mkv";
+    [curated(&whole), fetching(&whole), served(&whole)].concat()
+}
+
+/// Those of the curators.
+fn curated(whole: &str) -> Vec<Line> {
+    let fetched = FETCHED;
     vec![
-        ("sonarr", format!("[Debug] EpisodeFileMovingService: Moving episode file: {fetched} to {whole}"), "Moving episode file: "),
-        ("sonarr", format!("[Debug] EpisodeFileMovingService: Attempting to hardlink episode file: {fetched} to {whole}"), "Attempting to hardlink episode file: "),
-        ("sonarr", format!("[Warn] ImportApprovedEpisodes: Couldn't import episode {whole}"), "Couldn't import episode "),
-        ("sonarr", format!("[Warn] DownloadedEpisodesImportService: Unable to parse file on import: [{whole}]"), "Unable to parse file on import: ["),
-        ("sonarr", format!("[Debug] DownloadedEpisodesImportService: Unknown Series for file: {FILE}"), "Unknown Series for file: "),
-        ("sonarr", format!("[Error] ImportDecisionMaker: Couldn't import file. {whole}"), "Couldn't import file. "),
-        ("sonarr", format!("[Debug] DiskTransferService: HardLinkOrCopy [{fetched}] > [{whole}]"), "HardLinkOrCopy ["),
-        ("sonarr", format!("[Warn] DiskTransferService: Hardlinking from '{fetched}' to '{whole}' failed, fallback to copy."), "failed, fallback to copy."),
-        ("sonarr", format!("[Debug] DiskTransferService: File move incomplete, waiting in case filesystem is not synchronized. [{whole}] was 12 bytes long instead of the expected 90."), "was 12 bytes long instead of the expected 90."),
-        ("radarr", format!("[Debug] MovieFileMovingService: Copying movie file: {fetched} to {whole}"), "Copying movie file: "),
-        ("radarr", format!("[Info] MediaFileDeletionService: Deleting movie file: {whole}"), "Deleting movie file: "),
-        ("sabnzbd", format!("DEBUG::[filesystem:975] Moving (overwrite: False) {fetched} => {whole}"), "Moving (overwrite: False) "),
-        ("sabnzbd", format!("DEBUG::[filesystem:1075] Renaming \"{fetched}\" to \"{whole}\""), "Renaming \""),
-        ("sabnzbd", format!("DEBUG::[newsunpack:588] rar_unpack(): Newfiles: ['{fetched}', \"{whole}\"]"), "Newfiles: ['"),
-        ("sabnzbd", format!("INFO::[deobfuscate_filenames:79] Skipping par2 rename of {fetched} to {FILE}"), "Skipping par2 rename of "),
-        ("qbittorrent", format!("(W) File error alert. Torrent: \"{FILE}\". File: \"{whole}\". Reason: \"No space left on device\""), "Reason: \"No space left on device\""),
-        ("qbittorrent", format!("(N) Added new torrent. Torrent: \"{FILE}\""), "Added new torrent. Torrent: \""),
-        ("jellyfin", format!("[INF] [41] TranscodeManager: /usr/lib/jellyfin-ffmpeg/ffmpeg -analyzeduration 200M -i file:\"{whole}\" -map 0:0"), "/usr/lib/jellyfin-ffmpeg/ffmpeg -analyzeduration 200M -i file:\""),
-        ("jellyfin", format!("[ERR] [12] LibraryManager: Error resolving path \"{whole}\""), "Error resolving path \""),
-        ("jellyfin", format!("[DBG] [12] FFProbeVideoInfo: Disabling embedded text subtitles for {whole} due to DisableEmbeddedTextSubtitles setting"), "due to DisableEmbeddedTextSubtitles setting"),
+        (
+            "sonarr",
+            format!("[Debug] EpisodeFileMovingService: Moving episode file: {fetched} to {whole}"),
+            "Moving episode file: ",
+        ),
+        (
+            "sonarr",
+            format!(
+                "[Debug] EpisodeFileMovingService: Attempting to hardlink episode file: {fetched} to {whole}"
+            ),
+            "Attempting to hardlink episode file: ",
+        ),
+        (
+            "sonarr",
+            format!("[Warn] ImportApprovedEpisodes: Couldn't import episode {whole}"),
+            "Couldn't import episode ",
+        ),
+        (
+            "sonarr",
+            format!(
+                "[Warn] DownloadedEpisodesImportService: Unable to parse file on import: [{whole}]"
+            ),
+            "Unable to parse file on import: [",
+        ),
+        (
+            "sonarr",
+            format!("[Debug] DownloadedEpisodesImportService: Unknown Series for file: {FILE}"),
+            "Unknown Series for file: ",
+        ),
+        (
+            "sonarr",
+            format!("[Error] ImportDecisionMaker: Couldn't import file. {whole}"),
+            "Couldn't import file. ",
+        ),
+        (
+            "sonarr",
+            format!("[Debug] DiskTransferService: HardLinkOrCopy [{fetched}] > [{whole}]"),
+            "HardLinkOrCopy [",
+        ),
+        (
+            "sonarr",
+            format!(
+                "[Warn] DiskTransferService: Hardlinking from '{fetched}' to '{whole}' failed, fallback to copy."
+            ),
+            "failed, fallback to copy.",
+        ),
+        (
+            "sonarr",
+            format!(
+                "[Debug] DiskTransferService: File move incomplete, waiting in case filesystem is not synchronized. [{whole}] was 12 bytes long instead of the expected 90."
+            ),
+            "was 12 bytes long instead of the expected 90.",
+        ),
+        (
+            "radarr",
+            format!("[Debug] MovieFileMovingService: Copying movie file: {fetched} to {whole}"),
+            "Copying movie file: ",
+        ),
+        (
+            "radarr",
+            format!("[Info] MediaFileDeletionService: Deleting movie file: {whole}"),
+            "Deleting movie file: ",
+        ),
+    ]
+}
+
+/// Those of the download clients.
+fn fetching(whole: &str) -> Vec<Line> {
+    let fetched = FETCHED;
+    vec![
+        (
+            "sabnzbd",
+            format!("DEBUG::[filesystem:975] Moving (overwrite: False) {fetched} => {whole}"),
+            "Moving (overwrite: False) ",
+        ),
+        (
+            "sabnzbd",
+            format!("DEBUG::[filesystem:1075] Renaming \"{fetched}\" to \"{whole}\""),
+            "Renaming \"",
+        ),
+        (
+            "sabnzbd",
+            format!("DEBUG::[newsunpack:588] rar_unpack(): Newfiles: ['{fetched}', \"{whole}\"]"),
+            "Newfiles: ['",
+        ),
+        (
+            "sabnzbd",
+            format!("INFO::[deobfuscate_filenames:79] Skipping par2 rename of {fetched} to {FILE}"),
+            "Skipping par2 rename of ",
+        ),
+        (
+            "qbittorrent",
+            format!(
+                "(W) File error alert. Torrent: \"{FILE}\". File: \"{whole}\". Reason: \"No space left on device\""
+            ),
+            "Reason: \"No space left on device\"",
+        ),
+        (
+            "qbittorrent",
+            format!("(N) Added new torrent. Torrent: \"{FILE}\""),
+            "Added new torrent. Torrent: \"",
+        ),
+    ]
+}
+
+/// Those of the media server.
+fn served(whole: &str) -> Vec<Line> {
+    vec![
+        (
+            "jellyfin",
+            format!(
+                "[INF] [41] TranscodeManager: /usr/lib/jellyfin-ffmpeg/ffmpeg -analyzeduration 200M -i file:\"{whole}\" -map 0:0"
+            ),
+            "/usr/lib/jellyfin-ffmpeg/ffmpeg -analyzeduration 200M -i file:\"",
+        ),
+        (
+            "jellyfin",
+            format!("[ERR] [12] LibraryManager: Error resolving path \"{whole}\""),
+            "Error resolving path \"",
+        ),
+        (
+            "jellyfin",
+            format!(
+                "[DBG] [12] FFProbeVideoInfo: Disabling embedded text subtitles for {whole} due to DisableEmbeddedTextSubtitles setting"
+            ),
+            "due to DisableEmbeddedTextSubtitles setting",
+        ),
     ]
 }
 

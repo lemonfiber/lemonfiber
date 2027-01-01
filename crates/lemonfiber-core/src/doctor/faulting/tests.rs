@@ -1,4 +1,4 @@
-use super::{verdict, FaultingCheck, CHECK, WITHIN};
+use super::{CHECK, FaultingCheck, WITHIN, verdict};
 use crate::doctor::{Check, Verdict};
 use crate::instant::Instant;
 use crate::wishing::fault::{Cause, Faults, Kept};

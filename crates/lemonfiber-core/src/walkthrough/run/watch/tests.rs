@@ -1,8 +1,8 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use super::super::fixtures::{carrying_it, ctx_downloading, ctx_with, downloading, event, Fake};
-use super::{done, first_word, furthest, past_patience, settled, speed_of, what_was_said, Landed};
+use super::super::fixtures::{Fake, carrying_it, ctx_downloading, ctx_with, downloading, event};
+use super::{Landed, done, first_word, furthest, past_patience, settled, speed_of, what_was_said};
 use crate::ports::docker::{Health, Lifecycle};
 use crate::ports::service::QueueItem;
 use crate::test_support::Reporting;

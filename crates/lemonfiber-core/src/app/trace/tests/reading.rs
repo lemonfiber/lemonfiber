@@ -45,14 +45,18 @@ async fn a_matched_item_whose_reads_fail_reports_them_unavailable() {
         .await
         .unwrap_or_default();
     assert!(report.matched);
-    assert!(report
-        .findings
-        .iter()
-        .any(|finding| finding.contains("history could not be read")));
-    assert!(report
-        .findings
-        .iter()
-        .any(|finding| finding.contains("queue could not be read")));
+    assert!(
+        report
+            .findings
+            .iter()
+            .any(|finding| finding.contains("history could not be read"))
+    );
+    assert!(
+        report
+            .findings
+            .iter()
+            .any(|finding| finding.contains("queue could not be read"))
+    );
 }
 
 #[tokio::test]
@@ -160,10 +164,12 @@ async fn an_item_matched_beyond_an_unreadable_service_still_names_that_service()
 
     assert!(report.matched, "{report:?}");
     assert_eq!(report.untraced, ["Lidarr"]);
-    assert!(report
-        .findings
-        .iter()
-        .any(|finding| finding.starts_with("could not be traced through Lidarr")));
+    assert!(
+        report
+            .findings
+            .iter()
+            .any(|finding| finding.starts_with("could not be traced through Lidarr"))
+    );
 }
 
 #[tokio::test]
@@ -234,10 +240,12 @@ async fn tracing_a_matched_item_present_in_the_library_reports_available() {
         .unwrap_or_default();
     assert_eq!(report.furthest, Stage::Available);
     assert_eq!(report.confidence, crate::trace::Confidence::Uncertain);
-    assert!(report
-        .stages
-        .iter()
-        .any(|stage| stage.stage == Stage::Available && stage.service == "Jellyfin"));
+    assert!(
+        report
+            .stages
+            .iter()
+            .any(|stage| stage.stage == Stage::Available && stage.service == "Jellyfin")
+    );
 }
 
 #[tokio::test]
@@ -291,10 +299,12 @@ async fn stuck_lists_each_stuck_item_tagged_with_its_service() {
     }]))))
     .await
     .unwrap_or_default();
-    assert!(report
-        .items
-        .iter()
-        .any(|entry| entry.title == "The Expanse" && entry.service == "Sonarr"));
+    assert!(
+        report
+            .items
+            .iter()
+            .any(|entry| entry.title == "The Expanse" && entry.service == "Sonarr")
+    );
     assert!(!report.incomplete);
 }
 

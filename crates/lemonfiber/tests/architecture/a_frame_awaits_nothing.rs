@@ -67,11 +67,15 @@ fn an_await_inside_a_select_is_found_and_one_outside_is_not() {
     let inside = "loop { tokio::select! { x = a.recv() => { f().await; } } }";
     let outside = "let y = g().await; tokio::select! { x = a.recv() => { h(x); } }";
 
-    assert!(selected(inside)
-        .iter()
-        .any(|block| block.contains(".await")));
-    assert!(!selected(outside)
-        .iter()
-        .any(|block| block.contains(".await")));
+    assert!(
+        selected(inside)
+            .iter()
+            .any(|block| block.contains(".await"))
+    );
+    assert!(
+        !selected(outside)
+            .iter()
+            .any(|block| block.contains(".await"))
+    );
     assert_eq!(selected(outside).len(), 1);
 }

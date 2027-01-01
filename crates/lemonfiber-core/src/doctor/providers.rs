@@ -21,11 +21,11 @@ use async_trait::async_trait;
 use lemonfiber_manifest::Date;
 
 use super::{Category, Check, Finding, Verdict};
+use crate::error::Remedy;
 use crate::error::codes::provider::{
-    INDEXERS_ALL_FAILING, INDEXER_CAPPED, INDEXER_RESTED, PROVIDER_CROWDED, PROVIDER_EMPTY,
+    INDEXER_CAPPED, INDEXER_RESTED, INDEXERS_ALL_FAILING, PROVIDER_CROWDED, PROVIDER_EMPTY,
     PROVIDER_ENDING, PROVIDER_LOW, PROVIDER_REFUSED, PROVIDER_SILENT,
 };
-use crate::error::Remedy;
 use crate::ports::service::{Failure, Indexers, UsenetAccounts};
 
 /// Reports on the accounts behind the stack: what they have left, and whether they

@@ -1,8 +1,8 @@
 use std::sync::{Arc, Mutex};
 
+use axum::Router;
 use axum::http::{HeaderMap, StatusCode};
 use axum::routing::post;
-use axum::Router;
 use lemonfiber_ports::service::{Event, Happened};
 
 use super::Told;

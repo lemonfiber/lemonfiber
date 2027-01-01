@@ -1,6 +1,6 @@
 //! What a rehearsal of an automation's command, or of a member's own viewing history, comes to.
 
-use super::{reads, reports, Asked};
+use super::{Asked, reads, reports};
 use crate::automations::{Automating, MetricsAction};
 use crate::model::kind;
 

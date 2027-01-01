@@ -11,8 +11,8 @@ use lemonfiber_core::ports::service::{
 };
 
 use super::proved_by;
-use crate::render::news::moment;
 use crate::render::Lines;
+use crate::render::news::moment;
 
 /// What an automation's proof is called where its lines say it.
 const PROOF: &str = "Its proof";
@@ -117,12 +117,14 @@ pub(super) fn announce(report: &AnnounceReport) -> Lines {
     }
     for read in &report.filters {
         let filter = &read.filter;
-        let mut said = vec![if filter.enabled {
-            "enabled"
-        } else {
-            "disabled"
-        }
-        .to_owned()];
+        let mut said = vec![
+            if filter.enabled {
+                "enabled"
+            } else {
+                "disabled"
+            }
+            .to_owned(),
+        ];
         if let Some(cap) = filter.cap {
             said.push(format!(
                 "{} of {} grabs in {} s",

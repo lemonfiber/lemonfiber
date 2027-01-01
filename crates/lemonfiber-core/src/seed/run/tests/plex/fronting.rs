@@ -42,11 +42,13 @@ async fn fronted_writes_the_authority_once_and_leaving_it_takes_the_authority_aw
     assert_eq!(fronting(&ctx, &at).await, Some(State::AlreadyWired));
     assert_eq!(fronting(&rehearsing, &at).await, Some(State::AlreadyWired));
 
-    assert!(crate::settings::store::recorded(
-        &at.join(crate::config::paths::SETTINGS),
-        &[(crate::plex_link::SETTING, Some("managed"))].into(),
-    )
-    .is_ok());
+    assert!(
+        crate::settings::store::recorded(
+            &at.join(crate::config::paths::SETTINGS),
+            &[(crate::plex_link::SETTING, Some("managed"))].into(),
+        )
+        .is_ok()
+    );
     assert_eq!(fronting(&rehearsing, &at).await, None);
     assert!(trusted.exists());
     assert_eq!(fronting(&ctx, &at).await, None);
@@ -87,11 +89,13 @@ fn carried_ctx(
     let _ = std::fs::remove_dir_all(&at);
     let _ = std::fs::create_dir_all(&at);
     let _ = std::fs::write(at.join(".env"), "");
-    assert!(crate::settings::store::recorded(
-        &at.join(crate::config::paths::SETTINGS),
-        &[(crate::plex_link::SETTING, Some(mode))].into(),
-    )
-    .is_ok());
+    assert!(
+        crate::settings::store::recorded(
+            &at.join(crate::config::paths::SETTINGS),
+            &[(crate::plex_link::SETTING, Some(mode))].into(),
+        )
+        .is_ok()
+    );
     let runner = Arc::new(lemonfiber_fixtures::support::Recording::answering(Ok(
         crate::ports::process::Output {
             status: Some(0),
@@ -152,11 +156,13 @@ async fn files_reached_through_a_link_are_never_read_written_or_taken_away() {
     let failed = |state: Option<State>| matches!(state, Some(State::Failed { .. }));
     assert!(failed(fronting(&ctx, &at).await));
     assert!(failed(fronting(&rehearsing, &at).await));
-    assert!(crate::settings::store::recorded(
-        &at.join(crate::config::paths::SETTINGS),
-        &[(crate::plex_link::SETTING, Some("managed"))].into(),
-    )
-    .is_ok());
+    assert!(
+        crate::settings::store::recorded(
+            &at.join(crate::config::paths::SETTINGS),
+            &[(crate::plex_link::SETTING, Some("managed"))].into(),
+        )
+        .is_ok()
+    );
     assert!(failed(fronting(&ctx, &at).await));
     assert!(std::fs::read_dir(&elsewhere).is_ok_and(|mut entries| entries.next().is_none()));
 }

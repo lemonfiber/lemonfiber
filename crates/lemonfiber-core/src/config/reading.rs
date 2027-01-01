@@ -10,9 +10,9 @@
 
 use std::path::PathBuf;
 
+use super::Indexer;
 use super::env;
 use super::reaching::offline;
-use super::Indexer;
 use super::{
     DATA_ROOT_KEY, DEFAULT_IP_ECHO, DOMAIN_KEY, EXPOSED_KEY, FRONT_DOOR_KEY, HOUSEHOLD_HOST_KEY,
     INDEXER_APIKEY_KEY, INDEXER_URL_KEY, IP_ECHO_KEY, PGID_KEY, PROVIDER_HOST_KEY,

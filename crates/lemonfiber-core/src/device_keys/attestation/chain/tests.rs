@@ -1,7 +1,7 @@
 use rcgen::{BasicConstraints, CustomExtension};
 
-use super::{reaches, read, verified, Dated};
-use crate::device_keys::testing::{arcs, now, pair, sequence, tlv, Authority};
+use super::{Dated, reaches, read, verified};
+use crate::device_keys::testing::{Authority, arcs, now, pair, sequence, tlv};
 
 /// The chain `certificates`, read and checked against `roots` at the test moment.
 fn holds(certificates: &[Vec<u8>], roots: &[&[u8]]) -> bool {

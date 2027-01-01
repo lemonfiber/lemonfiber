@@ -1,8 +1,8 @@
 use lemonfiber_fixtures::ports::Chance;
 
-use super::{claim_shaped, Claim, Claimed, Pending, CLAIM_PREFIX};
+use super::{CLAIM_PREFIX, Claim, Claimed, Pending, claim_shaped};
 use crate::instant::Instant;
-use crate::keys::{shaped, Purpose};
+use crate::keys::{Purpose, shaped};
 
 /// When the claims in these tests lapse: 2026-10-06T00:10:00.
 const LAPSES: Instant = Instant::from_seconds(1_791_245_400);

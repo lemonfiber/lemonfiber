@@ -5,8 +5,8 @@
 //! a walk that must stop at its first step is the product demonstrating that it does not
 //! know what it is doing, on the operator's very first minute with it.
 
-use crate::app::targets::OpenCurator;
 use crate::app::Ctx;
+use crate::app::targets::OpenCurator;
 use crate::ports::media::Kind;
 use crate::walkthrough::Why;
 

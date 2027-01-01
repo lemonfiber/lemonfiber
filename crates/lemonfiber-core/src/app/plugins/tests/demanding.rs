@@ -2,10 +2,10 @@
 //! approvals, and a recipe that does not hold changes nothing about what is installed.
 
 use super::*;
+use crate::error::Came;
 use crate::error::codes::plugin::{
     INPUT_UNMATCHED, MANIFEST_UNKEPT, NOTHING_TO_RUN, PLUGIN_OFFER_MOVED, STEP_FAILED, UNAPPROVED,
 };
-use crate::error::Came;
 use crate::ports::asking::Nobody;
 
 /// The proving manifest with a captured secret and a recipe that runs only when asked

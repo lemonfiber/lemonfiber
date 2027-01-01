@@ -12,7 +12,7 @@ use std::fmt::Write as _;
 use super::super::Ctx;
 use super::recreated::Containers;
 use super::waiting;
-use crate::docker::{condition, survey_beside, unsettled, Service};
+use crate::docker::{Service, condition, survey_beside, unsettled};
 use crate::error::Problem;
 use crate::error::{Diagnose, Reason, Remedy, State};
 use crate::model::{LifecycleReport, Waiting};

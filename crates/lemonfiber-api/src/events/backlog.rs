@@ -162,10 +162,10 @@ impl Backlog {
     /// Keep a record, letting the oldest go past [`HELD`].
     fn record(&mut self, place: u64, event: Option<&Event>) {
         self.held.push_back((place, event.cloned()));
-        if self.held.len() > HELD {
-            if let Some((gone, _)) = self.held.pop_front() {
-                self.dropped = self.dropped.max(gone);
-            }
+        if self.held.len() > HELD
+            && let Some((gone, _)) = self.held.pop_front()
+        {
+            self.dropped = self.dropped.max(gone);
         }
     }
 

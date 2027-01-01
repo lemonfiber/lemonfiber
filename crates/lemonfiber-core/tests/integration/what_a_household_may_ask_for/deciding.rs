@@ -1,7 +1,7 @@
 //! Ruling on a request, and what the household is told.
 
 use super::common::household::{answering, context, refusing, the_request, watched, with};
-use lemonfiber_core::app::{dispatch, Answer as Ruling, Chosen, Command, Ctx, Decision, Outcome};
+use lemonfiber_core::app::{Answer as Ruling, Chosen, Command, Ctx, Decision, Outcome, dispatch};
 use lemonfiber_core::asking::Policy;
 use lemonfiber_core::ports::http::Request;
 use lemonfiber_core::ports::service::{HouseholdRequest, Quota, RequestStatus};

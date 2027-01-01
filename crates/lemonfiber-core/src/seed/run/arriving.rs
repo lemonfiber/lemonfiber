@@ -1,7 +1,7 @@
 //! The request service asked to follow what arrives, and what it answers as the report's lines.
 
-use super::tokens::{route_of, through_the_gate};
 use super::Ctx;
+use super::tokens::{route_of, through_the_gate};
 use crate::app::targets::{request_service, requests_as_owner};
 use crate::ports::service::{Arrivals, Failure, RegisteredTarget, Requests};
 use crate::seed::{State, Wiring};

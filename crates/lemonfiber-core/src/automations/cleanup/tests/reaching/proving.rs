@@ -97,9 +97,11 @@ async fn a_curator_whose_key_is_gone_cannot_be_asked_and_cleanup_is_not_known_to
         came_to.as_ref().map(|(came, _)| *came),
         Some(ProofState::Unknown)
     );
-    assert!(came_to
-        .and_then(|(_, said)| said)
-        .is_some_and(|said| said.ends_with(" could not be asked")));
+    assert!(
+        came_to
+            .and_then(|(_, said)| said)
+            .is_some_and(|said| said.ends_with(" could not be asked"))
+    );
 }
 
 #[tokio::test]

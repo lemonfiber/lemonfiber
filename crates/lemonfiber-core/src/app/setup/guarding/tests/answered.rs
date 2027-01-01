@@ -3,13 +3,13 @@
 
 use std::sync::Arc;
 
-use super::{given, GUARD};
-use crate::app::setup::{setup, SetupAction};
+use super::{GUARD, given};
 use crate::app::Ctx;
+use crate::app::setup::{SetupAction, setup};
 use crate::config::paths::{Paths, SECRETS, SETTINGS};
-use crate::config::{store, Protocols, Settings};
-use crate::error::codes::setup::GUARD_UNANSWERED;
+use crate::config::{Protocols, Settings, store};
 use crate::error::Code;
+use crate::error::codes::setup::GUARD_UNANSWERED;
 use crate::journal::Kind;
 use crate::validate::{Credential, Validation, Validator};
 use crate::wizard::{Answer, Guarded, Library, Step, Vpn, Wizard};
@@ -210,9 +210,11 @@ async fn an_answer_it_takes_is_applied_journalled_and_its_secrets_leave_no_copy_
                 .collect()
         })
         .unwrap_or_default();
-    assert!(kinds
-        .iter()
-        .any(|kind| matches!(kind, Kind::Secret { name, .. } if name == "guard:wireguard-key")));
+    assert!(
+        kinds
+            .iter()
+            .any(|kind| matches!(kind, Kind::Secret { name, .. } if name == "guard:wireguard-key"))
+    );
     assert!(kinds.iter().any(
         |kind| matches!(kind, Kind::Setting { name, current, .. } if name == "guard:provider" && current.as_deref() == Some("ivpn"))
     ));

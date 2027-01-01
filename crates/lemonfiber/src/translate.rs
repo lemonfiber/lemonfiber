@@ -17,8 +17,8 @@ use lemonfiber_core::bundle::run::Wanted;
 use lemonfiber_core::companion::Asked as Paired;
 use lemonfiber_core::device_keys::run::Asked as Devices;
 use lemonfiber_core::doctor::Narrowing;
-use lemonfiber_core::keys::run::Asked as Keyed;
 use lemonfiber_core::keys::Minter;
+use lemonfiber_core::keys::run::Asked as Keyed;
 use lemonfiber_core::migration::mode::Mode;
 use lemonfiber_core::model::QualityOffered;
 use lemonfiber_core::ports::media::Kind;
@@ -36,8 +36,8 @@ use lemonfiber::cli::{
     QueueCommand, RawBandwidth, RawCompanion, RawDeviceKey, RawDownloads, RawKey, RawPushEndpoint,
     RawRestart, SubtitlesCommand, Taken, UpdateCommand, WiringCommand,
 };
-use lemonfiber_core::app::authoring::Document;
 use lemonfiber_core::app::Restarting;
+use lemonfiber_core::app::authoring::Document;
 
 mod beside;
 mod credentials;
@@ -156,7 +156,7 @@ pub(crate) fn migrating(action: Option<&MigrateCommand>) -> MigrateAction {
         MigrateCommand::Replace { offer } => {
             return MigrateAction::Replace {
                 offer: offer.clone(),
-            }
+            };
         }
     };
     MigrateAction::Act { mode, confirmed }
@@ -229,14 +229,14 @@ pub(crate) fn quality(action: QualityCommand) -> Result<Command, u8> {
                 );
                 return Err(USAGE);
             };
-            if let Some(media_type) = &media_type {
-                if !Kind::ALL.iter().any(|kind| kind.media_type() == media_type) {
-                    complain!(
-                        "error: no media type named `{media_type}` (try {})",
-                        offered(&QualityOffered::all().media_types)
-                    );
-                    return Err(USAGE);
-                }
+            if let Some(media_type) = &media_type
+                && !Kind::ALL.iter().any(|kind| kind.media_type() == media_type)
+            {
+                complain!(
+                    "error: no media type named `{media_type}` (try {})",
+                    offered(&QualityOffered::all().media_types)
+                );
+                return Err(USAGE);
             }
             QualityAction::Set {
                 preset,

@@ -26,35 +26,46 @@ fn held(base_url: &str) -> RegisteredApplication {
 async fn an_aggregator_answering_normally_keeps_what_it_is_given() {
     let aggregator = Applications::with(Mode::Normal, Vec::new());
 
-    assert!(aggregator
-        .register_application(&app("http://curator/"))
-        .await
-        .is_ok());
-    assert!(aggregator.applications().await.is_ok_and(|held| held
-        .first()
-        .is_some_and(|one| one.base_url == "http://curator")));
-    assert!(aggregator
-        .test_application(&held("http://curator"))
-        .await
-        .is_ok());
+    assert!(
+        aggregator
+            .register_application(&app("http://curator/"))
+            .await
+            .is_ok()
+    );
+    assert!(aggregator.applications().await.is_ok_and(|held| {
+        held.first()
+            .is_some_and(|one| one.base_url == "http://curator")
+    }));
+    assert!(
+        aggregator
+            .test_application(&held("http://curator"))
+            .await
+            .is_ok()
+    );
 }
 
 /// A stale key fails its test until a new one is given, and a refused key is refused.
 #[tokio::test]
 async fn a_stale_key_fails_until_it_is_replaced() {
     let stale = Applications::stale(vec![held("http://curator")], false);
-    assert!(stale
-        .test_application(&held("http://curator"))
-        .await
-        .is_err());
-    assert!(stale
-        .rekey_application(&held("http://curator"), "new")
-        .await
-        .is_ok());
-    assert!(stale
-        .test_application(&held("http://curator"))
-        .await
-        .is_ok());
+    assert!(
+        stale
+            .test_application(&held("http://curator"))
+            .await
+            .is_err()
+    );
+    assert!(
+        stale
+            .rekey_application(&held("http://curator"), "new")
+            .await
+            .is_ok()
+    );
+    assert!(
+        stale
+            .test_application(&held("http://curator"))
+            .await
+            .is_ok()
+    );
     assert_eq!(stale.rekeyed(), ["new"]);
 
     let refusing = Applications::stale(Vec::new(), false).refusing_rekey();
@@ -71,10 +82,11 @@ async fn a_stale_key_fails_until_it_is_replaced() {
 #[tokio::test]
 async fn each_scripted_mode_fails_as_it_names() {
     let down = Applications::with(Mode::Down, Vec::new());
-    assert!(down
-        .register_application(&app("http://curator"))
-        .await
-        .is_err());
+    assert!(
+        down.register_application(&app("http://curator"))
+            .await
+            .is_err()
+    );
     assert!(down.applications().await.is_err());
 
     assert!(matches!(
@@ -84,14 +96,18 @@ async fn each_scripted_mode_fails_as_it_names() {
         Err(Failure::Refused { .. })
     ));
     let swallowing = Applications::with(Mode::Swallows, Vec::new());
-    assert!(swallowing
-        .register_application(&app("http://curator"))
-        .await
-        .is_ok());
-    assert!(swallowing
-        .applications()
-        .await
-        .is_ok_and(|held| held.is_empty()));
+    assert!(
+        swallowing
+            .register_application(&app("http://curator"))
+            .await
+            .is_ok()
+    );
+    assert!(
+        swallowing
+            .applications()
+            .await
+            .is_ok_and(|held| held.is_empty())
+    );
 
     assert!(matches!(
         Applications::with(Mode::RefusesList, Vec::new())

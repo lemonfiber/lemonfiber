@@ -1,4 +1,4 @@
-use super::{asked_now, earlier, RENAMED};
+use super::{RENAMED, asked_now, earlier};
 
 #[test]
 fn each_key_kept_now_is_found_under_the_key_an_earlier_release_wrote() {

@@ -12,18 +12,18 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use axum::body::{to_bytes, Body};
-use axum::http::{header, Request, StatusCode};
 use axum::Extension;
+use axum::body::{Body, to_bytes};
+use axum::http::{Request, StatusCode, header};
 use lemonfiber_api::admission::Caller;
-use lemonfiber_api::events::live::Live;
 use lemonfiber_api::events::Streaming;
-use lemonfiber_api::guard::{Binding, Token, TOKEN_HEADER};
+use lemonfiber_api::events::live::Live;
+use lemonfiber_api::guard::{Binding, TOKEN_HEADER, Token};
 use lemonfiber_api::jobs::Jobs;
 use lemonfiber_api::router::Serving;
 use lemonfiber_core::app::Ctx;
-use lemonfiber_core::config::paths::Paths;
 use lemonfiber_core::config::Settings;
+use lemonfiber_core::config::paths::Paths;
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::ports::{Chance, Idle, Stopped};
 use tower::ServiceExt as _;
@@ -381,11 +381,13 @@ async fn an_answer_about_this_machine_has_no_service_to_prove_it_against() {
 fn interrupted(paths: &Paths) {
     let _ = std::fs::create_dir_all(paths.config_dir());
     assert!(std::fs::write(paths.env_file(), "DATA_ROOT=/srv\n").is_ok());
-    assert!(std::fs::write(
-        paths.setup_progress(),
-        r#"{"at":"review","answers":{},"phase":"applying"}"#
-    )
-    .is_ok());
+    assert!(
+        std::fs::write(
+            paths.setup_progress(),
+            r#"{"at":"review","answers":{},"phase":"applying"}"#
+        )
+        .is_ok()
+    );
     assert!(std::fs::write(
         paths.journal(),
         r#"{"at":"1","operation":"setup","target":".env","kind":{"action":"set","key":"DATA_ROOT","previous":null,"current":"/srv"}}"#

@@ -14,11 +14,11 @@
 
 use std::time::Duration;
 
-use lemonfiber_contract::capabilities::indexer::{proxy, search, SOLVER_TAG};
+use lemonfiber_contract::capabilities::indexer::{SOLVER_TAG, proxy, search};
 
-use super::connecting::{pairings, Connection};
 use super::Ctx;
-use crate::app::targets::{spoken, Spoken};
+use super::connecting::{Connection, pairings};
+use crate::app::targets::{Spoken, spoken};
 use crate::patience::Patience;
 use crate::ports::service::{Failure, KnownSolver, Protocol, SolverAt, Solvers as _, Solving as _};
 use crate::wiring::{Filler, Fillers};

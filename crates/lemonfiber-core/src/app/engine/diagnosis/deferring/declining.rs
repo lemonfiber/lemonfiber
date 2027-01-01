@@ -8,7 +8,7 @@ use crate::app::Ctx;
 use crate::doctor::declining::{Dating, Decline, DeclineKeyCheck, KeyDates};
 use crate::doctor::deferred::Deferred;
 use crate::doctor::locked_out::{Locked, LockedOutCheck};
-use crate::doctor::{Category, Check, CHECK_BUDGET};
+use crate::doctor::{CHECK_BUDGET, Category, Check};
 
 /// Whether the decline service's key was used for anything the service did not record,
 /// built when it runs, so the media server that dates the key is asked over its contract

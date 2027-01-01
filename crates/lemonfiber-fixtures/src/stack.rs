@@ -10,7 +10,7 @@
 
 use std::path::Path;
 
-use lemonfiber_manifest::assembly::{split, ROOT, SERVICES};
+use lemonfiber_manifest::assembly::{ROOT, SERVICES, split};
 use toml::{Table, Value};
 
 /// Every service the carried stack's `library` form runs.

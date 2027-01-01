@@ -1,7 +1,7 @@
 use lemonfiber_manifest::{Manifest, Service};
 use lemonfiber_ports::service::{Entry, PageWidget, Panels};
 
-use super::{panels, HOUSEHOLD_GROUP, OPERATOR_GROUP};
+use super::{HOUSEHOLD_GROUP, OPERATOR_GROUP, panels};
 use crate::door::Place;
 use crate::platform::Environment;
 use crate::plugin::{Installed, Reached};

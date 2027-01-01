@@ -6,8 +6,8 @@ use std::collections::BTreeSet;
 
 use lemonfiber_bundled::PINNED;
 
-use super::plugins::moving_in::{uninstalled, Ran};
 use super::Ctx;
+use super::plugins::moving_in::{Ran, uninstalled};
 use crate::error::Problem;
 use crate::plugin::Installed;
 use crate::seed::run::Watched;

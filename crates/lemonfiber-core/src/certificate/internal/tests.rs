@@ -2,7 +2,7 @@ use std::process::Command;
 
 use lemonfiber_fixtures::scratch::Scratch;
 
-use super::{kept, kept_or_made, made_for, path, read, written, Unkept, INTERNAL};
+use super::{INTERNAL, Unkept, kept, kept_or_made, made_for, path, read, written};
 
 /// What `openssl` says of the PKCS#12 at `at`, opened with the empty password, or why it
 /// would not open it.
@@ -224,18 +224,20 @@ fn a_link_planted_at_any_step_to_the_certificate_is_never_followed() {
         Err(Unkept::Unreadable(_))
     ));
     let made = made_for("jellyfin");
-    assert!(made
-        .as_ref()
-        .is_ok_and(|made| matches!(written(disk, &config, made), Err(Unkept::Unmade(_)))));
+    assert!(
+        made.as_ref()
+            .is_ok_and(|made| matches!(written(disk, &config, made), Err(Unkept::Unmade(_))))
+    );
     assert_eq!(entries(&operator), ["internal.p12"]);
 
     let _ = std::fs::remove_file(config.join("lemonfiber"));
     let _ = std::fs::create_dir(config.join("lemonfiber"));
     let _ = symlink(operator.join("internal.p12"), path(&config));
     assert!(matches!(kept(disk, &config), Err(Unkept::Unreadable(_))));
-    assert!(made
-        .as_ref()
-        .is_ok_and(|made| written(disk, &config, made).is_ok()));
+    assert!(
+        made.as_ref()
+            .is_ok_and(|made| written(disk, &config, made).is_ok())
+    );
     assert_eq!(
         std::fs::read_to_string(operator.join("internal.p12"))
             .ok()

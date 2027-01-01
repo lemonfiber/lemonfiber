@@ -14,7 +14,7 @@ use lemonfiber_manifest::{Manifest, Service};
 use crate::fence::Rules;
 use crate::plugin::{Installed, Reached};
 use crate::topology::{self, Joins, Member, Named, Settled, Topology};
-use crate::wiring::{settle, Chosen, Reaches};
+use crate::wiring::{Chosen, Reaches, settle};
 
 /// One service, as its place on the networks needs it.
 #[derive(Debug, Clone, PartialEq, Eq)]

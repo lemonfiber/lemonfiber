@@ -4,7 +4,7 @@ use std::net::IpAddr;
 
 use lemonfiber_fixtures::ports::Resolving;
 
-use super::{reached, Reached};
+use super::{Reached, reached};
 use crate::test_support::a_context;
 
 /// The address written, read as one.

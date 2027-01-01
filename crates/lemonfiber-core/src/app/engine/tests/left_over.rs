@@ -6,7 +6,7 @@ use std::sync::Arc;
 use lemonfiber_fixtures::networked::Networked;
 use lemonfiber_fixtures::pulled::Pulled;
 use lemonfiber_fixtures::scratch::Scratch;
-use lemonfiber_fixtures::support::{spoke, Recording};
+use lemonfiber_fixtures::support::{Recording, spoke};
 
 use super::sweeping::{machine_running, removing, running, started};
 use crate::app::{Command, Ctx};

@@ -99,14 +99,14 @@ async fn ran(check: &AstrayCheck) -> Vec<Finding> {
                 Verdict::Skipped {
                     reason: "nothing on this stack serves what the household watches".to_owned(),
                 },
-            )]
+            )];
         }
         Server::Unanswered => {
             return vec![check.finding(
                 CHECK,
                 TITLE,
                 unverified(&format!("{} could not be reached", check.server_name())),
-            )]
+            )];
         }
         Server::Served(server) => server,
     };

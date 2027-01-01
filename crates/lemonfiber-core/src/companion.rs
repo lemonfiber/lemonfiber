@@ -23,14 +23,14 @@ use std::time::Duration;
 
 use serde::Serialize;
 
+use crate::PRODUCT;
 use crate::app::Ctx;
-use crate::error::codes::pair::{NOT_SERVED, NOWHERE, NO_ADDRESS, NO_CERTIFICATE, UNNAMED};
+use crate::error::codes::pair::{NO_ADDRESS, NO_CERTIFICATE, NOT_SERVED, NOWHERE, UNNAMED};
 use crate::error::{Problem, Remedy, State};
 use crate::instant::Instant;
-use crate::PRODUCT;
 
 pub(crate) use replacing::PINNED;
-pub use replacing::{replacing, Replacement};
+pub use replacing::{Replacement, replacing};
 
 /// What was asked of pairing.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -291,8 +291,7 @@ pub(crate) async fn network_address(ctx: &Ctx) -> Option<String> {
 }
 
 /// What a key is handed with where nothing has served the stack to another machine.
-const UNSERVED: &str =
-    "Nothing has served this stack encrypted on your network yet, so a client on \
+const UNSERVED: &str = "Nothing has served this stack encrypted on your network yet, so a client on \
     another machine has no address to reach. Serve the web interface on your \
     network, encrypted and on a port that stays the same, and use this key from this \
     machine until then.";

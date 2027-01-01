@@ -99,9 +99,11 @@ async fn an_indexer_registered_for_a_source_no_longer_offered_is_taken_out_and_f
         }]
     );
     assert_eq!(baseline.expected(SEARCH, &kept_as(GONE)), None);
-    assert!(baseline
-        .expected(SEARCH, &kept_as(NAMED_BY_THE_CORE))
-        .is_some());
+    assert!(
+        baseline
+            .expected(SEARCH, &kept_as(NAMED_BY_THE_CORE))
+            .is_some()
+    );
 }
 
 #[tokio::test]
@@ -120,9 +122,11 @@ async fn only_an_indexer_the_core_keeps_a_fingerprint_for_is_ever_asked_out() {
 
     let names: Vec<String> = asked_out(&http).into_iter().map(|one| one.name).collect();
     assert_eq!(names, [GONE], "{wirings:?}");
-    assert!(baseline
-        .expected(SEARCH, "lemonfiber: added by hand")
-        .is_some());
+    assert!(
+        baseline
+            .expected(SEARCH, "lemonfiber: added by hand")
+            .is_some()
+    );
 }
 
 #[tokio::test]
@@ -266,7 +270,9 @@ async fn a_source_left_to_the_operator_is_asked_nothing_and_stays_registered() {
 
     assert!(wirings.is_empty(), "{wirings:?}");
     assert!(http.requests().is_empty(), "{:?}", http.requests());
-    assert!(baseline
-        .expected(SEARCH, &kept_as(NAMED_BY_THE_CORE))
-        .is_some());
+    assert!(
+        baseline
+            .expected(SEARCH, &kept_as(NAMED_BY_THE_CORE))
+            .is_some()
+    );
 }

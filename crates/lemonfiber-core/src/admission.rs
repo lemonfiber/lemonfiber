@@ -46,11 +46,11 @@ use argon2::{Argon2, PasswordHash, PasswordHasher as _, PasswordVerifier as _};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
+use crate::PRODUCT;
 use crate::config::store::{self, Failure};
 use crate::error::codes::admit::{NO_SALT, TOO_SHORT};
 use crate::error::{Diagnose, Problem, Remedy, State};
 use crate::ports::random::Random;
-use crate::PRODUCT;
 
 /// How many bytes of salt a record is made with.
 ///

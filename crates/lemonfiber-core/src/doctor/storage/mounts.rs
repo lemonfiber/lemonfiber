@@ -25,7 +25,7 @@
 //! answerable, so `lemonfiber doctor --accept storage.single-mount` settles it once and
 //! it stops leading afterwards, the way running torrents with no tunnel does.
 
-use super::{finding, Finding, Problem, Remedy, State, Verdict};
+use super::{Finding, Problem, Remedy, State, Verdict, finding};
 use crate::error::codes::storage::SPLIT_MOUNTS;
 use crate::project::overlay::Crowded;
 use crate::storage::COPY_CONSEQUENCE;

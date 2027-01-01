@@ -1,6 +1,6 @@
-use super::{PublicKey, CURVE};
+use super::{CURVE, PublicKey};
 use crate::device_keys::testing::{pair, signed};
-use rcgen::{KeyPair, PublicKeyData, PKCS_ECDSA_P384_SHA384, PKCS_ED25519};
+use rcgen::{KeyPair, PKCS_ECDSA_P384_SHA384, PKCS_ED25519, PublicKeyData};
 
 #[test]
 fn a_p256_subject_public_key_info_reads_and_writes_back_as_it_was_sent() {

@@ -7,7 +7,7 @@ use lemonfiber_fixtures::declaring::enforceable;
 use lemonfiber_fixtures::http::{Answer, Fake as Transport};
 use lemonfiber_fixtures::ports::Chance;
 
-use super::{ctx_over, key, server, FILM};
+use super::{FILM, ctx_over, key, server};
 use crate::app::{Ctx, PlayFrom};
 use crate::model::PlayReport;
 use crate::pass::{File, SERVICE};

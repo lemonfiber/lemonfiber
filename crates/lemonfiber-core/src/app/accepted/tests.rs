@@ -1,7 +1,7 @@
 use super::{load, save};
 use crate::doctor::acknowledged::Accepted;
-use crate::test_support::a_context;
 use crate::test_support::Holds as _;
+use crate::test_support::a_context;
 
 /// Where a test's scratch record lives. Naming it does not touch it.
 fn scratch(name: &str) -> lemonfiber_fixtures::scratch::Scratch {

@@ -6,7 +6,7 @@ use lemonfiber_fixtures::ports::Chance;
 use super::super::filling::handed_over;
 use std::collections::BTreeMap;
 
-use super::{environment, handed, written, Copies, Minting, StandIns};
+use super::{Copies, Minting, StandIns, environment, handed, written};
 use crate::plugin::program::{Starting, Throwaway};
 
 /// An adapter handing `api_key` the plugin's `upstream-key`, and `other` its `other-key`.

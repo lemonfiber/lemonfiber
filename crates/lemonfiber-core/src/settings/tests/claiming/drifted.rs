@@ -1,7 +1,7 @@
 //! A part the baseline records as claimed that a first start finds open again: asked to
 //! claim it again with the same password, and left running once it holds.
 
-use super::{answering, asked_at, claiming, entered, CLAIM, OWNER};
+use super::{CLAIM, OWNER, answering, asked_at, claiming, entered};
 use crate::seed::State;
 use crate::stack::compose::Action;
 

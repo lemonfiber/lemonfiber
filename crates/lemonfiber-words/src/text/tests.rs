@@ -1,4 +1,4 @@
-use super::{escaped, fitted, plain, wrapped, Overrun};
+use super::{Overrun, escaped, fitted, plain, wrapped};
 
 #[test]
 fn a_release_name_that_would_clear_the_screen_no_longer_can() {

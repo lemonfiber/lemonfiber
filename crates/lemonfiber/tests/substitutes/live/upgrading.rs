@@ -9,8 +9,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
@@ -23,8 +23,8 @@ mod fronted;
 use fronted::routes_left;
 
 use super::core::{Core, Ran};
-use super::guarding::{docker, TOOLS};
-use super::{household_answered, http, ports_held, started_by, step, waited, USENET};
+use super::guarding::{TOOLS, docker};
+use super::{USENET, household_answered, http, ports_held, started_by, step, waited};
 
 /// The variable naming the released lemonfiber the stack is set up by.
 pub const RELEASE: &str = "UPGRADE_RELEASE";

@@ -3,7 +3,7 @@
 use serde_json::Value;
 
 use lemonfiber_api::contract::stability::DESCENDED;
-use lemonfiber_api::contract::{keywords, Contract};
+use lemonfiber_api::contract::{Contract, keywords};
 
 /// The keywords whose value names schemas by a key of their own.
 const NAMED: [&str; 2] = ["$defs", "properties"];

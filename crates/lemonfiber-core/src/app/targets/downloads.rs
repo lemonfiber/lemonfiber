@@ -6,15 +6,15 @@
 
 use std::path::Path;
 
-use lemonfiber_contract::capabilities::download::{torrent, usenet};
 use lemonfiber_contract::Contracted;
+use lemonfiber_contract::capabilities::download::{torrent, usenet};
 use lemonfiber_manifest::Manifest;
 
 use crate::app::Ctx;
 use crate::ports::service::{Download, Failure};
 use crate::wiring::{Filler, Fillers};
 
-use super::filled::{spoken, Spoken};
+use super::filled::{Spoken, spoken};
 use crate::dashboard::Protocol;
 
 /// A download client the host reads: which service it is, the protocol its transfers

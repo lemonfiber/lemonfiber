@@ -5,8 +5,8 @@ use std::time::Duration;
 use lemonfiber_fixtures::scratch::Scratch;
 use lemonfiber_fixtures::walking::Walking;
 
-use super::disk::{here, standing, MOST, TOO_MUCH, UNFOUND, UNREADABLE};
-use super::{became, offer, Became, Deleting};
+use super::disk::{MOST, TOO_MUCH, UNFOUND, UNREADABLE, here, standing};
+use super::{Became, Deleting, became, offer};
 use crate::app::Ctx;
 use crate::collected::Unit;
 use crate::ports::occupancy::Occupant;

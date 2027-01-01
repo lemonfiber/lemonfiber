@@ -13,10 +13,10 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use tokio::sync::mpsc::{channel, Receiver, Sender};
+use tokio::sync::mpsc::{Receiver, Sender, channel};
 
 use super::Ctx;
-use crate::config::held::{shared_elsewhere, Hold};
+use crate::config::held::{Hold, shared_elsewhere};
 use crate::config::paths::RUN_LOCKS;
 use crate::docker::{Service, State};
 use crate::ports::process::{Failure, Output, Progress, Runner};

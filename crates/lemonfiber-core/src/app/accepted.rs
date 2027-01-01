@@ -21,8 +21,8 @@
 
 use std::path::PathBuf;
 
-use crate::doctor::acknowledged::{suppressing, Accepted};
 use crate::doctor::Verdict;
+use crate::doctor::acknowledged::{Accepted, suppressing};
 use crate::error::{Problem, Remedy};
 use crate::model::DoctorReport;
 

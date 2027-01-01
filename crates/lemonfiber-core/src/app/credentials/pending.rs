@@ -12,11 +12,11 @@
 //! which one the service takes is then a question for the service: [`settled`] asks it
 //! at the start of the next command, before anything signs in with either.
 
-use super::reinstating::{reinstated, Reinstated};
-use crate::app::targets::{
-    forget_secret, hosted, record_secret, recorded_secret, refused_now, refused_since, MediaServer,
-};
+use super::reinstating::{Reinstated, reinstated};
 use crate::app::Ctx;
+use crate::app::targets::{
+    MediaServer, forget_secret, hosted, record_secret, recorded_secret, refused_now, refused_since,
+};
 use crate::config;
 
 /// The name a replacement for `setting` is kept under until the service has taken it.

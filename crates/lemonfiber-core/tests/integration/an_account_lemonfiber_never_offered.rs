@@ -8,7 +8,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use crate::common::household::recorded_admin;
-use lemonfiber_core::app::{dispatch, Allowance, Command, Inviting, Outcome, Reissuing, Whom};
+use lemonfiber_core::app::{Allowance, Command, Inviting, Outcome, Reissuing, Whom, dispatch};
 use lemonfiber_core::config::Settings;
 use lemonfiber_core::instant::Instant;
 use lemonfiber_core::model::{HouseholdReport, Invitation, InvitationStanding, MemberStanding};

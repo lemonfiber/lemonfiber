@@ -1,4 +1,4 @@
-use super::{asking, read, NOTHING};
+use super::{NOTHING, asking, read};
 use lemonfiber_ports::docker::Presence;
 
 /// The two answers the whole check is built on, in the daemon's own words.

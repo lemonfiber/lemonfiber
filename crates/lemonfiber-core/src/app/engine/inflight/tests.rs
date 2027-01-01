@@ -3,8 +3,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use super::{
-    coming_down, in_flight, interrupting, said_interrupting, stopped_beside, Because, Clients,
-    InFlightReport, Unread,
+    Because, Clients, InFlightReport, Unread, coming_down, in_flight, interrupting,
+    said_interrupting, stopped_beside,
 };
 use crate::app::Ctx;
 use crate::config::{Protocols, Settings};
@@ -439,9 +439,11 @@ async fn a_stack_that_cannot_be_read_finds_nothing() {
 async fn a_form_the_stack_does_not_declare_finds_nothing() {
     let ctx = reaching(Fake::silent(), None);
 
-    assert!(in_flight(&ctx, &named(&["no-such-form"]), &[])
-        .await
-        .quiet());
+    assert!(
+        in_flight(&ctx, &named(&["no-such-form"]), &[])
+            .await
+            .quiet()
+    );
 }
 
 /// A plugin the bundle installs stops with the stack profile its bundle entry names,

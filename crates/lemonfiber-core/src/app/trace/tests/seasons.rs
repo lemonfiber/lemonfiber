@@ -70,9 +70,11 @@ fn a_grabbed_episode_the_queue_never_took_keeps_its_stall() {
     let report = assemble("Sonarr", "The Expanse", true, fragments);
     let coverage = report.coverage.unwrap_or_default();
     assert_eq!(outstanding(&coverage), vec![(1, 2, Stage::Grabbed)]);
-    assert!(Stage::Grabbed
-        .stall()
-        .is_some_and(|reason| reason.contains("download client never took it")));
+    assert!(
+        Stage::Grabbed
+            .stall()
+            .is_some_and(|reason| reason.contains("download client never took it"))
+    );
 }
 
 #[test]
@@ -94,10 +96,12 @@ fn unreadable_episodes_are_not_read_as_a_series_with_nothing_in_it() {
     fragments.reads.parts = false;
     let report = assemble("Sonarr", "The Expanse", true, fragments);
     assert_eq!(report.coverage, None);
-    assert!(report
-        .findings
-        .iter()
-        .any(|finding| finding.contains("episodes could not be read")));
+    assert!(
+        report
+            .findings
+            .iter()
+            .any(|finding| finding.contains("episodes could not be read"))
+    );
 }
 
 #[test]
@@ -136,10 +140,12 @@ async fn an_unreadable_episode_listing_leaves_the_rest_of_the_trace_standing() {
         .unwrap_or_default();
     assert!(report.matched);
     assert_eq!(report.coverage, None);
-    assert!(report
-        .findings
-        .iter()
-        .any(|finding| finding.contains("episodes could not be read")));
+    assert!(
+        report
+            .findings
+            .iter()
+            .any(|finding| finding.contains("episodes could not be read"))
+    );
 }
 
 #[tokio::test]

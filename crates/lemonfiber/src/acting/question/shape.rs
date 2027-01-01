@@ -13,7 +13,7 @@
 //! cap is a limit on what can be read in one sitting, and two slices landing on one
 //! file in a day does not make that file easier to read.
 
-use lemonfiber_api::read::table::{named, Wanted as Asking};
+use lemonfiber_api::read::table::{Wanted as Asking, named};
 use lemonfiber_api::refusal::Refusal;
 use lemonfiber_core::app::Command;
 

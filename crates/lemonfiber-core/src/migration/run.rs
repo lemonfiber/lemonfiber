@@ -11,7 +11,7 @@ use std::collections::BTreeSet;
 use std::path::PathBuf;
 
 use crate::error::Problem;
-use crate::migration::{surveyed, unread, Ours};
+use crate::migration::{Ours, surveyed, unread};
 use crate::model::MigrationReport;
 use crate::ports::docker::Container;
 use crate::ports::filesystem::StorageFacts;

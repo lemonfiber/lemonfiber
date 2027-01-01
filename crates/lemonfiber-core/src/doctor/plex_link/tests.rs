@@ -1,4 +1,4 @@
-use super::{Linked, PlexLinkCheck, CHECK};
+use super::{CHECK, Linked, PlexLinkCheck};
 use crate::doctor::{Check, Verdict};
 
 /// The link with `recorded` as the mode, the request service's own account named `own`

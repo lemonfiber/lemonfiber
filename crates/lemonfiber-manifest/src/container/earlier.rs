@@ -3,9 +3,9 @@
 
 use std::collections::BTreeMap;
 
-use super::values::{Secret, Value};
-use super::words::{is_variable, UNVARIABLE};
 use super::NAMESPACED;
+use super::values::{Secret, Value};
+use super::words::{UNVARIABLE, is_variable};
 
 /// One variable an earlier release kept a value under, and what names it in `was`.
 #[derive(Debug, Clone, PartialEq, Eq)]

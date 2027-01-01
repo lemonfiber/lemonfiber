@@ -45,9 +45,11 @@ fn a_platform_with_no_manager_is_told_what_to_do_instead() {
     let problem = Failure::Unhostable.problem();
     assert_eq!(problem.code.as_str(), "HOST-1");
     assert!(!problem.remedies.is_empty());
-    assert!(Failure::Unhostable
-        .to_string()
-        .contains("no service manager"));
+    assert!(
+        Failure::Unhostable
+            .to_string()
+            .contains("no service manager")
+    );
 }
 
 #[test]

@@ -4,12 +4,12 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use rcgen::{
     BasicConstraints, CertificateParams, CustomExtension, DistinguishedName, DnType,
-    ExtendedKeyUsagePurpose, IsCa, Issuer, KeyPair, PublicKeyData, SerialNumber, SigningKey,
-    PKCS_ECDSA_P256_SHA256,
+    ExtendedKeyUsagePurpose, IsCa, Issuer, KeyPair, PKCS_ECDSA_P256_SHA256, PublicKeyData,
+    SerialNumber, SigningKey,
 };
 
-use super::identity::AppIdentity;
 use super::PublicKey;
+use super::identity::AppIdentity;
 
 /// A moment every generated certificate is valid at.
 pub(crate) fn now() -> SystemTime {

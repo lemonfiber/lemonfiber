@@ -5,12 +5,12 @@ use lemonfiber_fixtures::household::Recognising;
 use lemonfiber_fixtures::ports::Chance;
 use lemonfiber_fixtures::typing::Typing;
 
-use super::{signed_in, Offered};
+use super::{Offered, signed_in};
+use crate::app::Ctx;
 use crate::app::admitting::{Admitted, AtHand};
 use crate::app::members::Stands;
-use crate::app::Ctx;
-use crate::error::codes::admit::{CHOOSE_FIRST, NOT_THE_PASSWORD, RESET_UNFINISHED, UNCONFIRMED};
 use crate::error::Problem;
+use crate::error::codes::admit::{CHOOSE_FIRST, NOT_THE_PASSWORD, RESET_UNFINISHED, UNCONFIRMED};
 use crate::ports::service::Household;
 use crate::test_support::{a_context, a_password};
 

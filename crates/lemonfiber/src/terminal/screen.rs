@@ -3,18 +3,18 @@
 //! The half both full-screen views share, and the whole of what neither of them can
 //! be tested through: a real device in raw mode and a blocking read of it.
 
-use std::io::{stdout, Stdout};
+use std::io::{Stdout, stdout};
 use std::time::Duration;
 
 use lemonfiber_core::dashboard::Snapshot;
+use ratatui::Terminal;
+use ratatui::crossterm::ExecutableCommand as _;
 use ratatui::crossterm::event::{self, Event, KeyEvent, KeyEventKind};
 use ratatui::crossterm::terminal::{
-    disable_raw_mode, enable_raw_mode, EnterAlternateScreen, LeaveAlternateScreen,
+    EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode,
 };
-use ratatui::crossterm::ExecutableCommand as _;
 use ratatui::layout::Rect;
 use ratatui::prelude::CrosstermBackend;
-use ratatui::Terminal;
 
 use crate::acting::Acting;
 use crate::logs::Viewer;

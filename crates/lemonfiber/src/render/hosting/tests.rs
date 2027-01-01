@@ -1,6 +1,6 @@
 use super::{
-    hosting, stands, underneath, Changed, HostedCommand, Hosting, HostingReport, StackReport,
-    StackSource,
+    Changed, HostedCommand, Hosting, HostingReport, StackReport, StackSource, hosting, stands,
+    underneath,
 };
 use lemonfiber_core::instant::Instant;
 use lemonfiber_core::model::{HostedWakes, MissedWake, WakesState};
@@ -167,9 +167,11 @@ fn a_removal_names_what_went_and_says_so_where_nothing_had_to() {
         }),
         ..a_report(Manager::Launchd, Vec::new())
     };
-    assert!(hosting(&nothing)
-        .text()
-        .contains("nothing was installed for watch"));
+    assert!(
+        hosting(&nothing)
+            .text()
+            .contains("nothing was installed for watch")
+    );
 }
 
 #[test]
@@ -216,9 +218,11 @@ fn a_rehearsal_says_what_it_would_do_and_never_that_it_did_it() {
         }),
         ..a_report(Manager::Launchd, Vec::new())
     };
-    assert!(hosting(&nothing)
-        .text()
-        .contains("nothing is installed for watch"));
+    assert!(
+        hosting(&nothing)
+            .text()
+            .contains("nothing is installed for watch")
+    );
 }
 
 #[test]

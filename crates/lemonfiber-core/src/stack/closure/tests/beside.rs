@@ -3,8 +3,8 @@
 
 use lemonfiber_manifest::{Manifest, Profile, Protocol};
 
-use super::super::{everything, resolve, Failure};
-use super::{named, STACK};
+use super::super::{Failure, everything, resolve};
+use super::{STACK, named};
 use crate::config::Protocols;
 
 /// The profile these cases run beside the forms.

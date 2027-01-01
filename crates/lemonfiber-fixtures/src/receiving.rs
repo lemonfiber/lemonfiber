@@ -260,13 +260,13 @@ fn forget_download_client(fake: &Receiving, id: &str) -> Result<(), Failure> {
                 service: "sonarr".to_owned(),
                 detail: "it takes no download client back".to_owned(),
                 behind: None,
-            })
+            });
         }
         Mode::PinsClients => {
             return Err(Failure::Refused {
                 service: "sonarr".to_owned(),
                 detail: "HTTP 409: indexers Nyaa, Tracker pinned to it".to_owned(),
-            })
+            });
         }
         _ => {}
     }

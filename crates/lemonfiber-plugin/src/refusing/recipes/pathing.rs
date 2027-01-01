@@ -5,9 +5,9 @@
 //! that is not a plain absolute path, with a code of its own, and a host an address
 //! would carry spelled other than as the manifest writes it.
 
-use crate::addressing::{address, Toward, Unaddressed};
-use crate::schema::{Manifest, Step};
 use crate::Violation;
+use crate::addressing::{Toward, Unaddressed, address};
+use crate::schema::{Manifest, Step};
 
 use super::whither;
 

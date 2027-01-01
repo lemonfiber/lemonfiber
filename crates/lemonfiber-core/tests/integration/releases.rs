@@ -19,7 +19,7 @@ use lemonfiber_core::ports::media::TitleKind;
 use lemonfiber_core::ports::service::ReleaseProbe;
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_testing::adapted::Adapted;
-use lemonfiber_testing::curators::{answered, curating, unavailable, FILM, TELEVISION};
+use lemonfiber_testing::curators::{FILM, TELEVISION, answered, curating, unavailable};
 
 /// `curator`, filing `kind`, asked through its adapter answering `probe_releases` as
 /// `answer`.

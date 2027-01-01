@@ -3,8 +3,8 @@ use std::path::{Path, PathBuf};
 use lemonfiber_fixtures::ports::STAMPED;
 
 use super::{
-    area, plan, relocation, restored_areas, Compatibility, Existing, Grounds, Item, Manifest,
-    Member, Pace, Plan, Retention, Scope, SCHEMA,
+    Compatibility, Existing, Grounds, Item, Manifest, Member, Pace, Plan, Retention, SCHEMA, Scope,
+    area, plan, relocation, restored_areas,
 };
 use crate::config::paths::Paths;
 use crate::instant::Instant;
@@ -170,10 +170,11 @@ fn what_a_manifest_says_its_service_rebuilds_is_left_out_beside_the_table() {
         },
         &declared,
     );
-    assert!(one
-        .items
-        .iter()
-        .all(|item| item.left_out == vec![PathBuf::from("cache/thumbnails")]));
+    assert!(
+        one.items
+            .iter()
+            .all(|item| item.left_out == vec![PathBuf::from("cache/thumbnails")])
+    );
 }
 
 #[test]

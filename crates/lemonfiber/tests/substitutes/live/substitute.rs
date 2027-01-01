@@ -9,7 +9,7 @@ use std::path::PathBuf;
 
 use lemonfiber_manifest::container::NAMESPACED;
 
-use super::core::{strings_under, Core, Ran, WITHHELD};
+use super::core::{Core, Ran, WITHHELD, strings_under};
 
 /// What every download capability is named under.
 const DOWNLOADS: &str = "download.";

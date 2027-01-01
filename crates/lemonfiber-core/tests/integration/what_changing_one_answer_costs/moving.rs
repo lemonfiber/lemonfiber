@@ -1,15 +1,15 @@
 //! Moving the data location, and what the library survives.
 
 use super::{
-    changing, common, env_at, held, library, over, reaching, refusal, remembering, stance,
-    stood_up, unkeyed, AGREED, DATA_ROOT, TORRENT, UNSAID,
+    AGREED, DATA_ROOT, TORRENT, UNSAID, changing, common, env_at, held, library, over, reaching,
+    refusal, remembering, stance, stood_up, unkeyed,
 };
 use lemonfiber_core::config::{Protocols, Settings};
 use lemonfiber_core::ports::service::RegisteredFolder;
 use lemonfiber_core::reconfigure::Stance;
 use lemonfiber_core::stack::Source;
 use lemonfiber_fixtures::http::Fake;
-use lemonfiber_testing::curators::{answered, curating, unavailable, FILM, TELEVISION};
+use lemonfiber_testing::curators::{FILM, TELEVISION, answered, curating, unavailable};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 

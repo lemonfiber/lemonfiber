@@ -1,7 +1,7 @@
 use base64::Engine as _;
 
 use super::super::Took;
-use super::asking::{answering, field, json, noted, recorded, sonarr, source, took, SERVED};
+use super::asking::{SERVED, answering, field, json, noted, recorded, sonarr, source, took};
 
 const GUARDED: &str = "recordings/sonarr/library-curate-guarded.json";
 const WANTED: &str = "recordings/sonarr/library-curate-wanted.json";

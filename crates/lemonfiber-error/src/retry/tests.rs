@@ -1,4 +1,4 @@
-use super::{again, is_persistent, said, ATTEMPTS};
+use super::{ATTEMPTS, again, is_persistent, said};
 
 #[test]
 fn the_first_failures_are_worth_another_go_and_the_last_is_not() {

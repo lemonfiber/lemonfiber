@@ -10,8 +10,8 @@ use crate::config::store::{self, Failure};
 use crate::config::{DATA_ROOT_KEY, NAS_EXPORT_KEY, NAS_HOST_KEY};
 use crate::instant::Instant;
 use crate::journal::{Change, Kind};
-use crate::plugin::first_party::{holds, TRUSTED};
 use crate::plugin::Installed;
+use crate::plugin::first_party::{TRUSTED, holds};
 
 use super::legacy;
 use super::secrets::Keeping;

@@ -9,7 +9,7 @@
 use async_trait::async_trait;
 
 use super::Failure;
-use crate::media::{Kind, BOOKS, MUSIC};
+use crate::media::{BOOKS, Kind, MUSIC};
 
 /// A kind of record a service holds, for carrying a setup across.
 ///

@@ -1,7 +1,7 @@
 use super::reported;
 use lemonfiber_error::codes::handoff::{NOBODY_NAMED, NOT_SET_UP};
 use lemonfiber_error::codes::life::ALREADY_WORKING;
-use lemonfiber_error::codes::pair::{NOT_SERVED, NO_ADDRESS, NO_CERTIFICATE};
+use lemonfiber_error::codes::pair::{NO_ADDRESS, NO_CERTIFICATE, NOT_SERVED};
 use lemonfiber_error::codes::serve;
 use lemonfiber_error::{Code, Problem, Remedy};
 

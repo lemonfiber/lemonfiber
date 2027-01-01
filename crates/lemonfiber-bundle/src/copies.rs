@@ -6,7 +6,7 @@ use std::fs::{File, FileType};
 use std::io::{Error, ErrorKind, Read as _};
 use std::path::Path;
 
-use crate::{Refused, EXTENSION, MANIFEST};
+use crate::{EXTENSION, MANIFEST, Refused};
 
 /// How many bytes of a file are hashed at a time.
 const PIECE: u64 = 64 * 1024;

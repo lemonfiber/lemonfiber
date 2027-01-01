@@ -7,8 +7,8 @@ use lemonfiber::archive::Tar;
 use lemonfiber_core::admission::Credential;
 use lemonfiber_core::app::Ctx;
 use lemonfiber_core::archive::Archiving;
-use lemonfiber_core::config::paths::Paths;
 use lemonfiber_core::config::Settings;
+use lemonfiber_core::config::paths::Paths;
 use lemonfiber_core::pass::{self, KEY_BYTES};
 use lemonfiber_core::plugin::configuration;
 use lemonfiber_core::ports::docker::{Health, Lifecycle};
@@ -24,13 +24,13 @@ use lemonfiber_fixtures::mounted::Drive;
 use lemonfiber_fixtures::passwords::a_password;
 use lemonfiber_fixtures::ports::{Chance, Stopped};
 use lemonfiber_fixtures::pulled::Pulled;
-use lemonfiber_fixtures::support::{spoke, Reporting, Scripted};
+use lemonfiber_fixtures::support::{Reporting, Scripted, spoke};
 use lemonfiber_fixtures::walking::Walking;
 use lemonfiber_testing::adapted;
 
 use crate::disk::kept;
 use crate::house::PARTS;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 /// Where every world writes the repository's stack, beneath its own directory.
 const STACK: &str = "stack";

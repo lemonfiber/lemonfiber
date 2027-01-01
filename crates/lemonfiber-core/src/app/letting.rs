@@ -17,12 +17,12 @@
 //! nothing and has no argument that could name one of these.
 
 use crate::error::codes::space::ANOTHER_OFFER;
-use crate::error::codes::space::NOTHING_TO_ASK;
 use crate::error::codes::space::NOT_HELD;
+use crate::error::codes::space::NOTHING_TO_ASK;
 use crate::error::codes::space::STILL_HELD;
 use crate::error::{Problem, Remedy, State};
 use crate::ports::service::Failure;
-use crate::space::letting::{offering, standing_of, Letting};
+use crate::space::letting::{Letting, offering, standing_of};
 use crate::space::waste;
 
 use super::Ctx;

@@ -6,7 +6,7 @@ use lemonfiber_fixtures::scratch::Scratch;
 
 use super::secrets::Keeping;
 use super::undoing::Undone;
-use super::{kept, named, Secrets, Settings, Source};
+use super::{Secrets, Settings, Source, kept, named};
 use crate::config::store::Failure;
 use crate::credential::fingerprint;
 
@@ -126,9 +126,10 @@ fn what_is_journalled_is_read_before_the_store_is_written() {
             held.keyed("second")
         )]
     );
-    assert!(held
-        .keyed("first")
-        .is_some_and(|keyed| keyed != fingerprint("first")));
+    assert!(
+        held.keyed("first")
+            .is_some_and(|keyed| keyed != fingerprint("first"))
+    );
     assert_eq!(value(&path, "komga:token").as_deref(), Some("first"));
 }
 

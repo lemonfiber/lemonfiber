@@ -7,7 +7,7 @@ use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 use crate::app::putting_back::{Left, Noted, Reversal, STILL_HOLDING};
-use crate::plugin::{configuration, mount_tree, Installed};
+use crate::plugin::{Installed, configuration, mount_tree};
 
 /// Whose files may lie where a plugin was removed.
 pub(super) struct Accounts<'a> {

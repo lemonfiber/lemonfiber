@@ -1,7 +1,7 @@
 use crate::adapter::{Release, Statement};
 use crate::capabilities::subtitles::fetch;
 use crate::wire::Kind;
-use crate::{capabilities, Named, Offered, Reasoned, Spoken};
+use crate::{Named, Offered, Reasoned, Spoken, capabilities};
 
 /// What the adapter of these tests refuses whatever is asked.
 const WITHHELD: &[Reasoned] = &[Reasoned {

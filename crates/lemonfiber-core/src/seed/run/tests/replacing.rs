@@ -6,10 +6,10 @@
 //! that asks is told anything new: what it comes to is what it came to, with the stand-in
 //! named and reached where the stand-in says.
 
-use super::super::connecting::{pairings, Connection, Unmade};
+use super::super::connecting::{Connection, Unmade, pairings};
 use crate::app::targets::MediaServer;
-use crate::plugin::first_party::FirstParty;
 use crate::plugin::Installed;
+use crate::plugin::first_party::FirstParty;
 use crate::wiring::{Chosen, Filler, Fillers};
 use lemonfiber_manifest::container::Network;
 

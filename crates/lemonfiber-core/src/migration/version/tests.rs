@@ -1,4 +1,4 @@
-use super::{against, among_versions, step, Jump, Standing};
+use super::{Jump, Standing, against, among_versions, step};
 
 #[test]
 fn a_build_cut_ahead_of_a_release_precedes_it() {

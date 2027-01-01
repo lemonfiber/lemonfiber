@@ -20,10 +20,10 @@ use lemonfiber_contract::capabilities::download::torrent;
 use lemonfiber_core::doctor::vpn::TUNNEL_UP;
 use lemonfiber_manifest::container::NAMESPACED;
 
-use super::core::{strings_under, Core};
+use super::core::{Core, strings_under};
 use super::{
-    bridged, carried, container, declared, provider, providing, started, step, undone, waited,
-    Asked, Substitution, TORRENT,
+    Asked, Substitution, TORRENT, bridged, carried, container, declared, provider, providing,
+    started, step, undone, waited,
 };
 
 /// The image the peer runs, and every look from inside the guard's network namespace,

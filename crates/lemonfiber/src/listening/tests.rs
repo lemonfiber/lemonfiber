@@ -6,14 +6,14 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use lemonfiber_core::app::Ctx;
-use lemonfiber_core::certificate::{kept_or_made, Kept};
+use lemonfiber_core::certificate::{Kept, kept_or_made};
 use lemonfiber_core::config::Settings;
 use lemonfiber_core::listener::{Listens as _, Untaken};
 use lemonfiber_core::ports::digest::sha256;
 use lemonfiber_fixtures::scratch::Scratch;
 use tokio::net::TcpStream;
 
-use super::{Sockets, LIMITS};
+use super::{LIMITS, Sockets};
 
 /// The key the core minted for the renderer in these cases.
 const KEY: &str = "a-key-minted-for-the-renderer-alone";

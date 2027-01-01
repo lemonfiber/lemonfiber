@@ -1,11 +1,11 @@
-use super::contributing::{present, Held};
+use super::contributing::{Held, present};
 use super::violations;
-use crate::extension::POINTS;
-use crate::vocabulary::carried;
-use crate::vocabulary::Constraint;
-use crate::vocabulary::Removed;
 use crate::Expect;
 use crate::Manifest;
+use crate::extension::POINTS;
+use crate::vocabulary::Constraint;
+use crate::vocabulary::Removed;
+use crate::vocabulary::carried;
 
 /// The identities the doctor's register holds in these tests.
 ///

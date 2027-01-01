@@ -1,7 +1,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use super::{Hiding, AGAIN, UNREAD};
+use super::{AGAIN, Hiding, UNREAD};
 use crate::app::Ctx;
 use crate::config::paths::SECRETS;
 use crate::ports::docker::{LogLine, Stream};

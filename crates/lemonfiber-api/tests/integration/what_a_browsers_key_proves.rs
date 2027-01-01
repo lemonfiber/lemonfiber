@@ -6,10 +6,10 @@ use base64::Engine as _;
 use lemonfiber_core::device_keys::assertion::challenge as handed;
 use lemonfiber_core::device_keys::proof::Mint;
 use ring::rand::SystemRandom;
-use ring::signature::{EcdsaKeyPair, KeyPair as _, ECDSA_P256_SHA256_ASN1_SIGNING};
+use ring::signature::{ECDSA_P256_SHA256_ASN1_SIGNING, EcdsaKeyPair, KeyPair as _};
 
 use crate::door::*;
-use crate::what_a_key_admits::{code, sent, HERE, NEXT_DOOR};
+use crate::what_a_key_admits::{HERE, NEXT_DOOR, code, sent};
 
 /// The console as a browser on this machine names it.
 const CONSOLE: &str = "http://localhost:8471";

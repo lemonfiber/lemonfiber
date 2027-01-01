@@ -12,7 +12,7 @@
 
 use crate::config::store::is_secret;
 use crate::instant::Instant;
-use crate::journal::{is_sealed, Change, Kind};
+use crate::journal::{Change, Kind, is_sealed};
 
 mod refused;
 use refused::{

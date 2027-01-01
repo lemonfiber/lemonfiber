@@ -1,8 +1,8 @@
 //! What the request service tells the household about, as lemonfiber wants it, as the
 //! service holds it, and as the record keeps it.
 
-use super::super::drift::{reconcile, Observed};
-use super::super::{unreached, unread, Requests, State, Wiring};
+use super::super::drift::{Observed, reconcile};
+use super::super::{Requests, State, Wiring, unreached, unread};
 use crate::baseline::Record;
 use crate::ports::service::{Occasion, Telling};
 

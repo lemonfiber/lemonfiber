@@ -7,19 +7,19 @@
 
 use std::process::ExitCode;
 
-use lemonfiber_core::app::{dispatch, Command, Ctx, Diagnosing, Outcome};
+use lemonfiber_core::PRODUCT;
+use lemonfiber_core::app::{Command, Ctx, Diagnosing, Outcome, dispatch};
 use lemonfiber_core::docker::Condition;
 use lemonfiber_core::doctor::autostart::CHECK as AUTOSTART;
 use lemonfiber_core::doctor::{Category, Finding, Narrowing, Overall};
 use lemonfiber_core::model::DoctorReport;
-use lemonfiber_core::PRODUCT;
 
 use crate::engine::{dispatched, pull_showing};
-use crate::exit::{complain, settled, PREFLIGHT};
-use crate::render::{render, Lines};
+use crate::exit::{PREFLIGHT, complain, settled};
+use crate::render::{Lines, render};
 
 use super::first_content;
-use super::{door, Surface};
+use super::{Surface, door};
 use crate::say::{complain, say};
 
 /// The form setup brings up once the answers are applied.

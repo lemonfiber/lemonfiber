@@ -11,13 +11,13 @@ use promql_parser::parser::token::{
 };
 use promql_parser::parser::{AggregateExpr, Expr, LabelModifier};
 
+use super::Refused;
 use super::binary::go_quote;
-use super::eval::{failed, Evaluator, Gathered};
+use super::eval::{Evaluator, Gathered, failed};
 use super::quantile::quantile;
 use super::value::{
-    go_format, go_format_v, go_int64, is_metadata, kahan_inc, Sample, Series, Value,
+    Sample, Series, Value, go_format, go_format_v, go_int64, is_metadata, kahan_inc,
 };
-use super::Refused;
 use crate::labels::Labels;
 
 /// How series are grouped: by these labels only, or without these and the name.

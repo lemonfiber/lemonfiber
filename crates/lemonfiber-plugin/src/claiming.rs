@@ -20,13 +20,13 @@ mod contributing;
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use crate::Violation;
 use crate::schema::{Claim, ClaimProbe, Expect, Manifest, Service};
 use crate::vocabulary::{
     self, Capability, Constraint, Credential, Probe, ProbeKind, Removed, Requirement,
 };
-use crate::Violation;
 
-pub use bundled::{bundled, Bundled};
+pub use bundled::{Bundled, bundled};
 
 /// Everything a manifest declares that the two published vocabularies refuse.
 ///

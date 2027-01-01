@@ -17,7 +17,7 @@
 
 use std::collections::BTreeMap;
 
-use lemonfiber_fixtures::parts::{owned, OWNED};
+use lemonfiber_fixtures::parts::{OWNED, owned};
 
 use crate::source_tree::{crates_that_ship, in_a_crate_that_ships, shipped};
 

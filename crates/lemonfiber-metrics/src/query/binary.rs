@@ -6,15 +6,15 @@ use std::fmt::Write as _;
 
 use promql_parser::label::Labels as Names;
 use promql_parser::parser::token::{
-    TokenType, T_ADD, T_ATAN2, T_DIV, T_EQLC, T_GTE, T_GTR, T_LAND, T_LOR, T_LSS, T_LTE, T_LUNLESS,
-    T_MOD, T_MUL, T_NEQ, T_POW, T_SUB,
+    T_ADD, T_ATAN2, T_DIV, T_EQLC, T_GTE, T_GTR, T_LAND, T_LOR, T_LSS, T_LTE, T_LUNLESS, T_MOD,
+    T_MUL, T_NEQ, T_POW, T_SUB, TokenType,
 };
 use promql_parser::parser::value::ValueType;
 use promql_parser::parser::{BinModifier, BinaryExpr, LabelModifier, VectorMatchCardinality};
 
-use super::eval::{constant, failed, Evaluator};
-use super::value::{is_metadata, nameless, Sample, Value};
 use super::Refused;
+use super::eval::{Evaluator, constant, failed};
+use super::value::{Sample, Value, is_metadata, nameless};
 use crate::labels::Labels;
 
 /// What `binary` answers at every step.

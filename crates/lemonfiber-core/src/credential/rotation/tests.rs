@@ -82,14 +82,18 @@ fn a_consumer_that_could_not_be_updated_is_named_rather_than_passed_over() {
 #[test]
 fn a_consumer_waiting_on_one_more_step_counts_as_carrying_the_replacement() {
     assert!(Reach::Updated.carried());
-    assert!(Reach::Pending {
-        detail: "lemonfiber restart torrent".to_owned()
-    }
-    .carried());
-    assert!(!Reach::Failed {
-        detail: "did not answer".into()
-    }
-    .carried());
+    assert!(
+        Reach::Pending {
+            detail: "lemonfiber restart torrent".to_owned()
+        }
+        .carried()
+    );
+    assert!(
+        !Reach::Failed {
+            detail: "did not answer".into()
+        }
+        .carried()
+    );
 }
 
 #[test]

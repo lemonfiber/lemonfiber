@@ -1,4 +1,4 @@
-use super::{brought, left_out, needed_by, standings, Standing};
+use super::{Standing, brought, left_out, needed_by, standings};
 use crate::config::Protocols;
 use crate::docker::{Criticality, Service, State};
 use crate::plugin::{Beside, Profiled};
@@ -459,7 +459,9 @@ fn a_form_nothing_counts_for_is_not_up() {
     }
     let none = Beside::default();
     assert!(brought(&manifest, Protocols::both(), &none, &held).is_empty());
-    assert!(standings(&manifest, Protocols::both(), &none, &held)
-        .iter()
-        .all(|(_, standing)| *standing == Standing::Available));
+    assert!(
+        standings(&manifest, Protocols::both(), &none, &held)
+            .iter()
+            .all(|(_, standing)| *standing == Standing::Available)
+    );
 }

@@ -20,7 +20,7 @@
 
 use std::collections::BTreeSet;
 
-use schemars::{schema_for, Schema};
+use schemars::{Schema, schema_for};
 use serde_json::Value as Json;
 use toml::Value as Toml;
 
@@ -231,21 +231,21 @@ fn alternatives(
 
 /// A whole number against the range the schema permits.
 fn bounded(number: i64, schema: &Json, at: &str, found: &mut Vec<Violation>) {
-    if let Some(least) = schema.get("minimum").and_then(Json::as_i64) {
-        if number < least {
-            found.push(Violation {
-                location: at.to_owned(),
-                message: format!("{number} is below the least this may be, {least}"),
-            });
-        }
+    if let Some(least) = schema.get("minimum").and_then(Json::as_i64)
+        && number < least
+    {
+        found.push(Violation {
+            location: at.to_owned(),
+            message: format!("{number} is below the least this may be, {least}"),
+        });
     }
-    if let Some(most) = schema.get("maximum").and_then(Json::as_i64) {
-        if number > most {
-            found.push(Violation {
-                location: at.to_owned(),
-                message: format!("{number} is above the most this may be, {most}"),
-            });
-        }
+    if let Some(most) = schema.get("maximum").and_then(Json::as_i64)
+        && number > most
+    {
+        found.push(Violation {
+            location: at.to_owned(),
+            message: format!("{number} is above the most this may be, {most}"),
+        });
     }
 }
 

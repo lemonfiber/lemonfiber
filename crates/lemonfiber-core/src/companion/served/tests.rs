@@ -1,6 +1,6 @@
 use lemonfiber_fixtures::scratch::Scratch;
 
-use super::{last, record, unwritten, Served, FILE, UNWRITTEN};
+use super::{FILE, Served, UNWRITTEN, last, record, unwritten};
 
 /// What a run wrote is what pairing reads back.
 #[test]

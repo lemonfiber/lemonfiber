@@ -22,8 +22,8 @@ mod following;
 
 pub(super) use following::regate;
 
-use super::minted;
 use super::Ctx;
+use super::minted;
 use crate::app::gating;
 use crate::app::targets::{MediaServer, Pairing};
 use crate::app_keys::GATE_APP;
@@ -344,10 +344,8 @@ async fn kept(
             ours: Some(minted::count(GATE_APP, 1)),
         };
     }
-    if moved {
-        if let Err(failure) = gate.admit(wanted).await {
-            return unadmitted(&failure);
-        }
+    if moved && let Err(failure) = gate.admit(wanted).await {
+        return unadmitted(&failure);
     }
     minted::revoking(client, others).await
 }

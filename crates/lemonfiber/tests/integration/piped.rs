@@ -89,10 +89,10 @@ fn spoken(text: &str) -> Vec<&str> {
 fn written_twice(text: &str) -> Vec<String> {
     let mut again: Vec<String> = Vec::new();
     for pair in spoken(text).windows(2) {
-        if let [before, then] = pair {
-            if before == then {
-                again.push((*before).to_owned());
-            }
+        if let [before, then] = pair
+            && before == then
+        {
+            again.push((*before).to_owned());
         }
     }
     again

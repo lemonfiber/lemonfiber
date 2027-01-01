@@ -11,18 +11,18 @@ use std::time::Duration;
 use async_trait::async_trait;
 use lemonfiber_core::app::surfacing::Answer;
 use lemonfiber_core::app::{
-    dispatch, Command, Ctx, Exporting, Outcome, Polled, ReadingLogs, Surfacing,
+    Command, Ctx, Exporting, Outcome, Polled, ReadingLogs, Surfacing, dispatch,
 };
 use lemonfiber_core::docker::State;
 use lemonfiber_core::ports::docker::LogLine;
 use lemonfiber_core::ports::{Arrival, Narrator};
 use tokio::sync::mpsc::{Receiver, Sender};
-use tokio::sync::{oneshot, Mutex};
+use tokio::sync::{Mutex, oneshot};
 use tokio::task::{JoinHandle, JoinSet};
 
-use super::screen::{drawing, read_keyboard, Screen};
+use super::screen::{Screen, drawing, read_keyboard};
 use crate::exit::complain;
-use crate::logs::{colours, sampled, wanted, Asked, Press, Viewer};
+use crate::logs::{Asked, Press, Viewer, colours, sampled, wanted};
 use crate::say::complain;
 
 /// How often the viewer asks the engine what each service is doing.

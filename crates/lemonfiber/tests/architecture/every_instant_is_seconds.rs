@@ -64,10 +64,11 @@ fn is_text(schema: &serde_json::Map<String, Value>) -> bool {
 fn walk(node: &Value, definition: &str, field: &str, found: &mut Vec<(String, String)>) {
     match node {
         Value::Object(map) => {
-            if let Some(Value::String(description)) = map.get("description") {
-                if is_text(map) && described_as_an_instant(description) {
-                    found.push((definition.to_owned(), field.to_owned()));
-                }
+            if let Some(Value::String(description)) = map.get("description")
+                && is_text(map)
+                && described_as_an_instant(description)
+            {
+                found.push((definition.to_owned(), field.to_owned()));
             }
             for (key, value) in map {
                 match (key.as_str(), value) {

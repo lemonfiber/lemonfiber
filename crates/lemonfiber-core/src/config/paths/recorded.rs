@@ -3,7 +3,7 @@
 
 use std::path::PathBuf;
 
-use super::{Paths, METRICS_RENDERER, STACK_LISTENER};
+use super::{METRICS_RENDERER, Paths, STACK_LISTENER};
 
 impl Paths {
     /// Where the record of viewing is kept: a file a day, and what the recorder keeps of

@@ -1,7 +1,7 @@
-use super::{listing, substituting, wiring, CANNOT_FILL, CHOICE_UNWRITABLE};
+use super::{CANNOT_FILL, CHOICE_UNWRITABLE, listing, substituting, wiring};
 use crate::app::{Filling, Linking, Outcome};
 use crate::error::codes::wire::{ALREADY_FILLS, NOTHING_ASKS};
-use crate::wiring::{Reaches, FILLS_KEY};
+use crate::wiring::{FILLS_KEY, Reaches};
 
 /// A scratch layout with somewhere to keep a setting and somewhere to keep a
 /// journal, which is what a substitution needs and a listing does not.
@@ -428,9 +428,11 @@ async fn a_reason_is_recorded_with_the_choice_and_read_back_beside_it() {
 #[tokio::test]
 async fn a_choice_with_nothing_said_writes_no_reasons() {
     let (ctx, at) = ctx("unreasoned");
-    assert!(agreed(&ctx, fill("indexer.search", "nzbhydra2"))
-        .await
-        .is_ok());
+    assert!(
+        agreed(&ctx, fill("indexer.search", "nzbhydra2"))
+            .await
+            .is_ok()
+    );
     assert_eq!(held(&at, crate::wiring::FILLS_WHY_KEY), None);
 }
 
@@ -460,15 +462,17 @@ async fn a_reason_that_cannot_be_recorded_is_refused() {
         assert_eq!(refused.map(|problem| problem.status()), Some(400));
     }
     let longest = "x".repeat(crate::wiring::REASON_MOST);
-    assert!(substituting(
-        &ctx,
-        &Filling {
-            reason: Some(longest),
-            ..fill("indexer.search", "nzbhydra2")
-        },
-    )
-    .await
-    .is_ok());
+    assert!(
+        substituting(
+            &ctx,
+            &Filling {
+                reason: Some(longest),
+                ..fill("indexer.search", "nzbhydra2")
+            },
+        )
+        .await
+        .is_ok()
+    );
     assert_eq!(recorded(&at), None);
 }
 
@@ -547,9 +551,11 @@ fn the_listing_carries_an_installed_plugins_ask_after_the_stacks_with_its_origin
         media_types: Vec::new(),
     }];
     let mut register = crate::plugin::Register::empty();
-    assert!(register
-        .record(crate::test_support::an_installed("subs", vec![asker]))
-        .is_ok());
+    assert!(
+        register
+            .record(crate::test_support::an_installed("subs", vec![asker]))
+            .is_ok()
+    );
     let written = register.to_json().unwrap_or_default();
     assert!(std::fs::write(at.join("config").join("plugins.json"), written).is_ok());
 
@@ -562,10 +568,12 @@ fn the_listing_carries_an_installed_plugins_ask_after_the_stacks_with_its_origin
         == crate::origin::Origin::Plugin {
             named: "subs".to_owned()
         }));
-    assert!(wired
-        .iter()
-        .take(theirs)
-        .all(|one| one.origin == crate::origin::Origin::Bundled));
+    assert!(
+        wired
+            .iter()
+            .take(theirs)
+            .all(|one| one.origin == crate::origin::Origin::Bundled)
+    );
     assert!(theirs > 0);
 }
 

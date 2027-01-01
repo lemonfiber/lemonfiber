@@ -7,7 +7,7 @@ use x509_parser::prelude::{FromDer, X509Certificate};
 use super::identified::{named, utf8_string};
 use super::logged::bound;
 use super::{
-    about, attested, attested_by, attested_under, root_of, Identity, Root, Window, TRUSTED_ROOT,
+    Identity, Root, TRUSTED_ROOT, Window, about, attested, attested_by, attested_under, root_of,
 };
 use crate::plugin::Provenance;
 use lemonfiber_ports::registry::{Image, Unanswerable};
@@ -418,8 +418,10 @@ fn a_payload_is_an_in_toto_statement_about_the_digest() {
         ),
         Err("its payload is not an in-toto statement".to_owned())
     );
-    assert!(about(b"not json", "sha256:ab")
-        .is_err_and(|why| why.starts_with("its statement is not readable")));
+    assert!(
+        about(b"not json", "sha256:ab")
+            .is_err_and(|why| why.starts_with("its statement is not readable"))
+    );
 }
 
 /// A certificate naming its issuer only in the older raw extension is read by it; one

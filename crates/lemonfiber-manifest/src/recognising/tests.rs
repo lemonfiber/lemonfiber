@@ -1,8 +1,8 @@
 use toml::Value;
 
-use super::{unrecognised, DECLARED, ON_PROFILE, ON_SERVICE};
-use crate::names::{scan, Closed};
+use super::{DECLARED, ON_PROFILE, ON_SERVICE, unrecognised};
 use crate::Manifest;
+use crate::names::{Closed, scan};
 
 /// A word no enumeration in the contract will ever hold.
 const UNKNOWABLE: &str = "zzz-not-a-name";

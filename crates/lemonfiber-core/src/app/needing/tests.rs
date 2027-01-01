@@ -1,6 +1,6 @@
 use lemonfiber_fixtures::scratch::Scratch;
 
-use super::{reached_by, NEEDED};
+use super::{NEEDED, reached_by};
 use crate::app::{Command, Shown, Viewing};
 use crate::test_support::{a_placed, an_installed};
 use crate::wiring::{Chosen, Fillers};

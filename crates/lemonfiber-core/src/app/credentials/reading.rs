@@ -13,9 +13,9 @@
 
 use lemonfiber_manifest::Service;
 
-use crate::app::targets::recorded_secret;
 use crate::app::Ctx;
-use crate::credential::{catalogue, fingerprint, Entry, Held, Origin, State};
+use crate::app::targets::recorded_secret;
+use crate::credential::{Entry, Held, Origin, State, catalogue, fingerprint};
 use crate::plugin::Installed;
 
 /// Where a credential lives when there is no settings file resolved to name.

@@ -5,8 +5,8 @@ use std::collections::BTreeSet;
 
 use lemonfiber_manifest::container::{Network, VIA};
 
-use crate::schema::{Manifest, Service};
 use crate::Violation;
+use crate::schema::{Manifest, Service};
 
 /// Whether `service` declaring `joins` keeps a network namespace of its own, and whether
 /// each sibling it names is another service of `manifest`, named once, that speaks,

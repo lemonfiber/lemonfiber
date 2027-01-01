@@ -1,4 +1,4 @@
-use super::super::{der, CERTIFIED};
+use super::super::{CERTIFIED, der};
 use super::made;
 
 #[test]

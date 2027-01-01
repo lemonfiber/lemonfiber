@@ -398,13 +398,17 @@ async fn the_moved_torrent_client_is_told_and_read_back_over_its_contract() {
         Some((&"qBittorrent completed folders".to_owned(), &State::Wired)),
         "{wirings:?}"
     );
-    assert!(handed.iter().all(|category| baseline
-        .expected(torrent::ADAPTER, &field(category))
-        .is_some_and(|recorded| recorded == completed(category))));
+    assert!(handed.iter().all(|category| {
+        baseline
+            .expected(torrent::ADAPTER, &field(category))
+            .is_some_and(|recorded| recorded == completed(category))
+    }));
     assert!(http.asked_for(torrent::operation("file_under")));
-    assert!(handed.iter().all(|category| completed_now
-        .get(category)
-        .is_some_and(|folders| folders.contains(&completed(category)))));
+    assert!(handed.iter().all(|category| {
+        completed_now
+            .get(category)
+            .is_some_and(|folders| folders.contains(&completed(category)))
+    }));
 }
 
 #[tokio::test]

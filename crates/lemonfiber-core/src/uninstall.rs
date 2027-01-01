@@ -26,9 +26,9 @@ use crate::error::codes::gone::{ANOTHER_READING, NEEDS_AGREEING};
 use serde::Serialize;
 
 pub use backups::{Backups, Marked};
-pub use foreign::{beside, ours, Foreign, Walked};
-pub use outside::{against, looked_for, Beside, Outside, EVERY as BESIDE};
-pub use tier::{Tier, EVERY as TIERS};
+pub use foreign::{Foreign, Walked, beside, ours};
+pub use outside::{Beside, EVERY as BESIDE, Outside, against, looked_for};
+pub use tier::{EVERY as TIERS, Tier};
 
 /// What sort of thing one line of a manifest is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, schemars::JsonSchema)]

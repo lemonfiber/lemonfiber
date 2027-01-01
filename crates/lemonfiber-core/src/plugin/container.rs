@@ -4,11 +4,11 @@
 use std::path::PathBuf;
 
 use lemonfiber_manifest::container::{
-    exposes, holds_pictures, inside, is_target, Mount, Reach, UserMode, Value,
+    Mount, Reach, UserMode, Value, exposes, holds_pictures, inside, is_target,
 };
 
 use super::installed::{Installed, Placed, Reached};
-use crate::project::entry::{self, literal, Tier, Unit};
+use crate::project::entry::{self, Tier, Unit, literal};
 
 /// The word in front of a plugin's id, which is the profile its services sit in.
 const PROFILE: &str = "plugin-";

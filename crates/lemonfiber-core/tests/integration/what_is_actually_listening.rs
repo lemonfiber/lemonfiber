@@ -432,7 +432,7 @@ async fn an_exposure_the_operator_wrote_down_is_reported_as_theirs() {
 /// one each leave the exposure reported as a failure.
 #[test]
 fn an_acknowledgement_that_says_nothing_is_not_one() {
-    use lemonfiber_core::config::{env::EnvFile, exposed_from_env, EXPOSED_KEY};
+    use lemonfiber_core::config::{EXPOSED_KEY, env::EnvFile, exposed_from_env};
 
     for written in [
         "sonarr",
@@ -508,9 +508,11 @@ async fn an_admin_service_its_fence_publishes_beyond_this_machine_is_a_failure_n
     .run()
     .await;
 
-    assert!(findings
-        .iter()
-        .any(|finding| matches!(finding.verdict, Verdict::Fail(_))));
+    assert!(
+        findings
+            .iter()
+            .any(|finding| matches!(finding.verdict, Verdict::Fail(_)))
+    );
     assert!(
         findings
             .iter()

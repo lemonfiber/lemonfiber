@@ -3,11 +3,11 @@ use lemonfiber_core::app::{Allowance, Command, Filling, Linking, QualityAction, 
 use lemonfiber_core::audio::Format;
 use lemonfiber_core::quality::Preset;
 
-use super::{alerts, diagnosing, moving, narrowed, walked};
 use super::{
-    bundling, configuration, credentials, hosting, household, invitation, letting, quality, queue,
-    reissued, restarting, sharing, traced, Destination, Hostable, Keeping, Queueing, Wanted,
+    Destination, Hostable, Keeping, Queueing, Wanted, bundling, configuration, credentials,
+    hosting, household, invitation, letting, quality, queue, reissued, restarting, sharing, traced,
 };
+use super::{alerts, diagnosing, moving, narrowed, walked};
 use crate::exit::USAGE;
 use lemonfiber::cli::{
     AlertCommand, Asked, Authoring, ConfigAction, HostingCommand, HouseholdCommand, Kept,
@@ -54,8 +54,8 @@ fn the_push_endpoint_commands_reach_the_core_as_the_operator_asks_them() {
 #[test]
 fn the_key_commands_reach_the_core_as_the_operator_asks_them() {
     use lemonfiber::cli::{KeyCommand, RawKey};
-    use lemonfiber_core::keys::run::Asked as Keyed;
     use lemonfiber_core::keys::Minter;
+    use lemonfiber_core::keys::run::Asked as Keyed;
     let minted = super::keyed(RawKey {
         action: KeyCommand::Mint {
             name: "ha".to_owned(),

@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use lemonfiber_fixtures::scratch::Scratch;
 
@@ -9,7 +9,7 @@ use crate::app::Ctx;
 use crate::model::{LockedHow, MemberEntry};
 use crate::ports::service::{HoldAside, LockStanding, LockUntold, LockedOut, LockedOuts, Member};
 use crate::test_support::a_context;
-use crate::test_support::guards::{with_decline, Decline};
+use crate::test_support::guards::{Decline, with_decline};
 
 /// A stack of its own whose decline service is `decline`, where it runs one.
 fn a_house(decline: Option<Decline>) -> Ctx {

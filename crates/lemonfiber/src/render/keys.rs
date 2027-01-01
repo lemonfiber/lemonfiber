@@ -7,7 +7,7 @@
 use lemonfiber_core::app::Outcome;
 use lemonfiber_core::keys::{Claimed, Listed, Listing, Minted, State};
 
-use super::{qr, Lines};
+use super::{Lines, qr};
 
 /// What an operator is shown of a key just made, or of the claim one is collected with.
 pub(super) fn made(outcome: &Outcome) -> Lines {

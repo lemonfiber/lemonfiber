@@ -3,14 +3,14 @@
 
 use lemonfiber_contract::capabilities::subtitles::fetch;
 
-use super::super::curating::curated;
 use super::super::Ctx;
-use super::{takes, Watching};
+use super::super::curating::curated;
+use super::{Watching, takes};
 use crate::config::held::Hold;
 use crate::model::{FetchOutcome, ItemFetched};
 use crate::ports::service::Pipeline as _;
 use crate::ports::service::{
-    Failure, SubtitleLanguages, SubtitledItem, SubtitlesFetched, SUBTITLE_TEXT_IDS,
+    Failure, SUBTITLE_TEXT_IDS, SubtitleLanguages, SubtitledItem, SubtitlesFetched,
 };
 use crate::wiring::Fillers;
 

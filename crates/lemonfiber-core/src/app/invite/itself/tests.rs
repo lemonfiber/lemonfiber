@@ -5,7 +5,7 @@ use lemonfiber_fixtures::http::Fake;
 use super::signs_in_itself;
 use crate::app::command::Whom;
 use crate::app::standing::Unserved;
-use crate::app::{dispatch, Command, Ctx, Filling, Linking, Outcome};
+use crate::app::{Command, Ctx, Filling, Linking, Outcome, dispatch};
 use crate::error::codes::invite::SIGNS_IN_ITSELF;
 use crate::wiring::FILLS_KEY;
 

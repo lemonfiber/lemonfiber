@@ -12,9 +12,9 @@
 
 use std::collections::BTreeSet;
 
+use crate::Violation;
 use crate::claiming;
 use crate::schema::{Bind, Manifest, Service};
-use crate::Violation;
 
 /// How the stack's own proxy and dashboard reach each service.
 ///

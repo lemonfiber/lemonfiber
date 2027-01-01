@@ -7,9 +7,9 @@ use lemonfiber_api::admission::coded::CODE;
 use lemonfiber_core::ports::service::Household;
 use lemonfiber_fixtures::household::Recognising;
 
+use crate::Seen;
 use crate::surface::Surface;
 use crate::world::World;
-use crate::Seen;
 
 /// A code asked for, and what it answered kept.
 pub(crate) async fn every(seen: &mut Seen) -> Option<()> {

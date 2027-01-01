@@ -27,14 +27,14 @@
 //! operator — and refuses where an image's signature holds against none of them.
 
 use lemonfiber_ports::registry::{Image, Offered, Unanswerable};
-use ring::signature::{UnparsedPublicKey, ECDSA_P256_SHA256_ASN1};
+use ring::signature::{ECDSA_P256_SHA256_ASN1, UnparsedPublicKey};
 use serde::{Deserialize, Serialize};
 
 mod based;
 mod keyless;
 
-pub use based::{based, Based, Basis};
-pub use keyless::{attested_by, certified_by, Identity};
+pub use based::{Based, Basis, based};
+pub use keyless::{Identity, attested_by, certified_by};
 
 /// What an SPKI-wrapped P-256 public key carries before the point itself.
 ///

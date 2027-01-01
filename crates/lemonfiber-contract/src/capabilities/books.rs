@@ -17,7 +17,7 @@ use lemonfiber_ports::service::{
     AskedWith, BookAsk, BookCurating, BookUnit, Candidate, Candidates,
 };
 
-use super::{wanted_and_forgotten, wire, FOLDER, NAMED, PROFILE};
+use super::{FOLDER, NAMED, PROFILE, wanted_and_forgotten, wire};
 use crate::conformance::Placeholder;
 
 /// How long a curator asked for a book, an author or a series may take to answer: it

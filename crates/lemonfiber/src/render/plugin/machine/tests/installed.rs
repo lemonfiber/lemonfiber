@@ -397,9 +397,11 @@ fn what_an_adapter_runs_without_is_named_with_why_and_the_command_that_gives_it(
         "{listed}"
     );
     assert!(!listed.contains("takes      unhanded"), "{listed}");
-    assert!(super::super::answering::offered(&recorded("bare", None))
-        .text()
-        .is_empty());
+    assert!(
+        super::super::answering::offered(&recorded("bare", None))
+            .text()
+            .is_empty()
+    );
 }
 
 /// A rehearsal says it was not written in the same breath as what it settled.

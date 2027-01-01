@@ -9,7 +9,7 @@
 
 use super::attempts;
 use super::attempts::Entry;
-use crate::app::{conditions, Ctx};
+use crate::app::{Ctx, conditions};
 use crate::condition::Condition;
 use crate::repair::{self, Outcome, Repair};
 

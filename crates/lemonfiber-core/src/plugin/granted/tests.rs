@@ -1,4 +1,4 @@
-use super::{granting, Grant, Granting};
+use super::{Grant, Granting, granting};
 use crate::instant::Instant;
 
 #[test]

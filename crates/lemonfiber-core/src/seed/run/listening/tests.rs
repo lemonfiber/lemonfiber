@@ -4,7 +4,7 @@ use lemonfiber_fixtures::scratch::Scratch;
 
 use super::{left, served};
 use crate::config::Settings;
-use crate::listener::{tests::wanting, Drawing};
+use crate::listener::{Drawing, tests::wanting};
 use crate::seed::State;
 
 /// A machine keeping its configuration under a directory of its own, whose stack holds

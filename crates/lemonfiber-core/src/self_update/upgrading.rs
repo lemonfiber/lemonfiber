@@ -12,7 +12,7 @@
 //! naming no version would be a command that fails. Where the version cannot be
 //! read, nothing is printed rather than something that will not work.
 
-use crate::migration::version::{among_versions, Standing};
+use crate::migration::version::{Standing, among_versions};
 
 use super::installed::Installed;
 

@@ -7,12 +7,12 @@ use lemonfiber_core::model::{Invitation, WayIn};
 use lemonfiber_core::ports::docker::Lifecycle;
 use lemonfiber_core::ports::service::{HoldAside, LockStanding, LockedOut, LockedOuts, Member};
 use lemonfiber_fixtures::http::Answer;
-use lemonfiber_fixtures::ports::{moment, HOUR};
+use lemonfiber_fixtures::ports::{HOUR, moment};
 use lemonfiber_testing::guards::DECLINE;
 use lemonfiber_testing::media;
 use lemonfiber_testing::requests::REQUESTS;
 
-use crate::common::losing::{changing, Home};
+use crate::common::losing::{Home, changing};
 
 /// The code `refused` was refused with.
 fn code(refused: Result<Invitation, Box<Problem>>) -> String {
@@ -398,10 +398,12 @@ async fn an_account_that_was_not_made_leaves_nothing_on_record() {
 
     let refused = home.invite().await.err();
 
-    assert!(refused.is_some_and(|problem| problem
-        .remedies
-        .iter()
-        .all(|remedy| !remedy.action.contains("may have been made all the same"))));
+    assert!(refused.is_some_and(|problem| {
+        problem
+            .remedies
+            .iter()
+            .all(|remedy| !remedy.action.contains("may have been made all the same"))
+    }));
     let kept = std::fs::read_to_string(home.env.with_file_name("invitations.json"));
     assert!(
         kept.as_ref().is_ok_and(|kept| !kept.contains("ana")),

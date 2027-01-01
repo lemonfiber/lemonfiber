@@ -6,13 +6,13 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::app::{record, Ctx};
+use crate::app::{Ctx, record};
 use crate::config::paths::ACCESSES as RECORD;
 use crate::instant::Instant;
 use crate::invitation::Offers;
 use crate::ports::service::{Claims, Household, Member, PasswordsChanged};
 
-use super::{on_record, taken_up, Access, Accesses, Answered, Chosen, OnRecord, TakenUp, Tried};
+use super::{Access, Accesses, Answered, Chosen, OnRecord, TakenUp, Tried, on_record, taken_up};
 
 /// How one account stands.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -289,11 +289,11 @@ fn marked(mut account: Member, held: &OnRecord) -> Member {
         .of(&account.id)
         .and_then(|access| access.tried.as_ref());
     let left = tried.and_then(|tried| Some((tried, tried.left?)));
-    if let Some((tried, left)) = left {
-        if account.last_seen.max(account.last_signed_in) <= Some(left) {
-            account.last_seen = tried.active_before;
-            account.last_signed_in = tried.signed_in_before;
-        }
+    if let Some((tried, left)) = left
+        && account.last_seen.max(account.last_signed_in) <= Some(left)
+    {
+        account.last_seen = tried.active_before;
+        account.last_signed_in = tried.signed_in_before;
     }
     account
 }

@@ -1,4 +1,4 @@
-use super::{Shape, State, Step, LARGE};
+use super::{LARGE, Shape, State, Step};
 
 #[test]
 fn the_walk_is_offered_before_it_is_anything_else() {

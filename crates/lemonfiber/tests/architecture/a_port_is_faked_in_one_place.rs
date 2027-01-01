@@ -248,19 +248,19 @@ impl<'ast> Visit<'ast> for Implemented<'_> {
     }
 
     fn visit_item_impl(&mut self, item: &'ast syn::ItemImpl) {
-        if let Some((path, _)) = &item.trait_ {
-            if let Some(port) = self.is_port(path) {
-                let standing_in = match item.self_ty.as_ref() {
-                    syn::Type::Path(named) => named
-                        .path
-                        .segments
-                        .last()
-                        .map_or_else(String::new, |segment| segment.ident.to_string()),
-                    _ => String::new(),
-                };
-                self.found
-                    .push((port, standing_in, self.depth > 0 || gated(&item.attrs)));
-            }
+        if let Some((path, _)) = &item.trait_
+            && let Some(port) = self.is_port(path)
+        {
+            let standing_in = match item.self_ty.as_ref() {
+                syn::Type::Path(named) => named
+                    .path
+                    .segments
+                    .last()
+                    .map_or_else(String::new, |segment| segment.ident.to_string()),
+                _ => String::new(),
+            };
+            self.found
+                .push((port, standing_in, self.depth > 0 || gated(&item.attrs)));
         }
         syn::visit::visit_item_impl(self, item);
     }

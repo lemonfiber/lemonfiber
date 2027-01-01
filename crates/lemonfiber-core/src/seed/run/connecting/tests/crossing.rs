@@ -1,7 +1,7 @@
 //! Every credential a connection carries crosses one gate, whoever the asker and the
 //! filler belong to.
 
-use super::super::{made, Connection, Unmade};
+use super::super::{Connection, Unmade, made};
 use lemonfiber_contract::capabilities::library::curate;
 use lemonfiber_contract::capabilities::request::intake;
 

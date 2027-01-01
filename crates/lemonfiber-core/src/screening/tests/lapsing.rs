@@ -4,9 +4,9 @@ use std::sync::Arc;
 
 use lemonfiber_fixtures::http::Fake as Transport;
 
-use super::{asked, ctx_over, for_the_phone, server, session, PHONE};
+use super::{PHONE, asked, ctx_over, for_the_phone, server, session};
 use crate::app::Ctx;
-use crate::ports::service::{Session, PLAYER};
+use crate::ports::service::{PLAYER, Session};
 use crate::screening::{lapsed, leaving, signed_in_as, viewed};
 use crate::test_support::media;
 
@@ -90,9 +90,11 @@ async fn a_lapsed_grant_ends_only_the_sessions_the_core_opened_and_forgets_them(
     keeping(&ctx, &adas("2020-01-01", &["0a", "0b"]));
     lapsed(&ctx).await;
     assert_eq!(signed_out(&transport), vec!["0a", "0b"]);
-    assert!(!asked(&transport)
-        .iter()
-        .any(|(operation, _)| operation == "sessions"));
+    assert!(
+        !asked(&transport)
+            .iter()
+            .any(|(operation, _)| operation == "sessions")
+    );
     assert_eq!(kept(&ctx).as_deref().map(str::trim), Some("{}"));
 }
 

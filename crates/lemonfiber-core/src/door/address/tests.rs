@@ -1,5 +1,5 @@
 use super::{
-    address, publishes_a_name, reached_at, reaches_the_household, Address, Place, MAY_CHANGE,
+    Address, MAY_CHANGE, Place, address, publishes_a_name, reached_at, reaches_the_household,
 };
 use crate::platform::Environment;
 
@@ -161,7 +161,7 @@ fn a_proxied_service_is_reached_at_its_label_in_front_of_a_real_domain() {
 /// domain nor that port, there is none.
 #[test]
 fn a_service_through_the_proxy_is_reached_by_name_else_at_the_proxy_port() {
-    use super::{through_proxy, Place};
+    use super::{Place, through_proxy};
 
     let place = |domain| Place {
         named: Some("kitchen-nas"),

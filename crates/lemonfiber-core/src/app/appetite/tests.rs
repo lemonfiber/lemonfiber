@@ -2,8 +2,8 @@ use super::{alerts, record, recorded};
 use crate::alert::{Appetite, Wants};
 use crate::app::AlertAction;
 use crate::model::AlertReport;
-use crate::test_support::a_context;
 use crate::test_support::Holds as _;
+use crate::test_support::a_context;
 
 /// The whole outcome as text, so a test can assert on the words in it without a
 /// branch for the shape it never has.

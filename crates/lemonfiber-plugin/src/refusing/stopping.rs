@@ -3,8 +3,8 @@
 
 use std::collections::BTreeSet;
 
-use crate::schema::Manifest;
 use crate::Violation;
+use crate::schema::Manifest;
 
 /// Every `[[reach]]` naming a host no recipe reaches outside the stack, one naming a host
 /// another already names, and one whose `stops` says nothing.

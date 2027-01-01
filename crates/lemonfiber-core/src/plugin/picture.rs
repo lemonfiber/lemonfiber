@@ -10,13 +10,13 @@
 use std::ops::RangeInclusive;
 use std::path::Path;
 
-use lemonfiber_manifest::container::{is_picture, PICTURES};
+use lemonfiber_manifest::container::{PICTURES, is_picture};
 use lemonfiber_plugin::{Manifest, Violation};
 
 use super::first_party::FirstParty;
 use crate::ports::filesystem::{Confined, Lying};
 
-use crate::screening::{Raster, RASTER};
+use crate::screening::{RASTER, Raster};
 
 /// The picture of a service that has none.
 pub(crate) const GENERIC: &str = "generic.png";

@@ -11,7 +11,7 @@
 //! on Friday is not helped by nineteen hours, and a figure to the hour is one that goes
 //! stale between being rendered and being read.
 
-use crate::instant::{Instant, DAY};
+use crate::instant::{DAY, Instant};
 
 /// How long a request may wait before the operator is reminded it is theirs to answer.
 ///

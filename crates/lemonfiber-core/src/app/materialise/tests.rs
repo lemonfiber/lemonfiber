@@ -138,9 +138,11 @@ fn a_reset_reverts_an_edited_file_to_lemonfibers_and_names_it() {
     let (_, reverted) = reset_stack(&DISK, source, Some(&into), Some(&record), &[])
         .unwrap_or((PathBuf::new(), Vec::new()));
     assert_eq!(reverted.len(), 1, "the reverted edit is named");
-    assert!(reverted
-        .first()
-        .is_some_and(|edit| edit.path == "compose.yaml"));
+    assert!(
+        reverted
+            .first()
+            .is_some_and(|edit| edit.path == "compose.yaml")
+    );
     // The edit is gone: the file is lemonfiber's own again.
     assert_eq!(read(&into.join("compose.yaml")), shipped);
     // And a following materialise sees no drift — the reset re-recorded it.

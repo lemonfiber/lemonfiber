@@ -5,18 +5,18 @@ use std::sync::Arc;
 use lemonfiber_api::events::dashboard::Dashboard;
 use lemonfiber_fixtures::passwords::a_password;
 use lemonfiber_fixtures::phones::{a_phone_key, a_phone_secret, a_waking_key};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use lemonfiber::cli::RawSetup;
-use lemonfiber::setting_up::{by_flags, SetupFlags};
-use lemonfiber_core::app::{dispatch, Command};
+use lemonfiber::setting_up::{SetupFlags, by_flags};
+use lemonfiber_core::app::{Command, dispatch};
 use lemonfiber_core::companion::Asked as Paired;
-use lemonfiber_core::config::paths::{Paths, PUSH_ENDPOINTS, SECRETS};
+use lemonfiber_core::config::paths::{PUSH_ENDPOINTS, Paths, SECRETS};
 
+use crate::Seen;
 use crate::companion;
 use crate::surface::Surface;
-use crate::world::{World, AT};
-use crate::Seen;
+use crate::world::{AT, World};
 
 /// Each route beside the reads and the actions, as it is asked, in order.
 fn every_route() -> Vec<(&'static str, &'static str, Option<Value>)> {

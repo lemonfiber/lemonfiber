@@ -1,7 +1,7 @@
-use super::{counted, estimated, limited, reported, waiting, worth_saying, Asked, Held};
+use super::{Asked, Held, counted, estimated, limited, reported, waiting, worth_saying};
 use crate::asking::{Policy, Standing};
 use crate::household::State;
-use crate::instant::{Instant, DAY};
+use crate::instant::{DAY, Instant};
 use crate::model::{HouseholdMember, MemberRequest};
 use crate::ports::media::Kind;
 use crate::ports::service::{Asking, Headroom, Left, Quota};
@@ -61,12 +61,14 @@ fn a_member_close_to_their_limit_is_named_before_they_run_out() {
 /// A member with room, and one nothing limits, are not mentioned.
 #[test]
 fn a_member_with_room_is_not_mentioned() {
-    assert!(worth_saying(
-        &[member(Some(holding(true, Some(20), 1)), &[])],
-        None,
-        false
-    )
-    .is_empty());
+    assert!(
+        worth_saying(
+            &[member(Some(holding(true, Some(20), 1)), &[])],
+            None,
+            false
+        )
+        .is_empty()
+    );
     assert!(worth_saying(&[member(Some(holding(true, None, 9)), &[])], None, false).is_empty());
     assert!(worth_saying(&[member(None, &[])], None, false).is_empty());
 }

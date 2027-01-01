@@ -229,9 +229,11 @@ async fn set_up_and_told(
         !asked.iter().any(|one| one.url.contains("/api/v1/")),
         "{asked:?}"
     );
-    assert!(records
-        .entry(CONTRACTED_REQUESTS, crate::seed::TELLING)
-        .is_some());
+    assert!(
+        records
+            .entry(CONTRACTED_REQUESTS, crate::seed::TELLING)
+            .is_some()
+    );
     assert!(records.entry("seerr", crate::seed::TELLING).is_none());
 }
 

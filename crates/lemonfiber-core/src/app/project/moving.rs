@@ -18,7 +18,7 @@ use crate::error::{Diagnose, Problem};
 use crate::instant::Instant;
 use crate::journal::{Change, Kind};
 use crate::ports::filesystem::{Confined, Lying};
-use crate::project::entry::{mounts, CONFIGURATION_TREE, MOUNT_TREE};
+use crate::project::entry::{CONFIGURATION_TREE, MOUNT_TREE, mounts};
 use crate::stack::Source;
 
 /// Move every stack service's mounted state from its configuration directory into its

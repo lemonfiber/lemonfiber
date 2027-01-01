@@ -1,5 +1,5 @@
-use super::{retried, settled, unanswered, UNANSWERED};
-use crate::seed::{Assessment, Report, State, Wiring, NOT_ANSWERING};
+use super::{UNANSWERED, retried, settled, unanswered};
+use crate::seed::{Assessment, NOT_ANSWERING, Report, State, Wiring};
 
 /// A connection named `connection` that came to `state`.
 fn one(connection: &str, state: State) -> Wiring {

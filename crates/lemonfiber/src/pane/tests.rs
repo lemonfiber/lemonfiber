@@ -1,8 +1,8 @@
 use super::{
-    explained_in, explaining, middle, room_on, showing, taught, taught_on, titled, SHORTEST, TITLES,
+    SHORTEST, TITLES, explained_in, explaining, middle, room_on, showing, taught, taught_on, titled,
 };
 use lemonfiber_core::acknowledged::Acknowledged;
-use lemonfiber_words::glossary::{mentioned, TERMS};
+use lemonfiber_words::glossary::{TERMS, mentioned};
 use ratatui::layout::Rect;
 use ratatui::prelude::{Line, Span};
 

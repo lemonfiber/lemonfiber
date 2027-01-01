@@ -1,7 +1,7 @@
 use lemonfiber_core::app::putting_back::{Became, Deleting, EVERYTHING};
 use lemonfiber_core::journal::{Action, Undo};
 
-use super::super::{reversed, Reversal};
+use super::super::{Reversal, reversed};
 use super::putting_back;
 
 /// The files a run deletes are named with their title and number, and with whatever brought

@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use lemonfiber_fixtures::http::{Answer, Fake as Transport};
 
-use super::{capitalised, wished, REFUSALS};
+use super::{REFUSALS, capitalised, wished};
 use crate::app::{Ctx, Outcome, Wishing};
 use crate::ports::docker::{Health, Lifecycle};
 use crate::ports::media::Kind;
@@ -14,8 +14,8 @@ use crate::ports::service::{
 };
 use crate::test_support::adapted::Adapted;
 use crate::test_support::curators::{FILM, TELEVISION};
-use crate::test_support::requests::{answered, intake, taken, unavailable, REQUESTS};
-use crate::test_support::{a_context, json, media, Reporting, SeedFs};
+use crate::test_support::requests::{REQUESTS, answered, intake, taken, unavailable};
+use crate::test_support::{Reporting, SeedFs, a_context, json, media};
 
 /// The household: Ada, whom nothing holds back; Bea, held to twelve with unrated titles
 /// held back; and Cy, held to twelve with unrated titles let through.

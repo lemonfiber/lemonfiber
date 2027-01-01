@@ -9,9 +9,9 @@
 
 use std::sync::Arc;
 
-use super::{record, Ctx};
-use crate::accesses::{self, taken_up, TakenUp};
-use crate::invitation::{on_record, Offer, Offers, RECORD};
+use super::{Ctx, record};
+use crate::accesses::{self, TakenUp, taken_up};
+use crate::invitation::{Offer, Offers, RECORD, on_record};
 use crate::ports::service::Household;
 
 /// The media server's household, opened from what the stack holds now.

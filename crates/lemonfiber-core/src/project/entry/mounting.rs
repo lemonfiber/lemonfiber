@@ -4,12 +4,12 @@
 //! allows it.
 
 use lemonfiber_manifest::container::{
-    is_source, is_target, lies_inside, shares_a_source, Mount, CONFIGURATION, PICTURES,
+    CONFIGURATION, Mount, PICTURES, is_source, is_target, lies_inside, shares_a_source,
 };
 
 use super::{
-    literal, operated, Unit, Values, CONFIGURATION_TREE, LIBRARY, LIBRARY_TARGET, LIBRARY_VOLUME,
-    MOUNT_TREE,
+    CONFIGURATION_TREE, LIBRARY, LIBRARY_TARGET, LIBRARY_VOLUME, MOUNT_TREE, Unit, Values, literal,
+    operated,
 };
 use crate::config::DATA_ROOT_KEY;
 
