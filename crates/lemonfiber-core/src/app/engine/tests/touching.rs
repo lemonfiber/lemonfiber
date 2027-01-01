@@ -93,16 +93,16 @@ async fn a_switch_to_a_form_keeps_the_adapters_it_holds_running() {
 
 #[tokio::test]
 async fn a_switch_away_from_a_form_stops_what_a_plugin_runs_with_it_alone() {
-    let (_dir, ctx) = machine("touching-left", running(&["komga"]));
-    let mut komga = an_installed("komga", vec![a_placed("komga", &[], None)]);
-    komga.forms = vec!["library".to_owned()];
-    recorded(&ctx, komga);
+    let (_dir, ctx) = machine("touching-left", running(&["kiosk"]));
+    let mut kiosk = an_installed("kiosk", vec![a_placed("kiosk", &[], None)]);
+    kiosk.forms = vec!["library".to_owned()];
+    recorded(&ctx, kiosk);
 
     let moved = switched(&ctx, "search").await;
     let kept = switched(&ctx, "library").await;
 
-    assert_eq!(moved.stopped, ["komga"]);
-    let profile = crate::plugin::profile("komga");
+    assert_eq!(moved.stopped, ["kiosk"]);
+    let profile = crate::plugin::profile("kiosk");
     assert!(
         moved
             .stop_command
@@ -110,7 +110,7 @@ async fn a_switch_away_from_a_form_stops_what_a_plugin_runs_with_it_alone() {
         "the profile it sits in is active for the stop"
     );
     assert_eq!(kept.stopped, Vec::<String>::new());
-    assert!(kept.kept.iter().any(|one| one == "komga"), "{kept:?}");
+    assert!(kept.kept.iter().any(|one| one == "kiosk"), "{kept:?}");
 }
 
 #[tokio::test]

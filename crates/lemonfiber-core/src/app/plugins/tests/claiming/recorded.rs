@@ -16,7 +16,7 @@ why   = "To have it ready"
 
 [[recipe.step]]
 id     = "prepare"
-call   = { method = "POST", to = "komga", path = "/api/prepare" }
+call   = { method = "POST", to = "kiosk", path = "/api/prepare" }
 expect = { status = 200 }
 
 [requires]
@@ -27,7 +27,7 @@ capabilities = ["recipe.run"]
 fn recorded(ctx: &crate::app::Ctx) -> Option<String> {
     let (baseline, _) = crate::seed::run::load_baseline(ctx).starting();
     baseline
-        .expected("komga", crate::seed::run::owning::FIELD)
+        .expected("kiosk", crate::seed::run::owning::FIELD)
         .map(str::to_owned)
 }
 
@@ -62,7 +62,7 @@ async fn a_plugin_removed_leaves_no_record_that_lemonfiber_holds_its_part() {
     assert!(installed.is_ok(), "{installed:?}");
     assert_eq!(recorded(&ctx).as_deref(), Some("ours"));
 
-    let removed = removing(&ctx, "komga").await;
+    let removed = removing(&ctx, "kiosk").await;
 
     assert!(removed.is_ok(), "{removed:?}");
     assert_eq!(recorded(&ctx), None);
@@ -71,7 +71,7 @@ async fn a_plugin_removed_leaves_no_record_that_lemonfiber_holds_its_part() {
 /// What a start of the part at `ctx`, whose adapter answers 500 to who holds it, asked.
 async fn silently_started(ctx: &mut crate::app::Ctx) -> Vec<crate::seed::run::owning::Asked> {
     ctx.seams.http = answering_claims(&["500"], "ours", 200) as Arc<dyn Http>;
-    let started = ["komga".to_owned()];
+    let started = ["kiosk".to_owned()];
     let Ok(asked) = crate::seed::run::owning::claimed_at_start(ctx, &started, (None, &[])).await
     else {
         unreachable!("what is installed could not be read")
@@ -86,7 +86,7 @@ async fn left_on_its_record(ctx: &mut crate::app::Ctx) -> bool {
     asked.len() == 1
         && asked
             .iter()
-            .all(|one| one.part == "komga" && one.unchecked().is_some() && one.unheld().is_none())
+            .all(|one| one.part == "kiosk" && one.unchecked().is_some() && one.unheld().is_none())
 }
 
 /// Whether a start of the part at `ctx`, whose adapter answers 500 to who holds it, stops
@@ -96,7 +96,7 @@ async fn stopped_unheld(ctx: &mut crate::app::Ctx) -> bool {
     asked.len() == 1
         && asked
             .iter()
-            .all(|one| one.part == "komga" && one.unheld().is_some())
+            .all(|one| one.part == "kiosk" && one.unheld().is_some())
 }
 
 /// The claiming plugin's manifest at the next version.
@@ -186,7 +186,7 @@ async fn a_part_first_claimed_by_an_update_that_was_put_back_is_left_with_no_rec
 fn held_back(manifest: &str, changing: impl Fn(String) -> String) -> String {
     changing(next(manifest)).replacen(
         "[[proof]]",
-        "[service.env]\nKOMGA_TOKEN = { setting = \"komga:token\", default = \"\", recorded_with = \
+        "[service.env]\nKIOSK_TOKEN = { setting = \"kiosk:token\", default = \"\", recorded_with = \
          \"0000\" }\n\n[[proof]]",
         1,
     )
@@ -208,7 +208,7 @@ async fn updated_unasked(
     assert!(under.is_some(), "the install's claim is recorded under it");
     if unstamped {
         let (mut baseline, _) = crate::seed::run::load_baseline(&ctx).starting();
-        baseline.forget("komga", crate::seed::run::owning::UNDER);
+        baseline.forget("kiosk", crate::seed::run::owning::UNDER);
         crate::seed::run::save_baseline(&ctx, &baseline);
     }
     ctx.seams.clock = lemonfiber_fixtures::ports::Stopped::into_today(60);
@@ -226,7 +226,7 @@ async fn updated_unasked(
 fn under(ctx: &crate::app::Ctx) -> Option<String> {
     let (baseline, _) = crate::seed::run::load_baseline(ctx).starting();
     baseline
-        .expected("komga", crate::seed::run::owning::UNDER)
+        .expected("kiosk", crate::seed::run::owning::UNDER)
         .map(str::to_owned)
 }
 
@@ -285,8 +285,8 @@ async fn a_part_an_update_gives_another_claiming_adapter_is_not_carried() {
     let (ctx, was) = updated_unasked("claim-recorded-readapted", false, |manifest| {
         held_back(manifest, |kept| {
             kept.replace(
-                r#"id          = "komga-adapter""#,
-                r#"id          = "komga-claimer""#,
+                r#"id          = "kiosk-adapter""#,
+                r#"id          = "kiosk-claimer""#,
             )
         })
     })
@@ -338,7 +338,7 @@ async fn a_fresh_install_forgets_a_record_naming_no_install_that_its_part_was_le
     let mut ctx = claimed_over("claim-recorded-unvouched", &http);
     let (mut baseline, _) = crate::seed::run::load_baseline(&ctx).starting();
     baseline.record(
-        "komga",
+        "kiosk",
         crate::seed::run::owning::FIELD,
         "ours",
         ctx.stamp(),
@@ -375,17 +375,17 @@ fn under_the_install(ctx: &crate::app::Ctx) -> bool {
     let installs: Vec<Option<crate::instant::Instant>> = register
         .installed()
         .iter()
-        .filter(|one| one.services.iter().any(|placed| placed.service == "komga"))
+        .filter(|one| one.services.iter().any(|placed| placed.service == "kiosk"))
         .map(|one| one.installed_at)
         .collect();
     let named = baseline
-        .expected("komga", crate::seed::run::owning::UNDER)
+        .expected("kiosk", crate::seed::run::owning::UNDER)
         .is_some();
     named
         && installs.len() == 1
         && installs
             .iter()
-            .all(|at| crate::seed::run::owning::ours(&baseline, "komga", *at))
+            .all(|at| crate::seed::run::owning::ours(&baseline, "kiosk", *at))
 }
 
 #[tokio::test(start_paused = true)]
@@ -424,7 +424,7 @@ mod unwritable {
             .with_filesystem(Arc::new(Remembering::default()));
         let mut baseline = crate::baseline::Baseline::new();
         baseline.record(
-            "komga",
+            "kiosk",
             crate::seed::run::owning::FIELD,
             "ours",
             ctx.stamp(),

@@ -86,9 +86,9 @@ fn run_named(operations: &[&str]) -> Option<String> {
         .map(|operation| Change {
             at,
             operation: (*operation).to_owned(),
-            target: "/stack/mounts/komga".to_owned(),
+            target: "/stack/mounts/kiosk".to_owned(),
             kind: Kind::Made {
-                path: "/stack/mounts/komga".to_owned(),
+                path: "/stack/mounts/kiosk".to_owned(),
             },
         })
         .collect();
@@ -99,9 +99,9 @@ fn run_named(operations: &[&str]) -> Option<String> {
 fn a_stamp_a_run_shares_with_the_projects_upkeep_names_the_run() {
     let upkeep = crate::app::project::OPERATION;
     for (operations, named) in [
-        (&["plugin komga", upkeep][..], Some("plugin komga")),
+        (&["plugin kiosk", upkeep][..], Some("plugin kiosk")),
         (&[upkeep][..], Some(upkeep)),
-        (&["plugin komga", "seed", upkeep][..], None),
+        (&["plugin kiosk", "seed", upkeep][..], None),
         (&[][..], None),
     ] {
         assert_eq!(run_named(operations).as_deref(), named, "{operations:?}");

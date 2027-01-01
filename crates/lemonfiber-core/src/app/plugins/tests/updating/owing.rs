@@ -30,7 +30,7 @@ async fn an_update_to_a_held_back_version_starts_nothing_new_and_owes_its_proofs
     let before = upped();
     let held = next().replace(
         "[[proof]]",
-        "[service.env]\nKOMGA_TOKEN = { setting = \"komga:token\", default = \"\", recorded_with = \
+        "[service.env]\nKIOSK_TOKEN = { setting = \"kiosk:token\", default = \"\", recorded_with = \
          \"0000\" }\n\n[[proof]]",
     );
 
@@ -62,7 +62,7 @@ async fn put_back(name: &str, owed: bool) -> (usize, Option<(String, bool)>) {
     if owed {
         let mut register =
             crate::app::plugins::read(&ctx).unwrap_or_else(|_| crate::plugin::Register::empty());
-        register.changing("komga", |one| one.owed = vec!["answers".to_owned()]);
+        register.changing("kiosk", |one| one.owed = vec!["answers".to_owned()]);
         assert!(
             crate::app::record::keep(crate::app::plugins::kept_at(&ctx).as_deref(), &register)
                 .is_ok()

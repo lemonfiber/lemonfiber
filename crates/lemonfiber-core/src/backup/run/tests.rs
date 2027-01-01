@@ -763,12 +763,12 @@ async fn a_capture_before_a_takeover_with_nowhere_to_keep_it_refuses_rather_than
 #[test]
 fn what_an_installed_plugins_service_rebuilds_is_read_as_that_service_and_the_path() {
     let env = crate::test_support::env_without_password("backup-rebuilt");
-    let mut placed = crate::test_support::a_placed("komga", &[], None);
+    let mut placed = crate::test_support::a_placed("kiosk", &[], None);
     placed.fields.rebuilt = vec!["cache".to_owned(), "logs".to_owned()];
     let mut register = crate::plugin::Register::empty();
     assert!(
         register
-            .record(crate::test_support::an_installed("komga", vec![placed]))
+            .record(crate::test_support::an_installed("kiosk", vec![placed]))
             .is_ok()
     );
     assert!(
@@ -790,8 +790,8 @@ fn what_an_installed_plugins_service_rebuilds_is_read_as_that_service_and_the_pa
     assert_eq!(
         rebuilt,
         vec![
-            ("komga".to_owned(), "cache".to_owned()),
-            ("komga".to_owned(), "logs".to_owned()),
+            ("kiosk".to_owned(), "cache".to_owned()),
+            ("kiosk".to_owned(), "logs".to_owned()),
         ]
     );
 }

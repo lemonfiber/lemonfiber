@@ -478,8 +478,8 @@ const INSTALLED: &str = r#"{
       "version": "1.2.0",
       "services": [
         {
-          "service": "komga",
-          "image": "docker.io/gotson/komga",
+          "service": "kiosk",
+          "image": "docker.io/example/kiosk",
           "digest": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
           "tag": "1.11.0",
           "config_path": "/config",
@@ -509,7 +509,7 @@ async fn what_a_plugin_brings_is_in_the_account_and_says_it_is_the_plugins() {
         })
         .map(|one| one.service.as_str())
         .collect();
-    assert_eq!(services, vec!["komga"], "{:?}", report.theirs);
+    assert_eq!(services, vec!["kiosk"], "{:?}", report.theirs);
     let sent: Vec<(&str, &str)> = report
         .on_behalf
         .iter()

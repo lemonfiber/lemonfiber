@@ -21,19 +21,19 @@ pub(super) fn speaking() -> String {
             "\n[[proof]]",
             r#"
 [[service]]
-id          = "komga-adapter"
-name        = "Komga adapter"
-image       = "example.invalid/komga-adapter"
+id          = "kiosk-adapter"
+name        = "Kiosk adapter"
+image       = "example.invalid/kiosk-adapter"
 digest      = "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
 tag         = "1.0.0"
 criticality = "optional"
 listens     = 8080
 provides    = ["media.serve"]
 speaks      = ["media.serve@1"]
-fronts      = "komga"
+fronts      = "kiosk"
 
 [[proof]]
-service = "komga""#,
+service = "kiosk""#,
         )
 }
 
@@ -58,7 +58,7 @@ pub(super) const UNKEYED: &str = "/lemonfiber/media.serve/v1/signed_in";
 /// An adapter's account of itself: speaking `speaks`, with one release at `digest`.
 pub(super) fn about(speaks: &str, digest: &str) -> String {
     format!(
-        r#"{{"speaks":{speaks},"upstream":"Komga","releases":[{{"version":"1.11.0","digest":"{digest}"}}]}}"#
+        r#"{{"speaks":{speaks},"upstream":"Kiosk","releases":[{{"version":"1.11.0","digest":"{digest}"}}]}}"#
     )
 }
 
@@ -132,7 +132,7 @@ fn declaring_as(
     let http = answered_by(declared, told, unkeyed);
     let mut ctx = proving(name, Arc::new(Recording::answering(Ok(spoke("")))), http);
     ctx.seams.engine = Arc::new(
-        Reporting::holding(&["komga-adapter"], Lifecycle::Running, Health::Healthy)
+        Reporting::holding(&["kiosk-adapter"], Lifecycle::Running, Health::Healthy)
             .publishing(published),
     );
     ctx
@@ -142,7 +142,7 @@ fn declaring_as(
 async fn an_adapter_that_speaks_what_it_declares_is_installed() {
     let installed = adapted(
         "adapter-speaks",
-        &[("komga-adapter", "127.0.0.1", 8080)],
+        &[("kiosk-adapter", "127.0.0.1", 8080)],
         r#"["media.serve@1"]"#,
     )
     .await;
@@ -161,13 +161,13 @@ async fn an_adapter_that_speaks_what_it_declares_is_installed() {
 async fn an_adapter_held_back_is_not_asked_what_it_speaks_and_owes_that_proof() {
     let ctx = adapting(
         "adapter-held",
-        &[("komga-adapter", "127.0.0.1", 8080)],
+        &[("kiosk-adapter", "127.0.0.1", 8080)],
         r#"["media.serve@1"]"#,
     );
     let held = speaking().replace(
-        "fronts      = \"komga\"\n",
-        "fronts      = \"komga\"\n\n[service.env]\nADAPTER_TOKEN = { setting = \
-         \"komga:adapter-token\", default = \"\", recorded_with = \"0000\" }\n",
+        "fronts      = \"kiosk\"\n",
+        "fronts      = \"kiosk\"\n\n[service.env]\nADAPTER_TOKEN = { setting = \
+         \"kiosk:adapter-token\", default = \"\", recorded_with = \"0000\" }\n",
     );
 
     let outcome = installing(&ctx, &source("adapter-held", &held)).await;
@@ -185,7 +185,7 @@ async fn an_adapter_held_back_is_not_asked_what_it_speaks_and_owes_that_proof() 
             .map(|installed| installed.owed)
             .collect::<Vec<_>>()
     });
-    assert_eq!(owed, Some(vec![vec!["komga-adapter-speaks".to_owned()]]));
+    assert_eq!(owed, Some(vec![vec!["kiosk-adapter-speaks".to_owned()]]));
 }
 
 #[tokio::test]
@@ -193,7 +193,7 @@ async fn an_adapter_that_speaks_otherwise_or_cannot_be_reached_is_not_installed(
     for (name, published, speaks, verdict) in [
         (
             "adapter-says-otherwise",
-            vec![("komga-adapter", "127.0.0.1", 8080)],
+            vec![("kiosk-adapter", "127.0.0.1", 8080)],
             r#"["media.serve@1","identity.source@1"]"#,
             "failed",
         ),
@@ -244,8 +244,8 @@ async fn an_adapter_is_asked_live_only_what_needs_no_key() {
         ]),
     );
     ctx.seams.engine = Arc::new(
-        Reporting::holding(&["komga-adapter"], Lifecycle::Running, Health::Healthy)
-            .publishing(&[("komga-adapter", "127.0.0.1", 8080)]),
+        Reporting::holding(&["kiosk-adapter"], Lifecycle::Running, Health::Healthy)
+            .publishing(&[("kiosk-adapter", "127.0.0.1", 8080)]),
     );
 
     let outcome = installing(&ctx, &source(name, &manifest)).await;
@@ -271,7 +271,7 @@ async fn an_adapter_never_published_is_unproven_with_where_its_container_stands(
         });
     assert!(
         why.as_deref().is_some_and(|why| why.contains(
-            "komga-adapter publishes no port on this machine's loopback for 8080; its \
+            "kiosk-adapter publishes no port on this machine's loopback for 8080; its \
              container is running"
         )),
         "{why:?}"
@@ -283,8 +283,8 @@ async fn an_adapter_never_published_is_unproven_with_what_its_container_last_sai
     let name = "adapter-said";
     let mut ctx = adapting(name, &[], r#"["media.serve@1"]"#);
     ctx.seams.engine = Arc::new(
-        Reporting::holding(&["komga-adapter"], Lifecycle::Running, Health::Healthy)
-            .saying("komga-adapter", "bound to nothing"),
+        Reporting::holding(&["kiosk-adapter"], Lifecycle::Running, Health::Healthy)
+            .saying("kiosk-adapter", "bound to nothing"),
     );
     let outcome = installing(&ctx, &source(name, &speaking())).await;
     let proofs = report(outcome)
@@ -327,8 +327,8 @@ async fn an_adapter_that_has_not_answered_yet_is_asked_again() {
     )
     .with_patience(std::time::Duration::from_secs(30));
     ctx.seams.engine = Arc::new(
-        Reporting::holding(&["komga-adapter"], Lifecycle::Running, Health::Healthy)
-            .publishing(&[("komga-adapter", "127.0.0.1", 8080)]),
+        Reporting::holding(&["kiosk-adapter"], Lifecycle::Running, Health::Healthy)
+            .publishing(&[("kiosk-adapter", "127.0.0.1", 8080)]),
     );
     let installed = installing(&ctx, &source("adapter-patient", &speaking())).await;
     assert_eq!(
@@ -354,13 +354,13 @@ async fn a_service_speaking_for_itself_lists_no_release_or_its_own_pin_alone() {
     ] {
         let ctx = answering_as(
             name,
-            &[("komga-adapter", "127.0.0.1", 8080)],
+            &[("kiosk-adapter", "127.0.0.1", 8080)],
             &format!(
-                r#"{{"speaks":["media.serve@1"],"upstream":"Komga adapter","releases":[{releases}]}}"#
+                r#"{{"speaks":["media.serve@1"],"upstream":"Kiosk adapter","releases":[{releases}]}}"#
             ),
             lemonfiber_fixtures::http::Answer::reply(401, ""),
         );
-        let itself = speaking().replace("fronts      = \"komga\"\n", "");
+        let itself = speaking().replace("fronts      = \"kiosk\"\n", "");
         let said = verdicts(installing(&ctx, &source(name, &itself)).await);
         assert_eq!(
             said.iter()
@@ -413,7 +413,7 @@ async fn an_adapter_not_recorded_at_its_upstream_or_answering_without_the_key_is
     ] {
         let ctx = answering_as(
             name,
-            &[("komga-adapter", "127.0.0.1", 8080)],
+            &[("kiosk-adapter", "127.0.0.1", 8080)],
             &told,
             unkeyed,
         );
@@ -467,8 +467,8 @@ fn claimed_as(name: &str, claimed: lemonfiber_fixtures::http::Answer) -> Ctx {
     ]);
     let mut ctx = proving(name, Arc::new(Recording::answering(Ok(spoke("")))), http);
     ctx.seams.engine = Arc::new(
-        Reporting::holding(&["komga-adapter"], Lifecycle::Running, Health::Healthy)
-            .publishing(&[("komga-adapter", "127.0.0.1", 8080)]),
+        Reporting::holding(&["kiosk-adapter"], Lifecycle::Running, Health::Healthy)
+            .publishing(&[("kiosk-adapter", "127.0.0.1", 8080)]),
     );
     ctx
 }
@@ -512,13 +512,13 @@ async fn an_adapter_speaking_owner_claim_is_installed_only_where_its_part_is_cla
 /// The claiming manifest, its adapter handing its part a claim code that lapses.
 pub(super) fn coded() -> String {
     claiming().replace(
-        r#"fronts      = "komga""#,
-        r#"fronts      = "komga"
+        r#"fronts      = "kiosk""#,
+        r#"fronts      = "kiosk"
 upstream    = { claim_code = { secret = "claim-code" } }"#,
     ) + r#"
 [[secret]]
 id            = "claim-code"
-of            = "komga"
+of            = "kiosk"
 why           = "The code the account shows"
 lapses_s      = 240
 recorded_with = "claim-0000"
@@ -557,8 +557,8 @@ async fn an_install_whose_part_stays_open_for_want_of_its_code_says_so_naming_th
         http.clone(),
     );
     ctx.seams.engine = Arc::new(
-        Reporting::holding(&["komga-adapter"], Lifecycle::Running, Health::Healthy)
-            .publishing(&[("komga-adapter", "127.0.0.1", 8080)]),
+        Reporting::holding(&["kiosk-adapter"], Lifecycle::Running, Health::Healthy)
+            .publishing(&[("kiosk-adapter", "127.0.0.1", 8080)]),
     );
     let installed = installing(&ctx, &source(name, &coded())).await;
     let recorded = installed
@@ -569,7 +569,7 @@ async fn an_install_whose_part_stays_open_for_want_of_its_code_says_so_naming_th
     let said = verdicts(installed);
     let last = said.last().cloned().flatten();
     assert!(
-        matches!(&last, Some(Verdict::Open { why }) if why.contains("komga:claim-code")),
+        matches!(&last, Some(Verdict::Open { why }) if why.contains("kiosk:claim-code")),
         "{said:?}"
     );
     assert!(recorded, "{said:?}");
@@ -606,8 +606,8 @@ async fn an_install_whose_claim_is_taken_on_restart_starts_the_upstream_again_an
     let runner = Arc::new(Recording::answering(Ok(spoke(""))));
     let mut ctx = proving(name, runner.clone(), http.clone());
     ctx.seams.engine = Arc::new(
-        Reporting::holding(&["komga-adapter"], Lifecycle::Running, Health::Healthy)
-            .publishing(&[("komga-adapter", "127.0.0.1", 8080)]),
+        Reporting::holding(&["kiosk-adapter"], Lifecycle::Running, Health::Healthy)
+            .publishing(&[("kiosk-adapter", "127.0.0.1", 8080)]),
     );
     let said = verdicts(installing(&ctx, &source(name, &claiming())).await);
     assert!(
@@ -619,7 +619,7 @@ async fn an_install_whose_claim_is_taken_on_restart_starts_the_upstream_again_an
             .seen()
             .iter()
             .any(|argv| argv.iter().any(|word| word == "restart")
-                && argv.last().is_some_and(|last| last == "komga")),
+                && argv.last().is_some_and(|last| last == "kiosk")),
         "{:?}",
         runner.seen()
     );
@@ -630,12 +630,12 @@ async fn an_install_whose_claim_is_taken_on_restart_starts_the_upstream_again_an
 #[tokio::test]
 async fn an_adapter_handed_a_captured_secret_is_given_it_once_the_recipe_captures_it() {
     let manifest = speaking().replace(
-        "fronts      = \"komga\"\n",
-        "fronts      = \"komga\"\nupstream    = { api_token = { secret = \"token\" } }\n",
+        "fronts      = \"kiosk\"\n",
+        "fronts      = \"kiosk\"\nupstream    = { api_token = { secret = \"token\" } }\n",
     ) + super::following::RECIPE;
     let ctx = answering_as(
         "adapter-captured",
-        &[("komga-adapter", "127.0.0.1", 8080)],
+        &[("kiosk-adapter", "127.0.0.1", 8080)],
         &about(r#"["media.serve@1"]"#, UPSTREAM),
         lemonfiber_fixtures::http::Answer::reply(401, ""),
     )
@@ -678,7 +678,7 @@ async fn an_adapter_handed_a_captured_secret_is_given_it_once_the_recipe_capture
             .map(|one| one.recorded),
         Some(true)
     );
-    let handed = stack_of(&ctx).join("config/komga-adapter/upstream.json");
+    let handed = stack_of(&ctx).join("config/kiosk-adapter/upstream.json");
     assert_eq!(read(&handed), r#"{"api_token":"t0k3n"}"#);
 }
 
@@ -687,7 +687,7 @@ async fn an_adapter_whose_recordings_do_not_answer_every_case_is_refused_naming_
     let name = "adapter-unrecorded";
     let ctx = adapting(
         name,
-        &[("komga-adapter", "127.0.0.1", 8080)],
+        &[("kiosk-adapter", "127.0.0.1", 8080)],
         r#"["media.serve@1"]"#,
     );
     let at = source(name, &speaking());

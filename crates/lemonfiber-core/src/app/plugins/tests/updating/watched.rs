@@ -23,8 +23,8 @@ const SHELF: &str = "shelf";
 async fn covered(name: &str) -> (Ctx, Arc<Fake>) {
     let mut ctx = moved(name).await;
     let mut register = crate::app::plugins::read_or_empty(&ctx);
-    let mut now = register.holds("komga").cloned();
-    register.forget("komga");
+    let mut now = register.holds("kiosk").cloned();
+    register.forget("kiosk");
     if let Some(now) = &mut now {
         let brought = crate::door::fixtures::serving(SHELF, &["comics"]);
         now.services.extend(brought.services);
@@ -40,7 +40,7 @@ async fn covered(name: &str) -> (Ctx, Arc<Fake>) {
     let fills = (crate::wiring::FILLS_KEY, "status.watch=watcher");
     assert!(crate::config::store::set(&env, fills.0, fills.1).is_ok());
     crate::test_support::started_whole(&ctx, &[]);
-    let beside = Reporting::holding(&["komga", SHELF], Lifecycle::Running, Health::Healthy);
+    let beside = Reporting::holding(&["kiosk", SHELF], Lifecycle::Running, Health::Healthy);
     ctx.seams.engine = Arc::new(contracted_engine(&[PLUGIN]).alongside(beside));
     let held = serde_json::json!([{
         "id": "3", "tag": Covers::EntryPoint(SHELF.to_owned()).tag(), "name": "made",

@@ -45,7 +45,7 @@ async fn a_service_that_will_not_start_and_will_not_come_off_names_what_stands()
     let (code, said) = refused(installing(&ctx, &source("standing", PROVING)).await);
     assert_eq!(code, "PLUGIN-9");
     assert!(
-        said.contains("Still standing: komga"),
+        said.contains("Still standing: kiosk"),
         "the container nothing could take off is named: {said}"
     );
 }
@@ -124,7 +124,7 @@ async fn an_install_over_a_directory_already_there_puts_back_only_what_it_wrote(
         Arc::new(Recording::answering(Ok(spoke("")))),
         answering(503),
     );
-    let existing = stack_of(&ctx).join("config/komga");
+    let existing = stack_of(&ctx).join("config/kiosk");
     assert!(std::fs::create_dir_all(&existing).is_ok());
 
     let put_back = report(installing(&ctx, &source("leftovers", PROVING)).await)

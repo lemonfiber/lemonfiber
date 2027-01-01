@@ -58,7 +58,7 @@ async fn a_rehearsed_update_is_one_account_and_touches_nothing() {
         && !one.went_back.reversed.is_empty()
         && !one.install.changes.is_empty()
         && !one.install.proofs.is_empty()
-        && one.interrupts == ["komga"]
+        && one.interrupts == ["kiosk"]
         && !one.install.recorded
         && one.restored.is_none()));
     assert_eq!(
@@ -244,14 +244,14 @@ async fn an_update_keeps_the_addresses_the_operator_named() {
     let kept = ctx.settings.env_file.as_deref().map(|env| {
         crate::settings::store::recorded(
             &env.with_file_name(crate::config::paths::SETTINGS),
-            &[("komga:hosts", Some(named))].into(),
+            &[("kiosk:hosts", Some(named))].into(),
         )
         .is_ok()
     });
     assert_eq!(kept, Some(true));
     let old = told(
         PROVING,
-        r#"{ setting = "komga:hosts", default = "localhost:25600" }"#,
+        r#"{ setting = "kiosk:hosts", default = "localhost:25600" }"#,
     );
     let installed = installing(&ctx, &source("update-addressed", &old)).await;
     assert_eq!(counted(installed), Some(1));
@@ -259,7 +259,7 @@ async fn an_update_keeps_the_addresses_the_operator_named() {
 
     let new = told(
         &next(),
-        r#"{ setting = "komga:hosts", default = "", reached_at = true }"#,
+        r#"{ setting = "kiosk:hosts", default = "", reached_at = true }"#,
     );
     let done = update(updating(&ctx, &source("update-addressed-next", &new)).await);
 
@@ -283,7 +283,7 @@ async fn a_drifted_setting_refuses_the_update_before_anything_is_taken() {
         Some(1)
     );
     let key = "LEMONFIBER_PLUGIN_TEST_KEY";
-    journal_a_set(&ctx, "plugin komga", key, "what the plugin wrote");
+    journal_a_set(&ctx, "plugin kiosk", key, "what the plugin wrote");
     let _ = ctx
         .settings
         .env_file
@@ -303,9 +303,9 @@ fn next_with_a_second_service() -> String {
         "\n[[proof]]",
         r#"
 [[service]]
-id          = "komga-stats"
-name        = "Komga statistics"
-image       = "example.invalid/komga-stats"
+id          = "kiosk-stats"
+name        = "Kiosk statistics"
+image       = "example.invalid/kiosk-stats"
 digest      = "sha256:6f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
 tag         = "1.0.0"
 port        = 25601
@@ -314,7 +314,7 @@ criticality = "enhancing"
 config_path = "/app/data"
 
 [[proof]]
-service = "komga""#,
+service = "kiosk""#,
     )
 }
 
@@ -333,7 +333,7 @@ async fn an_update_whose_new_version_will_not_land_puts_the_old_one_back() {
     );
     // Where the new service's configuration directory would go, a file of somebody
     // else's — which the new version must not remove and cannot write through.
-    let blocking = stack_of(&ctx).join("config/komga-stats");
+    let blocking = stack_of(&ctx).join("config/kiosk-stats");
     assert!(std::fs::write(&blocking, "somebody else's").is_ok());
 
     let failed = update(
@@ -489,7 +489,7 @@ async fn an_update_whose_ended_grant_cannot_be_journalled_puts_the_old_version_b
     );
     let mut register =
         crate::app::plugins::read(&ctx).unwrap_or_else(|_| crate::plugin::Register::empty());
-    assert!(register.regrant("komga", &crate::test_support::a_grant(), true));
+    assert!(register.regrant("kiosk", &crate::test_support::a_grant(), true));
     assert!(
         std::fs::write(
             record_of(&ctx),
@@ -575,7 +575,7 @@ async fn a_rehearsed_update_is_refused_for_drift_as_the_real_one_is() {
         Some(1)
     );
     let key = "LEMONFIBER_PLUGIN_TEST_KEY";
-    journal_a_set(&ctx, "plugin komga", key, "what the plugin wrote");
+    journal_a_set(&ctx, "plugin kiosk", key, "what the plugin wrote");
     let _ = ctx
         .settings
         .env_file
@@ -602,7 +602,7 @@ async fn an_update_answering_a_reading_that_moved_changes_nothing() {
     let plugin = source("update-moved-next", &next());
     let asked = Asked::Update {
         signers: Vec::new(),
-        plugin: "komga".to_owned(),
+        plugin: "kiosk".to_owned(),
         source: crate::plugin::Source::Path(plugin.to_path_buf()),
         consent: stale(),
     };
@@ -632,7 +632,7 @@ async fn an_update_whose_source_holds_another_plugin_is_refused_naming_both() {
         Some("PLUGIN-27".to_owned())
     );
     assert!(
-        refusal.is_some_and(|problem| problem.summary.contains("holds komga, not kavita")),
+        refusal.is_some_and(|problem| problem.summary.contains("holds kiosk, not kavita")),
         "it names both"
     );
     assert!(!record_of(&ctx).exists());
@@ -649,7 +649,7 @@ async fn an_update_onto_a_port_another_plugin_holds_is_refused() {
         Some(1)
     );
     let other = PROVING
-        .replace("\"komga\"", "\"kavita\"")
+        .replace("\"kiosk\"", "\"kavita\"")
         .replace("25600", "25601");
     assert_eq!(
         counted(installing(&ctx, &source("update-occupied-other", &other)).await),
@@ -701,7 +701,7 @@ async fn an_update_to_a_version_naming_an_in_process_adapter_is_refused() {
 
     assert_eq!(refused.0, "PLUGIN-2");
     assert!(
-        refused.1.contains("service komga.api") && refused.1.contains("no such field"),
+        refused.1.contains("service kiosk.api") && refused.1.contains("no such field"),
         "{}",
         refused.1
     );
@@ -738,7 +738,7 @@ async fn an_update_to_a_version_whose_one_service_guards_the_egress_is_refused()
         .unwrap_or_default();
 
     assert_eq!(refused.0, "PLUGIN-3");
-    assert!(refused.1.contains("service komga.shape"), "{}", refused.1);
+    assert!(refused.1.contains("service kiosk.shape"), "{}", refused.1);
     assert_eq!(
         runner.seen().len(),
         before,

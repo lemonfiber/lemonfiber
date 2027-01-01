@@ -9,7 +9,7 @@ use crate::plugin::{Installed, Register};
 use crate::test_support::{a_context, env_without_password};
 
 fn key() -> String {
-    crate::config::for_plugin("comics", "komga", crate::config::CAPTURED_SUFFIX)
+    crate::config::for_plugin("comics", "kiosk", crate::config::CAPTURED_SUFFIX)
 }
 
 const SECRET: &str = r#"
@@ -26,9 +26,9 @@ license     = "MIT"
 forms       = ["library"]
 
 [[service]]
-id          = "komga"
-name        = "Komga"
-image       = "example.invalid/komga"
+id          = "kiosk"
+name        = "Kiosk"
+image       = "example.invalid/kiosk"
 digest      = "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
 tag         = "1.11.0"
 port        = 25600
@@ -38,11 +38,11 @@ takes_data  = true
 config_path = "/config"
 
 [service.env]
-KOMGA_KEY = { secret = "komga" }
+KIOSK_KEY = { secret = "kiosk" }
 
 [[secret]]
-id  = "komga"
-of  = "komga"
+id  = "kiosk"
+of  = "kiosk"
 why = "Signs the library in"
 "#;
 
@@ -98,7 +98,7 @@ fn line(ctx: &Ctx) -> Option<String> {
 fn held(ctx: &Ctx) -> Option<String> {
     crate::settings::secrets_at(ctx)
         .and_then(|at| crate::settings::Secrets::at(&at).ok())
-        .and_then(|kept| kept.value("comics:komga").map(str::to_owned))
+        .and_then(|kept| kept.value("comics:kiosk").map(str::to_owned))
 }
 
 fn filed_marker(ctx: &Ctx) -> bool {
@@ -134,7 +134,7 @@ fn a_plugins_secret_in_the_environment_file_is_filed_once_and_journalled() {
         Some((
             &crate::settings::OPERATION.to_owned(),
             &Kind::Secret {
-                name: "comics:komga".to_owned(),
+                name: "comics:kiosk".to_owned(),
                 from: "recipe".to_owned(),
                 previous: None,
                 current: crate::settings::secrets_at(&ctx)
@@ -149,10 +149,10 @@ fn a_plugins_secret_in_the_environment_file_is_filed_once_and_journalled() {
         "{}",
         raw_journal(&ctx)
     );
-    let file = env(&ctx).with_file_name("env").join("komga.env");
+    let file = env(&ctx).with_file_name("env").join("kiosk.env");
     assert_eq!(
         std::fs::read_to_string(file).ok().as_deref(),
-        Some("KOMGA_KEY=\"s3cr\\$t\"\n")
+        Some("KIOSK_KEY=\"s3cr\\$t\"\n")
     );
     super::super::filing::filed(&ctx);
     assert_eq!(journal(&ctx).len(), 1, "a second run files nothing");
@@ -160,7 +160,7 @@ fn a_plugins_secret_in_the_environment_file_is_filed_once_and_journalled() {
 
 #[test]
 fn a_captured_crossing_key_is_never_filed_into_the_secret_store() {
-    let crossing = SECRET.replace("of  = \"komga\"", "of  = \"sonarr\"");
+    let crossing = SECRET.replace("of  = \"kiosk\"", "of  = \"sonarr\"");
     let ctx = machine_declaring("crossing", Some("sonarrs-key"), &crossing);
     super::super::filing::filed(&ctx);
     assert_eq!(held(&ctx), None);
@@ -181,7 +181,7 @@ fn a_value_already_held_is_never_overwritten() {
     let ctx = machine("held", Some("old"));
     let at = crate::settings::secrets_at(&ctx).unwrap_or_default();
     let keeping = [crate::settings::Keeping {
-        name: "comics:komga",
+        name: "comics:kiosk",
         value: "kept",
         from: crate::settings::Source::Operator,
         at: 1,
@@ -247,9 +247,9 @@ fn staging(record: &Path) -> PathBuf {
 fn a_rehearsal_reads_a_plugins_captured_secret_as_filing_would_keep_it_and_files_nothing() {
     let ctx = machine("rehearsed-captured", Some("s3cr$t")).rehearsing();
     let stores = crate::settings::Stores::of(&ctx);
-    assert_eq!(stores.secrets.value("comics:komga"), Some("s3cr$t"));
+    assert_eq!(stores.secrets.value("comics:kiosk"), Some("s3cr$t"));
     assert_eq!(
-        stores.secrets.source("comics:komga"),
+        stores.secrets.source("comics:kiosk"),
         Some(crate::settings::Source::Recipe)
     );
     super::super::filing::filed(&ctx);
@@ -261,9 +261,9 @@ fn a_rehearsal_reads_a_plugins_captured_secret_as_filing_would_keep_it_and_files
 #[test]
 fn a_filing_plan_is_debugged_without_the_secrets_it_would_keep() {
     let plan = crate::settings::filing::Plan {
-        settings: vec![("komga:port".to_owned(), "25600".to_owned())],
+        settings: vec![("kiosk:port".to_owned(), "25600".to_owned())],
         secrets: vec![(
-            "komga:api-key".to_owned(),
+            "kiosk:api-key".to_owned(),
             "key-secret".to_owned(),
             crate::settings::Source::Operator,
         )],

@@ -137,19 +137,19 @@ fn a_certificate_not_made_refuses_the_start_naming_the_service_and_never_the_key
     );
 }
 
-/// A context whose stack is written at its own directory, with `komga` installed declaring
+/// A context whose stack is written at its own directory, with `kiosk` installed declaring
 /// the certificate [`laid`] gives, and that directory.
 fn installed(name: &str, declared: Certificate) -> (crate::app::Ctx, std::path::PathBuf) {
     let scratch = Scratch::new(name);
     let project = scratch.path().to_path_buf();
     std::mem::forget(scratch);
     let env = project.join(".env");
-    let mut placed = crate::test_support::a_placed("komga", &[], None);
+    let mut placed = crate::test_support::a_placed("kiosk", &[], None);
     placed.fields.certificate = Some(declared);
     let mut register = crate::plugin::Register::empty();
     assert!(
         register
-            .record(crate::test_support::an_installed("komga", vec![placed]))
+            .record(crate::test_support::an_installed("kiosk", vec![placed]))
             .is_ok()
     );
     assert!(
@@ -174,7 +174,7 @@ fn an_installed_plugins_declared_certificate_is_made_before_the_stack_starts() {
         unreachable!("the stack reads");
     };
     assert!(super::made_before_start(&ctx, &manifest).is_ok());
-    let config = project.join("config/komga");
+    let config = project.join("config/kiosk");
     let kept = crate::certificate::kept_as(&lemonfiber_adapters::Disk, &config, &laid());
     assert!(kept.as_ref().is_ok_and(Option::is_some), "{kept:?}");
 }
@@ -182,7 +182,7 @@ fn an_installed_plugins_declared_certificate_is_made_before_the_stack_starts() {
 #[test]
 fn a_start_whose_certificate_is_half_there_is_refused_naming_the_service() {
     let (ctx, project) = installed("declared-half-at-start", laid());
-    let config = project.join("config/komga/tls");
+    let config = project.join("config/kiosk/tls");
     let _ = std::fs::create_dir_all(&config);
     let _ = std::fs::write(config.join("key.pem"), "not a key");
     let Ok(manifest) = ctx.stack.checked_manifest(ctx.today()) else {
@@ -192,7 +192,7 @@ fn a_start_whose_certificate_is_half_there_is_refused_naming_the_service() {
     assert!(
         refused.as_ref().is_err_and(|problem| problem.code
             == crate::error::codes::stack::CERTIFICATE_NOT_MADE
-            && problem.summary.contains("komga")),
+            && problem.summary.contains("kiosk")),
         "{refused:?}"
     );
 }

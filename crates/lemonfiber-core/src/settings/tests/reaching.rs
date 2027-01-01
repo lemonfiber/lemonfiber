@@ -223,11 +223,11 @@ async fn a_change_with_nowhere_to_record_it_is_refused() {
 
 #[tokio::test]
 async fn a_restart_over_a_stack_that_cannot_be_read_says_why_and_runs_nothing() {
-    let machine = machine("unread-stack", running(&["komga"]));
+    let machine = machine("unread-stack", running(&["kiosk"]));
     let mut unread = machine.ctx.clone();
     unread.stack = crate::test_support::nowhere();
 
-    let said = super::super::restarting::restarted(&unread, &["komga".to_owned()]).await;
+    let said = super::super::restarting::restarted(&unread, &["kiosk".to_owned()]).await;
 
     assert!(said.is_some_and(|said| !said.why().is_empty()));
     assert!(machine.runner.seen().is_empty());
@@ -235,11 +235,11 @@ async fn a_restart_over_a_stack_that_cannot_be_read_says_why_and_runs_nothing() 
 
 #[tokio::test]
 async fn whether_a_started_service_came_up_over_a_stack_that_cannot_be_read_is_refused() {
-    let machine = machine("unread-started", running(&["komga"]));
+    let machine = machine("unread-started", running(&["kiosk"]));
     let mut unread = machine.ctx.clone();
     unread.stack = crate::test_support::nowhere();
 
-    let brought = super::super::restarting::brought_up(&unread, &[], &["komga".to_owned()]).await;
+    let brought = super::super::restarting::brought_up(&unread, &[], &["kiosk".to_owned()]).await;
 
     assert!(
         matches!(&brought, Err(Unrestarted::Refused(because))
@@ -253,14 +253,14 @@ async fn whether_a_started_service_came_up_over_a_stack_that_cannot_be_read_is_r
 async fn a_restarted_service_that_never_becomes_healthy_is_named_with_why() {
     let machine = machine(
         "unrisen",
-        Reporting::holding(&["komga"], Lifecycle::Running, Health::Unhealthy)
-            .recreating_after(1, "komga"),
+        Reporting::holding(&["kiosk"], Lifecycle::Running, Health::Unhealthy)
+            .recreating_after(1, "kiosk"),
     );
 
-    let said = super::super::restarting::restarted(&machine.ctx, &["komga".to_owned()]).await;
+    let said = super::super::restarting::restarted(&machine.ctx, &["kiosk".to_owned()]).await;
 
     let unrisen = format!(
-        "komga did not come up: it did not become healthy within {} seconds",
+        "kiosk did not come up: it did not become healthy within {} seconds",
         crate::patience::RESTART.longest().as_secs()
     );
     assert!(
@@ -338,7 +338,7 @@ async fn a_crossing_key_set_by_hand_rewrites_every_file_that_reads_it() {
     ));
 }
 
-/// A machine holding `komga:token` as `put-back`, read by a secrets file still holding the
+/// A machine holding `kiosk:token` as `put-back`, read by a secrets file still holding the
 /// value an undone change gave it and handed to an adapter in its `upstream.json`, with
 /// the undo that put it back carried out.
 fn put_back(name: &str) -> (Machine, crate::app::recover::Carried) {
@@ -351,17 +351,17 @@ fn put_back(name: &str) -> (Machine, crate::app::recover::Carried) {
             within: None,
         }),
     );
-    let mut adapter = crate::test_support::a_placed("komga-adapter", &[], None);
+    let mut adapter = crate::test_support::a_placed("kiosk-adapter", &[], None);
     adapter
         .upstream
         .insert("api_token".to_owned(), "token".to_owned());
     registered(
         &machine,
-        crate::test_support::an_installed("komga", vec![holder, adapter]),
+        crate::test_support::an_installed("kiosk", vec![holder, adapter]),
     );
     let secrets = crate::settings::secrets_at(&machine.ctx).unwrap_or_default();
     let keeping = [crate::settings::Keeping {
-        name: "komga:token",
+        name: "kiosk:token",
         value: "put-back",
         from: crate::settings::Source::Recipe,
         at: 1,
@@ -378,9 +378,9 @@ fn put_back(name: &str) -> (Machine, crate::app::recover::Carried) {
     assert!(store::write(&holder_file(&machine), "TOKEN=undone\n").is_ok());
     let carried = crate::app::recover::Carried {
         done: vec![crate::journal::Undo {
-            target: "komga:token".to_owned(),
+            target: "kiosk:token".to_owned(),
             action: crate::journal::Action::Rehold {
-                name: "komga:token".to_owned(),
+                name: "kiosk:token".to_owned(),
                 earlier: None,
                 kept: None,
                 filed: None,
@@ -398,7 +398,7 @@ fn holder_file(machine: &Machine) -> std::path::PathBuf {
 
 /// The adapter's `upstream.json` beneath `machine`.
 fn handed(machine: &Machine) -> std::path::PathBuf {
-    crate::plugin::configuration(&stack_of(machine), "komga-adapter")
+    crate::plugin::configuration(&stack_of(machine), "kiosk-adapter")
         .join(lemonfiber_contract::adapter::UPSTREAM_FILE)
 }
 

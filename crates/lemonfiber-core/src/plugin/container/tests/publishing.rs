@@ -148,7 +148,7 @@ fn an_adapter_reaches_this_machine_by_the_name_containers_do() {
         ] {
             let adapter = speaking(vec![spoken]);
             assert_eq!(
-                list(&adapter, "komga", "extra_hosts"),
+                list(&adapter, "kiosk", "extra_hosts"),
                 ["host.docker.internal:host-gateway"],
                 "got: {adapter}"
             );
@@ -184,7 +184,7 @@ fn a_renderer_and_the_upstream_it_fronts_reach_this_machine_by_the_name_containe
         ..placed()
     };
     let sibling = Placed {
-        service: "komga".to_owned(),
+        service: "kiosk".to_owned(),
         ..placed()
     };
     let written = super::written(
@@ -199,7 +199,7 @@ fn a_renderer_and_the_upstream_it_fronts_reach_this_machine_by_the_name_containe
         );
     }
     assert!(
-        list(&written, "komga", "extra_hosts").is_empty(),
+        list(&written, "kiosk", "extra_hosts").is_empty(),
         "got: {written}"
     );
 }

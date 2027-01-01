@@ -33,9 +33,9 @@ license     = "MIT"
 forms       = ["library"]
 
 [[service]]
-id          = "komga"
-name        = "Komga"
-image       = "example.invalid/komga"
+id          = "kiosk"
+name        = "Kiosk"
+image       = "example.invalid/kiosk"
 digest      = "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
 tag         = "1.11.0"
 port        = 25600
@@ -45,13 +45,13 @@ takes_data  = true
 config_path = "/config"
 
 [service.env]
-KOMGA_MODE = { setting = "comics:mode", default = "slow" }
-KOMGA_KEY  = { secret = "token" }
+KIOSK_MODE = { setting = "comics:mode", default = "slow" }
+KIOSK_KEY  = { secret = "token" }
 
 [[service]]
-id          = "komga-worker"
-name        = "Komga worker"
-image       = "example.invalid/komga"
+id          = "kiosk-worker"
+name        = "Kiosk worker"
+image       = "example.invalid/kiosk"
 digest      = "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
 tag         = "1.11.0"
 criticality = "important"
@@ -62,7 +62,7 @@ WORKER_MODE = { setting = "comics:mode", default = "slow" }
 
 [[secret]]
 id  = "token"
-of  = "komga"
+of  = "kiosk"
 why = "Signs the library in"
 "#;
 
@@ -224,7 +224,7 @@ pub(super) fn upped(runner: &Recording) -> Vec<Vec<String>> {
 
 #[tokio::test]
 async fn a_rehearsal_names_every_entry_and_restart_and_writes_nothing() {
-    let machine = machine("rehearsal", running(&["komga", "komga-worker"]));
+    let machine = machine("rehearsal", running(&["kiosk", "kiosk-worker"]));
     let before = std::fs::read_to_string(&machine.document).ok();
 
     let reading = change(asked(&machine.ctx, MODE, Some("fast"), None).await);
@@ -236,7 +236,7 @@ async fn a_rehearsal_names_every_entry_and_restart_and_writes_nothing() {
         .unwrap_or_default();
     let rehearsed = asked(&rehearsing, MODE, Some("fast"), Some(&offer)).await;
 
-    let names = ["komga".to_owned(), "komga-worker".to_owned()];
+    let names = ["kiosk".to_owned(), "kiosk-worker".to_owned()];
     assert_eq!(
         reading.as_ref().map(|one| one.regenerates.as_slice()),
         Some(names.as_slice())
@@ -256,7 +256,7 @@ async fn a_rehearsal_names_every_entry_and_restart_and_writes_nothing() {
 
 #[tokio::test]
 async fn an_answered_change_is_one_journalled_run_written_after_its_record() {
-    let machine = machine("answered", running(&["komga"]));
+    let machine = machine("answered", running(&["kiosk"]));
     let before = std::fs::read_to_string(&machine.document).unwrap_or_default();
 
     let made = change(agreed(&machine.ctx, MODE, Some("fast")).await);
@@ -266,7 +266,7 @@ async fn an_answered_change_is_one_journalled_run_written_after_its_record() {
     assert_eq!(made.as_ref().map(|one| one.applied), Some(true));
     assert_eq!(made.and_then(|one| one.unrestarted), None);
     assert_eq!(recorded(&machine, MODE).as_deref(), Some("fast"));
-    assert!(written.contains("KOMGA_MODE: fast"), "{written}");
+    assert!(written.contains("KIOSK_MODE: fast"), "{written}");
     assert!(written.contains("WORKER_MODE: fast"), "{written}");
     let stamps: std::collections::BTreeSet<crate::instant::Instant> =
         changes.iter().map(|one| one.at).collect();
@@ -297,8 +297,8 @@ async fn an_answered_change_is_one_journalled_run_written_after_its_record() {
 
 #[tokio::test]
 async fn only_the_running_services_that_read_it_are_recreated() {
-    let engine = running(&["komga", "sonarr"]).alongside(Reporting::holding(
-        &["komga-worker"],
+    let engine = running(&["kiosk", "sonarr"]).alongside(Reporting::holding(
+        &["kiosk-worker"],
         Lifecycle::Exited,
         Health::None,
     ));
@@ -306,12 +306,12 @@ async fn only_the_running_services_that_read_it_are_recreated() {
 
     let made = change(agreed(&machine.ctx, MODE, Some("fast")).await);
 
-    assert_eq!(made.map(|one| one.restarts), Some(vec!["komga".to_owned()]));
+    assert_eq!(made.map(|one| one.restarts), Some(vec!["kiosk".to_owned()]));
     let upped = upped(&machine.runner);
     assert_eq!(upped.len(), 1, "{upped:?}");
     let argv = upped.concat();
-    assert!(argv.iter().any(|word| word == "komga"), "{argv:?}");
-    assert!(!argv.iter().any(|word| word == "komga-worker"), "{argv:?}");
+    assert!(argv.iter().any(|word| word == "kiosk"), "{argv:?}");
+    assert!(!argv.iter().any(|word| word == "kiosk-worker"), "{argv:?}");
     assert!(!argv.iter().any(|word| word == "sonarr"), "{argv:?}");
 }
 
@@ -327,7 +327,7 @@ async fn nothing_running_is_nothing_restarted() {
 
 #[tokio::test]
 async fn an_offer_answered_after_the_setting_moved_is_refused_naming_what_moved() {
-    let machine = machine("moved", running(&["komga"]));
+    let machine = machine("moved", running(&["kiosk"]));
     let offer = change(asked(&machine.ctx, MODE, Some("fast"), None).await)
         .map(|one| one.agreement)
         .unwrap_or_default();
@@ -357,7 +357,7 @@ async fn an_offer_answered_after_a_reader_started_is_refused_naming_the_restarts
     let offer = change(asked(&stopped.ctx, MODE, Some("fast"), None).await)
         .map(|one| one.agreement)
         .unwrap_or_default();
-    let started = machine("started-since", running(&["komga"]));
+    let started = machine("started-since", running(&["kiosk"]));
 
     let refused = asked(&started.ctx, MODE, Some("fast"), Some(&offer)).await;
 
@@ -368,7 +368,7 @@ async fn an_offer_answered_after_a_reader_started_is_refused_naming_the_restarts
 
 #[tokio::test]
 async fn a_document_edited_while_the_change_is_made_refuses_naming_it() {
-    let machine = machine("edited", running(&["komga"]));
+    let machine = machine("edited", running(&["kiosk"]));
     let manifest = machine.ctx.stack.checked_manifest(machine.ctx.today()).ok();
     let register = crate::app::plugins::read(&machine.ctx).ok();
     let overwrites = manifest
@@ -407,7 +407,7 @@ async fn a_document_edited_while_the_change_is_made_refuses_naming_it() {
 
 #[tokio::test]
 async fn a_change_the_journal_will_not_take_is_not_made() {
-    let machine = machine("unjournalled", running(&["komga"]));
+    let machine = machine("unjournalled", running(&["kiosk"]));
     let before = std::fs::read_to_string(&machine.document).ok();
     let blocked = crate::test_support::blocking_the_journal(&machine.ctx);
 
@@ -618,7 +618,7 @@ async fn a_change_over_a_document_whose_mount_source_is_a_link_is_refused_naming
         .parent()
         .map(Path::to_path_buf)
         .unwrap_or_default();
-    for service in ["komga", "komga-worker"] {
+    for service in ["kiosk", "kiosk-worker"] {
         let tree = stack.join("mounts").join(service);
         let _ = std::fs::create_dir_all(&tree);
         let _ = std::os::unix::fs::symlink("/etc/hostname", tree.join("Caddyfile"));
@@ -697,7 +697,7 @@ async fn a_record_of_plugins_that_will_not_read_refuses_the_listing_and_the_chan
 
 #[tokio::test]
 async fn a_store_that_will_not_take_the_value_leaves_the_documents_as_they_were() {
-    let machine = machine("unkept", running(&["komga"]));
+    let machine = machine("unkept", running(&["kiosk"]));
     let before = std::fs::read_to_string(&machine.document).ok();
     let offer = change(asked(&machine.ctx, MODE, Some("fast"), None).await)
         .map(|one| one.agreement)
@@ -717,7 +717,7 @@ async fn a_store_that_will_not_take_the_value_leaves_the_documents_as_they_were(
 async fn a_change_that_writes_the_project_journals_the_overlay() {
     let machine = machine("overlaid", running(&[]));
     let overlay = crate::overlay::at(&machine.env);
-    let written = "services:\n  komga:\n    mem_limit: 1g\n";
+    let written = "services:\n  kiosk:\n    mem_limit: 1g\n";
     assert!(std::fs::write(&overlay, written).is_ok());
 
     let made = agreed(&machine.ctx, MODE, Some("fast")).await;
@@ -732,8 +732,8 @@ async fn a_change_that_writes_the_project_journals_the_overlay() {
 #[cfg(unix)]
 #[tokio::test]
 async fn a_change_over_a_linked_directory_recreates_nothing_and_says_why() {
-    let machine = machine("linked-mount", running(&["komga"]));
-    lemonfiber_fixtures::scratch::linked_away(&machine.document.with_file_name(""), "komga-worker");
+    let machine = machine("linked-mount", running(&["kiosk"]));
+    lemonfiber_fixtures::scratch::linked_away(&machine.document.with_file_name(""), "kiosk-worker");
 
     let made = change(agreed(&machine.ctx, MODE, Some("fast")).await);
 

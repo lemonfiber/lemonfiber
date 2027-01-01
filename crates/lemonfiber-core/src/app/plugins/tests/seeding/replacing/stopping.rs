@@ -24,9 +24,9 @@ pub(super) async fn beside(name: &str, lifecycle: Lifecycle) -> (Ctx, String) {
 /// `ctx`'s upstream as `lifecycle` beside its running adapter.
 fn standing(ctx: &mut Ctx, lifecycle: Lifecycle) {
     ctx.seams.engine = Arc::new(
-        Reporting::holding(&["komga-adapter"], Lifecycle::Running, Health::Healthy)
-            .publishing(&[("komga-adapter", "127.0.0.1", 8080)])
-            .alongside(Reporting::holding(&["komga"], lifecycle, Health::Healthy)),
+        Reporting::holding(&["kiosk-adapter"], Lifecycle::Running, Health::Healthy)
+            .publishing(&[("kiosk-adapter", "127.0.0.1", 8080)])
+            .alongside(Reporting::holding(&["kiosk"], lifecycle, Health::Healthy)),
     );
 }
 
@@ -92,12 +92,12 @@ async fn a_running_service_whose_file_holds_nothing_but_the_key_is_given_the_new
     let mut ctx = seeding(name);
     let source = shipped(name);
     let _ = std::fs::write(
-        source.join("config/komga/api-key"),
+        source.join("config/kiosk/api-key"),
         "{{secret:upstream-key}}",
     );
     let _ = installing(&ctx, &source).await;
     let before = minted(&ctx).unwrap_or_default();
-    let at = stack_of(&ctx).join("config/komga/api-key");
+    let at = stack_of(&ctx).join("config/kiosk/api-key");
     assert_eq!(read(&at), before);
     standing(&mut ctx, Lifecycle::Running);
 
@@ -186,10 +186,10 @@ async fn a_service_that_does_not_start_again_is_named_with_what_starts_it_and_th
     assert_eq!(read(&starting_of(&ctx)), settled(&after));
     assert!(
         rotated.is_some_and(|rotation| rotation.consumers.iter().any(|one| {
-            one.consumer == "komga"
+            one.consumer == "kiosk"
                 && matches!(&one.reach, Reach::Failed { detail }
                     if detail.why().contains("no room")
-                        && detail.why().contains("lemonfiber up --service komga starts it"))
+                        && detail.why().contains("lemonfiber up --service kiosk starts it"))
         })),
         "the service left down was not named"
     );
@@ -215,9 +215,9 @@ async fn a_service_whose_start_finds_no_engine_is_left_named_with_what_starts_it
         rotated
             .as_ref()
             .is_some_and(|rotation| rotation.consumers.iter().any(|one| {
-                one.consumer == "komga"
+                one.consumer == "kiosk"
                     && matches!(&one.reach, Reach::Failed { detail }
-                        if detail.why().contains("lemonfiber up --service komga starts it"))
+                        if detail.why().contains("lemonfiber up --service kiosk starts it"))
             })),
         "{rotated:?}"
     );
@@ -249,7 +249,7 @@ async fn a_rehearsed_replacement_names_the_service_it_would_stop_and_stops_nothi
     assert!(
         rotated.as_ref().is_some_and(|rotation| matches!(
             &rotation.settled,
-            Settled::Rehearsed { detail, .. } if detail.contains("stop komga for the while")
+            Settled::Rehearsed { detail, .. } if detail.contains("stop kiosk for the while")
         )),
         "{rotated:?}"
     );
@@ -297,18 +297,18 @@ async fn a_rehearsed_replacement_says_what_runs_could_not_be_read() {
 pub(super) async fn environment_alone(name: &str) -> (Ctx, String) {
     let mut ctx = seeding(name);
     let at = shipped(name);
-    let _ = std::fs::write(at.join("config/komga/application.yml"), "komga: {}\n");
+    let _ = std::fs::write(at.join("config/kiosk/application.yml"), "kiosk: {}\n");
     let _ = std::fs::write(
         at.join("plugin.toml"),
         seeded().replacen(
             "config_path = \"/app/data\"\n",
-            "config_path = \"/app/data\"\n\n[service.env]\nKOMGA_KEY = { secret = \"upstream-key\" }\n",
+            "config_path = \"/app/data\"\n\n[service.env]\nKIOSK_KEY = { secret = \"upstream-key\" }\n",
             1,
         ),
     );
     let _ = installing(&ctx, &at).await;
     ctx.seams.engine = Arc::new(Reporting::holding(
-        &["komga"],
+        &["kiosk"],
         Lifecycle::Running,
         Health::Healthy,
     ));
@@ -319,7 +319,7 @@ pub(super) async fn environment_alone(name: &str) -> (Ctx, String) {
 /// Where the upstream's secrets file is written.
 fn secrets_file(ctx: &Ctx) -> PathBuf {
     let env = ctx.settings.env_file.clone().unwrap_or_default();
-    env.with_file_name("env").join("komga.env")
+    env.with_file_name("env").join("kiosk.env")
 }
 
 /// `ctx`'s engine gone once the upstream's secrets file no longer holds `value`.
@@ -344,10 +344,10 @@ async fn a_service_not_known_to_run_once_its_file_is_written_is_never_said_to_ho
     assert!(read(&secrets_file(&ctx)).contains(&after));
     assert!(
         matches!(
-            reach(rotated.as_ref(), "komga"),
+            reach(rotated.as_ref(), "kiosk"),
             Some(Reach::Failed { detail })
                 if detail.why().contains("may still run on the old value")
-                    && detail.why().contains("lemonfiber up --service komga starts it")
+                    && detail.why().contains("lemonfiber up --service kiosk starts it")
         ),
         "{rotated:?}"
     );

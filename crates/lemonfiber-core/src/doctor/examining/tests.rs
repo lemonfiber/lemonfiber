@@ -52,10 +52,10 @@ impl Check for HangingAndAttributed {
     }
     fn reports(&self) -> Option<crate::doctor::Reported> {
         Some(crate::doctor::Reported {
-            check: "komga:libraries".to_owned(),
-            service: Some("komga".to_owned()),
+            check: "kiosk:libraries".to_owned(),
+            service: Some("kiosk".to_owned()),
             origin: crate::origin::Origin::Plugin {
-                named: "komga".to_owned(),
+                named: "kiosk".to_owned(),
             },
         })
     }
@@ -413,11 +413,11 @@ async fn a_plugin_s_check_that_will_not_answer_is_still_the_plugin_s() {
     let checks: Vec<Box<dyn Check>> = vec![Box::new(HangingAndAttributed)];
     let report = examine(&checks, &Narrowing::Suite).await;
     let found = report.findings.first();
-    assert_eq!(found.map(|one| one.check.as_str()), Some("komga:libraries"));
+    assert_eq!(found.map(|one| one.check.as_str()), Some("kiosk:libraries"));
     assert_eq!(
         found.map(|one| &one.origin),
         Some(&crate::origin::Origin::Plugin {
-            named: "komga".to_owned()
+            named: "kiosk".to_owned()
         })
     );
 }

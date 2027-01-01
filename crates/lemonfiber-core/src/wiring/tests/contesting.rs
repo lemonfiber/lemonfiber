@@ -117,11 +117,11 @@ fn what_an_install_leaves_contested_is_only_what_it_turns_into_a_contest() {
             claimants: vec!["server".to_owned(), "kavita (plugin kavita)".to_owned()],
             now: Some(candidate("server", "server")),
             goes_on: false,
-            candidates: vec![candidate("kavita", "Komga"), candidate("server", "server")],
+            candidates: vec![candidate("kavita", "Kiosk"), candidate("server", "server")],
         }])
     );
 
-    let second = plugin_filling("komga", "komga", "media.serve");
+    let second = plugin_filling("kiosk", "kiosk", "media.serve");
     let joined = one_server().map(|manifest| {
         contested_by(
             &manifest,

@@ -17,7 +17,7 @@ fn demanding() -> String {
         r#"
 [[secret]]
 id  = "token"
-of  = "komga"
+of  = "kiosk"
 why = "Signs the library in"
 
 [[recipe]]
@@ -29,18 +29,18 @@ on    = "demand"
 [[recipe.input]]
 name   = "code"
 origin = "operator"
-ask    = "The code Komga shows"
+ask    = "The code Kiosk shows"
 secret = true
 
 [[recipe.step]]
 id      = "rescan"
-call    = { method = "POST", to = "komga", path = "/api/rescan?code={{code}}" }
+call    = { method = "POST", to = "kiosk", path = "/api/rescan?code={{code}}" }
 expect  = { status = 200 }
 capture = [{ name = "token", from = "token", origin = "stack-service" }]
 
 [[recipe.pair]]
 value = "code"
-to    = "komga"
+to    = "kiosk"
 
 [requires]
 capabilities = ["recipe.run"]
@@ -72,7 +72,7 @@ async fn installed(name: &str, status: u16) -> (Ctx, Arc<Fake>) {
     (ctx, http)
 }
 
-/// Asking for `recipe` of komga with this consent.
+/// Asking for `recipe` of kiosk with this consent.
 async fn run(
     ctx: &Ctx,
     recipe: &str,
@@ -81,7 +81,7 @@ async fn run(
     plugins(
         ctx,
         &Asked::Run {
-            plugin: "komga".to_owned(),
+            plugin: "kiosk".to_owned(),
             recipe: recipe.to_owned(),
             consent,
         },
@@ -144,7 +144,7 @@ async fn a_demand_recipe_is_read_by_name_and_runs_only_on_its_own_offer() {
     assert!(http.asked_for("/api/rescan?code=1234"));
     let kept = crate::settings::secrets_at(&ctx)
         .and_then(|at| crate::settings::Secrets::at(&at).ok())
-        .and_then(|held| held.value("komga:token").map(str::to_owned));
+        .and_then(|held| held.value("kiosk:token").map(str::to_owned));
     assert_eq!(kept.as_deref(), Some("t0k3n"), "what it captured is kept");
 }
 
@@ -175,7 +175,7 @@ async fn an_approval_from_another_act_and_a_moved_offer_are_refused() {
     let (ctx, http) = installed("demand-consent", 200).await;
 
     let mut carried = yes(&ctx, &[("code", "1234")]).await;
-    carried.approved = vec!["claim@komga".to_owned()];
+    carried.approved = vec!["claim@kiosk".to_owned()];
     assert_eq!(
         refusal(run(&ctx, "rescan", carried).await),
         UNAPPROVED.to_string()
@@ -237,7 +237,7 @@ async fn a_rehearsal_answering_the_offer_calls_nothing() {
 #[tokio::test]
 async fn a_manifest_kept_for_it_that_is_gone_refuses_the_run() {
     let (ctx, http) = installed("demand-unkept", 200).await;
-    if let Some(at) = super::super::kept::root(&ctx, "komga") {
+    if let Some(at) = super::super::kept::root(&ctx, "kiosk") {
         let _ = std::fs::remove_file(at.join(lemonfiber_bundle::MANIFEST));
     }
 
@@ -252,7 +252,7 @@ async fn a_manifest_kept_for_it_that_is_gone_refuses_the_run() {
 #[tokio::test]
 async fn a_manifest_kept_for_it_that_is_not_the_one_installed_refuses_the_run() {
     let (ctx, http) = installed("demand-edited", 200).await;
-    if let Some(at) = super::super::kept::root(&ctx, "komga") {
+    if let Some(at) = super::super::kept::root(&ctx, "kiosk") {
         let _ = std::fs::write(
             at.join(lemonfiber_bundle::MANIFEST),
             demanding().replace("Rescan the library", "Rescan it all"),
@@ -307,7 +307,7 @@ async fn a_plugin_with_no_recipe_on_demand_says_it_declares_none() {
     let (code, meaning) = refused(run(&ctx, "rescan", super::super::Consent::default()).await);
     assert_eq!(code, NOTHING_TO_RUN.to_string());
     assert!(
-        meaning.ends_with("komga declares no recipe that runs on demand."),
+        meaning.ends_with("kiosk declares no recipe that runs on demand."),
         "{meaning}"
     );
 }

@@ -16,7 +16,7 @@ use lemonfiber_fixtures::support::Reporting;
 const FURNISH: &str = r#"
 [[secret]]
 id  = "token"
-of  = "komga"
+of  = "kiosk"
 why = "Makes the library"
 
 [[recipe]]
@@ -27,13 +27,13 @@ on    = "claim"
 
 [[recipe.step]]
 id      = "read-the-token"
-call    = { method = "GET", to = "komga", path = "/api/token" }
+call    = { method = "GET", to = "kiosk", path = "/api/token" }
 expect  = { status = 200 }
 capture = [{ name = "token", from = "token", origin = "stack-service" }]
 
 [[recipe.step]]
 id     = "make-the-library"
-call   = { method = "POST", to = "komga", path = "/api/furnish", headers = { "X-Token" = "{{token}}" } }
+call   = { method = "POST", to = "kiosk", path = "/api/furnish", headers = { "X-Token" = "{{token}}" } }
 expect = { status = 200 }
 
 [[recipe.step]]
@@ -43,7 +43,7 @@ expect = { status = 200 }
 
 [[recipe.pair]]
 value = "token"
-to    = "komga"
+to    = "kiosk"
 
 [[recipe.pair]]
 value   = "token"
@@ -109,8 +109,8 @@ fn claimed_over(name: &str, http: &Arc<Fake>) -> Ctx {
         Arc::clone(http) as Arc<dyn Http>,
     );
     ctx.seams.engine = Arc::new(
-        Reporting::holding(&["komga-adapter"], Lifecycle::Running, Health::Healthy)
-            .publishing(&[("komga-adapter", "127.0.0.1", 8080)]),
+        Reporting::holding(&["kiosk-adapter"], Lifecycle::Running, Health::Healthy)
+            .publishing(&[("kiosk-adapter", "127.0.0.1", 8080)]),
     );
     ctx
 }
@@ -212,7 +212,7 @@ async fn a_claim_recipe_waits_while_its_part_is_open_and_runs_at_the_first_seed_
     ctx.seams.http = Arc::clone(&held) as Arc<dyn Http>;
     let engine = Arc::clone(&ctx.seams.engine);
     ctx.seams.engine = Arc::new(Reporting::holding(
-        &["komga-adapter"],
+        &["kiosk-adapter"],
         Lifecycle::Running,
         Health::Healthy,
     ));
@@ -224,7 +224,7 @@ async fn a_claim_recipe_waits_while_its_part_is_open_and_runs_at_the_first_seed_
     ctx.seams.engine = engine;
     assert_eq!(
         seeded(&ctx).await,
-        [("komga's furnish recipe".to_owned(), State::Wired)]
+        [("kiosk's furnish recipe".to_owned(), State::Wired)]
     );
     assert_eq!(asked(&held, HANDED), 1, "under the install's approvals");
     assert!(
@@ -280,7 +280,7 @@ async fn a_claim_recipe_that_does_not_hold_leaves_the_record_and_the_claim_and_r
     assert!(
         failed.as_ref().is_some_and(|one| one
             .meaning
-            .starts_with("komga stays installed and komga stays claimed")),
+            .starts_with("kiosk stays installed and kiosk stays claimed")),
         "{failed:?}"
     );
     let detail = failed.and_then(|one| one.detail).unwrap_or_default();
@@ -296,7 +296,7 @@ async fn a_claim_recipe_that_does_not_hold_leaves_the_record_and_the_claim_and_r
     let again = seeded(&ctx).await;
     assert!(
         matches!(again.as_slice(), [(connection, State::Failed { detail })]
-            if connection == "komga's furnish recipe" && detail.contains("furnish tell-the-curator to sonarr")),
+            if connection == "kiosk's furnish recipe" && detail.contains("furnish tell-the-curator to sonarr")),
         "{again:?}"
     );
     assert_eq!(read(&record_of(&ctx)), record, "no install record changed");
@@ -305,7 +305,7 @@ async fn a_claim_recipe_that_does_not_hold_leaves_the_record_and_the_claim_and_r
     ctx.seams.http = Arc::clone(&held) as Arc<dyn Http>;
     assert_eq!(
         seeded(&ctx).await,
-        [("komga's furnish recipe".to_owned(), State::Wired)]
+        [("kiosk's furnish recipe".to_owned(), State::Wired)]
     );
     assert_eq!(
         asked(&http, CLAIM),
@@ -329,11 +329,11 @@ async fn an_install_refused_once_recorded_says_the_ports_it_could_not_renew() {
     ));
     ctx.seams.engine = Arc::new(
         Reporting::holding(
-            &["komga-adapter", "caddy"],
+            &["kiosk-adapter", "caddy"],
             Lifecycle::Running,
             Health::Healthy,
         )
-        .publishing(&[("komga-adapter", "127.0.0.1", 8080)])
+        .publishing(&[("kiosk-adapter", "127.0.0.1", 8080)])
         .labelled("caddy", Some("another entry"), &[]),
     );
 
@@ -371,7 +371,7 @@ async fn a_seed_that_only_says_what_it_would_do_or_cannot_read_its_record_runs_n
     assert_eq!(
         seeded(&ctx).await,
         [(
-            "komga's furnish recipe".to_owned(),
+            "kiosk's furnish recipe".to_owned(),
             State::WouldWire {
                 yours: None,
                 ours: None
@@ -386,11 +386,11 @@ async fn a_seed_that_only_says_what_it_would_do_or_cannot_read_its_record_runs_n
         "{lost:?}"
     );
     let _ = std::fs::remove_file(baseline_of(&ctx));
-    let _ = super::super::kept::root(&ctx, "komga").map(std::fs::remove_dir_all);
+    let _ = super::super::kept::root(&ctx, "kiosk").map(std::fs::remove_dir_all);
     let unkept = seeded(&ctx).await;
     assert!(
         matches!(unkept.as_slice(), [(connection, State::Failed { detail })]
-            if connection == "komga's claim recipes" && detail.contains("cannot be read")),
+            if connection == "kiosk's claim recipes" && detail.contains("cannot be read")),
         "{unkept:?}"
     );
     assert_eq!(asked(&held, FURNISHED), 0);
@@ -456,7 +456,7 @@ async fn a_claim_recipe_that_held_over_an_unreadable_record_runs_again_in_the_se
     };
     assert!(
         said.iter()
-            .any(|wiring| wiring.connection == "komga's furnish recipe"
+            .any(|wiring| wiring.connection == "kiosk's furnish recipe"
                 && wiring.state == State::Wired),
         "{said:?}"
     );

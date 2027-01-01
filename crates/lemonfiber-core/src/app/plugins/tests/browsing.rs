@@ -20,7 +20,7 @@ const PUBLISHED_AT: u64 = 1_795_184_656;
 fn entry(id: &str, version: Option<&str>) -> String {
     let facts = version.map_or_else(String::new, |version| {
         format!(
-            ", \"name\": \"Komga\", \"description\": \"Reads comics\", \"version\": \
+            ", \"name\": \"Kiosk\", \"description\": \"Reads comics\", \"version\": \
              \"{version}\", \"without_it\": \"Comics stay folders of images\""
         )
     });
@@ -80,7 +80,7 @@ async fn a_signed_index_lists_what_it_carries_in_full_and_counts_the_rest() {
     let listed = index(
         7,
         Some(PUBLISHED),
-        &[entry("komga", Some("1.2.0")), entry("bare", None)],
+        &[entry("kiosk", Some("1.2.0")), entry("bare", None)],
     );
     let ctx = browsing(
         "browse-listed",
@@ -115,8 +115,8 @@ async fn a_signed_index_lists_what_it_carries_in_full_and_counts_the_rest() {
             ))
             .collect::<Vec<_>>(),
         vec![(
-            "komga",
-            "Komga",
+            "kiosk",
+            "Kiosk",
             "Reads comics",
             "1.2.0",
             "Comics stay folders of images",
@@ -140,7 +140,7 @@ async fn an_installed_plugin_says_whether_the_catalogue_holds_a_newer_version() 
         ("1.1.9", false),
     ] {
         let name = format!("browse-installed-{catalogued}");
-        let listed = index(3, Some(PUBLISHED), &[entry("komga", Some(catalogued))]);
+        let listed = index(3, Some(PUBLISHED), &[entry("kiosk", Some(catalogued))]);
         let ctx = browsing(&name, release(&listed, Some(&signing)), Some(&signing));
         assert_eq!(
             counted(installing(&ctx, &source(&name, MANIFEST)).await),
@@ -203,12 +203,12 @@ async fn an_index_not_read_is_said_with_its_code_and_lists_nothing() {
     let pairs = Signing::new().zip(Signing::new());
     assert!(pairs.is_some(), "no key pair could be made");
     let Some((ours, theirs)) = pairs else { return };
-    let full = index(2, Some(PUBLISHED), &[entry("komga", Some("1.2.0"))]);
-    let undated = index(2, None, &[entry("komga", Some("1.2.0"))]);
+    let full = index(2, Some(PUBLISHED), &[entry("kiosk", Some("1.2.0"))]);
+    let undated = index(2, None, &[entry("kiosk", Some("1.2.0"))]);
     let endless = index(
         2,
         Some(PUBLISHED),
-        &vec![entry("komga", Some("1.2.0")); 5_000],
+        &vec![entry("kiosk", Some("1.2.0")); 5_000],
     );
     for (name, http, key, code) in [
         (
@@ -299,7 +299,7 @@ async fn a_reading_writes_nothing() {
     let made = Signing::new();
     assert!(made.is_some(), "no key pair could be made");
     let Some(signing) = made else { return };
-    let listed = index(9, Some(PUBLISHED), &[entry("komga", Some("1.2.0"))]);
+    let listed = index(9, Some(PUBLISHED), &[entry("kiosk", Some("1.2.0"))]);
     let ctx = browsing(
         "browse-writes",
         release(&listed, Some(&signing)),
@@ -323,7 +323,7 @@ async fn an_index_older_than_the_newest_verified_is_failed() {
     let made = Signing::new();
     assert!(made.is_some(), "no key pair could be made");
     let Some(signing) = made else { return };
-    let listed = index(4, Some(PUBLISHED), &[entry("komga", Some("1.2.0"))]);
+    let listed = index(4, Some(PUBLISHED), &[entry("kiosk", Some("1.2.0"))]);
     let ctx = browsing(
         "browse-replaced",
         release(&listed, Some(&signing)),

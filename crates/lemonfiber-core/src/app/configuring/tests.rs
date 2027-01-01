@@ -678,13 +678,13 @@ fn registered(env: &std::path::Path, plugins: &[&str], readable: bool) {
 async fn a_value_a_plugin_set_is_overridden_while_it_is_installed_and_orphaned_after() {
     let env = env_at("origin-overridden", "LEMONFIBER_EXPLANATIONS=off\n");
     let ctx = set_up(&env);
-    a_plugin_set(&ctx, "komga", EXPLANATIONS_KEY, Some("on"), "off");
+    a_plugin_set(&ctx, "kiosk", EXPLANATIONS_KEY, Some("on"), "off");
 
-    registered(&env, &["komga"], true);
+    registered(&env, &["kiosk"], true);
     let held = origin_of(&get(&ctx, Some(EXPLANATIONS_KEY)).await, EXPLANATIONS_KEY);
     assert!(
         matches!(&held, Some(crate::origin::Origin::Overridden { named, replaced })
-            if named == "komga" && replaced.value.as_deref() == Some("on") && !replaced.from.is_settled()),
+            if named == "kiosk" && replaced.value.as_deref() == Some("on") && !replaced.from.is_settled()),
         "{held:?}"
     );
 
@@ -693,7 +693,7 @@ async fn a_value_a_plugin_set_is_overridden_while_it_is_installed_and_orphaned_a
     assert_eq!(
         held,
         Some(crate::origin::Origin::Orphaned {
-            named: "komga".to_owned()
+            named: "kiosk".to_owned()
         })
     );
 
@@ -716,12 +716,12 @@ async fn a_credential_a_plugin_replaced_is_never_shown() {
     let ctx = set_up(&env);
     a_plugin_set(
         &ctx,
-        "komga",
+        "kiosk",
         INDEXER_APIKEY_KEY,
         Some("the-old-one"),
         "the-new-one",
     );
-    registered(&env, &["komga"], true);
+    registered(&env, &["kiosk"], true);
 
     let read = get(&ctx, Some(INDEXER_APIKEY_KEY)).await;
 

@@ -10,19 +10,19 @@ const DECLARING: &str = r#"
 schema_version = 1
 
 [plugin]
-id          = "komga"
-name        = "Komga"
+id          = "kiosk"
+name        = "Kiosk"
 version     = "1.2.0"
 description = "Reads your comics on any browser"
 without_it  = "Files on disk, no way to read them"
-upstream    = "https://github.com/gotson/komga"
+upstream    = "https://github.com/example/kiosk"
 license     = "MIT"
 forms       = ["library"]
 
 [[service]]
-id          = "komga"
-name        = "Komga"
-image       = "docker.io/gotson/komga"
+id          = "kiosk"
+name        = "Kiosk"
+image       = "docker.io/example/kiosk"
 digest      = "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
 tag         = "1.11.0"
 port        = 25600
@@ -33,7 +33,7 @@ criticality = "important"
 capability = "media.serve"
 
 [[claim]]
-capability = "komga:kobo-sync"
+capability = "kiosk:kobo-sync"
 
 [[recipe]]
 id    = "adopt"
@@ -42,7 +42,7 @@ why   = "w"
 
 [[recipe.step]]
 id      = "in"
-call    = { method = "POST", to = "komga", path = "/api/v1/login" }
+call    = { method = "POST", to = "kiosk", path = "/api/v1/login" }
 capture = [{ name = "api-key", from = "key", origin = "stack-service" }]
 
 [[recipe.step]]
@@ -51,7 +51,7 @@ call = { method = "POST", to = "metadata.example.org", path = "/v1/series" }
 
 [[recipe.step]]
 id   = "again"
-call = { method = "GET", to = "komga", path = "/api/v1/libraries" }
+call = { method = "GET", to = "kiosk", path = "/api/v1/libraries" }
 
 [[recipe.pair]]
 value = "token"
@@ -63,7 +63,7 @@ stops = "New series arrive undescribed."
 
 [[secret]]
 id  = "api-key"
-of  = "komga"
+of  = "kiosk"
 why = "Read the library counts"
 
 [[override]]
@@ -82,10 +82,10 @@ fn what_a_plugin_declared_is_kept_as_it_declared_it() {
     assert_eq!(
         declared,
         Some(Declaration {
-            upstream: "https://github.com/gotson/komga".to_owned(),
+            upstream: "https://github.com/example/kiosk".to_owned(),
             license: "MIT".to_owned(),
             reviewed: false,
-            claims: vec!["media.serve".to_owned(), "komga:kobo-sync".to_owned()],
+            claims: vec!["media.serve".to_owned(), "kiosk:kobo-sync".to_owned()],
             overrides: vec![super::super::stating::Overriding {
                 setting: "homepage.services".to_owned(),
                 why: "Add its own entry".to_owned(),
@@ -103,7 +103,7 @@ fn what_a_plugin_declared_is_kept_as_it_declared_it() {
             secrets: vec![Secret {
                 serves: None,
                 id: "api-key".to_owned(),
-                of: "komga".to_owned(),
+                of: "kiosk".to_owned(),
                 why: "Read the library counts".to_owned(),
                 minted: false,
                 was: None,
@@ -136,8 +136,8 @@ fn a_captured_secret_is_awaited() {
 fn a_secret_only_the_operator_holds_is_awaited() {
     let declared = Manifest::from_toml(&DECLARING.replace(
         "[[override]]",
-        "[[secret]]\nid            = \"operator-key\"\nof            = \"komga\"\n\
-         recorded_with = \"0000\"\nwhy           = \"Copied from Komga's settings\"\n\n\
+        "[[secret]]\nid            = \"operator-key\"\nof            = \"kiosk\"\n\
+         recorded_with = \"0000\"\nwhy           = \"Copied from Kiosk's settings\"\n\n\
          [[override]]",
     ))
     .ok()
@@ -159,7 +159,7 @@ fn a_secret_nothing_waits_for_is_awaited_and_optional_and_a_minted_one_is_neithe
     let secret = |minted: bool| Secret {
         serves: None,
         id: "tracker-keys".to_owned(),
-        of: "komga".to_owned(),
+        of: "kiosk".to_owned(),
         why: "Announce to your trackers".to_owned(),
         minted,
         was: None,

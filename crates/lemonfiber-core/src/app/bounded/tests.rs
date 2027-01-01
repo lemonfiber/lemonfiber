@@ -53,7 +53,7 @@ fn a_region_is_written_and_the_record_moves_with_it() {
         &lemonfiber_adapters::Disk,
         &dir.join("Caddyfile"),
         "config/caddy/Caddyfile",
-        "plugin komga",
+        "plugin kiosk",
         "comics {\n}\n",
         Some(&record),
     );
@@ -61,7 +61,7 @@ fn a_region_is_written_and_the_record_moves_with_it() {
     assert_eq!(done, Ok(()));
     let now = read(&dir);
     assert_eq!(
-        crate::region::within(&now, "plugin komga").as_deref(),
+        crate::region::within(&now, "plugin kiosk").as_deref(),
         Some("comics {\n}\n")
     );
     assert_eq!(recorded(&dir), Some(checksum(now.as_bytes())));
@@ -78,7 +78,7 @@ fn a_file_the_operator_had_edited_is_written_into_and_still_read_as_theirs() {
         &lemonfiber_adapters::Disk,
         &dir.join("Caddyfile"),
         "config/caddy/Caddyfile",
-        "plugin komga",
+        "plugin kiosk",
         "comics\n",
         Some(&dir.join("materialised.json")),
     );
@@ -96,7 +96,7 @@ fn taking_the_region_out_gives_back_the_file_and_the_record() {
         &lemonfiber_adapters::Disk,
         &file,
         "config/caddy/Caddyfile",
-        "plugin komga",
+        "plugin kiosk",
         "comics\n",
         Some(&record),
     );
@@ -105,7 +105,7 @@ fn taking_the_region_out_gives_back_the_file_and_the_record() {
         &lemonfiber_adapters::Disk,
         &file,
         "config/caddy/Caddyfile",
-        "plugin komga",
+        "plugin kiosk",
         written("comics\n"),
         Some(&record),
     );
@@ -123,7 +123,7 @@ fn a_region_edited_since_is_left_where_it_is() {
         &lemonfiber_adapters::Disk,
         &file,
         "config/caddy/Caddyfile",
-        "plugin komga",
+        "plugin kiosk",
         "comics\n",
         None,
     );
@@ -134,7 +134,7 @@ fn a_region_edited_since_is_left_where_it_is() {
         &lemonfiber_adapters::Disk,
         &file,
         "config/caddy/Caddyfile",
-        "plugin komga",
+        "plugin kiosk",
         written("comics\n"),
         None,
     );
@@ -154,7 +154,7 @@ fn a_file_that_is_gone_has_nothing_left_to_take() {
             &lemonfiber_adapters::Disk,
             &file,
             "config/caddy/Caddyfile",
-            "plugin komga",
+            "plugin kiosk",
             0,
             None
         ),
@@ -171,7 +171,7 @@ fn a_file_that_will_not_read_is_a_failure_rather_than_nothing() {
             &lemonfiber_adapters::Disk,
             &dir,
             "config",
-            "plugin komga",
+            "plugin kiosk",
             0,
             None
         )
@@ -194,8 +194,8 @@ fn a_file_that_will_not_be_written_is_a_failure_and_the_record_stays() {
         &lemonfiber_adapters::Disk,
         &file,
         "config/caddy/Caddyfile",
-        "plugin komga",
-        "komga\n",
+        "plugin kiosk",
+        "kiosk\n",
         Some(&dir.join("materialised.json")),
     );
 
@@ -219,8 +219,8 @@ fn a_region_leaves_the_file_readable_by_whoever_could_read_it() {
         &lemonfiber_adapters::Disk,
         &file,
         "config/caddy/Caddyfile",
-        "plugin komga",
-        "komga\n",
+        "plugin kiosk",
+        "kiosk\n",
         None,
     );
 
@@ -256,7 +256,7 @@ fn a_link_where_the_file_is_expected_is_neither_read_nor_written() {
         &lemonfiber_adapters::Disk,
         &dir.join("Caddyfile"),
         "config/caddy/Caddyfile",
-        "plugin komga",
+        "plugin kiosk",
         "comics {\n}\n",
         None,
     );
@@ -264,7 +264,7 @@ fn a_link_where_the_file_is_expected_is_neither_read_nor_written() {
         &lemonfiber_adapters::Disk,
         &dir.join("Caddyfile"),
         "config/caddy/Caddyfile",
-        "plugin komga",
+        "plugin kiosk",
         0,
         None,
     );

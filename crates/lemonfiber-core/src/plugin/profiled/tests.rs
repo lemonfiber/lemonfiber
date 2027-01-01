@@ -118,7 +118,7 @@ fn a_first_party_plugin_sits_in_its_bundle_profile_whatever_its_stage() {
 fn only_a_plugin_the_bundle_does_not_place_joins_forms_of_its_own() {
     let stranger = crate::plugin::Installed {
         forms: vec!["books".to_owned()],
-        ..an_installed("komga", Vec::new())
+        ..an_installed("kiosk", Vec::new())
     };
     let joins = joining(
         &[stranger]
@@ -131,7 +131,7 @@ fn only_a_plugin_the_bundle_does_not_place_joins_forms_of_its_own() {
             .iter()
             .map(|one| (one.plugin.as_str(), one.profile.as_str(), one.forms.clone()))
             .collect::<Vec<_>>(),
-        vec![("komga", "plugin-komga", vec!["books".to_owned()])]
+        vec![("kiosk", "plugin-kiosk", vec!["books".to_owned()])]
     );
 }
 

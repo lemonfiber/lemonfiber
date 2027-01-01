@@ -15,7 +15,7 @@ fn recorded(value: &str, origin: Recorded) -> Record {
 #[test]
 fn an_overridden_and_an_orphaned_value_have_a_word_and_name_their_plugin() {
     let overridden = Origin::Overridden {
-        named: "komga".to_owned(),
+        named: "kiosk".to_owned(),
         replaced: super::Replaced {
             value: None,
             withheld: false,
@@ -28,7 +28,7 @@ fn an_overridden_and_an_orphaned_value_have_a_word_and_name_their_plugin() {
 
     assert_eq!(overridden.as_str(), "overridden");
     assert_eq!(orphaned.as_str(), "orphaned");
-    assert_eq!(overridden.plugin(), Some("komga"));
+    assert_eq!(overridden.plugin(), Some("kiosk"));
     assert_eq!(orphaned.plugin(), Some("plex"));
 }
 
@@ -38,7 +38,7 @@ fn each_origin_has_the_word_a_report_uses_for_it() {
     assert_eq!(Origin::Operator.as_str(), "operator");
     assert_eq!(
         Origin::Plugin {
-            named: "komga".to_owned()
+            named: "kiosk".to_owned()
         }
         .as_str(),
         "plugin"
@@ -60,7 +60,7 @@ fn only_an_unknown_origin_is_unsettled() {
     assert!(Origin::Operator.is_settled());
     assert!(
         Origin::Plugin {
-            named: "komga".to_owned()
+            named: "kiosk".to_owned()
         }
         .is_settled()
     );
@@ -87,7 +87,7 @@ fn only_an_unknown_origin_says_why() {
     assert_eq!(Origin::Operator.why(), None);
     assert_eq!(
         Origin::Plugin {
-            named: "komga".to_owned()
+            named: "kiosk".to_owned()
         }
         .why(),
         None
@@ -98,10 +98,10 @@ fn only_an_unknown_origin_says_why() {
 fn only_a_plugin_origin_names_a_plugin() {
     assert_eq!(
         Origin::Plugin {
-            named: "komga".to_owned()
+            named: "kiosk".to_owned()
         }
         .plugin(),
-        Some("komga")
+        Some("kiosk")
     );
     assert_eq!(Origin::Bundled.plugin(), None);
     assert_eq!(Origin::Operator.plugin(), None);

@@ -46,7 +46,7 @@ async fn a_role_the_older_adapter_keeps_turns_the_undo_back_with_everything_as_i
     let (mut ctx, seen) = holding_accounts(moved("undone-role").await);
     media::moved_in(&ctx);
     ctx.seams.engine = Arc::new(
-        Reporting::holding(&["komga"], Lifecycle::Running, Health::Healthy)
+        Reporting::holding(&["kiosk"], Lifecycle::Running, Health::Healthy)
             .alongside(media::running()),
     );
     let mut ada = media::member("a7f3", "Ada", true);
@@ -65,7 +65,7 @@ async fn a_role_the_older_adapter_keeps_turns_the_undo_back_with_everything_as_i
         holding(&[ada, administering]),
     );
     let ctx = ctx.with_http(older_while_closed(&seen, now, older));
-    witness(&ctx, "komga", "media.serve", None).nonconforming("playing", "the newer one");
+    witness(&ctx, "kiosk", "media.serve", None).nonconforming("playing", "the newer one");
 
     let refused = undo(&ctx, last(&ctx)).await.err();
 
@@ -76,7 +76,7 @@ async fn a_role_the_older_adapter_keeps_turns_the_undo_back_with_everything_as_i
         .collect();
     let said = super::undoing::why(refused);
     for words in [
-        "Dora administers komga",
+        "Dora administers kiosk",
         "ends the same way",
         "is on again, with its data",
     ] {
@@ -86,7 +86,7 @@ async fn a_role_the_older_adapter_keeps_turns_the_undo_back_with_everything_as_i
     let at = |words: &str| way.find(words);
     let (loss, step) = (
         at("replaces the version kept and the older data"),
-        at("lemonfiber plugin update komga"),
+        at("lemonfiber plugin update kiosk"),
     );
     assert!(ways.len() == 1 && loss.is_some() && loss < step, "{way}");
     assert!(way.contains("may not be able to read"), "{way}");
@@ -95,11 +95,11 @@ async fn a_role_the_older_adapter_keeps_turns_the_undo_back_with_everything_as_i
         "{said} {way}"
     );
     let register = crate::app::plugins::read_or_empty(&ctx);
-    let version = register.holds("komga").map(|one| one.version.as_str());
+    let version = register.holds("kiosk").map(|one| one.version.as_str());
     assert_eq!(version, Some("1.3.0"));
-    assert!(against(&ctx, "komga", "media.serve").is_some_and(|why| why.contains("the newer one")));
+    assert!(against(&ctx, "kiosk", "media.serve").is_some_and(|why| why.contains("the newer one")));
     assert_eq!(held(&ctx).as_deref(), Some(NEWER));
-    assert_eq!(kept(&ctx), vec!["komga"]);
-    let still = last(&ctx).and_then(|at| crate::app::plugins::aside::earlier(&ctx, "komga", at));
+    assert_eq!(kept(&ctx), vec!["kiosk"]);
+    let still = last(&ctx).and_then(|at| crate::app::plugins::aside::earlier(&ctx, "kiosk", at));
     assert!(still.is_some_and(|(aside, _)| aside.was.version == "1.2.0"));
 }

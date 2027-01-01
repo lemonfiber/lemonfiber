@@ -13,10 +13,10 @@ use crate::journal::Kind;
 /// `starting`.
 fn following(name: &str) -> lemonfiber_fixtures::scratch::Scratch {
     let at = source(name, &moved_on(&seeded()));
-    let _ = std::fs::create_dir_all(at.join("config/komga"));
+    let _ = std::fs::create_dir_all(at.join("config/kiosk"));
     let _ = std::fs::write(
-        at.join("config/komga/application.yml"),
-        "komga:\n  api-key: {{secret:upstream-key}}\n",
+        at.join("config/kiosk/application.yml"),
+        "kiosk:\n  api-key: {{secret:upstream-key}}\n",
     );
     at
 }
@@ -94,13 +94,13 @@ async fn data_put_back_is_given_the_key_held_now() {
 async fn a_key_only_the_old_data_holds_refuses_the_undo_naming_it() {
     let (ctx, _, at) = replaced_since("returning-data").await;
     let shipped = crate::app::targets::layout(&ctx)
-        .map(|paths| paths.earlier().join("komga/shipped/config/komga"));
+        .map(|paths| paths.earlier().join("kiosk/shipped/config/kiosk"));
     assert!(shipped.is_some_and(|at| std::fs::remove_dir_all(at).is_ok()));
 
     let refused = undo(&ctx, at).await.err();
 
     assert!(refused.is_some_and(|one| {
-        one.meaning.contains("komga:upstream-key")
+        one.meaning.contains("kiosk:upstream-key")
             && one
                 .remedies
                 .iter()
@@ -122,7 +122,7 @@ async fn a_key_replaced_twice_since_says_the_update_cannot_be_undone_any_more() 
     }
     let ctx = answering_as_before(ctx);
     let shipped = crate::app::targets::layout(&ctx)
-        .map(|paths| paths.earlier().join("komga/shipped/config/komga"));
+        .map(|paths| paths.earlier().join("kiosk/shipped/config/kiosk"));
     assert!(shipped.is_some_and(|at| std::fs::remove_dir_all(at).is_ok()));
 
     let refused = undo(&ctx, at).await.err();
@@ -145,7 +145,7 @@ async fn a_restored_file_the_key_cannot_be_written_into_puts_the_newer_version_b
         .map(|paths| {
             paths
                 .earlier()
-                .join("komga/state/komga.tar.gz/config/komga")
+                .join("kiosk/state/kiosk.tar.gz/config/kiosk")
         })
         .unwrap_or_default();
     let large = "#".repeat(1024 * 1024 + 1);
@@ -182,7 +182,7 @@ async fn a_key_the_newer_version_no_longer_has_is_held_until_the_older_one_goes(
 
     crate::test_support::settings_recorded(&ctx, &[("LEMONFIBER_PLUGIN_UNDO_DAYS", "0")]);
     let earlier = crate::app::targets::layout(&ctx)
-        .map(|paths| paths.earlier().join("komga"))
+        .map(|paths| paths.earlier().join("kiosk"))
         .unwrap_or_default();
     let journal = crate::app::targets::layout(&ctx)
         .map(|paths| paths.journal())

@@ -11,8 +11,8 @@ const PEM: &str = "-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQ
 
 fn entry(keys: Vec<Keyed>) -> Entry {
     Entry {
-        id: "komga".to_owned(),
-        origin: "https://example.org/plugin-komga".to_owned(),
+        id: "kiosk".to_owned(),
+        origin: "https://example.org/plugin-kiosk".to_owned(),
         revision: "8fa05ba718f70624f2c122f8c0371d47e6c90d0e".to_owned(),
         keys,
         ..Entry::default()
@@ -21,7 +21,7 @@ fn entry(keys: Vec<Keyed>) -> Entry {
 
 fn from<'a>(vouched: Option<&'a Vouched<'a>>, pinned: Option<&'a [Keyed]>) -> Fetched<'a> {
     Fetched {
-        url: "https://example.org/plugin-komga",
+        url: "https://example.org/plugin-kiosk",
         commit: "8fa05ba718f70624f2c122f8c0371d47e6c90d0e",
         vouched,
         pinned,
@@ -38,8 +38,8 @@ fn pem() -> Signer {
 fn identity() -> Signer {
     Signer::Identity {
         issuer: "https://token.actions.githubusercontent.com".to_owned(),
-        subject: "https://github.com/lemonfiber/plugin-komga/.github/workflows/release.yml@refs/tags/v1.0.0".to_owned(),
-        repository: "https://github.com/lemonfiber/plugin-komga".to_owned(),
+        subject: "https://github.com/lemonfiber/plugin-kiosk/.github/workflows/release.yml@refs/tags/v1.0.0".to_owned(),
+        repository: "https://github.com/lemonfiber/plugin-kiosk".to_owned(),
     }
 }
 
@@ -83,14 +83,14 @@ fn names(services: &[&str], naming: Naming<'_>) -> Option<Result<Names, crate::e
 fn a_plugin_from_a_source_the_operator_names_is_checked_against_their_keys_for_every_image() {
     let operator = [pem()];
 
-    let named = names(&["komga", "komga-sidecar"], chosen(None, &operator));
+    let named = names(&["kiosk", "kiosk-sidecar"], chosen(None, &operator));
 
-    let key = || vec!["komga's named key 1".to_owned()];
+    let key = || vec!["kiosk's named key 1".to_owned()];
     assert_eq!(
         named,
         Some(Ok(vec![
-            ("komga".to_owned(), key(), Vec::new()),
-            ("komga-sidecar".to_owned(), key(), Vec::new()),
+            ("kiosk".to_owned(), key(), Vec::new()),
+            ("kiosk-sidecar".to_owned(), key(), Vec::new()),
         ]))
     );
 }
@@ -119,7 +119,7 @@ fn a_catalogue_plugin_is_checked_against_its_entry_and_never_the_operators_keys(
 
 #[test]
 fn a_plugin_the_bundle_installs_is_checked_against_its_pin_and_never_the_operators_keys() {
-    let pinned = [keyed("komga", identity())];
+    let pinned = [keyed("kiosk", identity())];
     let operator = [pem()];
 
     let fetched = from(None, Some(pinned.as_slice()));
@@ -133,8 +133,8 @@ fn a_plugin_the_bundle_installs_is_checked_against_its_pin_and_never_the_operato
 #[test]
 fn each_key_and_identity_the_entry_names_is_read_as_what_it_is_for_its_service_alone() {
     let entry = entry(vec![
-        keyed("komga", pem()),
-        keyed("komga-sidecar", identity()),
+        keyed("kiosk", pem()),
+        keyed("kiosk-sidecar", identity()),
     ]);
     let vouched = Vouched {
         entry: &entry,
@@ -142,20 +142,20 @@ fn each_key_and_identity_the_entry_names_is_read_as_what_it_is_for_its_service_a
     };
 
     let fetched = from(Some(&vouched), None);
-    let named = names(&["komga", "komga-sidecar"], chosen(Some(&fetched), &[]));
+    let named = names(&["kiosk", "kiosk-sidecar"], chosen(Some(&fetched), &[]));
 
     assert_eq!(
         named,
         Some(Ok(vec![
             (
-                "komga".to_owned(),
-                vec!["komga's catalogue key 1".to_owned()],
+                "kiosk".to_owned(),
+                vec!["kiosk's catalogue key 1".to_owned()],
                 Vec::new()
             ),
             (
-                "komga-sidecar".to_owned(),
+                "kiosk-sidecar".to_owned(),
                 Vec::new(),
-                vec!["komga's catalogue key 2".to_owned()]
+                vec!["kiosk's catalogue key 2".to_owned()]
             ),
         ]))
     );
@@ -164,13 +164,13 @@ fn each_key_and_identity_the_entry_names_is_read_as_what_it_is_for_its_service_a
 #[test]
 fn a_key_named_that_is_not_one_lemonfiber_reads_refuses_the_install() {
     let keys = [keyed(
-        "komga",
+        "kiosk",
         Signer::Pem {
             pem: "not a key".to_owned(),
         },
     )];
 
-    let named = names(&["komga"], Naming::Each(&keys, "catalogue"));
+    let named = names(&["kiosk"], Naming::Each(&keys, "catalogue"));
 
     assert_eq!(
         named,
@@ -180,8 +180,8 @@ fn a_key_named_that_is_not_one_lemonfiber_reads_refuses_the_install() {
 
 #[test]
 fn a_key_named_for_a_service_the_plugin_does_not_declare_refuses_the_install_naming_both() {
-    let keys = [keyed("komga", pem()), keyed("kavita", identity())];
-    let Some(manifest) = manifest(&["komga"]) else {
+    let keys = [keyed("kiosk", pem()), keyed("kavita", identity())];
+    let Some(manifest) = manifest(&["kiosk"]) else {
         unreachable!("the fixture manifest reads");
     };
 
@@ -194,7 +194,7 @@ fn a_key_named_for_a_service_the_plugin_does_not_declare_refuses_the_install_nam
     assert_eq!(
         refused.map(|problem| problem.summary),
         Some(
-            "komga's bundle key 2 is named for service kavita, which komga does not declare"
+            "kiosk's bundle key 2 is named for service kavita, which kiosk does not declare"
                 .to_owned()
         )
     );
@@ -203,8 +203,8 @@ fn a_key_named_for_a_service_the_plugin_does_not_declare_refuses_the_install_nam
 #[test]
 fn a_signature_that_does_not_hold_is_refused_naming_the_service_the_image_and_why() {
     let refused = Vouch {
-        service: "komga".to_owned(),
-        image: "docker.io/gotson/komga".to_owned(),
+        service: "kiosk".to_owned(),
+        image: "docker.io/example/kiosk".to_owned(),
         digest: "sha256:4f53".to_owned(),
         held: Provenance::Refused {
             why: "no key named made it".to_owned(),
@@ -212,17 +212,17 @@ fn a_signature_that_does_not_hold_is_refused_naming_the_service_the_image_and_wh
         built_on: None,
     };
 
-    let problem = unsigned("komga", &refused);
+    let problem = unsigned("kiosk", &refused);
 
     assert_eq!(problem.code, crate::error::codes::plugin::UNSIGNED_AS_NAMED);
     assert!(
-        problem.summary.contains("komga service"),
+        problem.summary.contains("kiosk service"),
         "{}",
         problem.summary
     );
     assert_eq!(
         problem.detail.as_deref(),
-        Some("docker.io/gotson/komga@sha256:4f53: no key named made it")
+        Some("docker.io/example/kiosk@sha256:4f53: no key named made it")
     );
 }
 
@@ -235,12 +235,12 @@ fn manifest(services: &[&str]) -> Option<lemonfiber_plugin::Manifest> {
 schema_version = 1
 
 [plugin]
-id          = "komga"
-name        = "Komga"
+id          = "kiosk"
+name        = "Kiosk"
 version     = "1.2.0"
 description = "Reads your comics on any browser"
 without_it  = "Files on disk, no way to read them"
-upstream    = "https://github.com/gotson/komga"
+upstream    = "https://github.com/example/kiosk"
 license     = "MIT"
 forms       = ["library"]
 
@@ -252,7 +252,7 @@ forms       = ["library"]
             r#"
 [[service]]
 id          = "{service}"
-name        = "Komga"
+name        = "Kiosk"
 image       = "docker.io/gotson/{service}"
 digest      = "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
 tag         = "1.11.0"
@@ -287,10 +287,10 @@ async fn checked_against(
     keys: Vec<Signer>,
     registry: std::sync::Arc<Registered>,
 ) -> Option<Result<Vec<Vouch>, Box<crate::error::Problem>>> {
-    let manifest = manifest(&["komga"])?;
+    let manifest = manifest(&["kiosk"])?;
     let entry = entry(
         keys.into_iter()
-            .map(|signer| keyed("komga", signer))
+            .map(|signer| keyed("kiosk", signer))
             .collect(),
     );
     let vouched = Vouched {
@@ -351,7 +351,7 @@ async fn an_attestation_no_named_identity_holds_refuses_the_install_naming_why()
     assert!(
         refused
             .and_then(|problem| problem.detail)
-            .is_some_and(|detail| detail.contains("attestation 0 as komga's catalogue key 1"))
+            .is_some_and(|detail| detail.contains("attestation 0 as kiosk's catalogue key 1"))
     );
 }
 
@@ -389,10 +389,10 @@ async fn a_named_key_lemonfiber_does_not_read_refuses_the_install_before_any_ima
 #[tokio::test]
 async fn an_attestation_the_bundles_pinned_identity_does_not_hold_refuses_the_install() {
     let registry = Registered::bundling(Ok(Vec::new()), Ok(vec!["not a bundle".to_owned()]));
-    let pinned = [keyed("komga", identity())];
+    let pinned = [keyed("kiosk", identity())];
     let ctx = crate::app::fixtures::ctx_at("signing-pinned").with_registry(registry);
 
-    let refused = match manifest(&["komga"]) {
+    let refused = match manifest(&["kiosk"]) {
         Some(manifest) => checked(
             &ctx,
             &manifest,
@@ -411,6 +411,6 @@ async fn an_attestation_the_bundles_pinned_identity_does_not_hold_refuses_the_in
     assert!(
         refused
             .and_then(|problem| problem.detail)
-            .is_some_and(|detail| detail.contains("attestation 0 as komga's bundle key 1"))
+            .is_some_and(|detail| detail.contains("attestation 0 as kiosk's bundle key 1"))
     );
 }

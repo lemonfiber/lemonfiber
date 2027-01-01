@@ -28,7 +28,7 @@ async fn a_plugin_not_first_party_is_refused_a_capability_awaiting_its_bundled_d
         .unwrap_or_default();
     assert!(
         detail.contains(
-            "service komga-adapter.provides: status.watch awaits its bundled declarer, and until \
+            "service kiosk-adapter.provides: status.watch awaits its bundled declarer, and until \
              one is bundled only a first-party plugin may provide it"
         ),
         "{detail}"
@@ -43,7 +43,7 @@ async fn a_plugin_not_first_party_is_refused_an_ask_for_a_capability_awaiting_it
 {
     let ctx = ctx("install-asks-awaited");
     let manifest = format!(
-        "{}\n[[ask]]\nservice    = \"komga\"\ncapability = \"status.watch\"\neach       = true\n",
+        "{}\n[[ask]]\nservice    = \"kiosk\"\ncapability = \"status.watch\"\neach       = true\n",
         speaking()
     );
 
@@ -55,7 +55,7 @@ async fn a_plugin_not_first_party_is_refused_an_ask_for_a_capability_awaiting_it
         .unwrap_or_default();
     assert!(
         detail.contains(
-            "ask komga.capability: status.watch awaits its bundled declarer, and until one is \
+            "ask kiosk.capability: status.watch awaits its bundled declarer, and until one is \
              bundled only a first-party plugin may ask for it"
         ),
         "{detail}"

@@ -22,7 +22,7 @@ const SHOTS: &str = "comics:shots";
 const COVERS: &str = "comics:covers";
 
 /// The egress written beside the service while it is carried to a host.
-const ITS_EGRESS: &str = "komga-egress";
+const ITS_EGRESS: &str = "kiosk-egress";
 
 /// A plugin whose service reaches no host until a setting opens one, with `env` as its
 /// environment.
@@ -42,9 +42,9 @@ license     = "MIT"
 forms       = ["library"]
 
 [[service]]
-id          = "komga"
-name        = "Komga"
-image       = "example.invalid/komga"
+id          = "kiosk"
+name        = "Kiosk"
+image       = "example.invalid/kiosk"
 digest      = "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
 tag         = "1.11.0"
 port        = 25600
@@ -122,7 +122,7 @@ async fn set(machine: &Machine, setting: &str, value: &str) -> Option<SettingsRe
 
 #[tokio::test]
 async fn a_setting_named_only_to_open_a_host_can_be_set() {
-    let machine = machine("set", running(&["komga"]), "");
+    let machine = machine("set", running(&["kiosk"]), "");
 
     let offered = set(&machine, SHOTS, OPEN)
         .await
@@ -130,11 +130,11 @@ async fn a_setting_named_only_to_open_a_host_can_be_set() {
 
     assert_eq!(
         offered.as_ref().map(|change| change.regenerates.clone()),
-        Some(vec!["komga".to_owned()])
+        Some(vec!["kiosk".to_owned()])
     );
     assert_eq!(
         offered.map(|change| change.restarts),
-        Some(vec!["komga".to_owned()])
+        Some(vec!["kiosk".to_owned()])
     );
 }
 
@@ -192,16 +192,16 @@ async fn it_is_listed_closed_saying_which_hosts_each_choice_lets_the_service_rea
 
     assert_eq!(
         readers(shots.as_ref()),
-        [("komga", "egress", Some("off"))],
+        [("kiosk", "egress", Some("off"))],
         "named once however many features it opens"
     );
-    assert_eq!(readers(covers.as_ref()), [("komga", "egress", Some("off"))]);
+    assert_eq!(readers(covers.as_ref()), [("kiosk", "egress", Some("off"))]);
     assert_eq!(shots.as_ref().and_then(|one| one.value.clone()), None);
     assert_eq!(
         covers.as_ref().and_then(|one| one.description.as_deref()),
         Some(
-            "Decides whether komga may reach covers.pixhost.to outside this machine, for \
-             Cover lookup; and whether komga may reach art.pixhost.to and fonts.pixhost.to \
+            "Decides whether kiosk may reach covers.pixhost.to outside this machine, for \
+             Cover lookup; and whether kiosk may reach art.pixhost.to and fonts.pixhost.to \
              outside this machine, for Cover artwork while comics:shots is on too."
         )
     );
@@ -210,14 +210,14 @@ async fn it_is_listed_closed_saying_which_hosts_each_choice_lets_the_service_rea
         [
             (
                 "on",
-                "Cover lookup is open: komga may reach covers.pixhost.to for it. Cover \
-                 artwork is open while comics:shots is on too: komga may reach \
+                "Cover lookup is open: kiosk may reach covers.pixhost.to for it. Cover \
+                 artwork is open while comics:shots is on too: kiosk may reach \
                  art.pixhost.to and fonts.pixhost.to for it."
             ),
             (
                 "off",
-                "Cover lookup is closed: komga may not reach covers.pixhost.to for it. Cover \
-                 artwork is closed: komga may not reach art.pixhost.to and \
+                "Cover lookup is closed: kiosk may not reach covers.pixhost.to for it. Cover \
+                 artwork is closed: kiosk may not reach art.pixhost.to and \
                  fonts.pixhost.to for it."
             ),
         ]
@@ -226,13 +226,13 @@ async fn it_is_listed_closed_saying_which_hosts_each_choice_lets_the_service_rea
 
 #[tokio::test]
 async fn switching_it_on_writes_the_egress_and_off_again_takes_it_away() {
-    let machine = machine("switched", running(&["komga", ITS_EGRESS]), "");
+    let machine = machine("switched", running(&["kiosk", ITS_EGRESS]), "");
 
     let opened = change(agreed(&machine.ctx, SHOTS, Some(OPEN)).await);
 
     assert_eq!(handed(&machine).as_deref(), Some("api.pixhost.to"));
-    assert!(ran(&machine, &["up", "komga", ITS_EGRESS]));
-    assert!(!ran(&machine, &["rm", "id-komga-egress"]));
+    assert!(ran(&machine, &["up", "kiosk", ITS_EGRESS]));
+    assert!(!ran(&machine, &["rm", "id-kiosk-egress"]));
     assert_eq!(opened.as_ref().map(|one| one.applied), Some(true));
     assert_eq!(
         opened
@@ -245,8 +245,8 @@ async fn switching_it_on_writes_the_egress_and_off_again_takes_it_away() {
                 value: "off".to_owned()
             },
             Some(
-                "Screenshot hosting is open: komga may reach api.pixhost.to for it. Cover \
-                 artwork is open while comics:covers is on too: komga may reach \
+                "Screenshot hosting is open: kiosk may reach api.pixhost.to for it. Cover \
+                 artwork is open while comics:covers is on too: kiosk may reach \
                  art.pixhost.to and fonts.pixhost.to for it."
             )
         )]
@@ -255,9 +255,9 @@ async fn switching_it_on_writes_the_egress_and_off_again_takes_it_away() {
     let closed = change(agreed(&machine.ctx, SHOTS, Some("off")).await);
 
     assert_eq!(closed.map(|one| one.applied), Some(true));
-    assert!(!entry(&machine, "komga").is_null());
+    assert!(!entry(&machine, "kiosk").is_null());
     assert!(entry(&machine, ITS_EGRESS).is_null());
-    assert!(ran(&machine, &["rm", "id-komga-egress"]));
+    assert!(ran(&machine, &["rm", "id-kiosk-egress"]));
 }
 
 #[tokio::test]
@@ -342,14 +342,14 @@ async fn a_variable_reading_it_too_keeps_its_own_words_and_a_default_that_is_off
     let machine = machine(
         "read-too",
         running(&[]),
-        r#"KOMGA_SHOTS = { setting = "comics:shots", default = false, description = "Takes screenshots." }"#,
+        r#"KIOSK_SHOTS = { setting = "comics:shots", default = false, description = "Takes screenshots." }"#,
     );
 
     let shots = listed(&machine, SHOTS).await;
 
     assert_eq!(
         readers(shots.as_ref()),
-        [("komga", "KOMGA_SHOTS", Some("false"))]
+        [("kiosk", "KIOSK_SHOTS", Some("false"))]
     );
     assert_eq!(
         shots.as_ref().and_then(|one| one.description.as_deref()),
@@ -367,7 +367,7 @@ async fn a_variable_on_by_default_is_listed_beside_the_egress_that_stays_closed(
     let machine = machine(
         "on-by-default",
         running(&[]),
-        r#"KOMGA_SHOTS = { setting = "comics:shots", default = "on", one_of = ["on", "off"] }"#,
+        r#"KIOSK_SHOTS = { setting = "comics:shots", default = "on", one_of = ["on", "off"] }"#,
     );
 
     let shots = listed(&machine, SHOTS).await;
@@ -375,8 +375,8 @@ async fn a_variable_on_by_default_is_listed_beside_the_egress_that_stays_closed(
     assert_eq!(
         readers(shots.as_ref()),
         [
-            ("komga", "KOMGA_SHOTS", Some("on")),
-            ("komga", "egress", Some("off")),
+            ("kiosk", "KIOSK_SHOTS", Some("on")),
+            ("kiosk", "egress", Some("off")),
         ]
     );
     assert_eq!(choices(shots.as_ref()), [("on", ""), ("off", "")]);
@@ -422,7 +422,7 @@ fn said(name: &str, settings: &[&str]) -> String {
         }],
         read_at: None,
     };
-    let opened: Vec<Opening> = openings("komga", Some(&egress))
+    let opened: Vec<Opening> = openings("kiosk", Some(&egress))
         .into_iter()
         .take(1)
         .map(|(_, opening)| opening)
@@ -434,7 +434,7 @@ fn said(name: &str, settings: &[&str]) -> String {
 fn a_feature_is_named_without_the_characters_that_draw_nothing() {
     assert_eq!(
         said("Screen\u{200b}shot\n hosting", &[SHOTS]),
-        "Screenshot hosting is open: komga may reach api.pixhost.to for it."
+        "Screenshot hosting is open: kiosk may reach api.pixhost.to for it."
     );
 }
 
@@ -442,7 +442,7 @@ fn a_feature_is_named_without_the_characters_that_draw_nothing() {
 fn a_feature_names_every_other_setting_it_takes() {
     assert_eq!(
         said("Artwork", &[SHOTS, COVERS, "comics:art", "comics:fonts"]),
-        "Artwork is open while comics:covers, comics:art and comics:fonts are on too: komga \
+        "Artwork is open while comics:covers, comics:art and comics:fonts are on too: kiosk \
          may reach api.pixhost.to for it."
     );
 }

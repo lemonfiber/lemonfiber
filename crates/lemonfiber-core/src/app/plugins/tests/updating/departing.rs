@@ -25,15 +25,15 @@ const STORED: &str = "stored by the household since";
 fn left(ctx: &Ctx) -> Option<(String, Option<String>)> {
     let name = kept(ctx)
         .into_iter()
-        .find(|one| one.starts_with("komga.left-"))?;
+        .find(|one| one.starts_with("kiosk.left-"))?;
     let at = root(ctx).join(name);
-    let copy = at.join("state/komga.tar.gz/config/komga/database.sqlite");
+    let copy = at.join("state/kiosk.tar.gz/config/kiosk/database.sqlite");
     Some((at.display().to_string(), std::fs::read_to_string(copy).ok()))
 }
 
 /// Everything a removal of the plugin says beyond what goes back.
 async fn said_removing(ctx: &Ctx) -> String {
-    let gone = removal(removing(ctx, "komga").await);
+    let gone = removal(removing(ctx, "kiosk").await);
     let noted = gone.map(|one| one.went_back.noted).unwrap_or_default();
     let said: Vec<String> = noted.into_iter().map(|one| one.because.why()).collect();
     said.join("; ")
@@ -75,12 +75,12 @@ async fn a_removal_over_a_stuck_undo_keeps_what_was_stored_since() {
     let mut rehearsing = ctx.clone();
     rehearsing.dry_run = true;
     let before = said_removing(&rehearsing).await;
-    let at = root(&ctx).join("komga.coming").display().to_string();
+    let at = root(&ctx).join("kiosk.coming").display().to_string();
     assert!(
         before.contains(&format!("1.3.0 with its data, is moved from {at}")),
         "{before}"
     );
-    assert_eq!(kept(&ctx), vec!["komga", "komga.coming"]);
+    assert_eq!(kept(&ctx), vec!["kiosk", "kiosk.coming"]);
 
     let after = said_removing(&ctx).await;
 
@@ -91,7 +91,7 @@ async fn a_removal_over_a_stuck_undo_keeps_what_was_stored_since() {
         "{after}"
     );
     assert!(
-        after.contains("installing komga again starts on it"),
+        after.contains("installing kiosk again starts on it"),
         "{after}"
     );
     assert_eq!(kept(&ctx).len(), 1);
@@ -110,7 +110,7 @@ async fn a_removal_says_whose_accounts_may_stay_and_what_could_not_be_moved() {
         |mode| std::fs::set_permissions(root(&ctx), std::fs::Permissions::from_mode(mode)).is_ok();
     assert!(mode(0o500));
 
-    let said = aside::forgotten(&ctx, "komga").map(|one| one.because.why());
+    let said = aside::forgotten(&ctx, "kiosk").map(|one| one.because.why());
 
     assert!(mode(0o700));
     let said = said.unwrap_or_default();
@@ -119,11 +119,11 @@ async fn a_removal_says_whose_accounts_may_stay_and_what_could_not_be_moved() {
         said.contains("people who have left the household"),
         "{said}"
     );
-    assert_eq!(kept(&ctx), vec!["komga.coming"]);
+    assert_eq!(kept(&ctx), vec!["kiosk.coming"]);
 
-    assert!(aside::forgotten(&ctx, "komga").is_some());
+    assert!(aside::forgotten(&ctx, "kiosk").is_some());
     assert!(left(&ctx).is_some());
-    assert_eq!(aside::forgotten(&ctx, "komga"), None);
+    assert_eq!(aside::forgotten(&ctx, "kiosk"), None);
 }
 
 /// A machine whose update to 1.3.0 was cut off before it was recorded, the household having
@@ -132,10 +132,10 @@ async fn cut_off_in_use(name: &str) -> (Ctx, Arc<Heard>) {
     let mut ctx = machine(name).await;
     assert!(updated(&ctx, name).await.is_some());
     cut_off(&ctx);
-    let about = std::fs::read_to_string(root(&ctx).join("komga.coming/about.json"));
+    let about = std::fs::read_to_string(root(&ctx).join("kiosk.coming/about.json"));
     let aside: Option<Aside> = about.ok().and_then(|text| serde_json::from_str(&text).ok());
     let mut register = crate::app::plugins::read_or_empty(&ctx);
-    register.forget("komga");
+    register.forget("kiosk");
     assert!(aside.is_some_and(|one| register.record(one.was).is_ok()));
     let record = crate::app::plugins::kept_at(&ctx);
     assert!(crate::app::record::keep(record.as_deref(), &register).is_ok());
@@ -172,7 +172,7 @@ async fn what_cannot_be_kept_of_it_is_said_and_nothing_else_is_left() {
     let ctx = archived(ctx, |vault| {
         vault.write = Err(Fault::new("no room for it"));
     });
-    let about = root(&ctx).join("komga.coming/about.json");
+    let about = root(&ctx).join("kiosk.coming/about.json");
     let text = std::fs::read_to_string(&about).unwrap_or_default();
     let holding = text.replace("\"provides\":[]", "\"provides\":[\"identity.source\"]");
     assert!(std::fs::write(&about, holding).is_ok());
@@ -189,15 +189,15 @@ async fn what_cannot_be_kept_of_it_is_said_and_nothing_else_is_left() {
     );
 
     let (ctx, _) = cut_off_in_use("departing-unused").await;
-    assert!(std::fs::remove_file(root(&ctx).join("komga.coming/came-on")).is_ok());
+    assert!(std::fs::remove_file(root(&ctx).join("kiosk.coming/came-on")).is_ok());
     assert!(aside::mended(&ctx).await.is_ok());
     assert_eq!(kept(&ctx), Vec::<String>::new());
 
     let (ctx, heard) = cut_off_in_use("departing-empty").await;
     let stack = super::super::stack_of(&ctx);
     for at in [
-        crate::plugin::configuration(&stack, "komga"),
-        crate::plugin::mount_tree(&stack, "komga"),
+        crate::plugin::configuration(&stack, "kiosk"),
+        crate::plugin::mount_tree(&stack, "kiosk"),
     ] {
         let _ = std::fs::remove_dir_all(at);
     }
@@ -224,10 +224,10 @@ async fn what_can_be_neither_kept_nor_written_over_is_kept_by_the_next_act() {
     assert!(aside::mended(&ctx).await.is_err());
 
     assert_eq!(held(&ctx).as_deref(), Some(STORED));
-    assert_eq!(kept(&ctx), vec!["komga.coming"]);
+    assert_eq!(kept(&ctx), vec!["kiosk.coming"]);
     let said = heard.said().join("; ");
     assert!(
-        said.contains("what komga stored since 1.3.0 came on could not be kept yet"),
+        said.contains("what kiosk stored since 1.3.0 came on could not be kept yet"),
         "{said}"
     );
     assert!(!said.contains("is gone"), "{said}");
@@ -245,7 +245,7 @@ async fn what_can_be_neither_kept_nor_written_over_is_kept_by_the_next_act() {
 #[tokio::test]
 async fn a_version_that_cannot_be_marked_does_not_come_on() {
     let mut ctx = machine("departing-unmarked").await;
-    let mark: PathBuf = root(&ctx).join("komga.coming/came-on/in-the-way");
+    let mark: PathBuf = root(&ctx).join("kiosk.coming/came-on/in-the-way");
     ctx.seams.runner = Arc::new(Recording::answering(Ok(spoke(""))).on("rm", move || {
         let _ = std::fs::create_dir_all(&mark);
     }));

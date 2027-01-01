@@ -7,20 +7,20 @@ fn keeping() -> String {
     claiming()
         .replacen(
             "takes_data  = true\n",
-            "takes_data  = true\naccounts_in = [\"komga-db\"]\n",
+            "takes_data  = true\naccounts_in = [\"kiosk-db\"]\n",
             1,
         )
         .replace(
             "\n[[proof]]",
             r#"
 [[service]]
-id          = "komga-db"
-name        = "Komga database"
-image       = "example.invalid/komga-db"
+id          = "kiosk-db"
+name        = "Kiosk database"
+image       = "example.invalid/kiosk-db"
 digest      = "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
 tag         = "1.0.0"
 criticality = "optional"
-mount       = [{ from = "data", to = "/var/lib/komga" }]
+mount       = [{ from = "data", to = "/var/lib/kiosk" }]
 
 [[proof]]"#,
         )
@@ -37,9 +37,9 @@ async fn an_install_of_a_part_somebody_else_holds_names_the_part_and_where_its_a
     let said = verdicts(installing(&ctx, &source(name, &keeping())).await);
 
     let stack = crate::app::project::directory(&ctx).unwrap_or_default();
-    let kept = crate::plugin::mount_tree(&stack, "komga-db");
+    let kept = crate::plugin::mount_tree(&stack, "kiosk-db");
     let freed = format!(
-        "Only a Komga holding no account can be claimed. If that was not you, remove komga, \
+        "Only a Kiosk holding no account can be claimed. If that was not you, remove kiosk, \
          delete {},",
         kept.display()
     );

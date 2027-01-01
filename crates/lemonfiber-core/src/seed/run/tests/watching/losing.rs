@@ -10,7 +10,7 @@ use crate::ports::docker::{Health, Lifecycle};
 use lemonfiber_fixtures::support::Reporting;
 
 /// A plugin the household reads its comics on.
-const SHELF: &str = "komga";
+const SHELF: &str = "kiosk";
 
 /// The tag of the household's way in to [`SHELF`].
 fn way_in() -> String {
@@ -47,7 +47,7 @@ fn machine(project: &std::path::Path) -> (Ctx, Arc<Fake>, Register) {
 /// Whether `said` names the monitor of [`SHELF`] and that its history goes with it.
 fn names_it(said: Option<&str>) -> bool {
     said.is_some_and(|said| {
-        said.contains("the household's way in to komga")
+        said.contains("the household's way in to kiosk")
             && said.contains("history, which cannot be brought back")
     })
 }

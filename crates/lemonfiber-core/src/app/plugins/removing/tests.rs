@@ -109,7 +109,7 @@ fn named(
 /// read.
 #[test]
 fn only_a_capability_nothing_else_fills_is_named() {
-    let going = filling("komga", &["media.serve", "library.curate"]);
+    let going = filling("kiosk", &["media.serve", "library.curate"]);
     let held = vec![going.clone(), filling("kavita", &["library.curate"])];
 
     assert_eq!(
@@ -125,7 +125,7 @@ fn only_a_capability_nothing_else_fills_is_named() {
 /// and its leaving is a contest resolving rather than a capability going.
 #[test]
 fn a_capability_the_bundled_stack_fills_is_not_named() {
-    let going = filling("komga", &["media.serve"]);
+    let going = filling("kiosk", &["media.serve"]);
     let held = vec![going.clone()];
 
     assert!(named(&going, &held, &[bundled("jellyfin", &["media.serve"])]).is_empty());
@@ -141,7 +141,7 @@ fn a_capability_the_bundled_stack_fills_is_not_named() {
 /// about the machine afterwards.
 #[test]
 fn the_plugin_going_is_not_read_as_something_that_stays() {
-    let going = filling("komga", &["media.serve"]);
+    let going = filling("kiosk", &["media.serve"]);
 
     assert_eq!(
         named(&going, std::slice::from_ref(&going), &[]),
@@ -154,7 +154,7 @@ fn the_plugin_going_is_not_read_as_something_that_stays() {
 /// answer and the one worth being sure of.
 #[test]
 fn a_plugin_that_fills_nothing_leaves_nothing_unfilled() {
-    let going = filling("komga", &[]);
+    let going = filling("kiosk", &[]);
     assert!(named(&going, std::slice::from_ref(&going), &[]).is_empty());
 }
 
@@ -164,7 +164,7 @@ fn a_plugin_that_fills_nothing_leaves_nothing_unfilled() {
 #[test]
 fn a_directory_whose_files_are_not_all_accounted_for_stays_left() {
     let stack = lemonfiber_fixtures::scratch::Scratch::new("staying-unaccounted");
-    let going = filling("komga", &[]);
+    let going = filling("kiosk", &[]);
     for name in ["made", "nobodys"] {
         let into = stack.join(name).join("deeper");
         assert!(std::fs::create_dir_all(&into).is_ok(), "{name}");
@@ -213,10 +213,10 @@ fn a_listing_that_breaks_off_halfway_is_not_read_as_a_whole_one() {
 fn another_parts_files_are_named_in_a_services_own_directory_and_a_level_down() {
     let stack = lemonfiber_fixtures::scratch::Scratch::new("staying-shared");
     let going = crate::test_support::an_installed(
-        "komga",
-        vec![crate::test_support::a_placed("komga", &[], None)],
+        "kiosk",
+        vec![crate::test_support::a_placed("kiosk", &[], None)],
     );
-    let own = crate::plugin::configuration(&stack, "komga");
+    let own = crate::plugin::configuration(&stack, "kiosk");
     let nobodys = stack.join("both");
     let theirs = [own.join("shared"), nobodys.join("deeper/shared")];
     for at in &theirs {

@@ -13,11 +13,11 @@ const DIGEST: &str = "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2
 
 /// The entry a household service that handles media is written as.
 const HOUSEHOLD_ENTRY: &str = "services:\n  \
-         komga:\n    \
-         image: ghcr.io/gotson/komga@sha256:\
+         kiosk:\n    \
+         image: ghcr.io/example/kiosk@sha256:\
          4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945\n    \
          profiles:\n    \
-         - plugin-komga\n    \
+         - plugin-kiosk\n    \
          restart: unless-stopped\n    \
          environment:\n      \
          TZ: Europe/Amsterdam\n    \
@@ -25,10 +25,10 @@ const HOUSEHOLD_ENTRY: &str = "services:\n  \
          - 0.0.0.0:25600:25600\n    \
          volumes:\n    \
          - ./data:/data\n    \
-         - ./config/komga:/config\n    \
+         - ./config/kiosk:/config\n    \
          networks:\n    \
-         - ask__komga__proxy.front__caddy\n    \
-         - own__komga\n    \
+         - ask__kiosk__proxy.front__caddy\n    \
+         - own__kiosk\n    \
          security_opt:\n    \
          - no-new-privileges:true\n    \
          cap_drop:\n    \
@@ -46,8 +46,8 @@ const HOUSEHOLD_ENTRY: &str = "services:\n  \
 fn placed() -> Placed {
     Placed {
         fields: lemonfiber_manifest::container::Fields::default(),
-        service: "komga".to_owned(),
-        image: "ghcr.io/gotson/komga".to_owned(),
+        service: "kiosk".to_owned(),
+        image: "ghcr.io/example/kiosk".to_owned(),
         digest: DIGEST.to_owned(),
         tag: "1.11.0".to_owned(),
         built_on: None,
@@ -59,7 +59,7 @@ fn placed() -> Placed {
             group: Some("Library".to_owned()),
         }),
         provides: Vec::new(),
-        name: "Komga".to_owned(),
+        name: "Kiosk".to_owned(),
         description: "Reads comics".to_owned(),
         icon: None,
         hidden: false,
@@ -88,7 +88,7 @@ pub(super) fn installed(services: Vec<Placed>) -> Installed {
     Installed {
         granted: Vec::new(),
         declined: Vec::new(),
-        plugin: "komga".to_owned(),
+        plugin: "kiosk".to_owned(),
         version: "1.0.0".to_owned(),
         name: None,
         description: None,
@@ -137,19 +137,19 @@ const INSTALLABLE: &str = r#"
 schema_version = 1
 
 [plugin]
-id          = "komga"
-name        = "Komga"
+id          = "kiosk"
+name        = "Kiosk"
 version     = "1.0.0"
 description = "Reads your comics on any screen"
 without_it  = "Comics on disk, nothing to read them with"
-upstream    = "https://github.com/gotson/komga"
+upstream    = "https://github.com/example/kiosk"
 license     = "MIT"
 forms       = ["library"]
 
 [[service]]
-id          = "komga"
-name        = "Komga"
-image       = "ghcr.io/gotson/komga"
+id          = "kiosk"
+name        = "Kiosk"
+image       = "ghcr.io/example/kiosk"
 digest      = "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
 tag         = "1.11.0"
 port        = 25600
@@ -199,7 +199,7 @@ fn an_adapter_runs_as_the_operator_and_nothing_else_is_given_a_user() {
     });
     let user = read(&adapter)
         .get("services")
-        .and_then(|services| services.get("komga"))
+        .and_then(|services| services.get("kiosk"))
         .and_then(|entry| entry.get("user"))
         .and_then(serde_norway::Value::as_str)
         .map(str::to_owned);
@@ -233,7 +233,7 @@ fn an_adapter_runs_as_the_owner_of_its_configuration_whatever_the_services_run_a
         );
         read(&written)
             .get("services")
-            .and_then(|services| services.get("komga"))
+            .and_then(|services| services.get("kiosk"))
             .and_then(|entry| entry.get("user"))
             .and_then(serde_norway::Value::as_str)
             .map(str::to_owned)
@@ -256,7 +256,7 @@ fn the_library_is_mounted_only_where_the_manifest_said_it_is_wanted() {
     });
     assert!(!without.contains(LIBRARY), "got: {without}");
     assert!(
-        without.contains("./config/komga:/config"),
+        without.contains("./config/kiosk:/config"),
         "its own directory is mounted either way: {without}"
     );
 }
@@ -296,7 +296,7 @@ fn a_declared_configuration_directory_moves_the_target_and_nothing_else() {
         config_path: "/app/data".to_owned(),
         ..placed()
     });
-    assert!(entry.contains("./config/komga:/app/data"), "got: {entry}");
+    assert!(entry.contains("./config/kiosk:/app/data"), "got: {entry}");
     assert_eq!(mounts(&entry).len(), 2, "still two mounts: {entry}");
     assert_eq!(mounts(&document(placed())).len(), 2);
 }
@@ -305,8 +305,8 @@ fn a_declared_configuration_directory_moves_the_target_and_nothing_else() {
 #[test]
 fn the_service_sits_in_a_profile_named_for_the_plugin() {
     assert_eq!(
-        list(&document(placed()), "komga", "profiles"),
-        vec![format!("{PROFILE}komga")]
+        list(&document(placed()), "kiosk", "profiles"),
+        vec![format!("{PROFILE}kiosk")]
     );
 }
 
@@ -314,7 +314,7 @@ fn the_service_sits_in_a_profile_named_for_the_plugin() {
 fn a_scheduled_service_is_started_by_no_up_and_brought_back_by_nothing() {
     let mut scheduled = placed();
     scheduled.fields.schedule = Some(lemonfiber_plugin::Schedule {
-        setting: "komga:scan".to_owned(),
+        setting: "kiosk:scan".to_owned(),
         default: "@daily".to_owned(),
     });
     let kept = read(&document(placed()));
@@ -322,7 +322,7 @@ fn a_scheduled_service_is_started_by_no_up_and_brought_back_by_nothing() {
     let field = |document: &serde_norway::Value, key: &str| {
         document
             .get("services")
-            .and_then(|services| services.get("komga"))
+            .and_then(|services| services.get("kiosk"))
             .and_then(|entry| entry.get(key))
             .cloned()
             .unwrap_or_default()
@@ -358,23 +358,23 @@ fn a_plugin_that_places_nothing_writes_a_document_with_nothing_in_it() {
 #[test]
 fn a_plugin_placing_two_services_writes_both_under_one_heading() {
     let second = Placed {
-        service: "komga-sync".to_owned(),
+        service: "kiosk-sync".to_owned(),
         takes_data: false,
         reached: None,
         ..placed()
     };
     let both = written(&installed(vec![placed(), second]), &Reading::bare());
     assert_eq!(both.matches("services:").count(), 1, "got: {both}");
-    assert!(both.contains("  komga:\n"), "got: {both}");
-    assert!(both.contains("  komga-sync:\n"), "got: {both}");
+    assert!(both.contains("  kiosk:\n"), "got: {both}");
+    assert!(both.contains("  kiosk-sync:\n"), "got: {both}");
     assert!(
-        list(&both, "komga-sync", "volumes").contains(&"./config/komga-sync:/config".to_owned()),
+        list(&both, "kiosk-sync", "volumes").contains(&"./config/kiosk-sync:/config".to_owned()),
         "each gets its own directory: {both}"
     );
-    for service in ["komga", "komga-sync"] {
+    for service in ["kiosk", "kiosk-sync"] {
         assert_eq!(
             list(&both, service, "profiles"),
-            vec!["plugin-komga".to_owned()],
+            vec!["plugin-kiosk".to_owned()],
             "and both sit in the plugin's one profile: {both}"
         );
     }
@@ -449,7 +449,7 @@ fn keys(document: &str) -> BTreeSet<String> {
 
 /// Every mount one generated entry carries.
 fn mounts(document: &str) -> Vec<String> {
-    list(document, "komga", "volumes")
+    list(document, "kiosk", "volumes")
 }
 
 /// One list-valued key of one service, as a YAML reader reads the document back.
@@ -516,7 +516,7 @@ fn the_egress_guard_shape_adds_its_grant_and_its_device_and_nothing_else() {
         ..placed()
     });
     assert_eq!(
-        list(&shaped, "komga", "cap_add"),
+        list(&shaped, "kiosk", "cap_add"),
         [
             "CHOWN",
             "DAC_OVERRIDE",
@@ -529,7 +529,7 @@ fn the_egress_guard_shape_adds_its_grant_and_its_device_and_nothing_else() {
         "{shaped}"
     );
     assert_eq!(
-        list(&shaped, "komga", "devices"),
+        list(&shaped, "kiosk", "devices"),
         ["/dev/net/tun:/dev/net/tun"],
         "{shaped}"
     );
@@ -541,7 +541,7 @@ fn the_egress_guard_shape_adds_its_grant_and_its_device_and_nothing_else() {
     let mut taken = read(&shaped);
     let entry = taken
         .get_mut("services")
-        .and_then(|services| services.get_mut("komga"))
+        .and_then(|services| services.get_mut("kiosk"))
         .and_then(serde_norway::Value::as_mapping_mut);
     let removed = entry.map(|entry| {
         let devices = entry.remove("devices");
@@ -578,13 +578,13 @@ fn a_generated_entry_carries_no_key_outside_the_permitted_set() {
 fn every_entry_is_bounded_alike_whatever_it_declared() {
     for entry in shapes() {
         assert_eq!(
-            list(&entry, "komga", "security_opt"),
+            list(&entry, "kiosk", "security_opt"),
             ["no-new-privileges:true"],
             "{entry}"
         );
-        assert_eq!(list(&entry, "komga", "cap_drop"), ["ALL"], "{entry}");
+        assert_eq!(list(&entry, "kiosk", "cap_drop"), ["ALL"], "{entry}");
         assert_eq!(
-            list(&entry, "komga", "cap_add"),
+            list(&entry, "kiosk", "cap_add"),
             [
                 "CHOWN",
                 "DAC_OVERRIDE",
@@ -599,7 +599,7 @@ fn every_entry_is_bounded_alike_whatever_it_declared() {
             .ok()
             .and_then(|read| {
                 read.get("services")?
-                    .get("komga")?
+                    .get("kiosk")?
                     .get("pids_limit")?
                     .as_u64()
             });
@@ -690,14 +690,14 @@ fn a_value_carrying_a_line_break_stays_one_value() {
         mounts(&entry),
         vec![
             format!("{LIBRARY}:/data"),
-            "./config/komga:/config".to_owned()
+            "./config/kiosk:/config".to_owned()
         ],
         "got: {entry}"
     );
     let read = serde_norway::from_str::<serde_norway::Value>(&entry).ok();
     let image = read
         .as_ref()
-        .and_then(|read| read.get("services")?.get("komga")?.get("image")?.as_str());
+        .and_then(|read| read.get("services")?.get("kiosk")?.get("image")?.as_str());
     assert_eq!(
         image.map(str::to_owned),
         Some(format!("a/b\n    privileged: true@{DIGEST}"))
@@ -719,7 +719,7 @@ fn a_dollar_a_plugin_supplied_is_never_a_substitution() {
     });
     assert!(entry.contains("image: a/$${KEY}@"), "got: {entry}");
     assert!(
-        mounts(&entry).contains(&"./config/komga:/config".to_owned()),
+        mounts(&entry).contains(&"./config/kiosk:/config".to_owned()),
         "got: {entry}"
     );
     assert!(

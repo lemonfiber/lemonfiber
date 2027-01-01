@@ -25,7 +25,7 @@ use crate::rollback::Reversal as Reversible;
 use crate::test_support::media;
 
 /// The id of the image the engine says the plugin runs.
-pub(super) const RUNS: &str = "image-komga";
+pub(super) const RUNS: &str = "image-kiosk";
 
 /// What stands between the household and the plugin.
 const DOOR: &str = "door";
@@ -75,11 +75,11 @@ pub(super) fn image(ctx: &Ctx) -> String {
 /// What undoing the update stamped `at` does with what the plugin keeps.
 fn put_back(at: Instant) -> UndoneUpdate {
     UndoneUpdate {
-        plugin: "komga".to_owned(),
+        plugin: "kiosk".to_owned(),
         from: "1.3.0".to_owned(),
         to: "1.2.0".to_owned(),
         services: vec![UndoneService {
-            service: "komga".to_owned(),
+            service: "kiosk".to_owned(),
             goes_back_to: Some(at),
             accounts: false,
         }],
@@ -136,7 +136,7 @@ async fn an_undone_update_brings_the_earlier_version_back_with_its_data_and_can_
     assert!(document(&ctx).contains(PINNED) && !document(&ctx).contains(REPINNED));
     assert!(!made(&ctx).exists());
     assert_eq!(held(&ctx).as_deref(), Some(EARLIER));
-    assert_eq!(kept(&ctx), vec!["komga"]);
+    assert_eq!(kept(&ctx), vec!["kiosk"]);
 
     assert!(std::fs::write(super::keeping::database(&ctx), "read again by 1.2.0").is_ok());
     let second = last(&ctx);
@@ -188,12 +188,12 @@ async fn an_earlier_version_that_does_not_hold_gives_way_to_the_one_it_was_to_re
     assert!(said.contains("UNDO-3"), "{said}");
     assert!(said.contains("did not hold on it: answers: "), "{said}");
     assert!(
-        said.contains("komga 1.3.0 is on again, with its data"),
+        said.contains("kiosk 1.3.0 is on again, with its data"),
         "{said}"
     );
     assert_eq!(on(&ctx).await.as_deref(), Some("1.3.0"));
     assert_eq!(held(&ctx).as_deref(), Some(NEWER));
-    assert_eq!(kept(&ctx), vec!["komga"]);
+    assert_eq!(kept(&ctx), vec!["kiosk"]);
 
     ctx.seams.runner = Keyed::answering(vec![("up", Ok(engine_refused("no")))], Ok(spoke("")));
     let said = why(undo(&ctx, last(&ctx)).await.err());
@@ -252,9 +252,9 @@ async fn an_undo_is_refused_with_nothing_changed_where_the_earlier_version_canno
         Ok(spoke("")),
     );
     let said = why(undo(&unfetched, at).await.err());
-    assert!(said.contains("komga still runs 1.3.0"), "{said}");
+    assert!(said.contains("kiosk still runs 1.3.0"), "{said}");
 
-    let shipped = root(&ctx).join("komga/shipped/plugin.toml");
+    let shipped = root(&ctx).join("kiosk/shipped/plugin.toml");
     let was = std::fs::read_to_string(&shipped).unwrap_or_default();
     assert!(std::fs::write(&shipped, format!("{was}\n# changed")).is_ok());
     let said = why(undo(&ctx, at).await.err());
@@ -303,16 +303,16 @@ async fn an_update_with_no_earlier_version_kept_cannot_be_undone() {
     let said = why(undo(&ctx, first).await.err());
     assert!(said.contains("a later update of it stands"), "{said}");
 
-    let about = root(&ctx).join("komga/about.json");
+    let about = root(&ctx).join("kiosk/about.json");
     assert!(std::fs::write(about, "{").is_ok());
     let said = why(undo(&ctx, last(&ctx)).await.err());
     assert!(said.contains("cannot be read"), "{said}");
 
-    assert!(std::fs::remove_dir_all(root(&ctx).join("komga")).is_ok());
+    assert!(std::fs::remove_dir_all(root(&ctx).join("kiosk")).is_ok());
     assert!(why(undo(&ctx, last(&ctx)).await.err()).contains("is not kept"));
 
     let at = last(&ctx);
-    assert!(removing(&ctx, "komga").await.is_ok());
+    assert!(removing(&ctx, "kiosk").await.is_ok());
     assert!(why(undo(&ctx, at).await.err()).contains("is not installed any more"));
     assert!(
         installing(&ctx, &source("undone-unkept-again", PROVING))
@@ -325,7 +325,7 @@ async fn an_update_with_no_earlier_version_kept_cannot_be_undone() {
 /// `ctx` whose version kept holds the household's accounts, with somebody removed since, and
 /// what remembers each command its engine is given.
 pub(super) fn holding_accounts(ctx: Ctx) -> (Ctx, Arc<Recording>) {
-    let about = root(&ctx).join("komga/about.json");
+    let about = root(&ctx).join("kiosk/about.json");
     let text = std::fs::read_to_string(&about).unwrap_or_default();
     let holding = text.replace("\"provides\":[]", "\"provides\":[\"identity.source\"]");
     assert_ne!(holding, text);
@@ -375,7 +375,7 @@ async fn an_undo_that_cannot_remove_somebody_again_is_turned_back() {
 
     assert!(said.contains("could not be removed from it"), "{said}");
     assert!(
-        said.contains("komga 1.3.0 is on again, with its data"),
+        said.contains("kiosk 1.3.0 is on again, with its data"),
         "{said}"
     );
     assert_eq!(on(&ctx).await.as_deref(), Some("1.3.0"));
@@ -390,7 +390,7 @@ async fn an_undo_that_removes_somebody_again_goes_through() {
     let (mut ctx, seen) = holding_accounts(moved("undone-removed").await);
     media::moved_in(&ctx);
     ctx.seams.engine = Arc::new(
-        Reporting::holding(&["komga"], Lifecycle::Running, Health::Healthy)
+        Reporting::holding(&["kiosk"], Lifecycle::Running, Health::Healthy)
             .alongside(media::running()),
     );
     let mut ada = media::member("a7f3", "Ada", true);
@@ -413,7 +413,7 @@ async fn an_undo_that_removes_somebody_again_goes_through() {
     assert_eq!(media::asked_about(&sent, "suspend"), Vec::<String>::new());
     assert_eq!(starts(&seen), vec![true, false]);
     let register = crate::app::plugins::read_or_empty(&ctx);
-    let version = register.holds("komga").map(|one| one.version.as_str());
+    let version = register.holds("kiosk").map(|one| one.version.as_str());
     assert_eq!(version, Some("1.2.0"));
     assert_eq!(held(&ctx).as_deref(), Some(EARLIER));
 }
@@ -438,7 +438,7 @@ pub(super) fn behind_a_door(mut ctx: Ctx) -> Ctx {
     let kept = crate::app::plugins::kept_at(&ctx);
     assert!(crate::app::record::keep(kept.as_deref(), &register).is_ok());
     ctx.seams.engine = Arc::new(Reporting::holding(
-        &["komga", DOOR],
+        &["kiosk", DOOR],
         Lifecycle::Running,
         Health::Healthy,
     ));
@@ -472,7 +472,7 @@ async fn an_undo_that_cannot_be_turned_back_keeps_the_household_out_until_it_is(
     let said = why(refused);
     assert!(said.contains("could not be removed from it"), "{said}");
     assert!(said.contains("the disk is full"), "{said}");
-    assert!(said.contains("komga stays stopped"), "{said}");
+    assert!(said.contains("kiosk stays stopped"), "{said}");
     assert_eq!(starts(&seen), vec![true]);
 
     let start = || Command::Start {
@@ -498,7 +498,7 @@ async fn an_undo_that_cannot_be_turned_back_keeps_the_household_out_until_it_is(
     assert!(started.is_ok(), "{started:?}");
     assert_eq!(held(&ctx).as_deref(), Some(NEWER));
     let register = crate::app::plugins::read_or_empty(&ctx);
-    let version = register.holds("komga").map(|one| one.version.as_str());
+    let version = register.holds("kiosk").map(|one| one.version.as_str());
     assert_eq!(version, Some("1.3.0"));
     let asked = seen.seen();
     let at = |service: &str| {
@@ -507,7 +507,7 @@ async fn an_undo_that_cannot_be_turned_back_keeps_the_household_out_until_it_is(
             said("up") && said(service)
         })
     };
-    assert!(at("komga").is_some() && at("komga") < at(DOOR), "{asked:?}");
+    assert!(at("kiosk").is_some() && at("kiosk") < at(DOOR), "{asked:?}");
 }
 
 /// An undo cut off while the door was stopped for it lets the household in again with the
@@ -518,8 +518,8 @@ async fn an_undo_cut_off_with_the_door_stopped_starts_it_again() {
     for (name, recorded) in [("undone-shut-early", false), ("undone-shut-late", true)] {
         let mut ctx = behind_a_door(moved(name).await);
         let at = root(&ctx);
-        assert!(std::fs::rename(at.join("komga"), at.join("komga.coming")).is_ok());
-        let about = at.join("komga.coming/about.json");
+        assert!(std::fs::rename(at.join("kiosk"), at.join("kiosk.coming")).is_ok());
+        let about = at.join("kiosk.coming/about.json");
         let text = std::fs::read_to_string(&about).unwrap_or_default();
         let shut = text.replace("\"shut\":[]", "\"shut\":[\"door\"]");
         assert_ne!(shut, text);
@@ -528,7 +528,7 @@ async fn an_undo_cut_off_with_the_door_stopped_starts_it_again() {
             let mut register = crate::app::plugins::read_or_empty(&ctx);
             let kept: Option<aside::Aside> = serde_json::from_str(&shut).ok();
             let earlier = kept.map(|one| one.was);
-            register.forget("komga");
+            register.forget("kiosk");
             assert!(earlier.is_some_and(|one| register.record(one).is_ok()));
             let kept = crate::app::plugins::kept_at(&ctx);
             assert!(crate::app::record::keep(kept.as_deref(), &register).is_ok());
@@ -552,8 +552,8 @@ async fn an_undo_cut_off_with_the_door_stopped_starts_it_again() {
     let heard = Arc::new(lemonfiber_fixtures::heard::Heard::default());
     ctx.narrator = heard.clone();
     let at = root(&ctx);
-    assert!(std::fs::rename(at.join("komga"), at.join("komga.coming")).is_ok());
-    let about = at.join("komga.coming/about.json");
+    assert!(std::fs::rename(at.join("kiosk"), at.join("kiosk.coming")).is_ok());
+    let about = at.join("kiosk.coming/about.json");
     let text = std::fs::read_to_string(&about).unwrap_or_default();
     let shut = text.replace("\"shut\":[]", "\"shut\":[\"door\"]");
     assert!(std::fs::write(&about, shut).is_ok());
@@ -573,8 +573,8 @@ async fn an_undo_cut_off_with_the_door_stopped_starts_it_again() {
 async fn the_start_of_a_boot_starts_the_door_an_undo_had_stopped() {
     let mut ctx = behind_a_door(moved("undone-shut-boot").await);
     let at = root(&ctx);
-    assert!(std::fs::rename(at.join("komga"), at.join("komga.coming")).is_ok());
-    let about = at.join("komga.coming/about.json");
+    assert!(std::fs::rename(at.join("kiosk"), at.join("kiosk.coming")).is_ok());
+    let about = at.join("kiosk.coming/about.json");
     let text = std::fs::read_to_string(&about).unwrap_or_default();
     let shut = text.replace("\"shut\":[]", "\"shut\":[\"door\"]");
     assert_ne!(shut, text);
@@ -585,7 +585,7 @@ async fn the_start_of_a_boot_starts_the_door_an_undo_had_stopped() {
     let seen = Arc::new(Recording::answering(Ok(spoke(""))));
     ctx.seams.runner = seen.clone();
     ctx.seams.engine = Arc::new(
-        Reporting::holding(&["komga", DOOR], Lifecycle::Running, Health::Healthy).waking_after(3),
+        Reporting::holding(&["kiosk", DOOR], Lifecycle::Running, Health::Healthy).waking_after(3),
     );
 
     let _ = dispatch(Command::AtBoot, &ctx).await;
@@ -599,7 +599,7 @@ async fn the_start_of_a_boot_starts_the_door_an_undo_had_stopped() {
         "{:?}",
         seen.seen()
     );
-    assert_eq!(kept(&ctx), vec!["komga"]);
+    assert_eq!(kept(&ctx), vec!["kiosk"]);
 }
 
 /// Where the version an undo took off cannot go back either, a boot starts the rest and leaves
@@ -612,14 +612,14 @@ async fn the_start_of_a_boot_leaves_the_door_of_an_undo_that_is_stuck_stopped() 
         .with_archives(crate::app::fixtures::archiving(&Arc::new(vault)));
     let mut register = crate::app::plugins::read_or_empty(&ctx);
     let at = root(&ctx);
-    assert!(std::fs::rename(at.join("komga"), at.join("komga.coming")).is_ok());
-    let about = at.join("komga.coming/about.json");
+    assert!(std::fs::rename(at.join("kiosk"), at.join("kiosk.coming")).is_ok());
+    let about = at.join("kiosk.coming/about.json");
     let text = std::fs::read_to_string(&about).unwrap_or_default();
     let shut = text.replace("\"shut\":[]", "\"shut\":[\"door\"]");
     assert_ne!(shut, text);
     assert!(std::fs::write(&about, &shut).is_ok());
     let kept: Option<aside::Aside> = serde_json::from_str(&shut).ok();
-    register.forget("komga");
+    register.forget("kiosk");
     assert!(kept.is_some_and(|one| register.record(one.was).is_ok()));
     let record = crate::app::plugins::kept_at(&ctx);
     assert!(crate::app::record::keep(record.as_deref(), &register).is_ok());
@@ -631,7 +631,7 @@ async fn the_start_of_a_boot_leaves_the_door_of_an_undo_that_is_stuck_stopped() 
     crate::test_support::every_part_has_run(&ctx);
     let ran: Vec<&str> = lemonfiber_fixtures::stack::LIBRARY
         .into_iter()
-        .chain(["komga", DOOR])
+        .chain(["kiosk", DOOR])
         .collect();
     let running = Reporting::holding(&ran, Lifecycle::Running, Health::Healthy);
     ctx.seams.engine = Arc::new(running);
@@ -646,7 +646,7 @@ async fn the_start_of_a_boot_leaves_the_door_of_an_undo_that_is_stuck_stopped() 
         .collect();
     assert!(!ups.is_empty());
     let started = |service: &str| ups.iter().flatten().any(|word| word == service);
-    assert!(!started(DOOR) && !started("komga"), "{ups:?}");
+    assert!(!started(DOOR) && !started("kiosk"), "{ups:?}");
 }
 
 /// Somebody removed from the household is noted in the version kept that holds its
@@ -657,13 +657,13 @@ async fn a_member_removed_since_is_noted_with_the_data_that_would_bring_them_bac
     let at = last(&ctx);
     assert!(std::fs::create_dir_all(root(&ctx).join("empty")).is_ok());
     let gone = || {
-        at.and_then(|at| aside::earlier(&ctx, "komga", at))
+        at.and_then(|at| aside::earlier(&ctx, "kiosk", at))
             .map(|(aside, _)| aside.withdrawn)
     };
     aside::withdrawn(&ctx, "b8e4");
     assert_eq!(gone(), Some(Vec::new()));
 
-    let about = root(&ctx).join("komga/about.json");
+    let about = root(&ctx).join("kiosk/about.json");
     let text = std::fs::read_to_string(&about).unwrap_or_default();
     let holding = text.replace("\"provides\":[]", "\"provides\":[\"identity.source\"]");
     assert_ne!(holding, text);
@@ -676,7 +676,7 @@ async fn a_member_removed_since_is_noted_with_the_data_that_would_bring_them_bac
 
 /// What describes the version `ctx` keeps, with `change` made to it.
 pub(super) fn describing(ctx: &Ctx, change: impl FnOnce(&mut serde_json::Value)) {
-    let about = root(ctx).join("komga/about.json");
+    let about = root(ctx).join("kiosk/about.json");
     let text = std::fs::read_to_string(&about).unwrap_or_default();
     let mut aside = serde_json::from_str(&text).unwrap_or_default();
     change(&mut aside);
@@ -686,9 +686,9 @@ pub(super) fn describing(ctx: &Ctx, change: impl FnOnce(&mut serde_json::Value))
 /// `ctx` whose version kept held a value of the plugin's secret `token`, which `also` says
 /// more of, and another than is held now.
 fn holding_a_token(ctx: &Ctx, also: &str) {
-    let secret = format!(r#"{{"id":"token","of":"komga","why":"signing in"{also}}}"#);
+    let secret = format!(r#"{{"id":"token","of":"kiosk","why":"signing in"{also}}}"#);
     let secret: serde_json::Value = serde_json::from_str(&secret).unwrap_or_default();
-    let name = crate::settings::named("komga", "token");
+    let name = crate::settings::named("kiosk", "token");
     describing(ctx, |aside| {
         if let Some(secrets) = aside.pointer_mut("/was/declared/secrets") {
             *secrets = serde_json::Value::Array(vec![secret]);
@@ -765,9 +765,9 @@ async fn everything_an_undo_stops_is_said_before_it_does() {
     let heard = Arc::new(lemonfiber_fixtures::heard::Heard::default());
     ctx.narrator = heard.clone();
     let stopping = [
-        "komga: stopped until 1.2.0 is on",
+        "kiosk: stopped until 1.2.0 is on",
         "door: stopped until nobody who must stay out is left",
-        "accounts in komga are switched off",
+        "accounts in kiosk are switched off",
     ];
     let mut rehearsing = ctx.clone();
     rehearsing.dry_run = true;
@@ -783,7 +783,7 @@ async fn everything_an_undo_stops_is_said_before_it_does() {
     let said = heard.said();
     let before = said
         .iter()
-        .find(|one| one.starts_with("putting komga back"));
+        .find(|one| one.starts_with("putting kiosk back"));
     assert!(
         before.is_some_and(|line| stopping.iter().all(|one| line.contains(one))),
         "{said:?}"

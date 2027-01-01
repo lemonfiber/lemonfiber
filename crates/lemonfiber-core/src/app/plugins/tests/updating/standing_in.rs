@@ -23,15 +23,15 @@ async fn given_back(name: &str) -> Ctx {
     describing(&ctx, |aside| {
         let placed = aside.pointer_mut("/was/services/0");
         if let Some(placed) = placed.and_then(serde_json::Value::as_object_mut) {
-            placed.insert("replaces".to_owned(), "komga".into());
+            placed.insert("replaces".to_owned(), "kiosk".into());
         }
     });
     let mut register = crate::app::plugins::read_or_empty(&ctx);
-    let now = register.holds("komga").cloned().map(|mut now| {
+    let now = register.holds("kiosk").cloned().map(|mut now| {
         now.services.clear();
         now
     });
-    register.forget("komga");
+    register.forget("kiosk");
     assert!(now.is_some_and(|now| register.record(now).is_ok()));
     let record = crate::app::plugins::kept_at(&ctx);
     assert!(crate::app::record::keep(record.as_deref(), &register).is_ok());
@@ -51,7 +51,7 @@ async fn what_the_stacks_own_service_stored_since_is_kept_by_the_undo() {
         would.noted.iter().any(|one| one
             .because
             .why()
-            .contains("komga: stopped, since komga 1.2.0 runs in its place")),
+            .contains("kiosk: stopped, since kiosk 1.2.0 runs in its place")),
         "{would:?}"
     );
     let runner = Arc::new(Recording::answering(Ok(spoke(""))));
@@ -61,13 +61,13 @@ async fn what_the_stacks_own_service_stored_since_is_kept_by_the_undo() {
 
     assert!(undone.is_ok(), "{:?}", undone.err());
     assert_eq!(held(&ctx).as_deref(), Some(EARLIER));
-    let copy = root(&ctx).join("komga/state/komga.tar.gz/config/komga/database.sqlite");
+    let copy = root(&ctx).join("kiosk/state/kiosk.tar.gz/config/kiosk/database.sqlite");
     assert_eq!(std::fs::read_to_string(copy).ok().as_deref(), Some(STACKS));
     let seen = runner.seen();
     let at = |verb: &str| {
         let carries = |argv: &Vec<String>, word: &str| argv.iter().any(|one| one == word);
         seen.iter()
-            .position(|argv| carries(argv, verb) && carries(argv, "komga"))
+            .position(|argv| carries(argv, verb) && carries(argv, "kiosk"))
     };
     assert!(at("stop").is_some() && at("stop") < at("up"), "{seen:?}");
 }
@@ -99,13 +99,13 @@ async fn the_stacks_own_service_stays_off_until_its_data_is_back() {
     let said = why(undo(&ctx, last(&ctx)).await.err());
 
     assert!(said.contains("the disk is full"), "{said}");
-    assert!(kept(&ctx).contains(&"komga.coming".to_owned()));
+    assert!(kept(&ctx).contains(&"kiosk.coming".to_owned()));
     let seen = runner.seen();
     let carries = |argv: &[String], word: &str| argv.iter().any(|one| one == word);
     assert!(
         !seen
             .iter()
-            .any(|argv| carries(argv, "up") && carries(argv, "komga")),
+            .any(|argv| carries(argv, "up") && carries(argv, "kiosk")),
         "{seen:?}"
     );
 }
@@ -129,7 +129,7 @@ async fn an_undo_that_cannot_stop_the_stacks_own_service_changes_nothing() {
     let said = why(undo(&ctx, last(&ctx)).await.err());
 
     assert!(
-        said.contains("stands in place of the stack's own komga"),
+        said.contains("stands in place of the stack's own kiosk"),
         "{said}"
     );
     assert!(said.contains("still in use"), "{said}");
@@ -138,8 +138,8 @@ async fn an_undo_that_cannot_stop_the_stacks_own_service_changes_nothing() {
         heard
             .said()
             .iter()
-            .any(|line| line.contains("komga: it did not come up again"))
+            .any(|line| line.contains("kiosk: it did not come up again"))
     );
     assert_eq!(held(&ctx).as_deref(), Some(STACKS));
-    assert_eq!(kept(&ctx), vec!["komga"]);
+    assert_eq!(kept(&ctx), vec!["kiosk"]);
 }

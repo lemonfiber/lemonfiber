@@ -18,19 +18,19 @@ async fn what_a_service_wrote_itself_stays_and_is_named_without_failing_the_remo
     let Some(project) = crate::app::project::directory(&ctx) else {
         unreachable!("the machine keeps a project")
     };
-    let own = crate::plugin::configuration(&project, "komga");
-    journal_a_made(&ctx, "komga", &own);
-    journal_a_made(&ctx, "komga", &own.join("deeper"));
+    let own = crate::plugin::configuration(&project, "kiosk");
+    journal_a_made(&ctx, "kiosk", &own);
+    journal_a_made(&ctx, "kiosk", &own.join("deeper"));
     assert!(std::fs::write(own.join("deeper/written.db"), "x").is_ok());
 
-    let gone = removal(removing(&ctx, "komga").await);
+    let gone = removal(removing(&ctx, "kiosk").await);
 
     let back = gone.map(|one| one.went_back).unwrap_or_default();
     assert!(back.left.is_empty(), "{:?}", back.left);
     let named: Vec<&str> = back
         .noted
         .iter()
-        .filter(|one| one.because.why().contains("komga wrote there itself"))
+        .filter(|one| one.because.why().contains("kiosk wrote there itself"))
         .map(|one| one.target.as_str())
         .collect();
     assert_eq!(named, [own.display().to_string()], "named once, at its top");
@@ -50,7 +50,7 @@ async fn a_directory_another_plugin_uses_stays_and_says_whose_files_are_in_it() 
         counted(installing(&ctx, &source("shared-files", PROVING)).await),
         Some(1)
     );
-    let kavita = PROVING.replace("komga", "kavita").replace("25600", "25700");
+    let kavita = PROVING.replace("kiosk", "kavita").replace("25600", "25700");
     assert_eq!(
         counted(installing(&ctx, &source("shared-files-beside", &kavita)).await),
         Some(2)
@@ -59,7 +59,7 @@ async fn a_directory_another_plugin_uses_stays_and_says_whose_files_are_in_it() 
         unreachable!("the machine keeps a project")
     };
     let both = project.join("shared");
-    journal_a_made(&ctx, "komga", &both);
+    journal_a_made(&ctx, "kiosk", &both);
     assert!(std::fs::write(both.join("kavita.json"), "{}").is_ok());
     let path = both.join("kavita.json").display().to_string();
     journal(
@@ -72,7 +72,7 @@ async fn a_directory_another_plugin_uses_stays_and_says_whose_files_are_in_it() 
         },
     );
 
-    let gone = removal(removing(&ctx, "komga").await);
+    let gone = removal(removing(&ctx, "kiosk").await);
 
     let back = gone.map(|one| one.went_back).unwrap_or_default();
     assert!(back.left.is_empty(), "{:?}", back.left);
@@ -102,10 +102,10 @@ async fn a_directory_holding_what_nobody_accounts_for_stays_a_change_that_did_no
         unreachable!("the machine keeps a project")
     };
     let made = project.join("elsewhere");
-    journal_a_made(&ctx, "komga", &made);
+    journal_a_made(&ctx, "kiosk", &made);
     assert!(std::fs::write(made.join("whose"), "").is_ok());
 
-    let gone = removal(removing(&ctx, "komga").await);
+    let gone = removal(removing(&ctx, "kiosk").await);
 
     let left = gone.map(|one| one.went_back.left).unwrap_or_default();
     assert!(

@@ -151,7 +151,7 @@ fn an_ask_in_an_api_reaches_a_filler_fronting_nothing_unless_it_talks_another() 
         reaching(a_lone_curator(Some("servarr"))),
         Some(vec!["curator".to_owned()])
     );
-    assert_eq!(reaching(a_lone_curator(Some("komga"))), Some(Vec::new()));
+    assert_eq!(reaching(a_lone_curator(Some("kiosk"))), Some(Vec::new()));
 }
 
 /// An ask naming a list of APIs reaches the upstream declaring any one of them, and is

@@ -44,12 +44,12 @@ pub(super) fn kept(ctx: &Ctx) -> Vec<String> {
 
 /// The service's own database.
 pub(super) fn database(ctx: &Ctx) -> PathBuf {
-    crate::plugin::configuration(&stack_of(ctx), "komga").join("database.sqlite")
+    crate::plugin::configuration(&stack_of(ctx), "kiosk").join("database.sqlite")
 }
 
 /// The further files the newer version makes beside it.
 pub(super) fn made(ctx: &Ctx) -> PathBuf {
-    crate::plugin::mount_tree(&stack_of(ctx), "komga").join("cache")
+    crate::plugin::mount_tree(&stack_of(ctx), "kiosk").join("cache")
 }
 
 /// What it holds.
@@ -75,9 +75,9 @@ pub(super) async fn machine(name: &str) -> Ctx {
     let covers = at.with_file_name("covers");
     assert!(std::fs::create_dir_all(&covers).is_ok());
     assert!(std::fs::write(covers.join("one.jpg"), EARLIER).is_ok());
-    let shipped = crate::app::plugins::kept::root(&ctx, "komga")
+    let shipped = crate::app::plugins::kept::root(&ctx, "kiosk")
         .unwrap_or_default()
-        .join("config/komga");
+        .join("config/kiosk");
     assert!(std::fs::create_dir_all(&shipped).is_ok());
     assert!(std::fs::write(shipped.join("start.yml"), "a").is_ok());
     let (project, written, made) = (project_of(&ctx), at, made(&ctx));
@@ -89,7 +89,7 @@ pub(super) async fn machine(name: &str) -> Ctx {
         }
     }));
     ctx.seams.engine = Arc::new(Reporting::holding(
-        &["komga"],
+        &["kiosk"],
         Lifecycle::Running,
         Health::Healthy,
     ));
@@ -106,7 +106,7 @@ pub(super) fn archived(ctx: Ctx, change: impl FnOnce(&mut FakeArchive)) -> Ctx {
 /// Move the version kept back to where an update that has not held keeps it.
 pub(super) fn cut_off(ctx: &Ctx) {
     let at = root(ctx);
-    assert!(std::fs::rename(at.join("komga"), at.join("komga.coming")).is_ok());
+    assert!(std::fs::rename(at.join("kiosk"), at.join("kiosk.coming")).is_ok());
 }
 
 /// What an update to 1.3.0 came to.
@@ -122,8 +122,8 @@ async fn an_update_that_holds_keeps_the_version_it_replaced_with_its_data() {
 
     assert_eq!(done.map(|one| one.install.recorded), Some(true));
     assert_eq!(held(&ctx).as_deref(), Some(NEWER));
-    assert_eq!(kept(&ctx), vec!["komga"]);
-    let at = root(&ctx).join("komga");
+    assert_eq!(kept(&ctx), vec!["kiosk"]);
+    let at = root(&ctx).join("kiosk");
     let about = std::fs::read_to_string(at.join("about.json")).unwrap_or_default();
     let aside: Option<Aside> = serde_json::from_str(&about).ok();
     assert_eq!(
@@ -135,11 +135,11 @@ async fn an_update_that_holds_keeps_the_version_it_replaced_with_its_data() {
     assert_eq!(
         aside.as_ref().map(|one| one.state.clone()),
         Some(BTreeMap::from([(
-            "komga".to_owned(),
+            "kiosk".to_owned(),
             vec!["config".to_owned()]
         )]))
     );
-    let copy = at.join("state/komga.tar.gz/config/komga");
+    let copy = at.join("state/kiosk.tar.gz/config/kiosk");
     assert_eq!(
         std::fs::read_to_string(copy.join("database.sqlite")).ok(),
         Some(EARLIER.to_owned())
@@ -147,7 +147,7 @@ async fn an_update_that_holds_keeps_the_version_it_replaced_with_its_data() {
     assert!(!copy.join("upstream.json").exists());
     assert!(copy.join("covers/one.jpg").exists());
     assert_eq!(
-        std::fs::read_to_string(at.join("shipped/config/komga/start.yml")).ok(),
+        std::fs::read_to_string(at.join("shipped/config/kiosk/start.yml")).ok(),
         Some("a".to_owned())
     );
     let runs = journalled(&ctx);
@@ -166,9 +166,9 @@ async fn an_update_that_holds_keeps_the_version_it_replaced_with_its_data() {
 async fn what_is_kept_is_readable_by_its_owner_alone_and_holds_no_link() {
     use std::os::unix::fs::PermissionsExt as _;
     let ctx = machine("kept-private").await;
-    let link = crate::app::plugins::kept::root(&ctx, "komga")
+    let link = crate::app::plugins::kept::root(&ctx, "kiosk")
         .unwrap_or_default()
-        .join("config/komga/linked.yml");
+        .join("config/kiosk/linked.yml");
     assert!(std::os::unix::fs::symlink("start.yml", link).is_ok());
     assert!(updated(&ctx, "kept-private").await.is_some());
 
@@ -176,12 +176,12 @@ async fn what_is_kept_is_readable_by_its_owner_alone_and_holds_no_link() {
         std::fs::metadata(root(&ctx).join(at)).map(|meta| meta.permissions().mode() & 0o777)
     };
     assert_eq!(mode("").ok(), Some(0o700));
-    assert_eq!(mode("komga/about.json").ok(), Some(0o600));
+    assert_eq!(mode("kiosk/about.json").ok(), Some(0o600));
     assert_eq!(
-        mode("komga/shipped/config/komga/start.yml").ok(),
+        mode("kiosk/shipped/config/kiosk/start.yml").ok(),
         Some(0o600)
     );
-    let linked = root(&ctx).join("komga/shipped/config/komga/linked.yml");
+    let linked = root(&ctx).join("kiosk/shipped/config/kiosk/linked.yml");
     assert!(linked.symlink_metadata().is_err());
 }
 
@@ -233,13 +233,13 @@ async fn what_a_service_rebuilds_is_not_kept() {
     for placed in was.iter_mut().flat_map(|one| &mut one.services) {
         placed.fields.rebuilt = vec!["covers/one.jpg".to_owned()];
     }
-    register.forget("komga");
+    register.forget("kiosk");
     assert!(was.is_some_and(|one| register.record(one).is_ok()));
     assert!(crate::app::record::keep(Some(&record), &register).is_ok());
 
     assert!(updated(&ctx, "kept-rebuilt").await.is_some());
 
-    let copy = root(&ctx).join("komga/state/komga.tar.gz/config/komga");
+    let copy = root(&ctx).join("kiosk/state/kiosk.tar.gz/config/kiosk");
     assert!(copy.join("database.sqlite").exists());
     assert!(!copy.join("covers/one.jpg").exists());
 }
@@ -302,9 +302,9 @@ async fn a_version_that_cannot_be_kept_whole_is_not_kept_at_all() {
         .installed()
         .first()
         .cloned()
-        .unwrap_or_else(|| crate::test_support::an_installed("komga", Vec::new()));
+        .unwrap_or_else(|| crate::test_support::an_installed("kiosk", Vec::new()));
     let stack = stack_of(&ctx);
-    let shipped = crate::app::plugins::kept::root(&ctx, "komga").unwrap_or_default();
+    let shipped = crate::app::plugins::kept::root(&ctx, "kiosk").unwrap_or_default();
     assert!(std::fs::remove_dir_all(&shipped).is_ok());
     assert!(std::fs::write(&shipped, "not a directory").is_ok());
 
@@ -316,10 +316,10 @@ async fn a_version_that_cannot_be_kept_whole_is_not_kept_at_all() {
     let _ = std::fs::remove_dir_all(root(&ctx));
     let _ = root(&ctx).parent().map(std::fs::create_dir_all);
     assert!(std::fs::write(root(&ctx), "in the way").is_ok());
-    assert!(aside::begun(&ctx, "komga").is_err());
+    assert!(aside::begun(&ctx, "kiosk").is_err());
 
     let nowhere = crate::test_support::a_context().build();
-    assert!(aside::begun(&nowhere, "komga").is_err());
+    assert!(aside::begun(&nowhere, "kiosk").is_err());
     let aside = Aside {
         stamp,
         to: was.clone(),
@@ -348,7 +348,7 @@ async fn data_is_not_put_back_under_a_container_that_still_runs() {
         failed.and_then(|one| one.restored).map(|back| back.placed),
         Some(false)
     );
-    assert_eq!(kept(&ctx), vec!["komga.coming"]);
+    assert_eq!(kept(&ctx), vec!["kiosk.coming"]);
 }
 
 /// The version kept goes at once where the operator keeps none, after the days they named,
@@ -367,7 +367,7 @@ async fn the_version_kept_goes_when_the_operator_says() {
     recorded(&days, "3");
     assert!(updated(&days, "kept-days").await.is_some());
     aside::swept(&days);
-    assert_eq!(kept(&days), vec!["komga"]);
+    assert_eq!(kept(&days), vec!["kiosk"]);
     let later = days.stamp().later(4 * crate::instant::DAY);
     days.seams.clock = lemonfiber_fixtures::ports::Stopped::at(later.seconds());
     aside::swept(&days);
@@ -376,7 +376,7 @@ async fn the_version_kept_goes_when_the_operator_says() {
     let history = machine("kept-history").await;
     assert!(updated(&history, "kept-history").await.is_some());
     aside::swept(&history);
-    assert_eq!(kept(&history), vec!["komga"]);
+    assert_eq!(kept(&history), vec!["kiosk"]);
     let journal = crate::app::targets::layout(&history).map(|paths| paths.journal());
     assert!(journal.is_some_and(|at| std::fs::write(at, "").is_ok()));
     aside::swept(&history);
@@ -388,7 +388,7 @@ async fn removing_a_plugin_that_was_updated_takes_the_version_kept_with_it() {
     let ctx = machine("kept-removed").await;
     assert!(updated(&ctx, "kept-removed").await.is_some());
 
-    let gone = report(removing(&ctx, "komga").await).and_then(|one| one.removal);
+    let gone = report(removing(&ctx, "kiosk").await).and_then(|one| one.removal);
 
     assert_eq!(gone.map(|one| one.removed), Some(true));
     assert_eq!(kept(&ctx), Vec::<String>::new());

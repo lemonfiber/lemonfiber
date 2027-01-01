@@ -27,7 +27,7 @@ fn with_recipe(manifest: &str) -> String {
 pub(super) const RECIPE: &str = r#"
 [[secret]]
 id  = "token"
-of  = "komga"
+of  = "kiosk"
 why = "Signs the library in"
 
 [[recipe]]
@@ -38,18 +38,18 @@ why   = "To hand it over"
 [[recipe.input]]
 name   = "claim"
 origin = "operator"
-ask    = "The claim code Komga shows"
+ask    = "The claim code Kiosk shows"
 secret = true
 
 [[recipe.step]]
 id      = "claim"
-call    = { method = "POST", to = "komga", path = "/api/claim?code={{claim}}" }
+call    = { method = "POST", to = "kiosk", path = "/api/claim?code={{claim}}" }
 expect  = { status = 200 }
 capture = [{ name = "token", from = "token", origin = "stack-service" }]
 
 [[recipe.pair]]
 value = "claim"
-to    = "komga"
+to    = "kiosk"
 
 [requires]
 capabilities = ["recipe.run"]
@@ -131,13 +131,13 @@ async fn an_install_recipe_runs_once_the_install_holds_and_what_it_captures_is_k
         .ok()
         .and_then(|held| held.keyed("t0k3n"));
     assert!(keyed.is_some());
-    assert_eq!(kept, [("komga:token".to_owned(), keyed)]);
+    assert_eq!(kept, [("kiosk:token".to_owned(), keyed)]);
     assert!(!read(&env).contains("t0k3n"), "nothing goes into .env");
     assert!(
         !read(&env.with_file_name(crate::config::paths::JOURNAL)).contains("t0k3n"),
         "the journal holds a fingerprint and never the value"
     );
-    assert_eq!(secret(&ctx, "komga:token").as_deref(), Some("t0k3n"));
+    assert_eq!(secret(&ctx, "kiosk:token").as_deref(), Some("t0k3n"));
 }
 
 /// What the secret store holds under `name`.
@@ -151,7 +151,7 @@ fn secret(ctx: &Ctx, name: &str) -> Option<String> {
 async fn installed_naming_the_secret(ctx: &Ctx, name: &str) -> Option<Installs> {
     let manifest = reciped().replace(
         "config_path = \"/app/data\"\n",
-        "config_path = \"/app/data\"\n\n[service.env]\nKOMGA_TOKEN = { secret = \"token\" }\n",
+        "config_path = \"/app/data\"\n\n[service.env]\nKIOSK_TOKEN = { secret = \"token\" }\n",
     );
     let plugin = source(name, &manifest);
     let source = crate::plugin::Source::Path(plugin.to_path_buf());
@@ -172,7 +172,7 @@ async fn installed_naming_the_secret(ctx: &Ctx, name: &str) -> Option<Installs> 
 /// Where a service's secrets file is written.
 fn secrets_file(ctx: &Ctx) -> PathBuf {
     let env = ctx.settings.env_file.clone().unwrap_or_default();
-    env.with_file_name("env").join("komga.env")
+    env.with_file_name("env").join("kiosk.env")
 }
 
 /// A service naming the captured secret gets its own secrets file, named in its entry,
@@ -201,7 +201,7 @@ async fn a_service_naming_a_captured_secret_reads_it_from_its_own_file() {
         "{document}"
     );
     assert!(!document.contains("t$0"), "{document}");
-    assert_eq!(read(&file), "KOMGA_TOKEN=\"t\\$0\\\"k'3n\"\n");
+    assert_eq!(read(&file), "KIOSK_TOKEN=\"t\\$0\\\"k'3n\"\n");
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt as _;
@@ -223,8 +223,8 @@ async fn a_secret_nothing_holds_yet_leaves_its_file_there_and_empty() {
     let ctx = proving("emptyfile", runner, claiming(200, "{}"));
     let manifest = PROVING.replace(
         "config_path = \"/app/data\"\n",
-        "config_path = \"/app/data\"\n\n[service.env]\nKOMGA_KEY = { secret = \"key\" }\n",
-    ) + "\n[[secret]]\nid  = \"key\"\nof  = \"komga\"\nwhy = \"Signs the library in\"\n";
+        "config_path = \"/app/data\"\n\n[service.env]\nKIOSK_KEY = { secret = \"key\" }\n",
+    ) + "\n[[secret]]\nid  = \"key\"\nof  = \"kiosk\"\nwhy = \"Signs the library in\"\n";
     let plugin = source("emptyfile", &manifest);
     let source = crate::plugin::Source::Path(plugin.to_path_buf());
     let reading = plugins(
@@ -260,16 +260,16 @@ async fn removing_a_plugin_forgets_what_the_stores_hold_for_it() {
     assert!(
         std::fs::write(
             &settings,
-            r#"{"schema":1,"written_by":"","values":{"komga:mode":"fast","other:mode":"slow"}}"#
+            r#"{"schema":1,"written_by":"","values":{"kiosk:mode":"fast","other:mode":"slow"}}"#
         )
         .is_ok()
     );
     assert!(secrets_file(&ctx).exists());
-    assert!(report(removing(&ctx, "komga").await).is_some());
+    assert!(report(removing(&ctx, "kiosk").await).is_some());
     assert!(!secrets_file(&ctx).exists());
-    assert_eq!(secret(&ctx, "komga:token"), None);
+    assert_eq!(secret(&ctx, "kiosk:token"), None);
     let left = crate::settings::Settings::at(&settings).unwrap_or_default();
-    assert_eq!(left.value("komga:mode"), None);
+    assert_eq!(left.value("kiosk:mode"), None);
     assert_eq!(left.value("other:mode"), Some("slow"));
 }
 
@@ -285,7 +285,7 @@ async fn at_a_keyboard_a_missing_value_is_asked_for_and_a_secret_unseen() {
     assert_eq!(install.map(|one| one.recorded), Some(true));
     assert_eq!(
         typing.asked(),
-        [("The claim code Komga shows".to_owned(), true)]
+        [("The claim code Kiosk shows".to_owned(), true)]
     );
 }
 
@@ -332,7 +332,7 @@ fn an_empty_answer_leaves_the_value_missing() {
     let manifest = lemonfiber_plugin::Manifest::from_toml(&reciped());
     let refused = manifest.map(|manifest| {
         super::super::following::gathered(
-            "komga",
+            "kiosk",
             &manifest,
             &super::super::Inputs::default(),
             Typing::answering("").as_ref(),
@@ -343,7 +343,7 @@ fn an_empty_answer_leaves_the_value_missing() {
     assert_eq!(refused.ok().flatten(), Some("PLUGIN-34".to_owned()));
     let nobody = lemonfiber_plugin::Manifest::from_toml(&reciped()).map(|manifest| {
         super::super::following::gathered(
-            "komga",
+            "kiosk",
             &manifest,
             &super::super::Inputs::default(),
             &Nobody,
@@ -376,7 +376,7 @@ async fn a_recipe_that_does_not_hold_puts_the_install_back() {
     assert!(runner.ran("rm"), "its container was taken off");
     assert!(!record_of(&ctx).exists(), "nothing was recorded");
     assert!(!read(&ctx.settings.env_file.clone().unwrap_or_default()).contains("_SECRET"));
-    assert_eq!(secret(&ctx, "komga:token"), None);
+    assert_eq!(secret(&ctx, "kiosk:token"), None);
 }
 
 /// One step as a failed run says it.
@@ -415,7 +415,7 @@ fn the_step_that_ended_a_run_names_its_code() {
             step(came, false),
             step(Came::NotReached, false),
         ])])
-        .problem("komga", "put back".to_owned());
+        .problem("kiosk", "put back".to_owned());
         assert_eq!(problem.code.to_string(), code, "{came:?}");
         assert_eq!(problem.meaning, "put back");
         assert!(problem.detail.as_deref().is_some_and(|detail| {
@@ -425,7 +425,7 @@ fn the_step_that_ended_a_run_names_its_code() {
     }
     let nowhere =
         super::super::following::Unfollowed::Failed(vec![ran(vec![step(Came::Unexpected, false)])])
-            .problem("komga", String::new());
+            .problem("kiosk", String::new());
     assert!(
         nowhere
             .detail
@@ -440,7 +440,7 @@ fn what_could_not_be_kept_is_said_with_why_beneath_it() {
     let why = crate::config::store::Failure::Nowhere.problem();
     let code = why.code.to_string();
     let problem = super::super::following::Unfollowed::Unkept(Box::new(why))
-        .problem("komga", "put back".to_owned());
+        .problem("kiosk", "put back".to_owned());
     assert_eq!(problem.code.to_string(), "PLUGIN-8");
     assert_eq!(
         problem.cause.map(|cause| cause.code.to_string()),
@@ -454,9 +454,9 @@ async fn what_a_recipe_captured_goes_when_the_plugin_is_removed() {
     let runner = Arc::new(Recording::answering(Ok(spoke(""))));
     let ctx = proving("taken", runner, claiming(200, r#"{"token":"t0k3n"}"#));
     assert!(report(installed_with(&ctx, "taken", &[("claim", "1234")]).await).is_some());
-    assert_eq!(secret(&ctx, "komga:token").as_deref(), Some("t0k3n"));
-    assert!(report(removing(&ctx, "komga").await).is_some());
-    assert_eq!(secret(&ctx, "komga:token"), None);
+    assert_eq!(secret(&ctx, "kiosk:token").as_deref(), Some("t0k3n"));
+    assert!(report(removing(&ctx, "kiosk").await).is_some());
+    assert_eq!(secret(&ctx, "kiosk:token"), None);
 }
 
 /// Only what a `[[secret]]` declares is kept.
@@ -468,14 +468,14 @@ fn only_a_declared_capture_is_kept() {
     ]);
     let kept: Vec<String> = lemonfiber_plugin::Manifest::from_toml(&reciped())
         .map(|manifest| {
-            super::super::following::keeping("komga", &manifest, &captured)
+            super::super::following::keeping("kiosk", &manifest, &captured)
                 .into_iter()
                 .map(|(setting, value)| format!("{setting}={value}"))
                 .collect()
         })
         .unwrap_or_default();
     assert_eq!(kept.len(), 1, "{kept:?}");
-    assert_eq!(kept, ["komga:token=t"]);
+    assert_eq!(kept, ["kiosk:token=t"]);
 }
 
 /// A recipe's capture an adapter hands its upstream is written into the adapter's
@@ -487,11 +487,11 @@ fn a_captured_secret_an_adapter_hands_its_upstream_is_written_into_upstream_json
         Arc::new(Recording::answering(Ok(spoke("")))),
         claiming(200, "{}"),
     );
-    let mut adapter = crate::test_support::a_placed("komga-adapter", &[], None);
+    let mut adapter = crate::test_support::a_placed("kiosk-adapter", &[], None);
     adapter
         .upstream
         .insert("api_token".to_owned(), "token".to_owned());
-    let would = crate::test_support::an_installed("komga", vec![adapter]);
+    let would = crate::test_support::an_installed("kiosk", vec![adapter]);
     let captured = std::collections::BTreeMap::from([("token".to_owned(), "t0k3n".to_owned())]);
     let manifest = lemonfiber_plugin::Manifest::from_toml(&reciped());
     assert!(manifest.is_ok());
@@ -502,7 +502,7 @@ fn a_captured_secret_an_adapter_hands_its_upstream_is_written_into_upstream_json
     });
 
     assert_eq!(kept.ok(), Some(true));
-    let handed = crate::plugin::configuration(&stack_of(&ctx), "komga-adapter")
+    let handed = crate::plugin::configuration(&stack_of(&ctx), "kiosk-adapter")
         .join(lemonfiber_contract::adapter::UPSTREAM_FILE);
     assert_eq!(read(&handed), r#"{"api_token":"t0k3n"}"#);
 }
@@ -516,7 +516,7 @@ fn a_recipes_capture_of_a_crossing_key_is_not_kept() {
         for secret in &mut manifest.secrets {
             secret.of = "sonarr".to_owned();
         }
-        super::super::following::keeping("komga", &manifest, &captured).len()
+        super::super::following::keeping("kiosk", &manifest, &captured).len()
     });
     assert_eq!(kept.ok(), Some(0));
 }
@@ -539,16 +539,16 @@ ask    = "Something for later"
 
 [[recipe.step]]
 id   = "later"
-call = { method = "POST", to = "komga", path = "/api/later", body = "{{later}}" }
+call = { method = "POST", to = "kiosk", path = "/api/later", body = "{{later}}" }
 
 [[recipe.pair]]
 value = "later"
-to    = "komga"
+to    = "kiosk"
 "#;
     let manifest = lemonfiber_plugin::Manifest::from_toml(&format!("{}{demand}", reciped()));
     let given = super::super::Inputs::of([("claim".to_owned(), "1".to_owned())].into());
     let gathered = manifest.map(|manifest| {
-        super::super::following::gathered("komga", &manifest, &given, &Nobody)
+        super::super::following::gathered("kiosk", &manifest, &given, &Nobody)
             .map(|inputs| inputs.values().len())
     });
     assert_eq!(gathered.ok().map(Result::ok), Some(Some(1)));
@@ -561,7 +561,7 @@ fn an_input_that_is_no_secret_is_asked_for_in_plain_sight() {
     let plain = reciped().replace("secret = true\n", "");
     let gathered = lemonfiber_plugin::Manifest::from_toml(&plain).map(|manifest| {
         super::super::following::gathered(
-            "komga",
+            "kiosk",
             &manifest,
             &super::super::Inputs::default(),
             typing.as_ref(),
@@ -571,7 +571,7 @@ fn an_input_that_is_no_secret_is_asked_for_in_plain_sight() {
     assert_eq!(gathered.ok(), Some(true));
     assert_eq!(
         typing.asked(),
-        [("The claim code Komga shows".to_owned(), false)]
+        [("The claim code Kiosk shows".to_owned(), false)]
     );
 }
 
@@ -586,7 +586,7 @@ fn a_value_nothing_asks_for_is_refused_though_nothing_is_missing() {
         .into(),
     );
     let detail = lemonfiber_plugin::Manifest::from_toml(&reciped()).map(|manifest| {
-        super::super::following::gathered("komga", &manifest, &given, &Nobody)
+        super::super::following::gathered("kiosk", &manifest, &given, &Nobody)
             .err()
             .and_then(|one| one.detail)
     });
@@ -665,7 +665,7 @@ async fn an_update_whose_recipe_does_not_hold_puts_the_old_version_back() {
     assert_eq!(
         problem.map(|one| one.meaning),
         Some(
-            "The update was put back, and komga 1.2.0 is on again, as the record still says."
+            "The update was put back, and kiosk 1.2.0 is on again, as the record still says."
                 .to_owned()
         )
     );
@@ -684,17 +684,17 @@ fn what_an_update_put_back_says_what_the_machine_holds() {
     };
     let clean = crate::app::putting_back::Reversal::default();
     let said = |back: &crate::app::putting_back::Reversal, placed, running| {
-        super::super::updating::brought_back("komga", back, &restored(placed, running))
+        super::super::updating::brought_back("kiosk", back, &restored(placed, running))
     };
     assert!(said(&clean, true, false).contains("with its containers not running"));
     assert!(said(&clean, false, true).contains("not everything it placed is on the machine again"));
     let mut left = crate::app::putting_back::Reversal::default();
     left.left.push(crate::app::putting_back::Left {
-        target: "komga".to_owned(),
+        target: "kiosk".to_owned(),
         because: "its container could not be taken off".to_owned(),
     });
     assert!(said(&left, true, true).ends_with(
-        "Still standing from the new version: komga — its container could not be taken off."
+        "Still standing from the new version: kiosk — its container could not be taken off."
     ));
 }
 
@@ -714,7 +714,7 @@ async fn an_install_asks_nothing_of_a_host_the_operator_refused() {
     let ctx = proving("refused-reach", runner, http);
     let env = ctx.settings.env_file.clone().unwrap_or_default();
     let refusing =
-        std::collections::BTreeMap::from([("plugin.komga.reach.metadata.example", Some("off"))]);
+        std::collections::BTreeMap::from([("plugin.kiosk.reach.metadata.example", Some("off"))]);
     assert!(
         crate::settings::store::recorded(
             &env.with_file_name(crate::config::paths::SETTINGS),

@@ -141,7 +141,7 @@ fn the_git_sources_of_installed_plugins_are_where_fetching_one_goes() {
     let from = |source: &str| crate::plugin::Installed {
         granted: Vec::new(),
         declined: Vec::new(),
-        plugin: "komga".to_owned(),
+        plugin: "kiosk".to_owned(),
         version: "1.0.0".to_owned(),
         name: None,
         description: None,
@@ -164,9 +164,9 @@ fn the_git_sources_of_installed_plugins_are_where_fetching_one_goes() {
         forms: Vec::new(),
     };
     let installed = [
-        from("https://example.org/plugin-komga"),
+        from("https://example.org/plugin-kiosk"),
         from("/home/ana/plugin-local"),
-        from("https://example.org/plugin-komga"),
+        from("https://example.org/plugin-kiosk"),
         from("git@example.org:ana/plugin-kuma.git"),
     ];
 
@@ -186,7 +186,7 @@ fn the_git_sources_of_installed_plugins_are_where_fetching_one_goes() {
     assert_eq!(
         fetching,
         Some(vec![
-            "https://example.org/plugin-komga".to_owned(),
+            "https://example.org/plugin-kiosk".to_owned(),
             "git@example.org:ana/plugin-kuma.git".to_owned(),
         ])
     );

@@ -5,12 +5,12 @@ use crate::instant::Instant;
 
 /// A project holding a stack service of the `dl` profile and a plugin's service.
 const HOLDING: &str =
-    "services:\n  sonarr:\n    profiles:\n    - dl\n  komga:\n    profiles:\n    - plugin-komga\n";
+    "services:\n  sonarr:\n    profiles:\n    - dl\n  kiosk:\n    profiles:\n    - plugin-kiosk\n";
 
-/// `ctx` with komga recorded as installed, naming no form, so it joins every one.
-fn komga_installed(ctx: &crate::app::Ctx) {
+/// `ctx` with kiosk recorded as installed, naming no form, so it joins every one.
+fn kiosk_installed(ctx: &crate::app::Ctx) {
     let mut register = crate::plugin::Register::empty();
-    let _ = register.record(crate::test_support::an_installed("komga", Vec::new()));
+    let _ = register.record(crate::test_support::an_installed("kiosk", Vec::new()));
     if let Some(kept) = crate::app::plugins::kept_at(ctx) {
         let _ = std::fs::write(kept, register.to_json().unwrap_or_default());
     }
@@ -24,11 +24,11 @@ fn beside(project: &std::path::Path) -> String {
 #[test]
 fn a_start_names_its_profiles_and_a_later_write_keeps_them_beside_every_plugins() {
     let (ctx, project) = machine("profiled");
-    komga_installed(&ctx);
+    kiosk_installed(&ctx);
     assert!(super::super::kept(&ctx, HOLDING).is_ok());
     assert_eq!(
         beside(&project),
-        "COMPOSE_PROFILES=plugin-komga\nCOMPOSE_FILE=compose.generated.yml:compose.labels.yml\n"
+        "COMPOSE_PROFILES=plugin-kiosk\nCOMPOSE_FILE=compose.generated.yml:compose.labels.yml\n"
     );
 
     let started = super::super::materialised_with(
@@ -36,7 +36,7 @@ fn a_start_names_its_profiles_and_a_later_write_keeps_them_beside_every_plugins(
         &super::super::held(&ctx).unwrap_or_default(),
         super::super::Pass::Write,
         Some(
-            &["media".to_owned(), "plugin-komga".to_owned()]
+            &["media".to_owned(), "plugin-kiosk".to_owned()]
                 .into_iter()
                 .collect(),
         ),
@@ -44,7 +44,7 @@ fn a_start_names_its_profiles_and_a_later_write_keeps_them_beside_every_plugins(
     assert!(started.is_ok(), "{started:?}");
     assert_eq!(
         beside(&project),
-        "COMPOSE_PROFILES=media,plugin-komga\nCOMPOSE_FILE=compose.generated.yml:compose.labels.yml\n"
+        "COMPOSE_PROFILES=media,plugin-kiosk\nCOMPOSE_FILE=compose.generated.yml:compose.labels.yml\n"
     );
 
     let without = "services:\n  sonarr:\n    profiles:\n    - dl\n";
@@ -57,18 +57,18 @@ fn a_start_names_its_profiles_and_a_later_write_keeps_them_beside_every_plugins(
 
 /// A project holding a service of a plugin the bundle installs, written into the stack's
 /// `media` profile, beside another plugin's service.
-const MOVED: &str = "services:\n  jellyfin-adapter:\n    profiles:\n    - media\n  komga:\n    profiles:\n    - plugin-komga\n";
+const MOVED: &str = "services:\n  jellyfin-adapter:\n    profiles:\n    - media\n  kiosk:\n    profiles:\n    - plugin-kiosk\n";
 
 /// A plugin the bundle installs sits in a stack profile, so plain Compose starts it with
 /// that profile as it does the stack's own services, and not as every plugin's is.
 #[test]
 fn a_service_in_a_stack_profile_is_started_with_that_profile_alone() {
     let (ctx, project) = machine("profiled-moved");
-    komga_installed(&ctx);
+    kiosk_installed(&ctx);
     assert!(super::super::kept(&ctx, MOVED).is_ok());
     assert_eq!(
         beside(&project),
-        "COMPOSE_PROFILES=plugin-komga\nCOMPOSE_FILE=compose.generated.yml:compose.labels.yml\n"
+        "COMPOSE_PROFILES=plugin-kiosk\nCOMPOSE_FILE=compose.generated.yml:compose.labels.yml\n"
     );
 
     let started = super::super::materialised_with(
@@ -76,7 +76,7 @@ fn a_service_in_a_stack_profile_is_started_with_that_profile_alone() {
         &super::super::held(&ctx).unwrap_or_default(),
         super::super::Pass::Write,
         Some(
-            &["media".to_owned(), "plugin-komga".to_owned()]
+            &["media".to_owned(), "plugin-kiosk".to_owned()]
                 .into_iter()
                 .collect(),
         ),
@@ -84,7 +84,7 @@ fn a_service_in_a_stack_profile_is_started_with_that_profile_alone() {
     assert!(started.is_ok(), "{started:?}");
     assert_eq!(
         beside(&project),
-        "COMPOSE_PROFILES=media,plugin-komga\nCOMPOSE_FILE=compose.generated.yml:compose.labels.yml\n"
+        "COMPOSE_PROFILES=media,plugin-kiosk\nCOMPOSE_FILE=compose.generated.yml:compose.labels.yml\n"
     );
 }
 
@@ -123,7 +123,7 @@ fn a_profiles_file_somebody_edited_is_kept() {
 #[test]
 fn the_operators_overlay_is_read_after_the_project() {
     let (mut ctx, project) = machine("profiled-overlay");
-    komga_installed(&ctx);
+    kiosk_installed(&ctx);
     let overlay = crate::overlay::at(&ctx.settings.env_file.clone().unwrap_or_default());
     assert!(std::fs::write(&overlay, "services: {}\n").is_ok());
     ctx.settings.overlays = vec![overlay.clone()];
@@ -133,7 +133,7 @@ fn the_operators_overlay_is_read_after_the_project() {
     assert_eq!(
         beside(&project),
         format!(
-            "COMPOSE_PROFILES=plugin-komga\nCOMPOSE_FILE=compose.generated.yml:compose.labels.yml:{}\n",
+            "COMPOSE_PROFILES=plugin-kiosk\nCOMPOSE_FILE=compose.generated.yml:compose.labels.yml:{}\n",
             overlay.display()
         )
     );
@@ -170,7 +170,7 @@ fn an_overlay_mounting_the_data_location_again_is_read_with_the_project() {
 #[test]
 fn an_overlay_whose_path_cannot_be_listed_leaves_plain_compose_reading_the_project() {
     let (mut ctx, project) = machine("profiled-colon");
-    komga_installed(&ctx);
+    kiosk_installed(&ctx);
     let overlay = project.with_file_name("over:lay.yml");
     assert!(std::fs::write(&overlay, "services: {}\n").is_ok());
     ctx.settings.overlays = vec![overlay];
@@ -179,7 +179,7 @@ fn an_overlay_whose_path_cannot_be_listed_leaves_plain_compose_reading_the_proje
 
     assert_eq!(
         beside(&project),
-        "COMPOSE_PROFILES=plugin-komga\nCOMPOSE_FILE=compose.generated.yml:compose.labels.yml\n"
+        "COMPOSE_PROFILES=plugin-kiosk\nCOMPOSE_FILE=compose.generated.yml:compose.labels.yml\n"
     );
 }
 
@@ -234,14 +234,14 @@ fn rewriting_a_project_that_would_not_change_journals_nothing() {
         &ctx,
         &manifest,
         &[],
-        "plugin komga",
+        "plugin kiosk",
         Instant::from_seconds(1),
     );
     let second = super::super::rewritten(
         &ctx,
         &manifest,
         &[],
-        "plugin komga",
+        "plugin kiosk",
         Instant::from_seconds(2),
     );
 

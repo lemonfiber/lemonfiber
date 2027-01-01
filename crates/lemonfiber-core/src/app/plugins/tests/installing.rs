@@ -35,7 +35,7 @@ async fn the_install_says_what_it_recorded_and_what_it_joined() {
     assert_eq!(install.as_ref().map(|one| one.recorded), Some(true));
     assert_eq!(
         install.map(|one| one.would.plugin),
-        Some("komga".to_owned())
+        Some("kiosk".to_owned())
     );
     assert_eq!(shown.as_ref().map(|one| one.installed.len()), Some(1));
     let digest = crate::secret::render(
@@ -63,7 +63,7 @@ async fn a_rehearsed_install_says_everything_the_real_one_would_and_writes_nothi
         .and_then(|one| one.install.clone());
     assert_eq!(
         install.as_ref().map(|one| one.would.plugin.clone()),
-        Some("komga".to_owned())
+        Some("kiosk".to_owned())
     );
     assert_eq!(install.map(|one| one.recorded), Some(false));
     assert!(!record_of(&ctx).exists(), "the record was written");
@@ -74,7 +74,7 @@ async fn a_rehearsed_install_says_everything_the_real_one_would_and_writes_nothi
 async fn a_rehearsed_install_names_each_service_that_would_wait_and_for_what() {
     let ctx = rehearsing("waiting");
     let manifest = format!(
-        "{MANIFEST}\n[service.env]\nKOMGA_TOKEN = {{ setting = \"komga:token\", default = \"\", \
+        "{MANIFEST}\n[service.env]\nKIOSK_TOKEN = {{ setting = \"kiosk:token\", default = \"\", \
          recorded_with = \"0000\" }}\n"
     );
     let install =
@@ -83,13 +83,13 @@ async fn a_rehearsed_install_names_each_service_that_would_wait_and_for_what() {
         install.map(|one| {
             one.waiting
                 .into_iter()
-                .filter(|waiting| waiting.service == "komga")
+                .filter(|waiting| waiting.service == "kiosk")
                 .collect::<Vec<_>>()
         }),
         Some(vec![crate::model::Waiting {
-            service: "komga".to_owned(),
+            service: "kiosk".to_owned(),
             wants: vec![crate::model::Wanted::Setting {
-                setting: "komga:token".to_owned(),
+                setting: "kiosk:token".to_owned(),
                 choices: None,
                 description: None,
             }],
@@ -156,7 +156,7 @@ async fn a_service_naming_an_in_process_adapter_is_not_installed() {
 
     assert_eq!(refused.0, "PLUGIN-2");
     assert!(
-        refused.1.contains("service komga.api") && refused.1.contains("no such field"),
+        refused.1.contains("service kiosk.api") && refused.1.contains("no such field"),
         "{}",
         refused.1
     );
@@ -169,7 +169,7 @@ async fn a_service_naming_an_in_process_adapter_is_not_installed() {
 async fn a_recipe_substituting_into_a_header_s_name_is_refused_with_its_own_code() {
     let ctx = ctx("header-named");
     let recipe = "\n[[recipe]]\nid    = \"in\"\ntitle = \"In\"\nwhy   = \"To sign in\"\n\n\
-                  [[recipe.step]]\nid   = \"in\"\ncall = { method = \"GET\", to = \"komga\", \
+                  [[recipe.step]]\nid   = \"in\"\ncall = { method = \"GET\", to = \"kiosk\", \
                   path = \"/x\", headers = { \"X-{{key}}\" = \"1\" } }\n";
     let at = source("header-named", &format!("{MANIFEST}{recipe}"));
 
@@ -251,7 +251,7 @@ async fn a_plugin_shipping_what_is_no_picture_of_its_own_is_refused_naming_it() 
     let ctx = ctx("no-picture");
     let at = source("no-picture", MANIFEST);
     let _ = std::fs::create_dir_all(at.join("pictures"));
-    let _ = std::fs::write(at.join("pictures/komga.png"), "<svg/>");
+    let _ = std::fs::write(at.join("pictures/kiosk.png"), "<svg/>");
 
     let refused = installing(&ctx, &at).await.err();
 
@@ -262,7 +262,7 @@ async fn a_plugin_shipping_what_is_no_picture_of_its_own_is_refused_naming_it() 
     assert!(
         refused
             .and_then(|problem| problem.detail)
-            .is_some_and(|detail| detail.contains("pictures/komga.png: is not a PNG")),
+            .is_some_and(|detail| detail.contains("pictures/kiosk.png: is not a PNG")),
         "names the path"
     );
     assert!(!record_of(&ctx).exists());
@@ -409,7 +409,7 @@ async fn an_install_says_which_asks_it_would_leave_contested() {
             && one
                 .claimants
                 .iter()
-                .any(|named| named == "komga (plugin komga)")
+                .any(|named| named == "kiosk (plugin kiosk)")
     }));
 }
 
@@ -453,8 +453,8 @@ async fn an_install_says_what_its_services_would_ask_for_and_reach() {
                     settled: crate::wiring::Settled::Each,
                     ..
                 },
-            }] if by == "komga"
-                && named == "komga"
+            }] if by == "kiosk"
+                && named == "kiosk"
                 && capability == "library.curate"
                 && services.iter().any(|one| one == "sonarr")
         ),
@@ -514,7 +514,7 @@ async fn the_reading_says_where_a_plugin_came_from_when_and_what_it_stands_in_fo
     assert_eq!(counted(installing(&ctx, &at).await), Some(1));
     let _ = std::fs::remove_dir_all(&at);
     let _ = ctx.settings.env_file.as_deref().map(|file| {
-        crate::config::store::set(file, crate::wiring::FILLS_KEY, "media.serve=komga,x=y")
+        crate::config::store::set(file, crate::wiring::FILLS_KEY, "media.serve=kiosk,x=y")
     });
 
     let read = report(reading(&ctx).await);
@@ -533,9 +533,9 @@ async fn the_reading_says_where_a_plugin_came_from_when_and_what_it_stands_in_fo
     assert_eq!(
         read.map(|one| one.substituted),
         Some(vec![crate::plugin::Substituted {
-            plugin: "komga".to_owned(),
+            plugin: "kiosk".to_owned(),
             capability: "media.serve".to_owned(),
-            service: "komga".to_owned(),
+            service: "kiosk".to_owned(),
         }]),
         "a choice naming a service no plugin brought is not this read's"
     );
@@ -676,7 +676,7 @@ async fn a_service_the_overlay_declares_is_refused() {
             .parent()
             .is_some_and(|up| std::fs::create_dir_all(up).is_ok())
     );
-    assert!(std::fs::write(&overlay, "services:\n  komga:\n    image: theirs\n").is_ok());
+    assert!(std::fs::write(&overlay, "services:\n  kiosk:\n    image: theirs\n").is_ok());
     ctx.settings.overlays = vec![overlay];
 
     let refused = installing(&ctx, &source("occupied-overlay", MANIFEST))
@@ -718,11 +718,11 @@ async fn a_plugin_carrying_a_pinned_id_from_a_path_is_refused_naming_it_and_writ
     let ctx = ctx("install-pinned-elsewhere");
     let manifest = MANIFEST
         .replace(
-            "[plugin]\nid          = \"komga\"",
+            "[plugin]\nid          = \"kiosk\"",
             "[plugin]\nid          = \"jellyfin\"",
         )
         .replace(
-            "[[service]]\nid          = \"komga\"",
+            "[[service]]\nid          = \"kiosk\"",
             "[[service]]\nid          = \"jellyfin-reader\"",
         );
     let plugin = source("install-pinned-elsewhere", &manifest);

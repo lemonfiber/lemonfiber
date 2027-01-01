@@ -4,10 +4,10 @@ const FILE: &str = "watch.{$DOMAIN} {\n\treverse_proxy jellyfin:8096\n}\n";
 
 #[test]
 fn a_region_put_in_is_found_holding_exactly_what_was_put() {
-    let written = put(FILE, "plugin komga", "comics.x {\n}\n");
+    let written = put(FILE, "plugin kiosk", "comics.x {\n}\n");
 
     assert_eq!(
-        within(&written, "plugin komga").as_deref(),
+        within(&written, "plugin kiosk").as_deref(),
         Some("comics.x {\n}\n")
     );
     assert!(written.starts_with(FILE), "{written}");
@@ -15,40 +15,40 @@ fn a_region_put_in_is_found_holding_exactly_what_was_put() {
 
 #[test]
 fn taking_a_region_out_gives_back_the_file_it_was_put_into() {
-    let written = put(FILE, "plugin komga", "comics.x {\n}\n");
+    let written = put(FILE, "plugin kiosk", "comics.x {\n}\n");
 
-    assert_eq!(without(&written, "plugin komga").as_deref(), Some(FILE));
+    assert_eq!(without(&written, "plugin kiosk").as_deref(), Some(FILE));
 }
 
 #[test]
 fn a_body_with_no_last_newline_and_a_file_with_none_still_make_whole_lines() {
-    let written = put("no newline", "plugin komga", "one line");
+    let written = put("no newline", "plugin kiosk", "one line");
 
     assert_eq!(
-        within(&written, "plugin komga").as_deref(),
+        within(&written, "plugin kiosk").as_deref(),
         Some("one line\n")
     );
     assert_eq!(
-        without(&written, "plugin komga").as_deref(),
+        without(&written, "plugin kiosk").as_deref(),
         Some("no newline\n")
     );
 }
 
 #[test]
 fn an_empty_file_and_an_empty_body_are_still_a_region() {
-    let written = put("", "plugin komga", "");
+    let written = put("", "plugin kiosk", "");
 
-    assert_eq!(within(&written, "plugin komga").as_deref(), Some(""));
-    assert_eq!(without(&written, "plugin komga").as_deref(), Some(""));
+    assert_eq!(within(&written, "plugin kiosk").as_deref(), Some(""));
+    assert_eq!(without(&written, "plugin kiosk").as_deref(), Some(""));
 }
 
 #[test]
 fn putting_again_replaces_the_region_rather_than_adding_a_second() {
-    let once = put(FILE, "plugin komga", "first\n");
-    let twice = put(&once, "plugin komga", "second\n");
+    let once = put(FILE, "plugin kiosk", "first\n");
+    let twice = put(&once, "plugin kiosk", "second\n");
 
-    assert_eq!(twice.matches(&opening("plugin komga")).count(), 1);
-    assert_eq!(within(&twice, "plugin komga").as_deref(), Some("second\n"));
+    assert_eq!(twice.matches(&opening("plugin kiosk")).count(), 1);
+    assert_eq!(within(&twice, "plugin kiosk").as_deref(), Some("second\n"));
 }
 
 #[test]
@@ -65,31 +65,31 @@ fn two_owners_keep_two_regions_and_taking_one_leaves_the_other() {
 /// take out and the lines stay exactly where they are.
 #[test]
 fn a_region_with_an_edited_marker_is_not_found() {
-    let written = put(FILE, "plugin komga", "comics\n");
-    let edited = written.replace(&closing("plugin komga"), "# the end");
+    let written = put(FILE, "plugin kiosk", "comics\n");
+    let edited = written.replace(&closing("plugin kiosk"), "# the end");
 
-    assert_eq!(within(&edited, "plugin komga"), None);
-    assert_eq!(without(&edited, "plugin komga"), None);
+    assert_eq!(within(&edited, "plugin kiosk"), None);
+    assert_eq!(without(&edited, "plugin kiosk"), None);
 }
 
 #[test]
 fn a_closing_marker_naming_somebody_else_does_not_close_the_region() {
-    let written = put(FILE, "plugin komga", "comics\n");
-    let edited = written.replace(&closing("plugin komga"), &closing("plugin plex"));
+    let written = put(FILE, "plugin kiosk", "comics\n");
+    let edited = written.replace(&closing("plugin kiosk"), &closing("plugin plex"));
 
-    assert_eq!(within(&edited, "plugin komga"), None);
+    assert_eq!(within(&edited, "plugin kiosk"), None);
 }
 
 #[test]
 fn a_closing_marker_with_nothing_opened_is_left_alone() {
-    let text = format!("{FILE}{}\n", closing("plugin komga"));
+    let text = format!("{FILE}{}\n", closing("plugin kiosk"));
 
-    assert_eq!(within(&text, "plugin komga"), None);
+    assert_eq!(within(&text, "plugin kiosk"), None);
 }
 
 #[test]
 fn a_file_with_no_region_has_none_to_take_out() {
-    assert_eq!(without(FILE, "plugin komga"), None);
+    assert_eq!(without(FILE, "plugin kiosk"), None);
 }
 
 /// What a pass over the shipped file intends, carrying what is on disk, is what is

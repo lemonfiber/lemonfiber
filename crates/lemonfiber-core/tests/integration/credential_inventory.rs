@@ -163,8 +163,8 @@ const WITH_A_SECRET: &str = r#"{
       "version": "1.2.0",
       "services": [
         {
-          "service": "komga",
-          "image": "docker.io/gotson/komga",
+          "service": "kiosk",
+          "image": "docker.io/example/kiosk",
           "digest": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
           "tag": "1.11.0",
           "config_path": "/config",
@@ -173,7 +173,7 @@ const WITH_A_SECRET: &str = r#"{
       ],
       "declared": {
         "secrets": [
-          { "id": "api_key", "of": "komga", "why": "the library reads it to list what it holds." }
+          { "id": "api_key", "of": "kiosk", "why": "the library reads it to list what it holds." }
         ]
       }
     }

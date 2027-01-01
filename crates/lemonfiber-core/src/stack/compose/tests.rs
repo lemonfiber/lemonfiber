@@ -265,8 +265,8 @@ fn each_action_becomes_its_own_subcommand() {
     assert_eq!(ending(&Action::Down).as_deref(), Some("down"));
     assert_eq!(ending(&Action::Stop(Vec::new())).as_deref(), Some("stop"));
     assert_eq!(
-        ending(&Action::Remove(vec!["komga".to_owned()])).as_deref(),
-        Some("rm --force --stop -- komga"),
+        ending(&Action::Remove(vec!["kiosk".to_owned()])).as_deref(),
+        Some("rm --force --stop -- kiosk"),
         "a container has to be stopped before it can be removed, and the question \
          it would otherwise ask is put to a terminal nobody is watching"
     );

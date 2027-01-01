@@ -9,21 +9,21 @@ use crate::instant::Instant;
 /// The adapter's upstream key, minted, in the starting file and in `upstream.json`.
 fn seeded() -> String {
     speaking().replace(
-        "fronts      = \"komga\"\n",
-        "fronts      = \"komga\"\nupstream    = { api_key = { secret = \"upstream-key\" } }\n",
-    ) + "\n[[secret]]\nid     = \"upstream-key\"\nof     = \"komga\"\nminted = true\nwhy    = \
-         \"The key the adapter signs in to Komga with\"\n"
+        "fronts      = \"kiosk\"\n",
+        "fronts      = \"kiosk\"\nupstream    = { api_key = { secret = \"upstream-key\" } }\n",
+    ) + "\n[[secret]]\nid     = \"upstream-key\"\nof     = \"kiosk\"\nminted = true\nwhy    = \
+         \"The key the adapter signs in to Kiosk with\"\n"
 }
 
 /// The seeded plugin's source, its upstream's starting file naming the key.
 fn shipped(name: &str) -> lemonfiber_fixtures::scratch::Scratch {
     let at = source(name, &seeded());
-    let _ = std::fs::create_dir_all(at.join("config/komga"));
+    let _ = std::fs::create_dir_all(at.join("config/kiosk"));
     let _ = std::fs::write(
-        at.join("config/komga/application.yml"),
-        "komga:\n  api-key: {{secret:upstream-key}}\n",
+        at.join("config/kiosk/application.yml"),
+        "kiosk:\n  api-key: {{secret:upstream-key}}\n",
     );
-    let _ = std::fs::write(at.join("config/komga/theme.css"), "body {}\n");
+    let _ = std::fs::write(at.join("config/kiosk/theme.css"), "body {}\n");
     at
 }
 
@@ -31,14 +31,14 @@ fn shipped(name: &str) -> lemonfiber_fixtures::scratch::Scratch {
 fn minted(ctx: &Ctx) -> Option<String> {
     crate::settings::secrets_at(ctx)
         .and_then(|at| crate::settings::Secrets::at(&at).ok())
-        .and_then(|held| held.value("komga:upstream-key").map(str::to_owned))
+        .and_then(|held| held.value("kiosk:upstream-key").map(str::to_owned))
 }
 
 /// A context the seeded plugin installs into.
 fn seeding(name: &str) -> Ctx {
     adapting(
         name,
-        &[("komga-adapter", "127.0.0.1", 8080)],
+        &[("kiosk-adapter", "127.0.0.1", 8080)],
         r#"["media.serve@1"]"#,
     )
 }
@@ -75,7 +75,7 @@ async fn a_secret_declared_a_password_is_minted_as_one_at_install() {
         assert!(made.bytes().any(|one| class(&one)));
     }
     assert_eq!(
-        read(&stack_of(&ctx).join("config/komga-adapter/upstream.json")),
+        read(&stack_of(&ctx).join("config/kiosk-adapter/upstream.json")),
         format!(r#"{{"api_key":"{made}"}}"#)
     );
 }
@@ -99,10 +99,10 @@ async fn the_upstream_key_is_minted_written_into_its_starting_file_and_handed_to
     );
 
     let stack = stack_of(&ctx);
-    let starting = stack.join("config/komga/application.yml");
-    assert_eq!(read(&starting), format!("komga:\n  api-key: {key}\n"));
+    let starting = stack.join("config/kiosk/application.yml");
+    assert_eq!(read(&starting), format!("kiosk:\n  api-key: {key}\n"));
     assert_eq!(
-        read(&stack.join("config/komga-adapter/upstream.json")),
+        read(&stack.join("config/kiosk-adapter/upstream.json")),
         format!(r#"{{"api_key":"{key}"}}"#)
     );
     #[cfg(unix)]
@@ -115,7 +115,7 @@ async fn the_upstream_key_is_minted_written_into_its_starting_file_and_handed_to
         };
         assert_eq!(mode(&starting), Some(0o600));
         assert!(
-            mode(&stack.join("config/komga/theme.css")).is_some_and(|bits| bits & 0o044 != 0),
+            mode(&stack.join("config/kiosk/theme.css")).is_some_and(|bits| bits & 0o044 != 0),
             "a starting file naming no secret is readable by whoever the service runs as"
         );
     }
@@ -123,7 +123,7 @@ async fn the_upstream_key_is_minted_written_into_its_starting_file_and_handed_to
         journalled(&ctx).iter().any(|change| matches!(
             &change.kind,
             crate::journal::Kind::Secret { name, from, previous: None, .. }
-                if name == "komga:upstream-key" && from == "minted"
+                if name == "kiosk:upstream-key" && from == "minted"
         )),
         "the minted key was not journalled by its fingerprint"
     );
@@ -137,14 +137,14 @@ async fn a_plugin_whose_adapter_is_handed_a_minted_key_is_removed_with_the_key()
     assert!(installed.is_ok(), "{installed:?}");
     assert!(minted(&ctx).is_some(), "no key was minted");
 
-    let removed = removing(&ctx, "komga").await;
+    let removed = removing(&ctx, "kiosk").await;
 
     assert!(removed.is_ok(), "{removed:?}");
     assert_eq!(removal(removed).map(|one| one.removed), Some(true));
     assert_eq!(minted(&ctx), None);
     assert!(
         !stack_of(&ctx)
-            .join("config/komga-adapter/upstream.json")
+            .join("config/kiosk-adapter/upstream.json")
             .exists()
     );
     assert_eq!(counted(reading(&ctx).await), Some(0));
@@ -170,7 +170,7 @@ async fn an_install_put_back_by_its_stamp_forgets_the_key_and_hands_the_adapter_
     assert_eq!(minted(&ctx), None);
     assert!(
         !stack_of(&ctx)
-            .join("config/komga-adapter/upstream.json")
+            .join("config/kiosk-adapter/upstream.json")
             .exists()
     );
 }
@@ -190,7 +190,7 @@ async fn a_rehearsal_states_the_seeded_files_and_mints_nothing() {
     };
     assert!(stated(
         crate::plugin::Puts::Starting,
-        "config/komga/application.yml"
+        "config/kiosk/application.yml"
     ));
     assert_eq!(
         changes
@@ -209,10 +209,10 @@ async fn a_rehearsal_states_the_seeded_files_and_mints_nothing() {
     );
     assert!(stated(
         crate::plugin::Puts::Upstream,
-        "config/komga-adapter/upstream.json"
+        "config/kiosk-adapter/upstream.json"
     ));
     assert_eq!(minted(&ctx), None);
-    assert!(!stack_of(&ctx).join("config/komga/application.yml").exists());
+    assert!(!stack_of(&ctx).join("config/kiosk/application.yml").exists());
 }
 
 #[tokio::test]
@@ -221,8 +221,8 @@ async fn a_starting_file_naming_a_secret_the_plugin_does_not_hold_is_refused_bef
     let ctx = seeding("seeded-refused");
     let at = shipped("seeded-refused");
     let _ = std::fs::write(
-        at.join("config/komga/application.yml"),
-        "komga:\n  api-key: {{secret:nobody}}\n",
+        at.join("config/kiosk/application.yml"),
+        "kiosk:\n  api-key: {{secret:nobody}}\n",
     );
     let problem = installing(&ctx, &at).await.err();
     let code = problem.as_ref().map(|problem| problem.code.to_string());
@@ -231,7 +231,7 @@ async fn a_starting_file_naming_a_secret_the_plugin_does_not_hold_is_refused_bef
         .unwrap_or_default();
     assert_eq!(code, Some(crate::error::codes::plugin::REFUSED.to_string()));
     assert!(
-        said.contains("config/komga/application.yml")
+        said.contains("config/kiosk/application.yml")
             && said.contains(
                 "the placeholder for secret nobody in the plain form, whose secret no [[secret]]"
             ),
@@ -245,13 +245,13 @@ async fn a_starting_file_naming_a_secret_the_plugin_does_not_hold_is_refused_bef
 async fn a_seeded_file_reached_through_a_link_the_service_planted_is_not_written() {
     let ctx = seeding("seeded-linked");
     let at = shipped("seeded-linked");
-    let _ = std::fs::create_dir_all(at.join("config/komga/conf"));
+    let _ = std::fs::create_dir_all(at.join("config/kiosk/conf"));
     let _ = std::fs::write(
-        at.join("config/komga/conf/application.yml"),
+        at.join("config/kiosk/conf/application.yml"),
         "api-key: {{secret:upstream-key}}\n",
     );
     let elsewhere = lemonfiber_fixtures::scratch::Scratch::new("seeded-linked-elsewhere");
-    let config = stack_of(&ctx).join("config/komga");
+    let config = stack_of(&ctx).join("config/kiosk");
     let _ = std::fs::create_dir_all(&config);
     let _ = std::os::unix::fs::symlink(elsewhere.path(), config.join("conf"));
 
@@ -269,7 +269,7 @@ async fn a_seeded_file_reached_through_a_link_the_service_planted_is_not_written
 /// `at`'s upstream shipping a link among its starting files.
 #[cfg(unix)]
 fn linked(at: &std::path::Path) {
-    let _ = std::os::unix::fs::symlink(at.join("plugin.toml"), at.join("config/komga/linked.yml"));
+    let _ = std::os::unix::fs::symlink(at.join("plugin.toml"), at.join("config/kiosk/linked.yml"));
 }
 
 #[cfg(unix)]
@@ -336,18 +336,18 @@ async fn an_install_the_machine_supplies_no_random_bytes_for_mints_and_writes_no
         "{problem:?}"
     );
     assert_eq!(minted(&ctx), None);
-    assert!(!stack_of(&ctx).join("config/komga/application.yml").exists());
+    assert!(!stack_of(&ctx).join("config/kiosk/application.yml").exists());
 }
 
-/// What carrying out `lands` at `komga`'s `application.yml` says went wrong, where it did.
+/// What carrying out `lands` at `kiosk`'s `application.yml` says went wrong, where it did.
 fn carried(ctx: &Ctx, lands: crate::plugin::Lands) -> Option<String> {
     let planned = [crate::plugin::Write {
-        path: stack_of(ctx).join("config/komga/application.yml"),
+        path: stack_of(ctx).join("config/kiosk/application.yml"),
         lands,
     }];
     super::super::writing::carry_out(
         ctx,
-        &crate::test_support::an_installed("komga", Vec::new()),
+        &crate::test_support::an_installed("kiosk", Vec::new()),
         Instant::from_seconds(1),
         &planned,
     )
@@ -385,11 +385,11 @@ fn a_seeded_write_naming_a_secret_nothing_holds_writes_nothing() {
             .is_some_and(|said| said.contains("names the secret nobody")),
         "{upstream:?}"
     );
-    assert!(!stack_of(&ctx).join("config/komga/application.yml").exists());
+    assert!(!stack_of(&ctx).join("config/kiosk/application.yml").exists());
 }
 
 /// The seeded plugin with its adapter's key one only the operator holds, copied from
-/// Komga once it runs, rather than one lemonfiber mints.
+/// Kiosk once it runs, rather than one lemonfiber mints.
 fn awaiting_the_operator() -> String {
     seeded().replace("minted = true\n", "recorded_with = \"0000\"\n")
 }
@@ -404,7 +404,7 @@ fn an_adapter_waiting_for_a_key_only_the_operator_holds_is_written_an_upstream_w
     let ctx = seeding("seeded-awaiting");
     let _ = std::fs::create_dir_all(stack_of(&ctx));
     let installed = crate::plugin::Installed::of(&manifest);
-    let at = stack_of(&ctx).join("config/komga-adapter/upstream.json");
+    let at = stack_of(&ctx).join("config/kiosk-adapter/upstream.json");
     let planned = [crate::plugin::Write {
         path: at.clone(),
         lands: crate::plugin::Lands::Upstream {
@@ -415,7 +415,7 @@ fn an_adapter_waiting_for_a_key_only_the_operator_holds_is_written_an_upstream_w
 
     let carried = super::super::writing::carry_out(
         &ctx,
-        &crate::test_support::an_installed("komga", Vec::new()),
+        &crate::test_support::an_installed("kiosk", Vec::new()),
         Instant::from_seconds(1),
         &planned,
     );
@@ -430,14 +430,14 @@ fn offering() -> String {
     seeded().replace(
         "{ api_key = { secret = \"upstream-key\" } }",
         "{ api_key = { secret = \"upstream-key\" }, tracker_keys = { secret = \"tracker-keys\" } }",
-    ) + "\n[[secret]]\nid  = \"tracker-keys\"\nof  = \"komga-adapter\"\nwhy = \"The keys your trackers \
+    ) + "\n[[secret]]\nid  = \"tracker-keys\"\nof  = \"kiosk-adapter\"\nwhy = \"The keys your trackers \
          gave you\"\n"
 }
 
 /// The fields of the adapter's `upstream.json` as it stands.
 fn handed_fields(ctx: &Ctx) -> Vec<(String, String)> {
     serde_json::from_str::<std::collections::BTreeMap<String, String>>(&read(
-        &stack_of(ctx).join("config/komga-adapter/upstream.json"),
+        &stack_of(ctx).join("config/kiosk-adapter/upstream.json"),
     ))
     .unwrap_or_default()
     .into_iter()
@@ -466,7 +466,7 @@ async fn a_plugin_is_installed_without_the_secret_its_operator_may_give_and_hand
 
     let entered = crate::app::dispatch(
         crate::app::Command::Settings(crate::app::Settling::Secret {
-            secret: "komga:tracker-keys".to_owned(),
+            secret: "kiosk:tracker-keys".to_owned(),
             value: crate::app::Entered::new("announce=a-key".to_owned()),
         }),
         &ctx,

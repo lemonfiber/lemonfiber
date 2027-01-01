@@ -26,7 +26,7 @@ pub(super) async fn stuck(name: &str) -> Ctx {
     })
     .with_http(answering(503));
     assert!(updated(&ctx, name).await.is_some());
-    assert_eq!(kept(&ctx), vec!["komga.coming"]);
+    assert_eq!(kept(&ctx), vec!["kiosk.coming"]);
     ctx
 }
 
@@ -54,7 +54,7 @@ async fn data_that_cannot_go_back_is_tried_again_by_the_next_act_before_anything
             .map(|back| (back.placed, back.running)),
         Some((false, false))
     );
-    assert_eq!(kept(&ctx), vec!["komga.coming"]);
+    assert_eq!(kept(&ctx), vec!["kiosk.coming"]);
 
     let refused = dispatch(
         Command::Undo {
@@ -82,13 +82,13 @@ async fn data_that_cannot_go_back_is_tried_again_by_the_next_act_before_anything
 
     let mut there = absent;
     there.seams.engine = Arc::new(Reporting::holding(
-        &["komga"],
+        &["kiosk"],
         Lifecycle::Running,
         Health::Healthy,
     ));
     there.dry_run = true;
     assert!(aside::mended(&there).await.is_ok());
-    assert_eq!(kept(&there), vec!["komga.coming"]);
+    assert_eq!(kept(&there), vec!["kiosk.coming"]);
 
     there.dry_run = false;
     let heard = Arc::new(Heard::default());
@@ -164,7 +164,7 @@ async fn an_earlier_version_starts_on_the_data_kept_for_it_or_not_at_all() {
     );
 
     assert_eq!(seen.lock().map(|seen| seen.len()).ok(), Some(0));
-    assert_eq!(kept(&ctx), vec!["komga.coming"]);
+    assert_eq!(kept(&ctx), vec!["kiosk.coming"]);
 }
 
 /// The stack's own service beside the plugin's.
@@ -176,11 +176,11 @@ async fn taken_off(name: &str, replaced: &str) -> Option<(Vec<String>, bool, Sta
     let mut ctx = archived(stuck(name).await, |_| ());
     std::fs::write(database(&ctx), NEWER).ok()?;
     ctx.seams.engine = Arc::new(Reporting::holding(
-        &["komga", STACKS, "audiobookshelf"],
+        &["kiosk", STACKS, "audiobookshelf"],
         Lifecycle::Running,
         Health::Healthy,
     ));
-    let about = std::fs::read_to_string(root(&ctx).join("komga.coming/about.json")).ok()?;
+    let about = std::fs::read_to_string(root(&ctx).join("kiosk.coming/about.json")).ok()?;
     let mut aside: Aside = serde_json::from_str(&about).ok()?;
     for placed in &mut aside.to.services {
         replaced.clone_into(&mut placed.service);
@@ -200,7 +200,7 @@ async fn taken_off(name: &str, replaced: &str) -> Option<(Vec<String>, bool, Sta
 /// that version has none of its name.
 #[tokio::test]
 async fn a_service_replaced_by_a_version_taken_off_starts_after_the_data_is_back() {
-    for (name, replaced, starts) in [("kept-replacing", "komga", 1), ("kept-replaced", STACKS, 2)] {
+    for (name, replaced, starts) in [("kept-replacing", "kiosk", 1), ("kept-replaced", STACKS, 2)] {
         assert_eq!(
             taken_off(name, replaced).await,
             Some((
@@ -221,7 +221,7 @@ async fn the_start_of_a_boot_puts_an_update_that_was_cut_off_back() {
     let stuck = |vault: &mut FakeArchive| vault.extract = Err(Fault::new("the disk is full"));
     let ctx = archived(machine("kept-booted").await, stuck).with_http(answering(503));
     assert!(updated(&ctx, "kept-booted").await.is_some());
-    assert_eq!(kept(&ctx), vec!["komga.coming"]);
+    assert_eq!(kept(&ctx), vec!["kiosk.coming"]);
     let mut returning = crate::autostart::Returning::default().answering(true);
     returning.started(&["library".to_owned()]);
     crate::autostart::run::save(&ctx, &returning);
@@ -230,7 +230,7 @@ async fn the_start_of_a_boot_puts_an_update_that_was_cut_off_back() {
     absent.seams.engine = Arc::new(Reporting::absent());
     let nothing = dispatch(Command::AtBoot, &absent).await;
     assert!(nothing.is_ok(), "{nothing:?}");
-    assert_eq!(kept(&ctx), vec!["komga.coming"]);
+    assert_eq!(kept(&ctx), vec!["kiosk.coming"]);
 
     crate::test_support::every_part_has_run(&ctx);
     let started = Arc::new(Recording::answering(Ok(spoke(""))));
@@ -249,21 +249,21 @@ async fn the_start_of_a_boot_puts_an_update_that_was_cut_off_back() {
         .filter(|call| call.iter().any(|word| word == "up"))
         .collect();
     assert!(!ups.is_empty());
-    assert!(!ups.iter().flatten().any(|word| word == "komga"), "{ups:?}");
+    assert!(!ups.iter().flatten().any(|word| word == "kiosk"), "{ups:?}");
     let raised = crate::app::conditions::load(&ctx)
         .get(crate::app::boot::CHECK)
         .map(|condition| condition.summary.clone())
         .unwrap_or_default();
-    assert!(raised.contains("An update of komga"), "{raised}");
+    assert!(raised.contains("An update of kiosk"), "{raised}");
     assert!(
-        raised.contains("komga and what runs through it"),
+        raised.contains("kiosk and what runs through it"),
         "{raised}"
     );
-    assert_eq!(kept(&ctx), vec!["komga.coming"]);
+    assert_eq!(kept(&ctx), vec!["kiosk.coming"]);
 
     let mut waking = archived(ctx, |_| ());
     waking.seams.engine = Arc::new(
-        Reporting::holding(&["komga"], Lifecycle::Running, Health::Healthy).waking_after(3),
+        Reporting::holding(&["kiosk"], Lifecycle::Running, Health::Healthy).waking_after(3),
     );
     let _ = dispatch(Command::AtBoot, &waking).await;
     assert_eq!(held(&waking).as_deref(), Some(EARLIER));
@@ -276,11 +276,11 @@ async fn an_update_whose_proofs_held_is_finished_where_it_was_cut_off_once_recor
     let ctx = machine("kept-finished").await;
     assert!(updated(&ctx, "kept-finished").await.is_some());
     cut_off(&ctx);
-    assert!(std::fs::write(root(&ctx).join("komga"), "in the way").is_ok());
+    assert!(std::fs::write(root(&ctx).join("kiosk"), "in the way").is_ok());
 
     assert!(aside::mended(&ctx).await.is_ok());
-    assert_eq!(kept(&ctx), vec!["komga.coming"]);
-    assert!(std::fs::remove_file(root(&ctx).join("komga")).is_ok());
+    assert_eq!(kept(&ctx), vec!["kiosk.coming"]);
+    assert!(std::fs::remove_file(root(&ctx).join("kiosk")).is_ok());
     let mut unread = ctx.clone();
     unread.stack = crate::test_support::nowhere();
     let refused = aside::mended(&unread).await.err();
@@ -288,7 +288,7 @@ async fn an_update_whose_proofs_held_is_finished_where_it_was_cut_off_once_recor
 
     assert!(aside::mended(&ctx).await.is_ok());
 
-    assert_eq!(kept(&ctx), vec!["komga"]);
+    assert_eq!(kept(&ctx), vec!["kiosk"]);
     assert_eq!(on(&ctx).await.as_deref(), Some("1.3.0"));
     assert_eq!(held(&ctx).as_deref(), Some(NEWER));
 }
@@ -302,13 +302,13 @@ async fn what_an_update_left_of_a_plugin_no_longer_installed_is_moved_out_of_the
     cut_off(&ctx);
     let record = record_of(&ctx);
     let mut register = crate::app::plugins::read_or_empty(&ctx);
-    register.forget("komga");
+    register.forget("kiosk");
     assert!(crate::app::record::keep(Some(&record), &register).is_ok());
     assert!(aside::mended(&ctx).await.is_ok());
 
     let left = kept(&ctx);
     assert!(
-        left.len() == 1 && left.iter().all(|one| one.starts_with("komga.left-")),
+        left.len() == 1 && left.iter().all(|one| one.starts_with("kiosk.left-")),
         "{left:?}"
     );
     assert!(
@@ -329,7 +329,7 @@ async fn a_lost_record_costs_nothing_that_was_kept_and_closes_no_way_out() {
     cut_off(&ctx);
     let record = record_of(&ctx);
     let named = std::fs::read(&record).unwrap_or_default();
-    let at = root(&ctx).join("komga.coming");
+    let at = root(&ctx).join("kiosk.coming");
     let code = |came: Result<crate::app::Outcome, Box<crate::error::Problem>>| {
         came.err().map(|why| why.code.to_string())
     };
@@ -347,7 +347,7 @@ async fn a_lost_record_costs_nothing_that_was_kept_and_closes_no_way_out() {
         assert!(said.contains(&at.display().to_string()), "{said}");
         let left = aside::unmended(&ctx).await.unwrap_or_default();
         let services = left.iter().flat_map(|one| one.services.clone());
-        assert_eq!(services.collect::<Vec<_>>(), vec!["komga"]);
+        assert_eq!(services.collect::<Vec<_>>(), vec!["kiosk"]);
 
         let waiting = crate::app::Waiting::Never;
         let open = [
@@ -362,7 +362,7 @@ async fn a_lost_record_costs_nothing_that_was_kept_and_closes_no_way_out() {
             }),
             Command::Halt(crate::app::Halting {
                 forms: Vec::new(),
-                services: vec!["komga".to_owned()],
+                services: vec!["kiosk".to_owned()],
                 wait: waiting,
             }),
             Command::Uninstall(crate::app::Removing {
@@ -377,12 +377,12 @@ async fn a_lost_record_costs_nothing_that_was_kept_and_closes_no_way_out() {
             let came = code(dispatch(command, &ctx).await);
             assert_ne!(came.as_deref(), Some("UPDATE-7"), "{said}");
         }
-        assert_eq!(kept(&ctx), vec!["komga.coming"]);
+        assert_eq!(kept(&ctx), vec!["kiosk.coming"]);
     }
 
     assert!(std::fs::write(&record, named).is_ok());
     assert!(aside::mended(&ctx).await.is_ok());
-    assert_eq!(kept(&ctx), vec!["komga"]);
+    assert_eq!(kept(&ctx), vec!["kiosk"]);
 }
 
 /// How often the history says a plugin moved to 1.3.0.
@@ -458,14 +458,14 @@ async fn an_update_finished_after_it_was_cut_off_is_told_once() {
 #[tokio::test]
 async fn an_update_cut_off_before_it_wrote_anything_is_said() {
     let mut ctx = machine("kept-partial").await;
-    assert!(std::fs::create_dir_all(root(&ctx).join("komga.coming/state")).is_ok());
+    assert!(std::fs::create_dir_all(root(&ctx).join("kiosk.coming/state")).is_ok());
     let heard = Arc::new(Heard::default());
     ctx.narrator = heard.clone();
 
     assert!(aside::mended(&ctx).await.is_ok());
 
     assert_eq!(kept(&ctx), Vec::<String>::new());
-    assert!(heard.said().iter().any(|line| line.contains("komga")
+    assert!(heard.said().iter().any(|line| line.contains("kiosk")
         && line.contains("before it changed anything")
         && line.contains("lemonfiber up")));
     assert_eq!(held(&ctx).as_deref(), Some(EARLIER));
@@ -477,7 +477,7 @@ async fn an_update_cut_off_before_it_wrote_anything_is_said() {
 async fn an_update_that_runs_still_is_waited_for() {
     let files = Arc::new(Remembering::default());
     let ctx = machine("kept-waiting").await.with_filesystem(files);
-    assert!(std::fs::create_dir_all(root(&ctx).join("komga.coming")).is_ok());
+    assert!(std::fs::create_dir_all(root(&ctx).join("kiosk.coming")).is_ok());
     let running = engine::claimed(&ctx, "plugin update").await;
 
     let (waited, stood) = tokio::join!(aside::mended(&ctx), async {
@@ -489,7 +489,7 @@ async fn an_update_that_runs_still_is_waited_for() {
     });
 
     assert!(waited.is_ok());
-    assert_eq!(stood, vec!["komga.coming"]);
+    assert_eq!(stood, vec!["kiosk.coming"]);
     assert_eq!(kept(&ctx), Vec::<String>::new());
 }
 
@@ -498,13 +498,13 @@ async fn an_update_that_runs_still_is_waited_for() {
 #[tokio::test]
 async fn what_the_newer_version_made_goes_or_it_is_tried_again() {
     let ctx = archived(stuck("kept-made").await, |_| ());
-    let tree = crate::plugin::mount_tree(&stack_of(&ctx), "komga");
+    let tree = crate::plugin::mount_tree(&stack_of(&ctx), "kiosk");
     let _ = std::fs::remove_dir_all(&tree);
     assert!(std::fs::write(&tree, "in the way").is_ok());
     let refused = aside::mended(&ctx).await.err();
     let why = refused.and_then(|one| one.detail).unwrap_or_default();
-    assert!(why.contains("mounts/komga"), "{why}");
-    assert_eq!(kept(&ctx), vec!["komga.coming"]);
+    assert!(why.contains("mounts/kiosk"), "{why}");
+    assert_eq!(kept(&ctx), vec!["kiosk.coming"]);
 
     assert!(std::fs::remove_file(&tree).is_ok());
     assert!(aside::mended(&ctx).await.is_ok());
@@ -515,7 +515,7 @@ async fn what_the_newer_version_made_goes_or_it_is_tried_again() {
 #[tokio::test]
 async fn what_a_version_shipped_goes_back_with_it_or_it_is_tried_again() {
     let ctx = archived(stuck("kept-shipped").await, |_| ());
-    let shipped = crate::app::plugins::kept::root(&ctx, "komga").unwrap_or_default();
+    let shipped = crate::app::plugins::kept::root(&ctx, "kiosk").unwrap_or_default();
     let _ = std::fs::remove_dir_all(&shipped);
     assert!(std::fs::write(&shipped, "in the way").is_ok());
 
@@ -526,10 +526,10 @@ async fn what_a_version_shipped_goes_back_with_it_or_it_is_tried_again() {
         why.contains("what it shipped could not be put back"),
         "{why}"
     );
-    assert_eq!(kept(&ctx), vec!["komga.coming"]);
+    assert_eq!(kept(&ctx), vec!["kiosk.coming"]);
     assert!(std::fs::remove_file(&shipped).is_ok());
     assert!(aside::mended(&ctx).await.is_ok());
-    assert!(shipped.join("config/komga/start.yml").exists());
+    assert!(shipped.join("config/kiosk/start.yml").exists());
 }
 
 /// Nothing of the newer version is taken off while the record that names it cannot be written
@@ -539,7 +539,7 @@ async fn a_record_that_cannot_be_written_leaves_the_version_it_names_on() {
     let ctx = machine("kept-unrecorded").await;
     assert!(updated(&ctx, "kept-unrecorded").await.is_some());
     cut_off(&ctx);
-    let about = std::fs::read_to_string(root(&ctx).join("komga.coming/about.json"));
+    let about = std::fs::read_to_string(root(&ctx).join("kiosk.coming/about.json"));
     let aside: Option<Aside> = serde_json::from_str(&about.unwrap_or_default()).ok();
     let Some(aside) = aside else {
         unreachable!("the update kept the version it replaced");
@@ -563,7 +563,7 @@ async fn a_record_that_cannot_be_written_leaves_the_version_it_names_on() {
     );
     assert!(document(&ctx).contains(REPINNED));
     assert_eq!(held(&ctx).as_deref(), Some(NEWER));
-    assert_eq!(kept(&ctx), vec!["komga.coming"]);
+    assert_eq!(kept(&ctx), vec!["kiosk.coming"]);
 
     assert!(std::fs::remove_dir(&staging).is_ok());
     let (_, restored) = aside::put_back(&ctx, &aside, &names, (&stack_of(&ctx), Since::Goes)).await;
@@ -601,7 +601,7 @@ async fn a_backup_goes_ahead_and_names_what_stands_half_way() {
             .iter()
             .any(|line| line.contains("this backup holds its data as it stands"))
     );
-    assert_eq!(kept(&ctx), vec!["komga.coming"]);
+    assert_eq!(kept(&ctx), vec!["kiosk.coming"]);
 }
 
 /// What an update that was cut off keeps is never cleared for the next one: that is refused
@@ -609,17 +609,17 @@ async fn a_backup_goes_ahead_and_names_what_stands_half_way() {
 #[tokio::test]
 async fn an_update_does_not_begin_over_what_one_cut_off_keeps() {
     let ctx = stuck("kept-over").await;
-    let at = root(&ctx).join("komga.coming");
+    let at = root(&ctx).join("kiosk.coming");
 
-    let refused = aside::begun(&ctx, "komga").err();
+    let refused = aside::begun(&ctx, "kiosk").err();
 
     assert_eq!(
         refused.map(|why| why.code.to_string()).as_deref(),
         Some("UPDATE-7")
     );
     assert!(at.join("about.json").exists());
-    assert!(at.join("shipped/config/komga/start.yml").exists());
-    let data = at.join("state/komga.tar.gz/config/komga/database.sqlite");
+    assert!(at.join("shipped/config/kiosk/start.yml").exists());
+    let data = at.join("state/kiosk.tar.gz/config/kiosk/database.sqlite");
     assert_eq!(std::fs::read_to_string(data).ok().as_deref(), Some(EARLIER));
 }
 
@@ -638,7 +638,7 @@ async fn an_update_cut_off_while_an_act_waited_for_the_stack_is_settled_first() 
 
     let every = [update.as_deref(), up.as_deref(), switch.as_deref()];
     assert_eq!(every, [Some("UPDATE-7"); 3]);
-    assert_eq!(kept(&ctx), vec!["komga.coming"]);
+    assert_eq!(kept(&ctx), vec!["kiosk.coming"]);
 
     let heard = Arc::new(Heard::default());
     ctx.narrator = heard.clone();

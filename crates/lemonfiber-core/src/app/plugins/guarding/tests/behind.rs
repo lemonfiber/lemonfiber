@@ -171,7 +171,7 @@ async fn an_act_updating_several_plugins_creates_the_proxy_again_once() {
 async fn no_guard_is_moved_over_an_update_that_cannot_be_settled() {
     let ctx = both_behind("guards-behind-cut-off").await;
     let at = crate::app::targets::layout(&ctx)
-        .map(|paths| paths.earlier().join("komga.coming"))
+        .map(|paths| paths.earlier().join("kiosk.coming"))
         .unwrap_or_default();
     assert!(std::fs::create_dir_all(&at).is_ok());
     assert!(std::fs::write(at.join("about.json"), "not a record").is_ok());

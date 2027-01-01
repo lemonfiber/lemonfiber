@@ -52,7 +52,7 @@ fn a_region_written_since_is_kept_by_the_next_pass_and_not_reported() {
     let source = Source::Embedded(&crate::test_support::STACKLET);
     let _ = materialise(&DISK, source, Some(&into), Some(&record), &[]);
     let file = into.join("compose.yaml");
-    let with = crate::region::put(&read(&file), "plugin komga", "# komga\n");
+    let with = crate::region::put(&read(&file), "plugin kiosk", "# kiosk\n");
     let _ = std::fs::write(&file, &with);
     let mut kept: crate::materialised::Materialised = super::super::record::kept(Some(&record));
     kept.record(
@@ -82,7 +82,7 @@ fn a_reset_puts_back_the_operators_edit_and_keeps_the_region() {
     let _ = materialise(&DISK, source, Some(&into), Some(&record), &[]);
     let file = into.join("compose.yaml");
     let shipped = read(&file);
-    let with = crate::region::put(&read(&file), "plugin komga", "# komga\n");
+    let with = crate::region::put(&read(&file), "plugin kiosk", "# kiosk\n");
     let _ = std::fs::write(&file, &with);
     let mut kept: crate::materialised::Materialised = super::super::record::kept(Some(&record));
     kept.record(
@@ -96,7 +96,7 @@ fn a_reset_puts_back_the_operators_edit_and_keeps_the_region() {
 
     assert_eq!(
         read(&file),
-        crate::region::put(&shipped, "plugin komga", "# komga\n")
+        crate::region::put(&shipped, "plugin kiosk", "# kiosk\n")
     );
 }
 

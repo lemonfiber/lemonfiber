@@ -22,8 +22,8 @@ const MANIFEST: &str = r#"
 schema_version = 1
 
 [plugin]
-id          = "komga"
-name        = "Komga"
+id          = "kiosk"
+name        = "Kiosk"
 version     = "1.2.0"
 description = "Reads your comics on any browser"
 without_it  = "Files on disk, no way to read them"
@@ -32,9 +32,9 @@ license     = "MIT"
 forms       = ["library"]
 
 [[service]]
-id          = "komga"
-name        = "Komga"
-image       = "example.invalid/komga"
+id          = "kiosk"
+name        = "Kiosk"
+image       = "example.invalid/kiosk"
 digest      = "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
 tag         = "1.11.0"
 port        = 25600
@@ -53,8 +53,8 @@ const PROVING: &str = r#"
 schema_version = 1
 
 [plugin]
-id          = "komga"
-name        = "Komga"
+id          = "kiosk"
+name        = "Kiosk"
 version     = "1.2.0"
 description = "Reads your comics on any browser"
 without_it  = "Files on disk, no way to read them"
@@ -63,9 +63,9 @@ license     = "MIT"
 forms       = ["library"]
 
 [[service]]
-id          = "komga"
-name        = "Komga"
-image       = "example.invalid/komga"
+id          = "kiosk"
+name        = "Kiosk"
+image       = "example.invalid/kiosk"
 digest      = "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
 tag         = "1.11.0"
 port        = 25600
@@ -88,8 +88,8 @@ const CONTRIBUTING: &str = r#"
 schema_version = 1
 
 [plugin]
-id          = "komga"
-name        = "Komga"
+id          = "kiosk"
+name        = "Kiosk"
 version     = "1.2.0"
 description = "Reads your comics on any browser"
 without_it  = "Files on disk, no way to read them"
@@ -98,9 +98,9 @@ license     = "MIT"
 forms       = ["library"]
 
 [[service]]
-id          = "komga"
-name        = "Komga"
-image       = "example.invalid/komga"
+id          = "kiosk"
+name        = "Kiosk"
+image       = "example.invalid/kiosk"
 digest      = "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
 tag         = "1.11.0"
 port        = 25600
@@ -121,19 +121,19 @@ expect  = { status = 200, json_array_min = 0 }
 
 [[contribution]]
 at        = "doctor.check"
-id        = "komga:claimed"
-title     = "Komga has an administrator"
+id        = "kiosk:claimed"
+title     = "Kiosk has an administrator"
 category  = "credentials"
 request   = { method = "GET", path = "/api/v1/claim" }
 expect    = { status = 200 }
 fixture   = "fixtures/claim.json"
-why       = "An unclaimed Komga hands administrator to whoever asks first."
+why       = "An unclaimed Kiosk hands administrator to whoever asks first."
 
 [[contribution]]
 at     = "doctor.remedy"
-id     = "komga:claim-it"
-for    = "komga:claimed"
-action = "Open Komga and create the administrator account"
+id     = "kiosk:claim-it"
+for    = "kiosk:claimed"
+action = "Open Kiosk and create the administrator account"
 why    = "Until somebody does, the first caller on the household network becomes it."
 "#;
 
@@ -587,8 +587,8 @@ fn document(ctx: &Ctx) -> String {
 
 /// The plugin's entry in the project `text`, under the project's own heading.
 fn entry_in(text: &str) -> String {
-    let sliced = crate::project::document::sliced(text, &["komga"]);
-    let held = sliced.contains("\n  komga:\n");
+    let sliced = crate::project::document::sliced(text, &["kiosk"]);
+    let held = sliced.contains("\n  kiosk:\n");
     if held { sliced } else { String::new() }
 }
 
@@ -642,7 +642,7 @@ fn a_named_plugin_is_read_without_the_operators_signers() {
     let named = [crate::plugin::Signer::Pem { pem: String::new() }];
     let install = super::Errand::Install { signers: &named };
     let update = super::Errand::Update {
-        plugin: "komga",
+        plugin: "kiosk",
         signers: &named,
     };
 
@@ -653,7 +653,7 @@ fn a_named_plugin_is_read_without_the_operators_signers() {
     assert!(matches!(
         update.unsigned(),
         super::Errand::Update {
-            plugin: "komga",
+            plugin: "kiosk",
             signers: []
         }
     ));

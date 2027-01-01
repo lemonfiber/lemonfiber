@@ -141,8 +141,8 @@ fn a_credential_is_written_down_by_its_keyed_fingerprints_alone() {
         )
     );
     assert_eq!(
-        scrubbed_of("KOMGA_TOKEN_SECRET", Some("was")),
-        secret("KOMGA_TOKEN_SECRET", "recipe", Some("was"))
+        scrubbed_of("KIOSK_TOKEN_SECRET", Some("was")),
+        secret("KIOSK_TOKEN_SECRET", "recipe", Some("was"))
     );
     assert!(keyed("now").is_some_and(|keyed| keyed != fingerprint("now")));
 }
@@ -153,10 +153,10 @@ fn a_credential_is_written_down_by_its_keyed_fingerprints_alone() {
 #[test]
 fn an_unkeyed_fingerprint_is_keyed_from_the_store_or_marked() {
     let journal = scratch("rekeyed");
-    let store = store_beside(&journal, "komga:token", "was", "now");
+    let store = store_beside(&journal, "kiosk:token", "was", "now");
     let earlier = |previous: &str, current: &str| Change {
         kind: Kind::Secret {
-            name: "komga:token".to_owned(),
+            name: "kiosk:token".to_owned(),
             from: "recipe".to_owned(),
             previous: Some(previous.to_owned()),
             current: Some(current.to_owned()),

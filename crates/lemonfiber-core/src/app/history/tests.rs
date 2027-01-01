@@ -8,10 +8,10 @@ fn a_region_reads_as_whose_it_is_and_which_file_it_went_into() {
         did(&crate::journal::Kind::Region {
             path: "/stack/config/caddy/Caddyfile".to_owned(),
             key: "config/caddy/Caddyfile".to_owned(),
-            owner: "plugin komga".to_owned(),
+            owner: "plugin kiosk".to_owned(),
             written: 0,
         }),
-        "wrote plugin komga's region into /stack/config/caddy/Caddyfile"
+        "wrote plugin kiosk's region into /stack/config/caddy/Caddyfile"
     );
 }
 
@@ -20,11 +20,11 @@ fn a_region_reads_as_whose_it_is_and_which_file_it_went_into() {
 fn a_file_written_over_reads_as_which_file_it_was() {
     assert_eq!(
         did(&crate::journal::Kind::Rewritten {
-            path: "/stack/compose/plugins/komga.yml".to_owned(),
+            path: "/stack/compose/plugins/kiosk.yml".to_owned(),
             previous: String::new(),
             written: 0,
         }),
-        "wrote over /stack/compose/plugins/komga.yml"
+        "wrote over /stack/compose/plugins/kiosk.yml"
     );
 }
 
@@ -34,13 +34,13 @@ fn a_file_written_over_reads_as_which_file_it_was() {
 fn a_seeded_file_reads_as_whose_secret_went_into_which_file() {
     assert_eq!(
         did(&crate::journal::Kind::Seeded {
-            path: "/stack/config/komga/application.yml".to_owned(),
-            plugin: "komga".to_owned(),
+            path: "/stack/config/kiosk/application.yml".to_owned(),
+            plugin: "kiosk".to_owned(),
             secret: "upstream-key".to_owned(),
             written: 0,
         }),
-        "wrote the new value of komga's secret upstream-key into \
-         /stack/config/komga/application.yml"
+        "wrote the new value of kiosk's secret upstream-key into \
+         /stack/config/kiosk/application.yml"
     );
 }
 
@@ -371,32 +371,32 @@ fn a_setting_edited_since_is_read_off_the_settings_file() {
 fn a_setting_reads_with_its_values_and_a_secret_by_its_name_alone() {
     use crate::journal::Kind;
     let setting = |current: Option<&str>| Kind::Setting {
-        name: "komga:mode".to_owned(),
+        name: "kiosk:mode".to_owned(),
         previous: None,
         current: current.map(str::to_owned),
         filed: None,
         default: None,
     };
     let secret = |previous: Option<&str>, current: Option<&str>| Kind::Secret {
-        name: "komga:token".to_owned(),
+        name: "kiosk:token".to_owned(),
         from: "recipe".to_owned(),
         previous: previous.map(str::to_owned),
         current: current.map(str::to_owned),
         filed: None,
     };
-    assert_eq!(did(&setting(Some("fast"))), "set komga:mode to fast");
-    assert_eq!(did(&setting(None)), "cleared komga:mode");
+    assert_eq!(did(&setting(Some("fast"))), "set kiosk:mode to fast");
+    assert_eq!(did(&setting(None)), "cleared kiosk:mode");
     assert_eq!(
         did(&secret(None, Some("~1"))),
-        "kept the secret komga:token"
+        "kept the secret kiosk:token"
     );
     assert_eq!(
         did(&secret(Some("~1"), Some("~2"))),
-        "replaced the secret komga:token"
+        "replaced the secret kiosk:token"
     );
     assert_eq!(
         did(&secret(Some("~1"), None)),
-        "forgot the secret komga:token"
+        "forgot the secret kiosk:token"
     );
 }
 
@@ -435,9 +435,9 @@ fn a_setting_recorded_since_is_read_off_the_settings_store() {
     let change = crate::journal::Change {
         at: Instant::from_seconds(2000),
         operation: crate::settings::OPERATION.to_owned(),
-        target: "komga:mode".to_owned(),
+        target: "kiosk:mode".to_owned(),
         kind: crate::journal::Kind::Setting {
-            name: "komga:mode".to_owned(),
+            name: "kiosk:mode".to_owned(),
             previous: None,
             current: Some("fast".to_owned()),
             filed: None,
@@ -451,7 +451,7 @@ fn a_setting_recorded_since_is_read_off_the_settings_store() {
     );
     let _ = std::fs::write(
         config.join("settings.json"),
-        r#"{"schema":1,"written_by":"","values":{"komga:mode":"slow"}}"#,
+        r#"{"schema":1,"written_by":"","values":{"kiosk:mode":"slow"}}"#,
     );
 
     let report = history(&ctx).unwrap_or_default();
@@ -462,7 +462,7 @@ fn a_setting_recorded_since_is_read_off_the_settings_store() {
             .changes
             .first()
             .and_then(|one| one.because.as_deref())
-            .is_some_and(|because| because.contains("komga:mode now holds slow")),
+            .is_some_and(|because| because.contains("kiosk:mode now holds slow")),
         "{report:?}"
     );
 }
@@ -543,7 +543,7 @@ fn a_cleared_setting_reads_with_the_default_kept_at_the_act() {
     use crate::journal::Kind;
     use crate::model::{ReaderDefault, SettingDefault};
     let cleared = |default: SettingDefault| Kind::Setting {
-        name: "komga:mode".to_owned(),
+        name: "kiosk:mode".to_owned(),
         previous: Some("fast".to_owned()),
         current: None,
         filed: None,
@@ -553,27 +553,27 @@ fn a_cleared_setting_reads_with_the_default_kept_at_the_act() {
         did(&cleared(SettingDefault::Declared {
             value: "slow".to_owned()
         })),
-        "cleared komga:mode, so its default, slow, was written again"
+        "cleared kiosk:mode, so its default, slow, was written again"
     );
     assert_eq!(
         did(&cleared(SettingDefault::Declared {
             value: String::new()
         })),
-        "cleared komga:mode, so its default, empty, was written again"
+        "cleared kiosk:mode, so its default, empty, was written again"
     );
     assert_eq!(
         did(&cleared(SettingDefault::Nothing)),
-        "cleared komga:mode, and nothing declared a default, so nothing was written"
+        "cleared kiosk:mode, and nothing declared a default, so nothing was written"
     );
     assert_eq!(
         did(&cleared(SettingDefault::PerReader {
             readers: vec![ReaderDefault {
-                service: "komga".to_owned(),
+                service: "kiosk".to_owned(),
                 variable: "MODE".to_owned(),
                 default: None,
                 met: true,
             }],
         })),
-        "cleared komga:mode, so its readers' defaults were written again"
+        "cleared kiosk:mode, so its readers' defaults were written again"
     );
 }

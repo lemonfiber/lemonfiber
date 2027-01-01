@@ -40,7 +40,7 @@ async fn what_a_restore_moved_out_of_the_way_is_warned_of_until_it_is_gone() {
     let (ctx, at) = machine("set-aside");
     assert!(matches!(found(&ctx).await, Some(Verdict::Pass { .. })));
 
-    let left = ["komga.left-1", "seerr.left-2"].map(|name| at.join(name));
+    let left = ["kiosk.left-1", "seerr.left-2"].map(|name| at.join(name));
     for one in left.iter().chain([&at.join("navidrome")]) {
         assert!(std::fs::create_dir_all(one).is_ok());
     }
@@ -50,7 +50,7 @@ async fn what_a_restore_moved_out_of_the_way_is_warned_of_until_it_is_gone() {
         unreachable!("what is left is a warning, not {verdict:?}");
     };
     assert_eq!(problem.code, SET_ASIDE_KEPT);
-    assert!(problem.summary.ends_with("komga, seerr"), "{problem:?}");
+    assert!(problem.summary.ends_with("kiosk, seerr"), "{problem:?}");
     let said: Vec<&str> = problem
         .remedies
         .iter()

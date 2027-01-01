@@ -24,7 +24,7 @@ fn written_as(
     );
     let entry = read(&written)
         .get("services")
-        .and_then(|services| services.get("komga"))
+        .and_then(|services| services.get("kiosk"))
         .cloned()
         .unwrap_or_default();
     let text = |value: Option<&serde_norway::Value>| {

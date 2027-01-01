@@ -51,7 +51,7 @@ async fn an_update_whose_image_a_registry_keeps_back_stops_nothing() {
     let (code, said) = refused(outcome);
     assert_eq!(code, crate::error::codes::life::PULL_THROTTLED.to_string());
     assert!(
-        said.contains("Nothing was stopped: komga still runs 1.2.0"),
+        said.contains("Nothing was stopped: kiosk still runs 1.2.0"),
         "{said}"
     );
     let ran = runner.seen();
@@ -77,7 +77,7 @@ async fn an_update_fetches_only_an_image_that_is_not_here_and_before_it_stops_an
         let here: Vec<String> = digests.iter().map(|one| image(&ctx, one)).collect();
         let here: Vec<(&str, &str)> = here
             .iter()
-            .map(|one| (one.as_str(), "image-komga"))
+            .map(|one| (one.as_str(), "image-kiosk"))
             .collect();
         let mut ctx = ctx.with_images(Pulled::identifying(&here));
         let runner = Arc::new(Recording::answering(Ok(spoke(""))));
@@ -126,7 +126,7 @@ async fn an_install_whose_image_cannot_be_fetched_writes_and_stops_nothing() {
     let touching = asking(&ran, &["stop", "rm", "down", "up", "restart"]);
     assert!(touching.is_empty(), "{touching:?}");
     assert!(journalled(&ctx).is_empty());
-    assert!(!crate::plugin::configuration(&stack_of(&ctx), "komga").exists());
+    assert!(!crate::plugin::configuration(&stack_of(&ctx), "kiosk").exists());
     assert_eq!(super::super::counted(reading(&ctx).await), Some(0));
 }
 

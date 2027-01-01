@@ -51,7 +51,7 @@ async fn an_update_can_be_undone_for_its_days_however_many_acts_came_after_it() 
     let (ctx, at) = kept_for("lasting-days", "30").await;
     acted(&ctx, at.later(60), RUNS_KEPT + 5);
     aside::swept(&ctx);
-    assert_eq!(kept(&ctx), vec!["komga"]);
+    assert_eq!(kept(&ctx), vec!["kiosk"]);
 
     let back = undo(&ctx, Some(at)).await;
 
@@ -103,7 +103,7 @@ async fn an_undo_names_what_nothing_fills_once_the_earlier_version_is_on() {
     let named = |undone: crate::app::putting_back::Reversal| {
         let mut noted = undone.noted.into_iter();
         noted.any(|one| {
-            one.target == "shelf.only" && one.because.why().contains("komga is on 1.2.0")
+            one.target == "shelf.only" && one.because.why().contains("kiosk is on 1.2.0")
         })
     };
 
@@ -116,10 +116,10 @@ async fn an_undo_names_what_nothing_fills_once_the_earlier_version_is_on() {
     let said = heard.said();
     let stopping = said
         .iter()
-        .find(|line| line.starts_with("putting komga back"));
+        .find(|line| line.starts_with("putting kiosk back"));
     assert!(
         stopping.is_some_and(|line| line.contains("nothing fills shelf.only")
-            && line.contains("komga: stopped until 1.2.0 is on")),
+            && line.contains("kiosk: stopped until 1.2.0 is on")),
         "{said:?}"
     );
 }

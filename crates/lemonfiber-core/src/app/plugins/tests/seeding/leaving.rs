@@ -8,14 +8,14 @@ use crate::app::putting_back::{Reversal, undo};
 const CROSSED: &str = "series-key";
 
 /// What the plugin's secrets file held before the install wrote it.
-const LEFT_OVER: &str = "KOMGA_OLD=\"left\"\n";
+const LEFT_OVER: &str = "KIOSK_OLD=\"left\"\n";
 
 /// The seeded manifest, its upstream reading the minted key and the curator's from its
 /// environment.
 fn granted() -> String {
     seeded().replacen(
         "config_path = \"/app/data\"\n",
-        "config_path = \"/app/data\"\n\n[service.env]\nKOMGA_KEY = { secret = \"upstream-key\" }\nSONARR_KEY = { secret = \"curator\" }\n",
+        "config_path = \"/app/data\"\n\n[service.env]\nKIOSK_KEY = { secret = \"upstream-key\" }\nSONARR_KEY = { secret = \"curator\" }\n",
         1,
     ) + "\n[[secret]]\nid  = \"curator\"\nof  = \"sonarr\"\nfor = \"media.serve\"\nwhy = \"Asks the curator what it holds\"\n"
 }
@@ -23,7 +23,7 @@ fn granted() -> String {
 /// Where the upstream's secrets file is written.
 fn secrets_file(ctx: &Ctx) -> PathBuf {
     let env = ctx.settings.env_file.clone().unwrap_or_default();
-    env.with_file_name("env").join("komga.env")
+    env.with_file_name("env").join("kiosk.env")
 }
 
 /// A context the granted plugin is installed into, its secrets file and its adapter's
@@ -62,7 +62,7 @@ async fn installed(
 
 /// Where the adapter reads its upstream's key.
 fn handed(ctx: &Ctx) -> PathBuf {
-    stack_of(ctx).join("config/komga-adapter/upstream.json")
+    stack_of(ctx).join("config/kiosk-adapter/upstream.json")
 }
 
 /// Whether `reversal` says beyond what went back `words` of the plugin.
@@ -70,7 +70,7 @@ fn says(reversal: &Reversal, words: &str) -> bool {
     reversal
         .noted
         .iter()
-        .any(|one| one.target == "komga" && one.because.why().contains(words))
+        .any(|one| one.target == "kiosk" && one.because.why().contains(words))
 }
 
 #[tokio::test(start_paused = true)]
@@ -112,7 +112,7 @@ async fn an_undone_install_whose_containers_stay_says_they_may_still_run() {
         undone
             .as_ref()
             .is_ok_and(|one| one.left.iter().any(
-                |left| left.target == "komga" && left.because.contains("may still be running")
+                |left| left.target == "kiosk" && left.because.contains("may still be running")
             )),
         "{undone:?}"
     );
@@ -182,7 +182,7 @@ async fn an_undo_that_does_not_get_through_still_clears_its_files_and_says_what_
         refused
             .as_ref()
             .and_then(|problem| problem.detail.as_deref())
-            .is_some_and(|said| said.contains("komga: its containers come off the machine")),
+            .is_some_and(|said| said.contains("kiosk: its containers come off the machine")),
         "{refused:?}"
     );
     for file in [secrets_file(&ctx), handed(&ctx)] {
@@ -198,7 +198,7 @@ async fn a_register_that_cannot_be_read_leaves_a_plugins_files_named_uncleared()
     let (ctx, _, _) = installed("granted-uncleared", runner, false).await;
     let going = crate::app::plugins::read(&ctx)
         .ok()
-        .and_then(|register| register.holds("komga").cloned());
+        .and_then(|register| register.holds("kiosk").cloned());
     assert!(going.is_some());
     assert!(std::fs::write(record_of(&ctx), "{ not a register").is_ok());
 
@@ -208,7 +208,7 @@ async fn a_register_that_cannot_be_read_leaves_a_plugins_files_named_uncleared()
         .map(|(path, _)| path)
         .collect();
 
-    assert_eq!(named, [PathBuf::from("komga")]);
+    assert_eq!(named, [PathBuf::from("kiosk")]);
 }
 
 #[tokio::test(start_paused = true)]
@@ -246,7 +246,7 @@ async fn an_undo_is_refused_before_it_touches_anything_where_the_register_cannot
 
 /// What a secrets file already there holds: a line the install writes too, one it does not,
 /// and one that sets nothing.
-const THEIRS: &str = "# kept by hand\nKOMGA_KEY=\"earlier\"\nTZ=UTC\n";
+const THEIRS: &str = "# kept by hand\nKIOSK_KEY=\"earlier\"\nTZ=UTC\n";
 
 /// A context the granted plugin's install fails in, its engine refusing to start it and
 /// running `at_removal` as its containers come off after that, beside a secrets file holding
@@ -319,7 +319,7 @@ async fn a_failed_install_whose_file_cannot_be_returned_says_so_and_keeps_the_co
             .is_some_and(|said| said.contains("may still stand there")),
         "{said:?}"
     );
-    assert_eq!(kept(&ctx), ["komga.env.before"]);
+    assert_eq!(kept(&ctx), ["kiosk.env.before"]);
 }
 
 #[cfg(unix)]
@@ -344,7 +344,7 @@ async fn a_failed_install_whose_file_became_a_link_leaves_what_it_leads_to_alone
         "{said:?}"
     );
     assert_eq!(read(&target), THEIRS);
-    assert_eq!(kept(&ctx), ["komga.env.before"]);
+    assert_eq!(kept(&ctx), ["kiosk.env.before"]);
 }
 
 #[tokio::test(start_paused = true)]
@@ -371,20 +371,20 @@ async fn interrupted(name: &str, runner: Arc<dyn crate::ports::Runner>) -> (Ctx,
     let (ctx, _, stamp) = installed(name, runner, false).await;
     let register = crate::app::plugins::read(&ctx).unwrap_or_default();
     let record = register
-        .holds("komga")
+        .holds("kiosk")
         .and_then(|one| serde_json::to_vec(one).ok())
         .unwrap_or_default();
-    let at = crate::settings::before::record_of(&ctx, "komga").unwrap_or_default();
+    let at = crate::settings::before::record_of(&ctx, "kiosk").unwrap_or_default();
     assert!(std::fs::write(&at, record).is_ok());
     let file = secrets_file(&ctx);
     let copy = crate::settings::before::copy_of(&file);
-    let held = r#"{"wrote":["KOMGA_KEY","SONARR_KEY"],"held":"TZ=UTC\n"}"#;
+    let held = r#"{"wrote":["KIOSK_KEY","SONARR_KEY"],"held":"TZ=UTC\n"}"#;
     assert!(std::fs::write(&copy, held).is_ok());
     journal(
         &ctx,
         Change {
             at: stamp.unwrap_or_default(),
-            operation: crate::plugin::owner("komga"),
+            operation: crate::plugin::owner("kiosk"),
             target: copy.display().to_string(),
             kind: crate::journal::Kind::Made {
                 path: copy.display().to_string(),
@@ -412,7 +412,7 @@ async fn an_interrupted_install_undone_takes_its_containers_off_from_the_record_
 async fn an_interrupted_install_whose_kept_record_cannot_be_read_is_not_undone() {
     let runner = Arc::new(Recording::answering(Ok(spoke(""))));
     let (ctx, stamp) = interrupted("granted-interrupted-unread", runner.clone()).await;
-    let at = crate::settings::before::record_of(&ctx, "komga").unwrap_or_default();
+    let at = crate::settings::before::record_of(&ctx, "kiosk").unwrap_or_default();
     assert!(std::fs::write(&at, "{").is_ok());
 
     let refused = undo(&ctx, stamp, &crate::app::putting_back::Agreed::Unasked)
@@ -422,7 +422,7 @@ async fn an_interrupted_install_whose_kept_record_cannot_be_read_is_not_undone()
     assert!(
         refused.as_ref().is_some_and(|problem| problem
             .meaning
-            .contains("komga.installing could not be read")),
+            .contains("kiosk.installing could not be read")),
         "{refused:?}"
     );
     assert!(!runner.ran("rm"));
@@ -461,7 +461,7 @@ async fn an_install_over_a_secrets_file_it_cannot_read_is_refused_and_leaves_it(
     assert!(
         refused
             .as_ref()
-            .is_some_and(|problem| format!("{problem:?}").contains("komga.env")),
+            .is_some_and(|problem| format!("{problem:?}").contains("kiosk.env")),
         "{refused:?}"
     );
     assert_eq!(std::fs::read(&file).ok(), Some(vec![0xff, 0xfe]));
@@ -487,7 +487,7 @@ async fn an_adapters_file_that_cannot_be_cleared_is_named_with_why() {
     let (ctx, _, _) = installed("granted-unwritable", runner, false).await;
     let going = crate::app::plugins::read(&ctx)
         .ok()
-        .and_then(|register| register.holds("komga").cloned());
+        .and_then(|register| register.holds("kiosk").cloned());
     let at = handed(&ctx);
     assert!(std::fs::remove_file(&at).is_ok());
     assert!(std::fs::create_dir_all(at.join("kept")).is_ok());

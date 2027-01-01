@@ -4,7 +4,7 @@ use crate::plugin::first_party::FirstParty;
 use crate::test_support::{A_TREE, an_installed};
 
 const PINNED: [FirstParty; 1] = [FirstParty {
-    plugin: "komga",
+    plugin: "kiosk",
     manifest: "ab12",
     tree: A_TREE,
 }];
@@ -18,7 +18,7 @@ fn offered(plugin: &str, manifest: &str, tree: &str) -> crate::plugin::Installed
 
 #[test]
 fn a_pinned_id_from_its_pin_is_let_through() {
-    assert!(from_its_pin(&offered("komga", "ab12", A_TREE), &PINNED).is_ok());
+    assert!(from_its_pin(&offered("kiosk", "ab12", A_TREE), &PINNED).is_ok());
 }
 
 #[test]
@@ -28,11 +28,11 @@ fn a_pinned_id_from_anywhere_else_is_refused_naming_it_and_the_build_carrying_it
         ("ab12", "sha256:another-tree"),
         ("cd34", ""),
     ] {
-        let refused = from_its_pin(&offered("komga", manifest, tree), &PINNED).err();
+        let refused = from_its_pin(&offered("kiosk", manifest, tree), &PINNED).err();
         let code = refused.as_ref().map(|problem| problem.code);
         let message = refused.map(|problem| problem.summary).unwrap_or_default();
         assert_eq!(code, Some(ANOTHER_SOURCE));
-        assert!(message.contains("komga"), "{message}");
+        assert!(message.contains("kiosk"), "{message}");
         assert!(message.contains("this build carries"), "{message}");
     }
 }

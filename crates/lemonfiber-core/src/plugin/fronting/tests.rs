@@ -6,7 +6,7 @@ fn placed(service: &str, reached: Option<Reached>) -> Placed {
     Placed {
         fields: lemonfiber_manifest::container::Fields::default(),
         service: service.to_owned(),
-        image: "example.invalid/komga".to_owned(),
+        image: "example.invalid/kiosk".to_owned(),
         digest: "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
             .to_owned(),
         tag: "1.11.0".to_owned(),
@@ -15,7 +15,7 @@ fn placed(service: &str, reached: Option<Reached>) -> Placed {
         takes_data: false,
         reached,
         provides: Vec::new(),
-        name: "Komga".to_owned(),
+        name: "Kiosk".to_owned(),
         description: "Reads comics: in a browser".to_owned(),
         icon: None,
         hidden: false,
@@ -94,15 +94,15 @@ fn route(label: &str, host: &str, port: u16) -> Route {
 
 #[test]
 fn a_household_service_is_routed_at_its_label_to_its_name_and_the_port_it_listens_on() {
-    let mut listening = placed("komga", Some(household(None)));
+    let mut listening = placed("kiosk", Some(household(None)));
     assert_eq!(
         routes(&[installed(vec![listening.clone()])], "home.example"),
-        vec![route("comics", "komga", 25600)]
+        vec![route("comics", "kiosk", 25600)]
     );
     listening.listens = Some(8080);
     assert_eq!(
         routes(&[installed(vec![listening])], "home.example"),
-        vec![route("comics", "komga", 8080)]
+        vec![route("comics", "kiosk", 8080)]
     );
 }
 
@@ -148,13 +148,13 @@ fn every_household_service_of_every_plugin_is_a_route_in_the_order_installed() {
     assert_eq!(
         routes(
             &[
-                installed(vec![placed("komga", Some(household(None)))]),
+                installed(vec![placed("kiosk", Some(household(None)))]),
                 other
             ],
             "home.example"
         ),
         vec![
-            route("comics", "komga", 25600),
+            route("comics", "kiosk", 25600),
             route("reader", "reader", 8080)
         ]
     );
@@ -162,12 +162,12 @@ fn every_household_service_of_every_plugin_is_a_route_in_the_order_installed() {
 
 #[test]
 fn a_label_another_plugin_answers_on_is_taken_and_one_nobody_does_is_not() {
-    let mut other = installed(vec![placed("komga", Some(household(None)))]);
+    let mut other = installed(vec![placed("kiosk", Some(household(None)))]);
     other.plugin = "library".to_owned();
-    let mut free = installed(vec![placed("komga", Some(household(None)))]);
+    let mut free = installed(vec![placed("kiosk", Some(household(None)))]);
     free.services = vec![placed("reader", Some(loopback()))];
 
-    let wanted = installed(vec![placed("komga", Some(household(None)))]);
+    let wanted = installed(vec![placed("kiosk", Some(household(None)))]);
 
     assert_eq!(
         taken(&wanted, std::slice::from_ref(&other)),
@@ -262,7 +262,7 @@ fn a_service_declaring_egress_is_also_answered_on_its_port_and_no_other_is() {
         }),
     );
     named.fields.egress = Some(egress());
-    let plugin = installed(vec![lookup, placed("komga", Some(household(None))), named]);
+    let plugin = installed(vec![lookup, placed("kiosk", Some(household(None))), named]);
     let mut requests = crate::door::fixtures::service("seerr", Some(Bind::Lan));
     requests.port = Some(5055);
     requests.egress = Some(egress());

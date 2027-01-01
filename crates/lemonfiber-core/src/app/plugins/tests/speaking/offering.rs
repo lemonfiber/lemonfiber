@@ -25,13 +25,13 @@ async fn an_adapter_offering_otherwise_than_its_manifest_says_is_not_installed()
         );
         let ctx = answering_as(
             name,
-            &[("komga-adapter", "127.0.0.1", 8080)],
+            &[("kiosk-adapter", "127.0.0.1", 8080)],
             &told,
             lemonfiber_fixtures::http::Answer::reply(401, ""),
         );
         let manifest = speaking().replace(
-            "fronts      = \"komga\"\n",
-            "fronts      = \"komga\"\noffers      = { \"media.serve@1\" = { operations = \
+            "fronts      = \"kiosk\"\n",
+            "fronts      = \"kiosk\"\noffers      = { \"media.serve@1\" = { operations = \
              [\"title\"], unshown = { title = \"it needs a licence\" } } }\n",
         );
 

@@ -9,7 +9,7 @@ use crate::plugin::Reached;
 fn each_service_keeps_the_tier_its_own_declaration_names() {
     let record = whole();
     assert_eq!(
-        placed(record.as_ref(), "komga").map(|one| one.reached),
+        placed(record.as_ref(), "kiosk").map(|one| one.reached),
         Some(Some(Reached::Household {
             port: 25600,
             hostname: "comics".to_owned(),
@@ -17,7 +17,7 @@ fn each_service_keeps_the_tier_its_own_declaration_names() {
         }))
     );
     assert_eq!(
-        placed(record.as_ref(), "komga-sidecar").map(|one| one.reached),
+        placed(record.as_ref(), "kiosk-sidecar").map(|one| one.reached),
         Some(Some(Reached::Loopback {
             port: 9000,
             group: Some("Library".to_owned()),
@@ -30,7 +30,7 @@ fn each_service_keeps_the_tier_its_own_declaration_names() {
 /// tier its link is rendered from both have to survive the install.
 #[test]
 fn a_loopback_service_keeps_the_dashboard_group_and_the_tier_its_link_is_built_from() {
-    let one = placed(whole().as_ref(), "komga-sidecar").and_then(|one| one.reached);
+    let one = placed(whole().as_ref(), "kiosk-sidecar").and_then(|one| one.reached);
     assert_eq!(one.as_ref().map(Reached::port), Some(9000));
     assert_eq!(one.as_ref().map(Reached::group), Some(Some("Library")));
     assert_eq!(one.as_ref().map(Reached::hostname), Some(None));
@@ -40,7 +40,7 @@ fn a_loopback_service_keeps_the_dashboard_group_and_the_tier_its_link_is_built_f
 /// the match itself and get one arm of it wrong.
 #[test]
 fn what_a_household_service_is_reached_by_reads_the_same_either_way() {
-    let one = placed(whole().as_ref(), "komga").and_then(|one| one.reached);
+    let one = placed(whole().as_ref(), "kiosk").and_then(|one| one.reached);
     assert_eq!(one.as_ref().map(Reached::port), Some(25600));
     assert_eq!(one.as_ref().map(Reached::hostname), Some(Some("comics")));
     assert_eq!(one.as_ref().map(Reached::group), Some(Some("Library")));
@@ -52,10 +52,10 @@ fn what_a_household_service_is_reached_by_reads_the_same_either_way() {
 fn a_service_the_manifest_names_no_label_for_answers_on_its_own_id() {
     let record = installed(|manifest| manifest.wirings.clear());
     assert_eq!(
-        placed(record.as_ref(), "komga").map(|one| one.reached),
+        placed(record.as_ref(), "kiosk").map(|one| one.reached),
         Some(Some(Reached::Household {
             port: 25600,
-            hostname: "komga".to_owned(),
+            hostname: "kiosk".to_owned(),
             group: None,
         }))
     );
@@ -67,7 +67,7 @@ fn a_service_the_manifest_names_no_label_for_answers_on_its_own_id() {
 fn a_loopback_service_carries_no_hostname_even_where_one_is_declared() {
     let record = installed(|manifest| set(manifest, |service| service.bind = Some(Bind::Loopback)));
     assert_eq!(
-        placed(record.as_ref(), "komga").map(|one| one.reached),
+        placed(record.as_ref(), "kiosk").map(|one| one.reached),
         Some(Some(Reached::Loopback {
             port: 25600,
             group: Some("Library".to_owned()),
@@ -80,7 +80,7 @@ fn a_loopback_service_carries_no_hostname_even_where_one_is_declared() {
 fn a_proxied_service_carries_its_hostname() {
     let record = installed(|manifest| set(manifest, |service| service.bind = Some(Bind::Proxied)));
     assert_eq!(
-        placed(record.as_ref(), "komga").map(|one| one.reached),
+        placed(record.as_ref(), "kiosk").map(|one| one.reached),
         Some(Some(Reached::Proxied {
             port: 25600,
             hostname: "comics".to_owned(),
@@ -98,7 +98,7 @@ fn a_service_with_no_listener_is_recorded_as_reached_by_nothing() {
         });
     });
     assert_eq!(
-        placed(record.as_ref(), "komga").map(|one| one.reached),
+        placed(record.as_ref(), "kiosk").map(|one| one.reached),
         Some(None)
     );
 }
@@ -110,7 +110,7 @@ fn a_service_with_no_listener_is_recorded_as_reached_by_nothing() {
 fn a_port_with_no_tier_is_recorded_as_reached_by_nothing_rather_than_placed() {
     let record = installed(|manifest| set(manifest, |service| service.bind = None));
     assert_eq!(
-        placed(record.as_ref(), "komga").map(|one| one.reached),
+        placed(record.as_ref(), "kiosk").map(|one| one.reached),
         Some(None)
     );
 }

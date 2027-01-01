@@ -5,7 +5,7 @@ use super::*;
 use crate::app::plugins::conformance;
 use crate::instant::Instant;
 
-const PUBLISHED: [(&str, &str, u16); 1] = [("komga-adapter", "127.0.0.1", 8080)];
+const PUBLISHED: [(&str, &str, u16); 1] = [("kiosk-adapter", "127.0.0.1", 8080)];
 
 /// The speaking plugin installed, with an answer kept against it as outside a contract.
 async fn kept_against(name: &str, speaks: &str) -> Ctx {
@@ -15,7 +15,7 @@ async fn kept_against(name: &str, speaks: &str) -> Ctx {
             .await
             .is_ok_and(|done| done.install.is_some_and(|install| install.recorded))
     );
-    conformance::witness(&ctx, "komga", "media.serve", None)
+    conformance::witness(&ctx, "kiosk", "media.serve", None)
         .nonconforming("holdings", "the answer did not read");
     ctx
 }
@@ -34,7 +34,7 @@ async fn proving_a_plugin_again_says_what_it_would_ask_and_clear_and_asks_nothin
     let reading = report(
         plugins(
             &ctx,
-            &proving_again("komga", super::super::Consent::default()),
+            &proving_again("kiosk", super::super::Consent::default()),
         )
         .await,
     );
@@ -51,10 +51,10 @@ async fn proving_a_plugin_again_says_what_it_would_ask_and_clear_and_asks_nothin
             .iter()
             .map(|one| (one.proof.clone(), one.came_to.is_none()))
             .collect::<Vec<_>>()),
-        Some(vec![("komga-adapter-speaks".to_owned(), true)])
+        Some(vec![("kiosk-adapter-speaks".to_owned(), true)])
     );
     assert!(reading.is_some_and(|one| one.agreement.is_some()));
-    assert!(!conformance::fills(&ctx, "komga", "media.serve"));
+    assert!(!conformance::fills(&ctx, "kiosk", "media.serve"));
 }
 
 #[tokio::test]
@@ -64,14 +64,14 @@ async fn a_pass_clears_every_answer_kept_against_the_plugin() {
     let proved = report(
         answered(
             &ctx,
-            proving_again("komga", super::super::Consent::default()),
+            proving_again("kiosk", super::super::Consent::default()),
         )
         .await,
     )
     .and_then(|one| one.proof);
 
     assert!(proved.is_some_and(|proof| proof.asked && proof.cleared));
-    assert!(conformance::fills(&ctx, "komga", "media.serve"));
+    assert!(conformance::fills(&ctx, "kiosk", "media.serve"));
     assert!(report(reading(&ctx).await).is_some_and(|listed| listed.nonconforming.is_empty()));
 }
 
@@ -80,13 +80,13 @@ async fn a_proof_that_does_not_hold_keeps_what_was_kept() {
     let ctx = kept_against("reprove-fail", r#"["media.serve@1"]"#).await;
     let ctx = ctx.with_http(Fake::always(lemonfiber_fixtures::http::Answer::reply(
         200,
-        r#"{"speaks":["identity.source@1"],"upstream":"Komga","releases":[]}"#,
+        r#"{"speaks":["identity.source@1"],"upstream":"Kiosk","releases":[]}"#,
     )));
 
     let proved = report(
         answered(
             &ctx,
-            proving_again("komga", super::super::Consent::default()),
+            proving_again("kiosk", super::super::Consent::default()),
         )
         .await,
     )
@@ -101,7 +101,7 @@ async fn a_proof_that_does_not_hold_keeps_what_was_kept() {
                 .map(|one| came_to(one.came_to.as_ref()))
                 == Some("failed".to_owned())
     }));
-    assert!(!conformance::fills(&ctx, "komga", "media.serve"));
+    assert!(!conformance::fills(&ctx, "kiosk", "media.serve"));
     assert!(report(reading(&ctx).await).is_some_and(|listed| listed.nonconforming.len() == 1));
 }
 
@@ -112,14 +112,14 @@ async fn proving_what_is_not_installed_or_a_moved_offer_is_refused() {
 
     let (code, meaning) = refused(plugins(&held, &proving_again("kavita", nothing())).await);
     assert_eq!(code, "PLUGIN-39");
-    assert!(meaning.contains("komga"), "{meaning}");
+    assert!(meaning.contains("kiosk"), "{meaning}");
     let empty = ctx("reprove-empty");
     assert_eq!(
         refusal(plugins(&empty, &proving_again("kavita", nothing())).await),
         "PLUGIN-39"
     );
     assert_eq!(
-        refusal(plugins(&held, &proving_again("komga", stale())).await),
+        refusal(plugins(&held, &proving_again("kiosk", stale())).await),
         crate::error::codes::plugin::PLUGIN_OFFER_MOVED.to_string()
     );
 }
@@ -134,13 +134,13 @@ async fn proving_with_an_unreadable_record_or_no_stack_is_refused() {
         refusal(
             answered(
                 &stackless,
-                proving_again("komga", super::super::Consent::default())
+                proving_again("kiosk", super::super::Consent::default())
             )
             .await
         ),
         crate::error::codes::plugin::NOWHERE.to_string()
     );
-    assert!(!conformance::fills(&held, "komga", "media.serve"));
+    assert!(!conformance::fills(&held, "kiosk", "media.serve"));
 
     let _ = std::fs::write(
         record_of(&held).with_file_name(crate::config::paths::NONCONFORMING),
@@ -150,7 +150,7 @@ async fn proving_with_an_unreadable_record_or_no_stack_is_refused() {
         refusal(
             plugins(
                 &held,
-                &proving_again("komga", super::super::Consent::default())
+                &proving_again("kiosk", super::super::Consent::default())
             )
             .await
         ),
@@ -167,22 +167,22 @@ async fn an_update_proves_the_plugin_again_and_clears_what_was_kept() {
     let updated = updating(&ctx, &source("reprove-update-next", &next)).await;
 
     assert!(updated.is_ok(), "{updated:?}");
-    assert!(conformance::fills(&ctx, "komga", "media.serve"));
+    assert!(conformance::fills(&ctx, "kiosk", "media.serve"));
     assert!(report(reading(&ctx).await).is_some_and(|listed| listed.nonconforming.is_empty()));
 }
 
 #[tokio::test]
 async fn installing_again_proves_the_plugin_again_and_clears_what_was_kept() {
     let ctx = kept_against("reprove-reinstall", r#"["media.serve@1"]"#).await;
-    assert!(removing(&ctx, "komga").await.is_ok());
-    conformance::witness(&ctx, "komga", "media.serve", None)
+    assert!(removing(&ctx, "kiosk").await.is_ok());
+    conformance::witness(&ctx, "kiosk", "media.serve", None)
         .nonconforming("holdings", "the answer did not read");
-    assert!(!conformance::fills(&ctx, "komga", "media.serve"));
+    assert!(!conformance::fills(&ctx, "kiosk", "media.serve"));
 
     let installed = installing(&ctx, &source("reprove-reinstall-again", &speaking())).await;
 
     assert!(installed.is_ok_and(|done| done.install.is_some_and(|install| install.recorded)));
-    assert!(conformance::fills(&ctx, "komga", "media.serve"));
+    assert!(conformance::fills(&ctx, "kiosk", "media.serve"));
 }
 
 #[tokio::test]
@@ -203,7 +203,7 @@ async fn the_installed_plugins_name_each_answer_kept_against_one_with_when_and_w
             one.why.as_str()
         ),
         (
-            "komga",
+            "kiosk",
             "media.serve",
             "holdings",
             "the answer did not read"

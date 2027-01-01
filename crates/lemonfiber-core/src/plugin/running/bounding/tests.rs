@@ -7,9 +7,9 @@ use lemonfiber_plugin::Recipe;
 use super::Bounds;
 
 /// A recipe holding `key` to `sonarr`, with pairs carrying `key` to `sonarr` and `token`
-/// and `other` to `sonarr`, `komga` and a host outside.
+/// and `other` to `sonarr`, `kiosk` and a host outside.
 fn recipe() -> Recipe {
-    let pairs: String = ["sonarr", "komga", "metadata.example.org"]
+    let pairs: String = ["sonarr", "kiosk", "metadata.example.org"]
         .iter()
         .flat_map(|to| {
             ["key", "token", "other"]
@@ -38,7 +38,7 @@ fn a_credential_is_held_to_its_service_over_its_pairs() {
     let approved = ["key@metadata.example.org".to_owned()];
     let bounds = Bounds::of(&recipe, &approved, &[]);
     assert_eq!(bounds.withheld("key", "v", "sonarr", false), None);
-    for (to, outside) in [("komga", false), ("metadata.example.org", true)] {
+    for (to, outside) in [("kiosk", false), ("metadata.example.org", true)] {
         assert!(
             bounds.withheld("key", "v", to, outside).is_some_and(
                 |why| why.contains("key is the credential lemonfiber holds for sonarr")
@@ -60,7 +60,7 @@ fn a_capture_is_traded_only_where_its_call_carried_a_credential() {
         None,
         [&other].into_iter(),
     );
-    assert_eq!(bounds.withheld("other", "v", "komga", false), None);
+    assert_eq!(bounds.withheld("other", "v", "kiosk", false), None);
     assert_eq!(
         bounds.withheld("other", "v", "metadata.example.org", true),
         None
@@ -78,7 +78,7 @@ fn a_capture_is_traded_only_where_its_call_carried_a_credential() {
     assert_eq!(bounds.withheld("token", "v", "sonarr", false), None);
     assert!(
         bounds
-            .withheld("token", "v", "komga", false)
+            .withheld("token", "v", "kiosk", false)
             .is_some_and(|why| why
                 .contains("token was traded for the credential lemonfiber holds for sonarr"))
     );
@@ -92,7 +92,7 @@ fn releasing() -> Recipe {
          origin = \"credential-store\"\nof = \"sonarr\"\n\
          [[pair]]\nvalue = \"lib\"\nto = \"sonarr\"\nrelease = \"Sonarr files into it.\"\n\
          [[pair]]\nvalue = \"lib\"\nto = \"radarr\"\n\
-         [[pair]]\nvalue = \"bought\"\nto = \"komga\"\nrelease = \"Why.\"\n",
+         [[pair]]\nvalue = \"bought\"\nto = \"kiosk\"\nrelease = \"Why.\"\n",
     )
     .unwrap_or_else(|_| recipe())
 }
@@ -105,12 +105,12 @@ fn an_answer_goes_elsewhere_only_by_an_approved_release() {
     let lib = "lib".to_owned();
     let unapproved: [String; 0] = [];
     let mut bounds = Bounds::of(&recipe, &unapproved, &[]);
-    bounds.captured(&BTreeMap::new(), Some("komga"), [&lib].into_iter());
+    bounds.captured(&BTreeMap::new(), Some("kiosk"), [&lib].into_iter());
     assert!(
         bounds
             .withheld("lib", "v", "radarr", false)
             .is_some_and(|why| why
-                .contains("captured from the answer of komga, and no pair releases it to radarr"))
+                .contains("captured from the answer of kiosk, and no pair releases it to radarr"))
     );
     assert!(
         bounds
@@ -125,7 +125,7 @@ fn an_answer_goes_elsewhere_only_by_an_approved_release() {
 
     let approved = ["lib@sonarr".to_owned()];
     let mut bounds = Bounds::of(&recipe, &approved, &[]);
-    bounds.captured(&BTreeMap::new(), Some("komga"), [&lib].into_iter());
+    bounds.captured(&BTreeMap::new(), Some("kiosk"), [&lib].into_iter());
     assert_eq!(bounds.withheld("lib", "v", "sonarr", false), None);
     assert_eq!(bounds.decided("lib", "v", "sonarr"), None);
 }
@@ -134,7 +134,7 @@ fn an_answer_goes_elsewhere_only_by_an_approved_release() {
 #[test]
 fn no_approved_release_frees_what_a_credential_bought() {
     let recipe = releasing();
-    let approved = ["bought@komga".to_owned()];
+    let approved = ["bought@kiosk".to_owned()];
     let mut bounds = Bounds::of(&recipe, &approved, &[]);
     let bought = "bought".to_owned();
     bounds.captured(
@@ -144,7 +144,7 @@ fn no_approved_release_frees_what_a_credential_bought() {
     );
     assert!(
         bounds
-            .withheld("bought", "v", "komga", false)
+            .withheld("bought", "v", "kiosk", false)
             .is_some_and(|why| why
                 .contains("bought was traded for the credential lemonfiber holds for sonarr"))
     );
@@ -165,7 +165,7 @@ fn outside_a_value_needs_its_pair_and_its_approval() {
             .withheld("token", "v", "elsewhere.example.org", true)
             .is_some_and(|why| why.contains("no pair of the recipe declares"))
     );
-    assert_eq!(bounds.withheld("token", "v", "komga", false), None);
+    assert_eq!(bounds.withheld("token", "v", "kiosk", false), None);
     let approved = ["other@metadata.example.org".to_owned()];
     let another = Bounds::of(&recipe, &approved, &[]);
     assert!(
@@ -185,12 +185,12 @@ fn outside_a_value_needs_its_pair_and_its_approval() {
 fn only_a_credential_store_value_is_held_to_its_service() {
     let recipe: Option<Recipe> = toml::from_str(
         "id = \"r\"\ntitle = \"R\"\nwhy = \"Held\"\n[[input]]\nname = \"typed\"\n\
-         origin = \"operator\"\nof = \"sonarr\"\n[[pair]]\nvalue = \"typed\"\nto = \"komga\"\n",
+         origin = \"operator\"\nof = \"sonarr\"\n[[pair]]\nvalue = \"typed\"\nto = \"kiosk\"\n",
     )
     .ok();
     let held = recipe
         .as_ref()
-        .map(|recipe| Bounds::of(recipe, &[], &[]).withheld("typed", "v", "komga", false));
+        .map(|recipe| Bounds::of(recipe, &[], &[]).withheld("typed", "v", "kiosk", false));
     assert_eq!(held, Some(None));
 }
 
@@ -207,8 +207,8 @@ fn a_value_holding_a_credential_is_held_to_its_service_whatever_its_name() {
     let approved = ["other@metadata.example.org".to_owned()];
     let mut bounds = Bounds::of(&recipe, &approved, &credentials);
     for (value, to) in [
-        ("k3y-of-sonarr", "komga"),
-        ("prefix k3y-of-sonarr suffix", "komga"),
+        ("k3y-of-sonarr", "kiosk"),
+        ("prefix k3y-of-sonarr suffix", "kiosk"),
         ("k3y-of-sonarr", "metadata.example.org"),
     ] {
         let why = bounds.withheld("other", value, to, to.contains('.'));
@@ -223,14 +223,14 @@ fn a_value_holding_a_credential_is_held_to_its_service_whatever_its_name() {
         bounds.withheld("other", "k3y-of-sonarr", "sonarr", false),
         None
     );
-    assert_eq!(bounds.withheld("other", "anything", "komga", false), None);
+    assert_eq!(bounds.withheld("other", "anything", "kiosk", false), None);
     assert!(
         bounds
-            .decided("other", "x k3y-of-sonarr", "komga")
-            .is_some_and(|why| why.starts_with("decides on other for a call to komga"))
+            .decided("other", "x k3y-of-sonarr", "kiosk")
+            .is_some_and(|why| why.starts_with("decides on other for a call to kiosk"))
     );
     assert_eq!(bounds.decided("other", "k3y-of-sonarr", "sonarr"), None);
-    assert_eq!(bounds.decided("other", "free", "komga"), None);
+    assert_eq!(bounds.decided("other", "free", "kiosk"), None);
 
     let token = "token".to_owned();
     bounds.captured(
@@ -240,7 +240,7 @@ fn a_value_holding_a_credential_is_held_to_its_service_whatever_its_name() {
     );
     assert!(
         bounds
-            .withheld("token", "v", "komga", false)
+            .withheld("token", "v", "kiosk", false)
             .is_some_and(|why| why
                 .contains("token was traded for the credential lemonfiber holds for sonarr"))
     );
@@ -252,11 +252,11 @@ fn a_value_holding_a_credential_is_held_to_its_service_whatever_its_name() {
 #[test]
 fn a_hold_only_grows_stronger_when_a_value_is_captured_again() {
     let recipe = releasing();
-    let approved = ["bought@komga".to_owned()];
+    let approved = ["bought@kiosk".to_owned()];
     let mut bounds = Bounds::of(&recipe, &approved, &[]);
     let bought = "bought".to_owned();
     bounds.captured(&BTreeMap::new(), Some("sonarr"), [&bought].into_iter());
-    assert_eq!(bounds.withheld("bought", "v", "komga", false), None);
+    assert_eq!(bounds.withheld("bought", "v", "kiosk", false), None);
     bounds.captured(
         &BTreeMap::from([("key".to_owned(), "v".to_owned())]),
         Some("sonarr"),
@@ -264,7 +264,7 @@ fn a_hold_only_grows_stronger_when_a_value_is_captured_again() {
     );
     bounds.captured(&BTreeMap::new(), Some("sonarr"), [&bought].into_iter());
     assert!(
-        bounds.withheld("bought", "v", "komga", false).is_some_and(
+        bounds.withheld("bought", "v", "kiosk", false).is_some_and(
             |why| why.contains("traded for the credential lemonfiber holds for sonarr")
         )
     );

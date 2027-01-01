@@ -27,10 +27,10 @@ async fn a_source_not_fetched_over_https_is_refused_naming_its_scheme() {
         crate::config::Reaching::without(crate::config::REACH_PLUGIN_SOURCE_KEY);
 
     for (written, scheme) in [
-        ("http://example.org/plugin-komga", "http://"),
-        ("ssh://git@example.org/plugin-komga", "ssh://"),
-        ("git://example.org/plugin-komga", "git://"),
-        ("git@example.org:plugin-komga", "git@"),
+        ("http://example.org/plugin-kiosk", "http://"),
+        ("ssh://git@example.org/plugin-kiosk", "ssh://"),
+        ("git://example.org/plugin-kiosk", "git://"),
+        ("git@example.org:plugin-kiosk", "git@"),
     ] {
         let refused = from_git(&ctx, written).await.err();
         assert_eq!(
@@ -54,7 +54,7 @@ async fn a_source_standing_for_an_address_here_is_refused_and_git_is_not_run() {
     let resolving = Resolving::standing_for(&[std::net::IpAddr::from([169, 254, 169, 254])]);
     let (ctx, seen) = reaching("reach-here", &resolving);
 
-    let refused = from_git(&ctx, "https://metadata.example/plugin-komga").await;
+    let refused = from_git(&ctx, "https://metadata.example/plugin-kiosk").await;
 
     assert_eq!(refusal(refused), "PLUGIN-32");
     assert!(seen.ran().is_empty(), "{:?}", seen.ran());
@@ -68,7 +68,7 @@ async fn every_command_an_install_runs_is_held_to_the_addresses_checked() {
     let resolving = Resolving::anywhere();
     let (ctx, serving) = reaching("reach-pinned", &resolving);
 
-    let installed = from_git(&ctx, "https://example.org/plugin-komga").await;
+    let installed = from_git(&ctx, "https://example.org/plugin-kiosk").await;
 
     assert_eq!(counted(installed), Some(1));
     let pin = format!(
@@ -108,7 +108,7 @@ async fn listing_what_is_installed_resolves_nothing() {
     let resolving = Resolving::anywhere();
     let (ctx, _) = reaching("reach-listed", &resolving);
     assert_eq!(
-        counted(from_git(&ctx, "https://example.org/plugin-komga").await),
+        counted(from_git(&ctx, "https://example.org/plugin-kiosk").await),
         Some(1)
     );
     let before = resolving.asked().len();

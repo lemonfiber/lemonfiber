@@ -23,21 +23,21 @@ fn set(operation: &str, key: &str, previous: Option<&str>, current: &str) -> Cha
 #[test]
 fn everything_an_operation_made_is_every_run_of_it_and_nothing_else() {
     let held = vec![
-        set("komga", "A", None, "1"),
+        set("kiosk", "A", None, "1"),
         Change {
             at: Instant::from_seconds(2),
-            ..set("komga", "B", None, "2")
+            ..set("kiosk", "B", None, "2")
         },
         set("apply", "C", None, "3"),
     ];
 
-    let mine: Vec<&str> = everything(&held, &|change| change.operation == "komga")
+    let mine: Vec<&str> = everything(&held, &|change| change.operation == "kiosk")
         .iter()
         .filter_map(|change| setting(change))
         .collect();
     assert_eq!(mine, vec!["A", "B"], "both runs of it, and nothing else");
     assert_eq!(
-        together(&held, "komga", Instant::from_seconds(1)).len(),
+        together(&held, "kiosk", Instant::from_seconds(1)).len(),
         1,
         "where one run of it is one entry"
     );
@@ -408,12 +408,12 @@ fn what_a_service_created_is_refused_because_nothing_removes_it() {
 fn region(body: &str) -> Change {
     Change {
         at: Instant::from_seconds(1),
-        operation: "komga".to_owned(),
+        operation: "kiosk".to_owned(),
         target: "/stack/config/caddy/Caddyfile".to_owned(),
         kind: Kind::Region {
             path: "/stack/config/caddy/Caddyfile".to_owned(),
             key: "config/caddy/Caddyfile".to_owned(),
-            owner: "plugin komga".to_owned(),
+            owner: "plugin kiosk".to_owned(),
             written: crate::materialised::checksum(body.as_bytes()),
         },
     }
@@ -421,16 +421,16 @@ fn region(body: &str) -> Change {
 
 /// The proxy's file as it holds `body` in the plugin's region.
 fn holding_region(body: &'static str) -> impl Fn(&str) -> Option<String> {
-    move |_| Some(crate::region::put("watch {\n}\n", "plugin komga", body))
+    move |_| Some(crate::region::put("watch {\n}\n", "plugin kiosk", body))
 }
 
 #[test]
 fn a_region_still_as_it_was_written_goes_back_whole() {
     let read = standing(
-        &region("komga\n"),
+        &region("kiosk\n"),
         &[],
         &holding(&[]),
-        &holding_region("komga\n"),
+        &holding_region("kiosk\n"),
     );
 
     assert_eq!(read.reversal, Reversal::Whole);
@@ -438,7 +438,7 @@ fn a_region_still_as_it_was_written_goes_back_whole() {
 
 #[test]
 fn a_region_whose_file_is_gone_has_nothing_left_to_take() {
-    let read = standing(&region("komga\n"), &[], &holding(&[]), &unread);
+    let read = standing(&region("kiosk\n"), &[], &holding(&[]), &unread);
 
     assert_eq!(read.reversal, Reversal::Whole);
 }
@@ -446,10 +446,10 @@ fn a_region_whose_file_is_gone_has_nothing_left_to_take() {
 #[test]
 fn a_region_edited_since_it_was_written_is_refused_as_drift() {
     let read = standing(
-        &region("komga\n"),
+        &region("kiosk\n"),
         &[],
         &holding(&[]),
-        &holding_region("komga, edited\n"),
+        &holding_region("kiosk, edited\n"),
     );
 
     assert_eq!(read.reversal, Reversal::None);
@@ -459,8 +459,8 @@ fn a_region_edited_since_it_was_written_is_refused_as_drift() {
 
 #[test]
 fn a_region_whose_markers_were_edited_is_refused_rather_than_guessed_at() {
-    let edited = |_: &str| Some("watch {\n}\n# >>> somebody's own\nkomga\n".to_owned());
-    let read = standing(&region("komga\n"), &[], &holding(&[]), &edited);
+    let edited = |_: &str| Some("watch {\n}\n# >>> somebody's own\nkiosk\n".to_owned());
+    let read = standing(&region("kiosk\n"), &[], &holding(&[]), &edited);
 
     assert_eq!(read.reversal, Reversal::None);
     let said = read.refusal.map(|why| why.because).unwrap_or_default();
@@ -608,9 +608,9 @@ fn rewritten(written: &str) -> Change {
     Change {
         at: Instant::from_seconds(1),
         operation: "substitute".to_owned(),
-        target: "/stack/compose/plugins/komga.yml".to_owned(),
+        target: "/stack/compose/plugins/kiosk.yml".to_owned(),
         kind: Kind::Rewritten {
-            path: "/stack/compose/plugins/komga.yml".to_owned(),
+            path: "/stack/compose/plugins/kiosk.yml".to_owned(),
             previous: "before\n".to_owned(),
             written: crate::materialised::checksum(written.as_bytes()),
         },
@@ -665,10 +665,10 @@ fn settled(name: &str, previous: Option<&str>, current: Option<&str>) -> Change 
 
 #[test]
 fn a_setting_goes_back_whole_only_while_it_holds_what_was_recorded_and_nothing_later_moved_it() {
-    let change = settled("komga:mode", Some("slow"), Some("fast"));
+    let change = settled("kiosk:mode", Some("slow"), Some("fast"));
     let none = |_: &str| None;
-    let fast = |name: &str| (name == "komga:mode").then(|| "fast".to_owned());
-    let edited = |name: &str| (name == "komga:mode").then(|| "medium".to_owned());
+    let fast = |name: &str| (name == "kiosk:mode").then(|| "fast".to_owned());
+    let edited = |name: &str| (name == "kiosk:mode").then(|| "medium".to_owned());
     assert_eq!(
         standing(&change, &[], &fast, &none).reversal,
         Reversal::Whole
@@ -678,7 +678,7 @@ fn a_setting_goes_back_whole_only_while_it_holds_what_was_recorded_and_nothing_l
     assert!(
         drifted
             .refusal
-            .is_some_and(|why| why.because.contains("komga:mode now holds medium"))
+            .is_some_and(|why| why.because.contains("kiosk:mode now holds medium"))
     );
     let cleared = standing(&change, &[], &none, &none);
     assert!(
@@ -686,12 +686,12 @@ fn a_setting_goes_back_whole_only_while_it_holds_what_was_recorded_and_nothing_l
             .refusal
             .is_some_and(|why| why.because.contains("no longer set"))
     );
-    let later = [settled("komga:mode", Some("fast"), Some("fast"))];
+    let later = [settled("kiosk:mode", Some("fast"), Some("fast"))];
     assert_eq!(
         standing(&change, &later, &fast, &none).reversal,
         Reversal::None
     );
-    let elsewhere = [settled("komga:other", None, Some("x"))];
+    let elsewhere = [settled("kiosk:other", None, Some("x"))];
     assert_eq!(
         standing(&change, &elsewhere, &fast, &none).reversal,
         Reversal::Whole
@@ -702,10 +702,10 @@ fn a_setting_goes_back_whole_only_while_it_holds_what_was_recorded_and_nothing_l
 fn a_secret_is_judged_whole_and_left_to_the_store_to_check() {
     let change = Change {
         at: Instant::from_seconds(1),
-        operation: "plugin komga".to_owned(),
-        target: "komga:token".to_owned(),
+        operation: "plugin kiosk".to_owned(),
+        target: "kiosk:token".to_owned(),
         kind: Kind::Secret {
-            name: "komga:token".to_owned(),
+            name: "kiosk:token".to_owned(),
             from: "recipe".to_owned(),
             previous: None,
             current: Some("~abcd".to_owned()),
