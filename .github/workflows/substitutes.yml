@@ -61,7 +61,7 @@ jobs:
           proves=false
           while IFS= read -r path; do
             case "${path}" in
-            contract/* | assets/plugins | substitutes.toml | crates/* | .github/workflows/substitutes.yml)
+            contract/* | assets/plugins | substitutes.toml | crates/* | scripts/what_earlier_releases_pinned.py | .github/workflows/substitutes.yml)
               proves=true
               ;;
             *)
@@ -372,35 +372,48 @@ jobs:
         with:
           persist-credentials: false
           submodules: recursive
-      - name: The plugin at the earlier Emby, 4.11.0.22, which the step below moves it to
+          fetch-depth: 0
+      - name: What the bundle pins of Emby
+        if: env.RUNS == 'true'
+        id: pinned
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import re, sys, tomllib
+          with open("assets/plugins/bundle/bundle.toml", "rb") as file:
+              pin = next(one for one in tomllib.load(file)["offered"] if one["id"] == "emby")
+          with open("assets/plugins/bundle/plugins/emby/plugin.toml", "rb") as file:
+              services = {one["id"]: one for one in tomllib.load(file)["service"]}
+          if not re.fullmatch(r"[0-9a-f]{40}", pin["revision"]):
+              sys.exit(f"{pin['revision']} is not a full commit")
+          print(f"revision={pin['revision']}")
+          print(f"manifest={pin['manifest']}")
+          print(f"tree={pin['tree']}")
+          print(f"digest={services['emby']['digest']}")
+          print(f"tag={services['emby']['tag']}")
+          print(f"adapter={services['emby-adapter']['digest']}")
+          PY
+      - name: The plugin's repository at that pin, which its adapter is built from
         if: env.RUNS == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: lemonfiber-plugins/emby
-          ref: 3741bb44863962623965851a8189d30a0607c9a4
-          path: .undo/earlier
+          ref: ${{ steps.pinned.outputs.revision }}
+          path: .undo
           persist-credentials: false
-      - name: The plugin at Emby 4.11.0.28, as it is published, with the same version number
-        if: env.RUNS == 'true'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: lemonfiber-plugins/emby
-          ref: 3741bb44863962623965851a8189d30a0607c9a4
-          path: .undo/later
-          persist-credentials: false
-      - name: The earlier Emby in the first of them, which every recording of it names
+      - name: Emby 4.11.0.22 in it, in its manifest and in every recording that names the image
         if: env.RUNS == 'true'
         env:
           EARLIER: sha256:3313223be3d014300d53f75e4d3ea891848125b9a36058dca366d6333af5d808
-          LATER: sha256:71bbeb6916beea15ccd81c4ea85de0b5e83bce3ee8584dc66a313aef16df3a09
+          EARLIER_TAG: 4.11.0.22
+          LATER: ${{ steps.pinned.outputs.digest }}
+          LATER_TAG: ${{ steps.pinned.outputs.tag }}
         run: |
           set -euo pipefail
-          named="$(grep --recursive --files-with-matches --fixed-strings "${LATER}" .undo/earlier)"
+          named="$(grep --recursive --files-with-matches --fixed-strings --exclude-dir .git "${LATER}" .undo)"
           xargs sed --in-place --expression "s/${LATER}/${EARLIER}/" <<< "${named}"
-          sed --in-place --expression 's/^\(tag *= \)"4\.11\.0\.28"$/\1"4.11.0.22"/' .undo/earlier/plugin.toml
-          grep --fixed-strings "${EARLIER}" .undo/earlier/plugin.toml
-          grep --extended-regexp '^tag += "4\.11\.0\.22"$' .undo/earlier/plugin.toml
-          grep --fixed-strings "${LATER}" .undo/later/plugin.toml
+          sed --in-place --regexp-extended --expression "s/^(tag +=) \"${LATER_TAG//./\\.}\"$/\1 \"${EARLIER_TAG}\"/" .undo/plugin.toml
+          grep --fixed-strings "\"${EARLIER}\"" .undo/plugin.toml
+          grep --extended-regexp "^tag += \"${EARLIER_TAG//./\\.}\"$" .undo/plugin.toml
       # An adapter lists the release its manifest pinned when it was built, and an install
       # holds it to that, so the published one answers for the later Emby alone.
       - name: Its adapter, built from it and served from a registry on this machine
@@ -408,43 +421,61 @@ jobs:
         env:
           REGISTRY: docker.io/library/registry@sha256:b16f50434f3fc0f545c4b340b166b0d80f229c027859729bff1407396d006586
           PUBLISHED: ghcr.io/lemonfiber-plugins/emby
+          PUBLISHED_DIGEST: ${{ steps.pinned.outputs.adapter }}
           BUILT: localhost:5000/emby
         run: |
           set -euo pipefail
-          manifest=.undo/earlier/plugin.toml
+          manifest=.undo/plugin.toml
           docker run --detach --publish 127.0.0.1:5000:5000 "${REGISTRY}"
           curl --silent --show-error --fail --retry 10 --retry-all-errors --output /dev/null http://localhost:5000/v2/
-          docker build --provenance=false --tag "${BUILT}:earlier" .undo/earlier
+          docker build --provenance=false --tag "${BUILT}:earlier" .undo
           docker push "${BUILT}:earlier"
           digest="$(docker buildx imagetools inspect --format '{{.Manifest.Digest}}' "${BUILT}:earlier")"
-          published="$(grep --after-context 1 --fixed-strings "\"${PUBLISHED}\"" "${manifest}" | grep --only-matching --extended-regexp 'sha256:[0-9a-f]{64}')"
-          sed --in-place --expression "s|\"${PUBLISHED}\"|\"${BUILT}\"|" --expression "s/${published}/${digest}/" "${manifest}"
+          sed --in-place --expression "s|\"${PUBLISHED}\"|\"${BUILT}\"|" --expression "s/${PUBLISHED_DIGEST}/${digest}/" "${manifest}"
           grep --fixed-strings "\"${BUILT}\"" "${manifest}"
           grep --fixed-strings "\"${digest}\"" "${manifest}"
-      # The build carries this plugin, so each checkout is given ids and a port of its own.
-      - name: Ids and a port no plugin this build carries has
-        if: env.RUNS == 'true'
-        run: |
-          set -euo pipefail
-          for release in earlier later; do
-            manifest=".undo/${release}/plugin.toml"
-            sed --in-place --regexp-extended \
-              --expression '/^native +=/!s/"emby(-adapter)?"/"screen\1"/' \
-              --expression 's/^(port +=) 8097$/\1 8098/' \
-              --expression 's|^fronts +=.*$|&\nargs = ["--upstream", "http://screen:8096"]|' "${manifest}"
-            test "$(grep --count --extended-regexp '^id += "screen(-adapter)?"$' "${manifest}")" = 3
-            grep --extended-regexp '^port += 8098$' "${manifest}"
-            grep --fixed-strings 'args = ["--upstream", "http://screen:8096"]' "${manifest}"
-          done
       - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
         if: env.RUNS == 'true'
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         if: env.RUNS == 'true'
+      # The tag and the two commits exist on this runner alone.
+      - name: A lemonfiber released before this one, whose bundle pins that earlier copy
+        if: env.RUNS == 'true'
+        env:
+          RELEASE: v9999.0.0
+          MANIFEST: ${{ steps.pinned.outputs.manifest }}
+          TREE: ${{ steps.pinned.outputs.tree }}
+          GIT_AUTHOR_NAME: undo
+          GIT_AUTHOR_EMAIL: undo@localhost
+          GIT_COMMITTER_NAME: undo
+          GIT_COMMITTER_EMAIL: undo@localhost
+        run: |
+          set -euo pipefail
+          catalogue=assets/plugins
+          copy="${catalogue}/bundle/plugins/emby"
+          ours="$(git -C "${catalogue}" rev-parse HEAD)"
+          git -C "${catalogue}" ls-files -z bundle/plugins/emby \
+            | sed --null-data 's|^bundle/plugins/emby/||' \
+            | (cd .undo && xargs --null cp --parents --target-directory "../${copy}")
+          manifest="sha256:$(sha256sum "${copy}/plugin.toml" | cut --delimiter ' ' --fields 1)"
+          tree="$(python3 -I "${catalogue}/registry/tree.py" "${copy}" | tail --lines 1)"
+          sed --in-place --expression "s/${MANIFEST}/${manifest}/" --expression "s/${TREE}/${tree}/" \
+            "${catalogue}/bundle/bundle.toml"
+          git -C "${catalogue}" commit --all --quiet --message "the earlier Emby"
+          git add "${catalogue}"
+          git commit --quiet --message "the release before"
+          git tag "${RELEASE}"
+          cargo build --locked -p lemonfiber
+          mkdir -p "${RUNNER_TEMP}/released"
+          cp target/debug/lemonfiber "${RUNNER_TEMP}/released/lemonfiber"
+          git -C "${catalogue}" checkout --quiet "${ours}"
+          python3 scripts/what_earlier_releases_pinned.py --write
+          grep --after-context 2 --fixed-strings "\"${manifest}\"" crates/lemonfiber-bundled/earlier.toml \
+            | grep --fixed-strings "\"${RELEASE#v}\""
+          echo "UNDO_HOUSEHOLD_RELEASE=${RUNNER_TEMP}/released/lemonfiber" >> "$GITHUB_ENV"
       - name: The undo
         if: env.RUNS == 'true'
         env:
-          UNDO_HOUSEHOLD_EARLIER: ${{ github.workspace }}/.undo/earlier
-          UNDO_HOUSEHOLD_LATER: ${{ github.workspace }}/.undo/later
           TEST: an_update_of_what_holds_the_household_is_undone_behind_what_leads_there
         run: |
           set -euo pipefail
