@@ -11,6 +11,7 @@ publish = false
 
 [dependencies]
 lemonfiber-error = { workspace = true }
+lunarlight-shown = { workspace = true }
 schemars = { workspace = true }
 serde = { workspace = true }
 

@@ -44,6 +44,7 @@ lemonfiber-testing = { path = "crates/lemonfiber-testing" }
 lemonfiber-words = { path = "crates/lemonfiber-words" }
 lunarlight-named = { git = "https://github.com/nightworksio/lunarlight", rev = "3a4e75ec4591042bea97911ae6e676106ceedb0a" }
 lunarlight-problem = { git = "https://github.com/nightworksio/lunarlight", rev = "3a4e75ec4591042bea97911ae6e676106ceedb0a" }
+lunarlight-shown = { git = "https://github.com/nightworksio/lunarlight", rev = "3a4e75ec4591042bea97911ae6e676106ceedb0a" }
 lunarlight-token = { git = "https://github.com/nightworksio/lunarlight", rev = "3a4e75ec4591042bea97911ae6e676106ceedb0a" }
 schemars = "1.2"
 # Validating the contract's examples against its schemas, in tests alone.
