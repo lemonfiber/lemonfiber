@@ -25,6 +25,10 @@ const UNREADABLE: &str = "its keys cannot be encrypted to";
 const UNADDRESSED: &str = "its address carries a login or is too long, so the phone registers \
                            again";
 
+/// What is said of a wake that could not be encrypted though its keys read.
+const UNSEALED: &str = "it could not be encrypted, since its key is none a phone can hold or this \
+                        machine gave no random bytes";
+
 /// What is said of a wake the stack cannot sign.
 const UNSIGNED: &str = "this stack's waking key cannot be read or made";
 
@@ -73,10 +77,7 @@ pub(super) async fn written(
     let carried = carried(record, id);
     let message =
         Message::new(carried.as_bytes(), Duration::from_secs(HELD_FOR)).with_urgency(Urgency::High);
-    let asking = sender
-        .request(&to, &message)
-        .await
-        .map_err(|why| unwritten(&why))?;
+    let asking = sender.request(&to, &message).await.map_err(|_| UNSEALED)?;
     let request = Request {
         method: Method::Post,
         url: asking.url.expose().to_string(),
@@ -92,7 +93,7 @@ pub(super) async fn written(
     Ok((request, asking.body))
 }
 
-/// What is said of a wake no request was written for.
+/// What is said of a wake to a subscription that cannot be read.
 fn unwritten(why: &Error) -> &'static str {
     if why.reason() == Kind::Endpoint {
         UNADDRESSED

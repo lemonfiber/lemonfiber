@@ -205,6 +205,39 @@ async fn an_address_kept_with_a_login_is_sent_nothing_and_says_so() {
     assert!(http.requests().is_empty());
 }
 
+/// A registration kept before that names no address, and one whose key is no point on the
+/// curve, are sent nothing, and each failure says which it is.
+#[tokio::test]
+async fn a_registration_kept_that_nothing_can_be_sent_to_says_what_is_wrong() {
+    let off_the_curve = [&[4_u8][..], &[1; 64]].concat();
+    for (kept, why) in [
+        (
+            Record {
+                endpoint: "no address".to_owned(),
+                ..readable()
+            },
+            "the phone registers again",
+        ),
+        (
+            Record {
+                p256dh: lunarlight_crypto::encode_base64url(&off_the_curve),
+                ..readable()
+            },
+            "could not be encrypted",
+        ),
+    ] {
+        let http = Fake::always(Answer::reply(201, ""));
+
+        let outcome = woke(&reaching(&http, "push-unwritten"), &kept, "w1").await;
+
+        assert!(
+            matches!(&outcome, (DeliveryOutcome::Failed(said), false) if said.contains(why)),
+            "{outcome:?}"
+        );
+        assert!(http.requests().is_empty());
+    }
+}
+
 #[tokio::test]
 async fn nothing_is_sent_where_no_id_can_be_drawn_for_a_wake() {
     let dir_scratch = lemonfiber_fixtures::scratch::Scratch::named("push-undrawn");
