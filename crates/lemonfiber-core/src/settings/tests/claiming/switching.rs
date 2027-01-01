@@ -4,7 +4,7 @@
 use lemonfiber_fixtures::support::Keyed;
 use lemonfiber_ports::process::Output;
 
-use super::{answering, asked_at, claiming, entered, ADAPTER, CLAIM};
+use super::{ADAPTER, CLAIM, answering, asked_at, claiming, entered};
 
 #[tokio::test(start_paused = true)]
 async fn a_switch_whose_start_fails_still_claims_or_stops_what_it_first_started() {

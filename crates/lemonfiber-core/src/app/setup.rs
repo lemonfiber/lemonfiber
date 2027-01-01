@@ -9,7 +9,7 @@ mod answering;
 mod guarding;
 mod proving;
 
-pub use answering::{setup, SetupAction};
+pub use answering::{SetupAction, setup};
 pub(crate) use guarding::checking;
 pub use guarding::{Asking, Guard};
 
@@ -19,13 +19,13 @@ use crate::app::apply::{self, Applying};
 use crate::config::paths::Paths;
 use crate::config::store;
 use crate::error::codes::setup::{
-    ALREADY_SET_UP, DOES_NOT_APPLY, GUARD_UNANSWERED, NOTHING_TO_RECOVER, NOT_REVIEWED,
+    ALREADY_SET_UP, DOES_NOT_APPLY, GUARD_UNANSWERED, NOT_REVIEWED, NOTHING_TO_RECOVER,
 };
 use crate::error::{Code, Diagnose as _, Problem, Remedy};
 use crate::model::SetUp;
 use crate::wizard::{
-    described, offer_setup, Choice, Phase, Progress, Recovery, Rejected, Resolution, Status, Vpn,
-    Wizard,
+    Choice, Phase, Progress, Recovery, Rejected, Resolution, Status, Vpn, Wizard, described,
+    offer_setup,
 };
 
 /// Every refusal answering, applying or recovering setup answers with, which a client

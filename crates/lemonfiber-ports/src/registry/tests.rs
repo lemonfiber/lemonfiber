@@ -1,4 +1,4 @@
-use super::{is_digest, Image, Offered, Tagged, Unanswerable};
+use super::{Image, Offered, Tagged, Unanswerable, is_digest};
 
 #[test]
 fn an_image_is_a_repository_and_the_digest_that_fixes_it() {

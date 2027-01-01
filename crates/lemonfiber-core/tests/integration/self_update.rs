@@ -11,13 +11,13 @@
 //! reported the right standing while quietly asking somewhere nobody was told about
 //! would be the failure this whole family exists to prevent.
 
-use lemonfiber_core::app::{dispatch, Command, Ctx, Outcome};
-use lemonfiber_core::config::{Reaching, Settings, REACH_UPDATES_KEY};
+use lemonfiber_core::app::{Command, Ctx, Outcome, dispatch};
+use lemonfiber_core::config::{REACH_UPDATES_KEY, Reaching, Settings};
 use lemonfiber_core::model::UpdateReport;
 use lemonfiber_core::outbound::RELEASE_LIST;
-use lemonfiber_core::ports::http::Http;
 use lemonfiber_core::ports::FileSystem;
-use lemonfiber_core::self_update::{receipt_under, Installed, Standing};
+use lemonfiber_core::ports::http::Http;
+use lemonfiber_core::self_update::{Installed, Standing, receipt_under};
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::ports::Stopped;
 use lemonfiber_fixtures::program::Program;

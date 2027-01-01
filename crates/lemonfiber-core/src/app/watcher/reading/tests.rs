@@ -4,11 +4,11 @@ use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::scratch::Scratch;
 use lemonfiber_fixtures::support::Reporting;
 
-use super::super::fixtures::{bare, installed, PLUGIN};
+use super::super::fixtures::{PLUGIN, bare, installed};
 use super::super::kept::{self, Kept, Made};
 use super::watcher;
-use crate::app::engine::halted;
 use crate::app::Ctx;
+use crate::app::engine::halted;
 use crate::model::{Unconfigured, WatchPath, WatchState, WatcherReport};
 use crate::ports::docker::{Health, Lifecycle};
 use crate::ports::service::{Covers, MonitorKind, Provision};
@@ -88,17 +88,23 @@ async fn a_stack_nothing_watches_is_answered_blind_with_everything_it_should_cov
         Some("nothing fills status.watch")
     );
     assert!(report.monitors.is_empty());
-    assert!(report
-        .uncovered
-        .contains(&Covers::Service("sonarr".to_owned())));
-    assert!(report
-        .uncovered
-        .iter()
-        .any(|covers| matches!(covers, Covers::EntryPoint(_))));
-    assert!(!report
-        .uncovered
-        .iter()
-        .any(|covers| matches!(covers, Covers::Job(_))));
+    assert!(
+        report
+            .uncovered
+            .contains(&Covers::Service("sonarr".to_owned()))
+    );
+    assert!(
+        report
+            .uncovered
+            .iter()
+            .any(|covers| matches!(covers, Covers::EntryPoint(_)))
+    );
+    assert!(
+        !report
+            .uncovered
+            .iter()
+            .any(|covers| matches!(covers, Covers::Job(_)))
+    );
 }
 
 #[tokio::test]
@@ -231,16 +237,18 @@ async fn each_monitor_is_paired_by_the_record_alone_and_said_as_it_stands() {
         ]
     );
     let one = |index: usize| report.monitors.get(index);
-    assert!(
-        one(1).is_some_and(|entry| entry.path == Some(WatchPath::Internal)
+    assert!(one(1).is_some_and(|entry| {
+        entry.path == Some(WatchPath::Internal)
             && entry
                 .unconfigured
                 .as_ref()
-                .is_some_and(|said| said.why == "no address"))
+                .is_some_and(|said| said.why == "no address")
+    }));
+    assert!(
+        one(3)
+            .and_then(|guarded| guarded.heartbeat)
+            .is_some_and(|beat| beat.every_s == 60 && beat.last_check_in == Some(at - 30))
     );
-    assert!(one(3)
-        .and_then(|guarded| guarded.heartbeat)
-        .is_some_and(|beat| beat.every_s == 60 && beat.last_check_in == Some(at - 30)));
     assert!(one(4).is_some_and(|paused| !paused.active));
     assert!(one(0).is_some_and(|first| first.name == "monitor 1"
         && first.kind == MonitorKind::Http
@@ -249,9 +257,11 @@ async fn each_monitor_is_paired_by_the_record_alone_and_said_as_it_stands() {
     assert!(!report.uncovered.contains(&sonarr));
     assert!(!report.uncovered.contains(&seerr));
     assert!(!report.uncovered.contains(&radarr));
-    assert!(report
-        .uncovered
-        .contains(&Covers::Service("lidarr".to_owned())));
+    assert!(
+        report
+            .uncovered
+            .contains(&Covers::Service("lidarr".to_owned()))
+    );
 }
 
 #[tokio::test]

@@ -28,9 +28,9 @@ use crate::journal::{Change as Journalled, Kind};
 use crate::stack::compose::Action;
 use crate::update::{self, Applied, Change, Ending, Reversal};
 
-use crate::app::{engine, Ctx};
+use crate::app::{Ctx, engine};
 
-use super::{named, resting, still_transferring, stopping, Report, Underway};
+use super::{Report, Underway, named, resting, still_transferring, stopping};
 use crate::space::run as space;
 
 /// The operation a stack update is recorded under.
@@ -511,13 +511,13 @@ async fn answering(ctx: &Ctx, manifest: &Manifest, service: &str) -> (Ending, Op
             .map(|one| one.state);
         match state {
             Some(state) if state.settled() && !state.wants_attention() => {
-                return (Ending::Updated, None)
+                return (Ending::Updated, None);
             }
             Some(state) if state.settled() => {
                 return (
                     Ending::NotStarted,
                     Some("it started on the new image and is not working".to_owned()),
-                )
+                );
             }
             _ => {}
         }

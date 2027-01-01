@@ -8,7 +8,7 @@ use lemonfiber_ports::service::Hearing;
 
 use super::kept::{self, Kept};
 use super::told::Told;
-use super::{Entry, Shared, DAILY, RETRY};
+use super::{DAILY, Entry, RETRY, Shared};
 
 /// What the task waits for between readings.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -93,10 +93,10 @@ async fn sent(shared: &Shared, told: &Told, entry: Entry) -> bool {
     let Some(kept) = running.kept.as_mut() else {
         return false;
     };
-    if let Some(event) = &entry.event {
-        if !told.sent(event).await {
-            return false;
-        }
+    if let Some(event) = &entry.event
+        && !told.sent(event).await
+    {
+        return false;
     }
     kept.cursor = entry.position;
     kept_again(shared, kept).await

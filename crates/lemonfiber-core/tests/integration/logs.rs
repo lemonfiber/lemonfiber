@@ -6,7 +6,7 @@
 //! integration one gets two coverage mappings, and merging them invents missed lines
 //! that no annotated report can localise.
 
-use lemonfiber_core::logs::{interleaved, Level, Line};
+use lemonfiber_core::logs::{Level, Line, interleaved};
 use lemonfiber_core::ports::docker::{LogLine, Stream};
 
 /// One line as the engine hands it over.

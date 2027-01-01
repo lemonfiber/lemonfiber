@@ -454,8 +454,8 @@ fn claimed_as(name: &str, claimed: lemonfiber_fixtures::http::Answer) -> Ctx {
 }
 
 #[tokio::test]
-async fn an_adapter_speaking_owner_claim_is_installed_only_where_its_part_is_claimed_for_lemonfiber(
-) {
+async fn an_adapter_speaking_owner_claim_is_installed_only_where_its_part_is_claimed_for_lemonfiber()
+ {
     let holding =
         |owner: &str| lemonfiber_fixtures::http::Answer::reply(200, format!("\"{owner}\""));
     for (name, claimed, fault) in [

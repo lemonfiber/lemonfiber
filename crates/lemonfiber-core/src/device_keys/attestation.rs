@@ -18,7 +18,7 @@ use std::time::SystemTime;
 use serde::Deserialize;
 
 use super::identity::AppIdentity;
-use super::{decoded, Backing, PublicKey};
+use super::{Backing, PublicKey, decoded};
 
 /// An attestation as a phone sends it, tagged by the platform that made it.
 #[derive(Clone, PartialEq, Eq, Deserialize, schemars::JsonSchema)]

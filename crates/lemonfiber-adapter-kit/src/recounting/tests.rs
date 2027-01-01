@@ -13,8 +13,8 @@ use lemonfiber_pinned::fake::Served;
 use lemonfiber_ports::service::{Event, Failure, Heard, Hearing, Recounting};
 
 use super::kept::{self, Kept};
-use super::told::tests::{added, address, core, Posts, KEY};
-use super::{Connection, Entry, History, Recounter, PUSHED};
+use super::told::tests::{KEY, Posts, added, address, core};
+use super::{Connection, Entry, History, PUSHED, Recounter};
 
 pub(crate) const SERVICE: &str = "Upstream";
 
@@ -260,9 +260,11 @@ async fn an_ask_again_keeps_the_cursor_and_sends_what_happened_since_oldest_firs
         .lock()
         .map(|posts| posts.iter().map(|(bearer, _)| bearer.clone()).collect())
         .unwrap_or_default();
-    assert!(bearers
-        .iter()
-        .all(|bearer| *bearer == format!("Bearer {other}")));
+    assert!(
+        bearers
+            .iter()
+            .all(|bearer| *bearer == format!("Bearer {other}"))
+    );
 }
 
 #[tokio::test]

@@ -1,8 +1,8 @@
-use super::music;
 use super::Ctx;
+use super::music;
 use crate::audio::Format;
 use crate::model::{Disposition, Triggered};
-use crate::test_support::curators::{curating, refusing, taken, MUSIC};
+use crate::test_support::curators::{MUSIC, curating, refusing, taken};
 use crate::test_support::{a_context, nowhere};
 use lemonfiber_fixtures::http::{Answer, Fake};
 

@@ -13,7 +13,7 @@
 //! it would stop gave itself, and nothing else is a yes to it.
 
 use lemonfiber_core::app::{Command, MigrateAction};
-use lemonfiber_core::migration::mode::{Mode, EVERY};
+use lemonfiber_core::migration::mode::{EVERY, Mode};
 
 use super::Arguments;
 

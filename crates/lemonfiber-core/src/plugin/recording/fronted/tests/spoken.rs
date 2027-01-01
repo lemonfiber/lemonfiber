@@ -5,7 +5,7 @@ use lemonfiber_fixtures::http::Answer;
 use serde_json::Value;
 
 use super::super::speaking::contracts;
-use super::{answering, engine, posted, recorded, source, FRONTED, PROVED};
+use super::{FRONTED, PROVED, answering, engine, posted, recorded, source};
 
 /// The path every operation of the contract the adapter speaks is posted beneath.
 const SPOKEN: &str = "/lemonfiber/subtitles.fetch/v1/";

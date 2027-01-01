@@ -77,9 +77,11 @@ fn a_name_that_is_no_host_name_is_refused() {
     ] {
         let found = declared("key.pem", "certificate.pem", &[name]).broken(&[]);
         assert_eq!(found.len(), 1, "{name:?}");
-        assert!(found
-            .iter()
-            .all(|one| one.starts_with(&format!("{name:?} is not a host name"))));
+        assert!(
+            found
+                .iter()
+                .all(|one| one.starts_with(&format!("{name:?} is not a host name")))
+        );
     }
 }
 

@@ -4,8 +4,8 @@
 use std::collections::BTreeSet;
 use std::net::Ipv4Addr;
 
-use crate::schema::Service;
 use crate::Violation;
+use crate::schema::Service;
 
 /// The kind naming each UDP address and port discovery is sent to.
 const UDP: &str = "udp";
@@ -17,8 +17,7 @@ const IGMP: &str = "igmp";
 const MOST: usize = 16;
 
 /// What every refusal of an address beyond the link says may be named.
-const NAMED: &str =
-    "only 224.0.0.0/24 and 239.255.255.250, and 255.255.255.255 under udp alone, reach no \
+const NAMED: &str = "only 224.0.0.0/24 and 239.255.255.250, and 255.255.255.255 under udp alone, reach no \
      further than the link";
 
 /// Whether each entry of `service`'s discovery reads as its kind is written, names an

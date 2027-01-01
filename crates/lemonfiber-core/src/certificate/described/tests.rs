@@ -2,12 +2,12 @@ use std::net::{IpAddr, Ipv4Addr};
 
 use lemonfiber_fixtures::scratch::Scratch;
 use rcgen::{
-    date_time_ymd, BasicConstraints, CertificateParams, DnType, IsCa, Issuer, KeyPair, SanType,
+    BasicConstraints, CertificateParams, DnType, IsCa, Issuer, KeyPair, SanType, date_time_ymd,
 };
 
-use super::{described, escaped, Described};
+use super::{Described, described, escaped};
 use crate::certificate::{
-    fingerprint, kept_or_made, pem, CERTIFICATE, CERTIFIED, KEY, PRIVATE_KEY,
+    CERTIFICATE, CERTIFIED, KEY, PRIVATE_KEY, fingerprint, kept_or_made, pem,
 };
 use crate::instant::Instant;
 

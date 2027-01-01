@@ -11,13 +11,13 @@ use lemonfiber_fixtures::stack::LIBRARY;
 use super::Exported;
 use crate::app::fixtures::FakeArchive;
 use crate::app::surfacing::Answer;
-use crate::app::{dispatch, Command, Ctx, Exporting, Outcome, Selecting, Surfacing};
+use crate::app::{Command, Ctx, Exporting, Outcome, Selecting, Surfacing, dispatch};
 use crate::archive::Archiving;
 use crate::config::paths::Paths;
 use crate::error::codes::bundle::NOWHERE_TO_KEEP;
 use crate::logs::Level;
 use crate::ports::docker::{Health, Lifecycle};
-use crate::test_support::{a_context, Reporting};
+use crate::test_support::{Reporting, a_context};
 
 /// Where the stack keeps its files in these tests.
 const STACK: &str = "/srv/lemonfiber";

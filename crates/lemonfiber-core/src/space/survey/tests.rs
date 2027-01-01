@@ -3,8 +3,8 @@ use std::path::{Path, PathBuf};
 use super::Survey;
 use crate::ports::filesystem::Identity;
 use crate::ports::occupancy::Occupant;
-use crate::space::outsized::{FLOOR, MOST};
 use crate::space::Tally;
+use crate::space::outsized::{FLOOR, MOST};
 
 /// A file at a path, of a size, naming an underlying file shared by `links` names.
 fn file(path: &str, bytes: u64, file: u64, links: u64) -> Occupant {

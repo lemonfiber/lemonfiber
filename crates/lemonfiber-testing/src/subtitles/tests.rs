@@ -8,8 +8,8 @@ use lemonfiber_fixtures::scratch::Scratch;
 
 use super::super::context::a_context;
 use super::{
-    asking, keyed, moved, operation, reaching, running, taken, told, unwatched, watch, watching,
-    watching_at, ADAPTER, PLUGIN,
+    ADAPTER, PLUGIN, asking, keyed, moved, operation, reaching, running, taken, told, unwatched,
+    watch, watching, watching_at,
 };
 
 #[test]
@@ -85,9 +85,11 @@ fn a_finder_moved_in_is_keyed_where_its_stack_is_and_one_keyed_holds_its_key_unw
         beside.seams.confined.read(&at(&shared), &shared),
         Beneath::Read(super::super::adapted::KEY.to_owned())
     );
-    assert!(shared
-        .join(lemonfiber_core::config::paths::PLUGINS)
-        .exists());
+    assert!(
+        shared
+            .join(lemonfiber_core::config::paths::PLUGINS)
+            .exists()
+    );
 }
 
 #[test]
@@ -104,9 +106,11 @@ fn a_finder_asked_through_its_fillers_holds_its_key_wherever_its_stack_is_and_wr
 
     let at = lemonfiber_core::plugin::key_file(&directory, ADAPTER);
     assert!(!at.exists());
-    assert!(!directory
-        .join(lemonfiber_core::config::paths::PLUGINS)
-        .exists());
+    assert!(
+        !directory
+            .join(lemonfiber_core::config::paths::PLUGINS)
+            .exists()
+    );
     assert_eq!(
         ctx.seams.confined.read(&at, &directory),
         Beneath::Read(super::super::adapted::KEY.to_owned())

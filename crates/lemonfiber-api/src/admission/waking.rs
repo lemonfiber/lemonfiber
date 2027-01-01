@@ -11,12 +11,12 @@
 use axum::http::header::{ORIGIN, SET_COOKIE};
 use axum::http::{HeaderMap, HeaderValue, Method};
 use axum::response::Response;
+use lemonfiber_core::app::Outcome;
 use lemonfiber_core::app::admitting::sessions::LASTS;
 use lemonfiber_core::app::admitting::{Admitted, Answer};
-use lemonfiber_core::app::Outcome;
 
 use crate::actions::ACTION;
-use crate::guard::{origin_is_here, Arrived, Binding};
+use crate::guard::{Arrived, Binding, origin_is_here};
 use crate::push_endpoints::A_WAKE;
 
 /// The cookie a browser holds the wake secret in. The prefix holds it to `Secure`,

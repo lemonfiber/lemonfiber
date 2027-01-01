@@ -5,8 +5,8 @@ use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::support::Recording;
 
 use super::Restarting;
-use crate::app::engine::Chooser;
 use crate::app::Ctx;
+use crate::app::engine::Chooser;
 use crate::journal::Kind;
 use crate::ports::process::Output;
 use crate::ports::service::{Applied, Failure};

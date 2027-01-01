@@ -1,9 +1,9 @@
-use super::{Outcome, LISTED};
+use super::{LISTED, Outcome};
 use crate::app::engine::LogsReport;
 use crate::app::surfacing::Answer;
 use crate::error::codes::read::NO_SUCH_READ;
-use crate::model::kind::{self, Kind, OCTETS};
 use crate::model::Octets;
+use crate::model::kind::{self, Kind, OCTETS};
 
 fn pictured() -> Octets {
     Octets {

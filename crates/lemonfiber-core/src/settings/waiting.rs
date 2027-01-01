@@ -4,8 +4,8 @@
 
 use std::collections::BTreeMap;
 
-use lemonfiber_manifest::container::{choices, Value};
 use lemonfiber_manifest::Manifest;
+use lemonfiber_manifest::container::{Value, choices};
 
 use crate::model::{Waiting, Wanted};
 use crate::plugin::Installed;

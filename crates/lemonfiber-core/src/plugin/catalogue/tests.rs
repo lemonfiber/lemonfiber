@@ -1,5 +1,5 @@
 use super::signing::Signing;
-use super::{carried, signer, verified, Entry, Refused};
+use super::{Entry, Refused, carried, signer, verified};
 
 /// An index as the catalogue's release writes one: sorted keys, two-space indent, one
 /// trailing newline.
@@ -41,9 +41,10 @@ fn a_signed_index_resolves_a_name_to_what_was_reviewed() {
             "8fa05ba718f70624f2c122f8c0371d47e6c90d0e"
         ))
     );
-    assert!(read
-        .as_ref()
-        .is_some_and(|index| index.entry("kuma").is_none()));
+    assert!(
+        read.as_ref()
+            .is_some_and(|index| index.entry("kuma").is_none())
+    );
 }
 
 /// A signature over other bytes, one made by another key, and one that is not a

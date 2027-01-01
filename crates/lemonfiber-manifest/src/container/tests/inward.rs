@@ -33,10 +33,9 @@ fn a_service_held_inside_the_stack_takes_no_other_network_namespace() {
     let mut guarding = plain(&none);
     guarding.network = Some(&inside);
     guarding.shape = Some(Shape::EgressGuard);
-    assert!(wrong(&guarding)
-        .iter()
-        .any(|one| one
-            .contains("network: says both internal and a shape granting what marks a socket")));
+    assert!(wrong(&guarding).iter().any(|one| {
+        one.contains("network: says both internal and a shape granting what marks a socket")
+    }));
     let hosting = ["network.egress-guard".to_owned()];
     let mut joined = plain(&none);
     joined.network = Some(&inside);

@@ -3,10 +3,10 @@
 use futures_util::future::join_all;
 
 use super::place::Place;
-use super::{capitalised, not_working, reached, refused, Cause, Reached};
+use super::{Cause, Reached, capitalised, not_working, reached, refused};
 use crate::app::Ctx;
-use crate::error::codes::wish::{CANNOT_FETCH, NOT_A_SEARCH};
 use crate::error::Problem;
+use crate::error::codes::wish::{CANNOT_FETCH, NOT_A_SEARCH};
 use crate::model::{Askable, AskableReport, Stands, TitleKind};
 use crate::ports::service::{Found, MediaStatus};
 

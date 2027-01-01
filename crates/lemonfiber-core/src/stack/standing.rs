@@ -14,10 +14,10 @@ use lemonfiber_manifest::Manifest;
 use serde::Serialize;
 
 use crate::config::Supported;
-use crate::docker::{condition, Condition, Service, State};
+use crate::docker::{Condition, Service, State, condition};
 use crate::plugin::Beside;
 
-use super::closure::{filtered, resolve, Dropped, Filtered, Plan};
+use super::closure::{Dropped, Filtered, Plan, filtered, resolve};
 
 /// Where one form stands.
 ///

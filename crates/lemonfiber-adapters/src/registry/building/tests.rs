@@ -2,8 +2,8 @@ use lemonfiber_fixtures::http::Fake;
 use lemonfiber_ports::http::Response;
 use lemonfiber_ports::registry::{Built, Image, Registry, Statement};
 
-use crate::registry::served::tests::{answered, named, serving};
 use crate::registry::Oci;
+use crate::registry::served::tests::{answered, named, serving};
 
 /// A platform's image, the layers its attestation lists, and their bodies.
 struct Platform {
@@ -174,10 +174,12 @@ async fn build_provenance_that_cannot_be_read_is_unanswerable_about_the_image() 
             "{built:?}"
         );
     }
-    assert!(Oci::new(Fake::silent())
-        .built(&caddy(&named("any")))
-        .await
-        .is_err());
+    assert!(
+        Oci::new(Fake::silent())
+            .built(&caddy(&named("any")))
+            .await
+            .is_err()
+    );
 }
 
 /// What reading the provenance beside `routes`' index at `digest` came to.
@@ -336,8 +338,8 @@ async fn an_attestation_the_index_lists_twice_is_read_once() {
 }
 
 #[tokio::test]
-async fn an_attestation_naming_no_layers_a_descriptor_naming_no_size_or_a_body_not_text_is_unreadable(
-) {
+async fn an_attestation_naming_no_layers_a_descriptor_naming_no_size_or_a_body_not_text_is_unreadable()
+ {
     let layerless = r#"{"schemaVersion":2}"#;
     let listing = |size: &str| {
         format!(

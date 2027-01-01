@@ -1,6 +1,6 @@
-use super::{chosen, Chosen, Refusal, UNDECLARED, WITHHELD};
-use crate::door::fixtures::{asking, brought, fronted, installed, service, watching};
+use super::{Chosen, Refusal, UNDECLARED, WITHHELD, chosen};
 use crate::door::Facing;
+use crate::door::fixtures::{asking, brought, fronted, installed, service, watching};
 use crate::plugin::Installed;
 use lemonfiber_manifest::Bind;
 

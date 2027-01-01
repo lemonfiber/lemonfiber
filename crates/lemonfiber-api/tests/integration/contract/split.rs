@@ -4,9 +4,9 @@ use std::collections::BTreeMap;
 
 use axum::http::Method;
 use schemars::Schema;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
-use lemonfiber_api::contract::{Contract, Events, Said, INDEX};
+use lemonfiber_api::contract::{Contract, Events, INDEX, Said};
 use lemonfiber_api::events::wire::{Audience, Nature};
 use lemonfiber_api::routing::Route;
 
@@ -165,9 +165,11 @@ fn the_index_carries_the_version_and_names_every_other_file() {
             "the index names {named} and nothing wrote it"
         );
     }
-    assert!(files
-        .get("refusals/LIFE.json")
-        .is_some_and(|listed| listed.contains("LIFE-13") && !listed.contains("ADMIT")));
+    assert!(
+        files
+            .get("refusals/LIFE.json")
+            .is_some_and(|listed| listed.contains("LIFE-13") && !listed.contains("ADMIT"))
+    );
 }
 
 /// A route served at `method` and `path`, taking no body and answering with no kind.

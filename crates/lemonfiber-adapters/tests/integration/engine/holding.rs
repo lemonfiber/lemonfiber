@@ -116,22 +116,30 @@ async fn a_network_the_engine_will_not_let_go_of_is_said_to_be_refused() {
         ],
     );
 
-    assert!(Daemon::at(&refusing.socket)
-        .removed("lemonfiber_old")
-        .await
-        .is_err());
-    assert!(Daemon::at(&kept.socket)
-        .removed("lemonfiber_old")
-        .await
-        .is_err());
-    assert!(Daemon::at(&unknown.socket)
-        .removed("lemonfiber_old")
-        .await
-        .is_err());
-    assert!(Daemon::at(&unknown.socket)
-        .networks("lemonfiber")
-        .await
-        .is_err());
+    assert!(
+        Daemon::at(&refusing.socket)
+            .removed("lemonfiber_old")
+            .await
+            .is_err()
+    );
+    assert!(
+        Daemon::at(&kept.socket)
+            .removed("lemonfiber_old")
+            .await
+            .is_err()
+    );
+    assert!(
+        Daemon::at(&unknown.socket)
+            .removed("lemonfiber_old")
+            .await
+            .is_err()
+    );
+    assert!(
+        Daemon::at(&unknown.socket)
+            .networks("lemonfiber")
+            .await
+            .is_err()
+    );
     refusing.stop().await;
     kept.stop().await;
     unknown.stop().await;

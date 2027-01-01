@@ -23,7 +23,7 @@ use std::path::{Path, PathBuf};
 
 use super::rotating::would_rotate;
 use crate::app::Ctx;
-use crate::credential::{fingerprint, Held, Propagation, Reach, Rotation, Settled};
+use crate::credential::{Held, Propagation, Reach, Rotation, Settled, fingerprint};
 use crate::error::Reason;
 use crate::journal::{Change, Kind};
 use crate::plugin::program::Starting;
@@ -124,7 +124,7 @@ async fn replacing(ctx: &Ctx, installed: &Installed, secret: &str) -> String {
     let stopping = match crate::app::project::running_with_insiders(ctx, &owners).await {
         Ok(stopping) => stopping,
         Err(why) => {
-            return format!("a real run would replace nothing, since {why}. Nothing was replaced.")
+            return format!("a real run would replace nothing, since {why}. Nothing was replaced.");
         }
     };
     let stopped = if stopping.is_empty() {
@@ -393,7 +393,7 @@ fn rewritten(
                 Beneath::Read(text) => text,
                 Beneath::Absent => return Err(format!("{} is not there", at.display())),
                 Beneath::Escaped => {
-                    return Err(format!("{} is reached through a link", at.display()))
+                    return Err(format!("{} is reached through a link", at.display()));
                 }
             };
             let replaced = crate::plugin::seeding::replaced(

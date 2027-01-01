@@ -1,7 +1,7 @@
 //! What an ask plans to ask for, read from where the title stands, the requests the
 //! service holds and what the member's own kept asks already wait for.
 
-use super::super::{planned, Plan, Planned};
+use super::super::{Plan, Planned, planned};
 use super::*;
 
 use crate::household::run::as_owner::HeldBack;

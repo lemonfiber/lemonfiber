@@ -1,7 +1,7 @@
 //! An act that held exits as a failure where a step after it did not come through, so a script
 //! does not go on as though everything followed.
 
-use super::super::{settled, shown, FAILURE};
+use super::super::{FAILURE, settled, shown};
 use super::{lifecycle, success};
 use lemonfiber_core::app::Outcome;
 use lemonfiber_core::model::{ResetReport, SettingsReport, Unsettled};

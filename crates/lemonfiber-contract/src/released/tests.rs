@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-use super::{Released, RELEASED};
+use super::{RELEASED, Released};
 use crate::documents::DIRECTORY;
 
 /// One capability, each major given with the operations it holds.

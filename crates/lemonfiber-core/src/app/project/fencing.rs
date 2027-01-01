@@ -14,7 +14,7 @@ use std::path::Path;
 
 use super::super::Ctx;
 use crate::config::store;
-use crate::fence::asking::{ran, unanswered, Engine, Gateway, Unshown};
+use crate::fence::asking::{Engine, Gateway, Unshown, ran, unanswered};
 use crate::fence::{HELD, HOLDS, MEMORY_MIB, NFTABLES_HELD};
 use crate::plugin::program::MEBIBYTE;
 use crate::ports::program::{Ended, Joined};

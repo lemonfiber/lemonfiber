@@ -3,7 +3,7 @@
 
 use lemonfiber_pinned::Https;
 use lemonfiber_ports::service::Event;
-use reqwest::header::{HeaderValue, CONTENT_TYPE};
+use reqwest::header::{CONTENT_TYPE, HeaderValue};
 
 use crate::credential::spelled_as_a_key;
 use crate::web::REQUEST_TIMEOUT;

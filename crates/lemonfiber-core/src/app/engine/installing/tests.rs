@@ -1,6 +1,6 @@
 use lemonfiber_bundled::PINNED;
 
-use super::{answer, held_back, quoted, unheld, uninstalled, InstallOffered, Offline};
+use super::{InstallOffered, Offline, answer, held_back, quoted, unheld, uninstalled};
 use crate::doctor::{Category, Finding, Verdict};
 use crate::error::{Problem, Remedy};
 use crate::plugin::{Changed, Proving, Verdict as ProofVerdict, Verification};
@@ -137,8 +137,8 @@ fn guarding() -> Offline {
 }
 
 #[tokio::test]
-async fn a_start_answering_the_offer_without_a_shape_its_install_takes_is_refused_before_it_installs(
-) {
+async fn a_start_answering_the_offer_without_a_shape_its_install_takes_is_refused_before_it_installs()
+ {
     let ctx = crate::test_support::a_context().build();
 
     let said = answer(&ctx, guarding(), Some("the-offer"), &[]).await;

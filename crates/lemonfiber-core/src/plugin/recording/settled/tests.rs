@@ -145,8 +145,10 @@ fn each_further_mount_is_served_from_an_empty_directory_of_its_own_as_install_mo
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt as _;
-        assert!(further.iter().all(|bound| std::fs::metadata(&bound.source)
-            .is_ok_and(|kind| kind.permissions().mode() & 0o777 == 0o777)));
+        assert!(further.iter().all(|bound| {
+            std::fs::metadata(&bound.source)
+                .is_ok_and(|kind| kind.permissions().mode() & 0o777 == 0o777)
+        }));
     }
     assert!(mountable(&mounted, &copy).is_err(), "each is made once");
     let Some(bare) = placed(SERVED) else {

@@ -2,7 +2,7 @@ use std::sync::Mutex;
 
 use async_trait::async_trait;
 
-use super::{check, MemberCall, KIND};
+use super::{KIND, MemberCall, check};
 use crate::alert::{Digest, Outbox};
 use crate::app::conditions::load;
 use crate::app::fixtures::{ctx_at, scratch};
@@ -125,9 +125,11 @@ fn a_call_that_succeeds_with_nothing_standing_writes_nothing() {
 
     observed(&ctx, TITLE, None);
 
-    assert!(!scratch("member-fault-untouched")
-        .join(crate::config::paths::CONDITIONS)
-        .exists());
+    assert!(
+        !scratch("member-fault-untouched")
+            .join(crate::config::paths::CONDITIONS)
+            .exists()
+    );
 }
 
 #[test]

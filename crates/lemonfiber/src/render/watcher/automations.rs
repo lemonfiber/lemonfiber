@@ -3,8 +3,8 @@
 use lemonfiber_core::app::Outcome;
 use lemonfiber_core::model::{Automation, AutomationKind, AutomationsReport, Proof, ProofState};
 
-use crate::render::news::moment;
 use crate::render::Lines;
+use crate::render::news::moment;
 
 mod automating;
 mod cleanup;

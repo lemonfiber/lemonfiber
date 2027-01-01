@@ -18,9 +18,9 @@
 
 use std::collections::BTreeSet;
 
-use crate::addressing::{named, placed, PARAMETERS, QUERY, VALUED};
-use crate::schema::{Manifest, On, Recipe, Service, Step, RUN};
 use crate::Violation;
+use crate::addressing::{PARAMETERS, QUERY, VALUED, named, placed};
+use crate::schema::{Manifest, On, RUN, Recipe, Service, Step};
 
 // Guards that look back, retries within the published bounds, and captures that read
 // a place.

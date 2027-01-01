@@ -25,13 +25,13 @@ pub(crate) use removing::backups;
 
 use crate::error::{Problem, Remedy, State};
 use crate::uninstall::{
-    against, naming, reclaimable, Backups, Manifest, Removal, Tier, Uninstall, ANOTHER_READING,
-    BESIDE, NEEDS_AGREEING,
+    ANOTHER_READING, BESIDE, Backups, Manifest, NEEDS_AGREEING, Removal, Tier, Uninstall, against,
+    naming, reclaimable,
 };
 
+use crate::app::Ctx;
 use crate::app::command::Removing;
 use crate::app::hosting::jobs::Job;
-use crate::app::Ctx;
 
 /// What a removal would come to, or what it came to.
 ///

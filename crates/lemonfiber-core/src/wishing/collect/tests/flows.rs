@@ -8,21 +8,21 @@ use lemonfiber_fixtures::http::{Answer, Fake as Transport};
 use crate::app::{Ctx, Outcome, Wishing};
 use crate::collected::store::{self, Standing};
 use crate::collected::{Medium, Unit};
-use crate::error::codes::wish::{
-    ALREADY_HERE, CANNOT_FETCH, NOTHING_LEFT, NOT_ASKABLE, NOT_A_MEMBER, NOT_A_PLACE, NOT_A_SEARCH,
-    NOT_WORKING, NO_ROOM,
-};
 use crate::error::Code;
+use crate::error::codes::wish::{
+    ALREADY_HERE, CANNOT_FETCH, NO_ROOM, NOT_A_MEMBER, NOT_A_PLACE, NOT_A_SEARCH, NOT_ASKABLE,
+    NOT_WORKING, NOTHING_LEFT,
+};
 use crate::model::{AskedReport, Became, Stands, TitleKind};
 use crate::ports::docker::{Health, Lifecycle};
 use crate::ports::service::{
     AskedWith, BookUnit, Candidate, CandidateState, Candidates, MusicUnit, Profile,
 };
-use crate::test_support::adapted::{answered, unavailable};
-use crate::test_support::collecting::{at, at_of, speaking, speaking_of, BOOKS};
-use crate::test_support::curators::MUSIC;
 use crate::test_support::Reporting;
-use crate::wishing::tests::{account, call, code, ctx_engine, house, Route};
+use crate::test_support::adapted::{answered, unavailable};
+use crate::test_support::collecting::{BOOKS, at, at_of, speaking, speaking_of};
+use crate::test_support::curators::MUSIC;
+use crate::wishing::tests::{Route, account, call, code, ctx_engine, house};
 
 pub(super) const ALBUM: Unit = Unit::Music(MusicUnit::Album);
 
@@ -376,9 +376,10 @@ async fn a_member_who_asked_for_all_they_may_is_refused() {
             at: ctx.stamp(),
             standing: Standing::Waiting,
         };
-        assert!(at
-            .as_deref()
-            .is_some_and(|at| store::filed(at, &asking).is_ok()));
+        assert!(
+            at.as_deref()
+                .is_some_and(|at| store::filed(at, &asking).is_ok())
+        );
     }
 
     let refused = asked(&ctx, "Ada", ALBUM).await;
@@ -519,9 +520,10 @@ async fn an_ask_that_cannot_be_kept_is_not_working() {
     )]);
     let ctx = ctx(&transport, "unkeepable");
     let at = crate::collected::run::kept_at(&ctx).ok();
-    assert!(at
-        .as_deref()
-        .is_some_and(|at| std::fs::create_dir_all(at.join("in-the-way")).is_ok()));
+    assert!(
+        at.as_deref()
+            .is_some_and(|at| std::fs::create_dir_all(at.join("in-the-way")).is_ok())
+    );
 
     let refused = asked(&ctx, "Ada", ALBUM).await;
 

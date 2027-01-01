@@ -3,7 +3,7 @@ use std::sync::Arc;
 use lemonfiber_fixtures::http::Fake;
 use lemonfiber_fixtures::scratch::Scratch;
 
-use super::{OpenAccountsCheck, CHECK};
+use super::{CHECK, OpenAccountsCheck};
 use crate::accesses::{Accesses, Answered, Chosen, Tried, Way};
 use crate::app::Ctx;
 use crate::config::paths::{ACCESSES, INVITATIONS};
@@ -224,11 +224,13 @@ async fn accounts_held_outside_the_stack_are_said_once_to_be_untold() {
 
     let found = found(&ctx).await;
 
-    let [Finding {
-        check,
-        verdict: Verdict::Skipped { reason },
-        ..
-    }] = found.as_slice()
+    let [
+        Finding {
+            check,
+            verdict: Verdict::Skipped { reason },
+            ..
+        },
+    ] = found.as_slice()
     else {
         unreachable!("the accounts are said once: {found:?}")
     };

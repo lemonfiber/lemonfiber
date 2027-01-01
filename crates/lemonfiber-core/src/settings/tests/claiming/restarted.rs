@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use lemonfiber_fixtures::http::{Answer, Fake};
 
-use super::{asked_at, claimed, claiming, entered, Machine, ADAPTER, CLAIM, OWNER, READY};
+use super::{ADAPTER, CLAIM, Machine, OWNER, READY, asked_at, claimed, claiming, entered};
 use crate::error::codes::life::UNCLAIMED_STOPPED;
 use crate::seed::State;
 

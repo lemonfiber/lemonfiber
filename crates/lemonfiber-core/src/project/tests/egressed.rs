@@ -1,12 +1,12 @@
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
-use lemonfiber_manifest::container::egressed::{Egress, Host, Opens};
 use lemonfiber_manifest::container::Posture;
+use lemonfiber_manifest::container::egressed::{Egress, Host, Opens};
 use serde_norway::Value as Yaml;
 
-use super::super::{generated, Project, Reading, UNEGRESSED};
+use super::super::{Project, Reading, UNEGRESSED, generated};
 use super::{carried, entry, environment, ports, sequence, text};
-use crate::egress::{Unegressed, BYPASS, HOSTS, HOST_ADDRESSES, OPEN, PROXY};
+use crate::egress::{BYPASS, HOST_ADDRESSES, HOSTS, OPEN, PROXY, Unegressed};
 use crate::plugin::Installed;
 use crate::test_support::{a_placed, an_installed};
 use crate::wiring::Chosen;
@@ -291,10 +291,12 @@ fn nothing_of_a_service_declaring_egress_is_published_and_it_is_on_internal_netw
                     .is_some_and(|held| held.internal)),
                 "{posture:?}: {on:?}"
             );
-            assert!(installed
-                .services
-                .iter()
-                .all(|placed| placed.published().is_none() && placed.ports().next().is_none()));
+            assert!(
+                installed
+                    .services
+                    .iter()
+                    .all(|placed| placed.published().is_none() && placed.ports().next().is_none())
+            );
         }
     }
     let mut installed = egressed("lookup", Posture::Standard);

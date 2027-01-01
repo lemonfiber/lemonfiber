@@ -14,7 +14,7 @@ use lemonfiber_fixtures::http::Fake;
 use lemonfiber_fixtures::support::FixedRandom;
 use lemonfiber_testing::adapted::{answered, path_of, refusing, taken};
 use lemonfiber_testing::curators::TELEVISION;
-use lemonfiber_testing::guards::{with_gate, Gate};
+use lemonfiber_testing::guards::{Gate, with_gate};
 use lemonfiber_testing::indexer::INDEXER;
 use lemonfiber_testing::requests::REQUESTS;
 use lemonfiber_testing::{media, subtitles};

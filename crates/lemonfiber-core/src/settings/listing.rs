@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 
-use lemonfiber_manifest::container::NAMESPACED;
 use lemonfiber_manifest::Manifest;
+use lemonfiber_manifest::container::NAMESPACED;
 
 use crate::app::Ctx;
 use crate::model::{SecretFrom, SecretRead, SettingChange, SettingRead, SettingsReport};
@@ -9,7 +9,7 @@ use crate::plugin::{Holding, Installed};
 
 use super::readers::{self, Readers};
 use super::recorded::Recorded;
-use super::{legacy, own, Resolved, Source};
+use super::{Resolved, Source, legacy, own};
 
 pub(super) fn report(
     ctx: &Ctx,

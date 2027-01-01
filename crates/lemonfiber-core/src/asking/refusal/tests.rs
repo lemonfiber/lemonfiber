@@ -1,7 +1,7 @@
 use super::{
+    NEVER_HERE, NO_LIMIT, NO_REASON, NOBODY, NOT_WAITING, NOTHING_AGREED, TOO_SOON, UNREACHABLE,
     no_limit_named, no_reason_given, nobody_called, not_held_there, nothing_agreed,
-    nothing_to_decide, sooner_than_the_reminder, unreachable, NEVER_HERE, NOBODY, NOTHING_AGREED,
-    NOT_WAITING, NO_LIMIT, NO_REASON, TOO_SOON, UNREACHABLE,
+    nothing_to_decide, sooner_than_the_reminder, unreachable,
 };
 use crate::error::Severity;
 

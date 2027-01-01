@@ -8,7 +8,7 @@ use std::collections::BTreeSet;
 
 use serde::Deserialize;
 
-use crate::{Pin, Refused, Stage, DIGEST_PREFIX};
+use crate::{DIGEST_PREFIX, Pin, Refused, Stage};
 
 /// One copy of a plugin that the bundle of an earlier release pinned.
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -3,8 +3,8 @@
 use async_trait::async_trait;
 
 use super::{Category, Check, Finding, Reported, Verdict};
-use crate::accesses::{on_record, OnRecord};
-use crate::app::{members, Ctx};
+use crate::accesses::{OnRecord, on_record};
+use crate::app::{Ctx, members};
 use crate::error::codes::open::RIGHT_OWED;
 use crate::error::{Problem, Remedy};
 use crate::instant::Instant;

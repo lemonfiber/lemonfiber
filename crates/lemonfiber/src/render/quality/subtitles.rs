@@ -5,8 +5,8 @@ use lemonfiber_core::model::{
 };
 use lemonfiber_core::ports::service::{MissingSubtitles, SubtitleProviderState, SubtitledItem};
 
-use crate::render::news::moment;
 use crate::render::Lines;
+use crate::render::news::moment;
 
 #[cfg(test)]
 mod tests;

@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 pub use lemonfiber_contract::adapter::KEY_LIMIT;
 use lemonfiber_contract::adapter::{
-    minted_email, KEY_MARKS, PASSWORD_MARKS, UPSTREAM_FILE, UPSTREAM_PASSWORD, UPSTREAM_USERNAME,
+    KEY_MARKS, PASSWORD_MARKS, UPSTREAM_FILE, UPSTREAM_PASSWORD, UPSTREAM_USERNAME, minted_email,
 };
 
 /// Where the key every call presents comes from.

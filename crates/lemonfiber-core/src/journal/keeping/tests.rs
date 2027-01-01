@@ -1,4 +1,4 @@
-use super::{horizon, kept, runs, RUNS_KEPT};
+use super::{RUNS_KEPT, horizon, kept, runs};
 use crate::instant::Instant;
 use crate::journal::{Change, Kind};
 

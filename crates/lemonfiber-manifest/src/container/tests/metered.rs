@@ -2,7 +2,7 @@
 //! query names bare.
 
 use super::super::Metrics;
-use super::{plain, wrong, NONE};
+use super::{NONE, plain, wrong};
 
 fn metered_wrong(metrics: &Metrics) -> Vec<String> {
     let none = NONE;

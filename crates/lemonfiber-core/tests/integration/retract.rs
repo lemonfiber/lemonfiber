@@ -14,18 +14,18 @@ use std::path::Path;
 use std::sync::Arc;
 
 use crate::common;
-use lemonfiber_core::app::{diagnose, dispatch, Command, Ctx};
-use lemonfiber_core::config::paths::Paths;
+use lemonfiber_core::app::{Command, Ctx, diagnose, dispatch};
 use lemonfiber_core::config::Settings;
+use lemonfiber_core::config::paths::Paths;
 use lemonfiber_core::doctor::{Category, Narrowing};
 use lemonfiber_core::error::withheld::REDACTED;
 use lemonfiber_core::instant::Instant;
 use lemonfiber_core::journal::{Change, Kind};
-use lemonfiber_core::repair::run::retract;
 use lemonfiber_core::repair::OPERATION;
+use lemonfiber_core::repair::run::retract;
 use lemonfiber_fixtures::files::Files;
 use lemonfiber_fixtures::http::{Answer, Fake};
-use lemonfiber_testing::curators::{curating, refusing, taken, TELEVISION};
+use lemonfiber_testing::curators::{TELEVISION, curating, refusing, taken};
 
 /// Where this test's records live, in a scratch directory of its own.
 fn scratch(name: &str) -> lemonfiber_fixtures::scratch::Scratch {

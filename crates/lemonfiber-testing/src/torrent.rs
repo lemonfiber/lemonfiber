@@ -19,8 +19,8 @@ use lemonfiber_core::ports::service::Download;
 use lemonfiber_fixtures::http::Answer;
 use lemonfiber_fixtures::support::Reporting;
 
+use super::adapted::{Adapted, PORT, path_of};
 pub use super::adapted::{answered, refusing, taken, unavailable};
-use super::adapted::{path_of, Adapted, PORT};
 
 /// The plugin the torrent client moved into.
 pub const PLUGIN: &str = "qbittorrent";

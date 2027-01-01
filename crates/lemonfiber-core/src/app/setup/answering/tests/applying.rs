@@ -11,11 +11,13 @@ fn interrupted(paths: &Paths) {
         phase: Phase::Applying,
         ..Progress::default()
     };
-    assert!(store::write(
-        &paths.setup_progress(),
-        &serde_json::to_string(&stopped).unwrap_or_default()
-    )
-    .is_ok());
+    assert!(
+        store::write(
+            &paths.setup_progress(),
+            &serde_json::to_string(&stopped).unwrap_or_default()
+        )
+        .is_ok()
+    );
     let written = Change {
         at: Instant::from_seconds(1),
         operation: "setup".to_owned(),
@@ -26,11 +28,13 @@ fn interrupted(paths: &Paths) {
             current: "/srv".to_owned(),
         },
     };
-    assert!(store::write(
-        &paths.journal(),
-        &serde_json::to_string(&written).unwrap_or_default()
-    )
-    .is_ok());
+    assert!(
+        store::write(
+            &paths.journal(),
+            &serde_json::to_string(&written).unwrap_or_default()
+        )
+        .is_ok()
+    );
 }
 
 #[tokio::test]
@@ -160,11 +164,13 @@ async fn rolling_back_undoes_what_was_written_and_applies_the_answers_again() {
     let saved = crate::app::setup::progress_at(&paths.setup_progress());
     let mut progress = saved.unwrap_or_default();
     progress.phase = Phase::Applying;
-    assert!(store::write(
-        &paths.setup_progress(),
-        &serde_json::to_string(&progress).unwrap_or_default()
-    )
-    .is_ok());
+    assert!(
+        store::write(
+            &paths.setup_progress(),
+            &serde_json::to_string(&progress).unwrap_or_default()
+        )
+        .is_ok()
+    );
 
     let report = walked(&context, SetupAction::Recover(Choice::RollBack)).await;
 
@@ -185,11 +191,13 @@ async fn resuming_carries_the_apply_forward_from_the_answers_it_kept() {
     let saved = crate::app::setup::progress_at(&paths.setup_progress());
     let mut progress = saved.unwrap_or_default();
     progress.phase = Phase::Applying;
-    assert!(store::write(
-        &paths.setup_progress(),
-        &serde_json::to_string(&progress).unwrap_or_default()
-    )
-    .is_ok());
+    assert!(
+        store::write(
+            &paths.setup_progress(),
+            &serde_json::to_string(&progress).unwrap_or_default()
+        )
+        .is_ok()
+    );
 
     let report = walked(&context, SetupAction::Recover(Choice::Resume)).await;
 
@@ -245,12 +253,14 @@ async fn a_rehearsed_way_out_of_a_half_written_apply_leaves_it_half_written() {
 async fn a_way_out_of_an_apply_that_never_stopped_is_refused() {
     let (_scratch, paths) = scratch("nothing-to-recover");
     let context = ctx(&paths);
-    assert!(setup(
-        &context,
-        SetupAction::Answer(Answer::Protocols(Protocols::both()))
-    )
-    .await
-    .is_ok());
+    assert!(
+        setup(
+            &context,
+            SetupAction::Answer(Answer::Protocols(Protocols::both()))
+        )
+        .await
+        .is_ok()
+    );
 
     assert_eq!(
         refused(&context, SetupAction::Recover(Choice::StartOver)).await,
@@ -311,12 +321,14 @@ async fn a_rehearsed_apply_reports_the_plan_and_writes_none_of_it() {
 async fn a_rehearsed_apply_is_refused_before_review_the_way_a_real_one_is() {
     let (_scratch, paths) = scratch("rehearsed-early");
     let rehearsing = ctx(&paths).rehearsing();
-    assert!(setup(
-        &rehearsing,
-        SetupAction::Answer(Answer::Protocols(Protocols::both()))
-    )
-    .await
-    .is_ok());
+    assert!(
+        setup(
+            &rehearsing,
+            SetupAction::Answer(Answer::Protocols(Protocols::both()))
+        )
+        .await
+        .is_ok()
+    );
 
     assert_eq!(
         refused(&rehearsing, SetupAction::Apply).await,

@@ -5,14 +5,14 @@ use std::sync::Arc;
 
 use lemonfiber_contract::Contracted;
 
+use super::super::Recorder;
 use super::super::addressed::Addressed;
 use super::super::discovering::Discovering;
 use super::super::fenced::Fences;
 use super::super::joined;
 use super::super::served::{answering, healthy};
-use super::super::Recorder;
 use super::preparing::Prepared;
-use super::rehearsing::{rehearsed, REHEARSAL};
+use super::rehearsing::{REHEARSAL, rehearsed};
 use super::{Asking, Faulted, Fronting};
 use crate::fence::Pass;
 use crate::plugin::container::LOOPBACK;

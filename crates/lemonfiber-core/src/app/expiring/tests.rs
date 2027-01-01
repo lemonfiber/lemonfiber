@@ -6,12 +6,12 @@ use std::time::Duration;
 
 use lemonfiber_fixtures::http::{Answer, Fake as Transport};
 
-use super::{agreeing, closing, expiring, overdue, standing, why, Arranged, CameTo, Expiry};
+use super::{Arranged, CameTo, Expiry, agreeing, closing, expiring, overdue, standing, why};
 use crate::app::Ctx;
 use crate::config::Settings;
-use crate::instant::{Instant, DAY};
+use crate::instant::{DAY, Instant};
 use crate::ports::service::{Address, HouseholdRequest};
-use crate::test_support::requests::{self, answered, intake, refusing, taken, REQUESTS};
+use crate::test_support::requests::{self, REQUESTS, answered, intake, refusing, taken};
 use crate::test_support::{a_context, a_password, env_at};
 
 /// A moment the calendar holds, for these requests to have been asked at: 2026-08-17T21:04:09.
@@ -565,9 +565,10 @@ async fn a_rehearsed_run_closes_nothing() {
 async fn asks_the_core_keeps_that_cannot_be_read_are_a_wake_missed_and_said_why() {
     let ctx = ctx("unreadable-asks");
     let at = crate::collected::run::kept_at(&ctx).ok();
-    assert!(at
-        .as_deref()
-        .is_some_and(|at| std::fs::write(at, "not the asks").is_ok()));
+    assert!(
+        at.as_deref()
+            .is_some_and(|at| std::fs::write(at, "not the asks").is_ok())
+    );
     let mut came_to = CameTo::default();
 
     super::swept(&ctx, 30, &mut came_to).await;
@@ -593,9 +594,11 @@ async fn a_look_whose_settings_cannot_be_read_came_to_nothing() {
     let came_to = closing(&ctx, 30, Duration::ZERO).await;
 
     assert_eq!((came_to.closed, came_to.missed), (0, 1));
-    assert!(came_to
-        .why
-        .is_some_and(|why| why.starts_with("Your settings at")));
+    assert!(
+        came_to
+            .why
+            .is_some_and(|why| why.starts_with("Your settings at"))
+    );
 }
 
 /// What the clock keeps of a wake names neither who asked, nor what for, nor a credential.

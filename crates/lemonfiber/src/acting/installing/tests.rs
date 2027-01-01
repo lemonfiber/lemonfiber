@@ -5,9 +5,9 @@ use lemonfiber_core::app::{Command, InstallOffered, InstallsAgreed};
 
 use lemonfiber_core::app::Outcome;
 
-use super::{installing, started, Press, Stage, Taken, Wanted};
-use crate::acting::offer::tests::offering;
+use super::{Press, Stage, Taken, Wanted, installing, started};
 use crate::acting::Acting;
+use crate::acting::offer::tests::offering;
 use crate::render::fixtures::a_lifecycle;
 
 /// A start of the whole stack, as the dashboard takes it.

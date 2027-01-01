@@ -21,5 +21,5 @@ pub mod subtitles;
 pub mod torrent;
 pub mod usenet;
 
-pub use context::{a_context, a_live_context, nowhere, repository_stack, Context, Holds};
+pub use context::{Context, Holds, a_context, a_live_context, nowhere, repository_stack};
 pub use placeholder::a_word;

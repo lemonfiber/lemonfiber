@@ -1,11 +1,12 @@
 use super::{
-    cap::{Cap, Metered, Reached, WhenExceeded, CRAWL},
+    Declared, Measured, Reading, Resolved, Restraint, UNTOUCHED,
+    cap::{CRAWL, Cap, Metered, Reached, WhenExceeded},
     capacity::{Capacity, Source},
     holding::{Answer, Held, Holding},
     limit::Limit,
     respite::Respite,
     rhythm::{Period, Rhythm},
-    weigh, Declared, Measured, Reading, Resolved, Restraint, UNTOUCHED,
+    weigh,
 };
 
 /// A moment every case here reads against.
@@ -264,9 +265,11 @@ fn an_override_outranks_the_schedule_because_it_is_what_is_happening_now() {
     });
     let shared = weigh(&lifted);
     assert_eq!(shared.restraint, Restraint::Overridden);
-    assert!(shared
-        .respite_says
-        .is_some_and(|said| said.contains("come back on their own")));
+    assert!(
+        shared
+            .respite_says
+            .is_some_and(|said| said.contains("come back on their own"))
+    );
 }
 
 #[test]
@@ -277,9 +280,11 @@ fn an_override_that_ran_out_stops_outranking_anything_and_still_reports() {
     });
     let shared = weigh(&expired);
     assert_eq!(shared.restraint, Restraint::ScheduledActive);
-    assert!(shared
-        .respite_says
-        .is_some_and(|said| said.contains("came back")));
+    assert!(
+        shared
+            .respite_says
+            .is_some_and(|said| said.contains("came back"))
+    );
 }
 
 #[test]
@@ -305,8 +310,10 @@ fn only_a_client_nothing_was_holding_back_has_measured_the_line() {
         },
         pulling: None,
     };
-    assert!(super::observed(&[free], NOW, false)
-        .is_some_and(|seen| seen.down == 20 * 1024 * 1024 && seen.up == 2 * 1024 * 1024));
+    assert!(
+        super::observed(&[free], NOW, false)
+            .is_some_and(|seen| seen.down == 20 * 1024 * 1024 && seen.up == 2 * 1024 * 1024)
+    );
 
     // A rate measured under a limit is a measurement of the limit. Recording
     // it would talk a throttled stack down to a tenth of its own connection,
@@ -358,11 +365,13 @@ fn a_declared_limit_of_none_at_all_is_not_a_limited_line() {
         ..Declared::default()
     };
     assert!(!declared.limited());
-    assert!(Declared {
-        down: Some(Limit::Share(50)),
-        ..Declared::default()
-    }
-    .limited());
+    assert!(
+        Declared {
+            down: Some(Limit::Share(50)),
+            ..Declared::default()
+        }
+        .limited()
+    );
 }
 
 #[test]

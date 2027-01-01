@@ -5,7 +5,7 @@
 use std::ops::ControlFlow;
 
 use super::installing::Brought;
-use super::{installing, keeps_running, readied, starts, unheld, Readied};
+use super::{Readied, installing, keeps_running, readied, starts, unheld};
 use crate::app::Ctx;
 use crate::error::Problem;
 use crate::model::LifecycleReport;

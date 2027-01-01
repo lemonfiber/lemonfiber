@@ -283,16 +283,16 @@ async fn tried(
 ) -> Result<LifecycleReport, Box<Problem>> {
     let ctx = &ctx.clone().by_itself();
     let waiting = super::engine::without_waiting(ctx, forms).await?;
-    if let Some((started, offline)) = &waiting {
-        if started.is_empty() {
-            let mut report = nothing_started(&format!(
-                "{} waits for its install from this build",
-                super::engine::plugins_of(offline)
-            ));
-            report.installing.clone_from(&offline.installs);
-            report.offer.clone_from(&offline.offer);
-            return Ok(report);
-        }
+    if let Some((started, offline)) = &waiting
+        && started.is_empty()
+    {
+        let mut report = nothing_started(&format!(
+            "{} waits for its install from this build",
+            super::engine::plugins_of(offline)
+        ));
+        report.installing.clone_from(&offline.installs);
+        report.offer.clone_from(&offline.offer);
+        return Ok(report);
     }
     let action = waiting
         .as_ref()
@@ -395,8 +395,7 @@ fn waits(report: &LifecycleReport) -> String {
 }
 
 /// What a part left waiting for its install costs while it waits.
-const WAITING_COSTS: &str =
-    "the rest of the stack is back, and what the waiting part fills stays unfilled until the \
+const WAITING_COSTS: &str = "the rest of the stack is back, and what the waiting part fills stays unfilled until the \
      install is agreed to";
 
 /// What the trust checks found of the tunnel after the stack came back.
@@ -457,13 +456,11 @@ fn raised(ctx: &Ctx, said: &str, means: &str) {
 }
 
 /// What a machine that restarted without its stack costs the operator.
-const NOTHING_CAME_BACK: &str =
-    "nothing has been running since this machine started — no downloads, no imports, and \
+const NOTHING_CAME_BACK: &str = "nothing has been running since this machine started — no downloads, no imports, and \
      nothing to watch";
 
 /// What a stack that came back without a proven tunnel costs.
-const TUNNEL_UNPROVEN: &str =
-    "the stack is back but its tunnel is not established, so the download client's traffic \
+const TUNNEL_UNPROVEN: &str = "the stack is back but its tunnel is not established, so the download client's traffic \
      cannot be assumed to be protected";
 
 /// Put what this boot came to into the store the next interaction reads.

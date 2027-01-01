@@ -1,6 +1,6 @@
 use super::{assert_unquoted, left, told, why};
-use crate::app::putting_back::{Noted, Reversal};
 use crate::app::Outcome;
+use crate::app::putting_back::{Noted, Reversal};
 use crate::credential::{
     Given, GrantState, Granted, Inventory, Propagation, Revoked, Rotation, Settled,
 };

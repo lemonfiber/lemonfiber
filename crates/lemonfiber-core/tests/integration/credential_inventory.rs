@@ -21,8 +21,8 @@ use std::sync::Arc;
 
 use crate::common;
 use common::stack::project;
-use lemonfiber_core::app::{dispatch, Asking, Command, Ctx, Outcome};
-use lemonfiber_core::config::{store, Protocols, Settings};
+use lemonfiber_core::app::{Asking, Command, Ctx, Outcome, dispatch};
+use lemonfiber_core::config::{Protocols, Settings, store};
 use lemonfiber_core::credential::Inventory;
 use lemonfiber_core::ports::filesystem::FileSystem;
 use lemonfiber_core::ports::http::Http;

@@ -64,11 +64,13 @@ async fn an_upstream_whose_directory_is_reached_through_a_link_is_not_started_ag
     ctx.settings.stack_dir = Some(project.clone());
     ctx.settings.env_file = Some(env.to_path_buf());
     lemonfiber_fixtures::scratch::linked_away(&project, "sonarr");
-    assert!(std::fs::write(
-        project.join(crate::project::FILE),
-        "services:\n  sonarr:\n    volumes:\n      - ./config/sonarr:/config\n",
-    )
-    .is_ok());
+    assert!(
+        std::fs::write(
+            project.join(crate::project::FILE),
+            "services:\n  sonarr:\n    volumes:\n      - ./config/sonarr:/config\n",
+        )
+        .is_ok()
+    );
     let restarted = super::super::proving::Restarted {
         ctx: &ctx,
         stack: &project,
@@ -126,11 +128,13 @@ async fn restarting_severed(
     ctx.settings.stack_dir = Some(project.clone());
     ctx.settings.env_file = Some(env.to_path_buf());
     assert!(std::fs::create_dir_all(&project).is_ok());
-    assert!(std::fs::write(
-        project.join(crate::project::FILE),
-        "services:\n  sonarr:\n    image: sonarr:1\n",
-    )
-    .is_ok());
+    assert!(
+        std::fs::write(
+            project.join(crate::project::FILE),
+            "services:\n  sonarr:\n    image: sonarr:1\n",
+        )
+        .is_ok()
+    );
     let networks = lemonfiber_fixtures::networked::Networked::none();
     networks.starting_on("id-sonarr", "lemonfiber_own__sonarr");
     ctx.seams.networks = networks;

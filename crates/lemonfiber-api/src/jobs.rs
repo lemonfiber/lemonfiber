@@ -63,9 +63,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use axum::http::StatusCode;
-use lemonfiber_core::app::{dispatch, Command, Ctx};
-use lemonfiber_core::model::kind::ERROR;
+use lemonfiber_core::app::{Command, Ctx, dispatch};
 use lemonfiber_core::model::Envelope;
+use lemonfiber_core::model::kind::ERROR;
 use lemonfiber_error::Problem;
 
 pub use answering::{accepted, routes};

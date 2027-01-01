@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 
 use super::paths;
-use crate::backup::{destinations, plan, restored_areas, Grounds, Item, Scope};
+use crate::backup::{Grounds, Item, Scope, destinations, plan, restored_areas};
 use crate::config::paths::Paths;
 
 const OWN: &str = "/srv/their-stack";

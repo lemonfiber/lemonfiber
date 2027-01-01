@@ -1,12 +1,12 @@
 use std::collections::BTreeMap;
 
-use lemonfiber_core::app::needing::{Needed, NEEDED};
+use lemonfiber_core::app::needing::{NEEDED, Needed};
 use lemonfiber_core::app::standing::{Act, StackStanding};
 use lemonfiber_core::keys::Scope;
 use lemonfiber_error::codes::stack::SERVICE_MARKED;
 use lemonfiber_error::household::{FAULT, FAULT_REMEDY};
 
-use super::super::{declared, served_at, Standing};
+use super::super::{Standing, declared, served_at};
 use super::stalled;
 use crate::admission::Caller;
 
@@ -86,8 +86,10 @@ fn only_a_member_is_told_which_of_their_acts_is_stalled() {
         &Caller::Member("ana".to_owned()),
     );
     assert_eq!(quiet.stalled, Vec::new());
-    assert!(serde_json::to_value(&quiet)
-        .ok()
-        .and_then(|answered| answered.get("stalled").cloned())
-        .is_none());
+    assert!(
+        serde_json::to_value(&quiet)
+            .ok()
+            .and_then(|answered| answered.get("stalled").cloned())
+            .is_none()
+    );
 }

@@ -137,12 +137,11 @@ impl EnvFile {
                 raw,
                 ..
             } = line
+                && k == key
             {
-                if k == key {
-                    value.clone_into(v);
-                    *raw = quoted::written(value);
-                    return;
-                }
+                value.clone_into(v);
+                *raw = quoted::written(value);
+                return;
             }
         }
 

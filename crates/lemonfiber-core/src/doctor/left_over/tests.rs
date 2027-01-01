@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use lemonfiber_fixtures::support::Reporting;
 
-use super::{LeftOverCheck, CHECK};
+use super::{CHECK, LeftOverCheck};
 use crate::doctor::{Category, Check, Verdict};
 use crate::error::codes::stack::LEFT_OVER;
 use crate::ports::docker::{Health, Lifecycle};

@@ -3,7 +3,7 @@ use lemonfiber_core::keys::Scope;
 
 use lemonfiber_core::keys::Minter;
 
-use super::{keeper, proof, Collecting, Minting, Proof};
+use super::{Collecting, Minting, Proof, keeper, proof};
 use crate::admission::{Caller, Keyed};
 use crate::guard::Presented;
 

@@ -208,13 +208,15 @@ fn a_grant_lapsing_before_an_act_ends_with_it_once() {
         1
     );
     assert!(lapsing_across(&ctx, &stack, (&stale, &[]), (&chosen, &chosen)).is_empty());
-    assert!(lapsing_across(
-        &ctx,
-        &stack,
-        (&stale, &holding(&["sonarr"])),
-        (&chosen, &chosen)
-    )
-    .is_empty());
+    assert!(
+        lapsing_across(
+            &ctx,
+            &stack,
+            (&stale, &holding(&["sonarr"])),
+            (&chosen, &chosen)
+        )
+        .is_empty()
+    );
 }
 
 /// **A grant lapsed before an act ends with it though the act brings its service back.**
@@ -391,14 +393,16 @@ fn a_third_party_usenet_client_asks_for_the_operators_login() {
         the_login_granted(None).approval(crate::test_support::usenet::PLUGIN),
         "USENET_PASS@sabnzbd"
     );
-    assert!(asked(
-        &ctx,
-        &stack,
-        &[],
-        &client,
-        crate::plugin::first_party::EMBEDDED
-    )
-    .is_empty());
+    assert!(
+        asked(
+            &ctx,
+            &stack,
+            &[],
+            &client,
+            crate::plugin::first_party::EMBEDDED
+        )
+        .is_empty()
+    );
 }
 
 /// **An operator's grant ends once its plugin fills nothing it is handed for.** The

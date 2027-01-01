@@ -3,13 +3,13 @@ use std::sync::Arc;
 use lemonfiber_fixtures::http::Answer;
 
 use super::{
-    secured, secured_as, secured_by, securing_installed, would_restart, Secured, UNANSWERED,
-    UNCONTROLLED, UNTAKEN,
+    Secured, UNANSWERED, UNCONTROLLED, UNTAKEN, secured, secured_as, secured_by,
+    securing_installed, would_restart,
 };
 use crate::journal::Kind;
 use crate::plugin::Installed;
 use crate::test_support::egress::{
-    answering, asked, fillers, guard, machine, ran, restarts, GUARD, PLUGIN,
+    GUARD, PLUGIN, answering, asked, fillers, guard, machine, ran, restarts,
 };
 use crate::wiring::Fillers;
 
@@ -114,10 +114,11 @@ async fn a_guard_refusing_it_is_said_not_to_have_taken_it_up() {
     let came = secured(&ctx, &fillers(&ctx, &[guard()])).await;
 
     assert!(matches!(&came, Some(Secured::Untaken { .. })), "{came:?}");
-    assert!(came
-        .as_ref()
-        .map(Secured::said)
-        .is_some_and(|said| said.starts_with(UNTAKEN)));
+    assert!(
+        came.as_ref()
+            .map(Secured::said)
+            .is_some_and(|said| said.starts_with(UNTAKEN))
+    );
     assert_eq!(restarts(&runner), 0);
 }
 

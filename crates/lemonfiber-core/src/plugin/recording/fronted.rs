@@ -15,7 +15,7 @@ use lemonfiber_manifest::container::Secret;
 use lemonfiber_plugin::Health;
 use serde_json::Value;
 
-use super::asked::{answered, kept, Item, Service};
+use super::asked::{Item, Service, answered, kept};
 use super::fenced::Fences;
 use super::issued::{issued, redacted};
 use super::scrubbed::Scrub;
@@ -25,14 +25,14 @@ use crate::plugin::conforming::ASKED_WITH;
 use crate::plugin::installed::Placed;
 use crate::plugin::program::{Starting, Throwaway};
 use crate::plugin::recorded::{Answer, Asked};
-use crate::ports::http::{Http, Method, Request, Response, JSON};
+use crate::ports::http::{Http, JSON, Method, Request, Response};
 use crate::ports::serving::Served;
 use filling::Filling;
 use preparing::Prepared;
 use rehearsing::rehearsal;
 use serving::{parties, serves};
 use speaking::{contracts, fixture, named};
-use started::{came_up, fenced, Reached};
+use started::{Reached, came_up, fenced};
 use tapped::Tapped;
 
 mod claiming;
@@ -282,7 +282,7 @@ impl Asking<'_> {
                     step,
                     self.fences.why(WAITING, why).await,
                     made,
-                ))
+                ));
             }
         };
         if self.recorder.taking.check {

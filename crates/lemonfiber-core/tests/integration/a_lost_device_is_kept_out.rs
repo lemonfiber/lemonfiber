@@ -11,7 +11,7 @@ use lemonfiber_testing::guards::DECLINE;
 use lemonfiber_testing::requests::REQUESTS;
 use lemonfiber_testing::{media, requests};
 
-use crate::common::losing::{lost_by_record, Home};
+use crate::common::losing::{Home, lost_by_record};
 
 /// The code `refused` carries and every command its remedies name.
 fn told(refused: Result<Invitation, Box<Problem>>) -> (String, Vec<String>) {

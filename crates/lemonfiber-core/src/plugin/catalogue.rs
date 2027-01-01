@@ -15,7 +15,7 @@
 
 use serde::Deserialize;
 
-use super::provenance::{decoded, Key};
+use super::provenance::{Key, decoded};
 
 /// Where the newest catalogue release's index is fetched from.
 ///

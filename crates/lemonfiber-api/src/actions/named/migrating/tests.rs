@@ -1,4 +1,4 @@
-use super::{about_a_setup_already_here, named, EVERY};
+use super::{EVERY, about_a_setup_already_here, named};
 use crate::actions::named::OFFERED;
 
 /// The names a browser may ask for and the modes the survey offers are one list.

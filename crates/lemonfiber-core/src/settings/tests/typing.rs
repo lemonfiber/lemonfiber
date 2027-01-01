@@ -5,8 +5,8 @@ use std::sync::Arc;
 
 use lemonfiber_fixtures::support::Recording;
 
-use super::changing::{machine, running, Machine};
-use super::reaching::{refused_as_unreached, registered, CROSSING};
+use super::changing::{Machine, machine, running};
+use super::reaching::{CROSSING, refused_as_unreached, registered};
 use crate::credential::{Propagation, Reach};
 use crate::error::Problem;
 use crate::model::ConfigReport;
@@ -47,12 +47,14 @@ fn reading(name: &str, inside: bool) -> Machine {
     crate::test_support::recorded_as(&machine.env, CROSSING, HELD);
     assert!(crate::config::store::write(&file(&machine), &format!("SONARR_KEY={HELD}\n")).is_ok());
     if inside {
-        assert!(std::fs::write(
-            &machine.document,
-            "services:\n  reader:\n    image: reader:1\n  inner:\n    image: inner:1\n    \
+        assert!(
+            std::fs::write(
+                &machine.document,
+                "services:\n  reader:\n    image: reader:1\n  inner:\n    image: inner:1\n    \
              network_mode: service:reader\n",
-        )
-        .is_ok());
+            )
+            .is_ok()
+        );
     }
     machine
 }

@@ -5,8 +5,8 @@
 use lemonfiber_contract::capabilities::identity::source;
 use lemonfiber_contract::capabilities::owner::claim;
 
-use crate::schema::{Manifest, Service};
 use crate::Violation;
+use crate::schema::{Manifest, Service};
 
 /// Whether `service` declaring `accounts_in` is one a speaker of `owner.claim@1` among the
 /// services of `manifest` claims, and whether each service it names is another of them that

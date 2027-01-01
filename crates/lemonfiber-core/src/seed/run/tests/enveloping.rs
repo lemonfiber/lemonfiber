@@ -1,7 +1,7 @@
 //! The stream guard, applied the envelope it enforces over its contract, and the pass
 //! service told the media server's live-stream paths.
 
-use super::super::enveloping::{seed_envelope, ENVELOPE, LIVE};
+use super::super::enveloping::{ENVELOPE, LIVE, seed_envelope};
 use super::*;
 use crate::pass::{File, PINNED, SERVICE};
 use crate::project::entry::CONFIGURATION_TREE;
@@ -339,22 +339,26 @@ async fn nothing_is_said_where_nothing_guards_or_nothing_serves() {
     );
     let unserved = unspoken(&project, None, false);
 
-    assert!(seed_envelope(
-        &ctx,
-        &unguarded,
-        Some(&project),
-        &std::collections::BTreeSet::new()
-    )
-    .await
-    .is_empty());
-    assert!(seed_envelope(
-        &ctx,
-        &unserved,
-        Some(&project),
-        &std::collections::BTreeSet::new()
-    )
-    .await
-    .is_empty());
+    assert!(
+        seed_envelope(
+            &ctx,
+            &unguarded,
+            Some(&project),
+            &std::collections::BTreeSet::new()
+        )
+        .await
+        .is_empty()
+    );
+    assert!(
+        seed_envelope(
+            &ctx,
+            &unserved,
+            Some(&project),
+            &std::collections::BTreeSet::new()
+        )
+        .await
+        .is_empty()
+    );
     assert!(http.requests().is_empty());
 }
 
@@ -364,14 +368,16 @@ async fn a_guard_speaking_no_contract_beside_no_pass_service_needs_no_declaratio
     let (ctx, project) = machine("envelope-unneeded", Arc::clone(&http), false);
     let fillers = unspoken(&project, media::moved(), true);
 
-    assert!(seed_envelope(
-        &ctx,
-        &fillers,
-        Some(&project),
-        &std::collections::BTreeSet::new()
-    )
-    .await
-    .is_empty());
+    assert!(
+        seed_envelope(
+            &ctx,
+            &fillers,
+            Some(&project),
+            &std::collections::BTreeSet::new()
+        )
+        .await
+        .is_empty()
+    );
     assert!(http.requests().is_empty());
 
     let unanswered =
@@ -632,11 +638,13 @@ async fn nothing_is_handed_where_the_stack_cannot_be_read_and_the_register_is_re
         None
     );
     let env = ctx.settings.env_file.clone().unwrap_or_default();
-    assert!(std::fs::write(
-        env.with_file_name(crate::config::paths::PLUGINS),
-        "not a register"
-    )
-    .is_ok());
+    assert!(
+        std::fs::write(
+            env.with_file_name(crate::config::paths::PLUGINS),
+            "not a register"
+        )
+        .is_ok()
+    );
 
     let handed = super::super::enveloping::guarding_installed(&ctx, &guard, until).await;
 

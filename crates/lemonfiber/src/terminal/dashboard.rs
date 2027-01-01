@@ -9,17 +9,17 @@ use std::process::ExitCode;
 use std::sync::Arc;
 use std::time::Duration;
 
+use lemonfiber_core::app::Surfacing;
 use lemonfiber_core::app::dashboarding::Early as FirstWave;
 use lemonfiber_core::app::surfacing::Answer as Surfaced;
-use lemonfiber_core::app::Surfacing;
-use lemonfiber_core::app::{dispatch, Command, Ctx, Outcome};
+use lemonfiber_core::app::{Command, Ctx, Outcome, dispatch};
 use lemonfiber_core::dashboard::Snapshot;
 use lemonfiber_core::stack::Source;
 use lemonfiber_core::walkthrough::{Line as Step, Narrator};
 use lemonfiber_error::Problem;
 
-use super::screen::{drawing, read_keyboard, Screen};
-use crate::acting::{meaning, Acting, Wanted};
+use super::screen::{Screen, drawing, read_keyboard};
+use crate::acting::{Acting, Wanted, meaning};
 use crate::exit::complain;
 use crate::say::{complain, say};
 
@@ -176,14 +176,14 @@ async fn run(screen: &mut Screen, ctx: Ctx) -> (ExitCode, Option<Unfinished>, Af
     // Every way out carries what is still running away with it, because each of them
     // can be taken with an action in flight.
     let (outcome, leaving, after) = loop {
-        if let Some(snapshot) = showing(early.as_ref(), gathered.as_ref()) {
-            if let Err(err) = screen.draw(snapshot, &acting) {
-                break (
-                    complain(&drawing("dashboard", &err.to_string())),
-                    acting.staying_for(),
-                    After::Nothing,
-                );
-            }
+        if let Some(snapshot) = showing(early.as_ref(), gathered.as_ref())
+            && let Err(err) = screen.draw(snapshot, &acting)
+        {
+            break (
+                complain(&drawing("dashboard", &err.to_string())),
+                acting.staying_for(),
+                After::Nothing,
+            );
         }
         tokio::select! {
             // Whichever arrives first. A refresh in flight never holds up a key,

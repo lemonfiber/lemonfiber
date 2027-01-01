@@ -7,7 +7,7 @@ use lemonfiber_ports::service::{
     Unrated, Untried,
 };
 
-use super::{Upstream, SERVICE};
+use super::{SERVICE, Upstream};
 
 #[async_trait]
 impl MediaServer for Upstream {

@@ -1,7 +1,7 @@
 //! A claim that binds a probe asked as the operator, on a service an adapter of the same
 //! plugin fronts.
 
-use super::{against, says, CLAIMANT};
+use super::{CLAIMANT, against, says};
 
 const ADAPTER: &str = r#"
 [[service]]

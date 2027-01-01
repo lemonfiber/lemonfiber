@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use lemonfiber_ports::digest::sha256;
 use lemonfiber_ports::service::{Dashboard, Panel};
 
-use super::scraping::{Declared, Emitted, DURATION, JOB, UP};
+use super::scraping::{DURATION, Declared, Emitted, JOB, UP};
 use super::targets::Targets;
 use crate::error::Diagnose as _;
 

@@ -7,8 +7,8 @@
 use std::path::{Path, PathBuf};
 
 use super::{
-    canonical_root, observe_or_skip, same_path, wire_one, BTreeMap, Client, Journal, Naming,
-    RootFolder, State, Wiring,
+    BTreeMap, Client, Journal, Naming, RootFolder, State, Wiring, canonical_root, observe_or_skip,
+    same_path, wire_one,
 };
 use crate::instant::Instant;
 use crate::ports::filesystem::FileSystem;

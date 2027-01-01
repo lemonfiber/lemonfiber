@@ -1,13 +1,13 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use lemonfiber_fixtures::ports::{moment, Renamed, DAY};
+use lemonfiber_fixtures::ports::{DAY, Renamed, moment};
 use lemonfiber_fixtures::scratch::Scratch;
 use lemonfiber_fixtures::support::FixedRandom;
 
-use super::{carrying, written, Joining, Secret};
+use super::{Joining, Secret, carrying, written};
 use crate::app::Ctx;
-use crate::companion::{served, Material};
+use crate::companion::{Material, served};
 use crate::config::Settings;
 use crate::instant::Instant;
 use crate::platform::Environment;

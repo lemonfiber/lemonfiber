@@ -5,9 +5,9 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use lemonfiber_manifest::container::{Constant, Posture, UserMode, Value};
 
-use super::entry::{literal, Unit};
+use super::entry::{Unit, literal};
 use super::inputs::Inputs;
-use super::{Project, Reading, REPLACED, UNFENCED};
+use super::{Project, REPLACED, Reading, UNFENCED};
 use crate::fence::{Rules, Unfenced};
 use crate::topology::{Placed, Topology};
 

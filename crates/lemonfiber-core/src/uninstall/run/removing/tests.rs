@@ -1,12 +1,12 @@
 use std::path::Path;
 
-use super::{by_hand, destroyed, ran, remove, said, Went};
+use super::{Went, by_hand, destroyed, ran, remove, said};
 use crate::app::Waiting;
 use crate::model::StillGoing;
 use crate::platform::Environment;
 use crate::ports::docker::{Health, Lifecycle};
 use crate::ports::process::Output;
-use crate::test_support::{spoke, Recording, Reporting};
+use crate::test_support::{Recording, Reporting, spoke};
 use crate::uninstall::{Item, Manifest, Removal, Sort, Tier};
 
 /// Running a program is driven here as well as from `tests/`: this crate is

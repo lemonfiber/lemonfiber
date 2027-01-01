@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
-use super::{quality, straining, Ctx, QualityAction};
-use crate::config::{store, Settings, MEDIA_SERVER_MODE_KEY};
+use super::{Ctx, QualityAction, quality, straining};
+use crate::config::{MEDIA_SERVER_MODE_KEY, Settings, store};
 use crate::model::{Disposition, PresetChoice, QualityReport};
 use crate::platform::Environment;
 use crate::quality::Preset;
@@ -230,9 +230,11 @@ async fn an_unparsable_choice_is_surfaced_and_never_overwritten() {
 
     // Both showing and setting refuse rather than reading it as the default.
     assert!(quality(&context, QualityAction::Show).await.is_err());
-    assert!(quality(&context, set(Preset::Maximum, None, true))
-        .await
-        .is_err());
+    assert!(
+        quality(&context, set(Preset::Maximum, None, true))
+            .await
+            .is_err()
+    );
     // The corrupt file is left exactly as it was — a set did not overwrite it.
     let after = std::fs::read_to_string(&corrupt).unwrap_or_default();
     assert_eq!(after, "this is not json");
@@ -246,12 +248,14 @@ async fn a_choice_file_that_cannot_be_read_is_surfaced() {
     let as_dir = env.with_file_name("quality.json");
     let _ = std::fs::create_dir_all(&as_dir);
 
-    assert!(quality(
-        &ctx(Some(env.to_path_buf()), Environment::LinuxNative),
-        QualityAction::Show
-    )
-    .await
-    .is_err());
+    assert!(
+        quality(
+            &ctx(Some(env.to_path_buf()), Environment::LinuxNative),
+            QualityAction::Show
+        )
+        .await
+        .is_err()
+    );
 }
 
 #[tokio::test]
@@ -382,8 +386,8 @@ async fn only_an_answer_to_a_choice_says_it_shapes_future_acquisitions_alone() {
 }
 
 #[tokio::test]
-async fn a_sync_whose_record_of_plugins_cannot_be_read_reconciles_nothing_and_a_rehearsed_one_would_sync(
-) {
+async fn a_sync_whose_record_of_plugins_cannot_be_read_reconciles_nothing_and_a_rehearsed_one_would_sync()
+ {
     let env = scratch("sync-unreadable-plugins");
     let context = ctx(Some(env.to_path_buf()), Environment::LinuxNative);
     let register = crate::app::plugins::kept_at(&context).unwrap_or_default();

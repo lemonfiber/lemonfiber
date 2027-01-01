@@ -2,8 +2,8 @@
 
 use lemonfiber_core::model::{BootOutcome, BootReport, BootTunnel, BootVerification};
 
-use super::news::moment;
 use super::Lines;
+use super::news::moment;
 
 /// The last restart, the verification after it or why there was none, the newest
 /// verification where it was after an earlier restart, and how long the stack has failed

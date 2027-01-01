@@ -29,7 +29,7 @@ use super::{Category, Check, Finding, Verdict};
 use crate::config::Indexer;
 use crate::error::codes::cred::{INDEXER_LIMITED, INDEXER_REJECTED};
 use crate::error::{Problem, Remedy, State};
-use crate::validate::{correcting, reaching, waiting, Credential, Validation, Validator};
+use crate::validate::{Credential, Validation, Validator, correcting, reaching, waiting};
 
 /// Re-proves the configured indexer against its live service.
 pub struct IndexerCheck {

@@ -1,11 +1,11 @@
 //! What an update finds before it moves anything.
 
-use super::{asking, behind, ctx, curator_pin, reported, Coming, Kept, Machine, CURATOR_BEHIND};
+use super::{CURATOR_BEHIND, Coming, Kept, Machine, asking, behind, ctx, curator_pin, reported};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use lemonfiber_core::app::{dispatch, Command, Ctx, Waiting};
+use lemonfiber_core::app::{Command, Ctx, Waiting, dispatch};
 use lemonfiber_core::archive::{Archiving, Vault};
 use lemonfiber_core::config::paths::Paths;
 use lemonfiber_core::error::codes::space::HALTED;
@@ -15,8 +15,8 @@ use lemonfiber_core::ports::docker::Engine;
 use lemonfiber_core::ports::filesystem::{FsKind, StorageFacts};
 use lemonfiber_core::ports::process::Runner;
 use lemonfiber_core::space::Room;
-use lemonfiber_core::update::run::{Asked, Underway};
 use lemonfiber_core::update::State;
+use lemonfiber_core::update::run::{Asked, Underway};
 use lemonfiber_fixtures::http::Fake;
 use lemonfiber_fixtures::pulled::Pulled;
 use lemonfiber_fixtures::support::SeedFs;

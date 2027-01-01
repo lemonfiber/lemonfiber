@@ -1,4 +1,4 @@
-use super::{everything, setting, standing, together, Reversal};
+use super::{Reversal, everything, setting, standing, together};
 use crate::instant::Instant;
 use crate::journal::{Change, Kind};
 
@@ -464,12 +464,14 @@ fn a_device_let_in_is_not_put_back() {
 
     let read = standing(&let_in, &[], &holding(&[]), &unread);
 
-    assert!(read.refusal.is_some_and(|refusal| refusal
-        .because
-        .contains("the device Ada let in holds its own session at the media server")
-        && refusal
-            .instead
-            .is_some_and(|instead| instead.contains("lemonfiber remove"))));
+    assert!(read.refusal.is_some_and(|refusal| {
+        refusal
+            .because
+            .contains("the device Ada let in holds its own session at the media server")
+            && refusal
+                .instead
+                .is_some_and(|instead| instead.contains("lemonfiber remove"))
+    }));
 }
 
 /// A mint is put back whole, by revoking the key; a revoke is never put back, because
@@ -621,9 +623,11 @@ fn a_file_written_over_goes_back_only_while_it_is_lemonfibers() {
         &holding_text("somebody's\n"),
     );
     assert_eq!(edited.reversal, Reversal::None);
-    assert!(edited
-        .refusal
-        .is_some_and(|refusal| refusal.because.contains("written since")));
+    assert!(
+        edited
+            .refusal
+            .is_some_and(|refusal| refusal.because.contains("written since"))
+    );
 }
 
 fn settled(name: &str, previous: Option<&str>, current: Option<&str>) -> Change {
@@ -653,13 +657,17 @@ fn a_setting_goes_back_whole_only_while_it_holds_what_was_recorded_and_nothing_l
     );
     let drifted = standing(&change, &[], &edited, &none);
     assert_eq!(drifted.reversal, Reversal::None);
-    assert!(drifted
-        .refusal
-        .is_some_and(|why| why.because.contains("komga:mode now holds medium")));
+    assert!(
+        drifted
+            .refusal
+            .is_some_and(|why| why.because.contains("komga:mode now holds medium"))
+    );
     let cleared = standing(&change, &[], &none, &none);
-    assert!(cleared
-        .refusal
-        .is_some_and(|why| why.because.contains("no longer set")));
+    assert!(
+        cleared
+            .refusal
+            .is_some_and(|why| why.because.contains("no longer set"))
+    );
     let later = [settled("komga:mode", Some("fast"), Some("fast"))];
     assert_eq!(
         standing(&change, &later, &fast, &none).reversal,
@@ -761,9 +769,11 @@ fn an_ask_goes_back_whole_only_where_the_house_held_none_of_it_before() {
         standing(&asked(true), &[], &holding(&[]), &unread).reversal,
         Reversal::Whole
     );
-    assert!(standing(&asked(false), &[], &holding(&[]), &unread)
-        .refusal
-        .is_some_and(|refusal| refusal
-            .because
-            .contains("the ask music-1 was for the rest of what the house held in part")));
+    assert!(
+        standing(&asked(false), &[], &holding(&[]), &unread)
+            .refusal
+            .is_some_and(|refusal| refusal
+                .because
+                .contains("the ask music-1 was for the rest of what the house held in part"))
+    );
 }

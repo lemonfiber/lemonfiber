@@ -1,7 +1,7 @@
 //! A reversal says each grant it ends or gives again in the shape every grant is said in,
 //! and a stamp names one run.
 
-use super::{would_reverse, Reversal};
+use super::{Reversal, would_reverse};
 use crate::credential::{Ended, Granted};
 use crate::instant::Instant;
 use crate::journal::{Action, Change, Kind, Undo};

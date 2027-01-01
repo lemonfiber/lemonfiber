@@ -31,13 +31,13 @@ use std::time::Duration;
 
 use crate::error::codes::life::PULL_THROTTLED;
 use crate::error::{Diagnose, Problem};
+use crate::ports::Narrator;
 use crate::ports::process::{Failure, Output};
 use crate::ports::registry::familiar;
-use crate::ports::Narrator;
 
 mod once;
-pub(crate) use once::{fetched, one_off};
 pub use once::{Fetching, GivenUp};
+pub(crate) use once::{fetched, one_off};
 
 /// What the container engine writes before the wait a registry that refused an image for
 /// its rate limit asks for.

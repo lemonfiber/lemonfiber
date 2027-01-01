@@ -6,13 +6,13 @@ use lemonfiber_fixtures::proving::Proving;
 use lemonfiber_fixtures::scratch::Scratch;
 use lemonfiber_fixtures::serving::Serves;
 use lemonfiber_fixtures::support::FixedRandom;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
-use super::super::{record, Failed, Recorded, Recorder, Took};
+use super::super::{Failed, Recorded, Recorder, Took, record};
 use crate::ports::http::{Http, Request};
 use crate::ports::program::Unran;
 use crate::ports::serving::Served;
-use listed::{listing, UPSTREAM};
+use listed::{UPSTREAM, listing};
 use spoken::{cases, since_published, written};
 
 pub(in crate::plugin::recording) const FRONTED: &str = r#"
@@ -303,7 +303,9 @@ async fn every_case_the_adapter_speaks_is_asked_of_it_beside_its_upstream_and_wr
     assert_eq!(aliases, vec!["jellyfin", "jellyfin-adapter"]);
     assert_eq!(
         served.get(1).map(|one| one.image.as_str()),
-        Some("ghcr.io/lemonfiber/jellyfin-adapter@sha256:0352d3232d0ffe22725ebd706ed8fa92d23b20de02a076ac195971d1fc4a0c07")
+        Some(
+            "ghcr.io/lemonfiber/jellyfin-adapter@sha256:0352d3232d0ffe22725ebd706ed8fa92d23b20de02a076ac195971d1fc4a0c07"
+        )
     );
     let removed: Vec<String> = serving
         .removed()
@@ -360,14 +362,15 @@ async fn an_adapter_saying_its_upstream_does_not_answer_fails_at_its_health_and_
                 .to_owned()
         )]
     );
-    assert!(http
-        .requests()
-        .iter()
-        .filter(|request| request.url.ends_with("/lemonfiber/adapter/v1/ready"))
-        .all(|request| request
-            .headers
+    assert!(
+        http.requests()
             .iter()
-            .any(|(name, value)| name == "Authorization" && value.starts_with("Bearer "))));
+            .filter(|request| request.url.ends_with("/lemonfiber/adapter/v1/ready"))
+            .all(|request| request
+                .headers
+                .iter()
+                .any(|(name, value)| name == "Authorization" && value.starts_with("Bearer ")))
+    );
     assert_eq!(serving.removed().len(), 2);
 }
 
@@ -673,9 +676,11 @@ async fn an_upstream_given_its_minted_key_in_its_environment_holds_the_one_its_a
         !key.is_empty() && key.bytes().all(|byte| byte.is_ascii_hexdigit()),
         "{key}"
     );
-    assert!(read.recordings.iter().all(|one| !serde_json::to_string(one)
-        .unwrap_or_default()
-        .contains(&key)));
+    assert!(read.recordings.iter().all(|one| {
+        !serde_json::to_string(one)
+            .unwrap_or_default()
+            .contains(&key)
+    }));
 }
 
 mod alone;

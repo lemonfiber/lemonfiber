@@ -2,7 +2,7 @@ use lemonfiber_fixtures::support::Reporting;
 use lemonfiber_manifest::container::Minted;
 use lemonfiber_plugin::Manifest;
 
-use super::changing::{code, holding, journal, machine, running, upped, Machine};
+use super::changing::{Machine, code, holding, journal, machine, running, upped};
 use crate::app::Entered;
 use crate::error::Problem;
 use crate::journal::Kind;
@@ -112,11 +112,13 @@ fn kept(machine: &Machine, secret: &str) -> Option<String> {
 fn recording(machine: &Machine, installed: Installed) {
     let mut register = Register::empty();
     assert!(register.record(installed).is_ok());
-    assert!(std::fs::write(
-        machine.env.with_file_name(crate::config::paths::PLUGINS),
-        serde_json::to_string(&register).unwrap_or_default()
-    )
-    .is_ok());
+    assert!(
+        std::fs::write(
+            machine.env.with_file_name(crate::config::paths::PLUGINS),
+            serde_json::to_string(&register).unwrap_or_default()
+        )
+        .is_ok()
+    );
 }
 
 #[tokio::test]
@@ -312,13 +314,15 @@ fn minted(machine: &Machine, secret: &str) {
         from: crate::settings::Source::Minted,
         at: 1,
     }];
-    assert!(crate::settings::kept(
-        &store,
-        &keeping,
-        &lemonfiber_fixtures::ports::Chance::cycling(),
-        &|_| Ok(())
-    )
-    .is_ok());
+    assert!(
+        crate::settings::kept(
+            &store,
+            &keeping,
+            &lemonfiber_fixtures::ports::Chance::cycling(),
+            &|_| Ok(())
+        )
+        .is_ok()
+    );
 }
 
 /// The adapter's `upstream.json` on `machine`.

@@ -1,4 +1,4 @@
-use super::{checksum, decide, diff, shown, Decision, Materialised, Seen};
+use super::{Decision, Materialised, Seen, checksum, decide, diff, shown};
 use crate::config::store::REDACTED;
 
 #[test]

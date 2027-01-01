@@ -5,8 +5,8 @@ use std::collections::BTreeSet;
 use axum::http::StatusCode;
 use lemonfiber_api::contract::Contract;
 use lemonfiber_core::agreement::MOVED;
-use lemonfiber_error::codes::{self, notify, plugin, quota, serve, setting, stack};
 use lemonfiber_error::Code;
+use lemonfiber_error::codes::{self, notify, plugin, quota, serve, setting, stack};
 
 /// A generator names a value per refusal after the name it is declared under, so two
 /// codes declared under one name would be one value standing for two refusals — and

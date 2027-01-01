@@ -1,8 +1,8 @@
 //! What a restore of one service unpacks: entries under that service alone.
 
 use std::fs;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use lemonfiber_core::archive::{Fault, Reader};
 use lemonfiber_core::backup::{self, Grounds, Scope};

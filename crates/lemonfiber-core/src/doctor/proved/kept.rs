@@ -7,7 +7,7 @@ use lemonfiber_manifest::container::Posture;
 use serde::{Deserialize, Serialize};
 
 use crate::plugin::program::Operator;
-use crate::plugin::{user_of, Placed, RunProof, Verdict};
+use crate::plugin::{Placed, RunProof, Verdict, user_of};
 
 /// Everything a run depends on, and so everything a kept verdict is kept against.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

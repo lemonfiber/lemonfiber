@@ -1,8 +1,8 @@
 use std::collections::BTreeMap;
 
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
-use super::{checked, unsettled, Varying, ANSWERED_AGAIN};
+use super::{ANSWERED_AGAIN, Varying, checked, unsettled};
 use crate::plugin::recorded::{Answer, Asked, Of, Recording};
 use crate::plugin::recording::Took;
 

@@ -24,7 +24,7 @@ use std::sync::Arc;
 
 use crate::common::household::recorded_admin;
 use lemonfiber_core::app::{
-    dispatch, Allowance, AskedWhere, Command, Ctx, Inviting, Outcome, Reissuing,
+    Allowance, AskedWhere, Command, Ctx, Inviting, Outcome, Reissuing, dispatch,
 };
 use lemonfiber_core::config::Settings;
 use lemonfiber_core::instant::Instant;
@@ -32,7 +32,7 @@ use lemonfiber_core::model::{Invitation, InvitationStanding, Linked};
 use lemonfiber_core::ports::http::Request;
 use lemonfiber_core::ports::service::{Invited, Member};
 use lemonfiber_fixtures::http::{Answer, Fake};
-use lemonfiber_fixtures::ports::{moment, HOUR};
+use lemonfiber_fixtures::ports::{HOUR, moment};
 use lemonfiber_testing::media;
 
 /// The owner, who administers the server.
@@ -124,11 +124,7 @@ fn context(env: &std::path::Path, http: Arc<Fake>, rehearsing: bool) -> Ctx {
             .build()
             .with_http(http),
     );
-    if rehearsing {
-        ctx.rehearsing()
-    } else {
-        ctx
-    }
+    if rehearsing { ctx.rehearsing() } else { ctx }
 }
 
 /// What one run said, and everything it sent.
@@ -318,10 +314,12 @@ async fn another_administrator_is_reset_at_the_command_line_alone() {
         refused.as_ref().map(|problem| problem.code.as_str()),
         Some("REISSUE-5")
     );
-    assert!(refused.is_some_and(|problem| problem
-        .remedies
-        .iter()
-        .any(|remedy| remedy.detail.as_deref() == Some("lemonfiber reissue owner"))));
+    assert!(refused.is_some_and(|problem| {
+        problem
+            .remedies
+            .iter()
+            .any(|remedy| remedy.detail.as_deref() == Some("lemonfiber reissue owner"))
+    }));
     assert!(media::asked(&http.requests(), "reset").is_empty());
 }
 

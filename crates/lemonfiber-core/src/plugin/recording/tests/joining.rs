@@ -5,8 +5,8 @@ use lemonfiber_fixtures::ports::Chance;
 use lemonfiber_fixtures::proving::Proving;
 use lemonfiber_fixtures::serving::Serves;
 
-use super::super::{record, Failed, Recorded, Recorder, Took};
-use super::asking::{answering, noted, sonarr, source, took, SERVED};
+use super::super::{Failed, Recorded, Recorder, Took, record};
+use super::asking::{SERVED, answering, noted, sonarr, source, took};
 use crate::ports::http::Http;
 use crate::ports::program::Unran;
 use crate::ports::serving::Standing;
@@ -126,9 +126,11 @@ async fn each_joined_sibling_is_started_first_and_every_container_holds_one_valu
         aliases,
         "each container runs inside a fence of its own"
     );
-    assert!(fences.iter().all(|fence| fence
-        .env
-        .contains(&"LEMONFIBER_FENCE_NAMES=sonarr-redis,sonarr-postgres,sonarr".to_owned())));
+    assert!(fences.iter().all(|fence| {
+        fence
+            .env
+            .contains(&"LEMONFIBER_FENCE_NAMES=sonarr-redis,sonarr-postgres,sonarr".to_owned())
+    }));
     assert_eq!(serving.unfenced().len(), 3);
     let (Some(postgres), Some(sonarr)) = (asked.get(1), asked.get(2)) else {
         return;

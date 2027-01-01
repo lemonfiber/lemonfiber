@@ -13,8 +13,8 @@ use std::time::Duration;
 
 use super::{no_such_title, refused};
 use crate::app::Ctx;
-use crate::error::codes::wish::NOT_CHECKED;
 use crate::error::Problem;
+use crate::error::codes::wish::NOT_CHECKED;
 use crate::model::Askable;
 use crate::patience::Patience;
 use crate::ports::media::TitleKind;

@@ -37,8 +37,8 @@ mod wanted;
 pub use automating::{ANNOUNCE, AUTOMATIONS, CLEANUP, CROSS_SEED, METRICS, METRICS_DASHBOARD};
 pub use automating::{PLAYBACK_STATS, WATCHED};
 pub use household::{ASKABLE, ASKABLE_KINDS, ASKABLE_POSTER, BACKDROP, CHANNELS, GUIDE, HELD};
-pub use household::{PLAYING, POSTER, REQUESTS, REQUEST_POSTER, TITLE, WATCHING};
-pub(crate) use naming::{askable, THE_STACK, THIS_BINARY};
+pub use household::{PLAYING, POSTER, REQUEST_POSTER, REQUESTS, TITLE, WATCHING};
+pub(crate) use naming::{THE_STACK, THIS_BINARY, askable};
 use naming::{
     askable_kinds, channels, diagnosing, following, guide, household, moving, narrowed, part_way,
     removing, scored, setting, shelf, titled, watching,
@@ -63,7 +63,7 @@ use lemonfiber_error::Problem;
 
 use crate::refusal::Refusal;
 
-pub(crate) use asked::{taken, Asked, FOLLOW, FORM, REPEATABLE, SERVICE, TAIL};
+pub(crate) use asked::{Asked, FOLLOW, FORM, REPEATABLE, SERVICE, TAIL, taken};
 pub(crate) use naming::told;
 pub use wanted::Wanted;
 

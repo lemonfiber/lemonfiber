@@ -3,7 +3,7 @@ use std::path::PathBuf;
 
 use clap::{Command, CommandFactory};
 
-use super::{declared, pages, write, Page, REFERENCE_DIR, REFERENCE_PATH};
+use super::{Page, REFERENCE_DIR, REFERENCE_PATH, declared, pages, write};
 use crate::cli::Cli;
 
 /// Where the artefacts are committed, read from the workspace root.

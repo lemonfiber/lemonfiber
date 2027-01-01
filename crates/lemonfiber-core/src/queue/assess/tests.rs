@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use super::{assess, Stuck, LOOPING, REPEATED};
+use super::{LOOPING, REPEATED, Stuck, assess};
 use crate::queue::{Fetching, Importing, Item, Stall, Thresholds};
 
 /// Long enough that every threshold here has been passed.

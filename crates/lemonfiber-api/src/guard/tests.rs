@@ -1,5 +1,5 @@
 use super::{
-    console, host_is_here, origin_is_here, Binding, Presented, Token, TOKEN_HEADER, WIDTH,
+    Binding, Presented, TOKEN_HEADER, Token, WIDTH, console, host_is_here, origin_is_here,
 };
 use lemonfiber_fixtures::ports::Chance;
 

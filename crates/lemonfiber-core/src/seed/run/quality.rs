@@ -15,10 +15,10 @@ mod reconciling;
 pub(crate) use proving::proved;
 pub(crate) use reconciling::{explained, reconciled};
 
-use super::connecting::{pairings, Cleared, Connection};
-use super::restarting::Restarting;
 use super::Ctx;
-use crate::app::targets::{spoken, Spoken};
+use super::connecting::{Cleared, Connection, pairings};
+use super::restarting::Restarting;
+use crate::app::targets::{Spoken, spoken};
 use crate::model::{StackEdit, SyncState};
 use crate::ports::media::Kind;
 use crate::ports::service::{Applied, Edited, Profiled, Syncing};
@@ -123,10 +123,9 @@ async fn put_back(
         .transpose()?;
         replaced = replaced.or(edit);
     }
-    if restart {
-        if let State::Failed { detail } = syncer.taken_up(ctx, Ok(Applied::OnRestart)).await {
-            return Err(detail);
-        }
+    if restart && let State::Failed { detail } = syncer.taken_up(ctx, Ok(Applied::OnRestart)).await
+    {
+        return Err(detail);
     }
     Ok(replaced)
 }

@@ -1,7 +1,7 @@
 //! The upstream image a service says its image is built on.
 
-use crate::schema::Service;
 use crate::Violation;
+use crate::schema::Service;
 
 /// Whether a service naming the upstream image it is built on names a registry path with
 /// no tag or digest on it, and a release with no space in it.

@@ -286,8 +286,9 @@ fn a_condition_that_kept_its_remedies_as_sentences_is_read_with_none_and_is_told
         .as_ref()
         .and_then(|condition| serde_json::to_string(condition).ok())
         .and_then(|text| serde_json::from_str::<Condition>(&text).ok());
-    assert!(seen
-        .as_ref()
-        .is_some_and(|condition| !condition.remedies.is_empty()));
+    assert!(
+        seen.as_ref()
+            .is_some_and(|condition| !condition.remedies.is_empty())
+    );
     assert_eq!(kept, seen, "and what is written now is read back whole");
 }

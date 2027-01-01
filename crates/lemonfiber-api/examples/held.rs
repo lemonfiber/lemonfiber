@@ -2,7 +2,7 @@
 //! one, so a command that takes more overflows it and ends this run. What it says holds for
 //! the build it is run in: a release build is the one the program ships as.
 
-use lemonfiber_examples::{gathered_within, HELD};
+use lemonfiber_examples::{HELD, gathered_within};
 
 fn main() {
     match gathered_within(HELD) {

@@ -3,9 +3,9 @@
 
 use promql_parser::parser::SubqueryExpr;
 
-use super::eval::{at_ms, millis, offset_ms, Evaluator, SUBQUERY_STEP_MS};
-use super::value::{Series, Value};
 use super::Refused;
+use super::eval::{Evaluator, SUBQUERY_STEP_MS, at_ms, millis, offset_ms};
+use super::value::{Series, Value};
 
 /// A subquery's series and where each step around it reads them.
 pub(crate) struct Answered {

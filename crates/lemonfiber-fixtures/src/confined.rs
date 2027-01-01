@@ -1,8 +1,8 @@
 //! A confined disk holding a key for each of its services, over another disk.
 
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use lemonfiber_ports::filesystem::{Beneath, Confined};
 
@@ -68,7 +68,7 @@ impl Keys {
     fn read_left(&self) -> bool {
         self.reads.as_ref().is_none_or(|reads| {
             reads
-                .fetch_update(Ordering::SeqCst, Ordering::SeqCst, |left| {
+                .try_update(Ordering::SeqCst, Ordering::SeqCst, |left| {
                     left.checked_sub(1)
                 })
                 .is_ok()

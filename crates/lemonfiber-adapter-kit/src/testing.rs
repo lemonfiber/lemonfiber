@@ -1,10 +1,10 @@
 //! What an adapter's own tests ask of the kit it serves through: a request under a key, its
 //! answer read whole, and the answers every adapter owes the core alike.
 
-use axum::body::{to_bytes, Body};
-use axum::http::{header, Request, StatusCode};
 use axum::Router;
-use lemonfiber_contract::adapter::{about_path, ready_path, About};
+use axum::body::{Body, to_bytes};
+use axum::http::{Request, StatusCode, header};
+use lemonfiber_contract::adapter::{About, about_path, ready_path};
 use tower::ServiceExt as _;
 
 mod offering;

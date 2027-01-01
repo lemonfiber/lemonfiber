@@ -7,9 +7,9 @@ use std::sync::Arc;
 use lemonfiber_contract::capabilities::identity::source;
 
 use super::super::pending::{forgotten, kept, pending, promoted};
-use super::{said, unrecorded, Replaced, Replacing};
-use crate::app::targets::{record_secret, MediaServer};
+use super::{Replaced, Replacing, said, unrecorded};
 use crate::app::Ctx;
+use crate::app::targets::{MediaServer, record_secret};
 use crate::ports::service::Failure;
 
 /// Mint a new administrator password, record it under its pending name, set it on the

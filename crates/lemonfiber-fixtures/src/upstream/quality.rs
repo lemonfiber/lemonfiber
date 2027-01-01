@@ -1,13 +1,13 @@
 //! The upstream as a quality sync.
 
 use async_trait::async_trait;
-use lemonfiber_ports::media::preset::Preset;
+use lemonfiber_ports::Instant;
 use lemonfiber_ports::media::Kind;
+use lemonfiber_ports::media::preset::Preset;
 use lemonfiber_ports::service::{
     Applied, Catalogued, Edited, Failure, FormatScore, Intended, IntendedProfile, Profiled,
     Reapplied, Syncing,
 };
-use lemonfiber_ports::Instant;
 
 use super::Upstream;
 

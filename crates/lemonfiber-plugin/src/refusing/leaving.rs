@@ -1,7 +1,7 @@
 //! What a service says leaves the machine: where it reaches and what it asks for there.
 
-use crate::schema::Service;
 use crate::Violation;
+use crate::schema::Service;
 
 /// Whether a service says where it reaches and what it asks for there, both or neither,
 /// and what it asks for in words.

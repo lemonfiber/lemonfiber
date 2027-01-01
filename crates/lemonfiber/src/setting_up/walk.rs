@@ -5,10 +5,10 @@
 //! operator is asked what to do about a finding, and whatever they choose is another
 //! step.
 
-use lemonfiber_core::app::{dispatch, Command, Ctx, Outcome, SetupAction};
+use lemonfiber_core::app::{Command, Ctx, Outcome, SetupAction, dispatch};
 use lemonfiber_core::model::{SetupOutcome, StorageFinding, WizardReport};
 use lemonfiber_core::prerequisites::PrerequisiteMap;
-use lemonfiber_core::validate::{Validation, REFUSALS};
+use lemonfiber_core::validate::{REFUSALS, Validation};
 use lemonfiber_core::wizard::{Answer, Guarded, Indexer, Provider, Step, Vpn};
 use lemonfiber_error::Problem;
 

@@ -1,8 +1,8 @@
 use std::collections::BTreeSet;
 
 use super::{
-    carried, is_core_name, published, publishing, Capability, Constraint, Credential, Probe,
-    ProbeKind, Requirement, Unpublishable, VOCABULARY_VERSION,
+    Capability, Constraint, Credential, Probe, ProbeKind, Requirement, Unpublishable,
+    VOCABULARY_VERSION, carried, is_core_name, published, publishing,
 };
 
 /// A stack declaring every capability this generation carries, one service each.

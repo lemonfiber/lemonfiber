@@ -5,14 +5,13 @@ use lemonfiber_fixtures::proving::Proving;
 use lemonfiber_manifest::container::Network;
 
 use crate::app::Ctx;
-use crate::config::{Reaching, REACH_REGISTRY_KEY};
+use crate::config::{REACH_REGISTRY_KEY, Reaching};
 use crate::fence::{HELD, NFTABLES_HELD};
 use crate::ports::program::{Ended, Joined, Program, Ran, Unran};
 use crate::project::Guarded;
 use crate::test_support::Holds as _;
 
-const IMAGE: &str =
-    "ghcr.io/lemonfiber/fence:0.18.0@sha256:9e1d000000000000000000000000000000000000000000000000000000000000";
+const IMAGE: &str = "ghcr.io/lemonfiber/fence:0.18.0@sha256:9e1d000000000000000000000000000000000000000000000000000000000000";
 
 /// The stack's own service that runs fenced.
 const FENCED_PART: &str = "flaresolverr";
@@ -43,9 +42,11 @@ fn machine(name: &str, fenced: bool, program: &Arc<Proving>) -> (Ctx, PathBuf) {
         fronted: false,
     });
     let mut register = crate::plugin::Register::empty();
-    assert!(register
-        .record(crate::test_support::an_installed("solver", vec![service]))
-        .is_ok());
+    assert!(
+        register
+            .record(crate::test_support::an_installed("solver", vec![service]))
+            .is_ok()
+    );
     assert!(
         crate::app::record::keep(crate::app::plugins::kept_at(&ctx).as_deref(), &register).is_ok()
     );
@@ -336,8 +337,8 @@ async fn a_service_declaring_egress_has_its_hosts_addresses_asked_without_asking
 }
 
 #[tokio::test]
-async fn containers_that_cannot_hold_the_rules_still_have_their_hosts_addresses_asked_for_an_egress(
-) {
+async fn containers_that_cannot_hold_the_rules_still_have_their_hosts_addresses_asked_for_an_egress()
+ {
     let program = Proving::commanded(
         vec![(
             super::PROBED,

@@ -1,6 +1,6 @@
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
-use super::{addresses, of, passes, refused, Pass, Unfenced};
+use super::{Pass, Unfenced, addresses, of, passes, refused};
 
 #[test]
 fn a_fence_is_named_for_its_service_and_handed_every_host_address_comma_separated() {

@@ -1,6 +1,6 @@
 use super::{Checked, Checking, START_S};
-use crate::container::tests::{plain, NONE};
 use crate::container::Container;
+use crate::container::tests::{NONE, plain};
 
 fn command(words: &[&str]) -> Vec<String> {
     words.iter().map(|word| (*word).to_owned()).collect()

@@ -184,7 +184,7 @@ impl SetupFlags {
                 _ => {
                     return Err(
                         "an indexer needs both --indexer-url and --indexer-key, or neither".into(),
-                    )
+                    );
                 }
             },
             indexer_protocol: raw
@@ -205,7 +205,7 @@ impl SetupFlags {
                 _ => {
                     return Err("a Usenet provider needs --usenet-host, --usenet-user and \
                                 --usenet-pass together, or none"
-                        .into())
+                        .into());
                 }
             },
             service_user: raw

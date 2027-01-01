@@ -4,7 +4,7 @@ use std::net::IpAddr;
 
 use lemonfiber_fixtures::ports::Resolving;
 
-use super::{checked, documentation, host_of, internal, literal, local, outward, Inward, Local};
+use super::{Inward, Local, checked, documentation, host_of, internal, literal, local, outward};
 use lemonfiber_ports::http::{Method, Request};
 
 /// The address written, read as one.

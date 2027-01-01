@@ -29,10 +29,10 @@ use std::collections::BTreeSet;
 use crate::asking::Reasons;
 use crate::config::REACH_HOUSEHOLD_KEY;
 use crate::ports::service::HouseholdRequest;
-use crate::telling::{tell, Told};
+use crate::telling::{Told, tell};
 
-use crate::app::targets::HouseholdAccess;
 use crate::app::Ctx;
+use crate::app::targets::HouseholdAccess;
 
 /// What is said where the words are the operator's to carry.
 const YOURS: &str = "so the reason is yours to pass on";

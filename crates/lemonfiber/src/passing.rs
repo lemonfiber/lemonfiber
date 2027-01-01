@@ -16,7 +16,7 @@ use axum::extract::State;
 use axum::http::{HeaderMap, HeaderValue, StatusCode};
 use axum::response::{IntoResponse as _, Response};
 use lemonfiber_core::pass::{
-    Confirmed, File, Key, Paths, Renewals, Watching, FORWARDED, PATH, SESSION,
+    Confirmed, FORWARDED, File, Key, PATH, Paths, Renewals, SESSION, Watching,
 };
 
 /// What the service holds while it answers.
@@ -138,7 +138,7 @@ fn texts(config: &Path) -> Result<Texts, String> {
             return Err(format!(
                 "{} could not be read: {why}",
                 File::Renewals.name()
-            ))
+            ));
         }
     };
     Ok(Texts {

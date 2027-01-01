@@ -1,8 +1,8 @@
 use super::{
-    explanation, footnotes, known, settle, settle_known, vocabulary, wanted, wrapped, WIDTH,
+    WIDTH, explanation, footnotes, known, settle, settle_known, vocabulary, wanted, wrapped,
 };
 use lemonfiber_core::acknowledged::Acknowledged;
-use lemonfiber_words::glossary::{explain, Term};
+use lemonfiber_words::glossary::{Term, explain};
 
 /// One word, or a word that stands for the table having lost it.
 ///

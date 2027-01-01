@@ -32,6 +32,6 @@ pub use digest::{Digest, FLAPPING};
 pub use kind::is_ours;
 pub use moment::{Alert, Moment};
 pub use notification::{Notification, RAISED};
-pub use outbox::{Outbox, KEPT};
+pub use outbox::{KEPT, Outbox};
 pub(crate) use outside::Named;
 pub use outside::Outside;

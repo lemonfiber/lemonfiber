@@ -19,8 +19,8 @@ use lemonfiber_platform::fs;
 use sysinfo::{DiskRefreshKind, Disks};
 
 use lemonfiber_ports::filesystem::{
-    pick, Beneath, Eraser, Fault, FileSystem, Identity, Mount, Ownership, Presence, Storage,
-    StorageFacts, Volume,
+    Beneath, Eraser, Fault, FileSystem, Identity, Mount, Ownership, Presence, Storage,
+    StorageFacts, Volume, pick,
 };
 
 /// How long the platform is given to describe the volume behind a path.
@@ -387,7 +387,7 @@ fn volume_of(at: &Path, meta: &std::fs::Metadata) -> Option<u64> {
 
 mod confined;
 
-pub(crate) use confined::{unpacked, UNPACKED_AT_MOST};
+pub(crate) use confined::{UNPACKED_AT_MOST, unpacked};
 
 #[cfg(test)]
 mod tests;

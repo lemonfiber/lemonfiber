@@ -114,10 +114,11 @@ async fn a_restore_tells_its_meter_the_whole_first_and_then_all_of_it() {
     let plan = backup::plan(&Grounds::carried(&paths), &Scope::WholeStack, &[]);
     let manifest = Manifest::describe(&plan, "0.3.0", STAMPED, "/srv/media");
     let dest = paths.backups().join("metered.tar.gz");
-    assert!(Tar
-        .write(&dest, &manifest, &plan.items, unmetered())
-        .await
-        .is_ok());
+    assert!(
+        Tar.write(&dest, &manifest, &plan.items, unmetered())
+            .await
+            .is_ok()
+    );
     let told = Arc::new(Told::default());
 
     let restored = install_empty(&scratch("metered-restore-into"));
@@ -141,8 +142,9 @@ async fn a_restore_tells_its_meter_the_whole_first_and_then_all_of_it() {
         whole,
         "less or more was written than the whole"
     );
-    assert!(told
-        .writing()
-        .iter()
-        .any(|entry| entry == "services/sonarr/config.xml"));
+    assert!(
+        told.writing()
+            .iter()
+            .any(|entry| entry == "services/sonarr/config.xml")
+    );
 }

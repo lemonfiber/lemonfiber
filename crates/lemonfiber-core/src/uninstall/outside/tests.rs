@@ -1,4 +1,4 @@
-use super::{against, looked_for, EVERY};
+use super::{EVERY, against, looked_for};
 use crate::platform::Environment;
 
 /// Every environment, so nothing here is written for one platform and untried on

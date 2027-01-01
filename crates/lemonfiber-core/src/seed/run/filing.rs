@@ -13,10 +13,10 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use super::Ctx;
 use super::baseline::DATA_ROOT;
 use super::clients::category_for;
-use super::connecting::{pairings, Connection};
-use super::Ctx;
+use super::connecting::{Connection, pairings};
 use crate::baseline::Baseline;
 use crate::ports::service::Filed;
 use crate::seed::{State, Wiring};

@@ -121,28 +121,28 @@ pub use crate::automations::{
 pub use command::{
     AlertAction, Allowance, Answer, Arranged, AskedWhere, Asking, BandwidthAsked, Chosen, Command,
     Decision, Diagnosing, Doorway, Downloading, Entered, Exporting, Fetching, Filling, Gathering,
-    Halting, Hostable, Inviting, Keeping, LettingGo, Linking, Live, MigrateAction, PlayFrom,
-    Polled, QualityAction, Queueing, ReadingLogs, Reclaiming, Reissuing, Removing, Restarting,
-    Restoring, Selecting, Setting, Settling, Shelf, Shown, SubtitlesAction, Surfacing, Teardown,
-    Tracing, Viewing, Whom, Wishing, HOSTABLE,
+    HOSTABLE, Halting, Hostable, Inviting, Keeping, LettingGo, Linking, Live, MigrateAction,
+    PlayFrom, Polled, QualityAction, Queueing, ReadingLogs, Reclaiming, Reissuing, Removing,
+    Restarting, Restoring, Selecting, Setting, Settling, Shelf, Shown, SubtitlesAction, Surfacing,
+    Teardown, Tracing, Viewing, Whom, Wishing,
 };
 pub(crate) mod outcome;
 pub use ctx::{Ctx, PATIENCE};
 pub use member_faults::MemberCall;
 pub use outcome::Outcome;
-pub use rehearsal::{carried, permitted, Asked, Rehearsal};
+pub use rehearsal::{Asked, Rehearsal, carried, permitted};
 pub use setup::SetupAction;
 
 pub use engine::{
-    claimed, diagnose, in_flight, offline, pull_progress, released, start_progress, started,
-    unstarted, Because, Claim, Containers, InFlightReport, InstallOffered, InstallsAgreed,
-    LogsReport, Offline, Unfinished, Unread, Waiting, INSTALL_REFUSALS, LOCKFILE,
+    Because, Claim, Containers, INSTALL_REFUSALS, InFlightReport, InstallOffered, InstallsAgreed,
+    LOCKFILE, LogsReport, Offline, Unfinished, Unread, Waiting, claimed, diagnose, in_flight,
+    offline, pull_progress, released, start_progress, started, unstarted,
 };
-pub use notify::{notify, Notified, CHANNEL_CHECK};
+pub use notify::{CHANNEL_CHECK, Notified, notify};
 use self_update::standing as stands;
 pub use walkthrough::{walkthrough, worth_offering};
 
-pub use watch::{supervise, WATCH};
+pub use watch::{WATCH, supervise};
 pub use {invite::REFUSALS as INVITE_REFUSALS, scheduled::REFUSALS as SCHEDULED_REFUSALS};
 
 /// Every refusal a run on the stack answers with, by its code.

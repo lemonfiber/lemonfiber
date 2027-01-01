@@ -9,8 +9,8 @@
 //! shown. Those are different claims, and the one that matters to somebody who asked for
 //! something is the first.
 
-use lemonfiber_core::app::{dispatch, Answer as Ruling, Command, Ctx, Decision, Outcome};
-use lemonfiber_core::config::{Reaching, REACH_HOUSEHOLD_KEY};
+use lemonfiber_core::app::{Answer as Ruling, Command, Ctx, Decision, Outcome, dispatch};
+use lemonfiber_core::config::{REACH_HOUSEHOLD_KEY, Reaching};
 use lemonfiber_core::ports::http::Request;
 use lemonfiber_core::ports::service::Address;
 use lemonfiber_fixtures::http::Answer;

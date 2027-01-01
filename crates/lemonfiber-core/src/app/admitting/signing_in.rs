@@ -4,14 +4,14 @@
 use std::net::IpAddr;
 use std::time::{Duration, SystemTime};
 
+use super::Caller;
 use super::attempts::{Door, Ticket};
 use super::claiming::claimed;
 use super::household::{named, opened, standing};
 use super::refused::{choose_first, no_session, not_the_password, reset_unfinished, short_choice};
 use super::sessions::{Admitted, Opened};
-use super::Caller;
-use crate::app::members::Stands;
 use crate::app::Ctx;
+use crate::app::members::Stands;
 use crate::error::Problem;
 use crate::ports::random::Random;
 use crate::ports::service::Household;
@@ -100,16 +100,16 @@ async fn whoever(
     ticket: &Ticket,
     random: &dyn Random,
 ) -> Result<Option<(Opened, Door)>, Box<Problem>> {
-    if ticket.operator {
-        if let Some(held) = super::credential_now(ctx).await {
-            let typed = password.to_owned();
-            let proved = tokio::task::spawn_blocking(move || held.verifies(&typed).then_some(held))
-                .await
-                .ok()
-                .flatten();
-            if let Some(held) = proved {
-                return Ok(Some((Opened::Operator(held), Door::Operator)));
-            }
+    if ticket.operator
+        && let Some(held) = super::credential_now(ctx).await
+    {
+        let typed = password.to_owned();
+        let proved = tokio::task::spawn_blocking(move || held.verifies(&typed).then_some(held))
+            .await
+            .ok()
+            .flatten();
+        if let Some(held) = proved {
+            return Ok(Some((Opened::Operator(held), Door::Operator)));
         }
     }
     let Some((door, name)) = ticket.member.clone().zip(name) else {

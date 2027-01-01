@@ -5,7 +5,7 @@ use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_plugin::Manifest;
 
 use super::declared;
-use crate::doctor::{examine, Category, Finding, Narrowing, Reported, Verdict};
+use crate::doctor::{Category, Finding, Narrowing, Reported, Verdict, examine};
 use crate::error::codes::plugin::PROOF_ASKED_FAILED;
 use crate::origin::Origin;
 use crate::plugin::Installed;

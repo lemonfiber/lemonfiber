@@ -12,15 +12,15 @@
 //! tick.
 
 use std::collections::{BTreeMap, VecDeque};
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use async_trait::async_trait;
 use lemonfiber_core::ports::Clock;
-use tokio::sync::{broadcast, mpsc, watch, Mutex, Notify};
+use tokio::sync::{Mutex, Notify, broadcast, mpsc, watch};
 
 use super::backlog::Backlog;
-use super::wire::{framed, Audience, Event, EventKind, Rendered, BEAT, BEAT_SAID};
+use super::wire::{Audience, BEAT, BEAT_SAID, Event, EventKind, Rendered, framed};
 
 /// How often the source is gathered from when nobody has asked sooner: the
 /// screen's own tick, read from it rather than restated, because it is the same

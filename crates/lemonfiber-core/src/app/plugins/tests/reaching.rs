@@ -3,7 +3,7 @@
 
 use lemonfiber_fixtures::ports::Resolving;
 
-use super::fetching::{from_git, served, Serving};
+use super::fetching::{Serving, from_git, served};
 use super::*;
 
 /// The commit the source's default branch points at.
@@ -86,10 +86,12 @@ async fn every_command_an_install_runs_is_held_to_the_addresses_checked() {
                 && argv.contains(&"http.followRedirects=false".to_owned())),
         "{ran:?}"
     );
-    assert!(serving
-        .asked()
-        .iter()
-        .any(|one| one.first().map(String::as_str) == Some("ls-remote")));
+    assert!(
+        serving
+            .asked()
+            .iter()
+            .any(|one| one.first().map(String::as_str) == Some("ls-remote"))
+    );
     assert_eq!(
         resolving.asked(),
         [

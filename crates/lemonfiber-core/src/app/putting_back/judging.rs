@@ -2,10 +2,10 @@
 
 use crate::error::Problem;
 use crate::journal::Change;
-use crate::rollback::{standing, Reversal as Judgement};
+use crate::rollback::{Reversal as Judgement, standing};
 
-use super::refused::{cannot_succeed, of_its_own};
 use super::Noted;
+use super::refused::{cannot_succeed, of_its_own};
 use crate::app::Ctx;
 
 /// Whether `one`, among the changes `later` than `change`, wrote a newer value of the same

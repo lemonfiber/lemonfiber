@@ -1,5 +1,5 @@
 use super::{
-    kept_over, noted, on_record, taken_up, Access, Accesses, Chosen, OnRecord, TakenUp, Way, RECORD,
+    Access, Accesses, Chosen, OnRecord, RECORD, TakenUp, Way, kept_over, noted, on_record, taken_up,
 };
 use crate::app::Ctx;
 use crate::instant::Instant;

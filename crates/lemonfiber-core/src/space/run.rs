@@ -19,15 +19,15 @@ use crate::error::codes::space::{ANOTHER_OFFER, NOT_ON_OFFER};
 use crate::error::{Diagnose, Problem, Remedy, State};
 use crate::ports::service::{Queued, Seeded};
 use crate::space::{
-    reckon, Counting, Left, Level, Measured, Reckoning, Reclaimed, Role, Room, Stalled, Survey,
-    Tally, Volume, HALTED, NOWHERE_TO_MEASURE, WALK_REFUSED,
+    Counting, HALTED, Left, Level, Measured, NOWHERE_TO_MEASURE, Reckoning, Reclaimed, Role, Room,
+    Stalled, Survey, Tally, Volume, WALK_REFUSED, reckon,
 };
 
+use crate::app::Ctx;
 use crate::app::targets::{
     committed_bytes, curator_targets, download_targets, host_fillers, project_directory,
     services_config_dir, torrent_client,
 };
-use crate::app::Ctx;
 
 /// Where the disk stands, and — where an answer was given — what taking the offer came
 /// to, of the categories `only` names where it names any.
@@ -198,7 +198,7 @@ async fn room(ctx: &Ctx) -> Room {
         Err(failure) => {
             return unverified(format!(
                 "the container engine could not be asked where it keeps its images: {failure}"
-            ))
+            ));
         }
     };
     let facts = ctx.seams.filesystem.describe(&root).await;

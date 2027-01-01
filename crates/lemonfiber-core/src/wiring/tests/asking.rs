@@ -4,8 +4,8 @@ use super::{bundled, plugin_filling, service, written};
 use crate::origin::Origin;
 use crate::plugin::{Asking, Installed};
 use crate::wiring::{
-    asked_by, contested_by, settle, substitute, unfilled, Chosen, Reaches, Settled, Unfilled,
-    Whose, Wired,
+    Chosen, Reaches, Settled, Unfilled, Whose, Wired, asked_by, contested_by, settle, substitute,
+    unfilled,
 };
 
 /// A plugin whose one service, `service`, asks for `capability`.
@@ -152,8 +152,8 @@ fn a_plugins_ask_nothing_fills_is_reported_naming_the_plugins_service() {
 }
 
 #[test]
-fn a_plugins_ask_for_a_capability_awaiting_its_bundled_declarer_is_wired_to_nothing_and_said_nowhere(
-) {
+fn a_plugins_ask_for_a_capability_awaiting_its_bundled_declarer_is_wired_to_nothing_and_said_nowhere()
+ {
     let installed = [plugin_asking("prowlarr", "prowlarr", "status.watch", true)];
     let manifest = two_servers("");
     let wired = plugins(manifest.as_ref(), &installed, &Chosen::default());

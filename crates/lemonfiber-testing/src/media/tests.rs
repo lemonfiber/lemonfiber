@@ -5,7 +5,7 @@ use lemonfiber_core::ports::filesystem::Beneath;
 use lemonfiber_fixtures::scratch::Scratch;
 
 use super::super::context::a_context;
-use super::{asked, asked_about, key_at, keyed_in, moved, served, ADAPTER, KEY, PLUGIN};
+use super::{ADAPTER, KEY, PLUGIN, asked, asked_about, key_at, keyed_in, moved, served};
 
 fn sent(url: &str, body: Option<&str>) -> Request {
     Request {

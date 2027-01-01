@@ -7,7 +7,7 @@ use super::Ctx;
 mod stalled;
 mod unready;
 
-pub use stalled::{stalled, Act};
+pub use stalled::{Act, stalled};
 pub use unready::{Unready, Unserved};
 
 pub use crate::settings::own::BROWSER_PUSH;

@@ -4,7 +4,7 @@ use super::acting::*;
 use super::{command, nothing, said};
 use axum::body::to_bytes;
 use axum::http::StatusCode;
-use lemonfiber_api::actions::{answering, declined, Answering, Arguments, Refused};
+use lemonfiber_api::actions::{Answering, Arguments, Refused, answering, declined};
 use lemonfiber_core::app::{Command, Setting, Waiting};
 use lemonfiber_fixtures::ports::Chance;
 
@@ -178,7 +178,7 @@ async fn work_that_cannot_be_named_is_not_started() {
 /// command, and the command reaches the core as a job.
 #[tokio::test]
 async fn a_migration_agreed_to_over_the_web_is_named_and_left_to_run() {
-    use lemonfiber_core::migration::mode::{Mode, EVERY};
+    use lemonfiber_core::migration::mode::{EVERY, Mode};
 
     for mode in EVERY {
         let action = format!("migrate-{}", mode.slug());

@@ -10,7 +10,7 @@ use serde_json::Value;
 use crate::capabilities::invite::decline;
 use crate::wire::{Kind, Refusal};
 
-use super::{Bounds, Call, Contracted, Witness, DEADLINE, LARGEST};
+use super::{Bounds, Call, Contracted, DEADLINE, LARGEST, Witness};
 
 /// Records what it was told.
 #[derive(Default)]
@@ -107,9 +107,11 @@ async fn a_call_is_a_keyed_post_to_its_path_and_its_answer_is_read() {
         request.as_ref().map(|request| request.url.as_str()),
         Some("http://adapter:8080/lemonfiber/download.torrent/v1/moved")
     );
-    assert!(request.as_ref().is_some_and(|request| request
-        .headers
-        .contains(&("Authorization".to_owned(), "Bearer k3y".to_owned()))));
+    assert!(request.as_ref().is_some_and(|request| {
+        request
+            .headers
+            .contains(&("Authorization".to_owned(), "Bearer k3y".to_owned()))
+    }));
     assert_eq!(
         request.and_then(|request| request.body).as_deref(),
         Some("\"2026-10\"")
@@ -331,9 +333,11 @@ async fn an_adapter_is_asked_whether_its_upstream_answers_by_a_keyed_get() {
             "http://adapter:8080/lemonfiber/adapter/v1/ready"
         ))
     );
-    assert!(request.is_some_and(|request| request
-        .headers
-        .contains(&("Authorization".to_owned(), "Bearer k3y".to_owned()))));
+    assert!(request.is_some_and(|request| {
+        request
+            .headers
+            .contains(&("Authorization".to_owned(), "Bearer k3y".to_owned()))
+    }));
     assert_eq!(told.count(), 0);
 
     let (_, client, _) = adapter(Answer::reply(200, "true"));
@@ -361,10 +365,12 @@ async fn a_call_without_the_key_carries_none_and_answers_its_status() {
     };
     assert_eq!(status, Some(401));
     let request = fake.request();
-    assert!(request.as_ref().is_some_and(|request| !request
-        .headers
-        .iter()
-        .any(|(name, _)| name == "Authorization")));
+    assert!(request.as_ref().is_some_and(|request| {
+        !request
+            .headers
+            .iter()
+            .any(|(name, _)| name == "Authorization")
+    }));
     assert_eq!(
         request.and_then(|request| request.body).as_deref(),
         Some("{}")

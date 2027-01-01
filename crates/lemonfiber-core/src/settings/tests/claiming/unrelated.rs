@@ -8,10 +8,10 @@ use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::support::{Question, Reporting};
 
 use super::{
-    answering, asked_at, claiming, stopped_the_part, Machine, ADAPTER, CLAIM, OWNER, READY,
+    ADAPTER, CLAIM, Machine, OWNER, READY, answering, asked_at, claiming, stopped_the_part,
 };
-use crate::app::engine::first::started;
 use crate::app::engine::Containers;
+use crate::app::engine::first::started;
 use crate::model::FirstStart;
 use crate::ports::docker::{Health, Lifecycle};
 use crate::seed::State;

@@ -10,10 +10,10 @@ use std::path::{Component, Path, PathBuf};
 
 use crate::instant::Instant;
 use crate::journal::Kind;
-use crate::plugin::{configuration, mount_tree, Installed};
+use crate::plugin::{Installed, configuration, mount_tree};
 
-use super::super::super::putting_back::{Left, Noted, Reversal};
 use super::super::super::Ctx;
+use super::super::super::putting_back::{Left, Noted, Reversal};
 
 /// What is said of a directory taken away.
 const REMOVED: &str = "this install made it for its own service, so it was removed with \

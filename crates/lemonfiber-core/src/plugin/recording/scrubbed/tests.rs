@@ -4,7 +4,7 @@ use base64::Engine as _;
 
 use lemonfiber_contract::conformance::MINTED_HASH;
 
-use super::{Scrub, REDACTED};
+use super::{REDACTED, Scrub};
 use crate::plugin::recorded::Answer;
 use crate::plugin::recording::alike::alike;
 use crate::ports::serving::Served;

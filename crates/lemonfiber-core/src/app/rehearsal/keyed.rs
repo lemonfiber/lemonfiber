@@ -1,6 +1,6 @@
 //! What a rehearsal of asking the keys for something comes to.
 
-use super::{cannot, reads, reports, Asked, A_PASSWORD_IS_TYPED};
+use super::{A_PASSWORD_IS_TYPED, Asked, cannot, reads, reports};
 use crate::app::admitting::Asked as Admitting;
 use crate::device_keys::run::Asked as Devices;
 use crate::keys::run::Asked as Keyed;

@@ -11,7 +11,7 @@ use std::sync::Arc;
 use lemonfiber_core::ports::asking::Asking;
 use lemonfiber_fixtures::typing::Typing;
 
-use super::{repaired, run, Consent, Ctx, Mending};
+use super::{Consent, Ctx, Mending, repaired, run};
 use lemonfiber::cli::Fixing;
 use lemonfiber_core::config::paths::Paths;
 

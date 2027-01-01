@@ -1,13 +1,13 @@
 use std::sync::Arc;
 
-use lemonfiber_fixtures::support::{refused, spoke, Recording};
+use lemonfiber_fixtures::support::{Recording, refused, spoke};
 
 use super::Running;
 use crate::app::Ctx;
 use crate::doctor::locked_out::Service;
 use crate::ports::process::Output;
-use crate::test_support::guards::{with_decline, Decline, DECLINE};
 use crate::test_support::Holds as _;
+use crate::test_support::guards::{DECLINE, Decline, with_decline};
 
 /// A machine whose stack is written at a project of its own, with what its engine answered for
 /// the fence of the decline service kept there, running programs as `ran` says.

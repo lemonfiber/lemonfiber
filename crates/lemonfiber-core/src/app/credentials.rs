@@ -38,8 +38,8 @@ use crate::app::command::Asking;
 use crate::credential::{Held, Inventory, Rotation, Settled};
 use crate::error::Diagnose;
 
-pub(crate) use minting::{reminted, Amid};
-pub(crate) use rotating::{replace_admin_password, Replacing};
+pub(crate) use minting::{Amid, reminted};
+pub(crate) use rotating::{Replacing, replace_admin_password};
 
 /// What was asked about the credentials this stack holds.
 ///

@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use super::{fallback, offer, OFFERED};
+use super::{OFFERED, fallback, offer};
 use crate::model::{Reader, ReaderDefault, SettingDefault, SettingMove};
 use crate::settings::readers::Readers;
 

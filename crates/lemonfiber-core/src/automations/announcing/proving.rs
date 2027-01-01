@@ -4,7 +4,7 @@
 
 use lemonfiber_contract::capabilities::release::announce;
 
-use super::{decided, kept, Kept, Proved};
+use super::{Kept, Proved, decided, kept};
 use crate::app::Ctx;
 use crate::automations::Came;
 use crate::model::Replayed;
@@ -39,7 +39,7 @@ async fn proved(watcher: &announce::Adapter) -> Came {
         Ok(false) => {
             return Came::Unproven {
                 why: "it does not answer ready".to_owned(),
-            }
+            };
         }
         Ok(true) => {}
     }
@@ -60,7 +60,7 @@ async fn proved(watcher: &announce::Adapter) -> Came {
         Ok(None) => {
             return Came::Unproven {
                 why: "no filter has matched a line yet".to_owned(),
-            }
+            };
         }
         Err(failure) => return unknown(failure),
     };

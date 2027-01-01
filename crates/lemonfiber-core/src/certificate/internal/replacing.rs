@@ -5,7 +5,7 @@
 
 use std::path::Path;
 
-use super::{kept_at, made_for, Internal, INTERNAL};
+use super::{INTERNAL, Internal, kept_at, made_for};
 use crate::certificate::Unkept;
 use crate::ports::filesystem::{Confined, Readable};
 

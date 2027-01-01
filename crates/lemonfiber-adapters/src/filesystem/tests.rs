@@ -1,7 +1,7 @@
 use lemonfiber_ports::filesystem::Storage;
 use std::path::Path;
 
-use super::{gone, Beneath, Disk, Eraser, FileSystem, Volume};
+use super::{Beneath, Disk, Eraser, FileSystem, Volume, gone};
 
 /// A path with no directory above it, which is where the making has nothing to do.
 ///

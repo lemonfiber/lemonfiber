@@ -4,9 +4,9 @@ use std::sync::Arc;
 
 use lemonfiber_fixtures::http::{Answer, Fake as Transport};
 
-use super::naming::{titled, Titled};
+use super::naming::{Titled, titled};
 use super::standing::Invitations;
-use super::{allowance, assemble, household, reaching, Ctx, Naming};
+use super::{Ctx, Naming, allowance, assemble, household, reaching};
 use crate::household::State;
 use crate::model::{HouseholdReport, Restriction};
 use crate::ports::media::Kind;
@@ -17,7 +17,7 @@ use crate::ports::service::{
 use crate::quality::Selection;
 use crate::test_support::curators::curated;
 use crate::test_support::requests as request_service;
-use crate::test_support::{a_context, a_password, json, media, SeedFs};
+use crate::test_support::{SeedFs, a_context, a_password, json, media};
 use std::collections::BTreeMap;
 
 /// A request service that answered nothing, which is what these cases are about.

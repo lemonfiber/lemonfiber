@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use crate::accesses::{on_record, OnRecord};
+use crate::accesses::{OnRecord, on_record};
 use crate::app::Ctx;
 use crate::commands::reissue;
 use crate::instant::Instant;

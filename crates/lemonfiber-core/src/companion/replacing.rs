@@ -15,15 +15,15 @@ use std::net::IpAddr;
 
 use serde::Serialize;
 
+use crate::PRODUCT;
 use crate::alert::{Alert, Moment, Notification};
-use crate::app::admitting::operator_proven;
 use crate::app::Ctx;
+use crate::app::admitting::operator_proven;
 use crate::error::codes::pair::CERTIFICATE_MOVED;
 use crate::error::{Diagnose as _, Problem, Remedy, Severity, State};
 use crate::journal::{Change, Kind};
-use crate::PRODUCT;
 
-use super::{comparable, kept_in, no_certificate, paired, Pairing, CONSEQUENCE};
+use super::{CONSEQUENCE, Pairing, comparable, kept_in, no_certificate, paired};
 
 /// The operation the journal entry of a replacement is written under.
 const OPERATION: &str = "companion-certificate";

@@ -60,7 +60,7 @@ fn areas_left_alone() -> Vec<UnmanagedReport> {
 
 /// A decision the settings store keeps, every optional half filled.
 fn a_decision() -> DecisionReport {
-    use lemonfiber_core::reconfigure::{decision, Cost, DecisionKey};
+    use lemonfiber_core::reconfigure::{Cost, DecisionKey, decision};
     let key = DecisionKey::VpnProvider;
     let row = decision(key.as_str());
     DecisionReport {

@@ -11,15 +11,15 @@ use lemonfiber_contract::capabilities::quality::sync;
 use super::proving::{
     held_to, keyless, previewed, read_kept, read_one, unasked, unmasked, unproved, written,
 };
-use super::{holding, keyed, syncer, Ctx};
+use super::{Ctx, holding, keyed, syncer};
 use crate::journal::{Change, Kind};
 use crate::model::{QualitySync, ScoreExplained, ScoreStanding, SyncApplied, SyncState};
 use crate::ports::media::Kind as MediaKind;
 use crate::ports::service::{
     Applied, Catalogued, CustomFormats, Failure, Intended, Profiled, Scored, Syncing,
 };
-use crate::quality::sync::Kept;
 use crate::quality::Selection;
+use crate::quality::sync::Kept;
 use crate::seed::State;
 use crate::wiring::{Filler, Fillers};
 
@@ -187,7 +187,7 @@ impl Asking<'_> {
                         Err(why) => SyncApplied::Refused { why },
                     },
                     None,
-                )
+                );
             }
             Ok(None) => {}
             Err(failure) => return (self.refused("the quality sync", &failure), None),
@@ -464,7 +464,7 @@ pub(crate) async fn explained(
             return unknown(
                 asked,
                 format!("nothing the curator answers can be shown: {why}"),
-            )
+            );
         }
     };
     let Some(curator) = fillers.and_then(|fillers| {

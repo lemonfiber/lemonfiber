@@ -173,8 +173,7 @@ pub(super) static AFTER: &[Question] = &[
     },
     Question {
         name: "what is already on this machine",
-        about:
-            "the stacks already standing here, the ports they hold, and what could not be taken \
+        about: "the stacks already standing here, the ports they hold, and what could not be taken \
                 over",
         read: MIGRATION,
         needs: Needed::Nothing,
@@ -193,8 +192,7 @@ pub(super) static AFTER: &[Question] = &[
     },
     Question {
         name: "how the line is shared",
-        about:
-            "what the line carries, what the stack takes of it, and whether the clients keep to it",
+        about: "what the line carries, what the stack takes of it, and whether the clients keep to it",
         read: BANDWIDTH,
         needs: Needed::Nothing,
     },

@@ -1,4 +1,4 @@
-use super::super::{candidates, serve, Facing, Reached};
+use super::super::{Facing, Reached, candidates, serve};
 
 /// Whichever media server of the bundle the operator has fill `media.serve`, the household
 /// watches at one address that answers for it: the guard's, where the server publishes to

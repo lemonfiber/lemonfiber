@@ -197,9 +197,11 @@ fn a_season_nobody_asked_for_reads_as_that_rather_than_as_a_fault() {
             stage: Stage::Imported,
         },
     ]);
-    assert!(seasons(&coverage)
-        .text()
-        .contains("specials   1 not asked for"));
+    assert!(
+        seasons(&coverage)
+            .text()
+            .contains("specials   1 not asked for")
+    );
     // And a series with nothing wanted at all says so instead of "0 of 0".
     let none = Coverage::of(vec![Part {
         season: 1,

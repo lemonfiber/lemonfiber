@@ -3,9 +3,9 @@
 
 use lemonfiber_fixtures::http::{Answer, Fake};
 
-use super::{claiming, stopped_the_part, CLAIM, OWNER, READY};
-use crate::app::engine::first::started;
+use super::{CLAIM, OWNER, READY, claiming, stopped_the_part};
 use crate::app::engine::Containers;
+use crate::app::engine::first::started;
 
 #[tokio::test(start_paused = true)]
 async fn a_start_over_a_store_that_cannot_be_read_withholds_every_word_an_adapter_wrote() {

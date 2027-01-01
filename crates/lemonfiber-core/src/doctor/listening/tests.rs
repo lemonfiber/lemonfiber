@@ -5,12 +5,12 @@ use std::sync::Arc;
 use lemonfiber_fixtures::proving::Proving;
 use lemonfiber_fixtures::support::{Question, Reporting};
 
-use super::{ListeningCheck, CHECK};
+use super::{CHECK, ListeningCheck};
 use crate::app::Ctx;
 use crate::doctor::{Category, Check as _, Verdict};
 use crate::error::codes::serve::CORE_UNREACHED;
 use crate::listener::tests::{closed_to_fences, wanting};
-use crate::listener::{served, Served};
+use crate::listener::{Served, served};
 use crate::ports::docker::{Health, Lifecycle};
 
 const IMAGE: &str = "ghcr.io/lemonfiber/fence@sha256:9e1d";
@@ -59,9 +59,11 @@ async fn a_listener_that_does_not_answer_is_said_with_the_command_that_has_it_se
         unreachable!("{verdict:?}")
     };
     assert_eq!(problem.code, CORE_UNREACHED);
-    assert!(problem
-        .summary
-        .contains("lemonfiber hosting install metrics"));
+    assert!(
+        problem
+            .summary
+            .contains("lemonfiber hosting install metrics")
+    );
 }
 
 /// Each service is asked in the network it runs in: its fence's where it runs behind one.
@@ -78,10 +80,10 @@ async fn each_service_given_the_address_is_asked_from_inside_the_network_it_runs
     assert!(matches!(verdict, Verdict::Pass { .. }), "{verdict:?}");
     let asked = program.asked();
     assert_eq!(asked.len(), 2);
-    assert!(asked
-        .iter()
-        .any(|run| run.network
-            == crate::ports::program::Joined::Namespace("id-drawer-fence".to_owned())));
+    assert!(
+        asked.iter().any(|run| run.network
+            == crate::ports::program::Joined::Namespace("id-drawer-fence".to_owned()))
+    );
 
     let unreached = said(&ctx, Proving::exiting(1, "unreached why\n"), &["drawer"]).await;
     assert!(

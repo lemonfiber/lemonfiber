@@ -22,9 +22,9 @@ use std::time::{Duration, SystemTime};
 use lemonfiber_ports::service::{
     AddsIndexers, Aggregator, AggregatorAt, Aggregators, AppSync, Application, ApplicationKind,
     Feeding, Identity, IndexerAdded, IndexerProtocol, IndexerRemoval, IndexerRemoved, IndexerUse,
-    Indexers, KnownAggregator, KnownSolver, Protocol, PullsIndexers, RegisteredApplication,
-    RemovesIndexers, Solved, SolverAt, Solvers, Solving, Sourcing, TorznabApi, TorznabFeed,
-    TorznabIndexer, PROTOCOL_AND_REMOVAL_FROM,
+    Indexers, KnownAggregator, KnownSolver, PROTOCOL_AND_REMOVAL_FROM, Protocol, PullsIndexers,
+    RegisteredApplication, RemovesIndexers, Solved, SolverAt, Solvers, Solving, Sourcing,
+    TorznabApi, TorznabFeed, TorznabIndexer,
 };
 
 use super::{AGGREGATOR, AGGREGATOR_PORT, AGGREGATOR_PROTOCOL, NAMED};

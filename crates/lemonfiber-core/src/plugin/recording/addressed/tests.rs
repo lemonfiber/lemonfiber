@@ -29,7 +29,8 @@ async fn every_request_names_the_port_the_service_listens_on_and_nothing_else() 
     assert_eq!(asked, vec![expected.clone(), expected]);
     let portless = Addressed::to(fake.clone(), "127.0.0.1", None);
     let _ = portless.send(&request).await;
-    assert!(fake.requests().last().is_some_and(|one| one
-        .headers
-        .contains(&("Host".to_owned(), "127.0.0.1".to_owned()))));
+    assert!(fake.requests().last().is_some_and(|one| {
+        one.headers
+            .contains(&("Host".to_owned(), "127.0.0.1".to_owned()))
+    }));
 }

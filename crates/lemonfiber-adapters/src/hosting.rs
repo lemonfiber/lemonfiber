@@ -72,7 +72,7 @@ fn names(
             return Err(Failure::Refused {
                 manager,
                 reason: format!("{} could not be read: {error}", directory.display()),
-            })
+            });
         }
     };
     let mut names: Vec<String> = entries

@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use super::{asked, Asked, Settings};
+use super::{Asked, Settings, asked};
 
 /// Where the upstream these tests name answers by default.
 const UPSTREAM: &str = "http://upstream:8080";

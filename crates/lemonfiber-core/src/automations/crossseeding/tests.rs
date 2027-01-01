@@ -4,7 +4,7 @@ use std::sync::Arc;
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::probing::Probing;
 use lemonfiber_fixtures::scratch::Scratch;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use super::super::fixtures::{answered, bare, down, installed, ready, unkeyed};
 use super::placing::on_host;
@@ -168,9 +168,11 @@ async fn a_tool_never_proved_reads_unproven_however_well_its_pass_went() {
     assert_eq!(report.tool, TOOL);
     assert_eq!(report.client, ClientStanding::Accepted);
     assert_eq!(report.items.len(), 1);
-    assert!(report
-        .pass
-        .is_some_and(|pass| pass.ended == Some(Instant::from_seconds(2_000))));
+    assert!(
+        report
+            .pass
+            .is_some_and(|pass| pass.ended == Some(Instant::from_seconds(2_000)))
+    );
 }
 
 #[tokio::test]
@@ -199,7 +201,9 @@ async fn a_link_that_is_another_file_leaves_the_wiring_unproven() {
     assert_eq!(report.proof.state, ProofState::Unproven);
     assert_eq!(
         report.proof.why.as_deref(),
-        Some("the link /data/cross-seed/Sintel.mkv is not the file /data/torrents/Sintel.mkv it seeds from")
+        Some(
+            "the link /data/cross-seed/Sintel.mkv is not the file /data/torrents/Sintel.mkv it seeds from"
+        )
     );
     assert_eq!(report.state, CrossSeedState::Unproven);
 }

@@ -20,11 +20,11 @@ pub use lemonfiber_manifest::Protocol;
 use thiserror::Error;
 
 use crate::config::Supported;
-use crate::error::codes::form::{FORMS_CONFLICT, NOTHING_TO_RUN, NO_FORM_NAMED, NO_SUCH_FORM};
+use crate::error::codes::form::{FORMS_CONFLICT, NO_FORM_NAMED, NO_SUCH_FORM, NOTHING_TO_RUN};
 use crate::error::{Code, Diagnose, Problem, Remedy, State};
 
 mod joining;
-pub use joining::{joined, Joining, Vanished};
+pub use joining::{Joining, Vanished, joined};
 
 /// Every refusal naming the forms a run starts answers with, which a client names by its
 /// code.

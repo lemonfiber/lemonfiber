@@ -4,8 +4,8 @@
 use lemonfiber_core::config::paths::GRANTS;
 
 use crate::door::*;
-use crate::what_a_key_admits::{code, keeping_keys, presented, HERE};
-use crate::what_a_member_may_ask_for::{signed_in, MEMBER};
+use crate::what_a_key_admits::{HERE, code, keeping_keys, presented};
+use crate::what_a_member_may_ask_for::{MEMBER, signed_in};
 
 /// A grant last renewed long before anything here ran.
 const LONG_AGO: &str = "2000-01-01";

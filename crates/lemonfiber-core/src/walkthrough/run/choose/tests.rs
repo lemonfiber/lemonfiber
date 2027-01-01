@@ -22,9 +22,11 @@ fn the_already_here_test_is_the_services_own_id_and_not_a_title_comparison() {
         held_as: Some(crate::ports::service::CuratorId::from(7)),
     };
     assert!(held.is_already_here());
-    assert!(!CatalogueEntry {
-        held_as: None,
-        ..held
-    }
-    .is_already_here());
+    assert!(
+        !CatalogueEntry {
+            held_as: None,
+            ..held
+        }
+        .is_already_here()
+    );
 }

@@ -5,14 +5,14 @@ use lemonfiber_contract::capabilities::request::intake;
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::support::Recording;
 
-use super::{routed_out, seed_route_out, CONNECTION};
+use super::{CONNECTION, routed_out, seed_route_out};
 use crate::app::Ctx;
 use crate::journal::Kind;
 use crate::plugin::Installed;
 use crate::ports::service::RouteOut;
 use crate::seed::State;
-use crate::test_support::egress::{fillers, ran, recorded, restarts};
 use crate::test_support::CONTRACTED_REQUESTS;
+use crate::test_support::egress::{fillers, ran, recorded, restarts};
 
 /// Where the request service's adapter is asked `operation`.
 fn path(operation: &str) -> &'static str {

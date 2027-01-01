@@ -1,4 +1,4 @@
-use super::super::tests::{names, said, without, INSTALLABLE};
+use super::super::tests::{INSTALLABLE, names, said, without};
 
 /// The plugin's id and its service's id are written the same way in the fixture,
 /// so the service is reached through the table header above it.

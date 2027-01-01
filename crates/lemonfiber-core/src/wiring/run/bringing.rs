@@ -1,6 +1,6 @@
 //! A part this build carries that is not installed here, and what installs it.
 
-use lemonfiber_bundled::{Pinned, Stage, PINNED};
+use lemonfiber_bundled::{PINNED, Pinned, Stage};
 use lemonfiber_manifest::Manifest;
 
 use crate::app::Ctx;

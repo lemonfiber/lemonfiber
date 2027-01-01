@@ -12,8 +12,8 @@
 
 use std::path::Path;
 
-use crate::reconfigure::relocating::{moving as decided, Existing, MOUNT};
 use crate::reconfigure::LibraryPath;
+use crate::reconfigure::relocating::{Existing, MOUNT, moving as decided};
 
 use super::Ctx;
 

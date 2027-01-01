@@ -1,7 +1,7 @@
 //! A rehearsal of install's claim and of putting an install back, which records and
 //! forgets nothing of who holds a part.
 
-use super::{Fake, Typing, FIRST, SERVICE, TYPED};
+use super::{FIRST, Fake, SERVICE, TYPED, Typing};
 
 #[tokio::test]
 async fn a_rehearsal_neither_records_nor_forgets_who_holds_a_part() {

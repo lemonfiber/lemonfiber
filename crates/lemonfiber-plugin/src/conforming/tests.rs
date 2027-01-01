@@ -4,8 +4,8 @@ use serde_json::Value as Json;
 use toml::Value as Toml;
 
 use super::{
-    against, is, listed, named, nonconforming, published, rendered, said as spoken, wanted,
-    Violation,
+    Violation, against, is, listed, named, nonconforming, published, rendered, said as spoken,
+    wanted,
 };
 
 /// What each refusal said, as one line per fault.
@@ -216,12 +216,16 @@ fn the_walk_answers_about_every_shape_a_generated_schema_can_take() {
     // A range, at both ends.
     let range = r#"{"type":"integer","minimum":1,"maximum":9}"#;
     assert!(held(Toml::Integer(5), range).is_empty());
-    assert!(held(Toml::Integer(0), range)
-        .first()
-        .is_some_and(|one| one.message.contains("below")));
-    assert!(held(Toml::Integer(99), range)
-        .first()
-        .is_some_and(|one| one.message.contains("above")));
+    assert!(
+        held(Toml::Integer(0), range)
+            .first()
+            .is_some_and(|one| one.message.contains("below"))
+    );
+    assert!(
+        held(Toml::Integer(99), range)
+            .first()
+            .is_some_and(|one| one.message.contains("above"))
+    );
 
     // A fixed flag and a fixed number, which are constants like a fixed word.
     assert!(held(Toml::Boolean(true), r#"{"const":true}"#).is_empty());

@@ -1,7 +1,7 @@
-use super::{gather, read, rendered, token, Break, Field, Moved, Shape, Surface, SURFACE_DIR};
-use crate::contract::layout;
+use super::{Break, Field, Moved, SURFACE_DIR, Shape, Surface, gather, read, rendered, token};
 use crate::contract::Contract;
-use serde_json::{json, Value};
+use crate::contract::layout;
+use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// The committed surface, read from the workspace root.
@@ -617,9 +617,11 @@ fn a_surface_round_trips_through_the_form_it_is_committed_in() {
 #[test]
 fn a_directory_that_is_not_a_surface_reads_as_none() {
     let mut written = one_field("binary", "string", true).files();
-    assert!(written
-        .insert("index.json".to_owned(), "not a surface at all".to_owned())
-        .is_some());
+    assert!(
+        written
+            .insert("index.json".to_owned(), "not a surface at all".to_owned())
+            .is_some()
+    );
     assert_eq!(Surface::from_files(&written), None);
 
     let mut stray = one_field("binary", "string", true).files();

@@ -284,7 +284,7 @@ fn a_service_added_to_the_stack_is_reported_without_a_change_here() {
 }
 
 mod brought {
-    use super::super::{brought, NO_RECORD};
+    use super::super::{NO_RECORD, brought};
     use crate::origin::Origin;
     use crate::plugin::Register;
 

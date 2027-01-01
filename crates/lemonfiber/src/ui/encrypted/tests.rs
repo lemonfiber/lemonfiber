@@ -1,4 +1,4 @@
-use axum::http::{header, HeaderMap, HeaderValue};
+use axum::http::{HeaderMap, HeaderValue, header};
 use lemonfiber_api::admission::here;
 use lemonfiber_core::app::Ctx;
 use lemonfiber_core::certificate;
@@ -10,11 +10,11 @@ use lemonfiber_fixtures::ports::Renamed;
 use lemonfiber_fixtures::scratch::Scratch;
 use lemonfiber_testing::context::a_context;
 
-use lemonfiber_core::app::{dispatch, Command, Outcome};
+use lemonfiber_core::app::{Command, Outcome, dispatch};
 use lemonfiber_core::companion::served::ServedReport;
 use lemonfiber_error::Problem;
 
-use super::{bound, encrypting, port_settled, Encrypting};
+use super::{Encrypting, bound, encrypting, port_settled};
 
 /// How a run on `port` asked whether to encrypt and whether to offer the network is
 /// served, as the serving loop settles it.

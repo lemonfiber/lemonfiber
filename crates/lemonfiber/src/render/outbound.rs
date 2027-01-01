@@ -12,7 +12,7 @@
 //! to have it counted against the product that started it.
 
 use lemonfiber_core::config::OFFLINE_KEY;
-use lemonfiber_core::outbound::{Elsewhere, Leaving, OnBehalf, Outbound, NOTHING_CONFIGURED};
+use lemonfiber_core::outbound::{Elsewhere, Leaving, NOTHING_CONFIGURED, OnBehalf, Outbound};
 
 use super::Lines;
 

@@ -12,7 +12,7 @@ use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 
 use crate::app::targets::held_beneath;
-use crate::materialised::{checksum, decide, diff, Decision, Materialised, Seen};
+use crate::materialised::{Decision, Materialised, Seen, checksum, decide, diff};
 use crate::model::StackEdit;
 use crate::ports::filesystem::{Confined, Readable};
 use crate::stack::{Failure, Source};

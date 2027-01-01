@@ -10,8 +10,8 @@
 
 use std::path::Path;
 
-use lemonfiber_api::contract::stability::{held, rendered, Surface, SURFACE_DIR};
-use lemonfiber_api::contract::{layout, Contract};
+use lemonfiber_api::contract::stability::{SURFACE_DIR, Surface, held, rendered};
+use lemonfiber_api::contract::{Contract, layout};
 
 fn main() {
     let fresh = Surface::of(&Contract::describe());

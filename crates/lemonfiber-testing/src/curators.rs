@@ -13,8 +13,8 @@ use lemonfiber_contract::capabilities::library::curate;
 use lemonfiber_core::ports::http::Request;
 use lemonfiber_fixtures::http::Answer;
 
+use super::adapted::{Adapted, asked_at, path_of};
 pub use super::adapted::{answered, asking, reaching, refusing, running, taken, unavailable};
-use super::adapted::{asked_at, path_of, Adapted};
 
 /// Sonarr's plugin and the adapter in front of it.
 pub const TELEVISION: Adapted = Adapted {

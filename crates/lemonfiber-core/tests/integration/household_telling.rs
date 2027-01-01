@@ -13,11 +13,11 @@ use std::sync::Arc;
 use lemonfiber_contract::capabilities::request::intake as contract;
 use lemonfiber_core::doctor::narrowing::Narrowing;
 use lemonfiber_core::doctor::telling::TellingCheck;
-use lemonfiber_core::doctor::{examine, Category, Check, Verdict};
+use lemonfiber_core::doctor::{Category, Check, Verdict, examine};
 use lemonfiber_core::instant::Instant;
 use lemonfiber_core::ports::service::{Occasion, Requests, Telling};
 use lemonfiber_fixtures::http::{Answer, Fake};
-use lemonfiber_testing::requests::{answered, intake, taken, told, unavailable, REQUESTS};
+use lemonfiber_testing::requests::{REQUESTS, answered, intake, taken, told, unavailable};
 
 /// Every occasion, as the record keeps the set: the sum of their codes.
 const OCCASIONS: u32 = 222;

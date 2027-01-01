@@ -132,7 +132,7 @@ async fn a_source_that_is_itself_a_link_is_held_weighed_and_packed() {
 #[cfg(unix)]
 #[tokio::test]
 async fn a_source_whose_place_cannot_be_settled_is_a_fault_rather_than_nothing_to_copy() {
-    use std::os::unix::fs::{symlink, PermissionsExt as _};
+    use std::os::unix::fs::{PermissionsExt as _, symlink};
     let root = scratch("held-unsettled");
     assert!(std::fs::create_dir_all(root.join("links")).is_ok());
     assert!(symlink(root.join("unmounted"), root.join("dangling")).is_ok());

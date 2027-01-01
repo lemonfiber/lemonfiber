@@ -6,13 +6,13 @@ use lemonfiber_fixtures::scratch::Scratch;
 use lemonfiber_fixtures::support::FixedRandom;
 
 use super::{
-    answers_to, comparable, encrypted, network_address, no_address, no_certificate, not_served,
-    nowhere, paired, served, unnamed, Material,
+    Material, answers_to, comparable, encrypted, network_address, no_address, no_certificate,
+    not_served, nowhere, paired, served, unnamed,
 };
 use crate::app::Ctx;
 use crate::certificate;
 use crate::config::Settings;
-use crate::error::codes::pair::{NOT_SERVED, NOWHERE, NO_ADDRESS, NO_CERTIFICATE, UNNAMED};
+use crate::error::codes::pair::{NO_ADDRESS, NO_CERTIFICATE, NOT_SERVED, NOWHERE, UNNAMED};
 use crate::instant::Instant;
 use crate::platform::Environment;
 use crate::test_support::a_context;
@@ -238,7 +238,7 @@ fn the_address_handed_over_is_always_the_encrypted_one() {
 /// of a replacement answering an offer replaces nothing.
 #[tokio::test]
 async fn both_halves_are_reached_through_the_one_command() {
-    use crate::app::{dispatch, Command, Outcome};
+    use crate::app::{Command, Outcome, dispatch};
     use crate::companion::Asked;
 
     let at = served_from("companion-dispatched", 8443);

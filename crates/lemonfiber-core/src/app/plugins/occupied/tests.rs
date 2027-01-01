@@ -41,11 +41,13 @@ fn a_service_the_overlay_declares_is_refused_naming_the_file() {
             .all(|one| one.contains("watchtower") && one.contains("compose.override.yml")),
         "{said:?}"
     );
-    assert!(named(
-        &an_installed("tools", vec![a_placed("other", &[], None)]),
-        &held
-    )
-    .is_empty());
+    assert!(
+        named(
+            &an_installed("tools", vec![a_placed("other", &[], None)]),
+            &held
+        )
+        .is_empty()
+    );
 }
 
 /// A port the stack publishes, and one another plugin publishes, are each refused; the
@@ -161,10 +163,12 @@ fn the_shipped_stack_holds_the_proxy_s_ports() {
         refused.as_ref().map(|one| one.code.to_string()).as_deref(),
         Some("PLUGIN-28")
     );
-    assert!(refused
-        .as_ref()
-        .and_then(|one| one.detail.as_deref())
-        .is_some_and(|detail| detail.contains("443")));
+    assert!(
+        refused
+            .as_ref()
+            .and_then(|one| one.detail.as_deref())
+            .is_some_and(|detail| detail.contains("443"))
+    );
     assert!(unoccupied(&ctx, &free, &[], &[]).is_ok());
 }
 

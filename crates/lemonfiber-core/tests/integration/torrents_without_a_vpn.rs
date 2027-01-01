@@ -4,7 +4,7 @@
 use lemonfiber_contract::capabilities::network::egress;
 use lemonfiber_core::config::{Protocols, Supported};
 use lemonfiber_core::plugin::Installed;
-use lemonfiber_core::project::{generated, Project, Reading, REPLACED};
+use lemonfiber_core::project::{Project, REPLACED, Reading, generated};
 use lemonfiber_core::stack::closure::{everything, resolve};
 use lemonfiber_core::topology::Placed;
 use lemonfiber_core::wiring::Chosen;
@@ -88,11 +88,13 @@ fn the_torrent_client_runs_on_its_own_network_and_the_guard_is_never_started() {
             matches!(project.topology.placed.get(&client), Some(Placed::On(on)) if !on.is_empty())
         );
         assert!(profiles(&entry(&project, &guard)).contains(&REPLACED.to_owned()));
-        assert!(!project
-            .topology
-            .placed
-            .values()
-            .any(|placed| *placed == Placed::Inside(guard.clone())));
+        assert!(
+            !project
+                .topology
+                .placed
+                .values()
+                .any(|placed| *placed == Placed::Inside(guard.clone()))
+        );
     }
 }
 

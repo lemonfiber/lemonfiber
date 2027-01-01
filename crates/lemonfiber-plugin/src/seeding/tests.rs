@@ -1,6 +1,6 @@
-use super::{filled, placeholders, refused, Form};
-use crate::refusing::tests::INSTALLABLE;
+use super::{Form, filled, placeholders, refused};
 use crate::Manifest;
+use crate::refusing::tests::INSTALLABLE;
 
 /// The fixture with a secret of its own service and one of another's.
 fn manifest() -> Option<Manifest> {

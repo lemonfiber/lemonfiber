@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 use lemonfiber_manifest::container::Certificate;
 
-use super::{kept_as, made, Kept, Unkept};
+use super::{Kept, Unkept, kept_as, made};
 use crate::app::Ctx;
 use crate::error::codes::stack::CERTIFICATE_NOT_MADE;
 use crate::error::{Problem, Remedy};

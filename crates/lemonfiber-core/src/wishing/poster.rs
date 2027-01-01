@@ -10,11 +10,11 @@
 
 use url::Url;
 
-use super::{no_such_title, not_working, reached, refused, titled, Cause};
+use super::{Cause, no_such_title, not_working, reached, refused, titled};
 use crate::app::Ctx;
 use crate::config::REACH_POSTERS_KEY;
-use crate::error::codes::wish::NO_PICTURE;
 use crate::error::Problem;
+use crate::error::codes::wish::NO_PICTURE;
 use crate::model::Octets;
 use crate::outbound::POSTERS;
 use crate::outward::checked;

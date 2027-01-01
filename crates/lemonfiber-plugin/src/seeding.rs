@@ -8,8 +8,8 @@
 
 use std::ops::Range;
 
-use crate::schema::Manifest;
 use crate::Violation;
+use crate::schema::Manifest;
 
 /// What a placeholder begins with.
 pub const OPENS: &str = "{{secret:";

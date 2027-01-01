@@ -1,7 +1,7 @@
 use lemonfiber_contract::capabilities::request::intake as contract;
 use lemonfiber_core::ports::http::{Method, Request};
 
-use super::{answering, intake, told, REQUESTS};
+use super::{REQUESTS, answering, intake, told};
 
 #[test]
 fn the_moved_plugin_is_seerrs_with_an_adapter_taking_requests_in_front_of_it() {

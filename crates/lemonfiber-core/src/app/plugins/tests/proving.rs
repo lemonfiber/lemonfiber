@@ -394,10 +394,12 @@ async fn what_a_failed_install_put_back_is_reported_as_the_reversal_it_was() {
     let put_back = put_back.unwrap_or_default();
     assert!(!put_back.reversed.is_empty(), "what went back is named");
     assert!(put_back.left.is_empty(), "and nothing was left standing");
-    assert!(put_back
-        .reversed
-        .iter()
-        .any(|undo| undo.target.ends_with(crate::project::FILE)));
+    assert!(
+        put_back
+            .reversed
+            .iter()
+            .any(|undo| undo.target.ends_with(crate::project::FILE))
+    );
 }
 
 /// A service that never answers is unproven rather than refuted, and the install

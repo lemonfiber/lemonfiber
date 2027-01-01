@@ -1,6 +1,6 @@
 use super::fixtures::{
-    ctx_library_only, ctx_through_a_tunnel, ctx_watching, ctx_with, ctx_with_torrents, downloading,
-    event, listing, sintel, Fake, Listening,
+    Fake, Listening, ctx_library_only, ctx_through_a_tunnel, ctx_watching, ctx_with,
+    ctx_with_torrents, downloading, event, listing, sintel,
 };
 use super::{walkthrough, worth_offering};
 use crate::ports::service::{CatalogueEntry, ReleaseProbe};

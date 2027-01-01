@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use super::{configuration, key_file, Lands, Reading, Write};
+use super::{Lands, Reading, Write, configuration, key_file};
 use crate::plugin::installed::{Installed, Placed, Reached};
 
 /// The stack directory these are written beneath.
@@ -152,10 +152,12 @@ fn the_directories_a_document_mounts_are_written_before_the_document() {
         Some(true),
         "the first thing after the directories is the document"
     );
-    assert!(planned
-        .iter()
-        .take(document.unwrap_or_default())
-        .all(super::Write::is_directory));
+    assert!(
+        planned
+            .iter()
+            .take(document.unwrap_or_default())
+            .all(super::Write::is_directory)
+    );
 }
 
 #[test]

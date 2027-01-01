@@ -6,7 +6,7 @@
 //! are answered with the report that says what is on offer and how to take it, or why it
 //! cannot be taken.
 
-use lemonfiber_core::app::{dispatch, Command, Ctx, InstallsAgreed, Outcome};
+use lemonfiber_core::app::{Command, Ctx, InstallsAgreed, Outcome, dispatch};
 use lemonfiber_error::Problem;
 
 /// What is put to the operator when a start would install a part from this build.

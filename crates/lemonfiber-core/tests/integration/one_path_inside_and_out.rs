@@ -10,10 +10,10 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use lemonfiber_core::app::{dispatch, Command, Ctx};
+use lemonfiber_core::app::{Command, Ctx, dispatch};
 use lemonfiber_core::config::{Protocols, Settings};
 use lemonfiber_core::error::codes::life::{
-    ELSEWHERE_UNDERNEATH, NOT_ON_THIS_ENGINE, NO_ENGINE_IN_HERE,
+    ELSEWHERE_UNDERNEATH, NO_ENGINE_IN_HERE, NOT_ON_THIS_ENGINE,
 };
 use lemonfiber_core::ports::docker::{Health, Lifecycle, Locations, Origin, Target};
 use lemonfiber_core::ports::process::Output;

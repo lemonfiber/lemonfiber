@@ -4,7 +4,7 @@
 
 use std::path::Path;
 
-use lemonfiber_conformance::{judged_now, Speaker, Verdict};
+use lemonfiber_conformance::{Speaker, Verdict, judged_now};
 
 /// Each case of each of `plugins`' copies beneath `copies` that does not pass, as
 /// `plugin contract/case — verdict`; nothing where every one passes.

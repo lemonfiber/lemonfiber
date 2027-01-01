@@ -47,15 +47,19 @@ fn a_download_that_is_not_moving_is_not_given_an_estimate() {
 
 #[test]
 fn a_large_download_is_known_to_be_large() {
-    assert!(Speed {
-        total: 20_000_000_000,
-        ..Speed::default()
-    }
-    .is_large());
-    assert!(!Speed {
-        total: 300_000_000,
-        ..Speed::default()
-    }
-    .is_large());
+    assert!(
+        Speed {
+            total: 20_000_000_000,
+            ..Speed::default()
+        }
+        .is_large()
+    );
+    assert!(
+        !Speed {
+            total: 300_000_000,
+            ..Speed::default()
+        }
+        .is_large()
+    );
     assert_eq!(Speed::default().line().step, Step::Downloading);
 }

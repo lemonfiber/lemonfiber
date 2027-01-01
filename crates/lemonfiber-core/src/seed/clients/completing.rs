@@ -7,7 +7,7 @@
 //! curator holds for it, so an operator's category stays theirs. A folder the operator
 //! chose is kept and said as drift.
 
-use super::{client_field, unreached, Baselines, Client, DownloadClient, RegisteredClient};
+use super::{Baselines, Client, DownloadClient, RegisteredClient, client_field, unreached};
 use super::{State, Wiring};
 use crate::instant::Instant;
 

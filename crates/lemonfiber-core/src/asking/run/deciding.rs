@@ -35,8 +35,8 @@ use crate::household::State;
 use crate::model::HouseholdReport;
 use crate::ports::service::HouseholdRequest;
 
-use crate::app::command::{Answer, Decision};
 use crate::app::Ctx;
+use crate::app::command::{Answer, Decision};
 
 /// Let one waiting request through, or turn it down with the reason it owes.
 pub(crate) async fn deciding(

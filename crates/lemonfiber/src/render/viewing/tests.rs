@@ -91,9 +91,11 @@ fn nothing_part_way_is_said_as_the_answer() {
         available: true,
         ..PartWayReport::default()
     };
-    assert!(part_way(&report)
-        .text()
-        .contains("Nothing part-way through"));
+    assert!(
+        part_way(&report)
+            .text()
+            .contains("Nothing part-way through")
+    );
 }
 
 #[test]
@@ -132,9 +134,11 @@ fn a_title_off_the_shelf_is_said_as_such() {
         title: None,
         ..a_title(Located::default())
     };
-    assert!(title(&report)
-        .text()
-        .contains("No such title on this shelf."));
+    assert!(
+        title(&report)
+            .text()
+            .contains("No such title on this shelf.")
+    );
 }
 
 /// A series lists each season, and each episode by its number where it has one.
@@ -225,9 +229,11 @@ fn channels_are_listed_with_what_is_on_and_none_is_said_as_the_answer() {
     assert!(text.contains("  News — Headlines  [c2]"), "{text}");
     assert!(text.contains("  Quiet  [c3]"), "{text}");
     report.channels.clear();
-    assert!(super::channels(&report)
-        .text()
-        .contains("No channel this member may watch now"));
+    assert!(
+        super::channels(&report)
+            .text()
+            .contains("No channel this member may watch now")
+    );
 }
 
 /// A guide is a line for each channel, then each programme with when it starts and ends
@@ -300,9 +306,11 @@ fn a_guide_lists_each_channels_programmes_and_where_its_guide_ends() {
         "{text}"
     );
     report.channels.clear();
-    assert!(super::guide(&report)
-        .text()
-        .contains("No channel this member may watch now"));
+    assert!(
+        super::guide(&report)
+            .text()
+            .contains("No channel this member may watch now")
+    );
 }
 
 /// A live stream opened says where each path is served, the door it presents and a code
@@ -336,16 +344,20 @@ fn a_live_stream_says_where_it_is_served_or_why_it_is_not() {
         member: "Ada".to_owned(),
         ..TunedReport::default()
     };
-    assert!(super::tuned(&closed)
-        .text()
-        .contains("Channel c1 is closed for Ada."));
+    assert!(
+        super::tuned(&closed)
+            .text()
+            .contains("Channel c1 is closed for Ada.")
+    );
     let rehearsed = TunedReport {
         rehearsed: true,
         ..closed.clone()
     };
-    assert!(super::tuned(&rehearsed)
-        .text()
-        .contains("rehearsed, so nothing was opened"));
+    assert!(
+        super::tuned(&rehearsed)
+            .text()
+            .contains("rehearsed, so nothing was opened")
+    );
     let unlocated = TunedReport {
         unlocated: Some(lemonfiber_error::household::Obstacle::new(
             lemonfiber_error::codes::play::PASSLESS,
@@ -369,9 +381,11 @@ fn a_browser_play_says_where_it_plays_or_why_it_does_not() {
         member: "Ada".to_owned(),
         ..PlayReport::default()
     };
-    assert!(super::play(&rehearsed)
-        .text()
-        .contains("f1 would play in a browser as Ada."));
+    assert!(
+        super::play(&rehearsed)
+            .text()
+            .contains("f1 would play in a browser as Ada.")
+    );
     let playing = PlayReport {
         stream_from: Some("https://door.example/videos/f1/master.m3u8?pass=p".to_owned()),
         lapses: Some(1_800_000_000),
@@ -409,9 +423,11 @@ fn a_flag_says_only_whether_another_subtitle_is_looked_for() {
         "Another subtitle is being looked for."
     );
     report.flagged = SubtitleFlagging::NonePlaced;
-    assert!(subtitle_flagged(&report)
-        .text()
-        .contains("No subtitle was placed for it in that language."));
+    assert!(
+        subtitle_flagged(&report)
+            .text()
+            .contains("No subtitle was placed for it in that language.")
+    );
 }
 
 #[test]
@@ -534,11 +550,13 @@ fn a_viewing_history_says_what_was_watched_when_and_how_far_or_why_none_is_said(
     assert!(said.contains(", finished"), "{said}");
     assert!(said.contains("Spring Tide: Pilot, "), "{said}");
     assert!(said.contains(", 40% through"), "{said}");
-    assert!(super::watching(&Outcome::Playing(
-        lemonfiber_core::model::PlayingReport::default()
-    ))
-    .text()
-    .is_empty());
+    assert!(
+        super::watching(&Outcome::Playing(
+            lemonfiber_core::model::PlayingReport::default()
+        ))
+        .text()
+        .is_empty()
+    );
     assert_eq!(
         history(HistoryState::Kept, Vec::new()),
         "Nothing watched yet."

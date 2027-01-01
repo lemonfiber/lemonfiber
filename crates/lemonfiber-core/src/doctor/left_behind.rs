@@ -4,8 +4,8 @@
 use async_trait::async_trait;
 
 use super::{Category, Check, Finding, Reported, Verdict};
-use crate::app::project::behind::{read, Networks};
 use crate::app::Ctx;
+use crate::app::project::behind::{Networks, read};
 use crate::error::codes::stack::LEFT_BEHIND;
 use crate::error::{Problem, Remedy};
 use crate::fence::asking::Engine;

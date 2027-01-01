@@ -25,9 +25,9 @@
 
 use std::collections::BTreeMap;
 
+use crate::Violation;
 use crate::addressing::Toward;
 use crate::schema::{Input, Manifest, On, Origin, Recipe, Step};
-use crate::Violation;
 
 use super::super::bundled;
 use super::{is_name, looks_like_an_address};

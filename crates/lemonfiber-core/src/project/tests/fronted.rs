@@ -4,7 +4,7 @@ use super::{carried, entry, environment};
 use crate::certificate::fronted::{AUTHORITY, HOSTS};
 use crate::plex_link::{SETTING, TRUSTED};
 use crate::plugin::Installed;
-use crate::project::{generated, Project, Reading};
+use crate::project::{Project, Reading, generated};
 use crate::test_support::fencing;
 use crate::wiring::Chosen;
 

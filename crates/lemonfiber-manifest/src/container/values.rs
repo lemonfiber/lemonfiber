@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::choices::{Choice, Needs};
-use super::{is_api_name, MEDIA};
+use super::{MEDIA, is_api_name};
 use crate::validate::is_core_name;
 
 /// A value written exactly as declared.

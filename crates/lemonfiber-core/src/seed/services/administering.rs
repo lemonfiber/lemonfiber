@@ -1,7 +1,7 @@
 //! The media server's administrator: the password lemonfiber mints for its first run, and
 //! what an earlier run left of it.
 
-use super::super::{unreached, MediaServer, Random, State, ADMIN};
+use super::super::{ADMIN, MediaServer, Random, State, unreached};
 use crate::secret;
 
 /// Where a minted password is recorded before any service is given it, or why it could

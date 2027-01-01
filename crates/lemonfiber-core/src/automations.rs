@@ -27,15 +27,15 @@ pub(crate) mod playback;
 #[cfg(test)]
 mod tests;
 
-pub(crate) use cleanup::pressed as cleanup_pressed;
 pub use cleanup::CleanupAction;
+pub(crate) use cleanup::pressed as cleanup_pressed;
 pub use command::{AnnounceAction, Automating, CrossSeedAction, WatchedAction};
 use kept::{Came, Proved};
+pub use metrics::MetricsAction;
 pub use metrics::querying as metrics_query;
 pub(crate) use metrics::rendering_seeded;
-pub use metrics::MetricsAction;
-pub(crate) use playback::turned_off;
 pub use playback::PlaybackStatsAction;
+pub(crate) use playback::turned_off;
 
 /// Every refusal an automation's request can be answered with.
 pub const REFUSALS: [Code; 12] = [
@@ -106,16 +106,15 @@ pub(crate) async fn listed(ctx: &Ctx) -> Result<AutomationsReport, Box<Problem>>
             });
         }
     }
-    if playback::runs(&fillers) {
-        if let Some((server, _)) =
+    if playback::runs(&fillers)
+        && let Some((server, _)) =
             fillers.filling(lemonfiber_contract::capabilities::media::serve::CAPABILITY)
-        {
-            automations.push(Automation {
-                kind: AutomationKind::PlaybackStats,
-                name: server.id.clone(),
-                proof: playback::proof(ctx),
-            });
-        }
+    {
+        automations.push(Automation {
+            kind: AutomationKind::PlaybackStats,
+            name: server.id.clone(),
+            proof: playback::proof(ctx),
+        });
     }
     if cleanup::runs(&fillers) {
         automations.push(Automation {

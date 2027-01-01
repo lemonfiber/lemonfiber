@@ -7,7 +7,7 @@ use serde_json::Value;
 
 use crate::dated::{added_after, may_be_left_out};
 use crate::schema::{
-    referred, ALL_OF, ANY_OF, INTEGER, ITEMS, ONE_OF, PROPERTIES, REFERENCE, TEXT, TYPE,
+    ALL_OF, ANY_OF, INTEGER, ITEMS, ONE_OF, PROPERTIES, REFERENCE, TEXT, TYPE, referred,
 };
 use crate::{Capability, Operation, Shows};
 

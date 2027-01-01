@@ -3,7 +3,7 @@
 
 use crate::door;
 use door::*;
-use lemonfiber_api::read::kept::{Kept, KEPT_FOR};
+use lemonfiber_api::read::kept::{KEPT_FOR, Kept};
 use lemonfiber_core::app::Command;
 use lemonfiber_fixtures::ports::Following;
 

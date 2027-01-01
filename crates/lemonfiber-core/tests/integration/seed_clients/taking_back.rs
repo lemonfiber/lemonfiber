@@ -7,7 +7,7 @@ use lemonfiber_core::instant::Instant;
 use lemonfiber_core::journal::Journal;
 use lemonfiber_core::ports::service::{Client as _, DownloadClient, RegisteredClient};
 use lemonfiber_core::seed::{
-    folded, take_back_clients, wire_download_clients, Baselines, Severity, State, Wiring,
+    Baselines, Severity, State, Wiring, folded, take_back_clients, wire_download_clients,
 };
 
 /// qBittorrent, as the stack declares it.

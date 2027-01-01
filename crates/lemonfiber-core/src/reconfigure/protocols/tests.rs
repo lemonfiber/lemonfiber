@@ -1,7 +1,7 @@
 use std::path::Path;
 
-use super::{changed, dropped, kept, opened, stopped, Opening};
-use crate::config::{Protocols, DATA_ROOT_KEY, TORRENT_KEY, USENET_KEY};
+use super::{Opening, changed, dropped, kept, opened, stopped};
+use crate::config::{DATA_ROOT_KEY, Protocols, TORRENT_KEY, USENET_KEY};
 
 /// The settings an opening names, so a claim about what was opened is a claim
 /// about a setting rather than about a sentence.

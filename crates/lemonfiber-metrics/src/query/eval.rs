@@ -8,7 +8,7 @@ use std::time::{Duration, Instant, SystemTime};
 
 use promql_parser::parser::{AtModifier, Expr, Offset, VectorSelector};
 
-use super::value::{nameless, Sample, Series, Value};
+use super::value::{Sample, Series, Value, nameless};
 use super::{Fault, Refused, Source};
 use crate::day::Point;
 use crate::labels::Labels;

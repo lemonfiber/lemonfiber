@@ -3,7 +3,7 @@ use std::collections::BTreeSet;
 use schemars::schema_for;
 use serde_json::Value;
 
-use super::super::tests::{names, said, INSTALLABLE};
+use super::super::tests::{INSTALLABLE, names, said};
 use super::owner;
 use crate::schema::Manifest;
 

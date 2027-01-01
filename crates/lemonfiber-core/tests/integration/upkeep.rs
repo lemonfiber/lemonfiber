@@ -6,11 +6,11 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use lemonfiber_core::app::upkeep::UpkeepReport;
-use lemonfiber_core::app::{dispatch, Command, Ctx, Outcome};
+use lemonfiber_core::app::{Command, Ctx, Outcome, dispatch};
 use lemonfiber_core::config::Settings;
 use lemonfiber_core::outbound::RELEASE_LIST;
-use lemonfiber_core::ports::http::Http;
 use lemonfiber_core::ports::FileSystem;
+use lemonfiber_core::ports::http::Http;
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::ports::Stopped;
 use lemonfiber_fixtures::program::Program;

@@ -155,10 +155,12 @@ async fn an_address_arriving_as_ipv6_is_the_same_address() {
     for _ in 0..4u8 {
         let _ = guessed(&attempts, a_device(7), moment()).await;
     }
-    assert!(attempts
-        .waiting(IpAddr::V6(device.to_ipv6_mapped()), moment())
-        .await
-        .is_some());
+    assert!(
+        attempts
+            .waiting(IpAddr::V6(device.to_ipv6_mapped()), moment())
+            .await
+            .is_some()
+    );
 }
 
 /// Answers arriving together are counted before any of them is checked, so the free

@@ -85,7 +85,7 @@ async fn ran(check: &TellingCheck) -> Vec<Finding> {
                 ),
                 remedy: Remedy::new("Check the service is up and has finished starting")
                     .with_detail("lemonfiber status"),
-            })]
+            })];
         }
     };
 

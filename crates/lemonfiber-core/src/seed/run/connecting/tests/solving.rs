@@ -1,7 +1,7 @@
 //! The indexer told the challenge solver it fetches through, in the API the solver answers
 //! in.
 
-use super::super::{pairings, unmatched, Connection};
+use super::super::{Connection, pairings, unmatched};
 use super::moved;
 use crate::seed::State;
 use crate::wiring::Chosen;

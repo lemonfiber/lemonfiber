@@ -5,7 +5,7 @@ use lemonfiber_fixtures::http::{Answer, Fake};
 use super::{customised, reapplied};
 use crate::model::StackEdit;
 use crate::quality::{Preset, Selection};
-use crate::test_support::syncing::{curating, curator, machine, minted_for_every_part, CATALOGUE};
+use crate::test_support::syncing::{CATALOGUE, curating, curator, machine, minted_for_every_part};
 
 /// A hand edit, as the sync answers it.
 const AN_EDIT: &str = r#"{"path":"recyclarr.yml","on_disk":"min: 0\n","preset":"min: 25\n"}"#;
@@ -56,9 +56,11 @@ async fn a_sync_that_will_not_answer_is_refused_by_its_code_and_reads_as_unedite
         refused.as_ref().map(|problem| problem.code.to_string()),
         Some("QUAL-4".to_owned())
     );
-    assert!(refused.is_some_and(|problem| problem
-        .summary
-        .starts_with("The quality sync did not put the preset back: ")));
+    assert!(refused.is_some_and(|problem| {
+        problem
+            .summary
+            .starts_with("The quality sync did not put the preset back: ")
+    }));
     assert!(!customised(&ctx, &selection()).await);
 }
 

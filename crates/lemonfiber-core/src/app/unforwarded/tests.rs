@@ -1,4 +1,4 @@
-use super::{on_change, COST};
+use super::{COST, on_change};
 use crate::config::{PortForward, Protocols, Supported};
 
 /// A forwarding configuration.

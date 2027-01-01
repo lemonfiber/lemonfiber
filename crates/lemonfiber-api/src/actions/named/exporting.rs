@@ -9,7 +9,7 @@
 
 use lemonfiber_core::app::support::Destination;
 use lemonfiber_core::app::{Command, Exporting, Gathering, Selecting, Surfacing};
-use lemonfiber_core::bundle::run::{Wanted, LINES};
+use lemonfiber_core::bundle::run::{LINES, Wanted};
 use lemonfiber_core::logs::Level;
 use lemonfiber_core::ports::docker::LogQuery;
 

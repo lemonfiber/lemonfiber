@@ -186,8 +186,10 @@ fn the_mark_is_written_true_or_not_at_all() {
     };
     assert!(read(r#","reached_at":true"#).is_ok_and(|setting| setting.reached_at));
     assert!(read("").is_ok_and(|setting| !setting.reached_at));
-    assert!(read(r#","reached_at":false"#).is_err_and(|refused| refused
-        .to_string()
-        .contains("reached_at takes no value but true")));
+    assert!(read(r#","reached_at":false"#).is_err_and(|refused| {
+        refused
+            .to_string()
+            .contains("reached_at takes no value but true")
+    }));
     assert!(read(r#","reached_at":"yes""#).is_err());
 }

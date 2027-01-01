@@ -11,8 +11,8 @@ use lemonfiber_ports::service::{Declared, Guarded};
 use lemonfiber_ports::serving::{Host, Hosts, StandIn};
 use serde_json::Value;
 
-use super::speaking::fixture;
 use super::Faulted;
+use super::speaking::fixture;
 use crate::plugin::container::LOOPBACK;
 use crate::plugin::installed::Placed;
 

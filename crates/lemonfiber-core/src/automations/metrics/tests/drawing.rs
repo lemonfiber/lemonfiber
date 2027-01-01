@@ -10,8 +10,8 @@ use super::super::lines::Named;
 use super::super::reading::Kept;
 use super::super::scraping::{Declared, Emitted};
 use super::super::targets::Targets;
-use super::super::{dashboards, drawing, proving, store, woken, MetricsAction};
-use super::{answered, exporting, shown, target, RADARR, SONARR};
+use super::super::{MetricsAction, dashboards, drawing, proving, store, woken};
+use super::{RADARR, SONARR, answered, exporting, shown, target};
 use crate::app::{Ctx, Outcome};
 use crate::automations::kept::Came;
 use crate::error::codes::metrics::{NO_SUCH_DASHBOARD, NO_SUCH_RANGE};
@@ -189,9 +189,11 @@ fn a_dashboard_changed_by_hand_is_kept_and_reported_until_it_is_written_whole_ag
     let _ = std::fs::create_dir_all(&store);
     let generated = dashboards::generated(&scraped(&[SONARR, RADARR]), &BTreeMap::new());
     assert!(dashboards::write(&directory, &store, &generated, false).is_ok());
-    assert!(dashboards::standing(&directory, &store, &generated)
-        .drifted
-        .is_empty());
+    assert!(
+        dashboards::standing(&directory, &store, &generated)
+            .drifted
+            .is_empty()
+    );
 
     let notes = directory.join("notes.txt");
     let _ = std::fs::write(&notes, "the operator's own\n");
@@ -216,9 +218,11 @@ fn a_dashboard_changed_by_hand_is_kept_and_reported_until_it_is_written_whole_ag
         std::fs::read_to_string(&edited).unwrap_or_default(),
         "{\"edited\":true}\n"
     );
-    assert!(dashboards::standing(&directory, &store, &fewer)
-        .drifted
-        .is_empty());
+    assert!(
+        dashboards::standing(&directory, &store, &fewer)
+            .drifted
+            .is_empty()
+    );
 
     let unwritable = kept.join("a-file");
     let _ = std::fs::write(&unwritable, "not a directory\n");
@@ -253,8 +257,8 @@ fn the_renderer_has_drifted_where_it_holds_one_changed_one_extra_or_lacks_one() 
 }
 
 #[test]
-fn the_proof_works_only_where_every_target_answers_whole_every_panel_draws_and_the_renderer_holds_them(
-) {
+fn the_proof_works_only_where_every_target_answers_whole_every_panel_draws_and_the_renderer_holds_them()
+ {
     let up = MetricsTarget {
         service: SONARR.to_owned(),
         state: TargetState::Up,
@@ -341,21 +345,25 @@ async fn a_wake_keeps_the_counters_writes_the_dashboards_and_the_read_names_what
     assert_eq!(report.renderer, None);
     assert_eq!(report.proof.state, ProofState::Unproven);
     assert_eq!(report.proof.checked, None);
-    assert!(report
-        .proof
-        .against
-        .ends_with("without asking a renderer whether the numbers reach it"));
+    assert!(
+        report
+            .proof
+            .against
+            .ends_with("without asking a renderer whether the numbers reach it")
+    );
 
     let proved = shown(&ctx, MetricsAction::Prove)
         .await
         .unwrap_or_else(|| unreachable!());
     assert_eq!(proved.proof.state, ProofState::Unproven);
     assert!(proved.proof.checked.is_some());
-    assert!(proved
-        .proof
-        .why
-        .as_deref()
-        .is_some_and(|why| why.contains(&format!("{RADARR} did not answer its last scrape"))));
+    assert!(
+        proved
+            .proof
+            .why
+            .as_deref()
+            .is_some_and(|why| why.contains(&format!("{RADARR} did not answer its last scrape")))
+    );
 }
 
 /// `ctx` whose Sonarr exporter answers `page`.

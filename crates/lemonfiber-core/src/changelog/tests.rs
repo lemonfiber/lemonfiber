@@ -1,4 +1,4 @@
-use super::{notes, Notes, Record, Requirement, State, Summary, CARRIED, RECORD_DIR};
+use super::{CARRIED, Notes, RECORD_DIR, Record, Requirement, State, Summary, notes};
 
 /// The newer of two releases, taken back.
 const NEWER: &str = r##"{

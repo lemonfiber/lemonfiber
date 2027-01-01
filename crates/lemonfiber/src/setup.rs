@@ -11,13 +11,13 @@
 use std::path::PathBuf;
 use std::process::ExitCode;
 
+use lemonfiber_core::PRODUCT;
 use lemonfiber_core::app::Ctx;
-use lemonfiber_core::config::paths::Paths;
 use lemonfiber_core::config::Settings;
+use lemonfiber_core::config::paths::Paths;
 use lemonfiber_core::model::{SetUp, SetupOutcome, WizardReport};
 use lemonfiber_core::platform::Environment;
 use lemonfiber_core::wizard::Phase;
-use lemonfiber_core::PRODUCT;
 
 mod boot;
 mod door;
@@ -28,10 +28,10 @@ use boot::{preflight, start};
 use interrupted::recover_setup;
 
 use crate::context::settings_at;
-use crate::exit::{complain, USAGE};
+use crate::exit::{USAGE, complain};
 use crate::prompt::{Prompt, SetupFlags};
 use crate::say::{complain, for_a_parser, say};
-use lemonfiber::setting_up::{self, default_data_location, Walked};
+use lemonfiber::setting_up::{self, Walked, default_data_location};
 
 /// The three ways setup reaches a person: whether one is there, what they typed,
 /// and what does the asking.
@@ -275,7 +275,9 @@ async fn fresh_setup(
             &ctx.settings,
             &[
                 "This machine is already set up.".to_owned(),
-                format!("Change a setting with `{PRODUCT} config set`, or start it with `{PRODUCT} up`."),
+                format!(
+                    "Change a setting with `{PRODUCT} config set`, or start it with `{PRODUCT} up`."
+                ),
             ],
             for_a_parser(),
         );

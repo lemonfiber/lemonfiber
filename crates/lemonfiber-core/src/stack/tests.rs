@@ -68,10 +68,12 @@ fn a_readable_manifest_from_another_generation_is_refused_as_such() {
     )));
     let refusal = future.manifest().err().map(|err| err.to_string());
     assert_eq!(
-            refusal.as_deref(),
-            Some("the stack manifest cannot be used: the manifest declares schema version 99, and this build reads [1]"),
-            "read cleanly, and refused on the pairing rather than the syntax"
-        );
+        refusal.as_deref(),
+        Some(
+            "the stack manifest cannot be used: the manifest declares schema version 99, and this build reads [1]"
+        ),
+        "read cleanly, and refused on the pairing rather than the syntax"
+    );
 }
 
 #[test]
@@ -220,9 +222,11 @@ fn a_binary_too_old_is_told_apart_from_a_generation_and_a_syntax_error() {
     );
     assert!(too_old.meaning.contains("0.17.0"), "{}", too_old.meaning);
     let summaries = [&too_old.summary, &unusable.summary, &malformed.summary];
-    assert!(summaries
-        .iter()
-        .all(|one| summaries.iter().filter(|other| other == &one).count() == 1));
+    assert!(
+        summaries
+            .iter()
+            .all(|one| summaries.iter().filter(|other| other == &one).count() == 1)
+    );
     assert_ne!(too_old.code, unusable.code);
 }
 

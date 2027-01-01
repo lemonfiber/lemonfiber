@@ -13,10 +13,10 @@ use schemars::Schema;
 use serde::Serialize;
 use serde_json::Value;
 
-use super::example::{of_action, of_kind, Kept};
-use super::layout::{rendered, Files};
-use super::path::INDEX;
 use super::Contract;
+use super::example::{Kept, of_action, of_kind};
+use super::layout::{Files, rendered};
+use super::path::INDEX;
 use crate::events::wire::{Audience, Nature};
 use crate::routing::Route;
 

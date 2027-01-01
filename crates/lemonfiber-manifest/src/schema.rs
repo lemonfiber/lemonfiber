@@ -8,7 +8,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::recognising::unrecognised;
-use crate::{is_compatible, Failure, SUPPORTED_SCHEMA_VERSIONS};
+use crate::{Failure, SUPPORTED_SCHEMA_VERSIONS, is_compatible};
 
 /// A whole stack manifest.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, schemars::JsonSchema)]
@@ -510,5 +510,5 @@ mod health;
 mod tests;
 
 pub use api::ApiKind;
-pub use claimed::{Claimed, CLAIM};
+pub use claimed::{CLAIM, Claimed};
 pub use health::{Health, HealthKind};

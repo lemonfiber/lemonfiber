@@ -118,18 +118,20 @@ async fn a_failing_finding_carries_what_its_service_said() {
 
     let quoted = super::super::engine::quoted(
         &ctx,
-        vec![crate::doctor::Finding::in_category(
-            Category::Services,
-            "services.jellyfin",
-            "Jellyfin answers",
-            crate::doctor::Verdict::Fail(crate::error::Problem::new(
-                crate::error::Code::new("TEST-1"),
-                "it is not answering",
-                "it means what it says",
-                crate::error::Remedy::new("put it right"),
-            )),
-        )
-        .about("jellyfin")],
+        vec![
+            crate::doctor::Finding::in_category(
+                Category::Services,
+                "services.jellyfin",
+                "Jellyfin answers",
+                crate::doctor::Verdict::Fail(crate::error::Problem::new(
+                    crate::error::Code::new("TEST-1"),
+                    "it is not answering",
+                    "it means what it says",
+                    crate::error::Remedy::new("put it right"),
+                )),
+            )
+            .about("jellyfin"),
+        ],
     )
     .await;
 
@@ -241,18 +243,20 @@ async fn a_line_opening_on_one_word_keeps_the_sentence_after_it() {
 async fn what_it_said(ctx: &Ctx) -> String {
     super::super::engine::quoted(
         ctx,
-        vec![crate::doctor::Finding::in_category(
-            Category::Services,
-            "services.jellyfin",
-            "Jellyfin answers",
-            crate::doctor::Verdict::Fail(crate::error::Problem::new(
-                crate::error::Code::new("TEST-1"),
-                "it is not answering",
-                "it means what it says",
-                crate::error::Remedy::new("put it right"),
-            )),
-        )
-        .about("jellyfin")],
+        vec![
+            crate::doctor::Finding::in_category(
+                Category::Services,
+                "services.jellyfin",
+                "Jellyfin answers",
+                crate::doctor::Verdict::Fail(crate::error::Problem::new(
+                    crate::error::Code::new("TEST-1"),
+                    "it is not answering",
+                    "it means what it says",
+                    crate::error::Remedy::new("put it right"),
+                )),
+            )
+            .about("jellyfin"),
+        ],
     )
     .await
     .first()
@@ -271,13 +275,15 @@ async fn a_finding_that_passed_carries_nothing() {
 
     let quoted = super::super::engine::quoted(
         &ctx,
-        vec![crate::doctor::Finding::in_category(
-            Category::Services,
-            "services.jellyfin",
-            "Jellyfin answers",
-            crate::doctor::Verdict::Pass { note: None },
-        )
-        .about("jellyfin")],
+        vec![
+            crate::doctor::Finding::in_category(
+                Category::Services,
+                "services.jellyfin",
+                "Jellyfin answers",
+                crate::doctor::Verdict::Pass { note: None },
+            )
+            .about("jellyfin"),
+        ],
     )
     .await;
 

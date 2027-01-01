@@ -7,16 +7,16 @@ use std::sync::Arc;
 use lemonfiber_adapters::hosting::launchd::Launchd;
 use lemonfiber_adapters::hosting::systemd::Systemd;
 use lemonfiber_adapters::hosting::task_scheduler::TaskScheduler;
-use lemonfiber_core::app::{dispatch, Command, Hostable, Keeping, Outcome, Removing};
+use lemonfiber_core::app::{Command, Hostable, Keeping, Outcome, Removing, dispatch};
 use lemonfiber_core::ports::docker::{Health, Lifecycle};
 use lemonfiber_core::ports::{Host, Runner};
 use lemonfiber_core::stored::{Removal as Forgotten, Stored};
 use lemonfiber_core::uninstall::{Item, Removal, Sort, Tier, Uninstall};
 use lemonfiber_fixtures::managing::Programs;
-use lemonfiber_fixtures::support::{refused, spoke, Recording, Reporting};
+use lemonfiber_fixtures::support::{Recording, Reporting, refused, spoke};
 use lemonfiber_ports::hosting::{Cadence, Hosted};
 
-use super::a_backup_holds_what_the_containers_mount::{beneath, taken_off, write, Machine};
+use super::a_backup_holds_what_the_containers_mount::{Machine, beneath, taken_off, write};
 
 /// How one system is driven: what it is, what it says of a job that runs, how a definition is
 /// named, and its manager.
@@ -408,11 +408,13 @@ async fn a_job_left_beside_the_backups_is_found_by_the_next_removal() {
     kept.programs.stick(false);
 
     let report = taken_off(&kept.machine, Tier::Configuration).await;
-    assert!(report
-        .manifest
-        .backups
-        .as_ref()
-        .is_some_and(|left| !left.alone));
+    assert!(
+        report
+            .manifest
+            .backups
+            .as_ref()
+            .is_some_and(|left| !left.alone)
+    );
     assert_eq!(gone(&report), ["boot", "run-tidy", "watch"]);
     assert!(kept.lacks(&["watch", "boot", "run-tidy"]));
 

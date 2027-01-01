@@ -3,19 +3,19 @@
 //! A shared module rather than a copy in each file: these settle what a request
 //! carries and what a context holds, and two copies of that would answer the same
 //! question differently the first time one of them was updated.
-pub(crate) use axum::body::{to_bytes, Body};
+pub(crate) use axum::body::{Body, to_bytes};
 pub(crate) use axum::http::{Request, StatusCode};
-pub(crate) use lemonfiber_api::events::live::Live;
 pub(crate) use lemonfiber_api::events::Streaming;
-pub(crate) use lemonfiber_api::guard::{Binding, Token, TOKEN_HEADER};
+pub(crate) use lemonfiber_api::events::live::Live;
+pub(crate) use lemonfiber_api::guard::{Binding, TOKEN_HEADER, Token};
 pub(crate) use lemonfiber_api::jobs::Jobs;
 pub(crate) use lemonfiber_api::read::enveloped;
 pub(crate) use lemonfiber_api::read::table;
 pub(crate) use lemonfiber_api::refusal::Refusal;
-pub(crate) use lemonfiber_api::router::{routes, Serving};
-pub(crate) use lemonfiber_core::app::{dispatch, Command, Ctx, Outcome, QualityAction};
-pub(crate) use lemonfiber_core::config::store::REDACTED;
+pub(crate) use lemonfiber_api::router::{Serving, routes};
+pub(crate) use lemonfiber_core::app::{Command, Ctx, Outcome, QualityAction, dispatch};
 pub(crate) use lemonfiber_core::config::Settings;
+pub(crate) use lemonfiber_core::config::store::REDACTED;
 pub(crate) use lemonfiber_core::ports::docker::{Health, Lifecycle};
 pub(crate) use lemonfiber_core::stack::Source;
 pub(crate) use lemonfiber_fixtures::http::Fake;

@@ -1,9 +1,9 @@
 use super::{
-    left_whole, named, narrowed, stands, still_transferring, update, Asked, Interrupting, Moved,
-    Report, Underway,
+    Asked, Interrupting, Moved, Report, Underway, left_whole, named, narrowed, stands,
+    still_transferring, update,
 };
-use crate::app::engine::{InFlightReport, Unfinished};
 use crate::app::Ctx;
+use crate::app::engine::{InFlightReport, Unfinished};
 use crate::dashboard::Protocol;
 use crate::ports::process::{Output, Runner};
 use crate::test_support::{a_context, nowhere};

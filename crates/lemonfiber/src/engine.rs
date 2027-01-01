@@ -7,27 +7,27 @@ use std::process::ExitCode;
 use std::sync::Arc;
 
 use lemonfiber_core::app::{
-    dispatch, Command, Ctx, InFlightReport, InstallsAgreed, Outcome, ReadingLogs, Waiting,
+    Command, Ctx, InFlightReport, InstallsAgreed, Outcome, ReadingLogs, Waiting, dispatch,
 };
 use lemonfiber_core::logs::Line;
-use lemonfiber_core::model::kind::{Kind, LOG, PULL, START};
 use lemonfiber_core::model::Envelope;
+use lemonfiber_core::model::kind::{Kind, LOG, PULL, START};
+use lemonfiber_core::ports::Narrator;
 use lemonfiber_core::ports::docker::LogLine;
 use lemonfiber_core::ports::narration::Silent;
-use lemonfiber_core::ports::Narrator;
 
 use lemonfiber::cli::{RawDown, RawSwitch};
 
-use crate::exit::{complain, settled, FAILURE};
+use crate::exit::{FAILURE, complain, settled};
 use crate::installing::Agreed;
 use crate::keyboard::{Console, Keyboard};
 use crate::prompt::Answers as _;
 use crate::render::downloads::interrupting;
 use crate::render::stack::Doing;
-use crate::render::{logged, render, UNRENDERABLE};
+use crate::render::{UNRENDERABLE, logged, render};
 use crate::say::{complain, emit, say};
 use crate::setup::Surface as _;
-use crate::stopping::{answered, asking, Asking, Choice, ASK_TO_WAIT};
+use crate::stopping::{ASK_TO_WAIT, Asking, Choice, answered, asking};
 
 /// Read the logs through the dispatcher, each line printed through the narrator as it
 /// arrives, until the stream ends.

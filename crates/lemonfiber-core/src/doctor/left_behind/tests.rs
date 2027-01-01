@@ -4,7 +4,7 @@ use lemonfiber_fixtures::proving::Proving;
 use lemonfiber_fixtures::scratch::Scratch;
 use lemonfiber_fixtures::support::Reporting;
 
-use super::{LeftBehindCheck, CHECK};
+use super::{CHECK, LeftBehindCheck};
 use crate::doctor::{Category, Check, Verdict};
 use crate::error::codes::stack::LEFT_BEHIND;
 use crate::ports::docker::{Health, Lifecycle};
@@ -67,10 +67,12 @@ async fn a_service_left_in_a_network_that_is_gone_fails_by_name_with_the_command
         problem.summary.ends_with(": client in guard's"),
         "{problem:?}"
     );
-    assert!(problem
-        .remedies
-        .iter()
-        .any(|remedy| remedy.action.contains("lemonfiber up")));
+    assert!(
+        problem
+            .remedies
+            .iter()
+            .any(|remedy| remedy.action.contains("lemonfiber up"))
+    );
 }
 
 #[tokio::test]

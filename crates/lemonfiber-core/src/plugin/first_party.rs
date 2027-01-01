@@ -6,7 +6,7 @@
 //! is third-party at once, however it was installed. What earlier releases pinned says only
 //! whose what is installed is: what may be installed is asked of [`EMBEDDED`] alone.
 
-use lemonfiber_bundled::{Earlier, Stage, EARLIER, PINNED};
+use lemonfiber_bundled::{EARLIER, Earlier, PINNED, Stage};
 
 use super::Installed;
 

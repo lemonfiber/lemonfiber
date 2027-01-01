@@ -39,12 +39,12 @@ async fn the_request_service_is_pointed_at_the_plex_route_with_no_key() {
     assert_eq!(second.state, State::AlreadyWired);
     let written = asked_with(&http, "link_media_server");
     assert_eq!(written.len(), 1, "{written:?}");
-    assert!(written
-        .iter()
-        .all(
+    assert!(
+        written.iter().all(
             |body| body.get("key").and_then(serde_json::Value::as_str) == Some("")
                 && body.pointer("/at/port").and_then(serde_json::Value::as_u64) == Some(32400)
-        ));
+        )
+    );
 }
 
 #[tokio::test]
@@ -56,10 +56,12 @@ async fn a_claimed_server_mints_no_administrator() {
     let admin = crate::seed::run::identity::seed_media_server_admin(&ctx, server.as_ref()).await;
 
     assert!(admin.is_some() || server.as_ref().is_some_and(|one| one.asked_by.is_none()));
-    assert!(!http
-        .requests()
-        .iter()
-        .any(|one| one.url.contains("/identity.source/")));
+    assert!(
+        !http
+            .requests()
+            .iter()
+            .any(|one| one.url.contains("/identity.source/"))
+    );
 }
 
 #[tokio::test]
@@ -260,7 +262,9 @@ async fn owner_waiting_on_the_operators_sign_in_points_the_request_service_nowhe
                 && matches!(state, State::Skipped { .. })),
         "{wirings:?}"
     );
-    assert!(!wirings
-        .iter()
-        .any(|(connection, _)| connection.ends_with("connection")));
+    assert!(
+        !wirings
+            .iter()
+            .any(|(connection, _)| connection.ends_with("connection"))
+    );
 }

@@ -6,12 +6,12 @@ use lemonfiber_fixtures::ports::Resolving;
 
 use super::{beneath_the_catalogue, poster};
 use crate::app::Ctx;
-use crate::config::{Reaching, REACH_POSTERS_KEY};
+use crate::config::{REACH_POSTERS_KEY, Reaching};
 use crate::model::Octets;
 use crate::ports::http::{Method, Request};
 use crate::ports::service::{Detail, PICTURE_MOST};
 use crate::test_support::requests::{answered, intake};
-use crate::wishing::tests::{asked_for, ctx_over, ctx_running, house, rated, titled_as, Route};
+use crate::wishing::tests::{Route, asked_for, ctx_over, ctx_running, house, rated, titled_as};
 
 /// Where the film's poster is published.
 const POSTER_AT: &str = "https://image.tmdb.org/t/p/w342/film.jpg";

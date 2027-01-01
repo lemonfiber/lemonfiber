@@ -1,7 +1,7 @@
 use super::{
-    env, front_door_from_env, household_domain_from_env, household_host_from_env, indexer_from_env,
-    ip_echo_from_env, provider_host_from_env, Indexer, Protocol, Protocols, Settings,
-    DEFAULT_IP_ECHO, OFFLINE_KEY, SECOND_IP_ECHO,
+    DEFAULT_IP_ECHO, Indexer, OFFLINE_KEY, Protocol, Protocols, SECOND_IP_ECHO, Settings, env,
+    front_door_from_env, household_domain_from_env, household_host_from_env, indexer_from_env,
+    ip_echo_from_env, provider_host_from_env,
 };
 
 #[test]

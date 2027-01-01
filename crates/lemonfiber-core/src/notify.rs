@@ -28,12 +28,11 @@ pub(crate) mod sending;
 
 use async_trait::async_trait;
 
-use crate::error::codes::notify::{
-    BACKEND_INCOMPLETE, BACKEND_NAME_TAKEN, EVENTS_REFUSED, HOSTED_UNACKNOWLEDGED,
-    NOT_A_BACKEND_ADDRESS, NOT_A_BACKEND_NAME, NOT_A_RETRY_SCHEDULE, NOT_OFFERED, NO_SUCH_BACKEND,
-    NO_SUCH_WAKE,
-};
 use crate::error::Code;
+use crate::error::codes::notify::{
+    BACKEND_INCOMPLETE, BACKEND_NAME_TAKEN, EVENTS_REFUSED, HOSTED_UNACKNOWLEDGED, NO_SUCH_BACKEND,
+    NO_SUCH_WAKE, NOT_A_BACKEND_ADDRESS, NOT_A_BACKEND_NAME, NOT_A_RETRY_SCHEDULE, NOT_OFFERED,
+};
 
 /// Every refusal what is asked of the back-ends, a member's choice, a phone's word and an
 /// event can be answered with.

@@ -45,11 +45,11 @@ fn spelled() -> Vec<(String, String, String)> {
                 if !attribute.path().is_ident("serde") {
                     continue;
                 }
-                if let syn::Meta::List(list) = &attribute.meta {
-                    if let Some(spelling) = rename_all(&list.tokens.to_string()) {
-                        self.found
-                            .push((self.path.clone(), item.ident.to_string(), spelling));
-                    }
+                if let syn::Meta::List(list) = &attribute.meta
+                    && let Some(spelling) = rename_all(&list.tokens.to_string())
+                {
+                    self.found
+                        .push((self.path.clone(), item.ident.to_string(), spelling));
                 }
             }
             syn::visit::visit_item_enum(self, item);

@@ -12,13 +12,13 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use lemonfiber_core::app::{start_progress, started, Containers, Ctx};
+use lemonfiber_core::app::{Containers, Ctx, start_progress, started};
 use lemonfiber_core::config::{Protocols, Settings};
 use lemonfiber_core::model::LifecycleReport;
 use lemonfiber_core::ports::docker::{Health, Lifecycle};
 use lemonfiber_core::ports::process::{Failure, Output, Progress};
 use lemonfiber_fixtures::stack::LIBRARY;
-use lemonfiber_fixtures::support::{spoke, Keyed, Reporting};
+use lemonfiber_fixtures::support::{Keyed, Reporting, spoke};
 
 /// A context whose Compose answers this way, taking away whatever a start creates again,
 /// with the stack reported healthy.

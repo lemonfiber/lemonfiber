@@ -8,7 +8,7 @@ use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::ports::Resolving;
 use lemonfiber_plugin::Recipe;
 
-use super::{run, Came, Outcome, Reaching, Running};
+use super::{Came, Outcome, Reaching, Running, run};
 
 /// The stack as these runs reach it: Komga is the plugin's own, the curator the stack's.
 fn reaching() -> Reaching {
@@ -150,9 +150,10 @@ async fn each_step_is_made_in_order_carrying_what_the_ones_before_captured() {
         sent.first().and_then(|one| one.body.clone()).as_deref(),
         Some("{\"password\":\"hunter2\"}")
     );
-    assert!(sent.get(2).is_some_and(|one| one
-        .headers
-        .contains(&("Authorization".to_owned(), "Bearer abc".to_owned()))));
+    assert!(sent.get(2).is_some_and(|one| {
+        one.headers
+            .contains(&("Authorization".to_owned(), "Bearer abc".to_owned()))
+    }));
     let landed: Vec<bool> = outcome.ran.steps.iter().map(|step| step.landed).collect();
     assert_eq!(landed, [false, true, false]);
     assert_eq!(
@@ -212,10 +213,12 @@ async fn a_step_that_fails_ends_the_recipe_and_names_itself() {
             ("create".to_owned(), Came::NotReached)
         ]
     );
-    assert!(outcome
-        .ran
-        .why
-        .is_some_and(|why| why.starts_with("step in ") && why.contains("401")));
+    assert!(
+        outcome
+            .ran
+            .why
+            .is_some_and(|why| why.starts_with("step in ") && why.contains("401"))
+    );
     assert!(outcome.captured.is_empty());
 }
 
@@ -233,9 +236,11 @@ async fn a_step_nothing_answers_is_unreachable_and_landed_nowhere() {
     let first = outcome.ran.steps.first();
     assert_eq!(first.map(|step| step.came), Some(Came::Unreachable));
     assert_eq!(first.map(|step| step.landed), Some(false));
-    assert!(first
-        .and_then(|step| step.why.clone())
-        .is_some_and(|why| why.contains("connection refused")));
+    assert!(
+        first
+            .and_then(|step| step.why.clone())
+            .is_some_and(|why| why.contains("connection refused"))
+    );
 }
 
 /// A step that retries is made again, a wait apart, until it answers what it waits for.
@@ -477,9 +482,10 @@ async fn an_answer_holding_nothing_a_capture_reads_ends_it() {
     .await;
     let step = outcome.ran.steps.first();
     assert_eq!(step.map(|one| one.came), Some(Came::Uncaptured));
-    assert!(step
-        .and_then(|one| one.why.clone())
-        .is_some_and(|why| why.contains("token")));
+    assert!(
+        step.and_then(|one| one.why.clone())
+            .is_some_and(|why| why.contains("token"))
+    );
 }
 
 /// A header is read for a capture whatever case the service spelled it in.
@@ -520,9 +526,10 @@ async fn a_step_calling_with_a_method_lemonfiber_does_not_send_is_refused() {
     .await;
     let step = outcome.ran.steps.first();
     assert_eq!(step.map(|one| one.came), Some(Came::Refused));
-    assert!(step
-        .and_then(|one| one.why.clone())
-        .is_some_and(|why| why.contains("TRACE")));
+    assert!(
+        step.and_then(|one| one.why.clone())
+            .is_some_and(|why| why.contains("TRACE"))
+    );
     assert!(http.requests().is_empty());
 }
 
@@ -564,9 +571,10 @@ async fn a_host_an_address_carries_otherwise_is_refused_and_nothing_is_sent() {
     .await;
     let step = outcome.ran.steps.first();
     assert_eq!(step.map(|one| one.came), Some(Came::Refused));
-    assert!(step
-        .and_then(|one| one.why.clone())
-        .is_some_and(|why| why.contains("as \"127.0.0.1\"")));
+    assert!(
+        step.and_then(|one| one.why.clone())
+            .is_some_and(|why| why.contains("as \"127.0.0.1\""))
+    );
     assert!(http.requests().is_empty());
 }
 

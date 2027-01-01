@@ -9,8 +9,8 @@
 //! confirmed, and only then asks each curator to re-search what it already has for a
 //! better release meeting the raised bar.
 
-use super::targets::{curator_targets, fillers_here};
 use super::Ctx;
+use super::targets::{curator_targets, fillers_here};
 use crate::doctor::credentials::Target;
 use crate::error::{Diagnose, Problem};
 use crate::model::{Total, Triggered, UpgradeMedia, UpgradeReport};

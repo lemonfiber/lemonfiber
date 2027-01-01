@@ -4,9 +4,9 @@ use std::sync::Arc;
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::scratch::Scratch;
 
-use crate::app::{dispatch, Command, Ctx, Outcome, Rehearsal};
-use crate::error::codes::plugin::{KEY_UNREADABLE, UNREADABLE};
+use crate::app::{Command, Ctx, Outcome, Rehearsal, dispatch};
 use crate::error::Problem;
+use crate::error::codes::plugin::{KEY_UNREADABLE, UNREADABLE};
 use crate::model::kind;
 use crate::plugin::{Provenance, Retaking, Took};
 use crate::ports::program::Program;
@@ -252,10 +252,12 @@ async fn an_image_no_registry_offers_a_signature_for_is_unproven_and_allowed() {
         unreachable!("provenance answers as plugin-provenance, got {outcome:?}");
     };
     assert!(vouched.installable);
-    assert!(vouched
-        .images
-        .iter()
-        .all(|one| matches!(one.held, Provenance::Unproven { .. })));
+    assert!(
+        vouched
+            .images
+            .iter()
+            .all(|one| matches!(one.held, Provenance::Unproven { .. }))
+    );
 }
 
 #[tokio::test]
@@ -351,10 +353,12 @@ async fn recording_writes_what_the_run_said_and_reproduces_it_once_noted() {
         unreachable!("recording answers as plugin-recording, got {noted:?}");
     };
     assert!(noted.holds, "{noted:?}");
-    assert!(noted
-        .recordings
-        .iter()
-        .all(|one| one.took == Took::Reproduced));
+    assert!(
+        noted
+            .recordings
+            .iter()
+            .all(|one| one.took == Took::Reproduced)
+    );
 }
 
 #[tokio::test]
@@ -373,10 +377,12 @@ async fn a_run_proof_that_cannot_be_made_is_not_recorded() {
         unreachable!("recording answers as plugin-recording, got {outcome:?}");
     };
     assert!(!unmade.holds);
-    assert!(unmade
-        .recordings
-        .iter()
-        .any(|one| matches!(one.took, Took::Unrecorded { .. })));
+    assert!(
+        unmade
+            .recordings
+            .iter()
+            .any(|one| matches!(one.took, Took::Unrecorded { .. }))
+    );
 }
 
 #[tokio::test]

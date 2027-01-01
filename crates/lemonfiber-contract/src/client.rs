@@ -20,7 +20,7 @@ use std::time::Duration;
 use lemonfiber_ports::http::{Fetched, Http, Method, Request, Unreachable};
 use lemonfiber_ports::service::Failure;
 
-use crate::ahead::{ahead, Ahead};
+use crate::ahead::{Ahead, ahead};
 use crate::wire::{self, Refusal};
 
 /// What an answer of [`wire::RESET`] reads as: applied, in force once the upstream

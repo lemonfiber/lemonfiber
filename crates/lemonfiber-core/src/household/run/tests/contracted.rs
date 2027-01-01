@@ -2,7 +2,7 @@
 //! contract.
 
 use super::*;
-use crate::test_support::{beside_contracted_requests, CONTRACTED_REQUESTS_AT};
+use crate::test_support::{CONTRACTED_REQUESTS_AT, beside_contracted_requests};
 
 /// The media server's household, and a request service speaking `request.intake` that
 /// holds one request of Alex's.

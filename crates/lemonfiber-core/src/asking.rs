@@ -35,13 +35,13 @@ pub use estimate::{Estimate, FILM_HOURS, SEASON_HOURS};
 pub use expiry::Expiry;
 pub use reasons::{Passed, Reasons, Refused};
 pub(crate) use refusal::{
-    no_limit_named, no_reason_given, nobody_called, not_held_there, nothing_agreed,
-    nothing_to_decide, sooner_than_the_reminder, unanswered, unreachable, NOTHING_DECIDED,
+    NOTHING_DECIDED, no_limit_named, no_reason_given, nobody_called, not_held_there,
+    nothing_agreed, nothing_to_decide, sooner_than_the_reminder, unanswered, unreachable,
 };
-pub use window::{frees_up, waiting_for, REMINDING_AFTER};
+pub use window::{REMINDING_AFTER, frees_up, waiting_for};
 
-use crate::error::codes::quota::{NEVER_HERE, NOBODY, NOT_WAITING, NO_LIMIT, NO_REASON};
 use crate::error::Code;
+use crate::error::codes::quota::{NEVER_HERE, NO_LIMIT, NO_REASON, NOBODY, NOT_WAITING};
 use crate::ports::service::{Asking, Headroom, Left, Quota};
 
 /// Every refusal choosing what a household may ask for, or ruling on what one of them

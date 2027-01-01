@@ -29,15 +29,15 @@ use std::fs::{self, File};
 use std::path::Path;
 use std::sync::Arc;
 
-use flate2::write::GzEncoder;
 use flate2::Compression;
+use flate2::write::GzEncoder;
 use lemonfiber_core::archive::{Archive, Reader};
 use lemonfiber_core::backup::{self, Grounds, Item, Manifest, Scope};
 use lemonfiber_core::config::paths::Paths;
 use lemonfiber_core::copying::Meter;
 use lemonfiber_fixtures::ports::STAMPED;
 
-use super::{Tar, MANIFEST};
+use super::{MANIFEST, Tar};
 
 /// A scratch directory unique to this test, cleaned first.
 fn scratch(name: &str) -> lemonfiber_fixtures::scratch::Scratch {
@@ -76,10 +76,11 @@ async fn a_backup_written_reads_its_manifest_and_unpacks_its_contents_back() {
     let dest = paths.backups().join("backup.tar.gz");
 
     let tar = Tar;
-    assert!(tar
-        .write(&dest, &manifest, &plan.items, unmetered())
-        .await
-        .is_ok());
+    assert!(
+        tar.write(&dest, &manifest, &plan.items, unmetered())
+            .await
+            .is_ok()
+    );
     assert!(dest.exists(), "the archive was written");
 
     let read = tar.read_manifest(&dest).await;
@@ -151,10 +152,11 @@ async fn restoring_one_service_leaves_the_others_untouched() {
     );
     let manifest = Manifest::describe(&plan, "0.3.0", STAMPED, "/srv/media");
     let dest = paths.backups().join("sonarr.tar.gz");
-    assert!(tar
-        .write(&dest, &manifest, &plan.items, unmetered())
-        .await
-        .is_ok());
+    assert!(
+        tar.write(&dest, &manifest, &plan.items, unmetered())
+            .await
+            .is_ok()
+    );
 
     // Change the curator since the backup, so a real restore is observable.
     write_file(
@@ -286,10 +288,11 @@ async fn a_backup_is_not_written_over_one_already_there() {
     let dest = paths.backups().join("backup.tar.gz");
 
     let tar = Tar;
-    assert!(tar
-        .write(&dest, &manifest, &plan.items, unmetered())
-        .await
-        .is_ok());
+    assert!(
+        tar.write(&dest, &manifest, &plan.items, unmetered())
+            .await
+            .is_ok()
+    );
     assert!(
         tar.write(&dest, &manifest, &plan.items, unmetered())
             .await
@@ -306,23 +309,25 @@ async fn backups_are_listed_and_pruned() {
     let manifest = Manifest::describe(&plan, "0.3.0", STAMPED, "/srv/media");
     let tar = Tar;
     for name in ["lemonfiber-full-a.tar.gz", "lemonfiber-full-b.tar.gz"] {
-        assert!(tar
-            .write(
+        assert!(
+            tar.write(
                 &paths.backups().join(name),
                 &manifest,
                 &plan.items,
                 unmetered()
             )
             .await
-            .is_ok());
+            .is_ok()
+        );
     }
 
     let listed = tar.existing(&paths.backups()).await.unwrap_or_default();
     assert_eq!(listed.len(), 2, "both archives are listed");
-    assert!(tar
-        .remove(&paths.backups(), "lemonfiber-full-a.tar.gz")
-        .await
-        .is_ok());
+    assert!(
+        tar.remove(&paths.backups(), "lemonfiber-full-a.tar.gz")
+            .await
+            .is_ok()
+    );
     let after = tar.existing(&paths.backups()).await.unwrap_or_default();
     assert_eq!(after.len(), 1, "the pruned archive is gone");
 }
@@ -465,10 +470,11 @@ async fn a_directory_item_is_packed_whole_and_comes_back() {
     }];
     let plan = backup::plan(&Grounds::carried(&paths), &Scope::WholeStack, &[]);
     let manifest = Manifest::describe(&plan, "0.3.0", STAMPED, "/srv/media");
-    assert!(tar
-        .write(&dest, &manifest, &items, unmetered())
-        .await
-        .is_ok());
+    assert!(
+        tar.write(&dest, &manifest, &items, unmetered())
+            .await
+            .is_ok()
+    );
 
     let back = scratch("dir-item-back");
     let restored = install(&back);
@@ -514,10 +520,12 @@ async fn a_nested_entry_has_its_parents_made_for_it() {
     let tar = Tar;
     let targets = backup::destinations(&Grounds::carried(&restored));
     assert!(tar.extract(&dest, &targets, unmetered()).await.is_ok());
-    assert!(restored
-        .service_config()
-        .join("sonarr/deep/config.xml")
-        .exists());
+    assert!(
+        restored
+            .service_config()
+            .join("sonarr/deep/config.xml")
+            .exists()
+    );
 }
 
 #[tokio::test]

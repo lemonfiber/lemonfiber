@@ -10,26 +10,26 @@
 
 use std::sync::Arc;
 
+use axum::Router;
 use axum::extract::{Request, State};
-use axum::http::{header, HeaderMap};
+use axum::http::{HeaderMap, header};
 use axum::middleware::{self, Next};
 use axum::response::Response;
-use axum::Router;
 use lemonfiber_core::app::Ctx;
 use lemonfiber_ports::random::Random;
 use lemonfiber_ports::time::Clock;
 
 use crate::actions::again::Answered;
-use crate::admission::{waking, Knocking};
-use crate::events::live::Live;
+use crate::admission::{Knocking, waking};
 use crate::events::Streaming;
-use crate::guard::{Arrived, Binding, Presented, Token, TOKEN_HEADER};
+use crate::events::live::Live;
+use crate::guard::{Arrived, Binding, Presented, TOKEN_HEADER, Token};
 use crate::jobs::Jobs;
 use crate::read::kept::Kept;
 use crate::refusal::Refusal;
 use crate::routing::{Commanding, Rehearsable, Route, Serves};
 use crate::serve::admitted;
-use crate::spoken::{for_audience, Audience};
+use crate::spoken::{Audience, for_audience};
 
 /// What every handler is given.
 ///

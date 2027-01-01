@@ -2,7 +2,7 @@ use std::path::Path;
 
 use super::{findings, reading, write};
 use crate::app::fixtures::FakeArchive;
-use crate::bundle::{Contents, Piece, Taken, Terms, MANIFEST};
+use crate::bundle::{Contents, MANIFEST, Piece, Taken, Terms};
 use crate::doctor::Verdict;
 use crate::error::{Code, Problem, Remedy};
 use crate::instant::Instant;

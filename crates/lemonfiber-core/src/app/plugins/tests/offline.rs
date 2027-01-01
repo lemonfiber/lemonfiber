@@ -107,9 +107,11 @@ async fn an_up_of_a_part_never_run_here_offers_its_install_and_starts_nothing() 
             .collect::<Vec<_>>()),
         Some(vec![(PART, true)])
     );
-    assert!(report
-        .as_ref()
-        .is_some_and(|one| one.offer.is_some() && one.command.is_empty() && !one.rehearsed));
+    assert!(
+        report
+            .as_ref()
+            .is_some_and(|one| one.offer.is_some() && one.command.is_empty() && !one.rehearsed)
+    );
     assert!(!started(&serving));
     assert_eq!(counted(reading(&ctx).await), Some(0));
 }
@@ -455,12 +457,12 @@ async fn an_unread_record_offers_nothing_and_an_unread_install_says_why() {
 
     let unread = crate::app::offline(&ctx, &library()).await;
 
-    assert!(
-        unread.is_ok_and(|offline| offline.is_some_and(|offline| offline
+    assert!(unread.is_ok_and(|offline| offline.is_some_and(|offline| {
+        offline
             .installs
             .iter()
-            .all(|install| install.offer.is_none() && install.why.is_some())))
-    );
+            .all(|install| install.offer.is_none() && install.why.is_some())
+    })));
 
     let record = crate::app::plugins::kept_at(&ctx).unwrap_or_default();
     assert!(std::fs::write(record, "{ not json").is_ok());
@@ -492,10 +494,10 @@ async fn a_switch_offers_the_install_as_an_up_does() {
     let ctx = fresh("offline-switch", &serving);
 
     let unanswered = switch(&ctx, None).await.ok();
-    assert!(unanswered
-        .as_ref()
-        .is_some_and(|one| one.command.is_empty()
-            && one.installing.iter().any(|install| install.plugin == PART)));
+    assert!(
+        unanswered.as_ref().is_some_and(|one| one.command.is_empty()
+            && one.installing.iter().any(|install| install.plugin == PART))
+    );
     assert!(!started(&serving));
 
     let mut rehearsing = ctx.clone();

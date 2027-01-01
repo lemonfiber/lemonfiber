@@ -1,8 +1,8 @@
-use super::{quoted, quoting, timed, written, Host, Hosted, Standing, Systemd};
+use super::{Host, Hosted, Standing, Systemd, quoted, quoting, timed, written};
 use lemonfiber_fixtures::support::Sequenced;
+use lemonfiber_ports::Runner;
 use lemonfiber_ports::hosting::{Cadence, Failure, Held, Manager, Placed, Program};
 use lemonfiber_ports::process::Output;
-use lemonfiber_ports::Runner;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -488,10 +488,12 @@ async fn every_call_addresses_the_operators_own_session_and_never_the_system() {
             .chain([spoke(0, ""), spoke(3, "inactive\n"), spoke(0, "")])
             .collect(),
     );
-    assert!(systemd
-        .place(&a_command(dir.join("expiring.log")))
-        .await
-        .is_ok());
+    assert!(
+        systemd
+            .place(&a_command(dir.join("expiring.log")))
+            .await
+            .is_ok()
+    );
     assert!(systemd.standing("expiring").await.is_ok());
     assert!(systemd.withdraw("expiring").await.is_ok());
 
@@ -558,10 +560,12 @@ async fn a_timer_systemd_refused_leaves_neither_file_behind() {
     let dir = units("systemd-refused-minutely");
     let (unit, timer) = both(&dir);
     let (systemd, _) = over(&dir, vec![spoke(0, ""), spoke(1, ""), spoke(0, "")]);
-    assert!(systemd
-        .place(&every_minute(dir.join("expiring.log")))
-        .await
-        .is_err());
+    assert!(
+        systemd
+            .place(&every_minute(dir.join("expiring.log")))
+            .await
+            .is_err()
+    );
     assert!(!unit.exists() && !timer.exists());
 }
 

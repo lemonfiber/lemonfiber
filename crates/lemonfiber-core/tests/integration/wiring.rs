@@ -16,17 +16,17 @@ use lemonfiber_contract::wire::Kind as Refusal;
 use lemonfiber_core::baseline::{Origin, Record};
 use lemonfiber_core::doctor::wiring::{Managed, Wired, WiringCheck};
 use lemonfiber_core::doctor::{Category, Check, Finding, Verdict};
-use lemonfiber_core::error::codes::wiring::DRIFTED;
 use lemonfiber_core::error::Problem;
+use lemonfiber_core::error::codes::wiring::DRIFTED;
 use lemonfiber_core::instant::Instant;
 use lemonfiber_core::journal::{Change, Kind};
 use lemonfiber_core::ports::service::{
     ClientProbe, Credential, DownloadClient, Protocol, RegisteredClient,
 };
-use lemonfiber_core::repair::{Attempt, Repair, Writing, OPERATION};
+use lemonfiber_core::repair::{Attempt, OPERATION, Repair, Writing};
 use lemonfiber_fixtures::http::{Answer, Fake};
-use lemonfiber_testing::adapted::{refused, KEY};
-use lemonfiber_testing::curators::{answered, curating, taken, TELEVISION};
+use lemonfiber_testing::adapted::{KEY, refused};
+use lemonfiber_testing::curators::{TELEVISION, answered, curating, taken};
 
 /// The category lemonfiber files television downloads under.
 const OURS: &str = "tv-sonarr";

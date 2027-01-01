@@ -1,4 +1,4 @@
-use super::{all, every, Before, Change, Chooser, Chosen, Press, Scope, Stage, Wanted, KEY};
+use super::{Before, Change, Chooser, Chosen, KEY, Press, Scope, Stage, Wanted, all, every};
 use crate::acting::offer::OFFERED as KEYED;
 use lemonfiber_api::actions::{OFFERED as WEB, TAKES_AGREEMENT};
 use lemonfiber_core::app::{Command, QualityAction};

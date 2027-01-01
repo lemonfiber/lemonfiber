@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use lemonfiber_fixtures::support::Reporting;
 
-use super::{UnfencedCheck, CHECK};
+use super::{CHECK, UnfencedCheck};
 use crate::doctor::{Category, Check, Verdict};
 use crate::error::codes::stack::OUTSIDE_FENCE;
 use crate::ports::docker::{Health, Lifecycle};

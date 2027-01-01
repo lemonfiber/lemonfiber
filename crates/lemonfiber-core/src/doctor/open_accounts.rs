@@ -6,9 +6,9 @@
 use async_trait::async_trait;
 
 use super::{Category, Check, Finding, Reported, Verdict};
-use crate::accesses::judging::{judged, Judged};
 use crate::accesses::OnRecord;
-use crate::app::{members, Ctx};
+use crate::accesses::judging::{Judged, judged};
+use crate::app::{Ctx, members};
 use crate::error::codes::open::TO_ANYBODY;
 use crate::error::{Problem, Remedy};
 use crate::household::run::way_in;

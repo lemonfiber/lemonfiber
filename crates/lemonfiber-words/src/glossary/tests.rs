@@ -1,4 +1,4 @@
-use super::{borrowed, explain, mentioned, unrecognised, vocabulary, Term, TERMS};
+use super::{TERMS, Term, borrowed, explain, mentioned, unrecognised, vocabulary};
 
 /// Every surface asks for the words rather than carrying its own copy, so the
 /// list handed out is the table itself.

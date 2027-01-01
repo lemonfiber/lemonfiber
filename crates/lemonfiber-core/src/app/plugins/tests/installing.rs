@@ -404,13 +404,13 @@ async fn an_install_says_which_asks_it_would_leave_contested() {
         vec!["decline", "request-gate"],
         "{contests:?}"
     );
-    assert!(contests
-        .iter()
-        .all(|one| one.capability == "identity.source"
+    assert!(contests.iter().all(|one| {
+        one.capability == "identity.source"
             && one
                 .claimants
                 .iter()
-                .any(|named| named == "komga (plugin komga)")));
+                .any(|named| named == "komga (plugin komga)")
+    }));
 }
 
 #[tokio::test]
@@ -614,10 +614,12 @@ async fn a_port_the_stacks_model_publishes_is_refused_before_anything_is_written
         refused.as_ref().map(|one| one.code.to_string()).as_deref(),
         Some("PLUGIN-28")
     );
-    assert!(refused
-        .as_ref()
-        .and_then(|one| one.detail.as_deref())
-        .is_some_and(|detail| detail.contains("25600") && detail.contains("homepage")));
+    assert!(
+        refused
+            .as_ref()
+            .and_then(|one| one.detail.as_deref())
+            .is_some_and(|detail| detail.contains("25600") && detail.contains("homepage"))
+    );
     assert_eq!(counted(reading(&ctx).await), Some(0));
     assert_eq!(std::fs::read_to_string(project_of(&ctx)).ok(), before);
 }
@@ -628,19 +630,24 @@ async fn a_port_the_stacks_model_publishes_is_refused_before_anything_is_written
 async fn a_port_an_overlay_publishes_through_a_setting_is_refused() {
     let mut ctx = ctx("occupied-setting");
     let overlay = stack_of(&ctx).with_file_name("compose.override.yml");
-    assert!(overlay
-        .parent()
-        .is_some_and(|up| std::fs::create_dir_all(up).is_ok()));
-    assert!(std::fs::write(
-        &overlay,
-        "services:\n  theirs:\n    image: theirs\n    ports: [\"${THEIRS_PORT}:80\"]\n",
-    )
-    .is_ok());
-    assert!(ctx
-        .settings
-        .env_file
-        .as_deref()
-        .is_some_and(|env| crate::config::store::set(env, "THEIRS_PORT", "25600").is_ok()));
+    assert!(
+        overlay
+            .parent()
+            .is_some_and(|up| std::fs::create_dir_all(up).is_ok())
+    );
+    assert!(
+        std::fs::write(
+            &overlay,
+            "services:\n  theirs:\n    image: theirs\n    ports: [\"${THEIRS_PORT}:80\"]\n",
+        )
+        .is_ok()
+    );
+    assert!(
+        ctx.settings
+            .env_file
+            .as_deref()
+            .is_some_and(|env| crate::config::store::set(env, "THEIRS_PORT", "25600").is_ok())
+    );
     ctx.settings.overlays = vec![overlay];
 
     let refused = installing(&ctx, &source("occupied-setting", MANIFEST))
@@ -651,10 +658,12 @@ async fn a_port_an_overlay_publishes_through_a_setting_is_refused() {
         refused.as_ref().map(|one| one.code.to_string()).as_deref(),
         Some("PLUGIN-28")
     );
-    assert!(refused
-        .as_ref()
-        .and_then(|one| one.detail.as_deref())
-        .is_some_and(|detail| detail.contains("25600") && detail.contains("theirs")));
+    assert!(
+        refused
+            .as_ref()
+            .and_then(|one| one.detail.as_deref())
+            .is_some_and(|detail| detail.contains("25600") && detail.contains("theirs"))
+    );
 }
 
 /// A service the operator's overlay declares is refused, naming the overlay.
@@ -662,9 +671,11 @@ async fn a_port_an_overlay_publishes_through_a_setting_is_refused() {
 async fn a_service_the_overlay_declares_is_refused() {
     let mut ctx = ctx("occupied-overlay");
     let overlay = stack_of(&ctx).with_file_name("compose.override.yml");
-    assert!(overlay
-        .parent()
-        .is_some_and(|up| std::fs::create_dir_all(up).is_ok()));
+    assert!(
+        overlay
+            .parent()
+            .is_some_and(|up| std::fs::create_dir_all(up).is_ok())
+    );
     assert!(std::fs::write(&overlay, "services:\n  komga:\n    image: theirs\n").is_ok());
     ctx.settings.overlays = vec![overlay];
 
@@ -676,10 +687,12 @@ async fn a_service_the_overlay_declares_is_refused() {
         refused.as_ref().map(|one| one.code.to_string()).as_deref(),
         Some("PLUGIN-28")
     );
-    assert!(refused
-        .as_ref()
-        .and_then(|one| one.detail.as_deref())
-        .is_some_and(|detail| detail.contains("compose.override.yml")));
+    assert!(
+        refused
+            .as_ref()
+            .and_then(|one| one.detail.as_deref())
+            .is_some_and(|detail| detail.contains("compose.override.yml"))
+    );
 }
 
 /// An install over a data root the setting names that is refused writes no project from
@@ -733,9 +746,10 @@ async fn a_starting_file_outside_a_declared_services_directory_is_refused_naming
         ("config/loose.yml", "b: 2"),
     ] {
         let file = at.join(path);
-        assert!(file
-            .parent()
-            .is_some_and(|dir| std::fs::create_dir_all(dir).is_ok()));
+        assert!(
+            file.parent()
+                .is_some_and(|dir| std::fs::create_dir_all(dir).is_ok())
+        );
         assert!(std::fs::write(file, bytes).is_ok());
     }
     let asked = super::install(

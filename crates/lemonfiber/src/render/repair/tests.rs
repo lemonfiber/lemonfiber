@@ -1,9 +1,9 @@
 use lemonfiber_core::instant::Instant;
 use lemonfiber_core::repair::run::{Beyond, Mended, Report};
-use lemonfiber_core::repair::{agreement, Outcome, Repair};
+use lemonfiber_core::repair::{Outcome, Repair, agreement};
 use lemonfiber_error::Remedy;
 
-use super::{mended, reversed, Reversal};
+use super::{Reversal, mended, reversed};
 use lemonfiber_core::journal::{Action, Undo};
 use lemonfiber_core::repair::run::Left;
 
@@ -437,9 +437,11 @@ fn what_going_back_also_means_is_said_beside_it() {
 /// reads as a command that did not work.
 #[test]
 fn nothing_to_put_back_is_said_plainly() {
-    assert!(reversed(&putting_back(Vec::new(), Vec::new()))
-        .text()
-        .contains("no repair"));
+    assert!(
+        reversed(&putting_back(Vec::new(), Vec::new()))
+            .text()
+            .contains("no repair")
+    );
 }
 
 /// What did not go back is said beside what did, and named one at a time.
@@ -768,9 +770,11 @@ fn a_part_started_or_stopped_again_is_said_by_its_service() {
 
 #[test]
 fn nothing_but_a_repair_or_an_undo_is_said_as_one() {
-    assert!(super::repaired(&lemonfiber_core::app::Outcome::Automations(
-        lemonfiber_core::model::AutomationsReport::default()
-    ))
-    .text()
-    .is_empty());
+    assert!(
+        super::repaired(&lemonfiber_core::app::Outcome::Automations(
+            lemonfiber_core::model::AutomationsReport::default()
+        ))
+        .text()
+        .is_empty()
+    );
 }

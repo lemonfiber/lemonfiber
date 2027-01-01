@@ -1,9 +1,9 @@
 use std::sync::Arc;
 
 use lemonfiber_ports::http::{Http as _, Method, Request, Sessions};
+use reqwest::Url;
 use reqwest::cookie::CookieStore;
 use reqwest::header::HeaderValue;
-use reqwest::Url;
 
 use super::{Fresh, PerOrigin, Web};
 
@@ -41,20 +41,41 @@ fn the_cookies_held_never_reach_what_is_debugged() {
     assert!(said.starts_with("PerOrigin") && !said.contains("secret"));
 }
 
+/// Where the root this machine is told to trust stands, for the run of the test beneath that
+/// is started with it told.
+const TOLD: &str = "LEMONFIBER_TEST_TOLD_ROOT";
+
+/// That test, as its own run is asked for it.
+const ITSELF: &str = "http::tests::a_root_this_machine_was_told_to_trust_opens_nothing";
+
 /// A certificate is judged by the public roots alone: one whose root this machine was told to
-/// trust is refused, because nobody else in the house trusts it.
+/// trust is refused, because nobody else in the house trusts it. Told through the environment,
+/// so it runs in a process started with that.
 #[tokio::test]
 async fn a_root_this_machine_was_told_to_trust_opens_nothing() {
     use base64::Engine as _;
+    let Some(root) = std::env::var_os(TOLD) else {
+        let trusted = lemonfiber_fixtures::scratch::Scratch::new("a-private-root");
+        let root = trusted.join("root.pem");
+        let ran = tokio::process::Command::new(std::env::current_exe().unwrap_or_default())
+            .args(["--exact", ITSELF])
+            .env("SSL_CERT_FILE", &root)
+            .env(TOLD, &root)
+            .output()
+            .await;
+        let said = ran.map(|ran| String::from_utf8_lossy(&ran.stdout).into_owned());
+        assert!(
+            said.as_ref().is_ok_and(|said| said.contains("1 passed")),
+            "{said:?}"
+        );
+        return;
+    };
     let Some(served) = lemonfiber_pinned::fake::tls(axum::Router::new()) else {
         unreachable!("a server on loopback can be started")
     };
-    let trusted = lemonfiber_fixtures::scratch::Scratch::new("a-private-root");
-    let root = trusted.join("root.pem");
     let encoded = base64::engine::general_purpose::STANDARD.encode(&served.certificate);
     let pem = format!("-----BEGIN CERTIFICATE-----\n{encoded}\n-----END CERTIFICATE-----\n");
     assert!(std::fs::write(&root, pem).is_ok());
-    std::env::set_var("SSL_CERT_FILE", &root);
     let request = Request {
         method: Method::Get,
         url: served.base.to_string(),

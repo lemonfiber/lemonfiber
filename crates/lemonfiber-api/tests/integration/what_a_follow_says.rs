@@ -13,12 +13,12 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
-use crate::reading::{refused, Refusal};
+use crate::reading::{Refusal, refused};
 use axum::body::to_bytes;
 use axum::http::StatusCode;
 use lemonfiber_api::admission::Caller;
 use lemonfiber_api::events::live::Live;
-use lemonfiber_api::guard::{Token, TOKEN_HEADER};
+use lemonfiber_api::guard::{TOKEN_HEADER, Token};
 use lemonfiber_api::jobs::ended::Ending;
 use lemonfiber_api::jobs::{Jobs, Standing};
 use lemonfiber_api::router::Serving;

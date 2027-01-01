@@ -2,9 +2,9 @@
 
 use std::time::Duration;
 
-use super::{recorded, wording, Locked, LockedOutCheck, Wrong};
+use super::{Locked, LockedOutCheck, Wrong, recorded, wording};
 use crate::commands::reissue;
-use crate::household::locked::{named, same_account, Asked};
+use crate::household::locked::{Asked, named, same_account};
 use crate::patience::{Patience, RESTART};
 use crate::ports::service::{LockStanding, LockedOut, LockedOuts};
 use crate::repair::{Attempt, Repair};

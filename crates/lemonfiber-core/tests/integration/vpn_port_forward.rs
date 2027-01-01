@@ -9,8 +9,8 @@ use common::tunnel::*;
 use crate::common;
 use lemonfiber_core::doctor::vpn::{Grant, VpnCheck};
 use lemonfiber_core::doctor::{Check, Verdict};
-use lemonfiber_core::error::codes::vpn::NO_FORWARDED_PORT;
 use lemonfiber_core::error::Severity;
+use lemonfiber_core::error::codes::vpn::NO_FORWARDED_PORT;
 
 /// The tunnel and its client up, port forwarding asked of `provider`, and the egress
 /// guard having answered `granted`.
@@ -310,11 +310,13 @@ async fn a_client_already_on_the_forwarded_port_is_not_reported() {
     .forwarding(forwarding("proton"))
     .granted(Grant::Port(51413))
     .check();
-    assert!(subject
-        .run()
-        .await
-        .iter()
-        .all(|finding| finding.check != "vpn.port-forward-client"));
+    assert!(
+        subject
+            .run()
+            .await
+            .iter()
+            .all(|finding| finding.check != "vpn.port-forward-client")
+    );
 }
 
 #[tokio::test]

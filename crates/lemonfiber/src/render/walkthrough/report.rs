@@ -6,9 +6,9 @@
 //! action — a fault report they have to research is a fault report they abandon. And one
 //! still running owes them the truth that walking away costs nothing.
 
+use lemonfiber_core::PRODUCT;
 use lemonfiber_core::model::WalkthroughReport;
 use lemonfiber_core::walkthrough::{Handover, Stopped};
-use lemonfiber_core::PRODUCT;
 
 use super::super::Lines;
 

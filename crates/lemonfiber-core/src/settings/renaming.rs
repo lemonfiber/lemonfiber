@@ -9,7 +9,7 @@
 //! rewritten with it.
 
 use crate::app::Ctx;
-use crate::config::credentials::{Ordinals, ORDINALS_KEY};
+use crate::config::credentials::{ORDINALS_KEY, Ordinals};
 use crate::config::renamed::RENAMED;
 use crate::config::store::{self, Failure};
 use crate::config::{CREDENTIAL_SUFFIXES, PENDING_SUFFIX};

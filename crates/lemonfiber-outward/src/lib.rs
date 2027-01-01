@@ -39,8 +39,8 @@ pub mod resolve;
 pub mod schemes;
 
 pub use classes::{
-    documentation, internal, CARRYING_V6, DOCUMENTATION_V4, DOCUMENTATION_V6, INTERNAL_V4,
-    INTERNAL_V6,
+    CARRYING_V6, DOCUMENTATION_V4, DOCUMENTATION_V6, INTERNAL_V4, INTERNAL_V6, documentation,
+    internal,
 };
 
 /// Why a host is not one to reach.

@@ -24,7 +24,7 @@ use lemonfiber_core::ports::{Clock, FileSystem};
 use lemonfiber_core::stack::Source;
 use lemonfiber_fixtures::ports::Stopped;
 use lemonfiber_fixtures::scratch::Scratch;
-use lemonfiber_fixtures::support::{spoke, Reporting, Scripted};
+use lemonfiber_fixtures::support::{Reporting, Scripted, spoke};
 
 /// The stack this build carries, written into a directory of its own as a stack directory
 /// holds it, so a run that writes the project beside it never writes into the repository. Held one level

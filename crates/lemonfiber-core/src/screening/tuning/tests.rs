@@ -2,9 +2,9 @@ use std::sync::Arc;
 
 use lemonfiber_fixtures::http::{Answer, Fake as Transport};
 
-use super::{channels, located, passed, tuned, Admitted, Ready, UNENDED};
+use super::{Admitted, Ready, UNENDED, channels, located, passed, tuned};
 use crate::app::{Ctx, Live};
-use crate::pass::{Key, LivePath, Paths, Renewals, Watching, KEY_BYTES, LIFETIME};
+use crate::pass::{KEY_BYTES, Key, LIFETIME, LivePath, Paths, Renewals, Watching};
 use crate::ports::service::{Certificate, Channel, Programme, Unrated};
 use crate::screening::tuned::Open;
 use crate::test_support::{media, moved_household};
@@ -199,9 +199,11 @@ async fn with_nowhere_to_locate_it_nothing_is_opened_and_why_is_a_fault_of_the_h
     let Ok(report) = tuned(&ctx, "Ada", Live::Open("kids".to_owned())).await else {
         unreachable!("answered as unlocated");
     };
-    assert!(report
-        .unlocated
-        .is_some_and(|why| crate::error::household::Words::of(why.code).fault));
+    assert!(
+        report
+            .unlocated
+            .is_some_and(|why| crate::error::household::Words::of(why.code).fault)
+    );
     assert!(report.direct.is_none() && report.transcoded.is_none());
     assert!(!was_asked(&transport, "tune"));
 }

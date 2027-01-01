@@ -61,8 +61,8 @@
 
 mod warning;
 
-use lemonfiber_api::actions::{named, Arguments};
-use lemonfiber_api::read::table::{named as asked, Wanted as Asking, CHECKS};
+use lemonfiber_api::actions::{Arguments, named};
+use lemonfiber_api::read::table::{CHECKS, Wanted as Asking, named as asked};
 use lemonfiber_api::refusal::Refusal;
 use lemonfiber_core::app::{Command, Outcome};
 use lemonfiber_core::repair::run::Report;
@@ -70,7 +70,7 @@ use lemonfiber_error::Problem;
 
 use super::chooser::{Chooser, Listed};
 use super::offer::MARKS;
-use super::reading::{complaint, lines_of, moved, unexpected, Reading};
+use super::reading::{Reading, complaint, lines_of, moved, unexpected};
 use super::{Press, Stage, Wanted};
 
 pub(crate) use warning::Warning;

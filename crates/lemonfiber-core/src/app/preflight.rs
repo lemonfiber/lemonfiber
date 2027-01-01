@@ -28,7 +28,7 @@ use std::collections::BTreeSet;
 
 use lemonfiber_manifest::Manifest;
 
-use crate::migration::{pins, standing, Ours};
+use crate::migration::{Ours, pins, standing};
 use crate::model::ConflictReport;
 use crate::ports::docker::{Container, Image};
 

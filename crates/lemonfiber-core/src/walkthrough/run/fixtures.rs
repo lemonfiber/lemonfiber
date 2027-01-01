@@ -15,10 +15,10 @@ use crate::ports::docker::{Health, Lifecycle};
 use crate::ports::service::{
     AddPlan, Added, CatalogueEntry, CuratorId, Download, QueueItem, ReleaseProbe, TraceEvent,
 };
-use crate::test_support::adapted::{running, Adapted};
-use crate::test_support::curators::{answered, curated, FILM, TELEVISION};
 use crate::test_support::Holds as _;
-use crate::test_support::{a_context, json, media, usenet, Reporting, SeedFs};
+use crate::test_support::adapted::{Adapted, running};
+use crate::test_support::curators::{FILM, TELEVISION, answered, curated};
+use crate::test_support::{Reporting, SeedFs, a_context, json, media, usenet};
 use crate::trace::{Outcome, Stage};
 use crate::walkthrough::{Line, Narrator};
 use lemonfiber_fixtures::http::{Answer, Fake as Transport};

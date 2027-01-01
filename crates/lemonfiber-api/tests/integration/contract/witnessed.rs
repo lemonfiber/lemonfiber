@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 
 use boon::{Compiler, Schemas};
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value, json};
 
 use lemonfiber_api::contract::example::{Acted, Examples};
 use lemonfiber_api::contract::layout::Files;

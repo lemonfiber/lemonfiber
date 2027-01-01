@@ -22,7 +22,7 @@ use crate::error::{Problem, Remedy};
 use crate::fence::{Answered, NETWORKS_HELD};
 use crate::model::LeftOver;
 use crate::project::document::{named, shaped};
-use crate::topology::{block, Topology};
+use crate::topology::{Topology, block};
 
 /// The networks a start created and created again, by the engine's names for them.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]

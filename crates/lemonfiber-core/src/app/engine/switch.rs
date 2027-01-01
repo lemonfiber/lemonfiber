@@ -11,13 +11,13 @@
 
 use lemonfiber_manifest::Manifest;
 
-use super::{compose, halted, lock, settled_into, Composed};
+use super::{Composed, compose, halted, lock, settled_into};
 use crate::app::Ctx;
-use crate::docker::{stopping_order, survey_beside, Service, State};
+use crate::docker::{Service, State, stopping_order, survey_beside};
 use crate::error::{Diagnose, Problem};
 use crate::model::{LifecycleReport, Switched};
 use crate::stack::closure::Plan;
-use crate::stack::compose::{build, Action};
+use crate::stack::compose::{Action, build};
 
 /// What this reports itself as having done.
 ///
@@ -74,23 +74,23 @@ async fn answered(
     agreed: Option<&super::InstallsAgreed>,
 ) -> Result<LifecycleReport, Box<Problem>> {
     let mut installed = super::installing::Brought::default();
-    if !ctx.dry_run {
-        if let Some(offline) = Box::pin(super::installing::pending(ctx, forms)).await {
-            let rehearsed = Box::pin(moving(&ctx.clone().rehearsing(), forms, &[])).await?;
-            let (offer, approved) = super::installing::answering(agreed);
-            if offer.is_some() {
-                super::unheld::refused(ctx, forms, &Action::Up, &offline.coming).await?;
+    if !ctx.dry_run
+        && let Some(offline) = Box::pin(super::installing::pending(ctx, forms)).await
+    {
+        let rehearsed = Box::pin(moving(&ctx.clone().rehearsing(), forms, &[])).await?;
+        let (offer, approved) = super::installing::answering(agreed);
+        if offer.is_some() {
+            super::unheld::refused(ctx, forms, &Action::Up, &offline.coming).await?;
+        }
+        match Box::pin(super::installing::answer(ctx, offline, offer, approved)).await? {
+            super::installing::Answered::Unanswered(offline) => {
+                let plan = super::estimating::counting(ctx, rehearsed.plan, &offline.coming);
+                return Ok(LifecycleReport {
+                    watched: rehearsed.watched,
+                    ..super::installing::unstarted(SWITCH, plan, offline)
+                });
             }
-            match Box::pin(super::installing::answer(ctx, offline, offer, approved)).await? {
-                super::installing::Answered::Unanswered(offline) => {
-                    let plan = super::estimating::counting(ctx, rehearsed.plan, &offline.coming);
-                    return Ok(LifecycleReport {
-                        watched: rehearsed.watched,
-                        ..super::installing::unstarted(SWITCH, plan, offline)
-                    });
-                }
-                super::installing::Answered::Installed(brought) => installed = brought,
-            }
+            super::installing::Answered::Installed(brought) => installed = brought,
         }
     }
     if !ctx.dry_run && installed.services.is_empty() {
@@ -271,10 +271,10 @@ async fn moving(
     }
     super::before(ctx, &Action::Up, &addressed)?;
 
-    if let Some(stopping) = stopping {
-        if !stopped(ctx, &stopping, &leaving_behind, &mut report).await? {
-            return Ok(report);
-        }
+    if let Some(stopping) = stopping
+        && !stopped(ctx, &stopping, &leaving_behind, &mut report).await?
+    {
+        return Ok(report);
     }
 
     sweep.taken_away(ctx).await;

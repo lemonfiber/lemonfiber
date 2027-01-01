@@ -3,7 +3,7 @@ use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use lemonfiber_manifest::container::Network;
 use serde_norway::Value as Yaml;
 
-use super::super::{generated, Project, Reading, UNFENCED};
+use super::super::{Project, Reading, UNFENCED, generated};
 use super::{carried, entry, environment, ports, sequence, text};
 use crate::fence::Unfenced;
 use crate::plugin::Installed;
@@ -203,9 +203,11 @@ fn a_fence_is_handed_the_hosts_addresses_no_range_refuses_already() {
     ]);
     let host = [read(&["127.0.0.1"]), left_out.clone(), public.clone()].concat();
 
-    assert!(left_out
-        .iter()
-        .all(|one| lemonfiber_outward::internal(*one)));
+    assert!(
+        left_out
+            .iter()
+            .all(|one| lemonfiber_outward::internal(*one))
+    );
     assert_eq!(
         crate::fence::outside(&host),
         [read(&["127.0.0.1"]), public].concat()

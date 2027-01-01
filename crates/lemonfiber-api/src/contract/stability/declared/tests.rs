@@ -1,4 +1,4 @@
-use super::{undeclared, Declared, DECLARED};
+use super::{DECLARED, Declared, undeclared};
 use crate::contract::stability::{Break, Field, Moved, Shape, Surface};
 use lemonfiber_core::model::API_VERSION;
 use std::collections::BTreeMap;

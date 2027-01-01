@@ -1,4 +1,4 @@
-use super::{service, SERVICE};
+use super::{SERVICE, service};
 
 #[test]
 fn a_stack_without_the_gate_runs_none() {

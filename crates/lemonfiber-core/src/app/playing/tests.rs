@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use lemonfiber_fixtures::http::{Answer, Fake as Transport};
 
-use super::{account as whose, asked, playing, unread, Ctx};
+use super::{Ctx, account as whose, asked, playing, unread};
 use crate::app::Outcome;
 use crate::ports::service::{Access, Medium, Member, Playback};
 use crate::test_support::{a_context, a_password, json, media, moved_household};
@@ -190,11 +190,13 @@ async fn a_member_is_answered_with_their_own_sessions_and_nobody_elses() {
 
     let report = playing(&context, Some("a7f3")).await.unwrap_or_default();
 
-    assert!(transport
-        .requests()
-        .iter()
-        .any(|asked| asked.url.ends_with(media::serve("playing"))
-            && asked.body.as_deref() == Some(r#"{"member":"a7f3"}"#)));
+    assert!(
+        transport
+            .requests()
+            .iter()
+            .any(|asked| asked.url.ends_with(media::serve("playing"))
+                && asked.body.as_deref() == Some(r#"{"member":"a7f3"}"#))
+    );
 
     assert!(report.available, "{report:?}");
     assert_eq!(report.member, "Ada");
@@ -334,12 +336,14 @@ async fn a_plugin_server_an_older_record_names_an_adapter_for_is_never_asked() {
         crate::test_support::a_placed("emby", &["identity.source", "media.serve"], Some(8920));
     placed.tag = "4.9.1".to_owned();
     let mut register = crate::plugin::Register::empty();
-    assert!(register
-        .record(crate::test_support::an_installed(
-            "emby-server",
-            vec![placed]
-        ))
-        .is_ok());
+    assert!(
+        register
+            .record(crate::test_support::an_installed(
+                "emby-server",
+                vec![placed]
+            ))
+            .is_ok()
+    );
 
     let transport = Server::default().transport();
     let context = ctx_over(std::sync::Arc::clone(&transport), "plugin-server", false);
@@ -347,12 +351,14 @@ async fn a_plugin_server_an_older_record_names_an_adapter_for_is_never_asked() {
     assert!(
         crate::config::store::set(&env, crate::wiring::FILLS_KEY, "identity.source=emby").is_ok()
     );
-    assert!(crate::config::store::set(
-        &env,
-        "PLUGIN_EMBY__SERVER_EMBY_ADMIN_PASSWORD",
-        &a_password(),
-    )
-    .is_ok());
+    assert!(
+        crate::config::store::set(
+            &env,
+            "PLUGIN_EMBY__SERVER_EMBY_ADMIN_PASSWORD",
+            &a_password(),
+        )
+        .is_ok()
+    );
     let kept = crate::app::plugins::kept_at(&context).unwrap_or_default();
     assert!(std::fs::write(&kept, register.to_json().unwrap_or_default()).is_ok());
 

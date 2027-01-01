@@ -1,4 +1,4 @@
-use super::{is_language, language_code, language_name, ISO_639_1, LANGUAGE_NAMES};
+use super::{ISO_639_1, LANGUAGE_NAMES, is_language, language_code, language_name};
 
 #[test]
 fn a_code_and_its_name_name_each_other() {

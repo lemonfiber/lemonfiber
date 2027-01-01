@@ -6,8 +6,8 @@
 
 use base64::Engine as _;
 
-use crate::error::codes::wish::NOT_A_PLACE;
 use crate::error::Problem;
+use crate::error::codes::wish::NOT_A_PLACE;
 
 /// The most pages of the request service's a search goes through before it ends.
 pub(super) const PAGES_AT_MOST: u32 = 25;

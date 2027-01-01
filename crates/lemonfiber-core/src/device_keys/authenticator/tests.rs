@@ -1,4 +1,4 @@
-use super::{maker, read, read_all, trusted, SETTING};
+use super::{SETTING, maker, read, read_all, trusted};
 
 const MODEL: &str = "ee882879-721c-4913-9775-3dfcce97072a";
 

@@ -31,12 +31,14 @@ fn owned() -> (Scratch, PathBuf, PathBuf) {
 fn a_plain_file_is_written_in_place_and_an_absent_one_is_made() {
     let (_dir, owned, _) = owned();
 
-    assert!(Disk
-        .overwrite(&owned.join("kept.yml"), &owned, b"ours")
-        .is_ok());
-    assert!(Disk
-        .overwrite(&owned.join("new.yml"), &owned, b"made")
-        .is_ok());
+    assert!(
+        Disk.overwrite(&owned.join("kept.yml"), &owned, b"ours")
+            .is_ok()
+    );
+    assert!(
+        Disk.overwrite(&owned.join("new.yml"), &owned, b"made")
+            .is_ok()
+    );
 
     assert_eq!(
         std::fs::read_to_string(owned.join("kept.yml"))
@@ -142,9 +144,10 @@ fn a_directory_where_the_file_is_expected_is_not_written() {
     let (_dir, owned, _) = owned();
     let _ = std::fs::create_dir_all(owned.join("folder.yml"));
 
-    assert!(Disk
-        .overwrite(&owned.join("folder.yml"), &owned, b"ours")
-        .is_err());
+    assert!(
+        Disk.overwrite(&owned.join("folder.yml"), &owned, b"ours")
+            .is_err()
+    );
 }
 
 /// A write that failed part-way is a fault in the platform's own words.
@@ -215,15 +218,18 @@ fn a_file_written_is_made_with_its_directories_and_held_to_its_mode() {
         std::fs::metadata(path).map(|meta| meta.permissions().mode() & 0o777)
     };
 
-    assert!(Disk
-        .written(&seeded, &owned, b"secret", Readable::Owner)
-        .is_ok());
-    assert!(Disk
-        .written(&owned.join("kept.yml"), &owned, b"ours", Readable::Owner)
-        .is_ok());
-    assert!(Disk
-        .written(&owned.join("shared.yml"), &owned, b"open", Readable::Shared)
-        .is_ok());
+    assert!(
+        Disk.written(&seeded, &owned, b"secret", Readable::Owner)
+            .is_ok()
+    );
+    assert!(
+        Disk.written(&owned.join("kept.yml"), &owned, b"ours", Readable::Owner)
+            .is_ok()
+    );
+    assert!(
+        Disk.written(&owned.join("shared.yml"), &owned, b"open", Readable::Shared)
+            .is_ok()
+    );
 
     assert_eq!(
         std::fs::read_to_string(&seeded).ok().as_deref(),

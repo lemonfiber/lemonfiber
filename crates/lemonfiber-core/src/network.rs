@@ -4,8 +4,8 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 
-use crate::ports::network::Site;
 use crate::ports::Runner;
+use crate::ports::network::Site;
 
 /// The program that answers what this machine calls itself.
 const HOSTNAME: &str = "hostname";

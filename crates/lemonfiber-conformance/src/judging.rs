@@ -6,9 +6,9 @@ use std::sync::{Arc, Mutex, PoisonError};
 use async_trait::async_trait;
 use lemonfiber_contract::capabilities::identity::source;
 use lemonfiber_contract::client::Witness;
-use lemonfiber_contract::conformance::{filed, Case, Expect, UNKEYED};
+use lemonfiber_contract::conformance::{Case, Expect, UNKEYED, filed};
 use lemonfiber_contract::{Capability, Contracted, Offers};
-use lemonfiber_ports::http::{Http, Request, Response, Unreachable, JSON};
+use lemonfiber_ports::http::{Http, JSON, Request, Response, Unreachable};
 use lemonfiber_ports::service::Failure;
 
 use crate::recording::{self, Recording};
@@ -17,8 +17,8 @@ mod stating;
 mod stepping;
 
 pub use stating::Stated;
-use stating::{offered_and_refused, REFUSED};
-use stepping::{unshown_by_steps, Shown};
+use stating::{REFUSED, offered_and_refused};
+use stepping::{Shown, unshown_by_steps};
 
 /// Where a plugin's conformance recordings sit, beneath its source.
 pub const RECORDINGS: &str = "conformance";

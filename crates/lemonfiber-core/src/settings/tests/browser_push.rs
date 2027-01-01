@@ -1,5 +1,5 @@
 use super::changing::{asked, change, machine, running};
-use crate::settings::own::{refusal, BROWSER_PUSH, BROWSER_PUSH_NOTE};
+use crate::settings::own::{BROWSER_PUSH, BROWSER_PUSH_NOTE, refusal};
 
 #[test]
 fn browser_waking_is_a_core_switch_off_where_nothing_is_recorded() {

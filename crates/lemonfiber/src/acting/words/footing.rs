@@ -24,7 +24,7 @@ use super::super::lasting;
 use super::super::offer::OFFERED;
 use super::super::{errand, mending, quality, question, surface};
 use super::shapes::dimmed;
-use super::{doing, Stage, WATCHING};
+use super::{Stage, WATCHING, doing};
 
 /// The keys the screen answers whatever else is open.
 const ALWAYS: &str = "q quit   r refresh   ? words";

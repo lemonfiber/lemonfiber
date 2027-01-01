@@ -2,7 +2,7 @@
 //! run wrote.
 
 use bollard::models::{ContainerInspectResponse, HealthConfig};
-use lemonfiber_ports::serving::{Checked, Served, INTERVAL_S, RETRIES, RUN_S};
+use lemonfiber_ports::serving::{Checked, INTERVAL_S, RETRIES, RUN_S, Served};
 
 use super::engine;
 use crate::docker::Daemon;

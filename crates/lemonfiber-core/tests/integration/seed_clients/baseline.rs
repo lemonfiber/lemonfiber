@@ -6,7 +6,7 @@ use lemonfiber_core::baseline::Baseline;
 use lemonfiber_core::instant::Instant;
 use lemonfiber_core::journal::Journal;
 use lemonfiber_core::ports::service::{Category, RegisteredClient};
-use lemonfiber_core::seed::{wire_download_clients, Baselines, State};
+use lemonfiber_core::seed::{Baselines, State, wire_download_clients};
 
 #[tokio::test]
 async fn a_wired_client_records_its_category_as_the_expected_baseline() {

@@ -1,7 +1,7 @@
 use axum::http::StatusCode;
 use lemonfiber_core::keys::Scope;
 
-use super::{operator, Importing, Registering};
+use super::{Importing, Registering, operator};
 use crate::admission::{Caller, Keyed};
 
 #[test]
@@ -59,8 +59,10 @@ fn a_registration_names_exactly_what_it_needs_and_an_attestation_its_platform() 
     });
     assert!(serde_json::from_value::<Registering>(elsewhere).is_err());
     let unattested = serde_json::json!({ "name": "pixel", "public_key": "k", "password": "p" });
-    assert!(serde_json::from_value::<Registering>(unattested)
-        .is_ok_and(|registering| registering.attestation.is_none()));
+    assert!(
+        serde_json::from_value::<Registering>(unattested)
+            .is_ok_and(|registering| registering.attestation.is_none())
+    );
 }
 
 #[test]

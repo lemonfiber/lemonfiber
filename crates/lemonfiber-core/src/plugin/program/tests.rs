@@ -4,14 +4,14 @@ use lemonfiber_fixtures::proving::Proving;
 use lemonfiber_fixtures::scratch::Scratch;
 use lemonfiber_plugin::{Expect, Manifest};
 
+use super::super::Verdict;
 use super::super::installed::{Installed, Placed};
 use super::super::recorded::RunResult;
-use super::super::Verdict;
 #[cfg(unix)]
 use super::Throwaway;
 use super::{
-    contained, limit, performed, pinned, recorded, settled, verdict, Asking, Came, Operator,
-    Starting,
+    Asking, Came, Operator, Starting, contained, limit, performed, pinned, recorded, settled,
+    verdict,
 };
 use crate::ports::program::{Bound, Unran};
 

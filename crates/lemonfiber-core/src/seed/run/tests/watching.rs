@@ -406,9 +406,11 @@ async fn a_stack_nothing_watches_is_not_asked() {
     let ctx = watching(&project, http.clone());
 
     let fillers = fillers_at(carried(), &project);
-    assert!(seed_watcher(&ctx, &carried_over(fillers.clone()), &fillers)
-        .await
-        .is_empty());
+    assert!(
+        seed_watcher(&ctx, &carried_over(fillers.clone()), &fillers)
+            .await
+            .is_empty()
+    );
     assert!(http.requests().is_empty());
 }
 
@@ -421,9 +423,11 @@ fn installed(project: &std::path::Path, http: Arc<Fake>) -> Ctx {
 async fn the_watcher_is_provisioned_again_over_the_stack_and_what_is_installed() {
     let project = lemonfiber_fixtures::scratch::Scratch::new("watcher-remonitored");
     let ctx = installed(&project, holding("[]"));
-    assert!(remonitored(&ctx)
-        .await
-        .is_some_and(|said| said.starts_with("The outside watcher holds")));
+    assert!(
+        remonitored(&ctx)
+            .await
+            .is_some_and(|said| said.starts_with("The outside watcher holds"))
+    );
 
     let held = serde_json::json!([{
         "id": "7", "tag": null, "name": "made", "kind": "http", "target": "x",
@@ -441,9 +445,11 @@ async fn the_watcher_is_provisioned_again_over_the_stack_and_what_is_installed()
         &project,
         Fake::by_path(vec![(MONITORS, Answer::reply(503, ""))]),
     );
-    assert!(remonitored(&refusing)
-        .await
-        .is_some_and(|said| said.starts_with("The outside watcher's monitors could not")));
+    assert!(
+        remonitored(&refusing)
+            .await
+            .is_some_and(|said| said.starts_with("The outside watcher's monitors could not"))
+    );
 
     let mut stackless = ctx;
     stackless.stack = crate::test_support::nowhere();

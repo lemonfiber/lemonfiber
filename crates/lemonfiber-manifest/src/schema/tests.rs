@@ -390,8 +390,10 @@ fn a_service_naming_a_network_a_subnet_or_an_address_is_refused() {
     ] {
         assert!(parse(&format!("{MINIMAL}{field}\n")).is_none(), "{field}");
     }
-    assert!(parse(&format!(
-        "{MINIMAL}network = {{ via = \"network.egress-guard\" }}\n"
-    ))
-    .is_some());
+    assert!(
+        parse(&format!(
+            "{MINIMAL}network = {{ via = \"network.egress-guard\" }}\n"
+        ))
+        .is_some()
+    );
 }

@@ -134,11 +134,13 @@ async fn a_part_somebody_else_holds_is_freed_by_deleting_where_its_accounts_are_
     );
     assert_eq!(
         found.map(|problem| problem.remedies),
-        Some(vec![Remedy::new(
-            "Remove claimer, delete what is named below, and install it again: only a Part \
+        Some(vec![
+            Remedy::new(
+                "Remove claimer, delete what is named below, and install it again: only a Part \
              holding no account can be claimed"
-        )
-        .with_detail("/srv/stack/mounts/claimer-db")])
+            )
+            .with_detail("/srv/stack/mounts/claimer-db")
+        ])
     );
 }
 

@@ -1,8 +1,8 @@
 use lemonfiber_fixtures::support::Keyed;
 
 use super::{
-    docker_version, parse_version, Category, Check, EnvironmentCheck, Verdict, API_MISMATCH,
-    COMPOSE_UNUSABLE, DAEMON_DOWN, DOCKER_ABSENT,
+    API_MISMATCH, COMPOSE_UNUSABLE, Category, Check, DAEMON_DOWN, DOCKER_ABSENT, EnvironmentCheck,
+    Verdict, docker_version, parse_version,
 };
 use crate::ports::docker::{Origin, Target};
 use crate::ports::process::{Failure, Output};
@@ -75,9 +75,11 @@ async fn a_healthy_machine_passes_both_findings_and_shows_the_versions() {
         verdict(&findings, "environment.compose"),
         Some(Verdict::Pass { note: Some(note) }) if note == "v2.32.1"
     ));
-    assert!(findings
-        .iter()
-        .all(|finding| finding.category == Category::Environment));
+    assert!(
+        findings
+            .iter()
+            .all(|finding| finding.category == Category::Environment)
+    );
 }
 
 #[tokio::test]

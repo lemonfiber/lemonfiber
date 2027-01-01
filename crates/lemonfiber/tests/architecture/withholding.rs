@@ -25,7 +25,7 @@ use std::collections::BTreeSet;
 
 use lemonfiber_core::config::display::SHOWN;
 use lemonfiber_core::config::store::showing;
-use lemonfiber_core::config::{read_by_the_stack, SETTINGS};
+use lemonfiber_core::config::{SETTINGS, read_by_the_stack};
 
 /// The settings the embedded stack reads.
 fn declared() -> BTreeSet<String> {

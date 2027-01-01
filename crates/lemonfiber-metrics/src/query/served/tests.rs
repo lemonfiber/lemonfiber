@@ -289,7 +289,9 @@ fn answers_are_written_as_prometheus_writes_them() {
     ]);
     assert_eq!(
         written(&matrix),
-        format!("{{\"status\":\"success\",\"data\":{{\"resultType\":\"matrix\",\"result\":[{{\"metric\":{{}}}},{{\"metric\":{metric},\"values\":[[0,\"1\"],[0.050,\"1e+300\"]]}}]}}}}")
+        format!(
+            "{{\"status\":\"success\",\"data\":{{\"resultType\":\"matrix\",\"result\":[{{\"metric\":{{}}}},{{\"metric\":{metric},\"values\":[[0,\"1\"],[0.050,\"1e+300\"]]}}]}}}}"
+        )
     );
 }
 

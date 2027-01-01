@@ -2,13 +2,13 @@ use std::collections::BTreeSet;
 
 use axum::body::to_bytes;
 use axum::http::StatusCode;
-use lemonfiber_core::model::kind::ERROR;
 use lemonfiber_core::model::Envelope;
+use lemonfiber_core::model::kind::ERROR;
 use lemonfiber_error::codes::declared;
 use serde_json::Value;
 
 use super::{Refusal, UNRENDERED};
-use crate::contract::{Contract, CORE_REFUSALS};
+use crate::contract::{CORE_REFUSALS, Contract};
 use crate::read::enveloped;
 
 /// The body a response carries, read as JSON.
@@ -64,9 +64,11 @@ fn a_refusal_raised_as_a_problem_answers_at_its_status() {
 
 #[test]
 fn nothing_the_surface_refuses_itself_answers_unauthorized() {
-    assert!(Refusal::EVERY
-        .into_iter()
-        .all(|refusal| refusal.status() != StatusCode::UNAUTHORIZED));
+    assert!(
+        Refusal::EVERY
+            .into_iter()
+            .all(|refusal| refusal.status() != StatusCode::UNAUTHORIZED)
+    );
 }
 
 #[test]

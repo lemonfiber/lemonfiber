@@ -63,11 +63,27 @@ fn a_sibling_reached_by_anything_but_its_plugin_is_refused() {
                    tag         = \"main-0123456789ab\"\ncriticality = \"important\"\n\
                    listens     = 8080\nspeaks      = [\"media.serve@1\"]\nfronts      = \"komga-db\"\n\n";
     for (added, after, what) in [
-        ("speaks      = [\"media.serve@1\"]\nlistens     = 8080\n", "", "speaks a contract"),
-        ("provides    = [\"komga:kobo-sync\"]\n", "", "provides a capability"),
+        (
+            "speaks      = [\"media.serve@1\"]\nlistens     = 8080\n",
+            "",
+            "speaks a contract",
+        ),
+        (
+            "provides    = [\"komga:kobo-sync\"]\n",
+            "",
+            "provides a capability",
+        ),
         ("", ask, "asks a capability"),
-        ("port        = 5432\nbind        = \"loopback\"\n", "", "publishes a port"),
-        ("network     = { internal = true }\n", "", "declares network"),
+        (
+            "port        = 5432\nbind        = \"loopback\"\n",
+            "",
+            "publishes a port",
+        ),
+        (
+            "network     = { internal = true }\n",
+            "",
+            "declares network",
+        ),
         (
             "egress      = { read_at = \"v1\", hosts = [{ host = \"example.org\", read_from = [\"a.ts:1\"] }] }\n",
             "",

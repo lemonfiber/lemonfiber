@@ -9,9 +9,9 @@
 use lemonfiber_contract::capabilities::proxy::front;
 use lemonfiber_manifest::Service;
 
-use super::restarting::Restarting;
 use super::Ctx;
-use crate::app::targets::{spoken, Spoken};
+use super::restarting::Restarting;
+use crate::app::targets::{Spoken, spoken};
 use crate::baseline::Baseline;
 use crate::error::Remedy;
 use crate::model::Unsettled;

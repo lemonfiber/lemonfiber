@@ -1,7 +1,7 @@
 /// A title with more room than anything here is testing the edge of.
 const WIDE: usize = 200;
 
-use super::{colours, sampled, wanted, Asked, Press, Shown, Viewer, BATCH};
+use super::{Asked, BATCH, Press, Shown, Viewer, colours, sampled, wanted};
 use lemonfiber_core::docker::State;
 use lemonfiber_core::logs::Level;
 use lemonfiber_core::ports::docker::{LogLine, Stream};

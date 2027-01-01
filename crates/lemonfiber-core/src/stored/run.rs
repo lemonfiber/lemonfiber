@@ -18,11 +18,11 @@ use crate::error::{Code, Problem, Remedy, State};
 use crate::platform::HOST_OS;
 use crate::ports::docker::Lifecycle;
 use crate::project::entry::{CONFIGURATION_TREE, MOUNT_TREE};
-use crate::stored::{last_of_it, stored, Job, Left, Removal, Service, Stored};
+use crate::stored::{Job, Left, Removal, Service, Stored, last_of_it, stored};
 use crate::uninstall::Backups;
 
 use crate::app::hosting::jobs;
-use crate::app::{engine, Ctx, Outcome};
+use crate::app::{Ctx, Outcome, engine};
 use crate::error::codes::gone::ANOTHER_READING;
 use crate::error::codes::kept::{IN_USE, JOB_STAYS, NOWHERE_KNOWN, USE_UNKNOWN};
 

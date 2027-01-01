@@ -1,11 +1,11 @@
 use std::collections::BTreeSet;
 
 use super::{
-    capabilities_of, points, schema, shapes, vocabulary, Ungenerated, POINTS_PATH, SCHEMA_PATH,
-    SHAPES_PATH, STACK, VOCABULARY_PATH,
+    POINTS_PATH, SCHEMA_PATH, SHAPES_PATH, STACK, Ungenerated, VOCABULARY_PATH, capabilities_of,
+    points, schema, shapes, vocabulary,
 };
 use crate::doctor::Category;
-use lemonfiber_bundled::{Pinned, Stage, PINNED};
+use lemonfiber_bundled::{PINNED, Pinned, Stage};
 use lemonfiber_contract::capabilities::quality::sync;
 
 /// What is committed at a path, read from the workspace root.

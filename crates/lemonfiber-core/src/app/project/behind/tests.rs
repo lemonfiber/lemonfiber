@@ -3,9 +3,9 @@ use std::sync::Arc;
 use lemonfiber_fixtures::heard::Heard;
 use lemonfiber_fixtures::proving::Proving;
 use lemonfiber_fixtures::scratch::Scratch;
-use lemonfiber_fixtures::support::{refused, spoke, Recording, Reporting};
+use lemonfiber_fixtures::support::{Recording, Reporting, refused, spoke};
 
-use super::{read, rejoined, Behind, Networks};
+use super::{Behind, Networks, read, rejoined};
 use crate::app::Ctx;
 use crate::fence::asking::Engine;
 use crate::ports::docker::{Health, Lifecycle};

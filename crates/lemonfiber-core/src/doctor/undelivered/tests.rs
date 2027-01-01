@@ -2,7 +2,7 @@
 
 use lemonfiber_fixtures::scratch::Scratch;
 
-use super::{UndeliveredCheck, CHECK, LATE};
+use super::{CHECK, LATE, UndeliveredCheck};
 use crate::doctor::{Check as _, Verdict};
 use crate::error::codes::notify::ALERTS_WAITING;
 

@@ -51,11 +51,12 @@ async fn the_shipped_stack_is_said_with_where_it_is_and_the_words_that_start_it(
     );
     assert_eq!(read.plain_up.first().map(String::as_str), Some("docker"));
     assert!(read.plain_up.iter().any(|word| word == "compose"));
-    assert!(read
-        .plain_up
-        .windows(2)
-        .any(|pair| pair.first().map(String::as_str) == Some("up")
-            && pair.get(1).map(String::as_str) == Some("--detach")));
+    assert!(
+        read.plain_up
+            .windows(2)
+            .any(|pair| pair.first().map(String::as_str) == Some("up")
+                && pair.get(1).map(String::as_str) == Some("--detach"))
+    );
     assert_eq!(read.non_interactive.form, "lemonfiber <command>");
     assert!(read.exceptions.is_empty(), "{:?}", read.exceptions);
 }
@@ -68,9 +69,11 @@ async fn a_part_this_build_installs_first_is_named_as_what_the_words_alone_do_no
 
     let exceptions = read.map(|read| read.exceptions).unwrap_or_default();
     assert!(!exceptions.is_empty(), "{exceptions:?}");
-    assert!(exceptions
-        .iter()
-        .all(|one| !one.part.is_empty() && one.because.contains("installs it from this build")));
+    assert!(
+        exceptions
+            .iter()
+            .all(|one| !one.part.is_empty() && one.because.contains("installs it from this build"))
+    );
 }
 
 #[tokio::test]

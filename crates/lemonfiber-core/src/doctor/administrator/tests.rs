@@ -5,8 +5,8 @@ use lemonfiber_contract::wire::Kind;
 use lemonfiber_fixtures::http::{Answer, Fake};
 
 use super::{Administrator, AdministratorCheck, OnRecord};
-use crate::app::targets::{last_refused, record_secret, MediaServer};
 use crate::app::Ctx;
+use crate::app::targets::{MediaServer, last_refused, record_secret};
 use crate::config::Settings;
 use crate::doctor::{Category, Check, Finding, Verdict};
 use crate::repair::{Attempt, Repair};
@@ -59,13 +59,15 @@ impl Machine {
         let Some(server) = server else {
             unreachable!("the contracted media server fills the identity source");
         };
-        assert!(record_secret(
-            &ctx,
-            &server.setting,
-            "held",
-            crate::app::credentials::OPERATION
-        )
-        .is_ok());
+        assert!(
+            record_secret(
+                &ctx,
+                &server.setting,
+                "held",
+                crate::app::credentials::OPERATION
+            )
+            .is_ok()
+        );
         Self { ctx, server, http }
     }
 

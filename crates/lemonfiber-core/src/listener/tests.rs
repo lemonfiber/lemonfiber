@@ -10,7 +10,7 @@ use lemonfiber_fixtures::proving::Proving;
 use lemonfiber_fixtures::scratch::Scratch;
 
 use super::record::{self, Record};
-use super::{needed, opening, settled, Drawing, Listened, Listens, Opening, Untaken};
+use super::{Drawing, Listened, Listens, Opening, Untaken, needed, opening, settled};
 use crate::app::Ctx;
 use crate::certificate::Kept;
 use crate::config::Settings;
@@ -395,17 +395,21 @@ fn it_is_bound_where_containers_reach_this_machine_and_nowhere_else() {
         "ssh://operator@server",
         crate::ports::docker::Origin::Variable,
     );
-    assert!(at(Some(GATEWAY))
-        .bound(&remote)
-        .is_err_and(|why| why.contains("another machine")));
+    assert!(
+        at(Some(GATEWAY))
+            .bound(&remote)
+            .is_err_and(|why| why.contains("another machine"))
+    );
 }
 
 #[test]
 fn nothing_is_kept_where_there_is_nowhere_to_keep_it() {
     let ctx = crate::test_support::a_context().build();
     assert!(opening(&ctx).is_err_and(|why| why.contains("configuration directory")));
-    assert!(record::changed(&ctx, &mut |kept| kept.wanted = true)
-        .is_err_and(|why| why.contains("configuration directory")));
+    assert!(
+        record::changed(&ctx, &mut |kept| kept.wanted = true)
+            .is_err_and(|why| why.contains("configuration directory"))
+    );
 }
 
 /// A run with no sockets of its own says so, and answers that nothing it could serve is

@@ -3,8 +3,8 @@
 
 use std::collections::BTreeMap;
 
-use lemonfiber_manifest::container::{choices, Value};
 use lemonfiber_manifest::Manifest;
+use lemonfiber_manifest::container::{Value, choices};
 
 use crate::error::codes::setting::OUTSIDE_ITS_CHOICES;
 use crate::error::{Problem, Remedy, State};

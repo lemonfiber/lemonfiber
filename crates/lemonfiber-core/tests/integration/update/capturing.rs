@@ -3,11 +3,11 @@
 use std::sync::Arc;
 
 use super::{
-    asking, behind, came_to, ctx, recording, reported, running, Coming, Kept, Machine,
-    CURATOR_BEHIND,
+    CURATOR_BEHIND, Coming, Kept, Machine, asking, behind, came_to, ctx, recording, reported,
+    running,
 };
-use lemonfiber_core::app::{dispatch, Waiting};
-use lemonfiber_core::config::{Reaching, REACH_REGISTRY_KEY};
+use lemonfiber_core::app::{Waiting, dispatch};
+use lemonfiber_core::config::{REACH_REGISTRY_KEY, Reaching};
 use lemonfiber_core::ports::process::Failure as RunFailure;
 use lemonfiber_core::update::{Ending, Reversal, State};
 
@@ -172,9 +172,11 @@ async fn a_backup_that_is_not_made_leaves_everything_running_as_before() {
         Some("UPDATE-6"),
         "{problem:?}"
     );
-    assert!(problem
-        .as_ref()
-        .is_some_and(|one| one.summary.contains("runs as before") && one.cause.is_some()));
+    assert!(
+        problem
+            .as_ref()
+            .is_some_and(|one| one.summary.contains("runs as before") && one.cause.is_some())
+    );
     assert_eq!(machine.started(), vec!["sonarr".to_owned()]);
     assert!(
         machine.last().contains(&"--no-recreate".to_owned()),

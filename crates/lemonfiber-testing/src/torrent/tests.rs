@@ -8,8 +8,8 @@ use lemonfiber_fixtures::scratch::Scratch;
 
 use super::super::context::a_context;
 use super::{
-    carrying, finished, keyed, moved, moved_in, operation, reaching, transfers, unkeyed, ADAPTER,
-    CARRIED, FINISHED, PLUGIN,
+    ADAPTER, CARRIED, FINISHED, PLUGIN, carrying, finished, keyed, moved, moved_in, operation,
+    reaching, transfers, unkeyed,
 };
 
 #[test]
@@ -110,9 +110,11 @@ fn a_client_moved_in_is_keyed_where_its_stack_is_and_one_keyed_holds_its_key_unw
         beside.seams.confined.read(&at(&shared), &shared),
         Beneath::Read(super::super::adapted::KEY.to_owned())
     );
-    assert!(shared
-        .join(lemonfiber_core::config::paths::PLUGINS)
-        .exists());
+    assert!(
+        shared
+            .join(lemonfiber_core::config::paths::PLUGINS)
+            .exists()
+    );
 }
 
 #[test]

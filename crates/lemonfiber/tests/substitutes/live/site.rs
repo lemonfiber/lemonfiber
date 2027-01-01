@@ -172,10 +172,10 @@ fn answer(mut stream: TcpStream, release: &Release, served: &Mutex<Vec<String>>)
     let mut host = String::new();
     let mut header = String::new();
     while reading.read_line(&mut header).is_ok_and(|read| read > 2) {
-        if let Some((name, value)) = header.split_once(':') {
-            if name.eq_ignore_ascii_case("host") {
-                value.trim().clone_into(&mut host);
-            }
+        if let Some((name, value)) = header.split_once(':')
+            && name.eq_ignore_ascii_case("host")
+        {
+            value.trim().clone_into(&mut host);
         }
         header.clear();
     }

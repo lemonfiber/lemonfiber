@@ -1,6 +1,6 @@
 use lemonfiber_manifest::container::earlier::Earlier;
 
-use super::super::tests::{names, said, with, INSTALLABLE};
+use super::super::tests::{INSTALLABLE, names, said, with};
 use crate::schema::Manifest;
 
 #[test]

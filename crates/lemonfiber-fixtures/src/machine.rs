@@ -114,10 +114,10 @@ fn alive(fake: &Living, _pid: u32) -> Option<bool> {
             *asked - 1
         })
         .unwrap_or_default();
-    if asked == 0 {
-        if let Some(meanwhile) = &fake.meanwhile {
-            meanwhile();
-        }
+    if asked == 0
+        && let Some(meanwhile) = &fake.meanwhile
+    {
+        meanwhile();
     }
     let last = fake.answers.len().saturating_sub(1);
     fake.answers.get(asked.min(last)).copied().flatten()

@@ -5,12 +5,12 @@ use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::ports::Stopped;
 
 use super::super::testing::{items, stack, television_at, unwatching};
-use super::{forget_settled, settled, Library};
+use super::{Library, forget_settled, settled};
 use crate::app::Ctx;
 use crate::ports::media::Kind;
 use crate::ports::service::{CuratorId, FoundItem, SubtitledItem};
 use crate::test_support::adapted::{answered, asked_at, refusing, running, taken, unavailable};
-use crate::test_support::curators::{curating, TELEVISION};
+use crate::test_support::curators::{TELEVISION, curating};
 use crate::test_support::subtitles::{self, operation, unsupported, watching_at};
 
 const HOUR: u64 = crate::instant::HOUR;
@@ -314,10 +314,12 @@ async fn a_stack_that_will_not_read_is_left_alone() {
 async fn a_stack_whose_finder_watches_no_curator_reads_no_library() {
     let ctx = unwatching("forgetting-unwatching");
     let fillers = crate::seed::run::settled_fillers(&ctx);
-    assert!(fillers
-        .as_ref()
-        .is_some_and(|fillers| fillers.service(subtitles::ADAPTER).is_some()
-            && super::super::watching(fillers).is_empty()));
+    assert!(
+        fillers
+            .as_ref()
+            .is_some_and(|fillers| fillers.service(subtitles::ADAPTER).is_some()
+                && super::super::watching(fillers).is_empty())
+    );
     let http = finder(
         &("sonarr".to_owned(), 8989),
         vec![items(&[1, 2]), items(&[1])],

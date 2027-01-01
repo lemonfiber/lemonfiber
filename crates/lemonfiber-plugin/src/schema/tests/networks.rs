@@ -1,4 +1,4 @@
-use super::{parse, WHOLE};
+use super::{WHOLE, parse};
 
 /// The line every field below is set beside, inside the plugin's one service.
 const BESIDE: &str = "config_path = \"/config\"\n";

@@ -5,8 +5,8 @@ use super::declining::Page;
 use super::refusals::{no_code_outside, not_told};
 use super::sharing;
 use super::standing::Held;
-use crate::app::members::{stands, Stands};
 use crate::app::Ctx;
+use crate::app::members::{Stands, stands};
 use crate::model::{InvitationEntry, InvitationStanding};
 use crate::ports::service::Member;
 

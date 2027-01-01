@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use lemonfiber_manifest::{Criticality, Health, HealthKind, Service};
 
-use super::{beating, critical, entered, wanted, watched, Job, EXPIRING, GUARD, JOBS};
+use super::{EXPIRING, GUARD, JOBS, Job, beating, critical, entered, wanted, watched};
 use crate::door::{Candidate, Facing, Place, Reached};
 use crate::model::WatchPath;
 use crate::ports::hosting::{Manager, Standing};
@@ -250,10 +250,12 @@ async fn what_is_wanted_reads_the_households_address_as_recorded_and_the_jobs_ho
 
     let wanted = wanted(&ctx, &carried(), &[], &fillers(&project)).await;
 
-    assert!(wanted
-        .iter()
-        .any(|one| one.path == Some(WatchPath::Household)
-            && one.provision.target.starts_with("http://192.168.1.20:")));
+    assert!(
+        wanted
+            .iter()
+            .any(|one| one.path == Some(WatchPath::Household)
+                && one.provision.target.starts_with("http://192.168.1.20:"))
+    );
     let jobs: Vec<&Covers> = wanted
         .iter()
         .map(|one| &one.covers)

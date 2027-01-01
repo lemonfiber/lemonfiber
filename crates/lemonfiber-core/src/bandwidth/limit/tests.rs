@@ -1,4 +1,4 @@
-use super::{Limit, Resolved, DOWNLOAD_SHARE, UPLOAD_SHARE};
+use super::{DOWNLOAD_SHARE, Limit, Resolved, UPLOAD_SHARE};
 
 /// Ten megabytes a second down, which is an ordinary household line.
 const LINE: u64 = 10 * 1024 * 1024;

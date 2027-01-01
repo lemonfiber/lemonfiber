@@ -4,9 +4,9 @@ use lemonfiber_fixtures::scratch::Scratch;
 use super::super::covering::{EXPIRING, GUARD};
 use super::super::fixtures::{bare, installed};
 use super::super::kept::{self, Kept, Made};
-use super::{checked_in, CheckIn};
-use crate::app::ctx::Wakes;
+use super::{CheckIn, checked_in};
 use crate::app::Ctx;
+use crate::app::ctx::Wakes;
 use crate::ports::service::{MonitorKind, Provision};
 
 /// Where a job checks in.

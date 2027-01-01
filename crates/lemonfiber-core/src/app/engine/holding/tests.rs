@@ -66,19 +66,21 @@ fn a_service_is_held_where_no_fence_or_no_egress_is_written_for_it_or_it_waits()
 
 #[test]
 fn a_start_lemonfiber_chose_passes_the_gate_once_it_leaves_out_what_is_held_and_never_widens() {
-    use super::super::gate::{gated, Chooser};
+    use super::super::gate::{Chooser, gated};
     use super::super::registry::GivenUp;
     let project = holding_back();
     let left = super::leaving_held(&start(&["navidrome", "reader"]), &project);
     assert_eq!(left, start(&["navidrome"]));
-    assert!(gated(
-        &left,
-        &project,
-        Chooser::Leaving,
-        &GivenUp::default(),
-        Vec::new
-    )
-    .is_ok());
+    assert!(
+        gated(
+            &left,
+            &project,
+            Chooser::Leaving,
+            &GivenUp::default(),
+            Vec::new
+        )
+        .is_ok()
+    );
 
     let only = super::leaving_held(&start(&["reader"]), &project);
     assert_eq!(

@@ -1,4 +1,4 @@
-use super::{watch, Answered, Watched};
+use super::{Answered, Watched, watch};
 use crate::condition::Conditions;
 use crate::instant::Instant;
 use crate::ports::service::Queued;
@@ -494,8 +494,10 @@ fn an_item_fetched_once_is_not_a_loop() {
         &mut conditions,
         Instant::from_seconds(100_000),
     );
-    assert!(reported
-        .stuck
-        .iter()
-        .all(|stuck| stuck.stall != Stall::RedownloadLoop));
+    assert!(
+        reported
+            .stuck
+            .iter()
+            .all(|stuck| stuck.stall != Stall::RedownloadLoop)
+    );
 }

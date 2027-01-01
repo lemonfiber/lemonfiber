@@ -1,7 +1,7 @@
 use lemonfiber_fixtures::scratch::Scratch;
 use lemonfiber_manifest::container::Posture;
 
-use super::{keep, read, Kept, Key};
+use super::{Kept, Key, keep, read};
 use crate::instant::Instant;
 use crate::plugin::Verdict;
 

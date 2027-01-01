@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use lemonfiber_fixtures::http::{Answer, Fake as Transport};
 
-use super::{a_device, an_item, picture, signed_in_as, viewed, Octets, PICTURE_MOST, RASTER};
+use super::{Octets, PICTURE_MOST, RASTER, a_device, an_item, picture, signed_in_as, viewed};
 use crate::app::{Ctx, Outcome, Viewing, Whom};
 use crate::error::codes::play;
 use crate::ports::service::{
@@ -321,11 +321,13 @@ async fn a_grant_opens_a_session_as_the_member_under_a_derived_device_id_and_ans
         "signed_in".to_owned(),
         serde_json::json!({ "member": "a7f3", "device": signed_in_as(&["a7f3", PHONE]) })
     )));
-    assert!(transport
-        .requests()
-        .iter()
-        .filter_map(|request| request.body.as_deref())
-        .all(|body| !body.contains(PHONE)));
+    assert!(
+        transport
+            .requests()
+            .iter()
+            .filter_map(|request| request.body.as_deref())
+            .all(|body| !body.contains(PHONE))
+    );
 }
 
 #[tokio::test]
@@ -336,9 +338,11 @@ async fn a_rehearsed_grant_opens_nothing_and_answers_no_token() {
     let rehearsed = viewed(&rehearsing, for_the_phone()).await;
     assert!(matches!(rehearsed, Ok(Outcome::Granted(report))
         if !report.granted && report.rehearsed && report.token.is_none()));
-    assert!(!asked(&transport)
-        .iter()
-        .any(|(operation, _)| operation == "signed_in"));
+    assert!(
+        !asked(&transport)
+            .iter()
+            .any(|(operation, _)| operation == "signed_in")
+    );
 }
 
 #[tokio::test]
@@ -517,9 +521,11 @@ async fn a_rehearsal_records_no_progress_and_renews_no_grant() {
     )
     .await;
     assert!(matches!(rehearsed, Ok(Outcome::Watched(report)) if report.rehearsed && report.ended));
-    assert!(!asked(&transport)
-        .iter()
-        .any(|(operation, _)| operation == "progressed"));
+    assert!(
+        !asked(&transport)
+            .iter()
+            .any(|(operation, _)| operation == "progressed")
+    );
     assert!(super::spoke(&ctx, "a7f3").rehearsed);
     let kept = crate::app::targets::beside_env(&ctx, "grants.json");
     assert!(kept.is_some_and(|kept| !kept.exists()));
@@ -577,9 +583,11 @@ async fn every_episode_of_a_series_is_located_like_the_series() {
         .flat_map(|season| &season.episodes)
         .collect();
     assert_eq!(episodes.len(), 1);
-    assert!(episodes
-        .iter()
-        .all(|episode| episode.held.at.unlocated.is_some()));
+    assert!(
+        episodes
+            .iter()
+            .all(|episode| episode.held.at.unlocated.is_some())
+    );
 }
 
 /// A picture of `media_type` holding `bytes`, as the media server answers one.

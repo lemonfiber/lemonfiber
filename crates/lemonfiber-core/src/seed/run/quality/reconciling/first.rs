@@ -5,7 +5,7 @@
 use lemonfiber_contract::capabilities::quality::sync;
 
 use super::super::proving::{read_curator, waiting, written};
-use super::{journalled, said, Stopped};
+use super::{Stopped, journalled, said};
 use crate::app::Ctx;
 use crate::journal::Kind;
 use crate::model::{QualitySync, SyncApplied};

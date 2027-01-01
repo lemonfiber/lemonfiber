@@ -62,11 +62,13 @@ fn a_plugins_request_service_is_the_door_at_the_address_the_proxy_publishes() {
         report.address.map(|address| address.url),
         Some("https://ask.home.lan".to_owned())
     );
-    assert!(report.beside.iter().any(|beside| beside.service == "door"
-        && beside
-            .address
-            .as_ref()
-            .is_some_and(|address| address.url.contains("kitchen-nas"))));
+    assert!(report.beside.iter().any(|beside| {
+        beside.service == "door"
+            && beside
+                .address
+                .as_ref()
+                .is_some_and(|address| address.url.contains("kitchen-nas"))
+    }));
 }
 
 /// With no domain configured for the proxy, a plugin's door is answering and has no

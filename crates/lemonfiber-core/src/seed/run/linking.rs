@@ -9,8 +9,8 @@
 //! the gate no longer accepts is replaced, which the request service proves through the
 //! gate before it keeps it.
 
-use super::tokens::{through_the_gate, Kept, Presented};
 use super::Ctx;
+use super::tokens::{Kept, Presented, through_the_gate};
 use crate::app::targets::MediaServer;
 use crate::ports::service::Requests;
 use crate::seed::{State, Wiring};
@@ -62,7 +62,7 @@ pub(super) async fn seed_media_server_link(
         Err(reason) => {
             return rests(State::Failed {
                 detail: Kept::unwritten(&reason),
-            })
+            });
         }
     };
     if let Err(failure) = requests.link_media_server(&at, &token).await {

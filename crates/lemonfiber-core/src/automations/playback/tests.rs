@@ -309,10 +309,12 @@ fn turning_history_off_lets_go_of_every_member_s_play_keeping_the_totals() {
         assert!(day.plays.values().all(|play: &Play| !play.is_members()));
         assert_eq!(day.totals.plays, 1);
     }
-    assert!(watched(&ctx, ACCOUNT)
-        .unwrap_or_else(|_| unreachable!())
-        .plays
-        .is_empty());
+    assert!(
+        watched(&ctx, ACCOUNT)
+            .unwrap_or_else(|_| unreachable!())
+            .plays
+            .is_empty()
+    );
 }
 
 #[tokio::test]
@@ -345,9 +347,11 @@ async fn a_backfill_files_what_the_server_reported_before_the_recorder_listened_
         .await
         .unwrap_or_else(|_| unreachable!());
     for _ in 0..2 {
-        assert!(!paged(&ctx, &Upstream::default())
-            .await
-            .unwrap_or_else(|_| unreachable!()));
+        assert!(
+            !paged(&ctx, &Upstream::default())
+                .await
+                .unwrap_or_else(|_| unreachable!())
+        );
         record::keep_asked(&ctx, true).unwrap_or_else(|_| unreachable!());
     }
     let recorder = record::recorder(&ctx).unwrap_or_default();

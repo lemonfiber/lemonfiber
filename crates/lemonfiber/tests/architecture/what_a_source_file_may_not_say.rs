@@ -9,8 +9,8 @@
 //! shape rules, and a suppression is not on that list — an exemption there would
 //! hide a lint finding in the one place the comment gate has been told not to look.
 
-use syn::visit::Visit;
 use syn::Attribute;
+use syn::visit::Visit;
 
 use crate::source_tree::parsed;
 

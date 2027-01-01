@@ -7,7 +7,7 @@ use lemonfiber_fixtures::networked::Networked;
 use lemonfiber_fixtures::support::Reporting;
 use lemonfiber_ports::docker::{Health, Lifecycle};
 
-use super::{digested, endpoint, machine, obeying, of, renewed, FENCED, FIRST};
+use super::{FENCED, FIRST, digested, endpoint, machine, obeying, of, renewed};
 use crate::model::CreatedAgain;
 
 /// Each command taking containers away before a start of `scope`, over an engine holding the

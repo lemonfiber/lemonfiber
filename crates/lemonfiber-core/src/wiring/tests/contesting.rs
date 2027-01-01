@@ -1,6 +1,6 @@
 use lemonfiber_manifest::Manifest;
 
-use super::super::{contested_by, filled, settle, substitute, Chosen, Reaches, Refused, Settled};
+use super::super::{Chosen, Reaches, Refused, Settled, contested_by, filled, settle, substitute};
 use super::{bundled, came, plugin_filling, service, written};
 
 /// One bundled server and one asker, which is the shape a plugin walks into.

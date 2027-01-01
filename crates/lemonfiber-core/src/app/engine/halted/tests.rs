@@ -1,12 +1,12 @@
 use std::sync::Arc;
 
 use super::{after, before, load};
-use crate::app::at_work::Working;
 use crate::app::Ctx;
+use crate::app::at_work::Working;
 use crate::config::Settings;
 use crate::ports::docker::{Container, Health, Lifecycle};
 use crate::stack::compose::Action;
-use crate::test_support::{a_context, Reporting};
+use crate::test_support::{Reporting, a_context};
 
 /// A context over this engine whose records land in a directory of the test's own.
 fn over(name: &str, engine: Reporting) -> Ctx {
@@ -151,9 +151,10 @@ async fn what_a_stop_stopped_is_written_down_before_compose_is_said_to_be_done()
         inside: std::time::Duration::ZERO,
     });
     let env = ctx.settings.env_file.clone().unwrap_or_default();
-    assert!(env
-        .parent()
-        .is_some_and(|dir| std::fs::create_dir_all(dir).is_ok()));
+    assert!(
+        env.parent()
+            .is_some_and(|dir| std::fs::create_dir_all(dir).is_ok())
+    );
     let gluetun = named(&["gluetun"]);
     let action = Action::Stop(gluetun.clone());
     let working = crate::app::at_work::begun(&ctx, &action, &gluetun);

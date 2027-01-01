@@ -14,13 +14,15 @@ fn a_secret_is_written_only_into_its_services_own_file_and_never_into_the_projec
 
     let (ctx, project) = machine("secrets");
     let env = ctx.settings.env_file.clone().unwrap_or_default();
-    assert!(crate::settings::legacy::entered(
-        &env,
-        (crate::credential::VPN_PRIVATE_KEY, KEY),
-        &entering(),
-        &|_| Ok(())
-    )
-    .is_some_and(|kept| kept.is_ok()));
+    assert!(
+        crate::settings::legacy::entered(
+            &env,
+            (crate::credential::VPN_PRIVATE_KEY, KEY),
+            &entering(),
+            &|_| Ok(())
+        )
+        .is_some_and(|kept| kept.is_ok())
+    );
     let manifest = lemonfiber_manifest::Manifest::from_toml(lemonfiber_bundled::STACK);
     let manifest = manifest.as_ref().ok();
 
@@ -45,8 +47,10 @@ fn a_secret_is_written_only_into_its_services_own_file_and_never_into_the_projec
     assert!(!text.contains(KEY), "the project holds no secret");
     assert!(text.contains(&file.display().to_string()), "{text}");
     assert!(!file.starts_with(&project), "no container mounts it");
-    assert!(std::fs::read_to_string(&file)
-        .is_ok_and(|held| held.contains(&format!("WIREGUARD_PRIVATE_KEY={KEY}"))));
+    assert!(
+        std::fs::read_to_string(&file)
+            .is_ok_and(|held| held.contains(&format!("WIREGUARD_PRIVATE_KEY={KEY}")))
+    );
     assert_eq!(
         std::fs::metadata(&file)
             .map(|meta| meta.permissions().mode() & 0o777)
@@ -73,13 +77,15 @@ fn the_operators_values_are_written_in_and_no_secret_reaches_the_project_or_its_
         assert!(crate::config::store::set(&env, key, value).is_ok());
     }
     assert!(crate::config::store::set(&env, "WIREGUARD_PRIVATE_KEY", KEY).is_ok());
-    assert!(crate::settings::legacy::entered(
-        &env,
-        (crate::credential::VPN_PRIVATE_KEY, KEY),
-        &entering(),
-        &|_| Ok(())
-    )
-    .is_some_and(|kept| kept.is_ok()));
+    assert!(
+        crate::settings::legacy::entered(
+            &env,
+            (crate::credential::VPN_PRIVATE_KEY, KEY),
+            &entering(),
+            &|_| Ok(())
+        )
+        .is_some_and(|kept| kept.is_ok())
+    );
     let manifest = lemonfiber_manifest::Manifest::from_toml(lemonfiber_bundled::STACK);
     let manifest = manifest.as_ref().ok();
     let text = manifest
@@ -155,9 +161,11 @@ fn a_replaced_key_is_written_into_every_file_that_reads_it() {
     let manifest = lemonfiber_manifest::Manifest::from_toml(lemonfiber_bundled::STACK).ok();
     let resolved = crate::settings::Resolved::of(&ctx, manifest.as_ref(), &[]);
     let file = resolved.secrets_file("gluetun").unwrap_or_default();
-    assert!(manifest
-        .as_ref()
-        .is_some_and(|manifest| super::super::secrets_written(&ctx, manifest, &[]).is_ok()));
+    assert!(
+        manifest
+            .as_ref()
+            .is_some_and(|manifest| super::super::secrets_written(&ctx, manifest, &[]).is_ok())
+    );
     assert!(entered(REPLACED));
 
     let unread = crate::settings::files::reread(
@@ -182,8 +190,10 @@ fn a_replaced_key_is_written_into_every_file_that_reads_it() {
         "{still}"
     );
     assert_eq!(reread.ok(), Some(vec!["gluetun".to_owned()]));
-    assert!(std::fs::read_to_string(&file)
-        .is_ok_and(|held| held.contains(&format!("WIREGUARD_PRIVATE_KEY={REPLACED}"))));
+    assert!(
+        std::fs::read_to_string(&file)
+            .is_ok_and(|held| held.contains(&format!("WIREGUARD_PRIVATE_KEY={REPLACED}")))
+    );
 }
 
 /// A stack service an installed first-party service stands in for gets no secrets file of
@@ -247,9 +257,11 @@ fn a_parts_crossing_key_is_read_from_its_holder_and_never_filed() {
     assert!(recorded("sonarrs-key"));
     let manifest = crate::test_support::crossing_stack();
     let resolved = crate::settings::Resolved::of(&ctx, manifest.as_ref(), &[]);
-    assert!(manifest
-        .as_ref()
-        .is_some_and(|manifest| super::super::secrets_written(&ctx, manifest, &[]).is_ok()));
+    assert!(
+        manifest
+            .as_ref()
+            .is_some_and(|manifest| super::super::secrets_written(&ctx, manifest, &[]).is_ok())
+    );
 
     assert!(
         file_of(&ctx, manifest.as_ref(), "unpackerr").contains("UN_SONARR_0_API_KEY=sonarrs-key")
@@ -269,8 +281,10 @@ fn a_parts_crossing_key_is_read_from_its_holder_and_never_filed() {
     );
 
     assert_eq!(reread.unwrap_or_default(), vec!["unpackerr".to_owned()]);
-    assert!(file_of(&ctx, manifest.as_ref(), "unpackerr")
-        .contains("UN_SONARR_0_API_KEY=sonarrs-new-key"));
+    assert!(
+        file_of(&ctx, manifest.as_ref(), "unpackerr")
+            .contains("UN_SONARR_0_API_KEY=sonarrs-new-key")
+    );
 }
 
 /// A curator the stack does not run holds no key to hand over, so the part's variable for
@@ -384,13 +398,15 @@ fn a_kept_guard_reads_each_secret_where_its_plugin_reads_it_after_the_move() {
 fn the_guards_key_entered_under_its_earlier_name_is_read_by_the_kept_guard() {
     let (ctx, _) = machine("secrets-kept-legacy");
     let env = ctx.settings.env_file.clone().unwrap_or_default();
-    assert!(crate::settings::legacy::entered(
-        &env,
-        (crate::credential::VPN_PRIVATE_KEY, KEY),
-        &entering(),
-        &|_| Ok(())
-    )
-    .is_some_and(|kept| kept.is_ok()));
+    assert!(
+        crate::settings::legacy::entered(
+            &env,
+            (crate::credential::VPN_PRIVATE_KEY, KEY),
+            &entering(),
+            &|_| Ok(())
+        )
+        .is_some_and(|kept| kept.is_ok())
+    );
     assert_eq!(
         crate::settings::legacy::keyed(crate::credential::VPN_PRIVATE_KEY).map(|row| row.name),
         Some("gluetun:wireguard-key")
@@ -405,20 +421,26 @@ fn the_guards_key_entered_under_its_earlier_name_is_read_by_the_kept_guard() {
             "gluetun:wireguard-key".to_owned()
         ))
     );
-    assert!(file_of(
-        &ctx,
-        lemonfiber_manifest::Manifest::from_toml(lemonfiber_bundled::STACK)
-            .ok()
-            .as_ref(),
-        "gluetun"
-    )
-    .is_empty());
+    assert!(
+        file_of(
+            &ctx,
+            lemonfiber_manifest::Manifest::from_toml(lemonfiber_bundled::STACK)
+                .ok()
+                .as_ref(),
+            "gluetun"
+        )
+        .is_empty()
+    );
     let manifest = lemonfiber_manifest::Manifest::from_toml(lemonfiber_bundled::STACK).ok();
-    assert!(manifest
-        .as_ref()
-        .is_some_and(|manifest| super::super::secrets_written(&ctx, manifest, &[]).is_ok()));
-    assert!(file_of(&ctx, manifest.as_ref(), "gluetun")
-        .contains(&format!("WIREGUARD_PRIVATE_KEY={KEY}")));
+    assert!(
+        manifest
+            .as_ref()
+            .is_some_and(|manifest| super::super::secrets_written(&ctx, manifest, &[]).is_ok())
+    );
+    assert!(
+        file_of(&ctx, manifest.as_ref(), "gluetun")
+            .contains(&format!("WIREGUARD_PRIVATE_KEY={KEY}"))
+    );
 }
 
 /// How a test enters a secret: under the settings operation, at no particular time.

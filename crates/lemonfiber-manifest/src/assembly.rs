@@ -22,7 +22,7 @@ use crate::recognising::unrecognised;
 use crate::{Failure, Manifest, Service, Violation};
 
 mod split;
-pub use split::{split, Unsplit};
+pub use split::{Unsplit, split};
 
 /// The root manifest's file name, at the top of a stack directory.
 pub const ROOT: &str = "stack.toml";
@@ -301,10 +301,10 @@ fn read_alone(file: &str, text: &str, faults: &mut Vec<Violation>) -> Vec<Violat
         return Vec::new();
     }
     let unknown = unrecognised(text);
-    if unknown.is_empty() {
-        if let Err(why) = toml::from_str::<ServiceFile>(text) {
-            faults.push(fault(&at, &said(text, &why)));
-        }
+    if unknown.is_empty()
+        && let Err(why) = toml::from_str::<ServiceFile>(text)
+    {
+        faults.push(fault(&at, &said(text, &why)));
     }
     unknown
 }

@@ -10,8 +10,8 @@ use lemonfiber_contract::capabilities::subtitles::fetch;
 use serde::{Deserialize, Serialize};
 
 use super::super::Ctx;
-use super::handing::{self, Skipped};
 use super::Watching;
+use super::handing::{self, Skipped};
 use crate::instant::Instant;
 use crate::model::ItemFetched;
 use crate::ports::media::Kind;

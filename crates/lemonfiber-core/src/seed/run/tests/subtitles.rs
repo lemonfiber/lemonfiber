@@ -85,9 +85,10 @@ async fn both_curators_are_told_to_the_moved_finder_over_its_contract() {
         "the finder was not told about both curators: {wirings:?}"
     );
     let sent = http.requests();
-    assert!(sent.iter().all(|one| one
-        .url
-        .starts_with("http://127.0.0.1:8080/lemonfiber/subtitles.fetch/v1/")));
+    assert!(sent.iter().all(|one| {
+        one.url
+            .starts_with("http://127.0.0.1:8080/lemonfiber/subtitles.fetch/v1/")
+    }));
     assert_eq!(
         subtitles::told(&sent),
         vec![
@@ -172,9 +173,10 @@ async fn a_first_party_finder_speaking_the_contract_is_told_each_curator_over_it
     );
     assert_eq!(rewatched.len(), 1, "{rewatched:?}");
     let asked = http.requests();
-    assert!(asked.iter().all(|one| one
-        .url
-        .starts_with("http://127.0.0.1:8080/lemonfiber/subtitles.fetch/v1/")));
+    assert!(asked.iter().all(|one| {
+        one.url
+            .starts_with("http://127.0.0.1:8080/lemonfiber/subtitles.fetch/v1/")
+    }));
     let written = subtitles::told(&asked);
     assert_eq!(written.len(), 3, "{written:?}");
     assert!(written.iter().all(|one| one.api_key == "the-key"));

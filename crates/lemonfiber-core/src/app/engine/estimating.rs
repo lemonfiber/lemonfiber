@@ -8,7 +8,7 @@ use lemonfiber_manifest::Manifest;
 
 use crate::app::Ctx;
 use crate::plugin::{Installed, Placed};
-use crate::stack::closure::{declaring, Footprint, Plan};
+use crate::stack::closure::{Footprint, Plan, declaring};
 
 /// Every plugin installed here with each of `coming` in place of any version of it.
 pub(super) fn beside(ctx: &Ctx, coming: &[Installed]) -> Vec<Installed> {

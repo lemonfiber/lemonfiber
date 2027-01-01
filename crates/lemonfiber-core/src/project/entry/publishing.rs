@@ -1,7 +1,7 @@
 //! Where a service's ports are published: on its tier's interface, and on loopback beside
 //! the one address the household tier is narrowed to.
 
-use super::{operated, Unit, Values, HOUSEHOLD, LOOPBACK};
+use super::{HOUSEHOLD, LOOPBACK, Unit, Values, operated};
 use crate::config::LAN_BIND_KEY;
 
 /// Which interface a published port is on.

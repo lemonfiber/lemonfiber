@@ -1,4 +1,4 @@
-use super::{allowed, destination, registries, registry_of, DOCKER_HUB, EVERY, GUIDE_SOURCE};
+use super::{DOCKER_HUB, EVERY, GUIDE_SOURCE, allowed, destination, registries, registry_of};
 use crate::config::{Indexer, Reaching, Settings};
 use crate::model::BackendKind;
 use crate::outbound::{Noted, Reach};

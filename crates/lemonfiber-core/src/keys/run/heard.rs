@@ -1,10 +1,10 @@
 //! What the operator is told about a key: its mint, its collection, its revoke and the
 //! lapse of a claim nobody collected.
 
+use crate::PRODUCT;
 use crate::alert::{Alert, Moment};
 use crate::app::Ctx;
 use crate::error::{Remedy, Severity};
-use crate::PRODUCT;
 
 use super::super::Record;
 use super::{ALERT_KIND, CHECK};

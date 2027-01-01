@@ -2,7 +2,7 @@ use lemonfiber_core::model::{
     AdministratorReset, InvitationEntry, OncePassword, ResetSignedOut, SignedOutHow, SignedOutOf,
 };
 
-use super::{administrator, code, link, signed_out, Lines};
+use super::{Lines, administrator, code, link, signed_out};
 
 /// What `written` puts on the screen.
 fn shown(written: impl FnOnce(&mut Lines)) -> String {

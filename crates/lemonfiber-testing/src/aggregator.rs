@@ -6,8 +6,8 @@
 //! where its configuration is written and published on the host's loopback, answering
 //! `owner.claim` and `indexer.search` over whatever transport the test scripts.
 
-pub use super::adapted::{claiming, held_by};
 use super::adapted::{Adapted, PORT};
+pub use super::adapted::{claiming, held_by};
 
 /// The plugin the Usenet indexer aggregator moved into.
 pub const PLUGIN: &str = "nzbhydra2";

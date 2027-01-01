@@ -3,7 +3,7 @@
 //! be asked.
 
 use crate::app::gating::SERVICE;
-use crate::test_support::{a_contracted_gate, unaskable_gates, GATE_TRUSTED};
+use crate::test_support::{GATE_TRUSTED, a_contracted_gate, unaskable_gates};
 
 use super::*;
 use crate::test_support::curators::{self, FILM, TELEVISION};
@@ -113,9 +113,10 @@ async fn a_first_party_gate_speaking_the_contract_is_handed_its_routes_over_it()
     let wirings = super::super::gate::seed_gate_routes(&ctx, &standing_in(), &fillers, None).await;
 
     assert_eq!(states(&wirings), vec![&State::Wired]);
-    assert!(http.requests().iter().all(|one| one
-        .url
-        .starts_with("http://127.0.0.1:8080/lemonfiber/request.gate/v1/")));
+    assert!(http.requests().iter().all(|one| {
+        one.url
+            .starts_with("http://127.0.0.1:8080/lemonfiber/request.gate/v1/")
+    }));
     let routes = admitted_routes(&http);
     assert_eq!(
         routes

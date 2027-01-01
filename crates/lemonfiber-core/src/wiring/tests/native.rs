@@ -1,7 +1,7 @@
 use super::{service, written};
 use crate::plugin::{Asking, Installed};
-use crate::test_support::{a_minting_curator, A_MINTED_KEY};
-use crate::wiring::{settle, unfilled, Chosen, Reaches, Settled, Unfilled};
+use crate::test_support::{A_MINTED_KEY, a_minting_curator};
+use crate::wiring::{Chosen, Reaches, Settled, Unfilled, settle, unfilled};
 
 /// A plugin whose one service asks for `library.curate` in `native`.
 fn an_asker(native: Option<&str>) -> Installed {

@@ -33,11 +33,13 @@ async fn jobs_that_cannot_be_read_are_said_before_and_after_and_hold_nothing_up(
     let ctx = a_machine().with_hosting(manager as Arc<dyn crate::ports::Host>);
 
     let manifest = read(&ctx, Tier::Configuration).await;
-    assert!(manifest.is_some_and(|manifest| manifest
-        .confidence
-        .unread
-        .iter()
-        .any(|why| why.contains("it is locked"))));
+    assert!(manifest.is_some_and(|manifest| {
+        manifest
+            .confidence
+            .unread
+            .iter()
+            .any(|why| why.contains("it is locked"))
+    }));
 
     let removal = confirmed(&ctx, Tier::Configuration).await;
     let left = removal.as_ref().map(left).unwrap_or_default();

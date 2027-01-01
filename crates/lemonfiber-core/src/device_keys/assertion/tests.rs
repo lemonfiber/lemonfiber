@@ -1,11 +1,11 @@
 use rcgen::KeyPair;
 use serde_json::json;
 
-use super::{asserted, challenge, rose, Assertion, Unasserted};
+use super::{Assertion, Unasserted, asserted, challenge, rose};
 use crate::device_keys::attestation::webauthn::Console;
 use crate::device_keys::proof::Mint;
 use crate::device_keys::testing::{pair, public, signed};
-use crate::device_keys::{encoded, PublicKey};
+use crate::device_keys::{PublicKey, encoded};
 
 const ISSUED: &str = "aXNzdWVkLWNoYWxsZW5nZQ";
 

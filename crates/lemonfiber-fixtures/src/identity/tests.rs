@@ -26,10 +26,12 @@ async fn a_media_server_answers_its_setup_as_scripted() {
         completed.create_admin("admin", "pw").await,
         Err(Failure::Refused { .. })
     ));
-    assert!(MediaSetup::new(Startup::Down, Create::Ok)
-        .startup_completed()
-        .await
-        .is_err());
+    assert!(
+        MediaSetup::new(Startup::Down, Create::Ok)
+            .startup_completed()
+            .await
+            .is_err()
+    );
 }
 
 /// A request service reads as its gate first and its read-back after, configures and
@@ -95,43 +97,55 @@ async fn a_request_service_holds_nothing_beyond_its_setup() {
 
     assert!(service.answers().await.is_ok());
     assert!(service.requests().await.is_ok_and(|asked| asked.is_empty()));
-    assert!(service
-        .fulfilment_targets()
-        .await
-        .is_ok_and(|held| held.is_empty()));
+    assert!(
+        service
+            .fulfilment_targets()
+            .await
+            .is_ok_and(|held| held.is_empty())
+    );
     assert!(service.add_fulfilment_target(&wanted).await.is_ok());
-    assert!(service
-        .move_fulfilment_target(&target, &at(), "key")
-        .await
-        .is_ok());
+    assert!(
+        service
+            .move_fulfilment_target(&target, &at(), "key")
+            .await
+            .is_ok()
+    );
     assert!(service.fulfilment_target_filing(&target).await.is_err());
-    assert!(service
-        .refile_fulfilment_target(
-            &target,
-            &TargetFiling {
-                profile: wanted.profile.clone(),
-                folder: wanted.folder.clone(),
-            },
-        )
-        .await
-        .is_ok());
+    assert!(
+        service
+            .refile_fulfilment_target(
+                &target,
+                &TargetFiling {
+                    profile: wanted.profile.clone(),
+                    folder: wanted.folder.clone(),
+                },
+            )
+            .await
+            .is_ok()
+    );
     assert!(service.minted_as().await.is_ok_and(|name| name == "Seerr"));
     assert!(service.owned().await.is_ok_and(|owned| owned));
     assert!(service.end_sessions().await.is_ok());
-    assert!(service
-        .follow_arrivals(&[], &[])
-        .await
-        .is_ok_and(|followed| followed == Arrivals::default()));
-    assert!(service
-        .test_fulfilment_target(Kind::Movies, &at(), "key")
-        .await
-        .is_ok());
+    assert!(
+        service
+            .follow_arrivals(&[], &[])
+            .await
+            .is_ok_and(|followed| followed == Arrivals::default())
+    );
+    assert!(
+        service
+            .test_fulfilment_target(Kind::Movies, &at(), "key")
+            .await
+            .is_ok()
+    );
     assert!(service.media_server_link().await.is_err());
     assert!(service.link_media_server(&at(), "key").await.is_ok());
-    assert!(service
-        .member_for("m")
-        .await
-        .is_ok_and(|member| member.is_none()));
+    assert!(
+        service
+            .member_for("m")
+            .await
+            .is_ok_and(|member| member.is_none())
+    );
     assert!(service.requesting("m").await.is_ok_and(|may| may.is_none()));
     assert!(service.approval_first("m").await.is_ok());
     assert!(service.remove_member("m").await.is_ok());

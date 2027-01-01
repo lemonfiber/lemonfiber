@@ -7,8 +7,8 @@
 
 use std::path::Path;
 
-use crate::app::targets::project_directory;
 use crate::app::Ctx;
+use crate::app::targets::project_directory;
 use crate::error::{Diagnose, Problem};
 use crate::listener::Drawing;
 
@@ -81,21 +81,21 @@ pub(crate) mod sourcing;
 mod withholding;
 
 use applications::{seed_applications, skipped};
-use baseline::{escalate_broken_roots, wanted_roots, DATA_ROOT, SCHEMA_VERSION_FIELD};
-use curating::{contested, seed_curator, wanted_clients, CuratorSeeding};
+use baseline::{DATA_ROOT, SCHEMA_VERSION_FIELD, escalate_broken_roots, wanted_roots};
+use curating::{CuratorSeeding, contested, seed_curator, wanted_clients};
 // Reached by reconfiguration as well as by seeding: what the curators that file media
 // are, and the record of what lemonfiber last wrote. One answer to each, rather than a
 // second reader beside this one that could disagree with it.
 pub(crate) use applications::resync_application;
-pub(crate) use baseline::{load_baseline, save_baseline, written_baseline, Loaded};
-use clients::{category_for, held, Held};
+pub(crate) use baseline::{Loaded, load_baseline, save_baseline, written_baseline};
+use clients::{Held, category_for, held};
 pub(crate) use connecting::carried;
 pub(crate) use curating::curators;
 pub(crate) use enveloping::guarding_installed;
 pub(crate) use filing::completed;
 pub(crate) use following::{
-    aloud, left, lost, lost_aloud, moved_aloud, or_aloud, reinstalled, rerouted, reshown,
-    rewatched, Followed,
+    Followed, aloud, left, lost, lost_aloud, moved_aloud, or_aloud, reinstalled, rerouted, reshown,
+    rewatched,
 };
 pub(crate) use fronting::{proxying, republished_since, served};
 use identity::seed_request_identity;
@@ -104,17 +104,17 @@ pub(crate) use quality::{explained, proved, reapplied, reconciled, reprofile};
 pub(crate) use rendering::{follow, rerender};
 pub(crate) use reset::reset_connections;
 pub(crate) use restarting::answering;
-pub(crate) use securing::{secured, secured_by, securing_installed, would_restart, Secured};
+pub(crate) use securing::{Secured, secured, secured_by, securing_installed, would_restart};
 #[cfg(test)]
 pub(crate) use subtitles::television_at;
 pub(crate) use subtitles::{
-    answered as subtitled, flag_subtitle, forget_settled, rewatch, Referenced,
+    Referenced, answered as subtitled, flag_subtitle, forget_settled, rewatch,
 };
 pub(crate) use watching::{joined, losing, remonitored, surplus_said, unwatching};
-use withholding::{acted_on, ActedOn};
+use withholding::{ActedOn, acted_on};
 pub(crate) use withholding::{
-    declared, filled, managed, offered, read_managed, read_watched, settled_fillers, unmanaged,
-    unmanaged_here, watched, watched_over, Watched,
+    Watched, declared, filled, managed, offered, read_managed, read_watched, settled_fillers,
+    unmanaged, unmanaged_here, watched, watched_over,
 };
 
 /// Wire the stack, and try each connection the pass found not answering again after the

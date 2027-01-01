@@ -11,7 +11,7 @@ use lemonfiber_manifest::{Bind, HealthKind, Service};
 use lemonfiber_ports::service::{Entry, Group, PageWidget, Panels};
 
 use crate::door::Place;
-use crate::plugin::{picture, Installed, Placed, Reached};
+use crate::plugin::{Installed, Placed, Reached, picture};
 use crate::wiring::{Filler, Fillers};
 
 /// The group a household service is listed under where its wiring named none.

@@ -1,13 +1,13 @@
 use std::collections::BTreeMap;
 
-use lemonfiber_manifest::container::{Network, UrlOf, Value};
 use lemonfiber_manifest::Manifest;
+use lemonfiber_manifest::container::{Network, UrlOf, Value};
 use serde_norway::Value as Yaml;
 
-use super::{generated, Project, Reading};
+use super::{Project, Reading, generated};
 use crate::plugin::{Installed, Placed};
-use crate::test_support::{a_contracted_media_server, a_placed, an_installed, MEDIA_UPSTREAM};
-use crate::topology::{Placed as Where, PROXY_ON_PROXY};
+use crate::test_support::{MEDIA_UPSTREAM, a_contracted_media_server, a_placed, an_installed};
+use crate::topology::{PROXY_ON_PROXY, Placed as Where};
 use crate::wiring::Chosen;
 
 fn carried() -> Manifest {
@@ -165,9 +165,11 @@ fn every_stack_image_is_written_by_its_digest_alone() {
             (image, format!("{}@{digest}", service.image))
         })
         .collect();
-    assert!(written
-        .iter()
-        .any(|(image, _)| image.starts_with("lscr.io/linuxserver/sonarr@sha256:")));
+    assert!(
+        written
+            .iter()
+            .any(|(image, _)| image.starts_with("lscr.io/linuxserver/sonarr@sha256:"))
+    );
     assert!(
         written.iter().all(|(image, pinned)| image == pinned),
         "{written:?}"
@@ -180,12 +182,14 @@ fn the_guard_and_the_proxy_hold_their_fixed_addresses_on_fixed_subnets() {
     assert!(project.text.contains(&PROXY_ON_PROXY.to_string()));
     assert!(fixes_addresses(&project));
     let caddy = entry(&project, "caddy");
-    assert!(caddy
-        .get("networks")
-        .and_then(Yaml::as_mapping)
-        .is_some_and(|networks| networks
-            .values()
-            .any(|one| one.get("ipv4_address").is_some())));
+    assert!(
+        caddy
+            .get("networks")
+            .and_then(Yaml::as_mapping)
+            .is_some_and(|networks| networks
+                .values()
+                .any(|one| one.get("ipv4_address").is_some()))
+    );
 }
 
 /// Whether any network the project declares holds fixed addresses, as lemonfiber creates
@@ -303,9 +307,10 @@ fn an_address_narrowed_to_a_medium_never_reaches_the_asker_itself() {
     let Some(Where::On(on)) = project.topology.placed.get("reader") else {
         unreachable!("the reader is on networks of its own");
     };
-    assert!(!on
-        .keys()
-        .any(|network| network.contains("reader__library.curate__reader")));
+    assert!(
+        !on.keys()
+            .any(|network| network.contains("reader__library.curate__reader"))
+    );
 }
 
 #[test]
@@ -358,9 +363,11 @@ fn an_adapter_inside_the_guard_has_its_contract_port_published_by_the_guard() {
         text(&entry(&project, "bridge"), "network_mode"),
         "service:gluetun"
     );
-    assert!(ports(&entry(&project, "gluetun"))
-        .iter()
-        .any(|written| *written == format!("{}::18997", super::entry::LOOPBACK)));
+    assert!(
+        ports(&entry(&project, "gluetun"))
+            .iter()
+            .any(|written| *written == format!("{}::18997", super::entry::LOOPBACK))
+    );
 }
 
 /// The core reaches an adapter at its contract port published on the loopback interface,
@@ -400,9 +407,11 @@ fn an_installed_guard_the_operator_chose_holds_the_services_inside_it() {
         text(&entry(&project, "client"), "network_mode"),
         "service:tunnel"
     );
-    assert!(ports(&entry(&project, "tunnel"))
-        .iter()
-        .any(|written| written.contains("18995")));
+    assert!(
+        ports(&entry(&project, "tunnel"))
+            .iter()
+            .any(|written| written.contains("18995"))
+    );
 }
 
 fn solver_installed(reached: Option<u16>) -> Project {

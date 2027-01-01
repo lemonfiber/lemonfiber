@@ -1,5 +1,5 @@
 use super::readable::declared;
-use super::{refusals, Violation};
+use super::{Violation, refusals};
 use crate::schema::Manifest;
 
 /// The identities lemonfiber's own registers hold, which these fixtures avoid.

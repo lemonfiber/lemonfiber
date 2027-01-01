@@ -4,9 +4,9 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use lemonfiber_ports::service::{
-    Download, Failure, Fetching, Filed, Filing, Metering, Moved, Peering, ProviderLogin, Pulling,
-    Rates, Seeded, Seeding, Throttled, Throttling, Transfers, UsenetAccount, UsenetAccounts,
-    Wanted, PROVIDER_CONNECTIONS,
+    Download, Failure, Fetching, Filed, Filing, Metering, Moved, PROVIDER_CONNECTIONS, Peering,
+    ProviderLogin, Pulling, Rates, Seeded, Seeding, Throttled, Throttling, Transfers,
+    UsenetAccount, UsenetAccounts, Wanted,
 };
 
 /// A download client that answers every question with something recognisable.

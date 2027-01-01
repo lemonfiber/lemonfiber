@@ -5,7 +5,7 @@
 use super::super::super::Ctx;
 use crate::model::LeftOver;
 use crate::ports::docker::{Container, Lifecycle, Network};
-use crate::topology::{block, Block, Topology};
+use crate::topology::{Block, Topology, block};
 
 /// How much of a container's identifier the engine is asked for it by.
 const NAMED_BY: usize = 12;

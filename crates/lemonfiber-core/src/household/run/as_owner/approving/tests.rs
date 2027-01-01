@@ -1,18 +1,18 @@
 use std::sync::Arc;
 
-use lemonfiber_contract::capabilities::request::intake;
 use lemonfiber_contract::Contracted;
+use lemonfiber_contract::capabilities::request::intake;
 
 use super::{decided, expired, kept_at, listed};
-use crate::collected::store::Standing;
 use crate::collected::Reference;
+use crate::collected::store::Standing;
 use crate::config::Settings;
-use crate::household::run::as_owner::{read, waits, Asking};
 use crate::household::State;
-use crate::instant::{Instant, DAY};
+use crate::household::run::as_owner::{Asking, read, waits};
+use crate::instant::{DAY, Instant};
 use crate::model::TitleKind;
-use crate::ports::media::preset::Preset;
 use crate::ports::media::Kind;
+use crate::ports::media::preset::Preset;
 use crate::ports::service::Member;
 use crate::quality::Selection;
 use crate::test_support::{a_context, a_password, env_at};
@@ -172,9 +172,10 @@ fn an_ask_left_waiting_past_the_period_is_closed_with_why_and_no_other() {
 fn asks_that_cannot_be_read_are_not_closed_and_say_why() {
     let ctx = ctx("as-owner-unreadable");
     let at = kept_at(&ctx).ok();
-    assert!(at
-        .as_deref()
-        .is_some_and(|at| std::fs::write(at, "not the asks").is_ok()));
+    assert!(
+        at.as_deref()
+            .is_some_and(|at| std::fs::write(at, "not the asks").is_ok())
+    );
 
     assert!(expired(&ctx, 30, "nobody ruled on it").is_err());
 }
@@ -283,13 +284,16 @@ fn locked(name: &str) -> crate::app::Ctx {
 async fn asks_that_cannot_be_read_are_ruled_on_by_nobody() {
     let ctx = ctx("as-owner-decide-unreadable");
     let at = kept_at(&ctx).ok();
-    assert!(at
-        .as_deref()
-        .is_some_and(|at| std::fs::write(at, "not the asks").is_ok()));
+    assert!(
+        at.as_deref()
+            .is_some_and(|at| std::fs::write(at, "not the asks").is_ok())
+    );
 
-    assert!(decided(&ctx, &silent(), (Kind::Movies, 1), None)
-        .await
-        .is_err());
+    assert!(
+        decided(&ctx, &silent(), (Kind::Movies, 1), None)
+            .await
+            .is_err()
+    );
 }
 
 #[tokio::test]
@@ -384,9 +388,11 @@ async fn a_reason_that_cannot_be_kept_declines_nothing() {
     let member = ada();
     let _ = kept(&ctx, the_film(&member, ctx.stamp()));
     let reasons = crate::app::targets::beside_env(&ctx, crate::config::paths::REFUSALS);
-    assert!(reasons
-        .as_deref()
-        .is_some_and(|at| std::fs::write(at, "not the reasons").is_ok()));
+    assert!(
+        reasons
+            .as_deref()
+            .is_some_and(|at| std::fs::write(at, "not the reasons").is_ok())
+    );
 
     let refused = decided(&ctx, &silent(), (Kind::Movies, 1), Some("not this one")).await;
 

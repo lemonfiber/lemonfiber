@@ -1,8 +1,8 @@
 //! The Compose invocation for an action, built but not run, for the callers that run it
 //! themselves: a start of services alone, and an invocation as each chooser chose it.
 
-use super::composing::{compose, Composed};
-use super::{before, gate, registry, Renewal};
+use super::composing::{Composed, compose};
+use super::{Renewal, before, gate, registry};
 use crate::app::Ctx;
 use crate::error::Problem;
 use crate::model::StackEdit;

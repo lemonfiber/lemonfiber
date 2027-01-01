@@ -1,4 +1,4 @@
-use super::{naming, reclaimable, Confidence, Foreign, Item, Sort, Tier};
+use super::{Confidence, Foreign, Item, Sort, Tier, naming, reclaimable};
 
 /// A line that is going, occupying the given room.
 fn going(name: &str, bytes: u64) -> Item {
@@ -129,10 +129,12 @@ fn a_reading_that_could_not_be_completed_says_what_it_could_not_read() {
     let short = whole.short("the container engine is not running");
     assert!(!short.complete);
     assert_eq!(short.unread.len(), 1);
-    assert!(short
-        .unread
-        .first()
-        .is_some_and(|why| why.contains("engine")));
+    assert!(
+        short
+            .unread
+            .first()
+            .is_some_and(|why| why.contains("engine"))
+    );
 }
 
 /// The archives a new install leaves are listed by name, whatever order the directory gives

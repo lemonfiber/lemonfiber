@@ -12,9 +12,9 @@ use crate::config::Supported;
 use crate::ports::docker::Engine;
 
 use super::leak::Reach;
-use super::pair::{resolve_pair, Pair};
+use super::pair::{Pair, resolve_pair};
 use super::probe::{addresses, exit_country, find};
-use super::up::{could_not_be_asked, Up};
+use super::up::{Up, could_not_be_asked};
 
 /// The dashboard's VPN telemetry, or why it is not available — a small reading the
 /// panel maps directly, kept apart from the leak check's `Verdict`s so the panel

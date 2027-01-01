@@ -55,7 +55,7 @@ impl Keys {
                     "the request gate's key on {} is not a plain file of its own, so it was \
                      left as it is",
                     adapter.name
-                ))
+                ));
             }
         };
         Ok(Self { at, within, held })

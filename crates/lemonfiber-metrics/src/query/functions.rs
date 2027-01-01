@@ -6,10 +6,10 @@ use std::collections::HashMap;
 use promql_parser::parser::{Call, Expr};
 
 use super::binary::{scalar_of as scalar, side};
-use super::eval::{constant, failed, merged, Evaluator};
-use super::quantile::{bucket_quantile, Bucket};
-use super::value::{float, go_int64, is_metadata, nameless, Sample, Series, Value};
-use super::{calendar, Refused};
+use super::eval::{Evaluator, constant, failed, merged};
+use super::quantile::{Bucket, bucket_quantile};
+use super::value::{Sample, Series, Value, float, go_int64, is_metadata, nameless};
+use super::{Refused, calendar};
 use crate::labels::Labels;
 
 /// The label a classic histogram's bucket bound is held under.
@@ -178,7 +178,7 @@ pub(super) fn per_step<'f>(name: &'f str, args: &'f [&'f Expr]) -> Result<Answer
         other => {
             return Err(Refused::bad_data(format!(
                 "function {other:?} is not evaluated"
-            )))
+            )));
         }
     })
 }

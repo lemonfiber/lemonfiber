@@ -1,15 +1,15 @@
 //! What keeps a run-and-exit service from running while an operation has the stack stopped.
 
-use super::super::resting::{rested, still_going, Rested};
+use super::super::resting::{Rested, rested, still_going};
 use super::*;
-use crate::app::fixtures::{keeping, FakeArchive};
+use crate::app::fixtures::{FakeArchive, keeping};
 use crate::app::restore::{self, Consent, Kept};
-use crate::backup::run::{backup, within};
 use crate::backup::SCHEMA;
+use crate::backup::run::{backup, within};
+use crate::error::Problem;
 use crate::error::codes::backup::STILL_RUNNING;
 use crate::error::codes::kept::IN_USE;
 use crate::error::codes::life::RUN_STILL_GOING;
-use crate::error::Problem;
 use crate::stored::run::forget;
 use lemonfiber_fixtures::erasing::Erasing;
 

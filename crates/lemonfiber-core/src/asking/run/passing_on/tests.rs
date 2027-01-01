@@ -1,4 +1,4 @@
-use super::{became_of, held, still_owed, written, Said};
+use super::{Said, became_of, held, still_owed, written};
 use crate::asking::Reasons;
 use crate::instant::Instant;
 use crate::ports::service::HouseholdRequest;

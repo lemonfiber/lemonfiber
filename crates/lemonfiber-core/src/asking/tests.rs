@@ -1,4 +1,4 @@
-use super::{limit, period, Policy, Standing};
+use super::{Policy, Standing, limit, period};
 use crate::ports::service::{Asking, Headroom, Left, Quota};
 
 /// One kind's count, held to a limit or held to nothing.

@@ -10,7 +10,7 @@ use lemonfiber_core::reconfigure::Stance;
 use lemonfiber_core::seed::{
     Assessment, Report as SeedReport, Severity as SeedSeverity, State as SeedState, Wiring,
 };
-use lemonfiber_core::stored::{stored, Left, Removal};
+use lemonfiber_core::stored::{Left, Removal, stored};
 use lemonfiber_core::walkthrough::{Shape, State as WalkState};
 use lemonfiber_core::wizard::{Phase, Step};
 use lemonfiber_error::{Code, Problem, Remedy, Severity, State};
@@ -19,7 +19,7 @@ use lemonfiber_core::config::paths::Paths;
 use std::path::Path;
 
 use super::{
-    complain, exit_code, no_config_home, settled, shown, success, FAILURE, USAGE, VALIDATION,
+    FAILURE, USAGE, VALIDATION, complain, exit_code, no_config_home, settled, shown, success,
 };
 
 /// A problem of the given severity and state.

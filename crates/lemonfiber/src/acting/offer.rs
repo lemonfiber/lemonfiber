@@ -29,7 +29,7 @@
 //! stay exactly as far apart on this screen as they are in the table both are asked
 //! of, rather than being blurred into one keypress that means two things.
 
-use lemonfiber_api::actions::{named, Arguments};
+use lemonfiber_api::actions::{Arguments, named};
 use lemonfiber_core::app::Command;
 use lemonfiber_core::model::FormsReport;
 use lemonfiber_error::plural::s;

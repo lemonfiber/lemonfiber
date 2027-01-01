@@ -12,12 +12,12 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use lemonfiber_core::app::{dispatch, started, Command, Containers, Ctx};
+use lemonfiber_core::app::{Command, Containers, Ctx, dispatch, started};
 use lemonfiber_core::config::{Protocols, Settings};
 use lemonfiber_core::error::codes::stack::SERVICE_WAITING;
 use lemonfiber_core::model::Wanted;
-use lemonfiber_core::ports::docker::{Health, Lifecycle};
 use lemonfiber_core::ports::Narrator;
+use lemonfiber_core::ports::docker::{Health, Lifecycle};
 use lemonfiber_core::stack::closure::resolve;
 use lemonfiber_fixtures::files::Files;
 use lemonfiber_fixtures::heard::Heard;

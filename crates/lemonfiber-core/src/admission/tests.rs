@@ -1,7 +1,7 @@
 use lemonfiber_fixtures::ports::Chance;
 use lemonfiber_fixtures::support::a_password;
 
-use super::{forget, keep, written, Credential, Weak, LEAST, SALT_BYTES};
+use super::{Credential, LEAST, SALT_BYTES, Weak, forget, keep, written};
 use crate::error::Diagnose as _;
 
 /// The randomness a real machine supplies: as many bytes as were asked for.
@@ -96,13 +96,17 @@ fn a_password_shorter_than_the_floor_is_refused_and_told_the_floor() {
         Err(Weak::Short { least: LEAST })
     );
     let problem = Weak::Short { least: LEAST }.problem();
-    assert!(problem
-        .remedies
-        .iter()
-        .any(|remedy| remedy.action.contains(&LEAST.to_string())));
-    assert!(Weak::Short { least: LEAST }
-        .to_string()
-        .contains(&LEAST.to_string()));
+    assert!(
+        problem
+            .remedies
+            .iter()
+            .any(|remedy| remedy.action.contains(&LEAST.to_string()))
+    );
+    assert!(
+        Weak::Short { least: LEAST }
+            .to_string()
+            .contains(&LEAST.to_string())
+    );
 }
 
 #[test]
@@ -185,9 +189,11 @@ fn a_credential_that_cannot_be_written_or_removed_says_so() {
     assert!(std::fs::create_dir_all(&dir).is_ok());
     // A directory where the file should be: it can neither be written over nor
     // removed as a file, which is the pair of failures worth reporting.
-    assert!(a_record()
-        .as_ref()
-        .is_some_and(|held| keep(&dir, held).is_err()));
+    assert!(
+        a_record()
+            .as_ref()
+            .is_some_and(|held| keep(&dir, held).is_err())
+    );
     assert!(forget(&dir).is_err());
     let _ = std::fs::remove_dir_all(&dir);
 }

@@ -4,6 +4,7 @@
 use std::collections::HashMap;
 use std::time::{Duration, SystemTime};
 
+use bollard::Docker;
 use bollard::container::LogOutput;
 use bollard::models::{
     ContainerCreateBody, ContainerSummary, HostConfig, HostConfigLogConfig, Mount, MountType,
@@ -12,12 +13,11 @@ use bollard::query_parameters::{
     AttachContainerOptionsBuilder, ListContainersOptionsBuilder, RemoveContainerOptionsBuilder,
     WaitContainerOptions,
 };
-use bollard::Docker;
 use tokio_stream::StreamExt as _;
 
-use lemonfiber_ports::program::{Ended, Joined, Ran, Run, Unran, LEFT_BEHIND};
+use lemonfiber_ports::program::{Ended, Joined, LEFT_BEHIND, Ran, Run, Unran};
 
-use super::{wording, Daemon};
+use super::{Daemon, wording};
 
 /// The label every proof's container carries, and nothing else this build starts.
 pub(super) const PROOF_LABEL: &str = "app.lemonfiber.proof";

@@ -6,14 +6,14 @@ use lemonfiber_fixtures::ports::Stopped;
 use lemonfiber_fixtures::scratch::Scratch;
 use lemonfiber_fixtures::support::Reporting;
 
-use super::{guard, Check, ReturnCheck, Verdict, WakingCheck};
-use crate::app::{boot, Ctx};
+use super::{Check, ReturnCheck, Verdict, WakingCheck, guard};
+use crate::app::{Ctx, boot};
 use crate::config::paths::{BOOT, WAKES};
 use crate::doctor::{Category, Finding, Narrowing};
+use crate::ports::Host;
 use crate::ports::docker::{Health, Lifecycle};
 use crate::ports::hosting::{Held, Manager, Standing};
-use crate::ports::Host;
-use crate::test_support::{a_context, Holds as _};
+use crate::test_support::{Holds as _, a_context};
 
 /// The moment of each reading below, and when this machine last started.
 const NOW: u64 = 1_800_000_000;
@@ -256,8 +256,7 @@ async fn a_stack_that_did_not_come_back_is_warned_about_until_it_runs() {
 /// A stack that came back passes, and what did not follow its start is named beside it.
 #[tokio::test]
 async fn a_stack_that_came_back_names_what_did_not_follow_its_start() {
-    let step =
-        "\"left\":[{\"step\":\"The proxy's routes\",\"why\":[{\"why\":\"it did not answer\"}],\
+    let step = "\"left\":[{\"step\":\"The proxy's routes\",\"why\":[{\"why\":\"it did not answer\"}],\
                 \"remedy\":{\"action\":\"Try it again\",\"detail\":\"lemonfiber seed\"}}],\"said\"";
     let kept = came_to("passed", "").replace("\"said\"", step);
     let boot = ("boot", Fake::installed("boot", Standing::Stopped));

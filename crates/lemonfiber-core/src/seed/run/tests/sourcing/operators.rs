@@ -448,9 +448,11 @@ async fn the_indexer_lemonfiber_registered_at_an_earlier_host_is_taken_out() {
         .collect();
     let names: Vec<&str> = removed.iter().map(|one| one.name.as_str()).collect();
     assert_eq!(names, ["lemonfiber: old.example"], "{wirings:?}");
-    assert!(baseline
-        .expected(SEARCH, &format!("source key: {YOURS}"))
-        .is_some());
+    assert!(
+        baseline
+            .expected(SEARCH, &format!("source key: {YOURS}"))
+            .is_some()
+    );
 }
 
 #[tokio::test]
@@ -534,9 +536,10 @@ async fn a_config_set_hands_the_indexer_on_at_once_and_reports_the_aggregator_up
         "{reached:?}"
     );
     assert_eq!(handed_yours(&http).len(), 1);
-    assert!(kept
-        .expected(SEARCH, &format!("source key: {YOURS}"))
-        .is_some());
+    assert!(
+        kept.expected(SEARCH, &format!("source key: {YOURS}"))
+            .is_some()
+    );
 }
 
 #[tokio::test]
@@ -647,9 +650,10 @@ async fn an_aggregator_only_asked_what_it_would_take_is_not_reported_updated() {
         "{reached:?}"
     );
     assert!(handed_yours(&http).iter().all(|one| one.dry_run));
-    assert!(kept
-        .expected(SEARCH, &format!("source key: {YOURS}"))
-        .is_none());
+    assert!(
+        kept.expected(SEARCH, &format!("source key: {YOURS}"))
+            .is_none()
+    );
 }
 
 #[tokio::test]

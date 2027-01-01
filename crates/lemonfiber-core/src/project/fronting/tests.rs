@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use lemonfiber_manifest::Manifest;
 
-use super::{resolving, Fronting};
+use super::{Fronting, resolving};
 use crate::topology::{Placed, Topology};
 use crate::wiring::Chosen;
 

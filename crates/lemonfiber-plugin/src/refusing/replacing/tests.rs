@@ -1,4 +1,4 @@
-use super::super::tests::{names, said, INSTALLABLE};
+use super::super::tests::{INSTALLABLE, names, said};
 
 const SERVICE: &str = "[[service]]\nid          = \"komga\"";
 

@@ -6,8 +6,8 @@ use std::sync::Arc;
 use tokio::sync::Mutex;
 
 use crate::alert::Alert;
-use crate::dashboard::run::{waves, Gathered};
 use crate::dashboard::Snapshot;
+use crate::dashboard::run::{Gathered, waves};
 use crate::notify::fanning::Fanning;
 use crate::push::run::Waking;
 

@@ -6,8 +6,8 @@ use lemonfiber_fixtures::serving::Serves;
 use lemonfiber_fixtures::support::FixedRandom;
 
 use super::super::super::program::tests::RUNNING;
-use super::super::{record, Failed, Recorded, Recorder, Retaking, Took};
-use super::asking::{answering, source, SERVED};
+use super::super::{Failed, Recorded, Recorder, Retaking, Took, record};
+use super::asking::{SERVED, answering, source};
 use crate::ports::http::Http;
 use crate::ports::program::Program;
 
@@ -53,8 +53,8 @@ fn refused(read: Option<&Recorded>) -> Option<String> {
 }
 
 #[tokio::test]
-async fn a_run_of_the_plugins_own_service_is_performed_from_the_built_image_and_recorded_from_its_pin(
-) {
+async fn a_run_of_the_plugins_own_service_is_performed_from_the_built_image_and_recorded_from_its_pin()
+ {
     let at = source("record-built-run", &owned());
     let program = Proving::exiting(0, "v8.7.3");
     let read = built(&at, program.as_ref(), &Serves::on(49153)).await;
@@ -107,15 +107,21 @@ fn only_the_service_with_the_plugins_id_is_started_from_the_built_image() {
         ..Retaking::default()
     };
     let placed = super::super::super::program::tests::placed(RUNNING);
-    assert!(placed
-        .as_ref()
-        .is_some_and(|placed| taking.built_for("qualitysync", placed) == Some(BUILT)));
-    assert!(placed
-        .as_ref()
-        .is_some_and(|placed| taking.built_for("quality", placed).is_none()));
-    assert!(placed.is_some_and(|placed| Retaking::default()
-        .built_for("qualitysync", &placed)
-        .is_none()));
+    assert!(
+        placed
+            .as_ref()
+            .is_some_and(|placed| taking.built_for("qualitysync", placed) == Some(BUILT))
+    );
+    assert!(
+        placed
+            .as_ref()
+            .is_some_and(|placed| taking.built_for("quality", placed).is_none())
+    );
+    assert!(placed.is_some_and(|placed| {
+        Retaking::default()
+            .built_for("qualitysync", &placed)
+            .is_none()
+    }));
 }
 
 #[tokio::test]
@@ -123,8 +129,10 @@ async fn built_is_refused_where_no_service_has_the_plugins_id() {
     let at = source("record-built-none", RUNNING);
     let program = Proving::exiting(0, "v8.7.3");
     let read = built(&at, program.as_ref(), &Serves::on(49153)).await;
-    assert!(refused(read.as_ref())
-        .is_some_and(|why| why.contains("no service of this plugin has the plugin's id")));
+    assert!(
+        refused(read.as_ref())
+            .is_some_and(|why| why.contains("no service of this plugin has the plugin's id"))
+    );
     assert!(program.asked().is_empty());
 }
 

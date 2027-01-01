@@ -99,11 +99,13 @@ fn no_credential_is_left_in_the_file_the_record_is_kept_in() {
     let root = scratch("in-the-clear");
     let journal = paths(&root).journal();
 
-    assert!(journalled(
-        &journal,
-        &[set(KEY, Some(&was()), &now()), set(KEY, None, &now())]
-    )
-    .is_ok());
+    assert!(
+        journalled(
+            &journal,
+            &[set(KEY, Some(&was()), &now()), set(KEY, None, &now())]
+        )
+        .is_ok()
+    );
 
     let written = std::fs::read_to_string(&journal).unwrap_or_default();
     assert!(!written.is_empty(), "the record was written");
@@ -247,8 +249,10 @@ fn a_line_that_does_not_read_is_refused_without_what_it_holds() {
         .err()
         .map(|failure| failure.to_string());
 
-    assert!(refused
-        .as_ref()
-        .is_some_and(|said| said.contains("entry 1")));
+    assert!(
+        refused
+            .as_ref()
+            .is_some_and(|said| said.contains("entry 1"))
+    );
     assert!(refused.is_some_and(|said| !said.contains(&now())));
 }

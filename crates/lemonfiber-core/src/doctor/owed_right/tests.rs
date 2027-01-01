@@ -1,9 +1,9 @@
-use super::{OwedRightCheck, CHECK};
+use super::{CHECK, OwedRightCheck};
 use crate::accesses::Accesses;
 use crate::app::Ctx;
 use crate::config::paths::ACCESSES;
-use crate::doctor::open_accounts::tests::{machine, said};
 use crate::doctor::Check as _;
+use crate::doctor::open_accounts::tests::{machine, said};
 use crate::instant::Instant;
 use crate::ports::service::Member;
 use crate::test_support::media;
@@ -48,10 +48,12 @@ async fn an_account_left_without_its_right_is_named_with_what_gives_it_back() {
     let names: Vec<&str> = found.iter().map(|(check, _)| check.as_str()).collect();
     assert_eq!(names, ["services.owed-right.1", "services.owed-right.3"]);
     assert!(found.iter().all(|(_, words)| words.contains("OPEN-2")));
-    assert!(found
-        .first()
-        .is_some_and(|(_, words)| words.contains("lemonfiber reissue somebody-1")
-            && words.contains("1970-01-01")));
+    assert!(
+        found
+            .first()
+            .is_some_and(|(_, words)| words.contains("lemonfiber reissue somebody-1")
+                && words.contains("1970-01-01"))
+    );
 }
 
 /// An account that is off is said to be, one that is on is said to be open to a sign-in, both

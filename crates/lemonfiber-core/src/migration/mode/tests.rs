@@ -1,8 +1,8 @@
 use std::collections::BTreeSet;
 
-use super::{beside, offered, Mode, EVERY};
-use crate::migration::tests::ours;
+use super::{EVERY, Mode, beside, offered};
 use crate::migration::Ours;
+use crate::migration::tests::ours;
 
 fn wanting(services: &[(&str, u16)]) -> Vec<Ours> {
     services

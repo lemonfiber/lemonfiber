@@ -301,7 +301,7 @@ async fn a_stack_that_cannot_be_read_leaves_the_vpn_panel_unavailable() {
 
 #[tokio::test]
 async fn a_torrent_stack_with_no_vpn_pair_does_not_apply() {
-    use crate::doctor::vpn::{read_vpn, Told, Up, VpnReading};
+    use crate::doctor::vpn::{Told, Up, VpnReading, read_vpn};
     let manifest = lemonfiber_manifest::Manifest {
         schema_version: 1,
         stack_version: String::new(),

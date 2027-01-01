@@ -1,4 +1,4 @@
-use super::{Level, CRITICAL_FLOOR, EXHAUSTED_FLOOR};
+use super::{CRITICAL_FLOOR, EXHAUSTED_FLOOR, Level};
 use crate::doctor::storage::LOW_SPACE_FLOOR;
 
 /// A volume of a terabyte, which is large enough that the relative step never

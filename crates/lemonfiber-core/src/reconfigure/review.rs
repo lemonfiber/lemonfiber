@@ -20,7 +20,7 @@
 
 use serde::Serialize;
 
-use super::{consequential, cost, Cost, Findings};
+use super::{Cost, Findings, consequential, cost};
 use crate::config::store::showing;
 use crate::validate::Validation;
 

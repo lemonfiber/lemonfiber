@@ -9,7 +9,7 @@
 //! The manifest's own rules refuse such a word before an install reads it; this is the
 //! second wall, not the first.
 
-use lemonfiber_core::plugin::{Installed, Offered, On, Recipe, Sharing, Taking, GIVING};
+use lemonfiber_core::plugin::{GIVING, Installed, Offered, On, Recipe, Sharing, Taking};
 use lemonfiber_words::text::plain;
 
 use super::super::super::Lines;

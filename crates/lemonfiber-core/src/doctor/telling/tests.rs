@@ -1,10 +1,10 @@
-use super::{TellingCheck, BEHIND};
+use super::{BEHIND, TellingCheck};
 use crate::baseline::Baseline;
 use crate::doctor::{Category, Check, Verdict};
 use crate::instant::Instant;
 use crate::ports::service::{Occasion, Telling};
-use crate::seed::{said, wanted_telling, TELLING};
-use crate::test_support::requests::{answered, intake, REQUESTS};
+use crate::seed::{TELLING, said, wanted_telling};
+use crate::test_support::requests::{REQUESTS, answered, intake};
 use lemonfiber_contract::capabilities::request::intake as contract;
 use lemonfiber_fixtures::http::{Answer, Fake};
 use std::sync::Arc;

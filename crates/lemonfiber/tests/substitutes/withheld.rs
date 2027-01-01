@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 
-use crate::live::core::{secrets_in, shown, SECRETS, WITHHELD};
+use crate::live::core::{SECRETS, WITHHELD, secrets_in, shown};
 
 /// Where the contract keeps each kind's schema and example.
 const CONTRACT: &str = "contract/web-api";

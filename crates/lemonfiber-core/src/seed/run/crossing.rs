@@ -11,8 +11,8 @@
 //! later run completes it. A credential of a service that is not here is left to what the
 //! stack reports filling nothing.
 
-use lemonfiber_manifest::container::Value;
 use lemonfiber_manifest::Manifest;
+use lemonfiber_manifest::container::Value;
 
 use super::Ctx;
 use crate::plugin::{Holding, Installed};

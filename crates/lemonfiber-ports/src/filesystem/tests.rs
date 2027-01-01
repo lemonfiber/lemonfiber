@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use super::{pick, FsKind, Mount};
+use super::{FsKind, Mount, pick};
 
 /// A mount at a point, with a type and capacity a test does not otherwise
 /// care about filled in.

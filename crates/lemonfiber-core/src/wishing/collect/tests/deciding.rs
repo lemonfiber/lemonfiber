@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use super::flows::{asked, candidate, ctx, curator, is, journalled, kept, sent, the_house, ALBUM};
+use super::flows::{ALBUM, asked, candidate, ctx, curator, is, journalled, kept, sent, the_house};
 use crate::app::{Answer, Command, Ctx, Decision, Outcome};
 use crate::collected::store::Standing;
 use crate::collected::{Medium, Reference};

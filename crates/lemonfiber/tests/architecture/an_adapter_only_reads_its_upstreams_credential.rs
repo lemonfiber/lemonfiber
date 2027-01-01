@@ -91,9 +91,11 @@ fn the_module_writing_the_cursor_names_no_file_lemonfiber_writes() {
 
 #[test]
 fn the_kit_is_read_and_a_write_is_seen() {
-    assert!(sources()
-        .keys()
-        .any(|path| path.starts_with(Path::new(KIT))));
+    assert!(
+        sources()
+            .keys()
+            .any(|path| path.starts_with(Path::new(KIT)))
+    );
     assert_eq!(writes("std::fs::write(&at, text)"), ["fs::write("]);
     assert!(writes("std::fs::read(&at)").is_empty());
 }

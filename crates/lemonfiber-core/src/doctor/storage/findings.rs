@@ -5,8 +5,8 @@
 
 use std::path::Path;
 
-use super::{finding, pair, Finding, Ownership, Problem, Remedy, State, StorageFacts, Verdict};
-use crate::error::codes::storage::{COPYING_SINCE_DEGRADED, COPY_ONLY, DEGRADED, SERVICE_DENIED};
+use super::{Finding, Ownership, Problem, Remedy, State, StorageFacts, Verdict, finding, pair};
+use crate::error::codes::storage::{COPY_ONLY, COPYING_SINCE_DEGRADED, DEGRADED, SERVICE_DENIED};
 use crate::ports::filesystem::FsKind;
 use crate::storage;
 

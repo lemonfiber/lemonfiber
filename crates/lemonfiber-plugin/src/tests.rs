@@ -1,4 +1,4 @@
-use super::{is_compatible, refusals, Manifest, SCHEMA_VERSION, SUPPORTED_SCHEMA_VERSIONS};
+use super::{Manifest, SCHEMA_VERSION, SUPPORTED_SCHEMA_VERSIONS, is_compatible, refusals};
 
 #[test]
 fn reads_its_own_schema_version() {

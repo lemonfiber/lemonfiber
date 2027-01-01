@@ -12,7 +12,7 @@ use lemonfiber_ports::serving::{Bound, Checked, Serve, Standing};
 
 use super::checking::last_checked;
 use super::{
-    body, device, inside, left_behind, machine, named, pool, read_off, stood, PROOF_LABEL,
+    PROOF_LABEL, body, device, inside, left_behind, machine, named, pool, read_off, stood,
 };
 
 fn serve() -> Serve {
@@ -234,13 +234,15 @@ fn a_container_publishes_each_port_of_those_inside_it_on_loopback_alone() {
     let mut exposed = asked.exposed_ports.clone().unwrap_or_default();
     exposed.sort();
     assert_eq!(exposed, vec!["8080/tcp".to_owned(), "8989/tcp".to_owned()]);
-    assert!(asked
-        .host_config
-        .and_then(|host| host.port_bindings)
-        .and_then(|bound| bound.get("8080/tcp").cloned().flatten())
-        .is_some_and(|all| all
-            .iter()
-            .all(|one| one.host_ip.as_deref() == Some("127.0.0.1"))));
+    assert!(
+        asked
+            .host_config
+            .and_then(|host| host.port_bindings)
+            .and_then(|bound| bound.get("8080/tcp").cloned().flatten())
+            .is_some_and(|all| all
+                .iter()
+                .all(|one| one.host_ip.as_deref() == Some("127.0.0.1")))
+    );
 }
 
 #[test]

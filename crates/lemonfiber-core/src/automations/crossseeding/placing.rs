@@ -37,7 +37,7 @@ pub(super) async fn apart(ctx: &Ctx, filler: &Filler, paths: &CrossSeedPaths) ->
                 return Some(format!(
                     "the link directory {link} and the source root {source} are not on one \
                      filesystem"
-                ))
+                ));
             }
             Err(why) => return Some(why),
         }

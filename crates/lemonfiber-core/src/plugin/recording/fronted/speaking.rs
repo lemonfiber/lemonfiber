@@ -1,7 +1,7 @@
 //! What an adapter is asked: every contract it speaks in the order its cases are asked,
 //! and what names each case and where its recording sits.
 
-use lemonfiber_contract::conformance::{cases, declared_at, filed, Placeholder};
+use lemonfiber_contract::conformance::{Placeholder, cases, declared_at, filed};
 use serde_json::Value;
 
 use crate::plugin::conforming::RECORDINGS;
@@ -84,10 +84,10 @@ fn reads(capability: &lemonfiber_contract::Capability) -> Vec<String> {
 fn answered_in(asks: &Value, read: &mut Vec<String>) {
     match asks {
         Value::String(text) => {
-            if let Some(Placeholder::Answered { case, .. }) = Placeholder::read(text) {
-                if let Some((contract, _)) = case.split_once('/') {
-                    read.push(contract.to_owned());
-                }
+            if let Some(Placeholder::Answered { case, .. }) = Placeholder::read(text)
+                && let Some((contract, _)) = case.split_once('/')
+            {
+                read.push(contract.to_owned());
             }
         }
         Value::Array(items) => items.iter().for_each(|item| answered_in(item, read)),

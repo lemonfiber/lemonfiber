@@ -1,4 +1,4 @@
-use super::{declared, declared_minor, speaks, spoken_at, Declared};
+use super::{Declared, declared, declared_minor, speaks, spoken_at};
 
 #[test]
 fn a_contract_named_bare_declares_minor_zero_and_one_naming_a_minor_declares_it() {

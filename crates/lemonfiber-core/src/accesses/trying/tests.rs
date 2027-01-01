@@ -5,8 +5,8 @@ use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::scratch::Scratch;
 
 use super::asked_for;
-use crate::accesses::{on_record, Accesses, Answered, OnRecord, Tried};
-use crate::app::{dispatch, Command, Ctx, Diagnosing};
+use crate::accesses::{Accesses, Answered, OnRecord, Tried, on_record};
+use crate::app::{Command, Ctx, Diagnosing, dispatch};
 use crate::config::paths::{ACCESSES, INVITATIONS};
 use crate::doctor::{Category, Narrowing};
 use crate::household::run::household;

@@ -1,12 +1,12 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use lemonfiber_fixtures::probing::{Probing, AMPLE, CAPACITY};
+use lemonfiber_fixtures::probing::{AMPLE, CAPACITY, Probing};
 
 use super::findings::writable;
 use super::{
-    Check, Crowded, Environment, Finding, StorageCheck, Verdict, COPY_ONLY, ROOT_ABSENT,
-    ROOT_UNWRITABLE,
+    COPY_ONLY, Check, Crowded, Environment, Finding, ROOT_ABSENT, ROOT_UNWRITABLE, StorageCheck,
+    Verdict,
 };
 use crate::error::codes::storage::SERVICE_DENIED;
 use crate::error::codes::storage::SPACE_LOW;

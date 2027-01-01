@@ -1,6 +1,6 @@
 //! An engine at an `ssh://` endpoint, reached through the system `ssh` running `docker system dial-stdio`.
 
-use std::future::{ready, Ready};
+use std::future::{Ready, ready};
 use std::io;
 use std::pin::Pin;
 use std::sync::Arc;
@@ -9,14 +9,14 @@ use std::time::Duration;
 
 use bollard::{BollardRequest, Docker};
 use hyper::Uri;
-use hyper_util::client::legacy::connect::{Connected, Connection};
 use hyper_util::client::legacy::Client;
+use hyper_util::client::legacy::connect::{Connected, Connection};
 use hyper_util::rt::{TokioExecutor, TokioIo, TokioTimer};
 
 use lemonfiber_ports::docker::{Destination, Failure};
 use lemonfiber_ports::process::Failure as Unstarted;
 
-use crate::process::{bridged, Bridged};
+use crate::process::{Bridged, bridged};
 
 /// The program an `ssh://` endpoint is reached through, found on `PATH`.
 pub(super) const PROGRAM: &str = "ssh";

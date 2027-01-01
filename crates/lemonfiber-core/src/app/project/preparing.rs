@@ -7,8 +7,8 @@ use lemonfiber_manifest::Manifest;
 
 use super::super::Ctx;
 use super::{
-    current, materialised_with, mounting, moved, networks_ensured, readable, retired, rooted,
-    secrets_written, Networking, Pass,
+    Networking, Pass, current, materialised_with, mounting, moved, networks_ensured, readable,
+    retired, rooted, secrets_written,
 };
 use crate::error::{Diagnose, Problem};
 use crate::model::StackEdit;

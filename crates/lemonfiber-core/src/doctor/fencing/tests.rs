@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use lemonfiber_fixtures::proving::Proving;
 
-use super::{FenceCheck, CHECK};
+use super::{CHECK, FenceCheck};
 use crate::doctor::{Check, Verdict};
 use crate::error::codes::stack::FENCE_UNHELD;
 
@@ -57,9 +57,11 @@ async fn an_engine_that_cannot_hold_the_rules_fails_naming_each_service_and_why(
     assert_eq!(problem.code, FENCE_UNHELD);
     assert!(problem.summary.contains("door"), "{problem:?}");
     assert!(!problem.remedies.is_empty());
-    assert!(problem
-        .detail
-        .is_some_and(|why| why.contains("Operation not permitted")));
+    assert!(
+        problem
+            .detail
+            .is_some_and(|why| why.contains("Operation not permitted"))
+    );
 }
 
 #[tokio::test]

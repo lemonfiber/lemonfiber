@@ -152,9 +152,11 @@ fn a_pass_running_or_refused_is_said_as_it_stands() {
     assert!(busy.contains("The torrent client takes its credential."));
     assert!(!busy.contains("Rehearsal"));
     assert!(said.contains("No pass started: cross-seed cannot be asked"));
-    assert!(!cross_seed(&crossing(CrossSeedState::Ready))
-        .text()
-        .contains("pass"));
+    assert!(
+        !cross_seed(&crossing(CrossSeedState::Ready))
+            .text()
+            .contains("pass")
+    );
 }
 
 #[test]

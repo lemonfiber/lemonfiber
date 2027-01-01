@@ -38,13 +38,13 @@ use tokio::sync::Mutex;
 
 use lemonfiber_core::app::dashboarding::Early as FirstWave;
 use lemonfiber_core::app::surfacing::Answer;
-use lemonfiber_core::app::{dispatch, Command, Outcome, Polled, Surfacing};
+use lemonfiber_core::app::{Command, Outcome, Polled, Surfacing, dispatch};
 use lemonfiber_core::model::ScheduledService;
 use tokio::time::Instant;
 
 use super::copying::Heard;
 use super::live::{Early, Gathers};
-use super::theirs::{due, playing_unread, PLAYING_EVERY};
+use super::theirs::{PLAYING_EVERY, due, playing_unread};
 use super::wire::{Audience, EventKind, Rendered};
 
 /// The dashboard's gather, as the stream's source.

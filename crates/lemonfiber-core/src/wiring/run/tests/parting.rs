@@ -96,12 +96,14 @@ async fn a_choice_stops_the_fence_of_the_part_it_passes_over_and_brings_up_what_
     assert!(handed(&runner, "stop", "prowlarr"));
     assert!(handed(&runner, "stop", "prowlarr-fence"));
     let up = brought_up(&runner);
-    assert!(up
-        .iter()
-        .any(|argv| argv.iter().any(|word| word == "sonarr")));
-    assert!(!up.iter().any(|argv| argv
-        .iter()
-        .any(|word| word == "prowlarr" || word == "prowlarr-fence")));
+    assert!(
+        up.iter()
+            .any(|argv| argv.iter().any(|word| word == "sonarr"))
+    );
+    assert!(!up.iter().any(|argv| {
+        argv.iter()
+            .any(|word| word == "prowlarr" || word == "prowlarr-fence")
+    }));
 }
 
 #[tokio::test]
@@ -166,10 +168,11 @@ async fn a_part_chosen_back_that_never_becomes_healthy_is_named_with_why() {
         "it did not become healthy within {} seconds",
         crate::patience::RESTART.longest().as_secs()
     );
-    assert!(back.is_some_and(|back| back
-        .unran
-        .iter()
-        .any(|one| one.service == "prowlarr" && one.because.why().starts_with(&unhealthy))));
+    assert!(back.is_some_and(|back| {
+        back.unran
+            .iter()
+            .any(|one| one.service == "prowlarr" && one.because.why().starts_with(&unhealthy))
+    }));
 }
 
 #[tokio::test(start_paused = true)]
@@ -233,10 +236,12 @@ async fn a_part_no_engine_could_be_run_for_is_named_with_why() {
 
     let report = agreed(&ctx, fill("indexer.search", "nzbhydra2")).await.ok();
 
-    assert!(report.is_some_and(|report| report
-        .unran
-        .iter()
-        .any(|one| one.service == "prowlarr" && one.because.why() == "docker was not found")));
+    assert!(report.is_some_and(|report| {
+        report
+            .unran
+            .iter()
+            .any(|one| one.service == "prowlarr" && one.because.why() == "docker was not found")
+    }));
 }
 
 /// Have the engine hold the part passed over stopped, on a network that went.

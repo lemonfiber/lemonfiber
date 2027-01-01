@@ -9,8 +9,8 @@ use super::{Category, Check, Finding, Mend, Verdict};
 use crate::error::codes::library::UNSEASONED;
 use crate::error::{Problem, Remedy};
 use crate::patience::REFRESH;
-use crate::ports::service::{Failure, ItemDetail, SeriesHeld, SERIES_MOST};
-use crate::repair::{Attempt, Repair, ASK_FOR_REPAIRS};
+use crate::ports::service::{Failure, ItemDetail, SERIES_MOST, SeriesHeld};
+use crate::repair::{ASK_FOR_REPAIRS, Attempt, Repair};
 
 /// The name this check's summary carries, and the family each series' finding sits in.
 pub(crate) const CHECK: &str = "services.seasons";
@@ -149,14 +149,14 @@ async fn ran(check: &SeasonsCheck) -> Vec<Finding> {
                 Verdict::Skipped {
                     reason: "nothing on this stack serves what the household watches".to_owned(),
                 },
-            )]
+            )];
         }
         Server::Unanswered => {
             return vec![check.finding(
                 CHECK,
                 TITLE,
                 unverified("the media server could not be reached"),
-            )]
+            )];
         }
         Server::Served(server) => server,
     };
@@ -169,7 +169,7 @@ async fn ran(check: &SeasonsCheck) -> Vec<Finding> {
                 unverified(&format!(
                     "the media server could not be asked how its series are filed: {failure}"
                 )),
-            )]
+            )];
         }
     };
     let unseasoned: Vec<SeriesHeld> = held

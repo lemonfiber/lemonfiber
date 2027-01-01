@@ -2,8 +2,8 @@ use lemonfiber_ports::http::Response;
 use lemonfiber_ports::registry::{Image, Registry, Unanswerable};
 
 use super::MOST_REFERRERS;
-use crate::registry::served::tests::{answered, named, serving};
 use crate::registry::Oci;
+use crate::registry::served::tests::{answered, named, serving};
 
 /// The image every case asks about, which nothing a case serves is named by.
 const FENCE: &str = "sha256:576d29f760265a306268de7db049e4f382b3e866c4c4553872ed0f91c563a378";

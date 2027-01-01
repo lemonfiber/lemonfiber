@@ -7,13 +7,13 @@ use lemonfiber_fixtures::proving::Proving;
 use lemonfiber_fixtures::support::Reporting;
 use lemonfiber_manifest::container::egressed::{Egress, Host, Opens};
 
-use super::changing::{agreed, asked, change, holding, journal, recorded, running, Machine};
+use super::changing::{Machine, agreed, asked, change, holding, journal, recorded, running};
 use crate::app::{Command, Outcome, Settling};
 use crate::egress::{HOSTS, OPEN};
 use crate::error::codes::setting::UNWRITABLE_VALUE;
 use crate::journal::Kind;
 use crate::model::{SettingDefault, SettingRead, SettingsReport};
-use crate::settings::opening::{meaning, openings, Opening};
+use crate::settings::opening::{Opening, meaning, openings};
 
 /// The setting opening one host.
 const SHOTS: &str = "comics:shots";

@@ -474,8 +474,8 @@ fn serving(runner: Runner) -> Option<(String, Substitute, &'static [&'static str
 }
 
 #[test]
-fn a_media_server_standing_in_holds_a_title_written_into_the_library_it_was_furnished_and_undoes_it(
-) {
+fn a_media_server_standing_in_holds_a_title_written_into_the_library_it_was_furnished_and_undoes_it()
+ {
     let Some((arm, one, forms)) = serving(Runner::Serving) else {
         return;
     };
@@ -579,8 +579,8 @@ fn a_download_client_standing_in_takes_a_household_requests_grab_and_is_paused_a
 }
 
 #[test]
-fn a_curator_and_a_download_client_standing_in_together_carry_a_request_to_the_clients_queue_and_undo_it(
-) {
+fn a_curator_and_a_download_client_standing_in_together_carry_a_request_to_the_clients_queue_and_undo_it()
+ {
     let Some((arm, one, asked)) = standing_in(Runner::Together) else {
         return;
     };

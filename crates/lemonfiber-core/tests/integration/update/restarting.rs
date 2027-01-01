@@ -1,7 +1,7 @@
 //! Bringing each service back on its new image.
 
-use super::{asking, behind, came_to, ctx, reported, Coming, Kept, Machine, CURATOR_BEHIND};
-use lemonfiber_core::app::{dispatch, Waiting};
+use super::{CURATOR_BEHIND, Coming, Kept, Machine, asking, behind, came_to, ctx, reported};
+use lemonfiber_core::app::{Waiting, dispatch};
 use lemonfiber_core::ports::process::{Failure as RunFailure, Output};
 use lemonfiber_core::update::{Ending, Reversal, State};
 use std::time::Duration;

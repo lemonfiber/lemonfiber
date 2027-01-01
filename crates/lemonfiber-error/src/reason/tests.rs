@@ -70,9 +70,10 @@ fn every_word_of_it_can_be_said_otherwise() {
 fn what_follows_a_reason_stands_before_the_lines_it_quotes() {
     let told = both().followed_by("; start it again");
 
-    assert!(told
-        .to_the_operator()
-        .ends_with("reader: it has no container; start it again"));
+    assert!(
+        told.to_the_operator()
+            .ends_with("reader: it has no container; start it again")
+    );
     let quoting = Reason::quoting("it fell", vec!["one".to_owned()]).followed_by("; start it");
     assert_eq!(quoting.why(), "it fell; start it");
     assert_eq!(

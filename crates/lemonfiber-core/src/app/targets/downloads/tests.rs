@@ -2,20 +2,20 @@ use std::sync::Arc;
 
 use lemonfiber_fixtures::http::{Answer, Fake};
 
-use lemonfiber_contract::capabilities::download::{torrent, usenet};
 use lemonfiber_contract::Contracted;
+use lemonfiber_contract::capabilities::download::{torrent, usenet};
 use lemonfiber_fixtures::scratch::Scratch;
 
 use super::{
-    declared_downloads, download_targets, read_transfers, torrent_client, DownloadTarget,
-    Downloading,
+    DownloadTarget, Downloading, declared_downloads, download_targets, read_transfers,
+    torrent_client,
 };
 use crate::config::Settings;
 use crate::dashboard::Protocol;
 use crate::ports::service::{Download, Filed, Seeded, UsenetAccount};
 use crate::test_support::{
-    a_context, a_placed, an_installed, contracted, contracted_context, env_without_password,
-    first_party, json, stack, CONTRACTED_KEY,
+    CONTRACTED_KEY, a_context, a_placed, an_installed, contracted, contracted_context,
+    env_without_password, first_party, json, stack,
 };
 use crate::wiring::{Chosen, Fillers};
 
@@ -380,9 +380,11 @@ async fn a_contracted_client_without_its_key_is_asked_nothing() {
     );
 
     let declared = declared_downloads(&ctx, &fillers).await;
-    assert!(declared
-        .iter()
-        .any(|client| client.id == FETCHER && client.target.is_none()));
+    assert!(
+        declared
+            .iter()
+            .any(|client| client.id == FETCHER && client.target.is_none())
+    );
     for target in &download_targets(&ctx, &fillers).await {
         let _ = read_transfers(target).await;
     }

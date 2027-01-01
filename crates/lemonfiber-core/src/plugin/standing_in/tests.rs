@@ -3,7 +3,7 @@ use std::path::Path;
 use lemonfiber_fixtures::scratch::Scratch;
 use lemonfiber_plugin::Manifest;
 
-use super::{refused, stood, unshared, Stood, Told};
+use super::{Stood, Told, refused, stood, unshared};
 
 const PLUGIN: &str = r#"
 schema_version = 1

@@ -1,7 +1,7 @@
 //! Replacing the password of the administrator a part was claimed for.
 
 use super::*;
-use crate::app::putting_back::{undo, Agreed};
+use crate::app::putting_back::{Agreed, undo};
 use crate::credential::{Rotation, Settled};
 use crate::journal::Kind;
 

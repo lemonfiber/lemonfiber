@@ -1,7 +1,7 @@
 //! Which of a plugin's services may take a privileged shape.
 
-use crate::schema::{Criticality, Service, Shape};
 use crate::Violation;
+use crate::schema::{Criticality, Service, Shape};
 
 /// Whether a service asking for a shape is one the shape is for: the upstream an adapter
 /// of the same plugin fronts where that adapter speaks the capability the shape serves,

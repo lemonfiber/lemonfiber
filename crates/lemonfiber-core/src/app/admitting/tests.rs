@@ -1,11 +1,11 @@
 use std::time::Duration;
 
+use super::Caller;
+use super::REFUSALS;
 use super::refused::{
     choose_first, claimed_already, no_session, not_open, not_the_password, not_waiting,
     reset_unfinished, short_choice, signs_in_by_password, too_many_codes, unanswered, unheard,
 };
-use super::Caller;
-use super::REFUSALS;
 use crate::error::codes::admit::{CLAIMED_ALREADY, CODE_NOT_WAITING, NOT_OPEN, NOT_THE_PASSWORD};
 use crate::error::{Problem, Severity};
 
@@ -89,9 +89,11 @@ fn a_wait_is_said_in_whole_seconds_never_less_than_one() {
         Some(4)
     );
     assert_eq!(Caller::held(Duration::ZERO).retry_after, Some(1));
-    assert!(Caller::held(Duration::from_secs(64))
-        .summary
-        .contains("64 seconds"));
+    assert!(
+        Caller::held(Duration::from_secs(64))
+            .summary
+            .contains("64 seconds")
+    );
     assert_eq!(
         too_many_codes(Duration::from_secs(90)).retry_after,
         Some(90)
@@ -100,10 +102,12 @@ fn a_wait_is_said_in_whole_seconds_never_less_than_one() {
 
 #[test]
 fn a_refusal_with_no_wait_says_none() {
-    assert!(every()
-        .iter()
-        .filter(|problem| problem.status() != 429)
-        .all(|problem| problem.retry_after.is_none()));
+    assert!(
+        every()
+            .iter()
+            .filter(|problem| problem.status() != 429)
+            .all(|problem| problem.retry_after.is_none())
+    );
 }
 
 #[test]

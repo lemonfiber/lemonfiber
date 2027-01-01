@@ -4,7 +4,7 @@ use lemonfiber_core::app::archives::Listing;
 use lemonfiber_core::app::restore::{Preview, Report as Restored, Restoration};
 use lemonfiber_core::app::support::Bundle;
 use lemonfiber_core::backup::run::Report as Capture;
-use lemonfiber_core::backup::{Manifest, Member, Relocation, Scope, SCHEMA};
+use lemonfiber_core::backup::{Manifest, Member, Relocation, SCHEMA, Scope};
 use lemonfiber_core::bundle::{Contents, Piece, Taken, Terms};
 use lemonfiber_core::instant::Instant;
 
@@ -390,11 +390,13 @@ fn an_archive_answer_is_said_through_its_own_lines_and_nothing_else_is() {
         super::shown(&Outcome::Archives(listing())).text(),
         kept(&listing()).text()
     );
-    assert!(super::shown(&Outcome::Automations(
-        lemonfiber_core::model::AutomationsReport::default()
-    ))
-    .text()
-    .is_empty());
+    assert!(
+        super::shown(&Outcome::Automations(
+            lemonfiber_core::model::AutomationsReport::default()
+        ))
+        .text()
+        .is_empty()
+    );
 }
 
 #[test]

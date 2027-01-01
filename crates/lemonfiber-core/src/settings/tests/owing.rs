@@ -6,7 +6,7 @@ use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::support::Keyed;
 use lemonfiber_ports::process::{Failure, Output};
 
-use super::changing::{asking, change, holding, running, Machine};
+use super::changing::{Machine, asking, change, holding, running};
 use crate::app::Entered;
 use crate::model::Unstopped;
 use crate::plugin::{Register, Verdict};
@@ -64,11 +64,13 @@ pub(super) fn owing(name: &str, status: u16) -> Machine {
     let mut register =
         crate::app::plugins::read(&machine.ctx).unwrap_or_else(|_| Register::empty());
     register.changing("answering", |one| one.owed = vec!["answers".to_owned()]);
-    assert!(std::fs::write(
-        &record,
-        serde_json::to_string(&register).unwrap_or_default()
-    )
-    .is_ok());
+    assert!(
+        std::fs::write(
+            &record,
+            serde_json::to_string(&register).unwrap_or_default()
+        )
+        .is_ok()
+    );
     machine.ctx = machine
         .ctx
         .clone()
@@ -191,10 +193,12 @@ async fn an_owed_proof_that_does_not_hold_stops_the_service_again_and_stays_owed
     assert_eq!(stopped, vec!["answering".to_owned()]);
     assert_eq!(owed(&machine), vec!["answers".to_owned()]);
     assert!(machine.runner.ran("stop"));
-    assert!(crate::settings::Stores::of(&machine.ctx)
-        .secrets
-        .value(SECRET)
-        .is_some());
+    assert!(
+        crate::settings::Stores::of(&machine.ctx)
+            .secrets
+            .value(SECRET)
+            .is_some()
+    );
     assert_eq!(profile(&machine).as_deref(), Some(crate::project::WAITING));
 }
 
@@ -204,10 +208,11 @@ async fn a_service_whose_owed_proof_did_not_hold_is_started_by_no_up_start_or_re
     assert!(entered(&machine).await.is_some());
 
     let up = crate::app::engine::invocation(&machine.ctx, &[], &Action::Up).await;
-    assert!(up.as_ref().is_ok_and(|up| !up
-        .command
-        .iter()
-        .any(|word| word == crate::project::WAITING)));
+    assert!(up.as_ref().is_ok_and(|up| {
+        !up.command
+            .iter()
+            .any(|word| word == crate::project::WAITING)
+    }));
     assert_eq!(profile(&machine).as_deref(), Some(crate::project::WAITING));
     for action in [
         Action::Start(vec!["answering".to_owned()]),

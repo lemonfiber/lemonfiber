@@ -10,7 +10,7 @@
 
 use lemonfiber_core::model::{FrontDoorReport, Standing};
 
-use super::{qr, Lines};
+use super::{Lines, qr};
 
 /// What the household begins at, and what stands beside it that is not it.
 pub(super) fn front_door(report: &FrontDoorReport) -> Lines {

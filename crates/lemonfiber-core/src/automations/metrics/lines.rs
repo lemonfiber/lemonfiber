@@ -3,7 +3,7 @@
 
 use std::collections::BTreeSet;
 
-use lemonfiber_metrics::labels::{is_label_name, Labels, NAME};
+use lemonfiber_metrics::labels::{Labels, NAME, is_label_name};
 use serde::{Deserialize, Serialize};
 
 use super::scraping::{INSTANCE, JOB};

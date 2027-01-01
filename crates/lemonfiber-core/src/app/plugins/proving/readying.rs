@@ -3,9 +3,9 @@
 
 use std::path::Path;
 
-use super::{invocation, Addressed};
-use crate::app::project::picturing;
+use super::{Addressed, invocation};
 use crate::app::Ctx;
+use crate::app::project::picturing;
 use crate::error::Problem;
 use crate::plugin::Installed;
 use crate::stack::compose::Action;

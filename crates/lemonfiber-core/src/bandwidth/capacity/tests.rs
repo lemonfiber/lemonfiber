@@ -1,4 +1,4 @@
-use super::{Capacity, Source, Standing, GOES_STALE_AFTER};
+use super::{Capacity, GOES_STALE_AFTER, Source, Standing};
 
 /// A moment every case here reads against.
 const NOW: u64 = 1_790_812_800;

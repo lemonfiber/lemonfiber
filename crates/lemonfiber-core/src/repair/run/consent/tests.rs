@@ -1,5 +1,5 @@
-use super::{Confirm as _, Consent, Report, Stance, STALE};
-use crate::repair::{agreement, Repair};
+use super::{Confirm as _, Consent, Report, STALE, Stance};
+use crate::repair::{Repair, agreement};
 
 fn repair(check: &str) -> Repair {
     Repair {
@@ -74,9 +74,11 @@ fn a_report_that_moved_on_refuses_the_consent_that_named_the_old_one() {
     let stood = reporting(vec![repair("vpn.port-forward-client")]);
     let name = stood.agreement.clone();
 
-    assert!(given(&name, &["vpn.port-forward-client"])
-        .held(&stood)
-        .is_ok());
+    assert!(
+        given(&name, &["vpn.port-forward-client"])
+            .held(&stood)
+            .is_ok()
+    );
     assert!(Consent::Offer.held(&stood).is_ok());
     assert!(Consent::Standing.held(&stood).is_ok());
 

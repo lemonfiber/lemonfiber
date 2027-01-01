@@ -32,51 +32,70 @@ fn client(host: &str) -> DownloadClient {
 async fn a_service_answering_normally_keeps_what_it_is_given() {
     let service = Receiving::with(Mode::Normal, Vec::new());
 
-    assert!(service
-        .register_root_folder(&folder("/data/tv/"))
-        .await
-        .is_ok());
-    assert!(service
-        .register_download_client(&client("box"))
-        .await
-        .is_ok());
-    assert!(service
-        .update_download_client("101", &client("box"))
-        .await
-        .is_ok());
-    assert!(service
-        .set_client_field("101", "tvCategory", Some("shows"))
-        .await
-        .is_ok());
-    assert!(service
-        .update_download_client("999", &client("elsewhere"))
-        .await
-        .is_ok());
-    assert!(service
-        .set_client_field("999", "tvCategory", None)
-        .await
-        .is_ok());
+    assert!(
+        service
+            .register_root_folder(&folder("/data/tv/"))
+            .await
+            .is_ok()
+    );
+    assert!(
+        service
+            .register_download_client(&client("box"))
+            .await
+            .is_ok()
+    );
+    assert!(
+        service
+            .update_download_client("101", &client("box"))
+            .await
+            .is_ok()
+    );
+    assert!(
+        service
+            .set_client_field("101", "tvCategory", Some("shows"))
+            .await
+            .is_ok()
+    );
+    assert!(
+        service
+            .update_download_client("999", &client("elsewhere"))
+            .await
+            .is_ok()
+    );
+    assert!(
+        service
+            .set_client_field("999", "tvCategory", None)
+            .await
+            .is_ok()
+    );
 
     assert_eq!(
         service.registered().first().map(|held| held.path.clone()),
         Some("/data/tv".to_owned())
     );
-    assert!(service
-        .root_folders()
-        .await
-        .is_ok_and(|held| held.len() == 1));
-    assert!(service.download_clients().await.is_ok_and(|held| held
-        .first()
-        .and_then(|one| one.category.as_ref())
-        .is_some_and(|category| category.value == "shows")));
-    assert!(service
-        .identity()
-        .await
-        .is_ok_and(|named| named.name == "sonarr"));
-    assert!(service
-        .quality_profiles()
-        .await
-        .is_ok_and(|held| held.len() == 1));
+    assert!(
+        service
+            .root_folders()
+            .await
+            .is_ok_and(|held| held.len() == 1)
+    );
+    assert!(service.download_clients().await.is_ok_and(|held| {
+        held.first()
+            .and_then(|one| one.category.as_ref())
+            .is_some_and(|category| category.value == "shows")
+    }));
+    assert!(
+        service
+            .identity()
+            .await
+            .is_ok_and(|named| named.name == "sonarr")
+    );
+    assert!(
+        service
+            .quality_profiles()
+            .await
+            .is_ok_and(|held| held.len() == 1)
+    );
     assert!(service.test_download_clients().await.is_err());
 }
 
@@ -90,10 +109,12 @@ async fn a_probing_service_answers_its_client_test() {
     };
     let service = Receiving::with_clients(Mode::Normal, Vec::new()).probing(vec![probe]);
 
-    assert!(service
-        .test_download_clients()
-        .await
-        .is_ok_and(|probes| probes.len() == 1));
+    assert!(
+        service
+            .test_download_clients()
+            .await
+            .is_ok_and(|probes| probes.len() == 1)
+    );
 }
 
 /// A service that is down fails every write and read.
@@ -101,22 +122,30 @@ async fn a_probing_service_answers_its_client_test() {
 async fn a_service_that_is_down_fails_everything() {
     let service = Receiving::with(Mode::Down, Vec::new());
 
-    assert!(service
-        .register_root_folder(&folder("/data/tv"))
-        .await
-        .is_err());
-    assert!(service
-        .register_download_client(&client("box"))
-        .await
-        .is_err());
-    assert!(service
-        .update_download_client("1", &client("box"))
-        .await
-        .is_err());
-    assert!(service
-        .set_client_field("1", "tvCategory", None)
-        .await
-        .is_err());
+    assert!(
+        service
+            .register_root_folder(&folder("/data/tv"))
+            .await
+            .is_err()
+    );
+    assert!(
+        service
+            .register_download_client(&client("box"))
+            .await
+            .is_err()
+    );
+    assert!(
+        service
+            .update_download_client("1", &client("box"))
+            .await
+            .is_err()
+    );
+    assert!(
+        service
+            .set_client_field("1", "tvCategory", None)
+            .await
+            .is_err()
+    );
     assert!(service.root_folders().await.is_err());
     assert!(service.download_clients().await.is_err());
 }
@@ -135,14 +164,18 @@ async fn each_scripted_refusal_is_its_own_failure() {
     ));
 
     let swallowing = Receiving::with(Mode::Swallows, Vec::new());
-    assert!(swallowing
-        .register_root_folder(&folder("/data/tv"))
-        .await
-        .is_ok());
-    assert!(swallowing
-        .register_download_client(&client("box"))
-        .await
-        .is_ok());
+    assert!(
+        swallowing
+            .register_root_folder(&folder("/data/tv"))
+            .await
+            .is_ok()
+    );
+    assert!(
+        swallowing
+            .register_download_client(&client("box"))
+            .await
+            .is_ok()
+    );
     assert!(swallowing.registered().is_empty());
 
     let refusing_list = Receiving::with(Mode::RefusesList, Vec::new());
@@ -193,10 +226,12 @@ async fn a_service_dropping_after_a_registration_fails_the_read_back() {
 async fn a_service_forgets_the_client_it_is_named_and_no_other() {
     let service = Receiving::with(Mode::Normal, Vec::new());
     for host in ["old", "kept"] {
-        assert!(service
-            .register_download_client(&client(host))
-            .await
-            .is_ok());
+        assert!(
+            service
+                .register_download_client(&client(host))
+                .await
+                .is_ok()
+        );
     }
 
     assert!(service.forget_download_client("100").await.is_ok());
@@ -222,18 +257,22 @@ async fn a_service_holds_one_client_under_each_name() {
         name: "qBittorrent".to_owned(),
         ..client(host)
     };
-    assert!(service
-        .register_download_client(&named("qbittorrent"))
-        .await
-        .is_ok());
+    assert!(
+        service
+            .register_download_client(&named("qbittorrent"))
+            .await
+            .is_ok()
+    );
 
     assert!(matches!(
         service.register_download_client(&named("wireguard")).await,
         Err(Failure::Refused { detail, .. }) if detail == "HTTP 400: Should be unique"
     ));
     assert!(service.forget_download_client("100").await.is_ok());
-    assert!(service
-        .register_download_client(&named("wireguard"))
-        .await
-        .is_ok());
+    assert!(
+        service
+            .register_download_client(&named("wireguard"))
+            .await
+            .is_ok()
+    );
 }

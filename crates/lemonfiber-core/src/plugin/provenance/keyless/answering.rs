@@ -3,7 +3,7 @@
 
 use lemonfiber_ports::registry::{Image, Offered, Unanswerable};
 
-use super::super::{unanswered, Provenance};
+use super::super::{Provenance, unanswered};
 
 /// A Sigstore keyless identity named for a plugin's images, and what an answer calls it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -102,7 +102,7 @@ fn answered<T>(
                 Ok(()) => {
                     return Provenance::Signed {
                         by: identity.named.clone(),
-                    }
+                    };
                 }
                 Err(why) => faults.push(format!("{what} {at} as {}: {why}", identity.named)),
             }

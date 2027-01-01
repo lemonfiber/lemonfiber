@@ -3,15 +3,15 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use lemonfiber_manifest::container::Shape;
 use lemonfiber_manifest::Date;
+use lemonfiber_manifest::container::Shape;
 use toml::Value;
 
 use crate::assembly::STACK_TABLES;
 use crate::copies::Copy;
 use crate::rules::{is_id, manifested};
 use crate::tree::{self, CONFIG, RECORDINGS};
-use crate::{Bundle, Pin, Stage, MANIFEST};
+use crate::{Bundle, MANIFEST, Pin, Stage};
 
 /// How many starting files one service may ship.
 const MOST_FILES: usize = 64;
@@ -183,12 +183,12 @@ fn staged(pin: &Pin, part: &Part, bundle: &Bundle, broken: &mut Vec<String>) {
             ));
         }
     }
-    if let Some(day) = &pin.last_release {
-        if Date::parse(day).is_none() {
-            broken.push(format!(
-                "plugin {id}.last_release {day:?} is not a day, YYYY-MM-DD"
-            ));
-        }
+    if let Some(day) = &pin.last_release
+        && Date::parse(day).is_none()
+    {
+        broken.push(format!(
+            "plugin {id}.last_release {day:?} is not a day, YYYY-MM-DD"
+        ));
     }
     held_to_stage(pin, part, broken);
     for service in &part.services {
@@ -331,13 +331,13 @@ fn tables(bundle: &Bundle, parts: &BTreeMap<&str, Part>, broken: &mut Vec<String
         if parts.contains_key(removed.id.as_str()) {
             broken.push(format!("removed {} is a pinned plugin", removed.id));
         }
-        if let Some(by) = &removed.replaced_by {
-            if !parts.contains_key(by.as_str()) {
-                broken.push(format!(
-                    "removed {} is replaced by {by}, which is not a pinned plugin",
-                    removed.id
-                ));
-            }
+        if let Some(by) = &removed.replaced_by
+            && !parts.contains_key(by.as_str())
+        {
+            broken.push(format!(
+                "removed {} is replaced by {by}, which is not a pinned plugin",
+                removed.id
+            ));
         }
     }
     for wiring in &bundle.wiring {

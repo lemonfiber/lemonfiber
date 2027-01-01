@@ -1,7 +1,7 @@
-use super::{assemble, unprotected, unreachable_engine, NO_TUNNEL, PORT_MISMATCH};
-use crate::doctor::vpn::leak::Reach;
-use crate::doctor::vpn::Pair;
+use super::{NO_TUNNEL, PORT_MISMATCH, assemble, unprotected, unreachable_engine};
 use crate::doctor::Verdict;
+use crate::doctor::vpn::Pair;
+use crate::doctor::vpn::leak::Reach;
 
 #[test]
 fn every_vpn_problem_has_its_own_code() {

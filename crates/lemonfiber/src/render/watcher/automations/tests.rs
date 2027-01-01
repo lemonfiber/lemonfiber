@@ -93,9 +93,11 @@ fn what_runs_beside_the_stack_is_said_and_nothing_else_is() {
         beside(&Outcome::Automations(AutomationsReport::default())).text(),
         automations(&AutomationsReport::default()).text()
     );
-    assert!(beside(&Outcome::Stuck(StuckReport::default()))
-        .text()
-        .is_empty());
+    assert!(
+        beside(&Outcome::Stuck(StuckReport::default()))
+            .text()
+            .is_empty()
+    );
 }
 
 /// Playback statistics run here, the recorder unhosted, the media server silent.
@@ -323,9 +325,11 @@ fn the_metrics_pipeline_says_each_target_what_is_missing_and_what_to_do() {
         unaddressed: Some("Nothing has served the web interface yet.".to_owned()),
         ..metering(MetricsState::Partial)
     };
-    assert!(beside(&Outcome::Metrics(unaddressed))
-        .text()
-        .contains("  Nothing has served the web interface yet."));
+    assert!(
+        beside(&Outcome::Metrics(unaddressed))
+            .text()
+            .contains("  Nothing has served the web interface yet.")
+    );
     assert_eq!(
         beside(&Outcome::Metrics(metering(MetricsState::Unconfigured))).text(),
         "Metrics are not scraped: no service in this stack declares an exporter."

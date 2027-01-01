@@ -1,4 +1,4 @@
-use super::{standing, Standing};
+use super::{Standing, standing};
 use crate::baseline::{Origin, Record};
 use crate::instant::Instant;
 

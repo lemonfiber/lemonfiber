@@ -1,4 +1,4 @@
-use super::{arrived, filed, kept, settled, withdrawn, Asking, Standing};
+use super::{Asking, Standing, arrived, filed, kept, settled, withdrawn};
 use crate::collected::{Medium, Reference, Unit};
 use crate::instant::Instant;
 use crate::ports::service::{BookUnit, MusicUnit};
@@ -94,13 +94,15 @@ fn asks_kept_where_no_file_can_be_written_are_refused() {
 
     let asking = asking(Unit::Music(MusicUnit::Album), Standing::Waiting);
     assert!(filed(&at, &asking).is_err());
-    assert!(settled(
-        &at,
-        Reference::Kept(Medium::Music, 1),
-        Standing::Sent,
-        Instant::from_seconds(1_794_182_400)
-    )
-    .is_err());
+    assert!(
+        settled(
+            &at,
+            Reference::Kept(Medium::Music, 1),
+            Standing::Sent,
+            Instant::from_seconds(1_794_182_400)
+        )
+        .is_err()
+    );
 }
 
 #[test]

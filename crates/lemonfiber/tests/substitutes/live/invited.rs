@@ -1,7 +1,7 @@
 //! Somebody invited going in as a person does: the link of their invitation opened, and a
 //! password chosen on its page.
 
-use super::core::{strings_under, Ran};
+use super::core::{Ran, strings_under};
 use super::http;
 
 /// What the page is headed once a password is set.

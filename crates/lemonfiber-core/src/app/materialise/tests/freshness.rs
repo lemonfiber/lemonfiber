@@ -1,6 +1,6 @@
 //! A file left exactly as it was written is known to be current from how it stands.
 
-use super::{read, scratch, DISK};
+use super::{DISK, read, scratch};
 use crate::app::materialise::materialise;
 use crate::stack::Source;
 use crate::test_support::STACKLET;

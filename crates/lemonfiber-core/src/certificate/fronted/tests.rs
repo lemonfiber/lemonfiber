@@ -6,8 +6,8 @@ use std::process::Command;
 use lemonfiber_adapters::Disk;
 use lemonfiber_fixtures::scratch::Scratch;
 
-use super::super::{der, CERTIFIED};
-use super::{kept, kept_or_made, made, withdrawn, written, Beneath, AUTHORITY, CERTIFICATE, KEY};
+use super::super::{CERTIFIED, der};
+use super::{AUTHORITY, Beneath, CERTIFICATE, KEY, kept, kept_or_made, made, withdrawn, written};
 
 /// The gate's and the request service's configuration directories beneath `scratch`.
 fn directories(scratch: &Scratch) -> (PathBuf, PathBuf) {
@@ -92,9 +92,11 @@ fn a_key_that_is_none_is_not_kept() {
         requests: &requests,
     };
     let fronted = made();
-    assert!(fronted
-        .as_ref()
-        .is_ok_and(|one| written(&Disk, at, one).is_ok()));
+    assert!(
+        fronted
+            .as_ref()
+            .is_ok_and(|one| written(&Disk, at, one).is_ok())
+    );
 
     let _ = std::fs::write(gate.join(KEY), "not a key");
 

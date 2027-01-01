@@ -4,8 +4,8 @@ use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::support::Recording;
 
 use super::{made_before_start, pins, seed_internal_tls};
-use crate::app::targets::MediaServer;
 use crate::app::Ctx;
+use crate::app::targets::MediaServer;
 use crate::certificate::internal;
 use crate::ports::process::Output;
 use crate::seed::State;
@@ -221,9 +221,11 @@ async fn a_server_serving_it_only_once_it_restarts_is_started_again_and_waited_f
         .filter(|argv| argv.iter().any(|word| word == "restart"))
         .collect();
     assert_eq!(restarted.len(), 1, "{restarted:?}");
-    assert!(restarted
-        .first()
-        .is_some_and(|argv| argv.last().map(String::as_str) == Some("jellyfin")));
+    assert!(
+        restarted
+            .first()
+            .is_some_and(|argv| argv.last().map(String::as_str) == Some("jellyfin"))
+    );
     assert!(
         http.asked_for("/lemonfiber/adapter/v1/ready"),
         "nothing else is asked of it until it says it is ready"

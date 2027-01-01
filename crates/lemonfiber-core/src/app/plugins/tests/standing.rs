@@ -104,9 +104,10 @@ async fn a_container_that_would_not_come_off_is_named_as_still_standing() {
         .map(|back| back.left)
         .unwrap_or_default();
     assert_eq!(left.len(), 1);
-    assert!(left
-        .first()
-        .is_some_and(|one| one.because.contains("could not be taken off")));
+    assert!(
+        left.first()
+            .is_some_and(|one| one.because.contains("could not be taken off"))
+    );
     assert!(
         runner.ran("rm"),
         "and it was asked, which is what makes the refusal the engine's rather than \
@@ -131,10 +132,12 @@ async fn an_install_over_a_directory_already_there_puts_back_only_what_it_wrote(
         .and_then(|one| one.reversed)
         .unwrap_or_default();
 
-    assert!(put_back
-        .reversed
-        .iter()
-        .all(|undo| Path::new(&undo.target) != existing));
+    assert!(
+        put_back
+            .reversed
+            .iter()
+            .all(|undo| Path::new(&undo.target) != existing)
+    );
     assert!(put_back.left.is_empty());
     assert!(existing.is_dir());
     assert!(!project_of(&ctx).exists());

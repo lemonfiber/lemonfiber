@@ -12,7 +12,7 @@ use lemonfiber_core::walkthrough::Why;
 
 use super::Lines;
 
-pub(crate) use live::{is_worth_saying, spoken, Narrating, Quiet};
+pub(crate) use live::{Narrating, Quiet, is_worth_saying, spoken};
 pub(crate) use report::ending;
 
 /// Whether a walkthrough is worth taking here, and what it would prove or why not.

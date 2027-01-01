@@ -1,5 +1,5 @@
-use super::{carries, command, configuration, then, why_not, AFTERWARDS};
-use crate::self_update::installed::{Installed, EVERY_WAY};
+use super::{AFTERWARDS, carries, command, configuration, then, why_not};
+use crate::self_update::installed::{EVERY_WAY, Installed};
 
 #[test]
 fn each_manager_is_asked_in_its_own_words_for_whatever_is_newest() {

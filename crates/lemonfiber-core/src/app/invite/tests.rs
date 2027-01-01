@@ -1,8 +1,8 @@
 use lemonfiber_fixtures::http::{Answer, Fake};
 
-use super::{told, would_hold, Linked};
+use super::{Linked, told, would_hold};
 use crate::ports::service::Allowed;
-use crate::test_support::{a_context, beside_contracted_requests, CONTRACTED_REQUESTS_AT};
+use crate::test_support::{CONTRACTED_REQUESTS_AT, a_context, beside_contracted_requests};
 
 /// A stack with nothing to reach the request service with tells it nothing, and
 /// says so as a thing not tried rather than a thing that failed.

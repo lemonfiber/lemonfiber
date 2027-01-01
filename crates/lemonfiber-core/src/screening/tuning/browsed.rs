@@ -2,19 +2,19 @@
 //! front door, on a pass sealing a session opened for that browser under a device id the
 //! core derives, and that pass renewed by the name the pass service knows it by.
 
-use crate::app::targets::Media;
 use crate::app::Ctx;
+use crate::app::targets::Media;
+use crate::error::Problem;
 use crate::error::codes::play::{NOT_A_DEVICE, PASSLESS, UNPLACED};
 use crate::error::household::Obstacle;
-use crate::error::Problem;
 use crate::model::TunedReport;
-use crate::pass::{renewed_as, Key, Session, Watching, NONCE_BYTES};
-use crate::ports::service::{joined, Failure, Member};
+use crate::pass::{Key, NONCE_BYTES, Session, Watching, renewed_as};
+use crate::ports::service::{Failure, Member, joined};
 
 use super::super::door;
 use super::super::tuned::{self, Browsed, Open};
 use super::super::{a_device, browser, refused, signed_in, signed_in_as};
-use super::{allowed, failed, no_live_tv, unlocated, watching, KEYLESS, UNRENEWED};
+use super::{KEYLESS, UNRENEWED, allowed, failed, no_live_tv, unlocated, watching};
 
 /// Open `channel`'s live stream for `member`'s browser `device`, and answer where its
 /// transcoded playlist is served at the stack's front door, on a pass sealing a session

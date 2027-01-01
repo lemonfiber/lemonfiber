@@ -4,11 +4,11 @@ use std::net::Ipv4Addr;
 use std::time::Duration;
 
 use super::super::acting::served;
-use super::super::drawing::{prepared, Drawing};
+use super::super::drawing::{Drawing, prepared};
 use super::super::record::{self, Holder};
-use super::super::tests::{desktop, given, keep, kept, machine, Ports, GATEWAY};
-use super::super::{opening, Door, Keeping};
-use super::{looked, Look, Standing, LET_GO, LOOK, WAKE};
+use super::super::tests::{GATEWAY, Ports, desktop, given, keep, kept, machine};
+use super::super::{Door, Keeping, opening};
+use super::{LET_GO, LOOK, Look, Standing, WAKE, looked};
 use crate::app::Ctx;
 use crate::platform::Environment;
 
@@ -168,9 +168,11 @@ async fn an_address_not_there_yet_is_tried_again_until_it_is() {
     let _job = Keeping::beside(ctx.clone(), Holder::Metrics);
     tokio::time::sleep(TWO_LOOKS).await;
     assert!(ports.ours().is_empty());
-    assert!(kept(&ctx)
-        .refused
-        .is_some_and(|why| why.contains("not an address of this machine")));
+    assert!(
+        kept(&ctx)
+            .refused
+            .is_some_and(|why| why.contains("not an address of this machine"))
+    );
 
     ports.astray(false);
     tokio::time::sleep(TWO_LOOKS).await;
@@ -223,14 +225,20 @@ fn each_change_worth_saying_is_said() {
     let (ctx, _ports) = desktop("said");
     let at = (Ipv4Addr::LOCALHOST, 20_001).into();
     assert!(super::line(&ctx, &Look::Here(at)).is_some_and(|line| line.contains("20001")));
-    assert!(super::line(&ctx, &Look::Refused("why".to_owned()))
-        .is_some_and(|line| line.ends_with("why")));
+    assert!(
+        super::line(&ctx, &Look::Refused("why".to_owned()))
+            .is_some_and(|line| line.ends_with("why"))
+    );
     assert_eq!(super::line(&ctx, &Look::Unwanted), None);
     keep(&ctx, &mut |kept| kept.by = Some(Holder::Act));
-    assert!(super::line(&ctx, &Look::Elsewhere)
-        .is_some_and(|line| line.contains("another lemonfiber command")));
+    assert!(
+        super::line(&ctx, &Look::Elsewhere)
+            .is_some_and(|line| line.contains("another lemonfiber command"))
+    );
     keep(&ctx, &mut |kept| kept.by = Some(Holder::Metrics));
-    assert!(super::line(&ctx, &Look::Elsewhere).is_some_and(|line| line.contains("metrics scrape")));
+    assert!(
+        super::line(&ctx, &Look::Elsewhere).is_some_and(|line| line.contains("metrics scrape"))
+    );
 }
 
 /// What the run that keeps it served asks at each wake: a stack that needs it no more has
@@ -273,11 +281,13 @@ fn drawing(named: &str, ports: &Ports) -> Ctx {
     let drawing = crate::test_support::contracted("drawing", "drawer", "metrics.render");
     let _ = register.record(drawing);
     let path = record::at(&ctx).unwrap_or_default();
-    assert!(std::fs::write(
-        path.with_file_name(crate::config::paths::PLUGINS),
-        register.to_json().unwrap_or_default(),
-    )
-    .is_ok());
+    assert!(
+        std::fs::write(
+            path.with_file_name(crate::config::paths::PLUGINS),
+            register.to_json().unwrap_or_default(),
+        )
+        .is_ok()
+    );
     let dir = path.parent().unwrap_or(&path);
     let paths = crate::config::paths::Paths::at(dir, dir);
     ctx.surrounded_by(crate::config::Surroundings {

@@ -3,11 +3,11 @@
 use std::path::{Component, Path};
 
 use lemonfiber_manifest::container::egressed::{is_host, wildcard_suffix};
-use lemonfiber_manifest::container::{is_variable, UserMode, MEDIA, RESERVED, UNVARIABLE};
+use lemonfiber_manifest::container::{MEDIA, RESERVED, UNVARIABLE, UserMode, is_variable};
 
+use crate::Violation;
 use crate::schema::{Manifest, Service};
 use crate::standing_in::beneath;
-use crate::Violation;
 
 /// Whether each host `service` names a stand-in for is a DNS name, or `*.` before one, that
 /// no party and no service of the plugin answers to, its file a path beneath the plugin's
@@ -56,13 +56,13 @@ pub(super) fn stood(manifest: &Manifest, service: &Service, found: &mut Vec<Viol
             });
         }
     }
-    if let Some(trusts) = &service.trusts {
-        if !absolute(trusts) {
-            found.push(Violation {
-                location: format!("service {}.trusts", service.id),
-                message: format!("is {trusts}, which is not an absolute path inside the container"),
-            });
-        }
+    if let Some(trusts) = &service.trusts
+        && !absolute(trusts)
+    {
+        found.push(Violation {
+            location: format!("service {}.trusts", service.id),
+            message: format!("is {trusts}, which is not an absolute path inside the container"),
+        });
     }
 }
 

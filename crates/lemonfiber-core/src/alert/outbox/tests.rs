@@ -1,4 +1,4 @@
-use super::{Outbox, KEPT};
+use super::{KEPT, Outbox};
 use crate::alert::{Alert, Moment};
 use crate::error::{Remedy, Severity};
 

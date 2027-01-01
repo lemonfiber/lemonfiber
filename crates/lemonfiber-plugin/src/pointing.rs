@@ -132,12 +132,12 @@ fn unescaped(token: &str) -> Result<String, Malformed> {
                 return Err(Malformed(format!(
                     "{token} carries ~{next}, and the only escapes are ~0 for a tilde and \
                      ~1 for a slash"
-                )))
+                )));
             }
             None => {
                 return Err(Malformed(format!(
                     "{token} ends in a \"~\", which begins an escape and finishes none"
-                )))
+                )));
             }
         }
     }

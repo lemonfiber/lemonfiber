@@ -13,8 +13,8 @@ use lemonfiber_fixtures::support::Reporting;
 use super::super::adapted::KEY;
 use super::super::context::{a_context, unguarded_embedded, unguarded_stack};
 use super::{
-    both_installed, moved, with_decline, with_gate, Decline, Gate, Serving, BOTH, DECLINE, GATE,
-    PAGE,
+    BOTH, DECLINE, Decline, GATE, Gate, PAGE, Serving, both_installed, moved, with_decline,
+    with_gate,
 };
 
 /// A route to the media server under `path`, admitting `tokens`.
@@ -86,14 +86,16 @@ fn unkeyed(capability: &str, major: u32, operation: &str) -> Request {
 async fn the_gate_admits_what_it_was_told_and_reads_its_record_after_a_point() {
     let gate = Gate::admitting(vec![route("media", &[])]).recording(vec![entry(3), entry(4)]);
 
-    assert!(gate
-        .admit_tokens("media", &["one".to_owned()])
-        .await
-        .is_ok());
-    assert!(gate
-        .admit_tokens("films", &["one".to_owned()])
-        .await
-        .is_err());
+    assert!(
+        gate.admit_tokens("media", &["one".to_owned()])
+            .await
+            .is_ok()
+    );
+    assert!(
+        gate.admit_tokens("films", &["one".to_owned()])
+            .await
+            .is_err()
+    );
     assert_eq!(gate.tokens("media"), Some(vec!["one".to_owned()]));
     assert_eq!(gate.tokens("films"), None);
     assert_eq!(
@@ -312,13 +314,16 @@ fn both_guards_move_in_as_their_plugins_with_their_keys() {
             .unwrap_or_default();
     assert_eq!(held, installed);
     for guard in BOTH {
-        assert!(guard
-            .key_at(&ctx)
-            .is_some_and(|key| std::fs::read_to_string(key).is_ok_and(|held| held == KEY)));
+        assert!(
+            guard
+                .key_at(&ctx)
+                .is_some_and(|key| std::fs::read_to_string(key).is_ok_and(|held| held == KEY))
+        );
     }
-    assert!(GATE
-        .digest()
-        .is_some_and(|digest| digest.starts_with("sha256:")));
+    assert!(
+        GATE.digest()
+            .is_some_and(|digest| digest.starts_with("sha256:"))
+    );
     assert!(GATE.listens().is_some());
     assert_ne!(GATE.contract(), 0);
 }
@@ -353,8 +358,9 @@ fn a_stack_without_its_guards_declares_neither() {
             .map(|manifest| manifest.services.into_iter().map(|one| one.id).collect())
             .unwrap_or_default();
         assert!(!declared.is_empty());
-        assert!(BOTH
-            .iter()
-            .all(|guard| !declared.iter().any(|id| id == guard.plugin)));
+        assert!(
+            BOTH.iter()
+                .all(|guard| !declared.iter().any(|id| id == guard.plugin))
+        );
     }
 }

@@ -7,10 +7,10 @@ use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::support::Keyed;
 
 use super::{
-    answering, asked_at, claiming, claiming_from, entered, minted, stopped_the_part, CLAIM, OWNER,
-    READY,
+    CLAIM, OWNER, READY, answering, asked_at, claiming, claiming_from, entered, minted,
+    stopped_the_part,
 };
-use crate::app::{dispatch, Command, Outcome};
+use crate::app::{Command, Outcome, dispatch};
 use crate::error::codes::life::{UNCLAIMED_RUNNING, UNCLAIMED_STOPPED};
 use crate::ports::process::Output;
 

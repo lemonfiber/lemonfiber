@@ -1,7 +1,7 @@
 use lemonfiber_manifest::Manifest;
 
 use super::{
-    distance, everything, nearest, resolve, Diagnose, Dropped, Failure, Footprint, Plan, Protocol,
+    Diagnose, Dropped, Failure, Footprint, Plan, Protocol, distance, everything, nearest, resolve,
 };
 use crate::config::Protocols;
 use crate::error::{Severity, State};
@@ -346,12 +346,12 @@ fn a_plan_knows_when_it_is_empty() {
 #[test]
 fn a_mistyped_form_is_answered_with_the_one_that_was_meant() {
     assert_eq!(
-            offered(&["moovies"]).as_deref(),
-            Some(
-                "Did you mean movies? The rest are: search, dl, hunt, tv, music, books, auto, library, full, proxy"
-            ),
-            "the guess leads, and is not also listed among what is left"
-        );
+        offered(&["moovies"]).as_deref(),
+        Some(
+            "Did you mean movies? The rest are: search, dl, hunt, tv, music, books, auto, library, full, proxy"
+        ),
+        "the guess leads, and is not also listed among what is left"
+    );
 }
 
 #[test]

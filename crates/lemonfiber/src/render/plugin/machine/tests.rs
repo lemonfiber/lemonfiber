@@ -277,9 +277,11 @@ fn the_forms_a_plugin_waits_for_are_said() {
     for said in [installs(&installed).text(), installs(&updated).text()] {
         assert!(said.contains(line), "{said}");
     }
-    assert!(!installs(&moving(true, None, None))
-        .text()
-        .contains("None of its forms"));
+    assert!(
+        !installs(&moving(true, None, None))
+            .text()
+            .contains("None of its forms")
+    );
 }
 
 /// What asking the egress guard to hold its control credential came to is said on an
@@ -306,9 +308,11 @@ fn a_guard_restarted_to_take_up_its_control_credential_is_said_to_have_been() {
     for text in [installing, updating] {
         assert!(text.contains(said), "{text}");
     }
-    assert!(!installs(&moving(true, None, None))
-        .text()
-        .contains("control credential"));
+    assert!(
+        !installs(&moving(true, None, None))
+            .text()
+            .contains("control credential")
+    );
 }
 
 mod installed;
@@ -353,15 +357,17 @@ fn a_starting_files_placeholders_are_drawn_and_an_updates_changed_ones_set_side_
         assert!(said.contains(line), "{line}: {said}");
     }
 
-    if let Some(update) = report.update.as_mut() {
-        if let Some(file) = update.reshipped.first_mut() {
-            file.becomes = Vec::new();
-        }
+    if let Some(update) = report.update.as_mut()
+        && let Some(file) = update.reshipped.first_mut()
+    {
+        file.becomes = Vec::new();
     }
     assert!(installs(&report).text().contains("now: no placeholder"));
-    assert!(!installs(&moving(false, None, None))
-        .text()
-        .contains("naming secrets differently"));
+    assert!(
+        !installs(&moving(false, None, None))
+            .text()
+            .contains("naming secrets differently")
+    );
 }
 
 /// What a service wrote last is drawn beneath the proof that asked it, a line each, with

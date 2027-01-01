@@ -65,9 +65,11 @@ fn a_plugin_that_is_behind_is_named_with_the_command_that_updates_it() {
         remedy.and_then(|remedy| remedy.detail.as_deref()),
         Some("lemonfiber plugin update a-plugin")
     );
-    assert!(problem
-        .detail
-        .is_some_and(|detail| detail.contains("a.contract@1 at minor 0")));
+    assert!(
+        problem
+            .detail
+            .is_some_and(|detail| detail.contains("a.contract@1 at minor 0"))
+    );
 }
 
 #[test]
@@ -325,9 +327,10 @@ fn a_candidate_answered_without_approximate_is_held_as_itself_and_written_withou
         serde_json::to_value(&candidate).is_ok_and(|written| written.get("approximate").is_none())
     );
     assert!(told.as_ref().is_ok_and(|told| told.approximate));
-    assert!(told
-        .and_then(serde_json::to_value)
-        .is_ok_and(|written| written.get("approximate") == Some(&derived)));
+    assert!(
+        told.and_then(serde_json::to_value)
+            .is_ok_and(|written| written.get("approximate") == Some(&derived))
+    );
 }
 
 fn radarr() -> super::Endpoint {
@@ -350,8 +353,8 @@ fn withheld(rendered: &[String]) {
 #[test]
 fn a_link_to_a_service_is_debugged_without_its_key() {
     use super::{MediaServerLink, Profiled, Watched};
-    use crate::media::preset::Preset;
     use crate::media::Kind;
+    use crate::media::preset::Preset;
 
     withheld(&[
         format!(

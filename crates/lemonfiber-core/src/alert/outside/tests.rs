@@ -4,7 +4,7 @@ use super::{Named, Outside, UNWORDED};
 use crate::alert::{Alert, Moment};
 use crate::app::Ctx;
 use crate::test_support::adapted::installed_parts;
-use crate::test_support::every_alert::{kinds, naming, NAMES};
+use crate::test_support::every_alert::{NAMES, kinds, naming};
 use crate::test_support::{a_context, parts_recorded};
 
 /// The most bytes ntfy takes as a message: one of 4096 is a file beside the message on a

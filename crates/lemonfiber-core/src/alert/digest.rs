@@ -26,7 +26,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use super::{is_ours, Alert, Moment, Wants};
+use super::{Alert, Moment, Wants, is_ours};
 use crate::condition::Condition;
 use crate::error::Severity;
 use crate::health::Reach;

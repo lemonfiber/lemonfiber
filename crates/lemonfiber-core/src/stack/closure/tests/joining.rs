@@ -3,8 +3,8 @@
 
 use lemonfiber_manifest::Manifest;
 
-use super::super::{everything, joined, resolve, Joining, Plan, Vanished};
-use super::{named, STACK};
+use super::super::{Joining, Plan, Vanished, everything, joined, resolve};
+use super::{STACK, named};
 use crate::config::Protocols;
 
 /// A plugin bringing one service, joining `forms`.
@@ -35,9 +35,10 @@ fn a_plugins_profile_joins_the_closure_of_each_form_it_names() {
     let comics = [plugin("komga", &["books", "full"])];
     for form in ["books", "full"] {
         let plan = planned(&[form], &comics);
-        assert!(plan
-            .as_ref()
-            .is_some_and(|plan| plan.profiles.contains("plugin-komga")));
+        assert!(
+            plan.as_ref()
+                .is_some_and(|plan| plan.profiles.contains("plugin-komga"))
+        );
         assert!(plan.is_some_and(|plan| plan.services.last().map(String::as_str) == Some("komga")));
     }
 }
@@ -45,10 +46,11 @@ fn a_plugins_profile_joins_the_closure_of_each_form_it_names() {
 #[test]
 fn a_plugin_none_of_whose_forms_is_named_does_not_run() {
     let plan = planned(&["tv"], &[plugin("komga", &["books"])]);
-    assert!(plan
-        .as_ref()
-        .is_some_and(|plan| !plan.profiles.contains("plugin-komga")
-            && !plan.services.iter().any(|service| service == "komga")));
+    assert!(
+        plan.as_ref()
+            .is_some_and(|plan| !plan.profiles.contains("plugin-komga")
+                && !plan.services.iter().any(|service| service == "komga"))
+    );
     assert!(plan.is_some_and(|plan| plan.vanished.is_empty()));
 }
 
@@ -58,9 +60,10 @@ fn naming_no_form_runs_every_plugin_naming_a_declared_form() {
         &[],
         &[plugin("komga", &["books"]), plugin("ghost", &["cartoons"])],
     );
-    assert!(plan
-        .as_ref()
-        .is_some_and(|plan| plan.profiles.contains("plugin-komga")));
+    assert!(
+        plan.as_ref()
+            .is_some_and(|plan| plan.profiles.contains("plugin-komga"))
+    );
     assert!(plan.is_some_and(|plan| !plan.profiles.contains("plugin-ghost")));
 }
 
@@ -86,9 +89,10 @@ fn a_form_the_stack_no_longer_declares_is_named_with_its_plugin() {
             },
         ])
     );
-    assert!(plan
-        .as_ref()
-        .is_some_and(|plan| plan.profiles.contains("plugin-komga")));
+    assert!(
+        plan.as_ref()
+            .is_some_and(|plan| plan.profiles.contains("plugin-komga"))
+    );
     assert!(plan.is_some_and(|plan| !plan.profiles.contains("plugin-ghost")));
 }
 
@@ -104,10 +108,11 @@ fn a_plugin_whose_record_kept_no_forms_joins_every_form() {
 fn a_plugin_runs_with_the_forms_the_last_start_ran() {
     let manifest = Manifest::from_toml(STACK).ok();
     let comics = plugin("komga", &["books"]);
-    assert!(manifest.as_ref().is_some_and(|manifest| comics
-        .runs_with(&named(&["books", "tv"]), manifest)
-        && !comics.runs_with(&named(&["tv"]), manifest)
-        && comics.runs_with(&[], manifest)));
+    assert!(manifest.as_ref().is_some_and(|manifest| {
+        comics.runs_with(&named(&["books", "tv"]), manifest)
+            && !comics.runs_with(&named(&["tv"]), manifest)
+            && comics.runs_with(&[], manifest)
+    }));
 }
 
 #[test]

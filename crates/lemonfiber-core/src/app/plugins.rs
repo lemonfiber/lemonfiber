@@ -122,8 +122,8 @@ mod updating;
 pub(crate) mod writing;
 
 pub use moving_in::MoveOffered;
-pub(crate) use offering::{all_approved, none_stray};
 pub use offering::{Consent, Inputs};
+pub(crate) use offering::{all_approved, none_stray};
 pub use refusals::REFUSALS;
 
 /// What is asked about the plugins on this machine.

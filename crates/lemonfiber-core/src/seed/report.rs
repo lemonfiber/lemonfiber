@@ -4,7 +4,7 @@
 //! wiring itself so that what is *said* about a connection has one definition rather
 //! than one per operation.
 
-use super::{client_field, Baselines, DownloadClient, Failure};
+use super::{Baselines, DownloadClient, Failure, client_field};
 use serde::Serialize;
 
 use crate::instant::Instant;
@@ -476,9 +476,7 @@ pub(super) fn record_outcome(
         baselines
             .records
             .record(service, &field, &want.category.value, at);
-    } else if adopting {
-        if let Some(value) = found {
-            baselines.records.adopt(service, &field, value, at);
-        }
+    } else if adopting && let Some(value) = found {
+        baselines.records.adopt(service, &field, value, at);
     }
 }

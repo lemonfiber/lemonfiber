@@ -7,7 +7,7 @@ use std::time::Duration;
 use lemonfiber_fixtures::support::Reporting;
 use lemonfiber_ports::docker::{Health, Lifecycle};
 
-use super::{answering, asked_at, claiming_over, entered, CLAIM, PLUGIN};
+use super::{CLAIM, PLUGIN, answering, asked_at, claiming_over, entered};
 use crate::error::codes::life::UNCLAIMED_STOPPED;
 
 /// The answering plugin with a second service held back for the same key, which nothing

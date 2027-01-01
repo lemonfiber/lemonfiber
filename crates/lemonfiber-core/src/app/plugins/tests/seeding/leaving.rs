@@ -2,7 +2,7 @@
 //! is left in a file of the plugin's or in a container that runs.
 
 use super::*;
-use crate::app::putting_back::{undo, Reversal};
+use crate::app::putting_back::{Reversal, undo};
 
 /// The television curator's key, which crosses to the plugin.
 const CROSSED: &str = "series-key";

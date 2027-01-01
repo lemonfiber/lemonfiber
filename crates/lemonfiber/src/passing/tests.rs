@@ -1,13 +1,13 @@
 use std::process::ExitCode;
 
 use lemonfiber_core::pass::{
-    renewed_as, Confirmed, File, ItemPath, Key, LivePath, Paths, Renewals, Renewed, Session,
-    FORWARDED, KEY_BYTES, NONCE_BYTES, PATH, SESSION,
+    Confirmed, FORWARDED, File, ItemPath, KEY_BYTES, Key, LivePath, NONCE_BYTES, PATH, Paths,
+    Renewals, Renewed, SESSION, Session, renewed_as,
 };
 use lemonfiber_fixtures::scratch::Scratch;
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 
-use super::{answered, answering, compiled, serve, texts, Held};
+use super::{Held, answered, answering, compiled, serve, texts};
 
 /// The key and the live-stream paths under `config`, as the service compiles them.
 fn held(config: &std::path::Path) -> Result<Held, String> {
@@ -164,14 +164,18 @@ fn files_the_service_cannot_read_are_named() {
         unreadable_key.contains(File::Key.name()),
         "{unreadable_key}"
     );
-    assert!(held(unmatchable.path())
-        .err()
-        .is_some_and(|why| why.contains("cannot be matched with")));
+    assert!(
+        held(unmatchable.path())
+            .err()
+            .is_some_and(|why| why.contains("cannot be matched with"))
+    );
     let renewals_unreadable = configured("pass-renewals-unreadable");
     let _ = std::fs::create_dir(renewals_unreadable.path().join(File::Renewals.name()));
-    assert!(held(renewals_unreadable.path())
-        .err()
-        .is_some_and(|why| why.contains(File::Renewals.name())));
+    assert!(
+        held(renewals_unreadable.path())
+            .err()
+            .is_some_and(|why| why.contains(File::Renewals.name()))
+    );
 }
 
 #[tokio::test]
@@ -256,10 +260,12 @@ fn an_item_pass_is_answered_with_its_session_in_the_one_header_and_a_live_pass_w
             .and_then(|value| value.to_str().ok()),
         Some(session.token.as_str())
     );
-    assert!(opened
-        .headers()
-        .get(SESSION)
-        .is_some_and(axum::http::HeaderValue::is_sensitive));
+    assert!(
+        opened
+            .headers()
+            .get(SESSION)
+            .is_some_and(axum::http::HeaderValue::is_sensitive)
+    );
     assert_eq!(elsewhere.status(), 403);
     assert!(elsewhere.headers().get(SESSION).is_none());
     assert_eq!(live.status(), 204);

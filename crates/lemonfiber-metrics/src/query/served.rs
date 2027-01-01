@@ -6,7 +6,7 @@ use std::fmt::Write as _;
 use std::num::IntErrorKind;
 
 use super::binary::go_quote;
-use super::value::{go_int64, INT64_LIMIT};
+use super::value::{INT64_LIMIT, go_int64};
 use super::{Answer, Fault, Query, Refused, Source};
 use crate::labels::Labels;
 
@@ -14,7 +14,7 @@ mod listing;
 #[cfg(test)]
 mod tests;
 
-pub use listing::{label_values, labels, series, Bounds, Listed};
+pub use listing::{Bounds, Listed, label_values, labels, series};
 
 /// The most whole seconds a time is read at either side of the epoch, so that its
 /// milliseconds are a whole number this side of overflowing.

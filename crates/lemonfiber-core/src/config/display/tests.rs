@@ -1,4 +1,4 @@
-use super::{in_full, shown_in_a_file, without_credentials, SHOWN};
+use super::{SHOWN, in_full, shown_in_a_file, without_credentials};
 
 #[test]
 fn a_setting_on_the_list_is_displayed_and_one_beside_it_is_not() {

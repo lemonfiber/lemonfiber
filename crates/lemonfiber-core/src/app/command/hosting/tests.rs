@@ -1,4 +1,4 @@
-use super::{Hostable, HOSTABLE};
+use super::{HOSTABLE, Hostable};
 
 #[test]
 fn every_one_of_them_is_named_and_answers_to_its_name() {

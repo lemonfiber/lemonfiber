@@ -10,9 +10,9 @@
 
 use lemonfiber_contract::capabilities::indexer::{pull, search};
 
-use super::connecting::{from_its_end, pairings, Connection, Pairing};
 use super::Ctx;
-use crate::app::targets::{spoken, Spoken};
+use super::connecting::{Connection, Pairing, from_its_end, pairings};
+use crate::app::targets::{Spoken, spoken};
 use crate::ports::service::{AggregatorAt, AppSync as _, Failure, Protocol, PullsIndexers as _};
 use crate::wiring::{Filler, Fillers};
 
@@ -48,11 +48,9 @@ pub(super) async fn seed_aggregators(ctx: &Ctx, fillers: &Fillers) -> Vec<crate:
             continue;
         };
         let connection = connection(&asker.name);
-        if synced {
-            if let Some(left) = left_to_app_sync(ctx, fillers, &pairing).await {
-                wirings.extend(left.map(|state| crate::seed::Wiring::settled(connection, state)));
-                continue;
-            }
+        if synced && let Some(left) = left_to_app_sync(ctx, fillers, &pairing).await {
+            wirings.extend(left.map(|state| crate::seed::Wiring::settled(connection, state)));
+            continue;
         }
         if super::keys::keyed(pairing.filler).is_none() {
             wirings.push(crate::seed::Wiring::settled(

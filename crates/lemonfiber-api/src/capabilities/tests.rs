@@ -1,9 +1,9 @@
-use super::{declared, served_at, Standing};
+use super::{Standing, declared, served_at};
 use crate::admission::Caller;
-use crate::read::published::{Ruled, BESIDE};
-use lemonfiber_core::app::needing::{Needed, NEEDED};
+use crate::read::published::{BESIDE, Ruled};
+use lemonfiber_core::app::needing::{NEEDED, Needed};
 use lemonfiber_core::app::standing::{StackStanding, Unready, Unserved};
-use lemonfiber_core::config::{Settings, REACH_REGISTRY_KEY};
+use lemonfiber_core::config::{REACH_REGISTRY_KEY, Settings};
 use lemonfiber_core::keys::Scope;
 
 /// A key named for the integration that holds it, scoped to `scope`.
@@ -165,9 +165,11 @@ fn an_action_asking_an_operation_its_filler_does_not_declare_is_absent() {
             every_path().len() - 1,
             "{caller:?}"
         );
-        assert!(super::declared(&reaching(None), &caller)
-            .capabilities
-            .contains_key("/api/actions/device-approve"));
+        assert!(
+            super::declared(&reaching(None), &caller)
+                .capabilities
+                .contains_key("/api/actions/device-approve")
+        );
     }
 }
 

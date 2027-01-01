@@ -433,9 +433,11 @@ fn a_choice_under_an_overlay_names_it_as_unvetted() {
         said.contains("Unvetted: your overlay /srv/lemonfiber/overlay.yml"),
         "{said}"
     );
-    assert!(!substituted(&substituting(false, Vec::new()))
-        .text()
-        .contains("Unvetted"));
+    assert!(
+        !substituted(&substituting(false, Vec::new()))
+            .text()
+            .contains("Unvetted")
+    );
 }
 
 #[test]

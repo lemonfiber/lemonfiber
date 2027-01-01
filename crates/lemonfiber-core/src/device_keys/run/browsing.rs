@@ -1,18 +1,18 @@
 //! Every refusal a browser's device key and the authenticator metadata it is read against
 //! can meet, each in its own words.
 
+use crate::PRODUCT;
 use crate::error::codes::device::{
     BROWSER_ATTESTATION_UNVERIFIED, COUNT_DID_NOT_RISE, METADATA_DATED, METADATA_OLDER,
-    METADATA_UNVERIFIED, MODEL_COMPROMISED, MODEL_UNLISTED, NOT_ES256, NOT_METADATA,
-    NOT_THE_CONSOLE, NO_ATTACHMENT, NO_BROWSER_ATTESTATION, NO_METADATA, SYNCED_PASSKEY,
-    UNTRUSTED_MODEL, USER_NOT_VERIFIED,
+    METADATA_UNVERIFIED, MODEL_COMPROMISED, MODEL_UNLISTED, NO_ATTACHMENT, NO_BROWSER_ATTESTATION,
+    NO_METADATA, NOT_ES256, NOT_METADATA, NOT_THE_CONSOLE, SYNCED_PASSKEY, UNTRUSTED_MODEL,
+    USER_NOT_VERIFIED,
 };
 use crate::error::{Problem, Remedy};
-use crate::PRODUCT;
 
 use super::super::attestation::webauthn::Unmade;
 use super::super::authenticator::SETTING;
-use super::super::metadata::{Unread, SIGNER};
+use super::super::metadata::{SIGNER, Unread};
 
 /// Where the operator downloads the authenticator metadata file.
 pub const DOWNLOADED_FROM: &str = "https://mds3.fidoalliance.org/";

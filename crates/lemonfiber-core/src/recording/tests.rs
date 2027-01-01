@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use super::{leaves_this_machine, line, Recording};
+use super::{Recording, leaves_this_machine, line};
 use crate::ports::http::{Http, Method, Request};
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::ports::Stopped;

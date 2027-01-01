@@ -18,7 +18,7 @@ use std::collections::BTreeMap;
 use crate::condition::{Conditions, Fault};
 use crate::error::Severity;
 use crate::ports::service::Queued;
-use crate::queue::{category, Fetching, Importing, Item, Stall, Stuck, Thresholds};
+use crate::queue::{Fetching, Importing, Item, Stall, Stuck, Thresholds, category};
 
 /// The check prefix a stuck item's condition is filed under.
 pub const CHECK: &str = "queue";

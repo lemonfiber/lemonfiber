@@ -1,10 +1,10 @@
 use rcgen::PublicKeyData as _;
 
-use super::{algorithm, at, challenge_of, cose, made, Asked, Unmade};
+use super::{Asked, Unmade, algorithm, at, challenge_of, cose, made};
 use crate::device_keys::browser::{
-    certified, console, described, Format, Registration, CHALLENGE, CREDENTIAL, MODEL,
+    CHALLENGE, CREDENTIAL, Format, MODEL, Registration, certified, console, described,
 };
-use crate::device_keys::testing::{cbor, now, Authority};
+use crate::device_keys::testing::{Authority, cbor, now};
 use crate::device_keys::{Backing, PublicKey};
 
 #[test]

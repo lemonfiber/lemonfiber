@@ -2,7 +2,7 @@
 
 use lemonfiber_core::app::{Command, Exporting, Selecting, Surfacing};
 
-use super::super::{may, Door, Permitted};
+use super::super::{Door, Permitted, may};
 use super::{key, member};
 use crate::admission::Caller;
 

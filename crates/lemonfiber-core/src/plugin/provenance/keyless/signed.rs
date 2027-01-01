@@ -6,7 +6,7 @@ use serde::Deserialize;
 use x509_parser::prelude::{FromDer, X509Certificate};
 
 use super::logged::{promised, unarmoured};
-use super::{chained, decoded, hexed, made_by, named, Identity, Root};
+use super::{Identity, Root, chained, decoded, hexed, made_by, named};
 
 /// The kind and version of the log entry a cosign signature is entered as.
 const HASHED: (&str, &str) = ("hashedrekord", "0.0.1");

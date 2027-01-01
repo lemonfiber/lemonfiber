@@ -7,8 +7,8 @@
 //! loopback, answering `owner.claim` and `media.serve` over whatever transport the test
 //! scripts.
 
-pub use super::adapted::{claiming, held_by};
 use super::adapted::{Adapted, PORT};
+pub use super::adapted::{claiming, held_by};
 
 /// The plugin the listening server moved into.
 pub const PLUGIN: &str = "audiobookshelf";

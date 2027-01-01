@@ -7,7 +7,7 @@ use lemonfiber_contract::adapter::{UPSTREAM_PASSWORD, UPSTREAM_USERNAME};
 
 use super::super::served::POLL;
 use super::tapped::Tapped;
-use super::{filling, Asking, Reached};
+use super::{Asking, Reached, filling};
 use crate::ports::http::{Http, Response};
 
 impl Asking<'_> {
@@ -55,7 +55,7 @@ impl Asking<'_> {
                 left => {
                     return left
                         .map(|password| (password, tapped.heard()))
-                        .map_err(unfinished)
+                        .map_err(unfinished);
                 }
             }
         }

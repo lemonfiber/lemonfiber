@@ -27,8 +27,8 @@
 //! carried out.
 
 use crate::bandwidth::{
-    at_the_cap, in_force, weigh, Declared, Metered, Reached, Reading, Sharing, WhenExceeded,
-    NOTHING_MEASURED, NOTHING_TO_LIMIT, NO_ZONE,
+    Declared, Metered, NO_ZONE, NOTHING_MEASURED, NOTHING_TO_LIMIT, Reached, Reading, Sharing,
+    WhenExceeded, at_the_cap, in_force, weigh,
 };
 use crate::config::store;
 use crate::error::{Diagnose, Problem, Remedy};

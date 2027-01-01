@@ -1,6 +1,6 @@
 use super::{
     Addressee, Answered, Answers, Bound, BytePath, Declared, Held, InQuery, LivePath, Locations,
-    Naming, Ports, Presentation, Question, Statuses, Token, Undeclarable, MAY,
+    MAY, Naming, Ports, Presentation, Question, Statuses, Token, Undeclarable,
 };
 use crate::http::Method;
 

@@ -8,13 +8,13 @@ use std::sync::Arc;
 
 use axum::http::StatusCode;
 use lemonfiber_api::admission::Caller;
-use lemonfiber_api::jobs::{Jobs, Standing, A_JOB, FORGET};
+use lemonfiber_api::jobs::{A_JOB, FORGET, Jobs, Standing};
 use lemonfiber_core::app::{Command, QualityAction};
 use lemonfiber_core::ports::filesystem::Volume;
 
 use crate::idle::ctx;
-use crate::reading::{refused, Refusal};
-use crate::what_became_of_a_job::{at, minted, settled, there, watching, LOOKS, WATCH};
+use crate::reading::{Refusal, refused};
+use crate::what_became_of_a_job::{LOOKS, WATCH, at, minted, settled, there, watching};
 
 /// What a name this run never issued is answered with.
 fn absent() -> Option<String> {

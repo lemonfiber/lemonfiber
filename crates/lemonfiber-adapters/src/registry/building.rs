@@ -14,7 +14,7 @@ use lemonfiber_ports::http::Http;
 use lemonfiber_ports::registry::{Built, Image, Statement, Unanswerable};
 
 use super::served::{by_digest, json_by_digest};
-use super::{addressed, runs, ANYTHING, INDEXES, MANIFESTS};
+use super::{ANYTHING, INDEXES, MANIFESTS, addressed, runs};
 
 /// The most entries of an image index read.
 pub(crate) const MOST_ENTRIES: usize = 64;

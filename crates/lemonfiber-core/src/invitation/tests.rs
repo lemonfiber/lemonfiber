@@ -1,4 +1,4 @@
-use super::{closed, lapsed_unseen, offered, run_out, Offer, Offered, Offers, Seen};
+use super::{Offer, Offered, Offers, Seen, closed, lapsed_unseen, offered, run_out};
 use crate::accesses::judging::{Judged, Stand};
 use crate::accesses::{Access as Kept, Accesses, Chosen, OnRecord, Way};
 use crate::instant::Instant;

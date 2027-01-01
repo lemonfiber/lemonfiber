@@ -3,10 +3,10 @@
 use lemonfiber_contract::capabilities::identity::source;
 
 use super::pending::forgotten;
-use crate::app::targets::{recorded_secret, refused_now, replaced_secret, taken_now, MediaServer};
 use crate::app::Ctx;
-use crate::config::store::{withheld_text, REDACTED};
+use crate::app::targets::{MediaServer, recorded_secret, refused_now, replaced_secret, taken_now};
 use crate::config::MEDIA_SERVER_ADMIN_USER;
+use crate::config::store::{REDACTED, withheld_text};
 use crate::ports::service::{Failure, Signed};
 
 /// What setting the password in force on a media server again came to.

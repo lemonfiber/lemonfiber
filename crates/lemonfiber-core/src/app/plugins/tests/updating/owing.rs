@@ -3,11 +3,11 @@
 
 use std::sync::Arc;
 
-use lemonfiber_fixtures::support::{spoke, Recording};
+use lemonfiber_fixtures::support::{Recording, spoke};
 
 use super::super::{
-    answering, counted, installing, next, on, proving, reading, report, source, update, updating,
-    PROVING,
+    PROVING, answering, counted, installing, next, on, proving, reading, report, source, update,
+    updating,
 };
 
 /// An update to a version whose service is held back for a value only the operator gives

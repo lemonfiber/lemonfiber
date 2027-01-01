@@ -5,8 +5,8 @@ use lemonfiber_core::model::{
     Act, ActOutcome, ActTaken, HealRun, HealingSwitch, QueueHealth, Wedge, Wedged,
 };
 
-use super::news::moment;
 use super::Lines;
+use super::news::moment;
 
 /// Whether healing acts, what is wedged and why, what could not be reached, and what the
 /// newest runs did.

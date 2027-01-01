@@ -5,7 +5,7 @@ use crate::model::SettingsReport;
 use crate::plugin::{Holding, Installed};
 
 use super::changing::{self, Asked};
-use super::{restarting, Resolved};
+use super::{Resolved, restarting};
 
 pub(crate) async fn settings(ctx: &Ctx, asked: &Settling) -> Result<Outcome, Box<Problem>> {
     let asked = match asked {

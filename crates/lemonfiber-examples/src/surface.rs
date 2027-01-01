@@ -4,23 +4,23 @@ use std::net::{IpAddr, Ipv4Addr};
 use std::sync::Arc;
 use std::time::Duration;
 
-use axum::body::{to_bytes, Body};
-use axum::http::{header, Request, StatusCode};
 use axum::Router;
+use axum::body::{Body, to_bytes};
+use axum::http::{Request, StatusCode, header};
+use lemonfiber_api::events::Streaming;
 use lemonfiber_api::events::live::{Listening, Live};
 use lemonfiber_api::events::wire::BEAT_SAID;
-use lemonfiber_api::events::Streaming;
-use lemonfiber_api::guard::{Arrived, Binding, Token, TOKEN_HEADER};
+use lemonfiber_api::guard::{Arrived, Binding, TOKEN_HEADER, Token};
 use lemonfiber_api::jobs::Jobs;
-use lemonfiber_api::router::{routes, Own, Serving};
-use lemonfiber_core::app::admitting::AtHand;
+use lemonfiber_api::router::{Own, Serving, routes};
 use lemonfiber_core::app::Ctx;
+use lemonfiber_core::app::admitting::AtHand;
 use lemonfiber_core::model::kind;
 use lemonfiber_fixtures::ports::{Chance, Stopped};
 use serde_json::Value;
 use tower::ServiceExt as _;
 
-use crate::world::{World, AT};
+use crate::world::{AT, World};
 
 /// The port the surface is bound to, as every request names it.
 const PORT: u16 = 8471;

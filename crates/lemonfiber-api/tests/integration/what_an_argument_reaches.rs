@@ -15,8 +15,8 @@
 //! holding still.
 
 use crate::acting;
-use carriers::{command, naming, refusal, swept, SWEEPS};
-use lemonfiber_api::actions::{Arguments, Handed, Refused, OFFERED, TAKES_PASSWORD};
+use carriers::{SWEEPS, command, naming, refusal, swept};
+use lemonfiber_api::actions::{Arguments, Handed, OFFERED, Refused, TAKES_PASSWORD};
 use lemonfiber_core::app::{Command, Teardown, Waiting};
 
 #[test]

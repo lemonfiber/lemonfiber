@@ -111,13 +111,13 @@ impl TryFrom<Written> for Grant {
                 return Err(format!(
                     "the grant of {} is a service's and names no service",
                     written.credential
-                ))
+                ));
             }
             (Whose::Operator, Some(_)) => {
                 return Err(format!(
                     "the grant of {} is the operator's and names a service",
                     written.credential
-                ))
+                ));
             }
         };
         Ok(Self {

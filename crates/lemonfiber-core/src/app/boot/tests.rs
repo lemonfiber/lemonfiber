@@ -1,7 +1,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use super::{confirmed, on_battery_said, reported, waited, ALREADY_DONE, CHECK};
+use super::{ALREADY_DONE, CHECK, confirmed, on_battery_said, reported, waited};
 use crate::app::Ctx;
 use crate::autostart::Returning;
 use crate::condition::Fault;
@@ -9,12 +9,12 @@ use crate::config::{Protocols, Settings};
 use crate::error::{Problem, Severity};
 use crate::instant::Instant;
 use crate::model::LifecycleReport;
+use crate::ports::Narrator;
 use crate::ports::docker::{Health, Lifecycle};
 use crate::ports::machine::{Power, Started, Supply};
 use crate::ports::process::Output;
-use crate::ports::Narrator;
 use crate::test_support::Holds as _;
-use crate::test_support::{a_context, nowhere, refused, spoke, Reporting, Scripted};
+use crate::test_support::{Reporting, Scripted, a_context, nowhere, refused, spoke};
 use lemonfiber_fixtures::heard::Heard;
 use lemonfiber_fixtures::http::Fake;
 use lemonfiber_fixtures::scratch::Scratch;

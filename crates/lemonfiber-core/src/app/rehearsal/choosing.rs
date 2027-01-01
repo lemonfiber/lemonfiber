@@ -1,7 +1,7 @@
 //! What a rehearsal of a choice about how the media is held comes to: how good it is, the
 //! format music takes, and the subtitles beside it.
 
-use super::{reads, reports, Asked};
+use super::{Asked, reads, reports};
 use crate::app::{Command, SubtitlesAction};
 use crate::model::kind;
 

@@ -1,4 +1,4 @@
-use super::{beneath, endpoint_of, named_context, resolved, unverifiable, BENEATH_HOME};
+use super::{BENEATH_HOME, beneath, endpoint_of, named_context, resolved, unverifiable};
 use lemonfiber_fixtures::scratch::Scratch;
 use lemonfiber_ports::docker::{Origin, Reach, Target};
 use std::path::{Path, PathBuf};

@@ -7,7 +7,7 @@
 use std::collections::BTreeMap;
 
 use crate::certificate::stood_in;
-use crate::error::withheld::{is_secret, without_credentials, REDACTED as WITHHELD};
+use crate::error::withheld::{REDACTED as WITHHELD, is_secret, without_credentials};
 use crate::fence::Pass;
 use crate::plugin::program::Throwaway;
 use crate::plugin::standing_in::Stood;
@@ -107,14 +107,13 @@ impl Reached {
                     port,
                     answered: Some(answering.port()),
                 });
-                if let Some(trusts) = one.trusts.as_ref().filter(|_| one.stand_in.tls) {
-                    if !reached
+                if let Some(trusts) = one.trusts.as_ref().filter(|_| one.stand_in.tls)
+                    && !reached
                         .trusting
                         .iter()
                         .any(|(service, _)| *service == one.service)
-                    {
-                        reached.trusting.push((one.service.clone(), trusts.clone()));
-                    }
+                {
+                    reached.trusting.push((one.service.clone(), trusts.clone()));
                 }
             }
             reached.answering.push((tls, answering));

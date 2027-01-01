@@ -5,7 +5,7 @@ use std::path::Path;
 
 use lemonfiber_plugin::{Manifest, Service, Violation};
 
-use crate::plugin::program::{shipped, shipped_at, sourced, Starting, MOST_BYTES};
+use crate::plugin::program::{MOST_BYTES, Starting, shipped, shipped_at, sourced};
 
 /// What is wrong with any file a service of `manifest` is recorded over in place of a
 /// starting file: that its source at `root` ships none at the path, or that the file names a
@@ -34,7 +34,7 @@ fn replacing(manifest: &Manifest, service: &Service, root: &Path) -> Vec<Violati
             return vec![Violation {
                 location: table,
                 message,
-            }]
+            }];
         }
     };
     service

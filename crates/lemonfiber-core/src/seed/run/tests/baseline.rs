@@ -408,10 +408,12 @@ async fn a_reset_skips_a_curator_that_has_not_written_its_key() {
     let dir = lemonfiber_fixtures::scratch::Scratch::named("reset-noopen");
     let _ = std::fs::remove_dir_all(&dir);
     let ctx = reset_ctx(&dir, false, seeding_curated(Vec::new()));
-    assert!(super::super::reset_connections(&ctx, false)
-        .await
-        .0
-        .is_empty());
+    assert!(
+        super::super::reset_connections(&ctx, false)
+            .await
+            .0
+            .is_empty()
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -428,10 +430,12 @@ async fn a_reset_preview_passes_over_a_client_the_service_does_not_hold() {
             crate::ports::service::RegisteredClient,
         >::new())),
     );
-    assert!(super::super::reset_connections(&ctx, false)
-        .await
-        .0
-        .is_empty());
+    assert!(
+        super::super::reset_connections(&ctx, false)
+            .await
+            .0
+            .is_empty()
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -469,10 +473,12 @@ async fn a_reset_preview_reads_nothing_where_the_client_list_cannot_be_read() {
         true,
         clients_answering(crate::test_support::curators::unavailable()),
     );
-    assert!(super::super::reset_connections(&ctx, false)
-        .await
-        .0
-        .is_empty());
+    assert!(
+        super::super::reset_connections(&ctx, false)
+            .await
+            .0
+            .is_empty()
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -541,10 +547,12 @@ async fn a_reset_over_a_stack_that_cannot_be_read_puts_back_nothing() {
         .over(crate::test_support::nowhere())
         .build();
 
-    assert!(super::super::reset_connections(&ctx, true)
-        .await
-        .0
-        .is_empty());
+    assert!(
+        super::super::reset_connections(&ctx, true)
+            .await
+            .0
+            .is_empty()
+    );
 }
 
 #[tokio::test]

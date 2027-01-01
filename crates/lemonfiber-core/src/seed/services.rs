@@ -5,8 +5,8 @@
 //! a client.
 
 use super::{
-    observe_or_skip, observe_or_untold, same_base_url, unreached, wire_one, AppSync, Application,
-    Journal, Naming, Requests, State, Wiring, ADMIN,
+    ADMIN, AppSync, Application, Journal, Naming, Requests, State, Wiring, observe_or_skip,
+    observe_or_untold, same_base_url, unreached, wire_one,
 };
 use crate::instant::Instant;
 use crate::ports::media::Kind;
@@ -19,10 +19,10 @@ mod administering;
 mod handing;
 mod telling;
 
-pub use administering::{wire_media_server_admin, Keep, Left};
+pub use administering::{Keep, Left, wire_media_server_admin};
 pub use handing::{Carried, Handing};
 pub use telling::wire_household_telling;
-pub(crate) use telling::{observed_telling, said, wanted_telling, TELLING};
+pub(crate) use telling::{TELLING, observed_telling, said, wanted_telling};
 
 /// Hand the request service the curators that fulfil what the household asks for.
 ///
@@ -421,10 +421,8 @@ async fn configure_requests(
     handing: &dyn Handing,
     rehearsing: bool,
 ) -> State {
-    if !rehearsing {
-        if let Err(failure) = requests.establish(source).await {
-            return unestablished(&failure, source);
-        }
+    if !rehearsing && let Err(failure) = requests.establish(source).await {
+        return unestablished(&failure, source);
     }
     let initialized = match requests.initialized().await {
         Ok(done) => done,

@@ -35,14 +35,14 @@
 //! needs to offer and the run waits for it, which is what the other three flows
 //! already do.
 
-use lemonfiber_api::actions::{named, Arguments};
-use lemonfiber_api::jobs::{leased, Lease};
+use lemonfiber_api::actions::{Arguments, named};
+use lemonfiber_api::jobs::{Lease, leased};
 use lemonfiber_core::app::Command;
 use lemonfiber_core::walkthrough::Line as Step;
 
 use super::chooser::{Chooser, Listed};
 use super::offer::{Choice, Fills, Over, Taken};
-use super::reading::{moved, Reading};
+use super::reading::{Reading, moved};
 use super::{Asked, Press, Stage, Wanted};
 use crate::render::walkthrough::{is_worth_saying, spoken};
 
@@ -326,16 +326,16 @@ pub(super) fn keeping(
     mut said: Option<Reading>,
     press: &Press,
 ) -> Wanted {
-    if let Some(reading) = said.as_mut() {
-        if moved(reading, press) {
-            *stage = Stage::Keeping {
-                lasting,
-                named,
-                ends,
-                said,
-            };
-            return Wanted::Nothing;
-        }
+    if let Some(reading) = said.as_mut()
+        && moved(reading, press)
+    {
+        *stage = Stage::Keeping {
+            lasting,
+            named,
+            ends,
+            said,
+        };
+        return Wanted::Nothing;
     }
     if ends && matches!(*press, Press::Abandon) {
         *stage = Stage::Came(Reading::of(vec![LET_GO.to_owned()]));

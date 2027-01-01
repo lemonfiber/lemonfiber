@@ -5,11 +5,11 @@ use std::sync::{Arc, Mutex};
 
 use lemonfiber_fixtures::heard::Heard;
 use lemonfiber_fixtures::networked::Networked;
-use lemonfiber_fixtures::support::{spoke, Recording};
+use lemonfiber_fixtures::support::{Recording, spoke};
 
 use super::sweeping::{machine_running, running};
 use crate::app::Command;
-use crate::listener::{tests::Ports, HOSTED};
+use crate::listener::{HOSTED, tests::Ports};
 use crate::platform::Environment;
 
 #[tokio::test]

@@ -26,7 +26,7 @@ use std::path::{Path, PathBuf};
 use lemonfiber_core::config::{Protocols, Settings};
 use lemonfiber_core::platform::Environment;
 use lemonfiber_core::stack::closure::resolve;
-use lemonfiber_core::stack::compose::{build, Action};
+use lemonfiber_core::stack::compose::{Action, build};
 use lemonfiber_manifest::Manifest;
 
 /// The stack this repository carries.

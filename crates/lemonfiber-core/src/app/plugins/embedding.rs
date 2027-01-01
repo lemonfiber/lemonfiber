@@ -8,9 +8,9 @@
 use std::path::{Path, PathBuf};
 
 use futures_util::future::BoxFuture;
-use lemonfiber_bundled::{Pinned, Stage, PINNED};
+use lemonfiber_bundled::{PINNED, Pinned, Stage};
 
-use super::{fetching, Consent, Errand, Installs, Register};
+use super::{Consent, Errand, Installs, Register, fetching};
 use crate::app::Ctx;
 use crate::error::{Diagnose as _, Problem};
 

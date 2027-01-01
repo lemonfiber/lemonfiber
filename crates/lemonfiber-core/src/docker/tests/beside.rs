@@ -2,7 +2,7 @@ use lemonfiber_manifest::Criticality;
 
 use super::{container, manifest};
 use crate::config::Protocols;
-use crate::docker::{survey_beside, undeclared_beside, Halted, State};
+use crate::docker::{Halted, State, survey_beside, undeclared_beside};
 use crate::plugin::{Beside, Profiled};
 use crate::ports::docker::{Health, Lifecycle};
 use lemonfiber_fixtures::stack::LIBRARY;

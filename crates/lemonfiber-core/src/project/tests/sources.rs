@@ -1,7 +1,7 @@
 use lemonfiber_manifest::container::Mount;
 
 use super::super::document::{sources, started_with};
-use super::super::{generated, Reading};
+use super::super::{Reading, generated};
 use crate::test_support::{a_placed, an_installed};
 use crate::wiring::Chosen;
 

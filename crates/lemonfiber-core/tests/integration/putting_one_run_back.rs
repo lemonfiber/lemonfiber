@@ -15,15 +15,15 @@ use std::sync::Arc;
 
 use crate::common;
 use lemonfiber_core::app::putting_back::Agreed;
-use lemonfiber_core::app::{dispatch, Command, Ctx, Outcome};
-use lemonfiber_core::config::paths::Paths;
+use lemonfiber_core::app::{Command, Ctx, Outcome, dispatch};
 use lemonfiber_core::config::Settings;
+use lemonfiber_core::config::paths::Paths;
 use lemonfiber_core::instant::Instant;
 use lemonfiber_core::journal::{Change, Kind};
 use lemonfiber_core::repair::run::{Left, Reversal};
 use lemonfiber_fixtures::files::Files;
 use lemonfiber_fixtures::http::Fake;
-use lemonfiber_testing::curators::{curating, taken, TELEVISION};
+use lemonfiber_testing::curators::{TELEVISION, curating, taken};
 
 /// The operation a first-run wizard records its work under.
 const SEED: &str = "seed";
@@ -755,9 +755,10 @@ async fn a_run_that_minted_a_key_goes_back_by_revoking_it() {
     let kept = lemonfiber_core::keys::run::at(&ctx)
         .and_then(|path| lemonfiber_core::keys::Kept::at(&path).ok())
         .unwrap_or_default();
-    assert!(kept
-        .named("ha")
-        .is_some_and(lemonfiber_core::keys::Record::is_revoked));
+    assert!(
+        kept.named("ha")
+            .is_some_and(lemonfiber_core::keys::Record::is_revoked)
+    );
     let recorded = lemonfiber_core::app::recover::journal_at(&paths(&root).journal()).ok();
     assert!(
         recorded.is_some_and(|journal| journal.changes().iter().any(|change| matches!(

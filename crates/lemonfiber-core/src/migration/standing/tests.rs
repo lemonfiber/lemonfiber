@@ -1,6 +1,6 @@
 use super::{conflicts, here, taken, unsupported};
-use crate::migration::tests::{container, ours, running};
 use crate::migration::Ours;
+use crate::migration::tests::{container, ours, running};
 use crate::model::{Location, OccupantReport};
 use crate::ports::docker::Lifecycle;
 

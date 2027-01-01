@@ -14,7 +14,7 @@ use std::net::{IpAddr, Ipv4Addr};
 use std::time::Duration;
 
 use super::{GRANTED, HOLDS};
-use crate::app::engine::registry::{one_off, Fetching};
+use crate::app::engine::registry::{Fetching, one_off};
 use crate::plugin::program::MEBIBYTE;
 use crate::ports::program::{Bound, Ended, Joined, Program, Ran, Run};
 use crate::project::entry::{DROPPED, PROCESSES, SECURITY};

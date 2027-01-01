@@ -7,8 +7,8 @@ use crate::app::Command;
 /// key it would refuse, and a mint cannot, because a key is its secret.
 #[test]
 fn asking_the_keys_rehearses_as_each_request_is() {
-    use crate::keys::run::Asked as Keyed;
     use crate::keys::Minter;
+    use crate::keys::run::Asked as Keyed;
     let list = Command::Keys(Keyed::List {
         by: Minter::Operator,
     })

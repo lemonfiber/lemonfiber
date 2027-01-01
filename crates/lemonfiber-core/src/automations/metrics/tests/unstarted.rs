@@ -2,13 +2,13 @@
 
 use std::sync::Arc;
 
-use super::super::{answered, targets, MetricsAction};
+use super::super::{MetricsAction, answered, targets};
 use crate::app::Ctx;
 use crate::autostart::run::{load, save};
 use crate::config::{Protocols, Settings};
 use crate::error::codes::metrics::NO_SUCH_DASHBOARD;
 use crate::ports::docker::{Health, Lifecycle};
-use crate::test_support::{a_context, Reporting};
+use crate::test_support::{Reporting, a_context};
 
 /// The service the bundled stack declares an exporter for that only `auto` and `full` hold.
 const UNPACKERR: &str = "unpackerr";

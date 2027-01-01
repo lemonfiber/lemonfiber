@@ -5,9 +5,9 @@ use lemonfiber_fixtures::heard::Heard;
 use lemonfiber_fixtures::scratch::Scratch;
 
 use crate::app::ctx::Wakes;
-use crate::app::{dispatch, Command, Ctx};
+use crate::app::{Command, Ctx, dispatch};
 use crate::config::paths::{Paths, SECRETS, SETTINGS};
-use crate::config::{Surroundings, DATA_ROOT_KEY, OFFLINE_KEY};
+use crate::config::{DATA_ROOT_KEY, OFFLINE_KEY, Surroundings};
 use crate::error::codes::config::CONFIG_UNREADABLE;
 use crate::test_support::a_context;
 
@@ -167,7 +167,7 @@ fn telling(ctx: &Ctx) -> (Arc<Heard>, Ctx) {
 /// and leaves out the ones it cannot read them for.
 #[tokio::test(start_paused = true)]
 async fn a_job_that_goes_on_reads_its_settings_at_every_wake() {
-    use crate::automations::{metrics, playback, MetricsAction, PlaybackStatsAction};
+    use crate::automations::{MetricsAction, PlaybackStatsAction, metrics, playback};
     let (_held, paths, ctx) = unset("jobs");
 
     let (heard, at) = telling(&ctx);
@@ -302,8 +302,9 @@ async fn a_wake_is_asked_by_the_job_itself() {
 
     assert!(woken.is_some_and(|now| now.asker.is_nobody()));
     assert!(ctx.at_a_wake().await.is_ok_and(|now| now.asker.is_nobody()));
-    assert!(ctx
-        .as_it_stands(true)
-        .await
-        .is_ok_and(|now| !now.asker.is_nobody()));
+    assert!(
+        ctx.as_it_stands(true)
+            .await
+            .is_ok_and(|now| !now.asker.is_nobody())
+    );
 }

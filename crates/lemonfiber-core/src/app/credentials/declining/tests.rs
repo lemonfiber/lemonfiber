@@ -3,14 +3,14 @@ use std::sync::Arc;
 
 use lemonfiber_fixtures::http::{Answer, Fake};
 
-use super::{held, rotate, value, LOCATION, SETTING};
-use crate::app::invite::declining::SERVICE;
+use super::{LOCATION, SETTING, held, rotate, value};
 use crate::app::Ctx;
+use crate::app::invite::declining::SERVICE;
 use crate::config::Settings;
 use crate::credential::{Held, Reach, Settled, State};
 use crate::test_support::guards::{Decline, Serving};
 use crate::test_support::media::serve;
-use crate::test_support::{a_contracted_decline, json, DECLINE_TRUSTED};
+use crate::test_support::{DECLINE_TRUSTED, a_contracted_decline, json};
 
 /// A service in the stack, with the shape this module reads.
 fn service(id: &str, port: u16) -> lemonfiber_manifest::Service {
@@ -264,9 +264,11 @@ async fn a_key_not_there_yet_or_a_service_not_asked_is_absent_and_says_how_to_ge
 
     for listed in [line(&ctx, &at).await, unfilled, unreached] {
         assert_eq!(listed.as_ref().map(|one| one.state), Some(State::Absent));
-        assert!(listed
-            .and_then(|one| one.advisory)
-            .is_some_and(|said| said.contains("lemonfiber seed")));
+        assert!(
+            listed
+                .and_then(|one| one.advisory)
+                .is_some_and(|said| said.contains("lemonfiber seed"))
+        );
     }
 }
 
@@ -353,8 +355,10 @@ async fn a_new_key_the_media_server_refuses_is_revoked_and_the_old_one_handed_ba
 
     let rotation = rotated(&ctx, &listed, &at).await;
 
-    assert!(unproven(&rotation.settled)
-        .is_some_and(|said| said.starts_with("The media server did not take")));
+    assert!(
+        unproven(&rotation.settled)
+            .is_some_and(|said| said.starts_with("The media server did not take"))
+    );
     assert_eq!(decline.key().as_deref(), Some("old"));
     assert_eq!(revoked(&http), vec!["fresh".to_owned()]);
 }
@@ -506,7 +510,9 @@ async fn without_an_administrator_or_on_a_rehearsal_nothing_is_minted() {
     let listed = listed(&ctx, &at).await;
 
     let unadministered = rotated(&ctx, &listed, &at).await;
-    assert!(unproven(&unadministered.settled).is_some_and(|said| said.contains("no administrator")));
+    assert!(
+        unproven(&unadministered.settled).is_some_and(|said| said.contains("no administrator"))
+    );
     let declined_alone = vec![service(SERVICE, 5056)];
     let serverless = rotate(&ctx, &listed, &unserved(&declined_alone, &at)).await;
     assert!(unproven(&serverless.settled).is_some_and(|said| said == super::NO_ADMINISTRATOR));

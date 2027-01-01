@@ -78,9 +78,10 @@ fn a_path_stepping_out_of_the_project_is_refused_with_nothing_moved() {
         .join("cache");
 
     assert!(Disk.moved(&from, &out, &root).is_err());
-    assert!(Disk
-        .moved(&elsewhere.join("operator.env"), &root.join("x"), &root)
-        .is_err());
+    assert!(
+        Disk.moved(&elsewhere.join("operator.env"), &root.join("x"), &root)
+            .is_err()
+    );
 
     assert!(from.join("kept.db").is_file());
     assert!(untouched(&elsewhere));

@@ -16,10 +16,10 @@
 
 use lemonfiber_manifest::Service;
 
-use crate::app::targets::{recorded_secret, MediaServer};
 use crate::app::Ctx;
+use crate::app::targets::{MediaServer, recorded_secret};
 use crate::config;
-use crate::credential::{Consumer, Held, Origin, Propagation, Reach, Rotation, Settled, CATALOGUE};
+use crate::credential::{CATALOGUE, Consumer, Held, Origin, Propagation, Reach, Rotation, Settled};
 use crate::ports::service::Failure;
 
 use super::requesting::{self, is_request_key};

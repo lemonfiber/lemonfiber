@@ -2,12 +2,12 @@ use std::process::ExitCode;
 use std::sync::Arc;
 use std::time::Duration;
 
+use axum::Router;
 use axum::body::Body;
 use axum::extract::Request;
 use axum::http::{HeaderValue, StatusCode};
-use axum::Router;
-use lemonfiber_api::events::live::Live;
 use lemonfiber_api::events::Streaming;
+use lemonfiber_api::events::live::Live;
 use lemonfiber_api::guard::Binding;
 use lemonfiber_api::guard::Token;
 use lemonfiber_api::jobs::Jobs;
@@ -18,11 +18,11 @@ use lemonfiber_core::platform::HostOs;
 use lemonfiber_core::ports::process::Runner;
 use lemonfiber_fixtures::ports::{Chance, Idle};
 
-use super::fixtures::{bound, exited, missing};
-use super::reach::{held, Offered, Reach};
-use super::said::opening;
 use super::LOOK;
-use super::{address, app, run, serving, surface, tokenless, untuning, Asked, Browser, NOT_A_PORT};
+use super::fixtures::{bound, exited, missing};
+use super::reach::{Offered, Reach, held};
+use super::said::opening;
+use super::{Asked, Browser, NOT_A_PORT, address, app, run, serving, surface, tokenless, untuning};
 use clap::Parser as _;
 use lemonfiber_core::admission as credential;
 use lemonfiber_fixtures::support::a_password;
@@ -621,9 +621,10 @@ async fn a_password_that_could_not_be_set_stops_the_run_rather_than_serving() {
 /// A password kept where a test can take it away again.
 fn a_password_at(path: &std::path::Path) {
     let held = lemonfiber_core::admission::Credential::set(&a_password(), &Chance::cycling()).ok();
-    assert!(held
-        .as_ref()
-        .is_some_and(|held| credential::keep(path, held).is_ok()));
+    assert!(
+        held.as_ref()
+            .is_some_and(|held| credential::keep(path, held).is_ok())
+    );
 }
 
 /// One request over a real connection, and the status it was answered with.

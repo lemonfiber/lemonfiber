@@ -4,11 +4,11 @@ use std::sync::Arc;
 use lemonfiber_fixtures::support::a_password;
 
 use crate::admission::Credential;
-use crate::app::{dispatch, Command, Ctx, Outcome, Rehearsal};
+use crate::app::{Command, Ctx, Outcome, Rehearsal, dispatch};
 use crate::error::codes::admit::MISTYPED;
-use crate::test_support::{a_context, Typing};
+use crate::test_support::{Typing, a_context};
 
-use super::{PasswordReport, AGAIN, ASKS};
+use super::{AGAIN, ASKS, PasswordReport};
 
 fn keeping(at: Option<PathBuf>, typing: &Arc<Typing>) -> Ctx {
     a_context()

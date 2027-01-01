@@ -20,7 +20,7 @@ use crate::http::Method;
 mod checked;
 mod joined;
 
-pub use checked::{spelled_as_a_space, Undeclarable, SPACE_MOST, STREAM_NAME};
+pub use checked::{SPACE_MOST, STREAM_NAME, Undeclarable, spelled_as_a_space};
 pub use joined::joined;
 
 /// What a location template's host is.

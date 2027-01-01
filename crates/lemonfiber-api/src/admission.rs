@@ -38,17 +38,17 @@ use std::sync::Arc;
 
 use axum::extract::rejection::JsonRejection;
 use axum::extract::{ConnectInfo, State};
-use axum::http::{header, HeaderMap};
+use axum::http::{HeaderMap, header};
 use axum::response::Response;
 use axum::{Extension, Json};
 use lemonfiber_core::app::admitting::{Answer, Asked, Carried, Coded, Offered};
-use lemonfiber_core::app::{dispatch, Command, Ctx, Outcome};
+use lemonfiber_core::app::{Command, Ctx, Outcome, dispatch};
 use lemonfiber_core::ports::asking::Asking;
 use lemonfiber_error::Problem;
 use serde::Deserialize;
 
 use crate::guard::{
-    host_is_here, origin_is_here, Arrived, Binding, Presented, Token, TOKEN_HEADER,
+    Arrived, Binding, Presented, TOKEN_HEADER, Token, host_is_here, origin_is_here,
 };
 use crate::read::{carried_out, rendered_answer};
 use crate::refusal::Refusal;

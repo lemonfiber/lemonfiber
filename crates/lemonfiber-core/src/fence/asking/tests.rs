@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use lemonfiber_fixtures::proving::Proving;
 
-use super::{gateway, Engine, Gateway, Unshown, GATEWAY};
+use super::{Engine, GATEWAY, Gateway, Unshown, gateway};
 use crate::ports::program::Joined;
 
 const IMAGE: &str = "ghcr.io/lemonfiber/fence@sha256:9e1d";

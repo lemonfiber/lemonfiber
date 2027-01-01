@@ -109,10 +109,12 @@ async fn under_docker_desktop_it_answers_on_loopback_what_it_was_given_until_dro
     let other = asked(port, "/api?mode=shutdown").await.unwrap_or_default();
     assert!(other.starts_with("HTTP/1.1 404 \r\n"), "{other}");
     assert!(other.ends_with(r#"{"status":false,"error":"not answered here"}"#));
-    assert!(!engine
-        .asked_for()
-        .iter()
-        .any(|path| path.contains("/networks/bridge")));
+    assert!(
+        !engine
+            .asked_for()
+            .iter()
+            .any(|path| path.contains("/networks/bridge"))
+    );
     drop(answering);
     assert!(refused_once_dropped(port).await);
     engine.stop().await;
@@ -128,10 +130,12 @@ async fn under_orbstack_it_answers_on_loopback_without_asking_for_the_bridge() {
     assert!(answering.is_ok(), "{:?}", answering.as_ref().err());
     let given = asked(port, "/api?mode=version").await.unwrap_or_default();
     assert!(given.ends_with(&format!("\r\n\r\n{VERSION}")), "{given}");
-    assert!(!engine
-        .asked_for()
-        .iter()
-        .any(|path| path.contains("/networks/bridge")));
+    assert!(
+        !engine
+            .asked_for()
+            .iter()
+            .any(|path| path.contains("/networks/bridge"))
+    );
     drop(answering);
     engine.stop().await;
 }
@@ -179,10 +183,12 @@ async fn elsewhere_it_answers_on_the_gateway_of_the_engine_bridge_network() {
     assert!(answering.is_ok(), "{:?}", answering.as_ref().err());
     let given = asked(port, "/api?mode=version").await.unwrap_or_default();
     assert!(given.ends_with(VERSION), "{given}");
-    assert!(engine
-        .asked_for()
-        .iter()
-        .any(|path| path.contains("/networks/bridge")));
+    assert!(
+        engine
+            .asked_for()
+            .iter()
+            .any(|path| path.contains("/networks/bridge"))
+    );
     drop(answering);
     engine.stop().await;
 }

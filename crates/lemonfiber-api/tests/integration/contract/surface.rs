@@ -15,9 +15,9 @@
 
 use std::path::{Path, PathBuf};
 
-use lemonfiber_api::contract::layout;
-use lemonfiber_api::contract::stability::{rendered, Surface, SURFACE_DIR};
 use lemonfiber_api::contract::Contract;
+use lemonfiber_api::contract::layout;
+use lemonfiber_api::contract::stability::{SURFACE_DIR, Surface, rendered};
 
 /// Where the committed surface lives, from this crate.
 fn committed_path() -> PathBuf {

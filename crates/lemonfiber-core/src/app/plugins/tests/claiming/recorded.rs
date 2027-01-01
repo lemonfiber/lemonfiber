@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use super::super::{installing, removing, source, updating};
-use super::{answering_claims, asked, baseline_of, claimed_over, claiming, CLAIM};
+use super::{CLAIM, answering_claims, asked, baseline_of, claimed_over, claiming};
 use crate::ports::http::Http;
 
 /// A recipe run before the install is recorded, whose one call nothing answers.

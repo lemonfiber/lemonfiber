@@ -85,11 +85,13 @@ async fn a_value_traded_for_a_credential_is_withheld_from_anywhere_else() {
             && !why.contains("s3cret"),
         "{why}"
     );
-    assert!(!outcome
-        .ran
-        .steps
-        .iter()
-        .any(|step| step.step == "carry" && step.landed));
+    assert!(
+        !outcome
+            .ran
+            .steps
+            .iter()
+            .any(|step| step.step == "carry" && step.landed)
+    );
 }
 
 /// What a service answered a call carrying nothing held goes to another service only by
@@ -137,10 +139,12 @@ async fn a_value_outside_without_its_approval_is_withheld() {
         outcome.ran.steps.first().map(|one| one.came),
         Some(Came::Withheld)
     );
-    assert!(outcome
-        .ran
-        .why
-        .is_some_and(|why| why.contains("code@plex.tv was not approved")));
+    assert!(
+        outcome
+            .ran
+            .why
+            .is_some_and(|why| why.contains("code@plex.tv was not approved"))
+    );
     assert!(http.requests().is_empty());
 }
 
@@ -242,10 +246,11 @@ retry   = { times = 3, every = "1s", until = { value = "echo", equals = "x" } }
     let http = Fake::always(Answer::reply(200, format!(r#"{{"label":"{HELD}"}}"#)));
     let outcome = ran(&http, &Resolving::anywhere(), waiting, &[]).await;
     assert_eq!(came(&outcome), [("wait".to_owned(), Came::Withheld)]);
-    assert!(outcome
-        .ran
-        .why
-        .is_some_and(|why| why.contains("echo") && why.contains("sonarr") && !why.contains(HELD)));
+    assert!(
+        outcome.ran.why.is_some_and(|why| why.contains("echo")
+            && why.contains("sonarr")
+            && !why.contains(HELD))
+    );
     assert_eq!(http.requests().len(), 1, "no try after the first was made");
 }
 

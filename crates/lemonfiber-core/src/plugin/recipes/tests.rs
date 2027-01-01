@@ -1,6 +1,6 @@
 use lemonfiber_plugin::Manifest;
 
-use super::{declared, reaching, Pair, Recipe, Step};
+use super::{Pair, Recipe, Step, declared, reaching};
 
 /// A plugin with its own service, and one recipe that calls that service, a service of
 /// the stack's, and a host outside both — and carries a value it captured to that host,
@@ -289,8 +289,10 @@ fn only_a_pair_to_a_host_outside_asks_for_approval() {
         .unwrap_or_default();
     let inside = pairs.iter().find(|pair| pair.to == "komga");
     assert_eq!(inside.map(|pair| pair.approval.clone()), Some(None));
-    assert!(pairs
-        .iter()
-        .filter(|pair| pair.to != "komga")
-        .all(|pair| pair.approval.is_some()));
+    assert!(
+        pairs
+            .iter()
+            .filter(|pair| pair.to != "komga")
+            .all(|pair| pair.approval.is_some())
+    );
 }

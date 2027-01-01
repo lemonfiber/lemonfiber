@@ -9,11 +9,11 @@ use std::sync::Arc;
 
 use lemonfiber_fixtures::heard::Heard;
 
-use super::super::tests::{kept_in, names, recounter, recounter_heard, Script};
-use super::super::told::tests::{address, core, KEY};
-use super::super::told::Told;
 use super::super::Entry;
-use super::{moved, round, sent, Waiting};
+use super::super::tests::{Script, kept_in, names, recounter, recounter_heard};
+use super::super::told::Told;
+use super::super::told::tests::{KEY, address, core};
+use super::{Waiting, moved, round, sent};
 
 fn kept(address: String, pin: String, cursor: &str) -> Kept {
     Kept {
@@ -60,10 +60,12 @@ async fn a_cursor_the_upstream_no_longer_holds_moves_to_its_newest_and_sends_not
         Some("3")
     );
     assert!(names(&posts).is_empty());
-    assert!(heard
-        .said()
-        .iter()
-        .any(|said| said.contains("no longer holds 1") && said.contains("its newest, 3")));
+    assert!(
+        heard
+            .said()
+            .iter()
+            .any(|said| said.contains("no longer holds 1") && said.contains("its newest, 3"))
+    );
 }
 
 #[tokio::test]
@@ -193,12 +195,16 @@ async fn a_gone_cursor_is_left_where_the_history_cannot_be_read_or_it_moved_mean
     history.fails();
     assert!(!moved(&recounter.shared, "2").await);
     assert!(kept_in(dir.path()).is_none());
-    assert!(heard
-        .said()
-        .iter()
-        .any(|said| said.contains("its history could not be read")));
-    assert!(!heard
-        .said()
-        .iter()
-        .any(|said| said.contains("no longer holds")));
+    assert!(
+        heard
+            .said()
+            .iter()
+            .any(|said| said.contains("its history could not be read"))
+    );
+    assert!(
+        !heard
+            .said()
+            .iter()
+            .any(|said| said.contains("no longer holds"))
+    );
 }

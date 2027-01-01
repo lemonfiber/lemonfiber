@@ -1,4 +1,4 @@
-use super::{Consent, Preview, MOVED_ON};
+use super::{Consent, MOVED_ON, Preview};
 use crate::backup::{Manifest, Relocation, Scope};
 
 /// A listing of one archive, re-pointing onto `now`.

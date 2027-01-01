@@ -179,13 +179,15 @@ fn restoring_a_setting_writes_its_earlier_value_back() {
     let env = dir.join(".env");
     assert!(store::set(&env, "TZ", "Pacific/Auckland").is_ok());
 
-    assert!(undo(
-        &lemonfiber_adapters::Disk,
-        &[restore("TZ", Some("Europe/Amsterdam"), "Pacific/Auckland")],
-        &env,
-        Vec::new()
-    )
-    .is_ok());
+    assert!(
+        undo(
+            &lemonfiber_adapters::Disk,
+            &[restore("TZ", Some("Europe/Amsterdam"), "Pacific/Auckland")],
+            &env,
+            Vec::new()
+        )
+        .is_ok()
+    );
 
     let file = store::read(&env).unwrap_or_default();
     assert_eq!(file.get("TZ"), Some("Europe/Amsterdam"));
@@ -197,13 +199,15 @@ fn restoring_a_setting_that_was_not_there_removes_it() {
     let env = dir.join(".env");
     assert!(store::set(&env, "USENET", "on").is_ok());
 
-    assert!(undo(
-        &lemonfiber_adapters::Disk,
-        &[restore("USENET", None, "on")],
-        &env,
-        Vec::new()
-    )
-    .is_ok());
+    assert!(
+        undo(
+            &lemonfiber_adapters::Disk,
+            &[restore("USENET", None, "on")],
+            &env,
+            Vec::new()
+        )
+        .is_ok()
+    );
 
     let file = store::read(&env).unwrap_or_default();
     assert_eq!(file.get("USENET"), None);
@@ -215,13 +219,15 @@ fn removing_a_made_directory_takes_it_off_disk() {
     let made = dir.join("made");
     assert!(std::fs::create_dir_all(&made).is_ok());
 
-    assert!(undo(
-        &lemonfiber_adapters::Disk,
-        &[delete(&made)],
-        &dir.join(".env"),
-        Vec::new()
-    )
-    .is_ok());
+    assert!(
+        undo(
+            &lemonfiber_adapters::Disk,
+            &[delete(&made)],
+            &dir.join(".env"),
+            Vec::new()
+        )
+        .is_ok()
+    );
 
     assert!(!made.exists(), "the directory was removed");
 }
@@ -231,13 +237,15 @@ fn a_directory_a_stop_never_made_is_treated_as_already_undone() {
     let dir = scratch("gone");
     let never = dir.join("never-made");
 
-    assert!(undo(
-        &lemonfiber_adapters::Disk,
-        &[delete(&never)],
-        &dir.join(".env"),
-        Vec::new()
-    )
-    .is_ok());
+    assert!(
+        undo(
+            &lemonfiber_adapters::Disk,
+            &[delete(&never)],
+            &dir.join(".env"),
+            Vec::new()
+        )
+        .is_ok()
+    );
 }
 
 #[test]
@@ -274,13 +282,15 @@ fn a_full_rollback_restores_the_settings_and_removes_the_directory() {
     journal.record(write("USENET"));
     journal.record(write("TORRENT"));
 
-    assert!(undo(
-        &lemonfiber_adapters::Disk,
-        &journal.rewind(),
-        &env,
-        Vec::new()
-    )
-    .is_ok());
+    assert!(
+        undo(
+            &lemonfiber_adapters::Disk,
+            &journal.rewind(),
+            &env,
+            Vec::new()
+        )
+        .is_ok()
+    );
 
     // Read back through a readable file, so a read failure could not pass this
     // off as "no settings" — every setting is restored to absent, the directory
@@ -344,11 +354,13 @@ fn a_region_is_taken_out_left_where_edited_and_refused_where_unwritable() {
         },
     };
     assert!(std::fs::create_dir_all(&dir).is_ok());
-    assert!(std::fs::write(
-        &file,
-        crate::region::put("watch\n", "plugin komga", "komga\n")
-    )
-    .is_ok());
+    assert!(
+        std::fs::write(
+            &file,
+            crate::region::put("watch\n", "plugin komga", "komga\n")
+        )
+        .is_ok()
+    );
 
     let edited = super::carrying_out(
         &lemonfiber_adapters::Disk,

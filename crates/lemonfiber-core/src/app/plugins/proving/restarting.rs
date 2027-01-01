@@ -51,7 +51,7 @@ impl crate::seed::run::owning::Restarts for Restarted<'_> {
                 return Err(refused(format!(
                     "the container engine refused to start it again: {}",
                     refusing.stderr.trim()
-                )))
+                )));
             }
             Err(why) => return Err(refused(why.to_string())),
         }

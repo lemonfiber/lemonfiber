@@ -1,6 +1,6 @@
 //! What a third-party plugin's asks would carry that only a grant lets cross.
 
-use crate::app::targets::{MediaServer, IDENTITY};
+use crate::app::targets::{IDENTITY, MediaServer};
 use crate::seed::State;
 use crate::wiring::{Fillers, Holder};
 

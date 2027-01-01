@@ -345,9 +345,11 @@ async fn what_a_project_would_start_again_is_known_before_it_is_written() {
         ["client", "guard"]
     );
     for untouched in [guarded(""), FIRST.to_owned()] {
-        assert!(super::super::restarted_by(&ctx, &untouched, &act)
-            .await
-            .is_empty());
+        assert!(
+            super::super::restarted_by(&ctx, &untouched, &act)
+                .await
+                .is_empty()
+        );
     }
 }
 

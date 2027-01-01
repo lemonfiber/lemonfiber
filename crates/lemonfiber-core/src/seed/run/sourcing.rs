@@ -23,15 +23,15 @@
 //! knows which indexers it registered, so it asks to take back out only those. A source the
 //! operator declared unmanaged is not asked and stays registered as it is.
 
-use lemonfiber_contract::capabilities::indexer::{search, source, SOURCE_TAG};
+use lemonfiber_contract::capabilities::indexer::{SOURCE_TAG, search, source};
 
 use super::Ctx;
 use crate::app::needing::Needed;
-use crate::app::targets::{spoken, Spoken};
+use crate::app::targets::{Spoken, spoken};
 use crate::baseline::Baseline;
 use crate::ports::service::{
-    AddsIndexers as _, Failure, IndexerAdded, IndexerProtocol, Sourcing as _, TorznabApi,
-    TorznabIndexer, PROTOCOL_AND_REMOVAL_FROM, REKEYED_FROM,
+    AddsIndexers as _, Failure, IndexerAdded, IndexerProtocol, PROTOCOL_AND_REMOVAL_FROM,
+    REKEYED_FROM, Sourcing as _, TorznabApi, TorznabIndexer,
 };
 use crate::seed::{State, Wiring};
 use crate::wiring::{Address, Filler, Fillers};

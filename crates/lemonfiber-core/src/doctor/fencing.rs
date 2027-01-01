@@ -8,7 +8,7 @@ use async_trait::async_trait;
 use super::{Category, Check, Finding, Reported, Verdict};
 use crate::error::codes::stack::FENCE_UNHELD;
 use crate::error::{Problem, Remedy};
-use crate::fence::asking::{pinned, Engine, Unshown};
+use crate::fence::asking::{Engine, Unshown, pinned};
 use crate::ports::program::Program;
 
 /// The name this check and anything answering it share.

@@ -1,6 +1,6 @@
 use crate::refusing::refusals;
-use crate::schema::tests::WHOLE;
 use crate::schema::Manifest;
+use crate::schema::tests::WHOLE;
 
 /// The whole fixture with one more step, to a host outside the stack, and `reaches`.
 fn reaching(reaches: &str) -> Vec<String> {

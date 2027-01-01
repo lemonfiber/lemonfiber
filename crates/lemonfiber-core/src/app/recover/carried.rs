@@ -1,7 +1,7 @@
 //! What a reversal came to, kept apart from whether it is worth refusing over.
 
-use super::refusing::{left_holding, needs_service, not_opened, not_put_back, to_replace};
 use super::Undo;
+use super::refusing::{left_holding, needs_service, not_opened, not_put_back, to_replace};
 use crate::error::Problem;
 
 /// What a reversal came to, refused over the first change it left standing.

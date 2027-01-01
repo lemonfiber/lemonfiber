@@ -9,9 +9,9 @@ use promql_parser::parser::{Expr, Extension, StringLiteral};
 
 use super::binary::{go_quote, written};
 use super::calendar::Civil;
-use super::eval::{merged, Evaluator, Gathered, Run};
-use super::value::{almost_equal, go_format_v, go_search, Sample, Series, Value};
-use super::{formatted, Answer, Fault, Query, Refused, Source, Stored};
+use super::eval::{Evaluator, Gathered, Run, merged};
+use super::value::{Sample, Series, Value, almost_equal, go_format_v, go_search};
+use super::{Answer, Fault, Query, Refused, Source, Stored, formatted};
 use crate::day::{Point, STALE};
 use crate::labels::Labels;
 

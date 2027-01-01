@@ -9,7 +9,7 @@
 use crate::app::Ctx;
 use crate::error::Problem;
 use crate::instant::Instant;
-use crate::invitation::{closed, Offer, Offers, Seen, RECORD};
+use crate::invitation::{Offer, Offers, RECORD, Seen, closed};
 use crate::ports::service::{Allowed, Member};
 
 use super::standing::Held;

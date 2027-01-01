@@ -3,7 +3,7 @@ use crate::plugin::{Keyed, Provenance, Signer, Vouch};
 use lemonfiber_fixtures::registered::Registered;
 
 use super::super::fetching::{Fetched, Vouched};
-use super::{checked, chosen, named, unsigned, Naming};
+use super::{Naming, checked, chosen, named, unsigned};
 
 /// A P-256 public key's shape, as an entry carries it: the wrapper the curve fixes and a
 /// point.
@@ -348,9 +348,11 @@ async fn an_attestation_no_named_identity_holds_refuses_the_install_naming_why()
         refused.as_ref().map(|problem| problem.code),
         Some(crate::error::codes::plugin::UNSIGNED_AS_NAMED)
     );
-    assert!(refused
-        .and_then(|problem| problem.detail)
-        .is_some_and(|detail| detail.contains("attestation 0 as komga's catalogue key 1")));
+    assert!(
+        refused
+            .and_then(|problem| problem.detail)
+            .is_some_and(|detail| detail.contains("attestation 0 as komga's catalogue key 1"))
+    );
 }
 
 #[tokio::test]
@@ -406,7 +408,9 @@ async fn an_attestation_the_bundles_pinned_identity_does_not_hold_refuses_the_in
         refused.as_ref().map(|problem| problem.code),
         Some(crate::error::codes::plugin::UNSIGNED_AS_NAMED)
     );
-    assert!(refused
-        .and_then(|problem| problem.detail)
-        .is_some_and(|detail| detail.contains("attestation 0 as komga's bundle key 1")));
+    assert!(
+        refused
+            .and_then(|problem| problem.detail)
+            .is_some_and(|detail| detail.contains("attestation 0 as komga's bundle key 1"))
+    );
 }

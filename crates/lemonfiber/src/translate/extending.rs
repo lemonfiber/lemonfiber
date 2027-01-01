@@ -1,8 +1,8 @@
 //! The words that extend the stack: installing, updating, removing, proving and running a
 //! plugin, browsing what the catalogue offers, and the documents an author reads.
 
-use lemonfiber_core::app::plugins::{Asked as Plugins, Consent, Inputs};
 use lemonfiber_core::app::Command;
+use lemonfiber_core::app::plugins::{Asked as Plugins, Consent, Inputs};
 
 use super::Under;
 use crate::exit::USAGE;

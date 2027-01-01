@@ -1,6 +1,6 @@
 use serde_json::json;
 
-use super::{said, steps, Step};
+use super::{Step, said, steps};
 
 /// The steps a key names, or the sentence it was refused with.
 fn read(key: &str) -> Result<Vec<Step>, String> {

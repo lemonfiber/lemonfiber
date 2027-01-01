@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use super::{forgot, forgotten, lapsed, opened, read, renewed, until, written, Grant, Kept};
+use super::{Grant, Kept, forgot, forgotten, lapsed, opened, read, renewed, until, written};
 use crate::test_support::a_context;
 use lemonfiber_fixtures::scratch::Scratch;
 use lemonfiber_manifest::Date;

@@ -1,11 +1,11 @@
 use super::{
-    afterwards, condition, found, gating, left, preflight, start, unstarted, wire, STARTER_FORM,
+    STARTER_FORM, afterwards, condition, found, gating, left, preflight, start, unstarted, wire,
 };
 use crate::exit::{shown, success};
-use lemonfiber_core::app::{dispatch, Command, Outcome};
+use lemonfiber_core::app::{Command, Outcome, dispatch};
 use lemonfiber_core::config::Protocols;
 use lemonfiber_core::docker::Condition;
-use lemonfiber_core::doctor::{autostart, Category, Finding, Overall, Verdict};
+use lemonfiber_core::doctor::{Category, Finding, Overall, Verdict, autostart};
 use lemonfiber_core::model::Unstopped;
 use lemonfiber_core::ports::docker::{Health, Lifecycle};
 use lemonfiber_core::seed::{Assessment, Report, Severity, State, Wiring};
@@ -13,7 +13,7 @@ use lemonfiber_core::stack::Source;
 use lemonfiber_error::Remedy;
 use lemonfiber_fixtures::support::Reporting;
 
-use crate::setup::tests::{ctx, engine_quiet, working_ctx, Scripted};
+use crate::setup::tests::{Scripted, ctx, engine_quiet, working_ctx};
 
 #[tokio::test(start_paused = true)]
 async fn an_environment_that_cannot_work_stops_setup_before_a_question() {

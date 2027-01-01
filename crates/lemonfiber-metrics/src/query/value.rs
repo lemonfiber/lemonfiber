@@ -55,11 +55,7 @@ pub(crate) fn go_max(a: f64, b: f64) -> f64 {
     if a == b {
         return if a.is_sign_negative() { b } else { a };
     }
-    if a > b {
-        a
-    } else {
-        b
-    }
+    if a > b { a } else { b }
 }
 
 /// Go's `math.Min`: `NaN` wins, and -0 over +0.
@@ -74,11 +70,7 @@ pub(crate) fn go_min(a: f64, b: f64) -> f64 {
     if a == b {
         return if a.is_sign_negative() { a } else { b };
     }
-    if a < b {
-        a
-    } else {
-        b
-    }
+    if a < b { a } else { b }
 }
 
 /// Go's `cmp.Compare` on floats: `NaN` before every number, and -0 equal to +0.

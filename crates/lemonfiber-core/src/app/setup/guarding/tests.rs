@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use lemonfiber_plugin::Manifest;
 
-use super::{checking, Asking, Guard};
+use super::{Asking, Guard, checking};
 use crate::error::codes::setting::OUTSIDE_ITS_CHOICES;
 use crate::error::codes::setup::GUARD_UNANSWERED;
 use crate::model::GuardQuestion;
@@ -148,12 +148,12 @@ fn each_choice_is_asked_after_what_its_values_need_then_what_the_guard_needs_to_
             } if setting == "guard:provider" => Some((default, choices)),
             _ => None,
         });
-    assert!(
-        provider.is_some_and(|(default, choices)| default.as_deref() == Some("mullvad")
+    assert!(provider.is_some_and(|(default, choices)| {
+        default.as_deref() == Some("mullvad")
             && choices
                 .iter()
-                .any(|one| one.value == "ivpn" && one.open && !one.needs.is_empty()))
-    );
+                .any(|one| one.value == "ivpn" && one.open && !one.needs.is_empty())
+    }));
 }
 
 #[test]
@@ -200,15 +200,19 @@ fn a_walk_offers_only_what_the_answers_before_it_open_and_asks_only_what_they_ne
 
 #[test]
 fn an_answer_giving_everything_the_guard_asks_and_nothing_else_is_taken() {
-    assert!(guard()
-        .taken(&given(
-            &[("guard:vpn-type", "wireguard"), ("guard:provider", "ivpn")],
-            &[("guard:wireguard-key", "a-key")],
-        ))
-        .is_ok());
-    assert!(guard()
-        .taken(&given(&[], &[("guard:wireguard-key", "a-key")]))
-        .is_ok());
+    assert!(
+        guard()
+            .taken(&given(
+                &[("guard:vpn-type", "wireguard"), ("guard:provider", "ivpn")],
+                &[("guard:wireguard-key", "a-key")],
+            ))
+            .is_ok()
+    );
+    assert!(
+        guard()
+            .taken(&given(&[], &[("guard:wireguard-key", "a-key")]))
+            .is_ok()
+    );
 }
 
 #[test]
@@ -257,9 +261,10 @@ fn a_choice_left_unanswered_whose_default_the_answers_close_is_named_as_left_out
         &[("guard:openvpn-user", "someone")],
     ));
 
-    assert!(missing
-        .is_err_and(|problem| problem.code == GUARD_UNANSWERED
-            && problem.meaning.contains("guard:provider")));
+    assert!(
+        missing.is_err_and(|problem| problem.code == GUARD_UNANSWERED
+            && problem.meaning.contains("guard:provider"))
+    );
 }
 
 #[test]
@@ -301,11 +306,13 @@ fn with_no_guard_to_ask_only_an_answer_that_gives_nothing_is_taken() {
             && problem.meaning.contains("indexer:key")
             && !problem.meaning.contains("theirs"))
     );
-    assert!(checking(
-        Some(&guard()),
-        &given(&[("guard:vpn-type", "openvpn")], &[])
-    )
-    .is_err());
+    assert!(
+        checking(
+            Some(&guard()),
+            &given(&[("guard:vpn-type", "openvpn")], &[])
+        )
+        .is_err()
+    );
 }
 
 #[test]
@@ -323,8 +330,10 @@ fn the_guard_takes_what_it_asks_for_and_nothing_left_blank() {
             &[("guard:vpn-type", "wireguard")],
             &[("guard:wireguard-key", "dialled")]
         )));
-    assert!(checking(None, &given(&[("guard:vpn-type", "")], &[]))
-        .is_ok_and(|taken| taken == Guarded::default()));
+    assert!(
+        checking(None, &given(&[("guard:vpn-type", "")], &[]))
+            .is_ok_and(|taken| taken == Guarded::default())
+    );
 }
 
 #[test]

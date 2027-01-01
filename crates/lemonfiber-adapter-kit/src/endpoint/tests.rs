@@ -1,4 +1,4 @@
-use super::{describe, form_encoded, Endpoint};
+use super::{Endpoint, describe, form_encoded};
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_ports::http::{Method, Request, Response};
 use lemonfiber_ports::service::Failure;

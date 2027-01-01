@@ -15,11 +15,11 @@ use std::path::Path;
 use std::sync::Arc;
 
 use crate::common;
-use lemonfiber_core::app::{dispatch, Command, Ctx, Outcome};
+use lemonfiber_core::app::{Command, Ctx, Outcome, dispatch};
 use lemonfiber_core::config::Settings;
 use lemonfiber_core::ports::docker::{Health, Lifecycle};
-use lemonfiber_core::stack::closure::Running;
 use lemonfiber_core::stack::Source;
+use lemonfiber_core::stack::closure::Running;
 use lemonfiber_fixtures::support::Reporting;
 
 fn ctx(stack: Source) -> Ctx {

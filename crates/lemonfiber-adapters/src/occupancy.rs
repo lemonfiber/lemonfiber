@@ -20,7 +20,7 @@
 use std::path::{Path, PathBuf};
 
 use async_trait::async_trait;
-use tokio::sync::mpsc::{channel, Receiver, Sender};
+use tokio::sync::mpsc::{Receiver, Sender, channel};
 
 use lemonfiber_ports::filesystem::Fault;
 use lemonfiber_ports::occupancy::{Occupancy, Occupant};

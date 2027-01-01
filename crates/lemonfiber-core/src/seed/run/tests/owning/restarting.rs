@@ -4,7 +4,7 @@ use lemonfiber_fixtures::owning::Part;
 
 use super::*;
 use crate::ports::service::{Failure, Owner};
-use crate::seed::run::owning::{claimed, Reaching, Restarts};
+use crate::seed::run::owning::{Reaching, Restarts, claimed};
 
 /// A part that takes its claim on restart, its restart refused where `refuses`.
 struct Restarting {

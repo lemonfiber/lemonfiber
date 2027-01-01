@@ -1,10 +1,10 @@
-use super::{answering, assembled, front_door, meaning, NOWHERE, UNADDRESSED};
+use super::{NOWHERE, UNADDRESSED, answering, assembled, front_door, meaning};
 use crate::door::fixtures::{asking, service, watching};
-use crate::door::{Chosen, Facing, Place, Refusal, Whence, KEPT};
+use crate::door::{Chosen, Facing, KEPT, Place, Refusal, Whence};
 use crate::model::Standing;
 use crate::platform::Environment;
 use crate::ports::docker::{Health, Lifecycle};
-use crate::test_support::{a_context, parts_recorded as moved, Reporting};
+use crate::test_support::{Reporting, a_context, parts_recorded as moved};
 use lemonfiber_fixtures::ports::Renamed;
 
 /// The domain the stack's proxy publishes the household's names under.
@@ -274,13 +274,15 @@ fn a_door_with_no_address_says_so_and_a_stack_with_no_door_does_not() {
         meaning(Standing::Stranded, "Seerr", UNADDRESSED, &Chosen::Derived)
             .contains(UNADDRESSED.trim())
     );
-    assert!(!meaning(
-        Standing::Established,
-        "Seerr",
-        UNADDRESSED,
-        &Chosen::Derived
-    )
-    .contains(UNADDRESSED.trim()));
+    assert!(
+        !meaning(
+            Standing::Established,
+            "Seerr",
+            UNADDRESSED,
+            &Chosen::Derived
+        )
+        .contains(UNADDRESSED.trim())
+    );
     assert_eq!(
         meaning(Standing::Absent, "Seerr", UNADDRESSED, &Chosen::Derived),
         NOWHERE
@@ -290,9 +292,11 @@ fn a_door_with_no_address_says_so_and_a_stack_with_no_door_does_not() {
 #[tokio::test]
 async fn a_stack_that_cannot_be_read_is_a_problem_rather_than_no_door() {
     let ctx = a_context().over(crate::test_support::nowhere()).build();
-    assert!(front_door(&ctx, crate::app::Doorway::default())
-        .await
-        .is_err());
+    assert!(
+        front_door(&ctx, crate::app::Doorway::default())
+            .await
+            .is_err()
+    );
 }
 
 #[tokio::test]
@@ -300,9 +304,11 @@ async fn an_engine_nothing_can_reach_is_a_problem_rather_than_a_door_that_is_dow
     // Not knowing what is running is a different answer from knowing nothing is,
     // and reporting the second would be a guess dressed as a reading.
     let ctx = a_context().build();
-    assert!(front_door(&ctx, crate::app::Doorway::default())
-        .await
-        .is_err());
+    assert!(
+        front_door(&ctx, crate::app::Doorway::default())
+            .await
+            .is_err()
+    );
 }
 
 /// A running service, as the survey reports one.
@@ -492,9 +498,11 @@ async fn a_door_with_no_address_is_not_reported_as_established() {
     );
     assert_eq!(report.as_ref().and_then(|r| r.address.clone()), None);
     // And what is said still carries the one thing that fixes it.
-    assert!(report
-        .as_ref()
-        .is_some_and(|report| report.meaning.contains(UNADDRESSED.trim())));
+    assert!(
+        report
+            .as_ref()
+            .is_some_and(|report| report.meaning.contains(UNADDRESSED.trim()))
+    );
 }
 
 #[test]
@@ -760,14 +768,18 @@ async fn a_household_member_is_told_the_door_in_their_words() {
     .ok();
 
     assert_eq!(report.as_ref().and_then(|one| one.chosen.clone()), None);
-    assert!(report
-        .as_ref()
-        .is_some_and(|one| one.meaning.starts_with("Start where you ask")
-            && one.service.as_deref() == Some("Where you ask")));
-    assert!(report
-        .iter()
-        .flat_map(|one| one.beside.iter())
-        .all(|one| one.facing.handed_over()));
+    assert!(
+        report
+            .as_ref()
+            .is_some_and(|one| one.meaning.starts_with("Start where you ask")
+                && one.service.as_deref() == Some("Where you ask"))
+    );
+    assert!(
+        report
+            .iter()
+            .flat_map(|one| one.beside.iter())
+            .all(|one| one.facing.handed_over())
+    );
 }
 
 mod plugins;

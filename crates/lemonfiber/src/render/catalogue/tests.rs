@@ -1,6 +1,6 @@
 use lemonfiber_core::model::{CatalogueReport, CataloguedService, RemovedService};
 
-use super::{holds, Criticality};
+use super::{Criticality, holds};
 
 /// One service, as the stack would declare it.
 fn service(id: &str, criticality: Criticality) -> CataloguedService {

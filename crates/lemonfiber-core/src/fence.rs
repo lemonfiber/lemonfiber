@@ -263,11 +263,7 @@ pub(crate) fn outside(host: &[IpAddr]) -> Vec<IpAddr> {
         .filter(|address| address.is_loopback() || !lemonfiber_outward::internal(**address))
         .copied()
         .collect();
-    if kept.is_empty() {
-        host.to_vec()
-    } else {
-        kept
-    }
+    if kept.is_empty() { host.to_vec() } else { kept }
 }
 
 /// Each address of the engine's host inside one of `networks`: the gateway of each, and each

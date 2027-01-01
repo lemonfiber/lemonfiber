@@ -108,22 +108,26 @@ async fn a_source_that_will_not_answer_costs_its_bound_once() {
         gathered.snapshot.vpn
     );
     let quiet = Duration::from_secs(1);
-    assert!(tokio::time::timeout(quiet, Reporting::hanging().stats("p"))
+    assert!(
+        tokio::time::timeout(quiet, Reporting::hanging().stats("p"))
+            .await
+            .is_err()
+    );
+    assert!(
+        tokio::time::timeout(
+            quiet,
+            Reporting::hanging().logs("p", &[], LogQuery::recent(1))
+        )
         .await
-        .is_err());
-    assert!(tokio::time::timeout(
-        quiet,
-        Reporting::hanging().logs("p", &[], LogQuery::recent(1))
-    )
-    .await
-    .is_err());
+        .is_err()
+    );
 }
 
 /// Whether imports link is what the probe found now, unknown where it did not answer,
 /// and otherwise what it found last — unknown where it found nothing last either.
 #[tokio::test]
 async fn whether_imports_link_is_carried_from_the_last_reading_that_had_one() {
-    use super::super::{carried_link, Asked};
+    use super::super::{Asked, carried_link};
     let unconfigured = super::super::gather(&a_context().build(), None).await;
     assert!(!unconfigured.storage.is_available());
     assert_eq!(

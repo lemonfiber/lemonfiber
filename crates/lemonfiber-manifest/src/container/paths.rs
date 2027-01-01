@@ -1,6 +1,6 @@
 //! Where a mount may come from and where it may land.
 
-use super::{Mount, DATA};
+use super::{DATA, Mount};
 
 /// What is wrong with `path` as a target inside a container, if anything.
 pub(super) fn target(path: &str, takes_data: bool) -> Option<&'static str> {

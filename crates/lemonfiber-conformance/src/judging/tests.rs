@@ -3,13 +3,12 @@ use std::path::{Path, PathBuf};
 use lemonfiber_contract::conformance::{cases, filed};
 use lemonfiber_contract::{Capability, Offers};
 
-use super::{judged, judged_now, owed, recording_of, Judged, Speaker, Verdict};
+use super::{Judged, Speaker, Verdict, judged, judged_now, owed, recording_of};
 
 mod offering;
 
 /// The upstream's pin, as a recording names it.
-const PINNED: &str =
-    "example.invalid/subber@sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945";
+const PINNED: &str = "example.invalid/subber@sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945";
 
 /// The contract the adapter speaks.
 const CONTRACT: &str = "subtitles.fetch@1";
@@ -131,9 +130,10 @@ fn an_adapter_owes_a_recording_of_each_case_of_each_contract_published_it_speaks
         owed.first().map(|one| one.recording.as_str()),
         Some("conformance/subtitles.fetch@1/refuses-without-the-key.json")
     );
-    assert!(owed
-        .iter()
-        .all(|one| one.service == "subber-adapter" && one.pinned.as_deref() == Some(PINNED)));
+    assert!(
+        owed.iter()
+            .all(|one| one.service == "subber-adapter" && one.pinned.as_deref() == Some(PINNED))
+    );
 }
 
 #[tokio::test]
@@ -461,10 +461,12 @@ async fn a_file_beneath_the_recordings_that_answers_no_case_is_unproven_naming_i
         ]
         .map(|(contract, case, recording)| (contract, case, recording, &unowed))
     );
-    assert!(judged
-        .iter()
-        .take(owed.len())
-        .all(|one| one.verdict == Verdict::Passed));
+    assert!(
+        judged
+            .iter()
+            .take(owed.len())
+            .all(|one| one.verdict == Verdict::Passed)
+    );
 }
 
 #[tokio::test]

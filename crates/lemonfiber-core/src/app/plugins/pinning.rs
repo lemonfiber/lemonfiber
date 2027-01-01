@@ -2,8 +2,8 @@
 
 use crate::error::codes::plugin::ANOTHER_SOURCE;
 use crate::error::{Problem, Remedy, State};
-use crate::plugin::first_party::{holds, FirstParty};
 use crate::plugin::Installed;
+use crate::plugin::first_party::{FirstParty, holds};
 
 /// Refuse a plugin whose id one of `trusted` pins where its manifest or its tree is not
 /// that pin's, before anything is written.

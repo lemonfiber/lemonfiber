@@ -6,8 +6,8 @@ use lemonfiber_ports::service::Panel;
 
 use super::reading::Kept;
 use crate::app::Ctx;
-use crate::error::codes::metrics::{NO_SUCH_DASHBOARD, NO_SUCH_RANGE};
 use crate::error::Problem;
+use crate::error::codes::metrics::{NO_SUCH_DASHBOARD, NO_SUCH_RANGE};
 use crate::model::{MetricsDashboard, MetricsPanel, MetricsPoint, MetricsSeries};
 
 /// The range a dashboard is drawn over where none is asked for, in whole seconds.

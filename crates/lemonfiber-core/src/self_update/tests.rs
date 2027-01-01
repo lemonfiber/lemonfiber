@@ -1,5 +1,5 @@
 use super::{
-    cargo_record_above, probe_beside, receipt_under, stands, Availability, Installed, Standing,
+    Availability, Installed, Standing, cargo_record_above, probe_beside, receipt_under, stands,
 };
 use std::path::{Path, PathBuf};
 

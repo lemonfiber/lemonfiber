@@ -17,7 +17,7 @@ use std::path::PathBuf;
 
 use syn::visit::Visit;
 
-use crate::shape::{function, Reached};
+use crate::shape::{Reached, function};
 use crate::source_tree::parsed;
 
 /// The ways to put a line where somebody can read it.

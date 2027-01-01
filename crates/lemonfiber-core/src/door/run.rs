@@ -7,8 +7,8 @@
 
 use crate::app::{Ctx, Doorway};
 use crate::door::{
-    address, reaches, whence, Address, Candidate, Chosen, Facing, Place, Reached, Reaches, Refusal,
-    Whence,
+    Address, Candidate, Chosen, Facing, Place, Reached, Reaches, Refusal, Whence, address, reaches,
+    whence,
 };
 use crate::error::{Diagnose, Problem};
 use crate::model::{Beside, FrontDoorReport, Standing};

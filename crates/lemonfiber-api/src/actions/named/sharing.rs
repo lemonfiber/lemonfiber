@@ -43,13 +43,13 @@ pub(super) fn asked_for(action: &str, given: Arguments) -> Command {
             return Command::Downloads(lemonfiber_core::app::Downloading {
                 asked: Pausing::Pause,
                 offer: given.offer,
-            })
+            });
         }
         RESUMING => {
             return Command::Downloads(lemonfiber_core::app::Downloading {
                 asked: Pausing::Resume,
                 offer: given.offer,
-            })
+            });
         }
         _ => {}
     }

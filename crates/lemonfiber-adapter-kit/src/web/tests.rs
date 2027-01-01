@@ -2,7 +2,7 @@ use lemonfiber_ports::http::{Http, Method, Request};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 
-use super::{client_builder, method, query_of, read_as_text, with_tls, withheld, Web};
+use super::{Web, client_builder, method, query_of, read_as_text, with_tls, withheld};
 
 async fn answering(answer: &'static str) -> Option<String> {
     let listener = TcpListener::bind("127.0.0.1:0").await.ok()?;

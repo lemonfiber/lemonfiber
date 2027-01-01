@@ -2,8 +2,8 @@
 
 use super::*;
 use crate::ports::service::{FulfilmentTarget, QualityProfile, RegisteredFolder, RegisteredTarget};
-use crate::test_support::curators::{curating as curated_by, TELEVISION};
-use crate::test_support::requests::{answered, intake, told, unavailable, REQUESTS};
+use crate::test_support::curators::{TELEVISION, curating as curated_by};
+use crate::test_support::requests::{REQUESTS, answered, intake, told, unavailable};
 
 /// The shipped stack's `services` with its television curator and its request service
 /// moved into their plugins, each plugin as `shape` leaves it.
@@ -312,8 +312,8 @@ fn contracted_requests(
 }
 
 #[tokio::test]
-async fn a_contracted_request_service_untrusted_or_unreachable_is_handed_nothing_and_never_as_the_bundled_one(
-) {
+async fn a_contracted_request_service_untrusted_or_unreachable_is_handed_nothing_and_never_as_the_bundled_one()
+ {
     for (tag, trusted, keyed) in [
         ("untrusted", &[][..], true),
         ("unkeyed", &first_party("intake")[..], false),
@@ -349,8 +349,8 @@ async fn a_contracted_request_service_untrusted_or_unreachable_is_handed_nothing
 }
 
 #[tokio::test]
-async fn a_first_party_plugin_naming_the_bundled_request_adapter_is_never_asked_with_the_stacks_key(
-) {
+async fn a_first_party_plugin_naming_the_bundled_request_adapter_is_never_asked_with_the_stacks_key()
+ {
     let project = lemonfiber_fixtures::scratch::Scratch::new("requests-bundled-plugin");
     let stand_in = crate::test_support::a_placed("seerr", &[], Some(5055));
     let mut asking = crate::test_support::an_installed("asking", vec![stand_in]);

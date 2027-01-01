@@ -1,7 +1,7 @@
 //! The pictures a dashboard's page shows, given to it by a seed pass, and the entries of its
 //! panel list naming them.
 
-use lemonfiber_fixtures::support::{refused, spoke, Recording};
+use lemonfiber_fixtures::support::{Recording, refused, spoke};
 
 use super::super::showing::seed_page;
 use super::*;

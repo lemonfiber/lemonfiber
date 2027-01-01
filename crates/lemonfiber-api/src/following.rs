@@ -36,7 +36,7 @@ use crate::actions::unnameable;
 use crate::admission::Caller;
 use crate::events::live::Live;
 use crate::jobs::ended::Ending;
-use crate::jobs::{accepted, Job, Lease, Standing};
+use crate::jobs::{Job, Lease, Standing, accepted};
 use crate::router::Serving;
 
 /// What a follow is named as, which is the request it answers.

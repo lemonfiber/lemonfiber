@@ -1,11 +1,11 @@
 //! What every service is doing, and what the stack amounts to.
 
-use super::super::at_work::Working;
 use super::super::Ctx;
+use super::super::at_work::Working;
 use crate::docker::{
-    condition, condition_of_the_stack, survey_beside, undeclared_beside, Condition, Service, State,
+    Condition, Service, State, condition, condition_of_the_stack, survey_beside, undeclared_beside,
 };
-use crate::doctor::way_in::{Shut, WayIn, AT_A_GLANCE};
+use crate::doctor::way_in::{AT_A_GLANCE, Shut, WayIn};
 use crate::error::{Diagnose, Problem};
 use crate::model::StatusReport;
 use crate::stack::closure::resolve;

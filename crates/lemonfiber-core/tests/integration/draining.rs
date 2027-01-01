@@ -11,11 +11,11 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use lemonfiber_core::app::{dispatch, Command, Ctx, Outcome, Teardown, Waiting};
+use lemonfiber_core::app::{Command, Ctx, Outcome, Teardown, Waiting, dispatch};
 use lemonfiber_core::config::{Protocols, Settings};
+use lemonfiber_core::ports::Narrator;
 use lemonfiber_core::ports::docker::{Health, Lifecycle};
 use lemonfiber_core::ports::http::Http;
-use lemonfiber_core::ports::Narrator;
 use lemonfiber_fixtures::heard::Heard;
 use lemonfiber_fixtures::http::Fake;
 use lemonfiber_fixtures::support::Reporting;

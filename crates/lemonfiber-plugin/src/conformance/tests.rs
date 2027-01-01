@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use super::{unpassed, unsaid, NOTHING_SPOKEN};
+use super::{NOTHING_SPOKEN, unpassed, unsaid};
 use crate::Manifest;
 use lemonfiber_contract::adapter::About;
 use lemonfiber_contract::{Offered, Offers};

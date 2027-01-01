@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use super::{chosen, remembered, Skipped};
+use super::{Skipped, chosen, remembered};
 use crate::instant::Instant;
 use crate::ports::service::{SubtitleProvider, SubtitleProviderState};
 

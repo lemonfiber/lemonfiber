@@ -96,10 +96,12 @@ async fn a_search_that_answers_about_other_content_settles_nothing_here() {
     .await;
 
     assert_eq!(report.furthest, Stage::Monitored);
-    assert!(report
-        .stall
-        .as_deref()
-        .is_some_and(|reason| reason.contains("settled nothing")));
+    assert!(
+        report
+            .stall
+            .as_deref()
+            .is_some_and(|reason| reason.contains("settled nothing"))
+    );
 }
 
 /// A search that will not run establishes nothing, and is never read as an absence.
@@ -112,10 +114,12 @@ async fn a_search_that_will_not_run_is_not_an_indexer_carrying_nothing() {
     let report = searched_for(&Fake::searching(monitored(), true, refusing())).await;
 
     assert_eq!(report.furthest, Stage::Monitored);
-    assert!(report
-        .stall
-        .as_deref()
-        .is_some_and(|reason| reason.contains("settled nothing")));
+    assert!(
+        report
+            .stall
+            .as_deref()
+            .is_some_and(|reason| reason.contains("settled nothing"))
+    );
 }
 
 /// The gate itself: nothing is asked of the indexers unless it was asked for.
@@ -179,10 +183,12 @@ async fn a_stall_reads_unchanged_where_the_accounts_cannot_be_read() {
         .await
         .unwrap_or_default();
     assert_eq!(report.furthest, Stage::Monitored);
-    assert!(report
-        .stall
-        .as_deref()
-        .is_some_and(|reason| reason.contains("no search was run") && !reason.contains('(')));
+    assert!(
+        report
+            .stall
+            .as_deref()
+            .is_some_and(|reason| reason.contains("no search was run") && !reason.contains('('))
+    );
 }
 
 /// The two stages an account can explain, and the ones it cannot. A preset that finds

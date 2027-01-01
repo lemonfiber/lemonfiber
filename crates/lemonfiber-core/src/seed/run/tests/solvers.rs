@@ -2,8 +2,8 @@
 
 use super::*;
 use crate::ports::service::{KnownSolver, Protocol, SolverAt};
-use crate::test_support::adapted::{answered, asked_at, refused, unavailable, Adapted};
-use crate::test_support::indexer::{searching, taken, INDEXER};
+use crate::test_support::adapted::{Adapted, answered, asked_at, refused, unavailable};
+use crate::test_support::indexer::{INDEXER, searching, taken};
 use lemonfiber_contract::capabilities::indexer::proxy;
 use lemonfiber_contract::wire::Kind;
 

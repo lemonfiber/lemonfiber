@@ -20,7 +20,7 @@
 
 use std::path::{Path, PathBuf};
 
-use lemonfiber_ports::docker::{chosen, Choice, Origin, Reach, Target};
+use lemonfiber_ports::docker::{Choice, Origin, Reach, Target, chosen};
 
 /// The variable naming an endpoint outright.
 const HOST: &str = "DOCKER_HOST";

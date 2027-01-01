@@ -2,7 +2,7 @@ use crate::app::command::{
     Asking, Diagnosing, Keeping, Linking, MigrateAction, Queueing, Settling, Tracing, Whom, Wishing,
 };
 use crate::app::setup::SetupAction;
-use crate::app::{authoring, plugins, Automating, Command, Surfacing};
+use crate::app::{Automating, Command, Surfacing, authoring, plugins};
 use crate::model::kind::{self, Kind};
 
 /// Each read of what runs beside the stack, and the kind it answers with.
@@ -326,8 +326,8 @@ fn each_reading_answers_with_its_own_kind() {
 /// setup stands, answer under: the kind their outcome is written under.
 #[test]
 fn each_keeping_answers_with_its_own_kind() {
-    use crate::keys::run::Asked as Keyed;
     use crate::keys::Minter;
+    use crate::keys::run::Asked as Keyed;
     let keeping = [
         (Command::Setup(SetupAction::Where), kind::WIZARD),
         (

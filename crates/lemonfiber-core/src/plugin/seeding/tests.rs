@@ -6,7 +6,7 @@ use lemonfiber_fixtures::ports::Chance;
 
 use lemonfiber_manifest::container::Minted;
 
-use super::{mint, minted_as, shapes, starting, upstream, written, Shipped, MINTED_BYTES};
+use super::{MINTED_BYTES, Shipped, mint, minted_as, shapes, starting, upstream, written};
 use crate::plugin::Lands;
 
 /// The value the store holds as `api-key`.
@@ -97,8 +97,10 @@ fn an_adapter_is_handed_each_field_with_its_secrets_value() {
         Ok(format!(r#"{{"api_key":"{HELD}"}}"#))
     );
     let missing = BTreeMap::from([("api_key".to_owned(), "other".to_owned())]);
-    assert!(upstream(&missing, &BTreeSet::new(), &held)
-        .is_err_and(|why| why.contains("api_key names the secret other")));
+    assert!(
+        upstream(&missing, &BTreeSet::new(), &held)
+            .is_err_and(|why| why.contains("api_key names the secret other"))
+    );
 }
 
 #[test]
@@ -554,9 +556,10 @@ fn only_a_declared_services_directory_may_hold_starting_files() {
         ("config/loose.yml", "c: 3"),
     ] {
         let file = source.join(path);
-        assert!(file
-            .parent()
-            .is_some_and(|dir| std::fs::create_dir_all(dir).is_ok()));
+        assert!(
+            file.parent()
+                .is_some_and(|dir| std::fs::create_dir_all(dir).is_ok())
+        );
         assert!(std::fs::write(file, bytes).is_ok());
     }
     let found: Vec<String> = super::refusing::strays(["komga"], &source)
@@ -608,8 +611,10 @@ fn a_line_holds_a_value_in_the_form_asked_for_under_whatever_salt() {
 fn a_line_that_is_gone_stands_twice_or_was_never_findable_holds_nothing() {
     let shipped = b"key = {{secret:one}}\n";
     for now in ["port = 1\n", "key = new\nkey = new\n"] {
-        assert!(super::holding(shipped, now, "one", "new")
-            .is_err_and(|why| why.contains("is not where the service keeps it")));
+        assert!(
+            super::holding(shipped, now, "one", "new")
+                .is_err_and(|why| why.contains("is not where the service keeps it"))
+        );
     }
     assert!(
         super::holding(b"[a]\n{{secret:one}}\n", "[a]\nnew\n", "one", "new")

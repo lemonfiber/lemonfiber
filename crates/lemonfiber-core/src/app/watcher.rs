@@ -9,8 +9,8 @@ use std::sync::Arc;
 
 use lemonfiber_contract::capabilities::status::watch;
 
-use crate::app::targets::{spoken, Spoken};
 use crate::app::Ctx;
+use crate::app::targets::{Spoken, spoken};
 use crate::ports::service::Monitoring;
 use crate::wiring::Fillers;
 

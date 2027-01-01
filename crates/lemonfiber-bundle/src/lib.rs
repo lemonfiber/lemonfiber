@@ -23,9 +23,9 @@ use lemonfiber_manifest::{Form, Profile, Removed, Wiring};
 use serde::Deserialize;
 
 pub use assembly::assembled;
-pub use earlier::{earlier, Earlier};
-pub use kept::{kept, PLUGIN_ONLY, SCHEDULED};
-pub use pictures::{pictures, Pictures, GENERIC, PICTURES};
+pub use earlier::{Earlier, earlier};
+pub use kept::{PLUGIN_ONLY, SCHEDULED, kept};
+pub use pictures::{GENERIC, PICTURES, Pictures, pictures};
 pub use tree::{digest as tree_digest, of as tree_of};
 
 /// The bundle's file, from the root of `lemonfiber-plugins`.

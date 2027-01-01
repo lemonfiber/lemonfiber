@@ -1,8 +1,8 @@
 //! `quality.sync`: what a quality sync is asked, the service that holds each curator's
 //! quality profiles to the preset the operator chose.
 
-use lemonfiber_ports::media::preset::Preset;
 use lemonfiber_ports::media::Kind;
+use lemonfiber_ports::media::preset::Preset;
 use lemonfiber_ports::service::{Applied, Catalogued, Edited, Profiled, Reapplied, Syncing};
 
 use super::{CURATOR, CURATOR_PORT};

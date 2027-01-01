@@ -8,12 +8,12 @@ use std::sync::Arc;
 
 use axum::http::StatusCode;
 use lemonfiber_api::admission::{Caller, Keyed};
-use lemonfiber_api::jobs::{Job, Jobs, Standing, A_JOB, FORGET};
+use lemonfiber_api::jobs::{A_JOB, FORGET, Job, Jobs, Standing};
 use lemonfiber_core::app::Command;
 use lemonfiber_core::keys::Scope;
 use lemonfiber_core::ports::docker::{Health, Lifecycle};
 
-use crate::reading::{refused, Refusal};
+use crate::reading::{Refusal, refused};
 use crate::what_became_of_a_job::{at, guarding, minted, settled, there};
 
 /// A key by its name, admitting what `scope` says.
@@ -135,7 +135,7 @@ async fn a_members_session_and_a_key_scoped_to_them_are_two_callers() {
 /// What a start of the library whose services stand so, the media server having written a
 /// line, came to where `by` asked for it.
 async fn fallen_for(by: &Caller, (lifecycle, health): (Lifecycle, Health)) -> String {
-    use lemonfiber_fixtures::support::{spoke, Reporting, Scripted};
+    use lemonfiber_fixtures::support::{Reporting, Scripted, spoke};
     let engine = Reporting::holding(&lemonfiber_fixtures::stack::LIBRARY, lifecycle, health)
         .saying("jellyfin", "a line it wrote");
     let ctx = lemonfiber_testing::a_context()

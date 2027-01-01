@@ -231,11 +231,7 @@ async fn a_rehearsal_never_probes_the_data_root() {
             })
             .build()
             .with_patience(Duration::ZERO);
-        if rehearsing {
-            ctx.rehearsing()
-        } else {
-            ctx
-        }
+        if rehearsing { ctx.rehearsing() } else { ctx }
     };
     let hardlink = |snapshot: &crate::dashboard::Snapshot| match &snapshot.storage {
         Panel::Ready(storage) => Some(storage.hardlink),
@@ -273,8 +269,8 @@ fn storage_carries_the_configuration_volume_beside_the_data_volume() {
 /// rather than fetching, and a panel that could not be filled says why.
 #[test]
 fn each_download_client_says_whether_it_is_paused_or_that_it_could_not_be_asked() {
-    use crate::bandwidth::pausing::Paused;
     use crate::bandwidth::Pulling;
+    use crate::bandwidth::pausing::Paused;
     use crate::dashboard::{Downloader, Fetching};
 
     let said = |client: &str, was: Option<Pulling>| Paused {

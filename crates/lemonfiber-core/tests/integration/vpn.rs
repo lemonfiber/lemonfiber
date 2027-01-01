@@ -12,11 +12,11 @@ use common::tunnel::*;
 
 use crate::common;
 use lemonfiber_core::config::{PortForward, Protocols, Supported};
-use lemonfiber_core::doctor::vpn::{Guard, Up, VpnCheck, CLIENT_ISOLATED, TUNNEL_UP};
-use lemonfiber_core::doctor::{examine, Category, Check, Narrowing, Verdict};
+use lemonfiber_core::doctor::vpn::{CLIENT_ISOLATED, Guard, TUNNEL_UP, Up, VpnCheck};
+use lemonfiber_core::doctor::{Category, Check, Narrowing, Verdict, examine};
+use lemonfiber_core::error::Severity;
 use lemonfiber_core::error::codes::vpn::VPN_CONTAINER_DOWN;
 use lemonfiber_core::error::codes::vpn::{LEAKING, TUNNEL_DOWN};
-use lemonfiber_core::error::Severity;
 
 #[tokio::test]
 async fn matching_addresses_are_a_verified_tunnel() {
@@ -180,8 +180,10 @@ async fn a_pair_that_is_not_both_running_is_not_tested_against() {
     let findings = checking(Fake::linked(down_gateway, Link::holding()))
         .run()
         .await;
-    assert!(unverified_reason(&findings, "vpn.killswitch")
-        .is_some_and(|reason| reason.contains("tunnel container is not running")));
+    assert!(
+        unverified_reason(&findings, "vpn.killswitch")
+            .is_some_and(|reason| reason.contains("tunnel container is not running"))
+    );
 
     let down_client = vec![
         Behavior::up("gluetun", Some("185.65.1.1")),
@@ -193,8 +195,10 @@ async fn a_pair_that_is_not_both_running_is_not_tested_against() {
     let findings = checking(Fake::linked(down_client, Link::holding()))
         .run()
         .await;
-    assert!(unverified_reason(&findings, "vpn.killswitch")
-        .is_some_and(|reason| reason.contains("download client is not running")));
+    assert!(
+        unverified_reason(&findings, "vpn.killswitch")
+            .is_some_and(|reason| reason.contains("download client is not running"))
+    );
 }
 
 #[tokio::test]
@@ -212,8 +216,10 @@ async fn a_tunnel_container_that_will_not_take_a_command_is_left_alone() {
     ))
     .run()
     .await;
-    assert!(unverified_reason(&findings, "vpn.killswitch")
-        .is_some_and(|reason| reason.contains("no default route")));
+    assert!(
+        unverified_reason(&findings, "vpn.killswitch")
+            .is_some_and(|reason| reason.contains("no default route"))
+    );
 }
 
 #[tokio::test]
@@ -229,16 +235,20 @@ async fn a_client_already_off_the_internet_proves_nothing_about_the_killswitch()
     ))
     .run()
     .await;
-    assert!(unverified_reason(&findings, "vpn.killswitch")
-        .is_some_and(|reason| reason.contains("prove nothing")));
+    assert!(
+        unverified_reason(&findings, "vpn.killswitch")
+            .is_some_and(|reason| reason.contains("prove nothing"))
+    );
 }
 
 #[tokio::test]
 async fn without_the_flag_nothing_is_touched_and_the_operator_is_told_how_to_ask() {
     let subject = asking(Fake::linked(contained(), Link::holding())).check();
     let findings = subject.run().await;
-    assert!(unverified_reason(&findings, "vpn.killswitch")
-        .is_some_and(|reason| reason.contains("interrupts transfers")));
+    assert!(
+        unverified_reason(&findings, "vpn.killswitch")
+            .is_some_and(|reason| reason.contains("interrupts transfers"))
+    );
 }
 
 /// The suite as it is actually run, over an engine the test keeps hold of, so what

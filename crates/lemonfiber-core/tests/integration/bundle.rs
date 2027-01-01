@@ -17,17 +17,17 @@ use std::sync::{Arc, Mutex};
 
 use crate::common;
 use async_trait::async_trait;
-use lemonfiber_core::app::support::{run, Destination};
 use lemonfiber_core::app::Ctx;
 use lemonfiber_core::app::Gathering;
+use lemonfiber_core::app::support::{Destination, run};
 use lemonfiber_core::archive::{
     Archive, Archiving, Fault as ArchiveFault, Found, Reader, Space, Vault,
 };
 use lemonfiber_core::backup::{Existing, Item, Manifest as BackupManifest};
-use lemonfiber_core::bundle::run::{collect, write, Wanted};
-use lemonfiber_core::bundle::{Contents, Filenames, Piece, Taken, Terms, MANIFEST};
-use lemonfiber_core::config::paths::Paths;
+use lemonfiber_core::bundle::run::{Wanted, collect, write};
+use lemonfiber_core::bundle::{Contents, Filenames, MANIFEST, Piece, Taken, Terms};
 use lemonfiber_core::config::Settings;
+use lemonfiber_core::config::paths::Paths;
 use lemonfiber_core::error::codes::bundle::NOWHERE_TO_KEEP;
 use lemonfiber_core::error::codes::bundle::{
     BUNDLE_LEAK, BUNDLE_NO_MARKS, BUNDLE_NO_ROOM, BUNDLE_UNCONFIRMED, BUNDLE_UNWRITTEN,
@@ -113,10 +113,12 @@ async fn a_bundle_holds_what_could_be_read_and_says_where_it_came_from() {
     assert!(names.contains(&"platform.txt"));
     assert!(names.contains(&"configuration.env"));
     // What the engine is running is read too, not merely asked for.
-    assert!(contents
-        .pieces
-        .iter()
-        .any(|piece| piece.name == "services.txt" && piece.body.contains("sonarr")));
+    assert!(
+        contents
+            .pieces
+            .iter()
+            .any(|piece| piece.name == "services.txt" && piece.body.contains("sonarr"))
+    );
 
     // Provenance, so a bundle read next week is not mistaken for this week's. The
     // moment is the clock's own — `Stopped::today()` — rather than any value the
@@ -138,9 +140,11 @@ async fn a_bundle_holds_what_could_be_read_and_says_where_it_came_from() {
 
     // The bundle's own first page comes first, and names what it holds.
     assert_eq!(files.first().map(|(name, _)| name.as_str()), Some(MANIFEST));
-    assert!(files
-        .first()
-        .is_some_and(|(_, body)| body.contains("configuration.env") && body.contains(LEMONFIBER)));
+    assert!(
+        files.first().is_some_and(
+            |(_, body)| body.contains("configuration.env") && body.contains(LEMONFIBER)
+        )
+    );
 }
 
 /// A settings file for the named case, with `register` kept beside it as the record of
@@ -209,10 +213,12 @@ async fn a_bundle_whose_plugin_record_will_not_read_says_so() {
         .await
         .unwrap_or_default();
 
-    assert!(contents
-        .pieces
-        .iter()
-        .all(|piece| piece.name != "plugins.txt"));
+    assert!(
+        contents
+            .pieces
+            .iter()
+            .all(|piece| piece.name != "plugins.txt")
+    );
     assert!(
         contents
             .missing
@@ -256,9 +262,11 @@ async fn a_bundle_holds_the_recent_logs_with_the_keys_in_them_replaced() {
 
     // Stated, because an extract that does not say what it is an extract of reads as the
     // whole story — and the window is the operator's, not a fixed one.
-    assert!(contents
-        .manifest()
-        .contains("the last 5 lines of each service"));
+    assert!(
+        contents
+            .manifest()
+            .contains("the last 5 lines of each service")
+    );
 }
 
 /// A window past the ceiling is held to it, and the bundle says the window it holds.
@@ -303,25 +311,33 @@ async fn a_bundle_from_a_broken_machine_names_what_it_could_not_read() {
         .await
         .unwrap_or_default();
 
-    assert!(contents
-        .missing
-        .iter()
-        .any(|gap| gap.contains("stack description")));
-    assert!(contents
-        .missing
-        .iter()
-        .any(|gap| gap.contains("container engine")));
-    assert!(contents
-        .missing
-        .iter()
-        .any(|gap| gap.contains("configuration")));
+    assert!(
+        contents
+            .missing
+            .iter()
+            .any(|gap| gap.contains("stack description"))
+    );
+    assert!(
+        contents
+            .missing
+            .iter()
+            .any(|gap| gap.contains("container engine"))
+    );
+    assert!(
+        contents
+            .missing
+            .iter()
+            .any(|gap| gap.contains("configuration"))
+    );
     assert_eq!(contents.taken.stack, "unknown");
 
     // Still a bundle: what is local knowledge is still known.
-    assert!(contents
-        .pieces
-        .iter()
-        .any(|piece| piece.name == "platform.txt"));
+    assert!(
+        contents
+            .pieces
+            .iter()
+            .any(|piece| piece.name == "platform.txt")
+    );
     // And its first page says what is not in it.
     let manifest = contents.manifest();
     assert!(manifest.contains("Could not be read:"));
@@ -334,9 +350,11 @@ async fn a_bundle_from_a_broken_machine_names_what_it_could_not_read() {
 async fn no_randomness_means_no_bundle_at_all() {
     let context = ctx(Source::External(project()), true, None)
         .with_random(Arc::new(lemonfiber_fixtures::ports::Chance::exactly(None)));
-    assert!(collect(&context, LEMONFIBER, &Wanted::default())
-        .await
-        .is_none());
+    assert!(
+        collect(&context, LEMONFIBER, &Wanted::default())
+            .await
+            .is_none()
+    );
 }
 
 /// An archive that records what it was asked to write, and can be told to have no room or
@@ -491,11 +509,13 @@ async fn a_bundle_that_would_leak_is_not_written_at_all() {
     let refused = write(&archive, &contents, &dest()).await;
 
     assert_eq!(archive.wrote(), 0, "nothing may be written after a hit");
-    assert!(refused.is_err_and(|problem| problem.code == BUNDLE_LEAK
-        && problem
-            .detail
-            .as_deref()
-            .is_some_and(|detail| detail.contains("sonarr/config.xml"))));
+    assert!(refused.is_err_and(|problem| {
+        problem.code == BUNDLE_LEAK
+            && problem
+                .detail
+                .as_deref()
+                .is_some_and(|detail| detail.contains("sonarr/config.xml"))
+    }));
 }
 
 /// A machine an operator is already asking for help about is not helped by having its disk
@@ -518,13 +538,13 @@ async fn a_bundle_that_cannot_be_written_says_so_and_says_where() {
     let contents = holding("configuration.env", "PUID=1000".to_owned());
     let refused = write(&archive, &contents, &dest()).await;
 
-    assert!(
-        refused.is_err_and(|problem| problem.code == BUNDLE_UNWRITTEN
+    assert!(refused.is_err_and(|problem| {
+        problem.code == BUNDLE_UNWRITTEN
             && problem
                 .detail
                 .as_deref()
-                .is_some_and(|detail| detail.contains("support.tar.gz")))
-    );
+                .is_some_and(|detail| detail.contains("support.tar.gz"))
+    }));
 }
 
 /// A machine that will not say how much room it has is not one to refuse a bundle over.

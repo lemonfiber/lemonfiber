@@ -1,4 +1,4 @@
-use super::{diff, differences, state, Kept};
+use super::{Kept, diff, differences, state};
 use crate::instant::Instant;
 use crate::model::{ScoreChange, SyncDiff, SyncState};
 use crate::ports::service::{
@@ -92,9 +92,11 @@ fn a_format_the_preset_does_not_name_is_removed_only_while_pruning_is_on() {
         &["WEB Tier 01", "BR-DISK", "Mine"],
         vec![scored("WEB Tier 01", 1_700), scored("BR-DISK", -10_000)],
     );
-    assert!(diff(&curator, &intended(), false)
-        .formats_removed
-        .is_empty());
+    assert!(
+        diff(&curator, &intended(), false)
+            .formats_removed
+            .is_empty()
+    );
     assert_eq!(
         diff(&curator, &intended(), true).formats_removed,
         vec!["Mine".to_owned()]

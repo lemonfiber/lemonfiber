@@ -1,6 +1,6 @@
 use super::{
-    digest, names_a_key, shaped, Kept, Minter, Purpose, Record, Scope, Secret, Unkept, Used,
-    LONGEST_NAME, PREFIX,
+    Kept, LONGEST_NAME, Minter, PREFIX, Purpose, Record, Scope, Secret, Unkept, Used, digest,
+    names_a_key, shaped,
 };
 use crate::instant::Instant;
 use lemonfiber_fixtures::ports::Chance;
@@ -27,9 +27,11 @@ fn a_key(name: &str, byte: u8) -> (Record, Secret) {
 #[test]
 fn a_secret_carries_the_prefix_and_thirty_two_bytes_of_hex() {
     let secret = Secret::mint(&bytes(0xab));
-    assert!(secret
-        .as_ref()
-        .is_some_and(|secret| secret.as_str() == format!("{PREFIX}{}", "ab".repeat(32))));
+    assert!(
+        secret
+            .as_ref()
+            .is_some_and(|secret| secret.as_str() == format!("{PREFIX}{}", "ab".repeat(32)))
+    );
     assert!(secret.is_some_and(|secret| shaped(secret.as_str())));
 }
 
@@ -97,9 +99,10 @@ fn a_revoked_key_is_still_found_so_it_can_be_refused_as_revoked() {
     let (mut record, secret) = a_key("gone", 4);
     record.revoked = Some(Instant::from_seconds(1_791_183_600));
     let kept = Kept { keys: vec![record] };
-    assert!(kept
-        .holding(secret.as_str())
-        .is_some_and(Record::is_revoked));
+    assert!(
+        kept.holding(secret.as_str())
+            .is_some_and(Record::is_revoked)
+    );
 }
 
 #[test]
@@ -126,9 +129,10 @@ fn keys_survive_being_written_and_read_back() {
     };
     assert!(kept.keep(&path).is_ok());
     let read = Kept::at(&path);
-    assert!(read
-        .as_ref()
-        .is_ok_and(|read| read.holding(secret.as_str()) == Some(&record)));
+    assert!(
+        read.as_ref()
+            .is_ok_and(|read| read.holding(secret.as_str()) == Some(&record))
+    );
     let _ = std::fs::remove_file(&path);
 }
 

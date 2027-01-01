@@ -4,7 +4,7 @@
 //! them before it is confirmed and reverts nothing it did not show.
 
 use super::{
-    curators, load_baseline, project_directory, reading, save_baseline, wanted_clients, Ctx, Loaded,
+    Ctx, Loaded, curators, load_baseline, project_directory, reading, save_baseline, wanted_clients,
 };
 
 use crate::instant::Instant;

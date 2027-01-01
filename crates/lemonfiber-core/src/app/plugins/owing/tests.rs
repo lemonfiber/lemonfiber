@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use lemonfiber_fixtures::support::{spoke, Recording};
+use lemonfiber_fixtures::support::{Recording, spoke};
 
 use super::super::tests::{answering, ctx, proving, record_of, stack_of};
 use super::{asked, came_to, due};
@@ -185,9 +185,11 @@ async fn an_owed_proof_its_record_does_not_hold_is_unproven_with_why() {
 async fn owed_proofs_over_a_record_that_cannot_be_read_are_said_unasked_with_why() {
     let ctx = ctx("owing-unread");
     let record = record_of(&ctx);
-    assert!(record
-        .parent()
-        .is_some_and(|at| std::fs::create_dir_all(at).is_ok()));
+    assert!(
+        record
+            .parent()
+            .is_some_and(|at| std::fs::create_dir_all(at).is_ok())
+    );
     assert!(std::fs::write(&record, "not a record").is_ok());
 
     let owing = asked(&ctx, &["tunnel".to_owned()]).await;
@@ -221,9 +223,11 @@ fn proofs_that_held_where_the_project_cannot_be_written_are_said_unsettled_with_
     let mut ctx = ctx("owing-unwritten");
     ctx.stack = crate::test_support::unguarded_embedded();
     let blocked = record_of(&ctx).with_file_name("stack-is-a-file");
-    assert!(blocked
-        .parent()
-        .is_some_and(|at| std::fs::create_dir_all(at).is_ok()));
+    assert!(
+        blocked
+            .parent()
+            .is_some_and(|at| std::fs::create_dir_all(at).is_ok())
+    );
     assert!(std::fs::write(&blocked, "not a directory").is_ok());
     ctx.settings.stack_dir = Some(blocked);
 

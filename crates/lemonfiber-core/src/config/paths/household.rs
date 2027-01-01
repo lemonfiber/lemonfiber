@@ -5,7 +5,7 @@
 
 use std::path::PathBuf;
 
-use super::{Paths, ACCESSES, ASKED_AS_OWNER, ASKS, EXPIRING, HANDOFFS, INVITATIONS, REFUSALS};
+use super::{ACCESSES, ASKED_AS_OWNER, ASKS, EXPIRING, HANDOFFS, INVITATIONS, Paths, REFUSALS};
 
 impl Paths {
     /// Why a request was turned down, by the reference the request is named by. Kept

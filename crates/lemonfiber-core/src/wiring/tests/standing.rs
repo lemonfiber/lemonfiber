@@ -1,9 +1,9 @@
 //! What a plugin can do and another service goes on doing once it is installed.
 
 use super::serving::server;
-use super::{plugin_filling, service, written, Chosen};
+use super::{Chosen, plugin_filling, service, written};
 use crate::plugin::Installed;
-use crate::wiring::{contested_by, standing_by, Candidate, StandingBy};
+use crate::wiring::{Candidate, StandingBy, contested_by, standing_by};
 
 const FRONT: &str = "proxy.front";
 const SERVE: &str = lemonfiber_contract::capabilities::media::serve::CAPABILITY;

@@ -5,12 +5,12 @@
 //! presents that as its bearer token. Anything else is refused before the event is read,
 //! and a key is taken only over a connection that may carry one.
 
-use axum::extract::rejection::JsonRejection;
 use axum::extract::State;
-use axum::http::{header, HeaderMap, StatusCode};
+use axum::extract::rejection::JsonRejection;
+use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::{Extension, Json};
-use lemonfiber_core::app::{dispatch, Command, Surfacing};
+use lemonfiber_core::app::{Command, Surfacing, dispatch};
 use lemonfiber_core::notify::events::{Event, Happened, Telling};
 
 use crate::guard::Arrived;

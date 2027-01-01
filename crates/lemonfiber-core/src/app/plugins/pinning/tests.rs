@@ -1,7 +1,7 @@
 use super::from_its_pin;
 use crate::error::codes::plugin::ANOTHER_SOURCE;
 use crate::plugin::first_party::FirstParty;
-use crate::test_support::{an_installed, A_TREE};
+use crate::test_support::{A_TREE, an_installed};
 
 const PINNED: [FirstParty; 1] = [FirstParty {
     plugin: "komga",

@@ -1,7 +1,7 @@
-use super::super::leak::Reach;
 use super::super::Verdict;
+use super::super::leak::Reach;
 use super::{
-    held_from, not_asked_for, not_attempted, read_route, set_link, tunnel_device, verdict, Held,
+    Held, held_from, not_asked_for, not_attempted, read_route, set_link, tunnel_device, verdict,
 };
 
 #[test]
@@ -161,8 +161,10 @@ fn an_untested_killswitch_is_never_reported_as_working() {
         "{}",
         disruptive.disturbs
     );
-    assert!(crate::doctor::narrowing::Narrowing::parse(&disruptive.only)
-        .is_some_and(|only| only.keeps(&finding)));
+    assert!(
+        crate::doctor::narrowing::Narrowing::parse(&disruptive.only)
+            .is_some_and(|only| only.keeps(&finding))
+    );
 }
 
 #[test]

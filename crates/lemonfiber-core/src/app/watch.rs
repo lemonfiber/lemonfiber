@@ -20,8 +20,8 @@ use crate::model::{SupervisionReport, Vigil};
 use crate::ports::filesystem::{Presence, Volume};
 use crate::stack::compose::Action;
 
-use super::engine::invocation;
 use super::Ctx;
+use super::engine::invocation;
 use crate::error::codes::watch::{ALREADY_GONE, NOTHING_TO_WATCH};
 
 mod asking;
@@ -29,7 +29,7 @@ mod held;
 mod recording;
 
 use asking::Asking;
-use held::{used, Held};
+use held::{Held, used};
 
 /// How often a watch re-checks that the data root is still there.
 ///

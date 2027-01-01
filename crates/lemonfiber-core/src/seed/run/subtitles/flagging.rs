@@ -6,7 +6,7 @@
 //! flagged.
 
 use super::super::curating::curated;
-use super::{finder, takes, watched_at, watching, Ctx};
+use super::{Ctx, finder, takes, watched_at, watching};
 use crate::model::SubtitleFlagging;
 use crate::ports::media::Kind;
 use crate::ports::service::Pipeline as _;

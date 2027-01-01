@@ -3,8 +3,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
-use axum::body::to_bytes;
 use axum::Extension;
+use axum::body::to_bytes;
 use lemonfiber_api::admission::{Caller, Keyed};
 use lemonfiber_api::events::dashboard::Dashboard;
 use lemonfiber_api::events::live::{Gathers, Listening, Live};
@@ -22,9 +22,9 @@ use lemonfiber_core::copying::pacing::Stopwatch;
 use lemonfiber_core::copying::run::Recorder;
 use lemonfiber_core::copying::{Meter, Starting, What};
 use lemonfiber_core::keys::Scope;
-use lemonfiber_fixtures::ports::{Chance, Stopped, Waited, STAMPED};
+use lemonfiber_fixtures::ports::{Chance, STAMPED, Stopped, Waited};
 use lemonfiber_fixtures::scratch::Scratch;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 const MEMBER: &str = "a7f3";
 

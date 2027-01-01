@@ -16,7 +16,7 @@ mod hiding;
 use tokio::sync::mpsc::Receiver;
 
 use super::recreated::Containers;
-use super::{compose, fell_short_into, readied, settled_into, Ctx};
+use super::{Ctx, compose, fell_short_into, readied, settled_into};
 use crate::app::ReadingLogs;
 use crate::error::{Diagnose, Problem};
 use crate::model::LifecycleReport;
@@ -203,19 +203,20 @@ pub async fn start_progress(
 ) -> Result<(Receiver<Progress>, Containers), Box<Problem>> {
     let action = aimed(services);
     let mut installed = super::installing::Brought::default();
-    if matches!(action, Action::Up) && !ctx.dry_run {
-        if let Some(offline) = Box::pin(super::installing::pending(ctx, forms)).await {
-            Box::pin(readied(&ctx.clone().rehearsing(), forms, &action, false)).await?;
-            let (offer, approved) = super::installing::answering(agreed);
-            if offer.is_some() {
-                super::unheld::refused(ctx, forms, &action, &offline.coming).await?;
+    if matches!(action, Action::Up)
+        && !ctx.dry_run
+        && let Some(offline) = Box::pin(super::installing::pending(ctx, forms)).await
+    {
+        Box::pin(readied(&ctx.clone().rehearsing(), forms, &action, false)).await?;
+        let (offer, approved) = super::installing::answering(agreed);
+        if offer.is_some() {
+            super::unheld::refused(ctx, forms, &action, &offline.coming).await?;
+        }
+        match Box::pin(super::installing::answer(ctx, offline, offer, approved)).await? {
+            super::installing::Answered::Unanswered(offline) => {
+                return Err(Box::new(super::installing::unanswered(&offline)));
             }
-            match Box::pin(super::installing::answer(ctx, offline, offer, approved)).await? {
-                super::installing::Answered::Unanswered(offline) => {
-                    return Err(Box::new(super::installing::unanswered(&offline)));
-                }
-                super::installing::Answered::Installed(one) => installed = one,
-            }
+            super::installing::Answered::Installed(one) => installed = one,
         }
     }
     if installed.services.is_empty() {
@@ -357,11 +358,11 @@ pub(crate) async fn narrated(
         stderr: String::new(),
     };
     while let Some(event) = progress.recv().await {
-        if let Progress::Line(line) = &event {
-            if super::registry::decides(line) || !pulls(line) {
-                output.stderr.push_str(line);
-                output.stderr.push('\n');
-            }
+        if let Progress::Line(line) = &event
+            && (super::registry::decides(line) || !pulls(line))
+        {
+            output.stderr.push_str(line);
+            output.stderr.push('\n');
         }
         match event {
             Progress::Line(line) if !starting || pulls(&line) => {

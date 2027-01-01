@@ -18,11 +18,11 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 
+use lemonfiber_ports::Runner;
 use lemonfiber_ports::hosting::{
     Cadence, Failure, Held, Host, Hosted, Manager, Placed, Program, Standing,
 };
 use lemonfiber_ports::process::Output;
-use lemonfiber_ports::Runner;
 
 use super::{after, complaint, definition, put, put_back, take};
 
@@ -286,11 +286,11 @@ async fn placed(systemd: &Systemd, hosted: &Hosted) -> Result<Placed, Failure> {
     let timer = systemd.timer_at(&hosted.name);
     let (former, former_timer) = (definition(&at), definition(&timer));
     put(&at, &written(hosted))?;
-    if hosted.cadence == Cadence::Minutely {
-        if let Err(failure) = put(&timer, &timed(hosted)) {
-            put_back(&at, former.as_deref());
-            return Err(failure);
-        }
+    if hosted.cadence == Cadence::Minutely
+        && let Err(failure) = put(&timer, &timed(hosted))
+    {
+        put_back(&at, former.as_deref());
+        return Err(failure);
     }
     systemd.reread().await;
     let unit = systemd.enabled(&hosted.name);

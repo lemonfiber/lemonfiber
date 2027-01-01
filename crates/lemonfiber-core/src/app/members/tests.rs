@@ -3,11 +3,11 @@ use std::sync::Arc;
 use lemonfiber_fixtures::http::{Answer, Fake as Transport};
 use lemonfiber_sidecar::TokenHash;
 
-use super::{household, judged, stands, Stands};
+use super::{Stands, household, judged, stands};
 use crate::accesses::{Chosen, TakenUp, Way};
 use crate::app::Ctx;
 use crate::ports::service::{ClaimMade, ClaimedAt, Claiming, Claims, Signed};
-use crate::test_support::guards::{with_decline, Decline};
+use crate::test_support::guards::{Decline, with_decline};
 use crate::test_support::{a_context, a_password, json, media, nowhere};
 
 /// A context over the repository's stack, with an env file of the test's own, its media
@@ -53,10 +53,12 @@ async fn a_stack_whose_media_server_moved_in_has_a_household_to_ask() {
         signed.ok().flatten().map(|signed| signed.id).as_deref(),
         Some("a7f3")
     );
-    assert!(transport.request().is_some_and(|asked| asked
-        .url
-        .starts_with(&format!("http://127.0.0.1:{}", media::PORT))
-        && asked.url.ends_with(media::identity("whoever"))));
+    assert!(transport.request().is_some_and(|asked| {
+        asked
+            .url
+            .starts_with(&format!("http://127.0.0.1:{}", media::PORT))
+            && asked.url.ends_with(media::identity("whoever"))
+    }));
 }
 
 /// A stack whose media server speaks no contract has no household to ask.
@@ -231,10 +233,12 @@ async fn an_offer_that_was_cut_off_opens_nothing() {
         by: Way::Page,
         finished: true,
     };
-    assert!(crate::accesses::noted(&context, &member, &mut |access| {
-        access.chosen = Some(chosen);
-    })
-    .is_ok());
+    assert!(
+        crate::accesses::noted(&context, &member, &mut |access| {
+            access.chosen = Some(chosen);
+        })
+        .is_ok()
+    );
 
     assert_eq!(stands(&context, "a7f3").await, Stands::Unfinished);
     assert_eq!(on_record(&context), offers, "the offer was closed on it");

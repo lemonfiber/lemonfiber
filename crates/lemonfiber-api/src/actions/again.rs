@@ -31,7 +31,7 @@ use tokio::task::JoinHandle;
 
 use super::Arguments;
 use crate::admission::Caller;
-use crate::jobs::{accepted, Job};
+use crate::jobs::{Job, accepted};
 use crate::read::Reply;
 use crate::refusal::Refusal;
 

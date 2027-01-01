@@ -1,4 +1,4 @@
-use super::{guarded, Guarded, PermissionsCheck, BEYOND_THE_OWNER, CREDENTIALS_EXPOSED};
+use super::{BEYOND_THE_OWNER, CREDENTIALS_EXPOSED, Guarded, PermissionsCheck, guarded};
 use crate::config::paths::Paths;
 use crate::doctor::Check;
 use lemonfiber_fixtures::files::Files;

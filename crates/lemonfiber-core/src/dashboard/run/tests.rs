@@ -12,7 +12,7 @@ use crate::ports::filesystem::{FsKind, StorageFacts};
 use crate::ports::http::Http;
 use crate::stack::Source;
 use crate::test_support::{
-    a_context, env_without_password, guard, nowhere, torrent, usenet, Reporting, SeedFs, Tunnel,
+    Reporting, SeedFs, Tunnel, a_context, env_without_password, guard, nowhere, torrent, usenet,
 };
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::ports::Renamed;

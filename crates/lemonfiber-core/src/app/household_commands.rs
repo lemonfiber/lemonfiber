@@ -3,7 +3,7 @@
 //! swept, and the household read.
 
 use super::command::{Arranged, Decision, Inviting, Whom};
-use super::{expiring, invite, remove, Ctx, Outcome};
+use super::{Ctx, Outcome, expiring, invite, remove};
 use crate::asking::run as asking;
 use crate::error::Problem;
 use crate::household::run as household;

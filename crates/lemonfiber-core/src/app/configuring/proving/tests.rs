@@ -1,7 +1,7 @@
-use super::{wanted, Proving};
+use super::{Proving, wanted};
 use crate::config::{
-    env::EnvFile, INDEXER_APIKEY_KEY, INDEXER_URL_KEY, PROVIDER_PASS_KEY, PROVIDER_PORT_KEY,
-    PROVIDER_TLS_KEY,
+    INDEXER_APIKEY_KEY, INDEXER_URL_KEY, PROVIDER_PASS_KEY, PROVIDER_PORT_KEY, PROVIDER_TLS_KEY,
+    env::EnvFile,
 };
 use crate::validate::Credential;
 

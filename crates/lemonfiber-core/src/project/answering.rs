@@ -3,15 +3,15 @@
 
 use std::collections::BTreeMap;
 
-use lemonfiber_manifest::container::{DOMAIN, LAN_HOST};
 use lemonfiber_manifest::Manifest;
+use lemonfiber_manifest::container::{DOMAIN, LAN_HOST};
 use lemonfiber_plugin::refusing::shipped_label;
 
-use super::entry::{Tier, Unit};
 use super::Reading;
+use super::entry::{Tier, Unit};
 use crate::door::Place;
 use crate::platform::Environment;
-use crate::plugin::{stack_lan, Installed, Placed, Reached};
+use crate::plugin::{Installed, Placed, Reached, stack_lan};
 
 /// Where this machine is, and how each service of the project answers there.
 pub(super) struct Answering<'a> {

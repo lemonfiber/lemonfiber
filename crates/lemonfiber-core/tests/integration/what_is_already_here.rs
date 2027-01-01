@@ -15,21 +15,21 @@ use std::sync::Arc;
 use crate::common;
 use common::stack::project;
 use lemonfiber_contract::capabilities::library::curate;
-use lemonfiber_core::app::{dispatch, Command, Ctx, MigrateAction, Outcome};
+use lemonfiber_core::app::{Command, Ctx, MigrateAction, Outcome, dispatch};
 use lemonfiber_core::config::Settings;
 use lemonfiber_core::error::Problem;
 use lemonfiber_core::migration::mode::Mode;
 use lemonfiber_core::model::{AdoptReport, BesideReport, ReplaceReport};
+use lemonfiber_core::ports::Runner;
 use lemonfiber_core::ports::docker::{Health, Lifecycle};
 use lemonfiber_core::ports::filesystem::{FsKind, StorageFacts};
 use lemonfiber_core::ports::service::{Carried, QualityProfile};
-use lemonfiber_core::ports::Runner;
 use lemonfiber_core::stack::Source;
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::pulled::Pulled;
 use lemonfiber_fixtures::serving::Serves;
-use lemonfiber_fixtures::support::{spoke, Reporting, Scripted, SeedFs};
-use lemonfiber_testing::curators::{answered, curating, taken, TELEVISION};
+use lemonfiber_fixtures::support::{Reporting, Scripted, SeedFs, spoke};
+use lemonfiber_testing::curators::{TELEVISION, answered, curating, taken};
 
 /// A machine whose engine answers with the given containers and images.
 fn ctx(engine: Reporting, images: Arc<Pulled>) -> Ctx {

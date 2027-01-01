@@ -2,10 +2,10 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 
-use super::{IndexerCheck, INDEXER_LIMITED, INDEXER_REJECTED};
+use super::{INDEXER_LIMITED, INDEXER_REJECTED, IndexerCheck};
 use crate::config::Indexer;
 use crate::doctor::{Category, Check, Verdict};
-use crate::validate::{correcting, reaching, Credential, Validation, Validator};
+use crate::validate::{Credential, Validation, Validator, correcting, reaching};
 
 /// A validator that answers with a fixed outcome, so the check is driven with
 /// no network.

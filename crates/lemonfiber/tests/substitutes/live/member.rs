@@ -10,7 +10,7 @@ use lemonfiber_sdk::contract::reads;
 use lemonfiber_sdk::contract::refusals::{NOT_CHECKED, NOT_WORKING};
 use lemonfiber_sdk::{Address, Client, Credential, Error};
 
-use super::core::{strings_under, Core};
+use super::core::{Core, strings_under};
 
 /// How long the web surface may take to listen.
 const LISTENING_WITHIN: Duration = Duration::from_secs(60);

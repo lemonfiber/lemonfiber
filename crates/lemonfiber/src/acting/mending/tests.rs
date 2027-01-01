@@ -1,6 +1,6 @@
 use super::{
-    account, all, answering, consented, consenting, every, looked, looking, marking, putting,
-    righting, warned, Agreed, Mending, Proposed, Reads, KEY, ONE_WAY, OPENS_ON,
+    Agreed, KEY, Mending, ONE_WAY, OPENS_ON, Proposed, Reads, account, all, answering, consented,
+    consenting, every, looked, looking, marking, putting, righting, warned,
 };
 use crate::acting::chooser::Chooser;
 use crate::acting::reading::Reading;
@@ -10,7 +10,7 @@ use lemonfiber_core::app::{Command, Diagnosing, Outcome};
 use lemonfiber_core::doctor::{Category, Finding, Narrowing, Overall, Verdict};
 use lemonfiber_core::model::DoctorReport;
 use lemonfiber_core::repair::run::{Confirm as _, Consent, Report};
-use lemonfiber_core::repair::{agreement, Repair};
+use lemonfiber_core::repair::{Repair, agreement};
 use lemonfiber_error::{Code, Problem, Remedy};
 
 /// The one on the list with that action, which is how each test below reaches one.
@@ -180,9 +180,11 @@ fn the_key_that_opens_them_is_not_one_the_screen_already_answers() {
     ] {
         assert_ne!(KEY, taken, "{taken:?} was already spoken for");
     }
-    assert!(crate::acting::offer::OFFERED
-        .iter()
-        .all(|offer| offer.key != KEY));
+    assert!(
+        crate::acting::offer::OFFERED
+            .iter()
+            .all(|offer| offer.key != KEY)
+    );
 }
 
 /// The list opens on putting things right and holds both.

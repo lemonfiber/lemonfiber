@@ -2,7 +2,7 @@ use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::scratch::Scratch;
 
 use super::fixtures::{bare, installed, ready, unregistered};
-use super::{listed, sync, syncing, HOLDS_NONE, NO_CURATOR, THE_PRESET};
+use super::{HOLDS_NONE, NO_CURATOR, THE_PRESET, listed, sync, syncing};
 use crate::app::{AnnounceAction, CrossSeedAction};
 use crate::model::{AutomationKind, Proof, ProofState, QualitySync, SyncDiff, SyncState};
 
@@ -250,12 +250,16 @@ async fn a_stack_whose_plugins_cannot_be_read_refuses_every_automation_it_runs()
     );
     unregistered(&ctx);
 
-    assert!(super::crossseeding::answered(&ctx, CrossSeedAction::Show)
-        .await
-        .is_err());
-    assert!(super::announcing::answered(&ctx, AnnounceAction::Show)
-        .await
-        .is_err());
+    assert!(
+        super::crossseeding::answered(&ctx, CrossSeedAction::Show)
+            .await
+            .is_err()
+    );
+    assert!(
+        super::announcing::answered(&ctx, AnnounceAction::Show)
+            .await
+            .is_err()
+    );
 }
 
 #[test]

@@ -2,7 +2,7 @@ use lemonfiber_manifest::{ApiKind, Manifest};
 
 use super::MediaServer;
 use crate::plugin::Installed;
-use crate::test_support::{a_contracted_media_server, a_placed, an_installed, MEDIA_UPSTREAM};
+use crate::test_support::{MEDIA_UPSTREAM, a_contracted_media_server, a_placed, an_installed};
 use crate::wiring::{Address, Chosen, Fillers};
 
 /// The shipped stack, changed by `changing`, with `installed` beside it and `chosen` as the

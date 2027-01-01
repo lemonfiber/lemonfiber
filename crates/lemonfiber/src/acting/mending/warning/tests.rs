@@ -1,4 +1,4 @@
-use super::{answering, Warning};
+use super::{Warning, answering};
 use crate::acting::mending::looked;
 use crate::acting::mending::tests::{a_diagnosis, doing, pressed, warned_about};
 use crate::acting::{Press, Stage, Wanted};

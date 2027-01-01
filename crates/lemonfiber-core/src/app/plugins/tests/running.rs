@@ -112,9 +112,11 @@ async fn a_run_that_does_not_hold_leaves_nothing_installed() {
 #[tokio::test]
 async fn proving_again_runs_it_with_the_starting_files_kept_at_install() {
     let ctx = running("run-reproved", &Proving::exiting(0, "v8.7.3"));
-    assert!(installing(&ctx, &starting("run-reproved"))
-        .await
-        .is_ok_and(|done| done.install.is_some_and(|install| install.recorded)));
+    assert!(
+        installing(&ctx, &starting("run-reproved"))
+            .await
+            .is_ok_and(|done| done.install.is_some_and(|install| install.recorded))
+    );
 
     let again = Proving::exiting(0, "v8.7.3");
     let ctx = ctx.with_program(Arc::clone(&again) as Arc<dyn crate::ports::program::Program>);
@@ -151,9 +153,11 @@ async fn proving_again_runs_it_with_the_starting_files_kept_at_install() {
 #[tokio::test]
 async fn the_doctor_runs_it_once_and_keeps_what_it_came_to() {
     let ctx = running("run-doctored", &Proving::exiting(0, "v8.7.3"));
-    assert!(installing(&ctx, &starting("run-doctored"))
-        .await
-        .is_ok_and(|done| done.install.is_some_and(|install| install.recorded)));
+    assert!(
+        installing(&ctx, &starting("run-doctored"))
+            .await
+            .is_ok_and(|done| done.install.is_some_and(|install| install.recorded))
+    );
     let services = crate::doctor::Narrowing::Category(crate::doctor::Category::Services);
 
     let first = Proving::exiting(0, "v8.7.3");
@@ -184,9 +188,11 @@ async fn the_doctor_runs_it_once_and_keeps_what_it_came_to() {
 #[tokio::test]
 async fn an_update_runs_the_new_version_and_keeps_its_starting_files() {
     let ctx = running("run-updated", &Proving::exiting(0, "v8.7.3"));
-    assert!(installing(&ctx, &starting("run-updated"))
-        .await
-        .is_ok_and(|done| done.install.is_some_and(|install| install.recorded)));
+    assert!(
+        installing(&ctx, &starting("run-updated"))
+            .await
+            .is_ok_and(|done| done.install.is_some_and(|install| install.recorded))
+    );
 
     let newer = source(
         "run-updated-next",

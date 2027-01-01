@@ -1,14 +1,14 @@
 //! Every action, sent to a world of its own, and what its work came to.
 
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value, json};
 
 use crate::companion;
 use lemonfiber_fixtures::passwords::another_password;
 
-use crate::house::{house, CHANNEL, FOUND, HELD, MEMBER, SEEDED};
-use crate::surface::Surface;
-use crate::world::{World, SCHEDULED};
 use crate::Seen;
+use crate::house::{CHANNEL, FOUND, HELD, MEMBER, SEEDED, house};
+use crate::surface::Surface;
+use crate::world::{SCHEDULED, World};
 
 /// The action whose work is released before it ran.
 const RELEASED: &str = "up";

@@ -1,4 +1,4 @@
-use crate::refusing::tests::{names, said, without, INSTALLABLE};
+use crate::refusing::tests::{INSTALLABLE, names, said, without};
 
 /// The check in the shared fixture, as its declaration is added to it.
 const CHECK: &str = r#"fixture   = "fixtures/api-v1-claim-claimed.json"

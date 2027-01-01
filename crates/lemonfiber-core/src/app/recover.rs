@@ -14,7 +14,7 @@ use std::path::Path;
 
 use crate::config::store;
 use crate::error::Problem;
-use crate::journal::{is_sealed, Action, Undo};
+use crate::journal::{Action, Undo, is_sealed};
 use crate::ports::filesystem::{Confined, Lying};
 use crate::repair;
 use crate::settings::undoing;
@@ -31,8 +31,8 @@ mod withdrawing;
 
 use refusing::Fault;
 
-pub(crate) use carried::refused_over;
 pub use carried::Carried;
+pub(crate) use carried::refused_over;
 pub use journal::{journal_at, journalled, unrecorded};
 pub(crate) use reseeding::{read_by, unseedable};
 
@@ -235,10 +235,9 @@ pub(crate) fn reheld(
             secret,
             ..
         } = &undo.action
+            && leaving != Some(plugin.as_str())
         {
-            if leaving != Some(plugin.as_str()) {
-                reseeding::reseeded(ctx, path, plugin, secret)?;
-            }
+            reseeding::reseeded(ctx, path, plugin, secret)?;
         }
     }
     Ok(readers)
@@ -387,7 +386,7 @@ fn rewind(path: &Path, previous: &str, written: u32, env_file: &Path) -> Result<
             return Err(Fault::NotRewound {
                 path: path.to_path_buf(),
                 reason: why.to_string(),
-            })
+            });
         }
     };
     if holds == previous {

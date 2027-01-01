@@ -3,13 +3,13 @@
 //! where they are installed at another, by the acts that write the project and leave the
 //! stack running, with no yes of their own, for good.
 
-use lemonfiber_bundled::{Pinned, Stage, PINNED};
+use lemonfiber_bundled::{PINNED, Pinned, Stage};
 use lemonfiber_contract::capabilities::{invite::decline, request::gate};
 use lemonfiber_manifest::Manifest;
 
+use super::Asked;
 use super::following::diagnosed;
 use super::moving_in::MoveOffered;
-use super::Asked;
 use crate::app::Ctx;
 use crate::journal::{Change, Kind};
 use crate::plugin::{Installed, Installs};
@@ -112,7 +112,7 @@ pub(super) async fn carried(ctx: &Ctx, action: &Asked, installs: &Installs) -> V
         | Asked::Update { consent, .. }
         | Asked::Remove { consent, .. } => consent,
         Asked::Installed | Asked::Recorded | Asked::Prove { .. } | Asked::Run { .. } => {
-            return Vec::new()
+            return Vec::new();
         }
     };
     let on_a_guard = installs

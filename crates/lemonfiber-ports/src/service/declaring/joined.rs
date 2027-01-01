@@ -1,7 +1,7 @@
 //! The one reading of a declared path or template as a place on an address: the guard's
 //! question on its addressee, and every location the core gives a member.
 
-use super::{Locations, BASE, ITEM, PLAY};
+use super::{BASE, ITEM, Locations, PLAY};
 
 /// `path` on `base`, where it stays there exactly as written: joined onto `base` with the
 /// URL parser every reader uses, its scheme, host and port must be `base`'s, and what

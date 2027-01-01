@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::copies::Copy;
 use crate::{
-    hex, parts, Bundle, Image, Pin, DIGEST_PREFIX, EGRESS_IMAGE, EXTENSION, FENCE_IMAGE, SCHEMAS,
+    Bundle, DIGEST_PREFIX, EGRESS_IMAGE, EXTENSION, FENCE_IMAGE, Image, Pin, SCHEMAS, hex, parts,
 };
 
 /// What an https origin starts with.
@@ -241,12 +241,12 @@ fn pinned(pin: &Pin, broken: &mut Vec<String>) {
     if !pin.origin.starts_with(SECURE) || pin.origin.contains(char::is_whitespace) {
         broken.push(format!("plugin {id}.origin is not an https URL"));
     }
-    if let Some(release) = &pin.release {
-        if !is_release(release) {
-            broken.push(format!(
-                "plugin {id}.release {release:?} is not a version, three numbers without a v"
-            ));
-        }
+    if let Some(release) = &pin.release
+        && !is_release(release)
+    {
+        broken.push(format!(
+            "plugin {id}.release {release:?} is not a version, three numbers without a v"
+        ));
     }
     if !is_hex(&pin.revision, REVISION_DIGITS) {
         broken.push(format!(

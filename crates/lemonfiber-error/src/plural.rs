@@ -10,11 +10,7 @@
 /// Zero takes the `s`, which is what English does: "no other**s**".
 #[must_use]
 pub const fn s(count: usize) -> &'static str {
-    if count == 1 {
-        ""
-    } else {
-        "s"
-    }
+    if count == 1 { "" } else { "s" }
 }
 
 #[cfg(test)]

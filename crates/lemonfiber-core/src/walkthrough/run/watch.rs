@@ -12,8 +12,8 @@
 
 use super::choose::Chosen;
 use super::walk::Walk;
-use crate::app::targets::{download_targets, host_fillers, project_directory, read_transfers};
 use crate::app::Ctx;
+use crate::app::targets::{download_targets, host_fillers, project_directory, read_transfers};
 use crate::ports::service::{Added, QueueItem, TraceEvent};
 use crate::trace::{Outcome, Stage};
 use crate::walkthrough::{Line, Reason, Speed, Step};

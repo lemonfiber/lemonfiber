@@ -38,7 +38,7 @@ use std::path::Path;
 use lemonfiber_plugin::Manifest;
 use serde::Serialize;
 
-use super::claimed::{sourced, Unreadable};
+use super::claimed::{Unreadable, sourced};
 use super::installed::{Installed, Placed};
 use crate::doctor::BUNDLED_CHECKS;
 use crate::ports::http::Sessions;
@@ -240,11 +240,18 @@ fn unbuildable(manifest: &Manifest, taking: &Retaking) -> Option<Failed> {
         .iter()
         .find(|service| service.id == plugin);
     let why = match service {
-        None => "no service of this plugin has the plugin's id, so there is none for it to stand in for",
+        None => {
+            "no service of this plugin has the plugin's id, so there is none for it to stand in for"
+        }
         Some(service) if !service.speaks.is_empty() || service.fronts.is_some() => {
             "the service with the plugin's id is an adapter, whose image --adapter names"
         }
-        Some(service) if manifest.services.iter().any(|one| one.fronts.as_deref() == Some(service.id.as_str())) => {
+        Some(service)
+            if manifest
+                .services
+                .iter()
+                .any(|one| one.fronts.as_deref() == Some(service.id.as_str())) =>
+        {
             "an adapter fronts the service with the plugin's id, so its recordings are taken with --adapter"
         }
         Some(_) => return None,

@@ -6,7 +6,7 @@
 //! on them.
 
 use std::net::SocketAddr;
-use std::sync::mpsc::{channel, Receiver, Sender};
+use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
@@ -19,7 +19,7 @@ use tokio::net::{TcpListener, TcpStream};
 use tokio::runtime::Runtime;
 use tokio::sync::{oneshot, watch};
 
-use crate::ui::answering::{answering, Accepting, Limits, Shares};
+use crate::ui::answering::{Accepting, Limits, Shares, answering};
 use crate::ui::encrypted;
 
 /// The bounds the listener answers under.

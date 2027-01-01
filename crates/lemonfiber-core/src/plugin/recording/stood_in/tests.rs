@@ -5,7 +5,7 @@ use lemonfiber_manifest::container::{
     Constant, Minted, RecordedWith, Secret, SecretOf, Setting, Value,
 };
 
-use super::{named, named_beside, needed, StandIns, UNMADE};
+use super::{StandIns, UNMADE, named, named_beside, needed};
 
 fn secret(id: &str, recorded_with: Option<RecordedWith>) -> Secret {
     Secret {

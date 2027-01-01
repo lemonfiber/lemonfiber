@@ -68,13 +68,14 @@ async fn what_it_costs_everybody_is_said_before_anything_is_done() {
     let ran = resetting("lost-asked", false, Lifecycle::Running, media::taken()).await;
 
     assert!(ran.invitation.as_ref().is_some_and(|one| one.rehearsed));
-    assert!(ran.requests().is_some_and(|one| one
-        .said
-        .contains("everybody in the household signs in there again")
-        && one.how == SignedOutHow::NotKnown
-        && one
-            .said
-            .contains("Where it cannot, a lost device stays signed in there")));
+    assert!(ran.requests().is_some_and(|one| {
+        one.said
+            .contains("everybody in the household signs in there again")
+            && one.how == SignedOutHow::NotKnown
+            && one
+                .said
+                .contains("Where it cannot, a lost device stays signed in there")
+    }));
     assert!(media::asked(&ran.sent, "reset").is_empty() && !ran.ended());
     assert_eq!(ran.at("stop"), None);
 }

@@ -88,56 +88,56 @@ use crate::doctor::BUNDLED_CHECKS;
 
 pub(crate) use answering::passes as health_passes;
 pub use claimed::{
-    claimed, read, read_digested, root, Asserted, Assertion, Claimed, Claiming, Contributed,
-    Digested, Evidence, FailingAsDeclared, Ran, Unreadable, Verdict,
+    Asserted, Assertion, Claimed, Claiming, Contributed, Digested, Evidence, FailingAsDeclared,
+    Ran, Unreadable, Verdict, claimed, read, read_digested, root,
 };
-pub use conforming::{conformed, CaseVerdict, Conformed, Judged};
+pub use conforming::{CaseVerdict, Conformed, Judged, conformed};
+pub use container::{Holding, Reading, Variable, profile};
 pub(crate) use container::{
     holding, is_a_plugins, own_secret, reaches_host, secrets_file, services_of, unit, user_of,
     variables,
 };
-pub use container::{profile, Holding, Reading, Variable};
 pub use declared::{Declaration, Secret, Stopped, Stopping};
 pub use fronting::{
     lan_ports, routes as household_routes, stack_lan, stack_routes, taken as label_taken,
 };
 pub use granted::{
-    approval as grant_approval, grant_command, granting, rotate_command, Grant, Granting, Owner,
-    Whose, GRANTING, ROTATING,
+    GRANTING, Grant, Granting, Owner, ROTATING, Whose, approval as grant_approval, grant_command,
+    granting, rotate_command,
 };
 pub(crate) use installed::implied;
 pub use installed::{
-    answering, marks, spelled_alike, stalled, undetailed, Asking, Installed, Mark, MarkedProof,
-    Offered, Placed, Reached, RequestProof, RunProof, Stands, GIVING,
+    Asking, GIVING, Installed, Mark, MarkedProof, Offered, Placed, Reached, RequestProof, RunProof,
+    Stands, answering, marks, spelled_alike, stalled, undetailed,
 };
 pub use lemonfiber_manifest::container::Fields;
 pub(crate) use listed::unlisted;
 pub use owning::{owned_by, owner, owns};
 pub use placing::{
-    configuration, key_file, mount_sources, mount_tree, pictures, writes, Accounts, Lands, Write,
+    Accounts, Lands, Write, configuration, key_file, mount_sources, mount_tree, pictures, writes,
 };
-pub use profiled::{every, joining, profile_of, profiled, Beside, Profiled};
+pub use profiled::{Beside, Profiled, every, joining, profile_of, profiled};
 #[cfg(test)]
 pub(crate) use provenance::P256_SPKI_PREFIX;
 pub use provenance::{
-    attested_by, based, certified_by, held, signed_by, vouched, Based, Basis, Identity, Key, Keyed,
-    Named, Provenance, Signer, Unusable, Vouch, Vouched,
+    Based, Basis, Identity, Key, Keyed, Named, Provenance, Signer, Unusable, Vouch, Vouched,
+    attested_by, based, certified_by, held, signed_by, vouched,
 };
-pub use recipes::{approval, Pair, Recipe, RecipeInput, Step};
+pub use recipes::{Pair, Recipe, RecipeInput, Step, approval};
 pub use recorded::{Answer, Asked, Recording};
-pub use recording::{record, Failed, Recorded, Recorder, Retaking, Taken, Took};
+pub use recording::{Failed, Recorded, Recorder, Retaking, Taken, Took, record};
 pub use register::{Already, Register, Unreadable as Unrecorded};
 pub use reports::{
-    prove_command, Demand, Fetchable, Install, Installs, Nonconforming, Removal, Reproof, Restored,
-    Sourced, Substituted, Unfilled, Update,
+    Demand, Fetchable, Install, Installs, Nonconforming, Removal, Reproof, Restored, Sourced,
+    Substituted, Unfilled, Update, prove_command,
 };
-pub use source::{unspoken, Source, SPOKEN};
+pub use source::{SPOKEN, Source, unspoken};
 pub use stating::{
-    changes, overrides, placeholding, proofs, request_proof, reshipped, run_proof, sharing,
-    speaking, taking, Changing, Overriding, Placeholding, Proving, Puts, Reshipping, Sharing,
-    Taking,
+    Changing, Overriding, Placeholding, Proving, Puts, Reshipping, Sharing, Taking, changes,
+    overrides, placeholding, proofs, request_proof, reshipped, run_proof, sharing, speaking,
+    taking,
 };
-pub use verified::{against, brought, Changed, Verification};
+pub use verified::{Changed, Verification, against, brought};
 
 // Re-exported so a surface rendering one of these reads it through the module that
 // publishes it, rather than reaching past this crate for a type it was handed. The

@@ -1,13 +1,13 @@
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
-use super::{begun, ending, every, locks, making, over, subcommand, Working};
+use super::{Working, begun, ending, every, locks, making, over, subcommand};
 use crate::app::Ctx;
-use crate::config::held::Hold;
 use crate::config::Settings;
+use crate::config::held::Hold;
 use crate::ports::process::Progress;
 use crate::stack::compose::Action;
-use crate::test_support::{a_context, spoke, Paced, Recording};
+use crate::test_support::{Paced, Recording, a_context, spoke};
 use lemonfiber_fixtures::scratch::Scratch;
 
 /// A machine whose settings file is `env`.

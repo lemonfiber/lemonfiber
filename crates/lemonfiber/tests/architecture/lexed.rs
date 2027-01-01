@@ -327,10 +327,10 @@ fn cites_a_feature_requirement(said: &str) -> bool {
             letters.get(after + 1),
             letters.get(after + 2),
         ];
-        if let [Some('-'), Some('R'), Some(index)] = reads {
-            if index.is_ascii_digit() {
-                return true;
-            }
+        if let [Some('-'), Some('R'), Some(index)] = reads
+            && index.is_ascii_digit()
+        {
+            return true;
         }
     }
     false

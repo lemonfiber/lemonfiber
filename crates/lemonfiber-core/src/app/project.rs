@@ -39,10 +39,10 @@ use crate::error::codes::stack::PROJECT_EDITED;
 use crate::error::{Diagnose, Problem, Remedy, State};
 use crate::instant::Instant;
 use crate::journal::{Change, Kind};
-use crate::materialised::{checksum, decide, diff, Decision, Materialised};
+use crate::materialised::{Decision, Materialised, checksum, decide, diff};
 use crate::model::StackEdit;
 use crate::plugin::Installed;
-use crate::project::{Project, FILE};
+use crate::project::{FILE, Project};
 use crate::settings::Resolved;
 use crate::stack::Failure;
 use crate::topology::Topology;
@@ -52,19 +52,19 @@ pub(crate) use alongside::{activating, alongside, fence_beside};
 use coming::awaited;
 pub(crate) use coming::coming;
 pub(crate) use converging::{
-    created_anew, let_go, loose, outdated, overlays, renewed, restarted_by, running_with_insiders,
-    with_running_insiders, Act,
+    Act, created_anew, let_go, loose, outdated, overlays, renewed, restarted_by,
+    running_with_insiders, with_running_insiders,
 };
-pub(crate) use copying::{pending as copies, Copies};
-pub(crate) use fencing::{asked_inside, gateway, shown as fences_shown};
+pub(crate) use copying::{Copies, pending as copies};
 #[cfg(test)]
 pub(crate) use fencing::{ASKED as FENCE_ASKED, PROBED as FENCE_PROBED};
+pub(crate) use fencing::{asked_inside, gateway, shown as fences_shown};
 pub(crate) use giving::{given, operated};
-pub(crate) use host::{asked as host_asked, listening as listener_readied, Asked};
+pub(crate) use host::{Asked, asked as host_asked, listening as listener_readied};
 pub(crate) use linking::unlinked;
 pub(crate) use moving::{beneath as moved_beneath, moved};
 pub(crate) use networking::{
-    ensured as networks_ensured, taken_down as networks_taken_down, Networking,
+    Networking, ensured as networks_ensured, taken_down as networks_taken_down,
 };
 pub(crate) use passing::readied as pass_readied;
 pub(crate) use preparing::prepared;
@@ -72,8 +72,8 @@ pub(crate) use profiled::last as last_profiles;
 pub(crate) use rendering::unrendered;
 pub(crate) use retiring::{retired, still_there};
 pub(crate) use secrets::written as secrets_written;
-pub(crate) use stranding::{changing, giving_back, locked_out, stranded, Stranded};
-pub(crate) use sweeping::{strays, swept, unwritten_taken_down, Sweep};
+pub(crate) use stranding::{Stranded, changing, giving_back, locked_out, stranded};
+pub(crate) use sweeping::{Sweep, strays, swept, unwritten_taken_down};
 
 /// The operation what the project's own upkeep changes is journalled under.
 pub(crate) const OPERATION: &str = "project";

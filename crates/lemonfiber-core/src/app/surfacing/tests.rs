@@ -1,7 +1,7 @@
 use super::{Answer, Outcome};
 use crate::app::exporting::Exported;
 use crate::app::standing::StackStanding;
-use crate::model::{kind, Octets};
+use crate::model::{Octets, kind};
 use crate::notify::events::Heard;
 use crate::screening::Untuned;
 

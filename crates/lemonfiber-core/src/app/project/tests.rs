@@ -120,9 +120,11 @@ fn state_already_in_the_mount_tree_is_not_moved_over() {
 
     assert!(from.is_dir());
     assert!(to.join("theirs").is_file());
-    assert!(!journal(&ctx)
-        .iter()
-        .any(|change| change.target == from.display().to_string()));
+    assert!(
+        !journal(&ctx)
+            .iter()
+            .any(|change| change.target == from.display().to_string())
+    );
 }
 
 #[test]
@@ -215,9 +217,11 @@ mod links {
 
         assert!(std::fs::symlink_metadata(&from).is_ok_and(|found| found.is_symlink()));
         assert!(std::fs::symlink_metadata(&to).is_err());
-        assert!(!journal(&ctx)
-            .iter()
-            .any(|change| change.target == from.display().to_string()));
+        assert!(
+            !journal(&ctx)
+                .iter()
+                .any(|change| change.target == from.display().to_string())
+        );
     }
 
     #[test]
@@ -233,9 +237,11 @@ mod links {
 
         assert!(from.is_dir());
         assert!(std::fs::read_dir(&elsewhere).is_ok_and(|entries| entries.count() == 0));
-        assert!(!journal(&ctx)
-            .iter()
-            .any(|change| change.target == from.display().to_string()));
+        assert!(
+            !journal(&ctx)
+                .iter()
+                .any(|change| change.target == from.display().to_string())
+        );
     }
 }
 

@@ -19,9 +19,9 @@
 //! all read off the wizard; this reads the file, hands the wizard what arrived,
 //! and writes the file back.
 
+use crate::app::Ctx;
 use crate::app::apply::Applying;
 use crate::app::targets::layout;
-use crate::app::Ctx;
 use crate::config::paths::Paths;
 use crate::config::store;
 use crate::error::codes::setup::{ALREADY_SET_UP, NOTHING_TO_RECOVER};

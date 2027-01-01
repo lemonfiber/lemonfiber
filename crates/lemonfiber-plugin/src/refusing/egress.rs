@@ -2,8 +2,8 @@
 //! it names, and that it asks for nothing. And a service declaring `egress`: the version its
 //! hosts were read at, and the name of the egress lemonfiber writes beside it.
 
-use crate::schema::{Manifest, Service};
 use crate::Violation;
+use crate::schema::{Manifest, Service};
 
 /// Whether `service`, where it carries a sibling out of the machine, names another service
 /// of `manifest` and makes no ask.

@@ -1,8 +1,8 @@
 use toml::{Table, Value};
 
-use super::{split, Unsplit};
-use crate::assembly::assemble;
+use super::{Unsplit, split};
 use crate::Manifest;
+use crate::assembly::assemble;
 
 /// The stack this build ships, which is one text with every service in it.
 const SHIPPED: &str = lemonfiber_bundled::STACK;

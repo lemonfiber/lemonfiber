@@ -7,7 +7,7 @@ use crate::autostart::run::tests::{named, ran};
 use crate::autostart::run::{load, save};
 use crate::ports::docker::{Health, Lifecycle};
 use crate::stack::compose::Action;
-use crate::test_support::{a_context, spoke, Reporting, Scripted};
+use crate::test_support::{Reporting, Scripted, a_context, spoke};
 
 /// A machine nothing was ever started on, keeping its files in a directory of its own.
 fn never_started(place: &str) -> Ctx {

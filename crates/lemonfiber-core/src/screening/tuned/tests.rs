@@ -1,8 +1,8 @@
 use lemonfiber_fixtures::scratch::Scratch;
-use lemonfiber_fixtures::upstream::media::STUCK;
 use lemonfiber_fixtures::upstream::Upstream;
+use lemonfiber_fixtures::upstream::media::STUCK;
 
-use super::{closed, holds, kept, lapsed, let_go, read, renewed, theirs, Browsed, Open};
+use super::{Browsed, Open, closed, holds, kept, lapsed, let_go, read, renewed, theirs};
 use crate::app::Ctx;
 use crate::test_support::a_context;
 

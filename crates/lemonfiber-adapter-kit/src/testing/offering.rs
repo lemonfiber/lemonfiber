@@ -2,7 +2,7 @@
 
 use lemonfiber_contract::conformance::cases;
 use lemonfiber_contract::wire::Kind;
-use lemonfiber_contract::{capabilities, Capability, Named, Reasoned, Served, Spoken};
+use lemonfiber_contract::{Capability, Named, Reasoned, Served, Spoken, capabilities};
 use serde_json::Value;
 
 use crate::Kit;

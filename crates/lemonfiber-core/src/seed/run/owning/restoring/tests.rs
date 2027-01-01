@@ -1,4 +1,4 @@
-use super::{resting, unrestoring, Unforgotten};
+use super::{Unforgotten, resting, unrestoring};
 use crate::app::Ctx;
 use crate::baseline::Baseline;
 use crate::plugin::Installed;
@@ -205,7 +205,7 @@ fn a_restore_whose_parts_have_no_record_leaves_the_record_as_it_was() {
 
 #[cfg(unix)]
 mod unwritable {
-    use super::{holding, installed, resting, unrestored, PART};
+    use super::{PART, holding, installed, resting, unrestored};
     use crate::test_support::Unwritable;
 
     #[test]

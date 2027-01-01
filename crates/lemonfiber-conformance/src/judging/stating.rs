@@ -11,8 +11,7 @@ pub(super) const UNOFFERED: &str = "answered an operation the manifest does not 
 
 /// Why a refusal of an operation the manifest says is offered is refused, where no recording
 /// of it is anything else.
-pub(super) const REFUSED: &str =
-    "answered that it does not offer an operation the manifest says it offers, \
+pub(super) const REFUSED: &str = "answered that it does not offer an operation the manifest says it offers, \
      and no recording of it answers otherwise";
 
 /// Why an answer to an operation the manifest says no recording shows is refused.

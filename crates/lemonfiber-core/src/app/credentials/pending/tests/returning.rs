@@ -1,6 +1,6 @@
 //! The password in force set again on a server that takes the one before it.
 
-use lemonfiber_contract::wire::{Kind, Refusal, PROBLEM};
+use lemonfiber_contract::wire::{Kind, PROBLEM, Refusal};
 use lemonfiber_fixtures::heard::Heard;
 use lemonfiber_fixtures::passwords::{a_password, another_password};
 

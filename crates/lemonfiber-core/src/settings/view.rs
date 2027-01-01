@@ -6,7 +6,7 @@ use crate::app::Ctx;
 use crate::config::paths::{SECRETS, SETTINGS};
 use crate::config::store::Failure;
 
-use super::{filing, Secrets, Settings};
+use super::{Secrets, Settings, filing};
 
 /// The settings and secret stores as this run reads them: as they stand, with what filing
 /// keeps in them taken in where the run is a rehearsal, which files nothing.

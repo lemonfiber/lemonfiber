@@ -1,8 +1,8 @@
 use crate::alert::Appetite;
 use crate::app::{
-    update, AlertAction, Automating, BandwidthAsked, CleanupAction, Command, Diagnosing, LettingGo,
+    AlertAction, Automating, BandwidthAsked, CleanupAction, Command, Diagnosing, LettingGo,
     QualityAction, ReadingLogs, Reclaiming, Removing, Restarting, SubtitlesAction, Teardown,
-    Viewing, Waiting,
+    Viewing, Waiting, update,
 };
 use crate::doctor::Narrowing;
 use crate::uninstall::Tier;

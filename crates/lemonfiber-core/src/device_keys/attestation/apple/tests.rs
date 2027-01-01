@@ -1,10 +1,10 @@
 use lemonfiber_fixtures::attestations::APPLE;
 use rcgen::{BasicConstraints, CustomExtension, PublicKeyData};
 
-use super::{attested, attested_under, read, verified, NONCE, ROOTS};
+use super::{NONCE, ROOTS, attested, attested_under, read, verified};
 use crate::device_keys::attestation::{Attested, Unattested};
 use crate::device_keys::identity::AppIdentity;
-use crate::device_keys::testing::{arcs, at, cbor, now, pair, public, sequence, tlv, Authority};
+use crate::device_keys::testing::{Authority, arcs, at, cbor, now, pair, public, sequence, tlv};
 use crate::device_keys::{Backing, PublicKey};
 
 /// The App ID the generated attestations are made for.

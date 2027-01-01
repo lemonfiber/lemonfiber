@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use super::super::tests::{plain, wrong, NONE};
+use super::super::tests::{NONE, plain, wrong};
 use super::super::{SecretOf, Value};
 use super::{IdVariables, UserMode};
 
@@ -12,7 +12,9 @@ fn puid_env_is_the_pair_of_named_variables_and_is_written_back_by_its_name() {
     let written = named.ok().and_then(|read| toml::to_string(&read).ok());
     assert_eq!(
         written.as_deref(),
-        Some("a = \"puid-env\"\nc = \"image\"\nd = \"uid\"\n\n[b]\nuid_env = \"PLEX_UID\"\ngid_env = \"PLEX_GID\"\n")
+        Some(
+            "a = \"puid-env\"\nc = \"image\"\nd = \"uid\"\n\n[b]\nuid_env = \"PLEX_UID\"\ngid_env = \"PLEX_GID\"\n"
+        )
     );
 }
 

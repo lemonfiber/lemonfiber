@@ -242,13 +242,13 @@ impl Container<'_> {
             )),
             _ => {}
         }
-        if let Some(mode) = &opens.plex_link {
-            if !PLEX_LINK_MODES.contains(&mode.as_str()) {
-                found.push((
-                    format!("{here}.plex_link"),
-                    format!("is {mode}, and a Plex link mode is one of {PLEX_LINK_MODES:?}"),
-                ));
-            }
+        if let Some(mode) = &opens.plex_link
+            && !PLEX_LINK_MODES.contains(&mode.as_str())
+        {
+            found.push((
+                format!("{here}.plex_link"),
+                format!("is {mode}, and a Plex link mode is one of {PLEX_LINK_MODES:?}"),
+            ));
         }
         let mut seen = BTreeSet::new();
         for setting in &opens.settings {

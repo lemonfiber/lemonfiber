@@ -122,7 +122,7 @@ fn written_now(ctx: &Ctx, manifest: &lemonfiber_manifest::Manifest) -> Project {
 pub(crate) fn held_now(
     ctx: &Ctx,
     manifest: &lemonfiber_manifest::Manifest,
-) -> impl Fn(&str) -> bool {
+) -> impl Fn(&str) -> bool + use<> {
     let project = written_now(ctx, manifest);
     move |service: &str| held(&project, service)
 }

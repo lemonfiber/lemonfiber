@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 
 use super::standing::{self, Invitations};
-use crate::accesses::judging::{counting, judged, Judged, Stand};
+use crate::accesses::judging::{Judged, Stand, counting, judged};
 use crate::accesses::{Access, Answered, Chosen, OnRecord, Tried, Way};
 use crate::app::Ctx;
 use crate::error::Problem;

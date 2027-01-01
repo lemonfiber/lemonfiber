@@ -9,12 +9,12 @@ use std::process::ExitCode;
 
 use crate::render::Lines;
 use crate::say::complain;
-use lemonfiber_core::config::HOUSEHOLD_HOST_SETTING;
-use lemonfiber_core::model::kind::ERROR;
-use lemonfiber_core::model::Envelope;
 use lemonfiber_core::PRODUCT;
-use lemonfiber_error::codes::{handoff, life, pair, serve};
+use lemonfiber_core::config::HOUSEHOLD_HOST_SETTING;
+use lemonfiber_core::model::Envelope;
+use lemonfiber_core::model::kind::ERROR;
 use lemonfiber_error::Problem;
+use lemonfiber_error::codes::{handoff, life, pair, serve};
 
 use super::exit_code;
 

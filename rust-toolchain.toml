@@ -14,5 +14,5 @@
 # `RUSTUP_TOOLCHAIN`, which takes precedence over this file, because otherwise this file
 # would quietly hand it the toolchain it exists to not use.
 [toolchain]
-channel = "1.97.1"
+channel = "1.99.1"
 components = ["rustfmt", "clippy", "llvm-tools-preview"]

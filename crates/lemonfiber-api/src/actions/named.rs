@@ -24,12 +24,12 @@ use std::ops::ControlFlow;
 use lemonfiber_core::app::putting_back::Agreed;
 use lemonfiber_core::app::restore::Kept;
 use lemonfiber_core::app::{
-    Command, Diagnosing, Hostable, Keeping, LettingGo, Removing, Restarting, Restoring, Waiting,
-    HOSTABLE,
+    Command, Diagnosing, HOSTABLE, Hostable, Keeping, LettingGo, Removing, Restarting, Restoring,
+    Waiting,
 };
 use lemonfiber_core::companion::Asked as Paired;
 use lemonfiber_core::doctor::Narrowing;
-use lemonfiber_core::uninstall::{Tier, TIERS};
+use lemonfiber_core::uninstall::{TIERS, Tier};
 use lemonfiber_core::update::run::{Asked, Interrupting, Underway};
 
 mod automating;
@@ -48,9 +48,9 @@ mod wishing;
 
 pub use keyed::{ByAKey, KEY_CALLABLE};
 
-use super::asked::{unwanted, Arguments, Disturbing, Handed};
-use super::reading::{consent, diagnosing, following, listing, spacing, widening};
 use super::Refused;
+use super::asked::{Arguments, Disturbing, Handed, unwanted};
+use super::reading::{consent, diagnosing, following, listing, spacing, widening};
 
 /// Every action this surface offers, in the order they are worth reading.
 ///

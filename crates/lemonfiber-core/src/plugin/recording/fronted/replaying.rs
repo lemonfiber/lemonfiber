@@ -6,12 +6,12 @@ use lemonfiber_contract::capabilities::media::serve;
 use lemonfiber_contract::capabilities::owner::claim;
 use std::collections::BTreeMap;
 
-use lemonfiber_contract::conformance::{cases, filed, Case as Asks};
+use lemonfiber_contract::conformance::{Case as Asks, cases, filed};
 use serde_json::Value;
 
 use super::super::written::answered_before;
 use super::speaking::{fixture, named};
-use super::{Asking, Case, Faulted, Filling, Reached, Response, ASKED_WITH, JSON};
+use super::{ASKED_WITH, Asking, Case, Faulted, Filling, JSON, Reached, Response};
 use crate::plugin::recorded::{Answer, Asked};
 
 /// The operation of `owner.claim` that claims a part.

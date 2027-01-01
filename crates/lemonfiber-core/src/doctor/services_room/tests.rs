@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use super::{verdict, ServicesRoomCheck, CHECK};
+use super::{CHECK, ServicesRoomCheck, verdict};
 use crate::doctor::{Category, Check, Verdict};
 use crate::instant::Instant;
 use crate::ports::filesystem::{FsKind, StorageFacts};

@@ -1,4 +1,4 @@
-use super::{of_setting, Origin};
+use super::{Origin, of_setting};
 use crate::baseline::{Origin as Recorded, Record};
 use crate::instant::Instant;
 
@@ -58,14 +58,18 @@ fn each_origin_has_the_word_a_report_uses_for_it() {
 fn only_an_unknown_origin_is_unsettled() {
     assert!(Origin::Bundled.is_settled());
     assert!(Origin::Operator.is_settled());
-    assert!(Origin::Plugin {
-        named: "komga".to_owned()
-    }
-    .is_settled());
-    assert!(!Origin::Unknown {
-        why: "no record".to_owned()
-    }
-    .is_settled());
+    assert!(
+        Origin::Plugin {
+            named: "komga".to_owned()
+        }
+        .is_settled()
+    );
+    assert!(
+        !Origin::Unknown {
+            why: "no record".to_owned()
+        }
+        .is_settled()
+    );
 }
 
 /// Only the unsettled answer carries a reason, and the reason is what it was

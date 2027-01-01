@@ -5,8 +5,8 @@ use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::support::Keyed;
 
 use super::{
-    answering, asked_at, claimed, claiming, entered, stopped_the_part, Machine, ADAPTER, CLAIM,
-    OWNER, READY,
+    ADAPTER, CLAIM, Machine, OWNER, READY, answering, asked_at, claimed, claiming, entered,
+    stopped_the_part,
 };
 use crate::error::codes::life::UNCLAIMED_STOPPED;
 use crate::ports::process::Output;

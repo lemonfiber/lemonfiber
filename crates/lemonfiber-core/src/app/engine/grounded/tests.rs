@@ -2,7 +2,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use super::{grounded, waited, NO_DATA_LOCATION};
+use super::{NO_DATA_LOCATION, grounded, waited};
 use crate::app::Ctx;
 use crate::config::Settings;
 use crate::ports::filesystem::Presence;
@@ -98,9 +98,11 @@ async fn starting_named_services_is_held_to_it_too() {
     // They write into the same location the whole form does, so the narrower
     // request is the same hazard with fewer containers in it.
     let ctx = ctx_reading(vec![Presence::Gone]);
-    assert!(over(&ctx, &Action::Start(vec!["sonarr".to_owned()]))
-        .await
-        .is_err());
+    assert!(
+        over(&ctx, &Action::Start(vec!["sonarr".to_owned()]))
+            .await
+            .is_err()
+    );
 }
 
 #[tokio::test]

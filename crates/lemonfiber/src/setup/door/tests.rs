@@ -1,6 +1,6 @@
 use super::{awaited, handed, said, told};
-use lemonfiber_core::app::standing::{Unready, Unserved};
 use lemonfiber_core::app::Outcome;
+use lemonfiber_core::app::standing::{Unready, Unserved};
 use lemonfiber_core::door::{Address, Chosen, Facing};
 use lemonfiber_core::error::{Problem, Remedy};
 use lemonfiber_core::model::{FrontDoorReport, Standing};

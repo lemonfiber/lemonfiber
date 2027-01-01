@@ -1,8 +1,8 @@
 //! Where a call goes, and where a value comes from, decided by reading.
 
 use crate::refusing::refusals;
-use crate::schema::tests::WHOLE;
 use crate::schema::Manifest;
+use crate::schema::tests::WHOLE;
 
 /// What a manifest declaring only this recipe is refused for about its recipe, each as
 /// it is said. The rest of the fixture is held to everything else elsewhere.
@@ -434,9 +434,11 @@ fn a_capture_goes_to_a_host_outside_no_more_than_to_another_service() {
             "{value}: {outside:?}"
         );
     }
-    assert!(!refused(&trading("sonarr"))
-        .iter()
-        .any(|one| one.contains("carries token") || one.contains("carries session")));
+    assert!(
+        !refused(&trading("sonarr"))
+            .iter()
+            .any(|one| one.contains("carries token") || one.contains("carries session"))
+    );
 }
 
 /// The trading recipe with each pair to `to` carrying a release.

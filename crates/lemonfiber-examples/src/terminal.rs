@@ -3,14 +3,14 @@
 //! password for it, another administrator's new password, and a rehearsed wake of the hourly
 //! upkeep.
 
-use lemonfiber_core::app::{dispatch, Command, ReadingLogs, Reissuing};
+use lemonfiber_core::app::{Command, ReadingLogs, Reissuing, dispatch};
 use lemonfiber_core::companion::served::Served;
 use lemonfiber_fixtures::passwords::another_password;
 use lemonfiber_fixtures::typing::Typing;
 
-use crate::house::{administered, MEMBER};
-use crate::world::World;
 use crate::Seen;
+use crate::house::{MEMBER, administered};
+use crate::world::World;
 
 /// The port the web surface is served on.
 const PORT: u16 = 8443;

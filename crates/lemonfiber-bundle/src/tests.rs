@@ -1,7 +1,7 @@
 use std::fmt::Write as _;
 use std::path::PathBuf;
 
-use super::{hex, Held, Refused, COPIES, FILE};
+use super::{COPIES, FILE, Held, Refused, hex};
 
 const COPY: &str = "[plugin]\nid = \"jellyfin\"\nversion = \"0.18.0\"\n";
 

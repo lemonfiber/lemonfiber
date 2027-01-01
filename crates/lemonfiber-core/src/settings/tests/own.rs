@@ -1,8 +1,8 @@
 use crate::settings::own::{
-    is_configs, is_core, refusal, Unset, BACKUP_LIMIT, CLEANUP, CLEANUP_HELD, CLEANUP_ON,
-    CODES_BY_ADDRESS, CODES_PERIOD, CODES_PER_PERIOD, CODES_WAITING, COPY_STALLED,
-    DASHBOARD_SEARCH, DEFAULT_DOMAIN, DEFAULT_SEARCH, DEVICE_KEY_APPS, DEVICE_KEY_AUTHENTICATORS,
-    DOMAIN, GUIDE_HOURS,
+    BACKUP_LIMIT, CLEANUP, CLEANUP_HELD, CLEANUP_ON, CODES_BY_ADDRESS, CODES_PER_PERIOD,
+    CODES_PERIOD, CODES_WAITING, COPY_STALLED, DASHBOARD_SEARCH, DEFAULT_DOMAIN, DEFAULT_SEARCH,
+    DEVICE_KEY_APPS, DEVICE_KEY_AUTHENTICATORS, DOMAIN, GUIDE_HOURS, Unset, is_configs, is_core,
+    refusal,
 };
 
 fn fingerprint() -> String {
@@ -64,8 +64,10 @@ fn an_identity_in_neither_form_is_refused_naming_it() {
             "{wrong}: {said:?}"
         );
     }
-    assert!(refusal(DEVICE_KEY_APPS, "ios:ABCDE12345.ok,")
-        .is_some_and(|said| said.contains("an empty entry")));
+    assert!(
+        refusal(DEVICE_KEY_APPS, "ios:ABCDE12345.ok,")
+            .is_some_and(|said| said.contains("an empty entry"))
+    );
     assert_eq!(refusal("gluetun:countries", "windows:anything"), None);
 }
 
@@ -151,8 +153,10 @@ fn the_dashboards_search_address_is_the_one_recorded_or_the_default_and_a_bad_on
         Ok("https://www.ecosia.org/search?q=".to_owned())
     );
     assert!(record("ecosia.org/search?q="));
-    assert!(crate::settings::dashboard_search(&ctx)
-        .is_err_and(|said| said.starts_with(DASHBOARD_SEARCH)));
+    assert!(
+        crate::settings::dashboard_search(&ctx)
+            .is_err_and(|said| said.starts_with(DASHBOARD_SEARCH))
+    );
 }
 
 #[test]
@@ -274,7 +278,7 @@ fn the_household_domain_is_the_one_recorded_or_the_default_where_none_or_no_doma
 
 #[tokio::test]
 async fn changing_the_dashboards_search_address_applies_the_dashboard_again() {
-    use crate::test_support::{contracted, CONTRACTED_KEY, CONTRACTED_PORT};
+    use crate::test_support::{CONTRACTED_KEY, CONTRACTED_PORT, contracted};
     use lemonfiber_fixtures::http::{Answer, Fake};
 
     const SHOWER: &str = "shower";
@@ -297,9 +301,11 @@ async fn changing_the_dashboards_search_address_applies_the_dashboard_again() {
     );
     let mut register = crate::app::plugins::read(&machine.ctx)
         .unwrap_or_else(|_| crate::plugin::Register::empty());
-    assert!(register
-        .record(contracted(SHOWER, SHOWER, "dashboard.show"))
-        .is_ok());
+    assert!(
+        register
+            .record(contracted(SHOWER, SHOWER, "dashboard.show"))
+            .is_ok()
+    );
     let kept = crate::app::targets::beside_env(&machine.ctx, crate::config::paths::PLUGINS);
     assert!(crate::app::record::keep(kept.as_deref(), &register).is_ok());
     let http = Fake::by_path_in_turn(vec![
@@ -505,7 +511,7 @@ fn the_backup_limit_and_the_stall_are_those_recorded_and_a_bad_one_is_refused() 
 
 #[test]
 fn the_subtitle_languages_are_iso_639_1_codes_each_named_once_and_anything_else_is_refused() {
-    use crate::settings::own::{subtitle_languages, SUBTITLE_LANGUAGES};
+    use crate::settings::own::{SUBTITLE_LANGUAGES, subtitle_languages};
 
     assert!(is_core(SUBTITLE_LANGUAGES));
     assert_eq!(
@@ -518,16 +524,20 @@ fn the_subtitle_languages_are_iso_639_1_codes_each_named_once_and_anything_else_
     );
     assert_eq!(refusal(SUBTITLE_LANGUAGES, "en"), None);
     for wrong in ["eng", "EN", "xx", "en,,nl", "en,en", ""] {
-        assert!(refusal(SUBTITLE_LANGUAGES, wrong)
-            .is_some_and(|why| why.starts_with(SUBTITLE_LANGUAGES)));
+        assert!(
+            refusal(SUBTITLE_LANGUAGES, wrong)
+                .is_some_and(|why| why.starts_with(SUBTITLE_LANGUAGES))
+        );
     }
-    assert!(refusal(SUBTITLE_LANGUAGES, "en,eng,")
-        .is_some_and(|why| why.ends_with("eng, an empty entry is not one")));
+    assert!(
+        refusal(SUBTITLE_LANGUAGES, "en,eng,")
+            .is_some_and(|why| why.ends_with("eng, an empty entry is not one"))
+    );
 }
 
 #[test]
 fn the_subtitle_providers_are_names_each_given_once_and_an_empty_or_repeated_one_is_refused() {
-    use crate::settings::own::{subtitle_providers, SUBTITLE_PROVIDERS};
+    use crate::settings::own::{SUBTITLE_PROVIDERS, subtitle_providers};
 
     assert!(is_core(SUBTITLE_PROVIDERS));
     assert_eq!(
@@ -536,8 +546,10 @@ fn the_subtitle_providers_are_names_each_given_once_and_an_empty_or_repeated_one
     );
     assert_eq!(refusal(SUBTITLE_PROVIDERS, "addic7ed"), None);
     for wrong in ["", "addic7ed,,", "addic7ed,addic7ed"] {
-        assert!(refusal(SUBTITLE_PROVIDERS, wrong)
-            .is_some_and(|why| why.starts_with(SUBTITLE_PROVIDERS)));
+        assert!(
+            refusal(SUBTITLE_PROVIDERS, wrong)
+                .is_some_and(|why| why.starts_with(SUBTITLE_PROVIDERS))
+        );
     }
 }
 

@@ -11,7 +11,7 @@ use std::path::Path;
 use lemonfiber_manifest::container::is_picture;
 use serde::Deserialize;
 
-use crate::{copies, hex, Refused};
+use crate::{Refused, copies, hex};
 
 /// The directory they are held in, from the root of `lemonfiber-plugins`.
 pub const PICTURES: &str = "bundle/icons";

@@ -4,6 +4,7 @@
 //! different reasons: a list is a statement about one argument, and this is the one
 //! table that holds every argument the carrier knows against them.
 
+use super::Arguments;
 use super::takers::{
     TAKES_AGREED, TAKES_AGREEMENT, TAKES_ALLOWANCE, TAKES_APPROVALS, TAKES_APPROVED, TAKES_ARCHIVE,
     TAKES_BACKENDS, TAKES_BUNDLING, TAKES_CAPABILITY, TAKES_CHECK, TAKES_CODE, TAKES_CONSENT,
@@ -16,7 +17,6 @@ use super::takers::{
     TAKES_SOURCE, TAKES_STREAM, TAKES_TERM, TAKES_TIER, TAKES_TITLE, TAKES_TRACKER, TAKES_UNSEEN,
     TAKES_VALUE, TAKES_VALUES, TAKES_WAITING, TAKES_WISH, TAKES_WITH_CODE,
 };
-use super::Arguments;
 use crate::actions::Refused;
 use lemonfiber_core::app::Waiting;
 use lemonfiber_core::bundle::Filenames;

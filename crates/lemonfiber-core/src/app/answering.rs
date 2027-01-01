@@ -17,8 +17,8 @@ use super::command::{
     Wishing,
 };
 use super::setup::SetupAction;
-use super::{authoring, plugins};
 use super::{Command, SubtitlesAction};
+use super::{authoring, plugins};
 use crate::automations::Automating;
 
 impl Command {

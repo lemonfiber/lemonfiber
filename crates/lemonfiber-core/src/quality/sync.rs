@@ -135,10 +135,10 @@ pub(crate) fn differences(held: &Scored, intended: &Intended) -> Vec<String> {
 /// failed, and otherwise it has drifted, or was previewed where a rehearsal is the newest
 /// thing done to it.
 pub(crate) fn state(differs: bool, kept: Kept, ran: Option<u64>) -> SyncState {
-    if let Some(written) = kept.written {
-        if ran.is_none_or(|ran| ran < written) {
-            return SyncState::Waiting;
-        }
+    if let Some(written) = kept.written
+        && ran.is_none_or(|ran| ran < written)
+    {
+        return SyncState::Waiting;
     }
     if !differs {
         return SyncState::InSync;

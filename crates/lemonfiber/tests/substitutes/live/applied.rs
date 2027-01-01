@@ -7,9 +7,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::process::Command;
 
-use super::core::{strings_under, Core, Ran};
+use super::core::{Core, Ran, strings_under};
 use super::{
-    bridged, container, declared, started_with, step, substituted, undone, Substitution, USENET,
+    Substitution, USENET, bridged, container, declared, started_with, step, substituted, undone,
 };
 
 /// The domain the household's names are put under, so a name the proxy answers is known
@@ -496,11 +496,7 @@ fn watched(core: &Core, plugin: &str) -> Result<(), String> {
             .pointer("/data/uncovered")
             .and_then(serde_json::Value::as_array)
             .is_some_and(Vec::is_empty);
-    if held {
-        Ok(())
-    } else {
-        Err(read.printed)
-    }
+    if held { Ok(()) } else { Err(read.printed) }
 }
 
 /// The form the stack of [`WATCHED`] is switched to beside its own, and back from.

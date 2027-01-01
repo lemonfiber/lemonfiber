@@ -11,7 +11,7 @@ mod slowed;
 mod switched;
 
 pub use reporting::{Question, Reporting, Tunnel};
-pub use running::{refused, spoke, Keyed, Paced, Recording, Scripted, Sequenced};
+pub use running::{Keyed, Paced, Recording, Scripted, Sequenced, refused, spoke};
 pub use slowed::Slowed;
 pub use switched::Switched;
 

@@ -6,8 +6,8 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use crate::app::Ctx;
-use crate::config::paths::HEALING as RECORD;
 use crate::config::Healing;
+use crate::config::paths::HEALING as RECORD;
 use crate::error::Problem;
 use crate::model::{HealRun, HealingSwitch, QueueHealth, Unreached, Wedged};
 use crate::queue::healing::Struck;

@@ -22,9 +22,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use crate::ports::occupancy::Occupant;
+use crate::space::Tally;
 use crate::space::outsized::{FLOOR, MOST};
 use crate::space::unpacked::is_archive;
-use crate::space::Tally;
 
 /// One directory's count, with what is needed to charge a shared file once.
 #[derive(Debug, Default)]

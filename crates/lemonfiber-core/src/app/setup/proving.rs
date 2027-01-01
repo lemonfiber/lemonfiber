@@ -17,7 +17,7 @@ use crate::model::StorageFinding;
 use crate::platform::Environment;
 use crate::ports::filesystem::{FileSystem, FsKind};
 use crate::storage::{self, Linked};
-use crate::validate::{pasted, refused, Credential, Validation, Validator};
+use crate::validate::{Credential, Validation, Validator, pasted, refused};
 use crate::wizard::{Answer, Indexer, Provider};
 
 /// What proving an answer came to: the credential's live test, or the data location's.

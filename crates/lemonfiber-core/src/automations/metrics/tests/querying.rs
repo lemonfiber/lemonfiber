@@ -6,7 +6,7 @@ use lemonfiber_manifest::Date;
 use lemonfiber_metrics::labels::Labels;
 use lemonfiber_metrics::query::Source;
 
-use super::super::querying::{answered, Asked, Asking, Parameters, Queried};
+use super::super::querying::{Asked, Asking, Parameters, Queried, answered};
 use super::super::reading::Kept;
 use super::super::renderer::Keyed;
 use super::super::store::Open;

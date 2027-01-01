@@ -9,7 +9,7 @@
 
 use super::targets::media;
 use super::{Ctx, Outcome};
-use crate::error::codes::play::{NOTHING_TO_PLAY_FROM, NOT_IN_THE_HOUSEHOLD, SERVER_SILENT};
+use crate::error::codes::play::{NOT_IN_THE_HOUSEHOLD, NOTHING_TO_PLAY_FROM, SERVER_SILENT};
 use crate::error::household::Obstacle;
 use crate::error::{Diagnose, Problem};
 use crate::model::{Playback, PlayingReport};

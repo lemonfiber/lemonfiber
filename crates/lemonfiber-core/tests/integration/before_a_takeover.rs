@@ -14,7 +14,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use lemonfiber_core::app::{dispatch, Command, Ctx, MigrateAction, Outcome};
+use lemonfiber_core::app::{Command, Ctx, MigrateAction, Outcome, dispatch};
 use lemonfiber_core::config::Settings;
 use lemonfiber_core::migration::mode::Mode;
 use lemonfiber_core::model::AdoptReport;

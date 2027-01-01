@@ -1,4 +1,4 @@
-use super::{named, reached, spelled, Naming, Ordinals};
+use super::{Naming, Ordinals, named, reached, spelled};
 use crate::config::{ADMIN_PASSWORD_SUFFIX, API_KEY_SUFFIX, PASSWORD_SUFFIX};
 
 fn owned(words: &[&str]) -> Vec<String> {

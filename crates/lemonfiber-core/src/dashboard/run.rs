@@ -23,14 +23,14 @@ mod waves;
 use std::collections::BTreeSet;
 use std::future::Future;
 use std::path::Path;
-use std::pin::{pin, Pin};
+use std::pin::{Pin, pin};
 use std::time::Duration;
 
-use futures_util::future::{maybe_done, MaybeDone};
+use futures_util::future::{MaybeDone, maybe_done};
 
 use crate::app::targets::project_directory;
-use crate::app::{forwarding, Ctx};
-use crate::dashboard::pace::{Paced, Readings, FIRST_WAVE, HOUSEHOLD_WITHIN, PANEL_WITHIN};
+use crate::app::{Ctx, forwarding};
+use crate::dashboard::pace::{FIRST_WAVE, HOUSEHOLD_WITHIN, PANEL_WITHIN, Paced, Readings};
 use crate::dashboard::{Hardlink, Reading, Snapshot};
 use crate::error::Diagnose;
 use crate::queue::run::Answered;
@@ -38,7 +38,7 @@ use crate::queue::run::Answered;
 #[cfg(test)]
 use panels::{download_rate, egress, storage};
 use panels::{free, linking, observe, queues, transfers, vpn, waiting_on};
-use waves::{assembled, Answers, Asked, Wave};
+use waves::{Answers, Asked, Wave, assembled};
 #[cfg(test)]
 use waves::{carried_link, downloaders};
 

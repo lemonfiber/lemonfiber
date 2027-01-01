@@ -1,6 +1,6 @@
 use lemonfiber_fixtures::serving::CHOSEN;
 
-use super::{answering, engine, failed_at, filing, read, recorded, source, FRONTED};
+use super::{FRONTED, answering, engine, failed_at, filing, read, recorded, source};
 use crate::ports::program::Unran;
 
 /// The fixture's adapter speaking the curator's contract in place of its own.
@@ -47,9 +47,11 @@ async fn a_curator_is_recorded_with_its_download_client_answered_where_its_upstr
             "{:?}",
             fence.env
         );
-        assert!(fence
-            .env
-            .contains(&"LEMONFIBER_FENCE_NAMES=jellyfin,jellyfin-adapter".to_owned()));
+        assert!(
+            fence
+                .env
+                .contains(&"LEMONFIBER_FENCE_NAMES=jellyfin,jellyfin-adapter".to_owned())
+        );
     }
 }
 
@@ -94,14 +96,13 @@ async fn an_adapter_whose_cases_name_no_party_is_recorded_with_nothing_answering
 
     assert!(serving.stood_in().is_empty());
     assert!(serving.asked().iter().all(|one| one.reaching.is_empty()));
-    assert!(serving
-        .fences()
-        .iter()
-        .all(|fence| fence.reaching.is_empty()
+    assert!(serving.fences().iter().all(|fence| {
+        fence.reaching.is_empty()
             && !fence
                 .env
                 .iter()
-                .any(|one| one.starts_with("LEMONFIBER_FENCE_PASSES="))));
+                .any(|one| one.starts_with("LEMONFIBER_FENCE_PASSES="))
+    }));
 }
 
 #[tokio::test]

@@ -9,8 +9,8 @@
 
 use lemonfiber_sidecar::pass::PARAMETER;
 pub use lemonfiber_sidecar::pass::{
-    renewed_as, File, InQuery, ItemPath, Key, LivePath, Opened, Paths, Renewals, Renewed, Session,
-    FORWARDED, KEY_BYTES, LIFETIME, NONCE_BYTES, SESSION,
+    FORWARDED, File, InQuery, ItemPath, KEY_BYTES, Key, LIFETIME, LivePath, NONCE_BYTES, Opened,
+    Paths, Renewals, Renewed, SESSION, Session, renewed_as,
 };
 
 /// The pass service's id in the project.

@@ -6,8 +6,8 @@ use async_trait::async_trait;
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_plugin::Manifest;
 
-use super::{declared, CONTRIBUTED_FAILED};
-use crate::doctor::{examine, Category, Check, Finding, Narrowing, Overall, Verdict};
+use super::{CONTRIBUTED_FAILED, declared};
+use crate::doctor::{Category, Check, Finding, Narrowing, Overall, Verdict, examine};
 use crate::error::{Problem, Remedy, State};
 use crate::plugin::Installed;
 use crate::ports::http::{Http, Method};
@@ -251,10 +251,10 @@ async fn a_refuted_row_fails_and_carries_the_remedy_the_plugin_declared() {
     );
     assert_eq!(
         problem.map(|one| one.remedies.clone()),
-        Some(vec![Remedy::new(
-            "Open Komga and create the administrator account"
-        )
-        .with_detail("http://komga.local:25600")])
+        Some(vec![
+            Remedy::new("Open Komga and create the administrator account")
+                .with_detail("http://komga.local:25600")
+        ])
     );
 }
 

@@ -8,18 +8,18 @@
 //! A rehearsal asks each client what it is doing and nothing else, so what it reports
 //! is what the request would change.
 
+use crate::PRODUCT;
 use crate::agreement::over;
-use crate::bandwidth::pausing::{Paused, Pauses, Pausing, CAP_STILL_SPENT};
 use crate::bandwidth::Pulling;
+use crate::bandwidth::pausing::{CAP_STILL_SPENT, Paused, Pauses, Pausing};
 use crate::error::codes::rate::{NOTHING_TO_PAUSE, PAUSING_MOVED};
 use crate::error::{Diagnose, Problem, Remedy, State};
 use crate::ports::service::Pulling as Answered;
-use crate::PRODUCT;
 
-use crate::app::targets::{declared_downloads, host_fillers, project_directory, DeclaredDownload};
+use crate::app::targets::{DeclaredDownload, declared_downloads, host_fillers, project_directory};
 use crate::app::{Ctx, Outcome};
 
-use super::reaching::{open, said, Client};
+use super::reaching::{Client, open, said};
 
 /// What a client nothing here can open is said to be.
 fn unopened() -> String {

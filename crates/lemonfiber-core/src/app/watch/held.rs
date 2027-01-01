@@ -14,10 +14,10 @@ use crate::model::{Unguarded, Unstopped};
 use crate::ports::docker::{Container, Lifecycle};
 use crate::stack::compose::Action;
 
+use super::super::Ctx;
 use super::super::ctx::Wakes;
 use super::super::engine::{invocation, lifecycle};
 use super::super::watcher::covering::GUARD;
-use super::super::Ctx;
 use super::asking::Asking;
 use super::recording;
 

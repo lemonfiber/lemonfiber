@@ -7,9 +7,9 @@ use std::sync::Arc;
 
 use lemonfiber_fixtures::http::{Answer, Fake};
 
-use super::{asked_at, claiming, stopped_the_part, Machine, CLAIM, OWNER, READY};
-use crate::app::engine::first::started;
+use super::{CLAIM, Machine, OWNER, READY, asked_at, claiming, stopped_the_part};
 use crate::app::engine::Containers;
+use crate::app::engine::first::started;
 use crate::seed::run::owning::FIELD;
 
 /// The adapter saying its upstream answers, and answering `claim`, and then `owner`, with

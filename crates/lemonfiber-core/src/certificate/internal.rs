@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 
 use p12_keystore::{Certificate, KeyStore, KeyStoreEntry, PrivateKey, PrivateKeyChain};
 
-use super::{fingerprint, Unkept};
+use super::{Unkept, fingerprint};
 use crate::ports::filesystem::{Confined, Readable};
 
 /// Where the certificate is kept beneath the media server's configuration directory.
@@ -191,7 +191,7 @@ pub fn kept_or_made(
 }
 
 mod replacing;
-pub use replacing::{promoted, replacing, staged, withdrawn, Replacing, NEXT, PREVIOUS};
+pub use replacing::{NEXT, PREVIOUS, Replacing, promoted, replacing, staged, withdrawn};
 
 #[cfg(test)]
 mod tests;

@@ -221,12 +221,10 @@ fn an_installed_part_is_kept_without_what_only_its_recording_reads() {
 
 #[test]
 fn a_secret_only_the_operator_holds_is_kept_as_declared_and_a_minted_one_is_not() {
-    let copy = PLAYER
-        .replace(
-            "PLAYER_KEY = { secret = \"upstream-key\" }\n",
-            "PLAYER_KEY = { secret = \"upstream-key\" }\nPLAYER_PASSWORD = { secret = \"password\" }\n",
-        )
-        + "\n[[secret]]\nid = \"password\"\nof = \"player\"\nrecorded_with = \"minted\"\nwhy = \"w\"\n";
+    let copy = PLAYER.replace(
+        "PLAYER_KEY = { secret = \"upstream-key\" }\n",
+        "PLAYER_KEY = { secret = \"upstream-key\" }\nPLAYER_PASSWORD = { secret = \"password\" }\n",
+    ) + "\n[[secret]]\nid = \"password\"\nof = \"player\"\nrecorded_with = \"minted\"\nwhy = \"w\"\n";
     let player = player(&stack(&[held("player", Stage::Installed, &copy)]));
     let declared: Vec<Option<&str>> = player
         .get("secret")
@@ -331,11 +329,13 @@ fn an_installed_part_whose_copy_declares_no_service_of_its_id_is_refused_by_its_
             "absent: its copy declares no service by that id".to_owned()
         ])
     );
-    assert!(kept(
-        ASSEMBLED,
-        &[held("broken", Stage::Installed, "not = [toml")]
-    )
-    .is_err());
+    assert!(
+        kept(
+            ASSEMBLED,
+            &[held("broken", Stage::Installed, "not = [toml")]
+        )
+        .is_err()
+    );
 }
 
 #[test]

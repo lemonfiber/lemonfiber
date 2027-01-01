@@ -4,16 +4,16 @@ use std::time::Duration;
 use lemonfiber_fixtures::ports::{Stopped, Ticking};
 use lemonfiber_fixtures::scratch::Scratch;
 
-use super::{kept_for, owe, records, run, standing, started, DOWN, RUNNING, TIMELESS, UNCHOSEN};
+use super::{DOWN, RUNNING, TIMELESS, UNCHOSEN, kept_for, owe, records, run, standing, started};
 use crate::app::Ctx;
 use crate::error::codes::host::NOT_SCHEDULED;
 use crate::instant::MINUTE;
 use crate::ports::docker::{Health, Lifecycle};
 use crate::ports::process::Output;
-use crate::scheduled::fixtures::{installed, SETTING};
+use crate::scheduled::fixtures::{SETTING, installed};
 use crate::scheduled::kept::{self, Kept};
 use crate::stack::compose::Action;
-use crate::test_support::{spoke, Recording, Reporting};
+use crate::test_support::{Recording, Reporting, spoke};
 
 /// A context over `scratch` holding one plugin whose `configarr` runs at `when`, its
 /// engine holding a running container where `up`, its runs answered by `answer`.

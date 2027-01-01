@@ -18,9 +18,9 @@
 
 use std::collections::BTreeMap;
 
-use lemonfiber_plugin::addressing::{address, carries, pieces, placed, Piece, Toward, Unaddressed};
-use lemonfiber_plugin::addressing::{CLOSES, OPENS};
 use lemonfiber_plugin::StepCall;
+use lemonfiber_plugin::addressing::{CLOSES, OPENS};
+use lemonfiber_plugin::addressing::{Piece, Toward, Unaddressed, address, carries, pieces, placed};
 
 use crate::ports::http::{Method, Request};
 

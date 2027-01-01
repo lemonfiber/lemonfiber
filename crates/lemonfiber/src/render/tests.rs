@@ -3,13 +3,13 @@ use super::fixtures::{
     a_lifecycle, a_plan, a_term, a_trace, a_version, a_watch, music_pick, preset, seed_report,
     some_forms,
 };
-use super::{answer, forms, logged, machine_readable, render, standing, versions, Lines};
+use super::{Lines, answer, forms, logged, machine_readable, render, standing, versions};
+use lemonfiber_core::app::Outcome;
 use lemonfiber_core::app::archives::Listing;
 use lemonfiber_core::app::restore::{Preview, Restoration};
 use lemonfiber_core::app::support::Bundle;
-use lemonfiber_core::app::Outcome;
 use lemonfiber_core::backup::run::Report as Capture;
-use lemonfiber_core::backup::{Manifest, Scope, SCHEMA};
+use lemonfiber_core::backup::{Manifest, SCHEMA, Scope};
 use lemonfiber_core::bundle::Contents;
 use lemonfiber_core::docker::Condition;
 use lemonfiber_core::doctor::Overall;

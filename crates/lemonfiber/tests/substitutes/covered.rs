@@ -3,7 +3,7 @@
 
 use std::collections::BTreeSet;
 
-use super::{read, root, strings, Pinned, BUNDLED, NAMED, SERVES};
+use super::{BUNDLED, NAMED, Pinned, SERVES, read, root, strings};
 
 /// Why a capability is proved by no substitute.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

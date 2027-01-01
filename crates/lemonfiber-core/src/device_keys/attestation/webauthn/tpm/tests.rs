@@ -3,8 +3,8 @@ use rcgen::{
 };
 use x509_parser::prelude::{FromDer as _, X509Certificate};
 
-use super::{attested, certifies, identity_key, named, Certified, Reader};
-use crate::device_keys::testing::{arcs, pair, point, public, tlv, Authority};
+use super::{Certified, Reader, attested, certifies, identity_key, named};
+use crate::device_keys::testing::{Authority, arcs, pair, point, public, tlv};
 
 const AAGUID: [u8; 16] = [7; 16];
 

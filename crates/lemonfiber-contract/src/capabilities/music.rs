@@ -17,7 +17,7 @@ use lemonfiber_ports::service::{
     AskedWith, Candidate, Candidates, MusicAsk, MusicCurating, MusicUnit,
 };
 
-use super::{wanted_and_forgotten, wire, FOLDER, NAMED, PROFILE};
+use super::{FOLDER, NAMED, PROFILE, wanted_and_forgotten, wire};
 use crate::conformance::Placeholder;
 
 crate::contract! {

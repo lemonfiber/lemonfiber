@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::super::{generated, Project, Reading};
+use super::super::{Project, Reading, generated};
 use super::{carried, project};
 use crate::app::showing::panels::panels;
 use crate::door::Place;

@@ -5,8 +5,8 @@ use std::collections::BTreeMap;
 use rcgen::{CustomExtension, KeyPair};
 use serde_json::json;
 
-use super::testing::{arcs, cbor, now, pair, point, sequence, signed, tlv, Authority};
-use crate::device_keys::attestation::webauthn::{made, Asked, Console, Made, Unmade};
+use super::testing::{Authority, arcs, cbor, now, pair, point, sequence, signed, tlv};
+use crate::device_keys::attestation::webauthn::{Asked, Console, Made, Unmade, made};
 use crate::device_keys::metadata::{Metadata, Model};
 
 pub(crate) const ORIGIN: &str = "https://house.example:8443";

@@ -24,7 +24,7 @@ use std::path::{Path, PathBuf};
 use lemonfiber_core::config::Settings;
 use lemonfiber_core::platform::Environment;
 use lemonfiber_core::stack::closure::Plan;
-use lemonfiber_core::stack::compose::{build, Action};
+use lemonfiber_core::stack::compose::{Action, build};
 
 /// The ports through which this product reaches a machine.
 ///

@@ -196,10 +196,12 @@ async fn an_unreadable_library_costs_names_not_the_view() {
     let first = report.members.first().and_then(|m| m.requests.first());
     assert_eq!(first.and_then(|request| request.title.clone()), None);
     assert_eq!(first.and_then(|request| request.state), Some(State::Here));
-    assert!(report
-        .findings
-        .iter()
-        .any(|finding| finding.said.contains("library could not be read")));
+    assert!(
+        report
+            .findings
+            .iter()
+            .any(|finding| finding.said.contains("library could not be read"))
+    );
 }
 
 #[tokio::test]

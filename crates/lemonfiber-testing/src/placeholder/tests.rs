@@ -1,4 +1,4 @@
-use super::{a_word, LENGTH};
+use super::{LENGTH, a_word};
 
 #[test]
 fn a_word_is_lowercase_letters_of_one_length() {

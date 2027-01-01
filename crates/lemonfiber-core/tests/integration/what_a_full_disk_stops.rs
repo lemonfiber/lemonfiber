@@ -10,7 +10,7 @@
 
 use std::sync::Arc;
 
-use lemonfiber_core::app::{dispatch, Command, Ctx};
+use lemonfiber_core::app::{Command, Ctx, dispatch};
 use lemonfiber_core::config::Settings;
 use lemonfiber_core::ports::filesystem::{FsKind, StorageFacts};
 use lemonfiber_core::ports::service::Holding;

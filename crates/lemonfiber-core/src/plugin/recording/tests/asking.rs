@@ -7,7 +7,7 @@ use lemonfiber_fixtures::scratch::Scratch;
 use lemonfiber_fixtures::serving::Serves;
 use lemonfiber_fixtures::support::FixedRandom;
 
-use super::super::{record, Failed, Recorded, Recorder, Took};
+use super::super::{Failed, Recorded, Recorder, Took, record};
 use crate::ports::http::Http;
 use crate::ports::program::Unran;
 use crate::ports::serving::Standing;
@@ -184,9 +184,10 @@ async fn every_request_is_asked_of_one_fresh_container_after_its_first_run_and_w
     let http = answering("{\"page\": 1, \"records\": [], \"totalRecords\": 0}");
     let read = recorded(&at, &serving, &http).await;
     assert_eq!(took(read.as_ref()), vec![Took::Written, Took::Written]);
-    assert!(read
-        .as_ref()
-        .is_some_and(|read| read.holds && read.failed.is_empty()));
+    assert!(
+        read.as_ref()
+            .is_some_and(|read| read.holds && read.failed.is_empty())
+    );
 
     let guarded = json(&at, GUARDED);
     assert_eq!(field(&guarded, "/recorded_from"), PINNED);
@@ -214,9 +215,11 @@ async fn every_request_is_asked_of_one_fresh_container_after_its_first_run_and_w
         .filter(|one| one.url.ends_with("/api/v3/wanted/missing"))
         .collect();
     assert_eq!(asked.len(), 4);
-    assert!(asked
-        .iter()
-        .all(|one| one.url.starts_with("http://127.0.0.1:49153/")));
+    assert!(
+        asked
+            .iter()
+            .all(|one| one.url.starts_with("http://127.0.0.1:49153/"))
+    );
     let host = ("Host".to_owned(), "127.0.0.1:8989".to_owned());
     assert!(asked.iter().all(|one| one.headers == vec![host.clone()]));
 
@@ -323,10 +326,12 @@ async fn a_service_that_publishes_no_port_fails_at_its_first_request_and_keeps_n
                 if step == "asking proof sonarr.status" && why.contains("publishes no port"))),
         "{read:?}"
     );
-    assert!(serving
-        .asked()
-        .first()
-        .is_some_and(|served| served.binds.len() == 1));
+    assert!(
+        serving
+            .asked()
+            .first()
+            .is_some_and(|served| served.binds.len() == 1)
+    );
     assert!(!at.join("recordings/sonarr/status.json").exists());
 }
 
@@ -386,10 +391,11 @@ async fn an_answer_still_holding_a_credential_once_scrubbed_writes_nothing() {
         &answering("{\"records\": [], \"id\": 123456789012}"),
     )
     .await;
-    assert!(read
-        .as_ref()
-        .is_some_and(|read| matches!(read.failed.first(),
-            Some(Failed { step, .. }) if step == "scrubbing proof sonarr.wanted")));
+    assert!(
+        read.as_ref()
+            .is_some_and(|read| matches!(read.failed.first(),
+            Some(Failed { step, .. }) if step == "scrubbing proof sonarr.wanted"))
+    );
     assert!(!at.join(GUARDED).exists() && !at.join(WANTED).exists());
 }
 
@@ -482,10 +488,12 @@ async fn an_operators_probe_on_a_service_no_first_run_leaves_a_credential_for_fa
     let read = recorded(&at, &sonarr(), &http).await;
     assert!(read.as_ref().is_some_and(|read| matches!(read.failed.first(),
         Some(Failed { step, why, .. }) if step == "first run" && why.contains("claim library.curate probe wanted"))));
-    assert!(!http
-        .requests()
-        .iter()
-        .any(|asked| asked.url.ends_with("/api/v3/wanted/missing")));
+    assert!(
+        !http
+            .requests()
+            .iter()
+            .any(|asked| asked.url.ends_with("/api/v3/wanted/missing"))
+    );
     assert!(!at.join(GUARDED).exists());
 }
 

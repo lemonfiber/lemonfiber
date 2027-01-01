@@ -15,11 +15,11 @@ use async_trait::async_trait;
 use crate::doctor::{Finding, Mend, Verdict};
 use crate::error::Diagnose as _;
 use crate::journal::{Change, Kind};
-use crate::repair::{may_write, Attempt, Repair, Writing, OPERATION};
+use crate::repair::{Attempt, OPERATION, Repair, Writing, may_write};
 
 use crate::seed::CLIENT;
 
-use super::{holding, Managed, Wired};
+use super::{Managed, Wired, holding};
 
 /// Bringing one curator's download client back to the category lemonfiber files under.
 ///

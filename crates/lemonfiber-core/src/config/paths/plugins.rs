@@ -4,7 +4,7 @@
 
 use std::path::PathBuf;
 
-use super::{Paths, CATALOGUE, NONCONFORMING, PLUGINS, RUN_VERDICTS, STARTING_KEPT};
+use super::{CATALOGUE, NONCONFORMING, PLUGINS, Paths, RUN_VERDICTS, STARTING_KEPT};
 
 impl Paths {
     /// Every answer an installed plugin's adapter gave outside its contract.

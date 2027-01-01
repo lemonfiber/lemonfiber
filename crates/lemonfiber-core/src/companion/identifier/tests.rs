@@ -1,7 +1,7 @@
 use lemonfiber_fixtures::scratch::Scratch;
 use lemonfiber_fixtures::support::FixedRandom;
 
-use super::{kept_or_minted, Unnamed, FILE};
+use super::{FILE, Unnamed, kept_or_minted};
 
 /// Sixteen bytes, written as thirty-two lower-case hex digits and nothing else.
 fn bytes() -> FixedRandom {

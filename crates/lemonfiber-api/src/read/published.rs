@@ -13,8 +13,8 @@ use lemonfiber_core::model::kind::Kind;
 
 use super::logs;
 use super::table::{
-    self, taken, Wanted, ASKABLE, ASKABLE_POSTER, BACKDROP, BUNDLE, LOGS, OFFERED, POSTER,
-    REPEATABLE, REQUEST_POSTER, THIS_BINARY, TITLE,
+    self, ASKABLE, ASKABLE_POSTER, BACKDROP, BUNDLE, LOGS, OFFERED, POSTER, REPEATABLE,
+    REQUEST_POSTER, THIS_BINARY, TITLE, Wanted, taken,
 };
 
 /// One read, as the contract lists it.

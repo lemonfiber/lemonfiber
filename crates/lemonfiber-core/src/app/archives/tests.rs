@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use super::{archives, Listing, NOT_LISTED, NOWHERE_KEPT};
+use super::{Listing, NOT_LISTED, NOWHERE_KEPT, archives};
 use crate::app::fixtures::FakeArchive;
 use crate::instant::Instant;
 use crate::test_support::a_context;

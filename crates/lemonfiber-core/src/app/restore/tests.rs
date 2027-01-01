@@ -5,14 +5,14 @@ use crate::test_support::Holds as _;
 use lemonfiber_fixtures::ports::Chance;
 use lemonfiber_fixtures::support::Reporting;
 
-use super::{inspect, restore, run, Consent, Kept, STILL_RUNNING};
+use super::{Consent, Kept, STILL_RUNNING, inspect, restore, run};
 use crate::admission::Credential;
-use crate::app::fixtures::{archiving, keeping, scratch, FakeArchive, CURRENT};
 use crate::app::Ctx;
+use crate::app::fixtures::{CURRENT, FakeArchive, archiving, keeping, scratch};
 use crate::archive::{Archiving, Fault};
-use crate::backup::{Member, Scope, SCHEMA};
-use crate::config::paths::Paths;
+use crate::backup::{Member, SCHEMA, Scope};
 use crate::config::Settings;
+use crate::config::paths::Paths;
 use crate::device_keys::{Backing, Kept as DeviceKeys, Record as DeviceKey};
 use crate::error::codes::config::CONFIG_NOT_WRITTEN;
 use crate::error::codes::restore::CORRUPT;
@@ -702,11 +702,13 @@ fn holding_a_device_key(named: &str, root: &str, vault: &Arc<FakeArchive>) -> (C
         "written_by": "0.0.0",
         "values": { crate::device_keys::identity::SETTING: app },
     });
-    assert!(std::fs::write(
-        dir.join(crate::config::paths::SETTINGS),
-        settings.to_string()
-    )
-    .is_ok());
+    assert!(
+        std::fs::write(
+            dir.join(crate::config::paths::SETTINGS),
+            settings.to_string()
+        )
+        .is_ok()
+    );
     let device_keys = dir.join(crate::device_keys::FILE);
     let seeded = crate::settings::kept::changed(&device_keys, &mut |kept: &mut DeviceKeys| {
         kept.keys.push(DeviceKey {

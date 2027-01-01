@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use super::super::values::{Constant, Secret, Setting, Value};
-use super::{broken, clashing, distinct, of, Earlier};
+use super::{Earlier, broken, clashing, distinct, of};
 
 fn reading(setting: &str, was: Option<&str>) -> Value {
     Value::Setting(Setting {

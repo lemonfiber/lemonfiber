@@ -12,8 +12,8 @@ use lemonfiber_core::ports::http::Request;
 use lemonfiber_core::ports::service::Application;
 use lemonfiber_fixtures::http::Answer;
 
+use super::adapted::{Adapted, asked_at};
 pub use super::adapted::{answered, refusing, taken, unavailable};
-use super::adapted::{asked_at, Adapted};
 
 /// Prowlarr's plugin and the adapter in front of it.
 pub const INDEXER: Adapted = Adapted {

@@ -53,10 +53,10 @@ fn carrier() -> Option<Value> {
 /// `shape` carrying `defined` beside it where it refers to a definition, as a schema
 /// carries the definitions it refers to.
 fn carrying(mut shape: Value, defined: Option<&Value>) -> Value {
-    if refers(&shape) {
-        if let (Value::Object(fields), Some(defined)) = (&mut shape, defined) {
-            fields.insert("$defs".to_owned(), defined.clone());
-        }
+    if refers(&shape)
+        && let (Value::Object(fields), Some(defined)) = (&mut shape, defined)
+    {
+        fields.insert("$defs".to_owned(), defined.clone());
     }
     shape
 }

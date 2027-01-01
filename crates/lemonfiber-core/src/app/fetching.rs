@@ -3,7 +3,7 @@
 use crate::error::Problem;
 use crate::model::Octets;
 
-use super::{support, Ctx, Fetching};
+use super::{Ctx, Fetching, support};
 
 pub(super) async fn fetched(ctx: &Ctx, asked: Fetching) -> Result<Octets, Box<Problem>> {
     match asked {

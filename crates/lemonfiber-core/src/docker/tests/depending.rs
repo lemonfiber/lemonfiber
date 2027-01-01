@@ -2,7 +2,7 @@ use lemonfiber_manifest::Criticality;
 
 use super::manifest;
 use crate::config::Protocols;
-use crate::docker::{stopping_order, survey, Halted, Service, State};
+use crate::docker::{Halted, Service, State, stopping_order, survey};
 
 /// One service depending on another, for the ordering tests.
 fn depending(id: &str, on: &[&str]) -> Service {

@@ -22,8 +22,8 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 
 use crate::app::Ctx;
-use crate::collected::store::Standing;
 use crate::collected::Reference;
+use crate::collected::store::Standing;
 use crate::config::paths::ASKED_AS_OWNER;
 use crate::config::store::Failure;
 use crate::household::State;

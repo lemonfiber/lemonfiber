@@ -16,7 +16,7 @@ use lemonfiber_core::seed::{
 };
 use lemonfiber_core::stack::closure::{Dropped, Plan};
 use lemonfiber_error::{Code, Problem, Remedy};
-use lemonfiber_words::glossary::{explain, Term};
+use lemonfiber_words::glossary::{Term, explain};
 
 /// One wiring in the given state, with no severity raised.
 pub(super) fn wiring(connection: &str, state: SeedState) -> Wiring {

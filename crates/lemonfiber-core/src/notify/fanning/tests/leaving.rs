@@ -5,14 +5,14 @@ use std::sync::Arc;
 
 use lemonfiber_fixtures::http::{Answer, Fake};
 
-use super::{backend, machine, owe, NOW};
+use super::{NOW, backend, machine, owe};
 use crate::alert::Moment;
 use crate::model::{BackendKind, ChosenBy};
 use crate::notify::backends::{Backend, Held, Kept};
-use crate::notify::events::{told, Event, Happened};
-use crate::notify::sending::{send, Message};
+use crate::notify::events::{Event, Happened, told};
+use crate::notify::sending::{Message, send};
 use crate::ports::http::Request;
-use crate::test_support::every_alert::{kinds, named, naming, NAMES};
+use crate::test_support::every_alert::{NAMES, kinds, named, naming};
 
 /// Each kind of back-end a message is sent to.
 const ROADS: [BackendKind; 4] = [

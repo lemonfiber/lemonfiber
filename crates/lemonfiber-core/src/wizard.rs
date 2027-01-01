@@ -17,10 +17,10 @@ use std::path::PathBuf;
 
 use crate::config::env::EnvFile;
 use crate::config::{
-    Protocols, DATA_ROOT_KEY, INDEXER_APIKEY_KEY, INDEXER_PROTOCOL_KEY, INDEXER_URL_KEY,
+    DATA_ROOT_KEY, INDEXER_APIKEY_KEY, INDEXER_PROTOCOL_KEY, INDEXER_URL_KEY,
     INDEXER_VALIDATED_KEY, MEDIA_SERVER_MODE_KEY, PGID_KEY, PROVIDER_HOST_KEY, PROVIDER_PASS_KEY,
     PROVIDER_PORT_KEY, PROVIDER_TLS_KEY, PROVIDER_USER_KEY, PROVIDER_VALIDATED_KEY, PUID_KEY,
-    TORRENT_KEY, USENET_KEY, VPN_KEY, ZONE_KEY,
+    Protocols, TORRENT_KEY, USENET_KEY, VPN_KEY, ZONE_KEY,
 };
 use crate::journal::{Change, Journal, Kind, Undo};
 use crate::platform::Environment;
@@ -34,9 +34,9 @@ pub use answers::{
     Answer, Answers, ContainerUser, Credentials, Guarded, House, Indexer, Library, Provider,
     Rejected, Usenet, Vpn,
 };
-pub use plan::{on_off, Plan, APPLY, ENV_FILE};
-pub use recovery::{described, Choice, Recovery, Resolution, Status};
-pub use steps::{offer_setup, opened_by, Direction, Phase, Progress, Step};
+pub use plan::{APPLY, ENV_FILE, Plan, on_off};
+pub use recovery::{Choice, Recovery, Resolution, Status, described};
+pub use steps::{Direction, Phase, Progress, Step, offer_setup, opened_by};
 
 /// The setup wizard: where the operator is, what they have answered, and the
 /// environment that decides which questions apply.
@@ -115,10 +115,10 @@ impl Wizard {
         {
             self.progress.answers.service_user = ContainerUser::Unanswered;
         }
-        if !self.applies(self.progress.at) {
-            if let Some(rehomed) = self.neighbour(self.progress.at, Direction::Forward) {
-                self.progress.at = rehomed;
-            }
+        if !self.applies(self.progress.at)
+            && let Some(rehomed) = self.neighbour(self.progress.at, Direction::Forward)
+        {
+            self.progress.at = rehomed;
         }
     }
 
@@ -366,12 +366,12 @@ impl Wizard {
         // operator who chose downloads, gave an indexer, then went back and chose
         // neither protocol leaves a `Given` answer the step no longer wants, and
         // its key must not be written for a stack that has no service to use it.
-        if self.applies(Step::Credentials) {
-            if let Credentials::Given(indexer) = &answers.credentials {
-                settings.push((INDEXER_URL_KEY.to_owned(), indexer.url.clone()));
-                settings.push((INDEXER_APIKEY_KEY.to_owned(), indexer.key.clone()));
-                settings.push((INDEXER_VALIDATED_KEY.to_owned(), on_off(indexer.validated)));
-            }
+        if self.applies(Step::Credentials)
+            && let Credentials::Given(indexer) = &answers.credentials
+        {
+            settings.push((INDEXER_URL_KEY.to_owned(), indexer.url.clone()));
+            settings.push((INDEXER_APIKEY_KEY.to_owned(), indexer.key.clone()));
+            settings.push((INDEXER_VALIDATED_KEY.to_owned(), on_off(indexer.validated)));
         }
         if let Some(protocol) = answers
             .indexer_protocol
@@ -384,18 +384,18 @@ impl Wizard {
         }
         // Gated on the step still applying, so a provider given for a Usenet run
         // that was then changed to torrent-only leaves no stale login behind.
-        if self.applies(Step::Provider) {
-            if let Usenet::Given(provider) = &answers.usenet {
-                settings.push((PROVIDER_HOST_KEY.to_owned(), provider.host.clone()));
-                settings.push((PROVIDER_PORT_KEY.to_owned(), provider.port.to_string()));
-                settings.push((PROVIDER_USER_KEY.to_owned(), provider.user.clone()));
-                settings.push((PROVIDER_PASS_KEY.to_owned(), provider.pass.clone()));
-                settings.push((PROVIDER_TLS_KEY.to_owned(), on_off(provider.tls)));
-                settings.push((
-                    PROVIDER_VALIDATED_KEY.to_owned(),
-                    on_off(provider.validated),
-                ));
-            }
+        if self.applies(Step::Provider)
+            && let Usenet::Given(provider) = &answers.usenet
+        {
+            settings.push((PROVIDER_HOST_KEY.to_owned(), provider.host.clone()));
+            settings.push((PROVIDER_PORT_KEY.to_owned(), provider.port.to_string()));
+            settings.push((PROVIDER_USER_KEY.to_owned(), provider.user.clone()));
+            settings.push((PROVIDER_PASS_KEY.to_owned(), provider.pass.clone()));
+            settings.push((PROVIDER_TLS_KEY.to_owned(), on_off(provider.tls)));
+            settings.push((
+                PROVIDER_VALIDATED_KEY.to_owned(),
+                on_off(provider.validated),
+            ));
         }
         if let ContainerUser::Set(uid, gid) = answers.service_user {
             settings.push((PUID_KEY.to_owned(), uid.to_string()));

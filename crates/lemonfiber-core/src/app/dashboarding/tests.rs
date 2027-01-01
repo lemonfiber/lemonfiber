@@ -9,12 +9,12 @@ use lemonfiber_fixtures::scratch::Scratch;
 use super::Early;
 use crate::alert::{Alert, Moment, Notification};
 use crate::app::surfacing::Answer;
-use crate::app::{dispatch, Command, Ctx, Outcome, Surfacing};
+use crate::app::{Command, Ctx, Outcome, Surfacing, dispatch};
 use crate::config::Settings;
 use crate::dashboard::Snapshot;
 use crate::error::Severity;
 use crate::ports::http::Http;
-use crate::push::run::{asked, Asked};
+use crate::push::run::{Asked, asked};
 
 fn waiting(name: &str) -> (Ctx, PathBuf) {
     let scratch = Scratch::named(&format!("dashboarding-{name}"));
@@ -64,21 +64,27 @@ async fn the_operators_gather_owes_each_new_alert_and_reads_the_last_gather_agai
     let (ctx, dir) = waiting("operator");
     let before = kept(&dir);
 
-    assert!(gathered(&ctx, Surfacing::Gather { now: false })
-        .await
-        .is_some());
+    assert!(
+        gathered(&ctx, Surfacing::Gather { now: false })
+            .await
+            .is_some()
+    );
     let first = kept(&dir);
     assert_ne!(
         first, before,
         "the first gather records what the phones were told"
     );
 
-    assert!(gathered(&ctx, Surfacing::Gather { now: false })
-        .await
-        .is_some());
-    assert!(gathered(&ctx, Surfacing::Gather { now: true })
-        .await
-        .is_some());
+    assert!(
+        gathered(&ctx, Surfacing::Gather { now: false })
+            .await
+            .is_some()
+    );
+    assert!(
+        gathered(&ctx, Surfacing::Gather { now: true })
+            .await
+            .is_some()
+    );
     assert_eq!(kept(&dir), first, "gathering again owes nothing new");
 }
 
@@ -87,16 +93,22 @@ async fn a_look_and_a_rehearsed_gather_owe_nobody_anything() {
     let (ctx, dir) = waiting("looking");
     let before = kept(&dir);
 
-    assert!(gathered(&ctx, Surfacing::Glance { now: false })
-        .await
-        .is_some());
-    assert!(gathered(&ctx, Surfacing::Glance { now: true })
-        .await
-        .is_some());
+    assert!(
+        gathered(&ctx, Surfacing::Glance { now: false })
+            .await
+            .is_some()
+    );
+    assert!(
+        gathered(&ctx, Surfacing::Glance { now: true })
+            .await
+            .is_some()
+    );
     let rehearsing = ctx.clone().rehearsing();
-    assert!(gathered(&rehearsing, Surfacing::Gather { now: false })
-        .await
-        .is_some());
+    assert!(
+        gathered(&rehearsing, Surfacing::Gather { now: false })
+            .await
+            .is_some()
+    );
 
     assert_eq!(kept(&dir), before);
 }
@@ -118,9 +130,11 @@ async fn the_first_wave_goes_where_the_surface_waits_for_it_or_nowhere() {
         .build()
         .with_early(Arc::clone(&heard) as Arc<dyn Early>);
 
-    assert!(gathered(&ctx, Surfacing::Glance { now: false })
-        .await
-        .is_some());
+    assert!(
+        gathered(&ctx, Surfacing::Glance { now: false })
+            .await
+            .is_some()
+    );
     super::Unheard.first(
         crate::dashboard::run::waves(&ctx, None, |_| {})
             .await

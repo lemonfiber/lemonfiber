@@ -19,8 +19,8 @@
 //! Collapsing them into "validation failed" sends the operator after the wrong
 //! problem.
 
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
@@ -321,7 +321,7 @@ mod refusing;
 pub use allowed::Allowed;
 pub(crate) use reading::{error_attr, error_description};
 use reading::{interpret_indexer, interpret_usenet, persisting};
-pub use refusing::{correcting, reaching, refused, waiting, REFUSALS};
+pub use refusing::{REFUSALS, correcting, reaching, refused, waiting};
 
 #[async_trait]
 impl Validator for Live {

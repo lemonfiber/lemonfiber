@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use lemonfiber_fixtures::scratch::Scratch;
 
-use super::{journalled, layered, unvetted, FILE};
+use super::{FILE, journalled, layered, unvetted};
 use crate::app::Ctx;
 use crate::test_support::{a_context, overlaid};
 

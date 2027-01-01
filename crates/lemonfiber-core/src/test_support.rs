@@ -14,7 +14,7 @@ pub(crate) use lemonfiber_fixtures::support::*;
 pub mod context;
 
 pub(crate) use context::{
-    a_context, nowhere, repository_stack as stack, unguarded_embedded, unguarded_stack, Holds,
+    Holds, a_context, nowhere, repository_stack as stack, unguarded_embedded, unguarded_stack,
 };
 
 mod blocking;
@@ -66,7 +66,7 @@ pub(crate) use filled::{stack_fillers, stack_fillers_choosing};
 
 mod stacks;
 pub(crate) use lemonfiber_fixtures::typing::Typing;
-pub(crate) use stacks::{embedded, unmetered, STACKLET};
+pub(crate) use stacks::{STACKLET, embedded, unmetered};
 mod conforming;
 mod contracting;
 mod declining;
@@ -78,9 +78,9 @@ pub(crate) mod plexing;
 pub(crate) mod syncing;
 pub(crate) use conforming::recordings_owed;
 pub(crate) use contracting::{contracted_context, contracted_engine, declined, gated};
-pub(crate) use declining::{a_contracted_decline, DECLINE_TRUSTED};
+pub(crate) use declining::{DECLINE_TRUSTED, a_contracted_decline};
 pub(crate) use gating::{
-    a_contracted_gate, asking_the_server_as_the_gate, unaskable_gates, GATE_TRUSTED,
+    GATE_TRUSTED, a_contracted_gate, asking_the_server_as_the_gate, unaskable_gates,
 };
 
 /// The day the fixture clock is stopped on, as the manifest's date rules read it.

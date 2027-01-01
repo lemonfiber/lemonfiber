@@ -217,11 +217,7 @@ fn entering(entered: &SecretEntered, rehearsed: bool) -> Lines {
 /// What is said where no service is restarted: `nothing`, which says that none running needs it,
 /// or no more than that none is, where `unrestarted`, since why not is said.
 fn known(unrestarted: bool, nothing: &str) -> &str {
-    if unrestarted {
-        "nothing"
-    } else {
-        nothing
-    }
+    if unrestarted { "nothing" } else { nothing }
 }
 
 fn whose(whose: &Owner) -> String {
@@ -275,11 +271,11 @@ fn changed(change: &SettingChange, rehearsed: bool) -> Lines {
                 .clone()
                 .unwrap_or_else(|| at_its_default(&one.default))
         ));
-        if one.value.is_none() {
-            if let SettingDefault::PerReader { readers } = &one.default {
-                for reader in readers.iter().filter(|reader| reader.met) {
-                    lines.put(format!("  {}", reader_default(reader)));
-                }
+        if one.value.is_none()
+            && let SettingDefault::PerReader { readers } = &one.default
+        {
+            for reader in readers.iter().filter(|reader| reader.met) {
+                lines.put(format!("  {}", reader_default(reader)));
             }
         }
     }

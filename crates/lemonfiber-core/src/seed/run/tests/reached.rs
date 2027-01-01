@@ -13,7 +13,7 @@ use super::super::enveloping::enveloped;
 use super::super::fulfilling;
 use crate::plugin::Installed;
 use crate::ports::service::Guarded;
-use crate::test_support::{a_contracted_media_server, adapted, MEDIA_ADAPTER, MEDIA_UPSTREAM};
+use crate::test_support::{MEDIA_ADAPTER, MEDIA_UPSTREAM, a_contracted_media_server, adapted};
 use crate::topology::{Placed, Topology};
 use crate::wiring::{Chosen, Filler, Fillers};
 

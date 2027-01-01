@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use super::{core_pinned_as_targets_names, fronted, fronted_into, source, MANIFEST, WRITTEN};
+use super::{MANIFEST, WRITTEN, core_pinned_as_targets_names, fronted, fronted_into, source};
 
 /// The manifest of a plugin whose adapter fronts the service `sonarr`.
 const FRONTING: &str = r#"

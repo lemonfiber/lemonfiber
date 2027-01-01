@@ -2,7 +2,7 @@
 
 use super::common::stack::project;
 use super::{over, over_files, scratch, somebody_elses, standing, theirs};
-use lemonfiber_core::app::{dispatch, Command, MigrateAction};
+use lemonfiber_core::app::{Command, MigrateAction, dispatch};
 use lemonfiber_core::migration::mode::Mode;
 use lemonfiber_core::reconfigure::Stance;
 use lemonfiber_core::stack::Source;

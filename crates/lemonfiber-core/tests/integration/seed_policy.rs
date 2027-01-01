@@ -6,7 +6,7 @@
 use lemonfiber_core::baseline::{Origin, Record};
 use lemonfiber_core::instant::Instant;
 use lemonfiber_core::seed::{
-    intent, reconcile, Assessment, Intent, Observed, Report, State, Wiring,
+    Assessment, Intent, Observed, Report, State, Wiring, intent, reconcile,
 };
 
 // ---- The policy: pure, decided without a service. ----

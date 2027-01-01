@@ -10,7 +10,7 @@
 use std::future::Future;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use super::adapted::{operation, responded, Adapted, PORT};
+use super::adapted::{Adapted, PORT, operation, responded};
 use lemonfiber_contract::capabilities::{invite::decline, request::gate};
 use lemonfiber_contract::wire;
 use lemonfiber_core::app::Ctx;

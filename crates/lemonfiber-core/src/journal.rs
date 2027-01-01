@@ -25,8 +25,8 @@ use serde::{Deserialize, Serialize};
 use crate::instant::Instant;
 
 pub use acting::{Action, Undo};
-pub use keeping::{horizon, kept, runs, RUNS_KEPT};
-pub use sealing::{is_sealed, Seal, KEY_FILE};
+pub use keeping::{RUNS_KEPT, horizon, kept, runs};
+pub use sealing::{KEY_FILE, Seal, is_sealed};
 pub(crate) use sealing::{scrubbed, store_of};
 
 /// Every operation lemonfiber journals its own changes under.

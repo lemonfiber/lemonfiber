@@ -16,7 +16,7 @@ use std::sync::Arc;
 use async_trait::async_trait;
 
 use super::{Credential, Validation, Validator};
-use crate::config::{Reaching, REACH_INDEXER_KEY, REACH_USENET_KEY};
+use crate::config::{REACH_INDEXER_KEY, REACH_USENET_KEY, Reaching};
 
 /// A validator that proves only what this machine is allowed to reach.
 pub struct Allowed {

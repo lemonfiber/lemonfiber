@@ -1,7 +1,7 @@
 //! A part started on its own, outside any form's start: first-started as every start's
 //! is, claimed or stopped again.
 
-use super::{answering, asked_at, claiming, entered, ADAPTER, CLAIM};
+use super::{ADAPTER, CLAIM, answering, asked_at, claiming, entered};
 use crate::error::codes::life::UNCLAIMED_STOPPED;
 
 /// Each argument vector the machine's runner was handed that stops something.

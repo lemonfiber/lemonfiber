@@ -1,15 +1,15 @@
 use lemonfiber_contract::capabilities::library::curate;
 use lemonfiber_contract::wire::Kind as Refused;
 
-use super::upgrade;
 use super::Ctx;
+use super::upgrade;
 use crate::model::{Total, Triggered};
 use crate::ports::media::Format;
 use crate::ports::service::CutoffUnmet;
 use crate::quality::Preset;
 use crate::test_support::adapted;
 use crate::test_support::adapted::refused;
-use crate::test_support::curators::{answered, refusing, taken, ALL};
+use crate::test_support::curators::{ALL, answered, refusing, taken};
 use crate::test_support::{a_context, nowhere};
 use lemonfiber_fixtures::http::{Answer, Fake};
 
@@ -191,9 +191,11 @@ async fn a_confirmed_upgrade_starts_a_research_on_each_curator_music_among_them(
         3,
         "television, film and music are asked"
     );
-    assert!(outcomes(&report)
-        .iter()
-        .all(|outcome| matches!(outcome, Some(Triggered::Started))));
+    assert!(
+        outcomes(&report)
+            .iter()
+            .all(|outcome| matches!(outcome, Some(Triggered::Started)))
+    );
 }
 
 #[tokio::test]
@@ -231,9 +233,11 @@ async fn a_curator_not_yet_started_is_reported_not_started() {
         .await
         .unwrap_or_default();
     assert_eq!(report.media.len(), 3);
-    assert!(outcomes(&report)
-        .iter()
-        .all(|outcome| matches!(outcome, Some(Triggered::NotStarted))));
+    assert!(
+        outcomes(&report)
+            .iter()
+            .all(|outcome| matches!(outcome, Some(Triggered::NotStarted)))
+    );
 }
 
 #[tokio::test]
@@ -241,9 +245,11 @@ async fn a_curator_that_refuses_the_command_is_reported_failed() {
     let report = upgrade(&ctx(true, refusing(), answered(&BELOW)), true)
         .await
         .unwrap_or_default();
-    assert!(outcomes(&report)
-        .iter()
-        .all(|outcome| matches!(outcome, Some(Triggered::Failed { .. }))));
+    assert!(
+        outcomes(&report)
+            .iter()
+            .all(|outcome| matches!(outcome, Some(Triggered::Failed { .. })))
+    );
 }
 
 #[tokio::test]

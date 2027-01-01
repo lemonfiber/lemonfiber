@@ -2,7 +2,7 @@
 //! changed them since.
 
 use super::machine;
-use crate::materialised::{checksum, Materialised};
+use crate::materialised::{Materialised, checksum};
 
 /// What lemonfiber wrote as the stack's own Compose file.
 const OURS: &str = "services: {}\n";

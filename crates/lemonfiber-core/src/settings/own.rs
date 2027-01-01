@@ -1,4 +1,4 @@
-use crate::device_keys::identity::{read_all, SETTING};
+use crate::device_keys::identity::{SETTING, read_all};
 
 pub(crate) const DEVICE_KEY_APPS: &str = SETTING;
 
@@ -213,7 +213,7 @@ impl Unset {
 }
 
 mod listed;
-pub(crate) use listed::{described, unset, CORE};
+pub(crate) use listed::{CORE, described, unset};
 
 const OWN_PREFIX: &str = "LEMONFIBER_";
 

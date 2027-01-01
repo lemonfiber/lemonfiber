@@ -7,8 +7,8 @@ use super::super::super::super::putting_back::{Left, Reversal};
 #[cfg(unix)]
 use super::UNREMOVED;
 use super::{
-    judged, lexically_within, naming, removed, taken, topmost, Emptied, Using, LINKED, UNREAD,
-    UNTOLD, USED,
+    Emptied, LINKED, UNREAD, UNTOLD, USED, Using, judged, lexically_within, naming, removed, taken,
+    topmost,
 };
 
 /// What uses nothing but `services` and the engine's `containers`.

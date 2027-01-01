@@ -1,8 +1,8 @@
 //! Every first-party adapter the bundle installs, held to the suite a third-party one is:
 //! each case of each contract it speaks judged from the recordings its tree ships.
 
-use lemonfiber_bundled::{Pinned, Stage, PINNED};
-use lemonfiber_core::plugin::{conformed, Conformed};
+use lemonfiber_bundled::{PINNED, Pinned, Stage};
+use lemonfiber_core::plugin::{Conformed, conformed};
 use lemonfiber_fixtures::scratch::Scratch;
 
 /// The plugin's tree as the bundle pins it, written out where `conformed` reads a source.

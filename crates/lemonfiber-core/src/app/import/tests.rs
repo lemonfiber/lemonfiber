@@ -4,11 +4,11 @@ use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::serving::Serves;
 use lemonfiber_ports::docker::{Container, Health, Lifecycle, Published};
 
-use super::{carry, ACCOUNTED, NOT_FIRST_PARTY, UNCONFIGURED, UNRECORDED};
+use super::{ACCOUNTED, NOT_FIRST_PARTY, UNCONFIGURED, UNRECORDED, carry};
 use crate::config::Settings;
 use crate::model::{ImportReport, MigrationReport, OccupantReport, StandingReport};
 use crate::test_support::curators::TELEVISION;
-use crate::test_support::{a_context, SeedFs};
+use crate::test_support::{SeedFs, a_context};
 
 /// The project their stack runs under.
 const THEIR_PROJECT: &str = "media";

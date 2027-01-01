@@ -4,7 +4,7 @@ use std::sync::Arc;
 use lemonfiber_fixtures::probing::Probing;
 
 use super::settled;
-use crate::config::{store, Protocols, Settings, TORRENT_KEY, USENET_KEY};
+use crate::config::{Protocols, Settings, TORRENT_KEY, USENET_KEY, store};
 use crate::model::{SetUp, UserFrom};
 use crate::platform::Environment;
 use crate::plugin::adapting::HANDED_TO;

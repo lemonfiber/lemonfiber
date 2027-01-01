@@ -1,12 +1,12 @@
-use lemonfiber_fixtures::attestations::{AndroidRecording, ANDROID_EC_ROOT, ANDROID_RSA_ROOT};
+use lemonfiber_fixtures::attestations::{ANDROID_EC_ROOT, ANDROID_RSA_ROOT, AndroidRecording};
 use rcgen::{BasicConstraints, CustomExtension};
 use x509_parser::prelude::{FromDer as _, X509Certificate};
 
-use super::{attested, attested_under, Snapshot, KEY_DESCRIPTION};
+use super::{KEY_DESCRIPTION, Snapshot, attested, attested_under};
 use crate::device_keys::attestation::{Attested, Unattested};
 use crate::device_keys::identity::AppIdentity;
 use crate::device_keys::testing::{
-    android, arcs, at, key_description, key_description_from, now, pair, public, Authority,
+    Authority, android, arcs, at, key_description, key_description_from, now, pair, public,
 };
 use crate::device_keys::{Backing, PublicKey};
 
@@ -290,15 +290,17 @@ fn a_chain_carrying_a_certificate_the_status_list_names_is_refused_whichever_for
         ),
         Err(Unattested::Revoked)
     );
-    assert!(attested_under(
-        &[&root.der],
-        Some(&listing(&["1".to_owned()])),
-        &chain,
-        &key,
-        &trusted,
-        now()
-    )
-    .is_ok());
+    assert!(
+        attested_under(
+            &[&root.der],
+            Some(&listing(&["1".to_owned()])),
+            &chain,
+            &key,
+            &trusted,
+            now()
+        )
+        .is_ok()
+    );
 }
 
 #[test]

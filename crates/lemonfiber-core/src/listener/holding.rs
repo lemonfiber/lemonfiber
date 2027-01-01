@@ -7,11 +7,11 @@ use std::time::Duration;
 
 use tokio::time::Instant;
 
-use super::drawing::{prepared, Drawing};
+use super::drawing::{Drawing, prepared};
 use super::record::{self, Holder};
-use super::{asked, Listened, Untaken, LOOK};
+use super::{LOOK, Listened, Untaken, asked};
 use crate::app::Ctx;
-use crate::config::held::{taken_elsewhere, Hold};
+use crate::config::held::{Hold, taken_elsewhere};
 
 /// How often a run that keeps it served asks again whether anything here needs it.
 const WAKE: Duration = Duration::from_secs(30);
@@ -112,11 +112,9 @@ async fn kept_open(ctx: Ctx, by: Holder) {
     let mut said = Look::Unwanted;
     loop {
         let woken = standing.wakes();
-        if woken {
-            if let Ok(read) = now.as_it_stands(false).await {
-                now = read;
-                reconsidered(&now, standing.astray).await;
-            }
+        if woken && let Ok(read) = now.as_it_stands(false).await {
+            now = read;
+            reconsidered(&now, standing.astray).await;
         }
         let look = looked(&now, by, &mut standing, woken).await;
         if look != said && look != Look::Waiting {

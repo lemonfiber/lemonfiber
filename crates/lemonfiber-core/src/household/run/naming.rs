@@ -10,8 +10,8 @@ use std::collections::BTreeMap;
 
 use futures_util::future::join_all;
 
-use crate::app::targets::open_video_curators;
 use crate::app::Ctx;
+use crate::app::targets::open_video_curators;
 use crate::asking::Reasons;
 use crate::model::{MemberAccess, Restriction};
 use crate::ports::media::Kind;

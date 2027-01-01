@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use super::allowance;
-use super::naming::{titled, Naming};
+use super::naming::{Naming, titled};
 use crate::collected::Reference;
 use crate::household::State;
 use crate::model::MemberRequest;

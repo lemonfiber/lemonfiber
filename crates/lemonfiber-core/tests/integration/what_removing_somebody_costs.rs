@@ -12,7 +12,7 @@ use std::sync::Arc;
 
 use crate::common::household::{recorded_admin, stack_without};
 use lemonfiber_contract::capabilities::request::intake;
-use lemonfiber_core::app::{dispatch, Command, Ctx, Outcome};
+use lemonfiber_core::app::{Command, Ctx, Outcome, dispatch};
 use lemonfiber_core::config::Settings;
 use lemonfiber_core::model::{HouseholdRemoval, Revoked};
 use lemonfiber_core::ports::http::Request;
@@ -21,7 +21,7 @@ use lemonfiber_core::stack::Source;
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_ports::media::Kind;
 use lemonfiber_testing::requests::{self, REQUESTS};
-use lemonfiber_testing::{media, Holds as _};
+use lemonfiber_testing::{Holds as _, media};
 
 /// The household: the owner, who administers the server, and one ordinary member.
 fn household() -> Vec<Member> {
@@ -258,10 +258,12 @@ async fn an_answer_to_a_reading_that_has_moved_is_refused_naming_what_moved() {
         refused.as_ref().map(|problem| problem.code.as_str()),
         Some("REMOVE-7")
     );
-    assert!(refused
-        .as_ref()
-        .is_some_and(|problem| problem.meaning.contains("their requests")
-            && !problem.meaning.contains("their account")));
+    assert!(
+        refused
+            .as_ref()
+            .is_some_and(|problem| problem.meaning.contains("their requests")
+                && !problem.meaning.contains("their account"))
+    );
     assert!(
         taken_from(&http.requests()).is_empty(),
         "a moved answer removed somebody"

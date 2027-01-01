@@ -1,8 +1,8 @@
 use std::path::{Path, PathBuf};
 
-use include_dir::{include_dir, Dir};
+use include_dir::{Dir, include_dir};
 
-use super::{within, Larger, Source, LARGEST_FLAG, LARGEST_MIB};
+use super::{LARGEST_FLAG, LARGEST_MIB, Larger, Source, within};
 
 /// An app of three files, standing in for one a build would embed.
 ///

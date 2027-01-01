@@ -11,7 +11,7 @@ use lemonfiber_fixtures::upstream::Upstream;
 use lemonfiber_testing::adapted::{self, Adapted};
 use serde_json::json;
 
-use crate::world::{World, DIGEST};
+use crate::world::{DIGEST, World};
 
 /// The cross-seed tool's plugin and its adapter.
 const CROSS_SEED: Adapted = Adapted {

@@ -1,4 +1,4 @@
-use super::{changed, proofs, PINNED};
+use super::{PINNED, changed, proofs};
 use crate::plugin::Verdict;
 
 const RUNNING: &str = r#"[[proof]]

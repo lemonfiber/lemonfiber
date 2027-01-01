@@ -4,10 +4,10 @@ use std::time::Duration;
 
 use super::{nothing_running, rereading, watching};
 use crate::app::watch::asking::Asking;
-use crate::app::watch::{supervise, Guarded, Guarding, Look};
+use crate::app::watch::{Guarded, Guarding, Look, supervise};
 use crate::ports::docker::{Health, Lifecycle};
 use crate::ports::filesystem::Presence;
-use crate::test_support::{spoke, Reporting};
+use crate::test_support::{Reporting, spoke};
 use lemonfiber_fixtures::mounted::Drive;
 
 /// The drives of a move, each answering its looks in turn and its last one for good.

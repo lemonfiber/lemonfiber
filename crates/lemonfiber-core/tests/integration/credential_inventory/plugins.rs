@@ -1,7 +1,7 @@
 //! A plugin's secrets in the inventory.
 
-use super::{asked, beside, ctx, recorded, silent, WITH_A_SECRET};
-use lemonfiber_core::app::{dispatch, Asking, Command};
+use super::{WITH_A_SECRET, asked, beside, ctx, recorded, silent};
+use lemonfiber_core::app::{Asking, Command, dispatch};
 use lemonfiber_core::config::store;
 use lemonfiber_core::credential::{GrantState, Origin, Rotation, Settled, State};
 use lemonfiber_fixtures::files::Files;

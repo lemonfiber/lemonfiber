@@ -14,9 +14,9 @@
 //! Driven from outside the crate, because what a caller can reach is the thing
 //! worth holding still.
 
+use axum::Extension;
 use axum::body::to_bytes;
 use axum::http::header;
-use axum::Extension;
 use lemonfiber_api::actions;
 use lemonfiber_api::admission::Caller;
 use lemonfiber_api::events::live::Live;

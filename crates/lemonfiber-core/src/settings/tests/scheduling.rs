@@ -2,9 +2,9 @@
 //! takes only a time.
 
 use crate::error::codes::setting::UNWRITABLE_VALUE;
-use crate::scheduled::fixtures::{installed, SETTING};
+use crate::scheduled::fixtures::{SETTING, installed};
 use crate::settings::fences::timed;
-use crate::settings::readers::{readers, SCHEDULE};
+use crate::settings::readers::{SCHEDULE, readers};
 
 #[test]
 fn the_setting_a_schedule_reads_is_listed_with_its_service_and_default() {

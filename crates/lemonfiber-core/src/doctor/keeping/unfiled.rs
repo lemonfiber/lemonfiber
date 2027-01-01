@@ -10,7 +10,7 @@ use crate::doctor::{Category, Check, Finding, Reported, Verdict};
 use crate::error::codes::cred::UNFILED;
 use crate::error::{Diagnose as _, Problem, Remedy};
 use crate::origin::Origin;
-use crate::settings::typed::{differs, left_in, listed, taking, Stored};
+use crate::settings::typed::{Stored, differs, left_in, listed, taking};
 
 /// The name this check reports against, and what the finding of each line that differs begins
 /// with.

@@ -48,7 +48,7 @@ pub(super) const MAPPED_AWAY: &str = "Docker maps file ownership on this platfor
 pub(super) use findings::writable;
 
 use findings::{
-    copying, linked, service_skipped, service_unverified, service_verdict, unconfirmed, NAS,
+    NAS, copying, linked, service_skipped, service_unverified, service_verdict, unconfirmed,
 };
 use space::space;
 

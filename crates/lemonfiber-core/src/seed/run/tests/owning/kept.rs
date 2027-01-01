@@ -1,7 +1,7 @@
 //! A part somebody else holds whose accounts are kept by other services of its plugin.
 
 use super::*;
-use crate::plugin::{mount_tree, Accounts};
+use crate::plugin::{Accounts, mount_tree};
 
 /// The service keeping the part's accounts.
 const DATABASE: &str = "claimed-db";

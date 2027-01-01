@@ -11,9 +11,9 @@
 //! for — never as a side effect of listing what is held, and never from a surface
 //! that merely renders whatever it is given.
 
-use crate::app::targets::recorded_secret;
 use crate::app::Ctx;
-use crate::credential::{Held, Revealed, REVEALED, SHOULDER};
+use crate::app::targets::recorded_secret;
+use crate::credential::{Held, REVEALED, Revealed, SHOULDER};
 use crate::wiring::Fillers;
 
 /// One credential, printed or explained.

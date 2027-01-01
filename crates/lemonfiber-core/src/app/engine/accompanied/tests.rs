@@ -117,11 +117,13 @@ fn machine(name: &str, installed: Vec<Installed>) -> crate::app::Ctx {
     for one in installed {
         assert!(register.record(one).is_ok());
     }
-    assert!(std::fs::write(
-        env.with_file_name(crate::config::paths::PLUGINS),
-        serde_json::to_string(&register).unwrap_or_default()
-    )
-    .is_ok());
+    assert!(
+        std::fs::write(
+            env.with_file_name(crate::config::paths::PLUGINS),
+            serde_json::to_string(&register).unwrap_or_default()
+        )
+        .is_ok()
+    );
     crate::test_support::a_context()
         .over(crate::test_support::unguarded_stack())
         .settings(crate::config::Settings {

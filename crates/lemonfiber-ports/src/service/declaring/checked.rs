@@ -11,8 +11,8 @@ use regex_syntax::hir::Look;
 
 use super::joined::joined;
 use super::{
-    Addressee, Answers, BytePath, Declared, Held, LivePath, Locations, Presentation, Question,
-    Statuses, Token, TokenField, BASE, ITEM, MAY, PLAY, TOKEN,
+    Addressee, Answers, BASE, BytePath, Declared, Held, ITEM, LivePath, Locations, MAY, PLAY,
+    Presentation, Question, Statuses, TOKEN, Token, TokenField,
 };
 use crate::http::Method;
 
@@ -130,9 +130,7 @@ pub enum Undeclarable {
         template: String,
     },
     /// A parameter's name is not a plain name.
-    #[error(
-        "the parameter {name} is not named with letters, digits, underscores, dashes and dots"
-    )]
+    #[error("the parameter {name} is not named with letters, digits, underscores, dashes and dots")]
     Unspelled {
         /// The name.
         name: String,
@@ -186,7 +184,7 @@ impl Declared {
             (None, Some(path)) => {
                 return Err(Undeclarable::Unasked {
                     pattern: path.pattern.clone(),
-                })
+                });
             }
             (Some(question), _) => {
                 asked(question)?;
@@ -331,12 +329,12 @@ fn spaced(bytes: &[BytePath], to: Addressee) -> Result<(), Undeclarable> {
             (Addressee::Adapter, None) => {
                 return Err(Undeclarable::Unspaced {
                     pattern: path.pattern.clone(),
-                })
+                });
             }
             (Addressee::Upstream, Some(_)) => {
                 return Err(Undeclarable::Spaced {
                     pattern: path.pattern.clone(),
-                })
+                });
             }
             (Addressee::Upstream, None) => {}
         }

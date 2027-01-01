@@ -125,12 +125,16 @@ fn a_case_no_recording_answers_or_one_that_fails_is_named_and_a_missing_copy_too
     assert!(unpassed
         .iter()
         .any(|one| one == "unpackerr archive.extract@1/watch-answers — no recording answers it"));
-    assert!(unpassed
-        .iter()
-        .any(|one| one.starts_with("unpackerr archive.extract@1/working-answers — unproven:")));
-    assert!(unpassed
-        .iter()
-        .any(|one| one.starts_with("nowhere: ") && one.contains("could not be read")));
+    assert!(
+        unpassed
+            .iter()
+            .any(|one| one.starts_with("unpackerr archive.extract@1/working-answers — unproven:"))
+    );
+    assert!(
+        unpassed
+            .iter()
+            .any(|one| one.starts_with("nowhere: ") && one.contains("could not be read"))
+    );
 }
 
 #[test]

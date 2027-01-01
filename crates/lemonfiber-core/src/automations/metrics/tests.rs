@@ -8,16 +8,16 @@ use lemonfiber_fixtures::scratch::Scratch;
 use lemonfiber_manifest::container::Metrics;
 use lemonfiber_metrics::labels::Labels;
 
-use super::targets::{derived, Declared, Target, Targets};
+use super::targets::{Declared, Target, Targets, derived};
 use super::{
-    answered, drawn_at, latest, scraping, standing, state, store, woken, MetricsAction,
-    UNADDRESSED, WAKE,
+    MetricsAction, UNADDRESSED, WAKE, answered, drawn_at, latest, scraping, standing, state, store,
+    woken,
 };
 use crate::app::{Ctx, Outcome};
-use crate::instant::{Instant, DAY};
+use crate::instant::{DAY, Instant};
 use crate::model::{MetricsReport, MetricsState, MetricsTarget, TargetState};
 use crate::ports::docker::{Health, Lifecycle};
-use crate::test_support::{a_placed, an_installed, Reporting};
+use crate::test_support::{Reporting, a_placed, an_installed};
 use crate::topology::{Placed, Topology};
 
 mod drawing;
@@ -396,9 +396,10 @@ fn the_day_last_scraped_is_todays_or_else_yesterdays() {
     let mut open = store::Open::default();
     let at_ms = super::milliseconds(now.earlier(DAY).time());
     let up = scraping::own(&target(SONARR, SONARR), scraping::UP);
-    assert!(open
-        .append(&kept, SONARR, yesterday, at_ms, &[(up, 1.0, None)])
-        .is_ok());
+    assert!(
+        open.append(&kept, SONARR, yesterday, at_ms, &[(up, 1.0, None)])
+            .is_ok()
+    );
     assert_eq!(latest(&kept, SONARR, now).last_scrape(), Some(at_ms));
     assert_eq!(latest(&kept, "other", now).last_scrape(), None);
 }
@@ -424,8 +425,8 @@ fn a_target_is_up_where_its_last_scrape_answered_and_names_what_it_misses() {
 }
 
 #[test]
-fn the_pipeline_is_healthy_only_where_every_target_is_up_and_whole_and_fresh_and_its_dashboards_draw(
-) {
+fn the_pipeline_is_healthy_only_where_every_target_is_up_and_whole_and_fresh_and_its_dashboards_draw()
+ {
     let now = Instant::from_seconds(10_000);
     let one = |state, missing: &[&str], last: Option<u64>| MetricsTarget {
         service: SONARR.to_owned(),

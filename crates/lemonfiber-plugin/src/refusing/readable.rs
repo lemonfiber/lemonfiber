@@ -2,8 +2,8 @@
 
 use lemonfiber_manifest::container::draws_nothing;
 
-use crate::schema::{Contribution, Manifest, Proof};
 use crate::Violation;
+use crate::schema::{Contribution, Manifest, Proof};
 
 /// Whether everything declared can be read by the person reviewing the diff.
 ///

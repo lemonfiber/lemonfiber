@@ -21,7 +21,7 @@ use axum::extract::rejection::JsonRejection;
 use axum::extract::{Path, State};
 
 use axum::body::Bytes;
-use axum::http::{header, HeaderMap};
+use axum::http::{HeaderMap, header};
 use axum::response::Response;
 use axum::{Extension, Json};
 use lemonfiber_core::app::Command;

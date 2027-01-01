@@ -1,12 +1,12 @@
 use std::collections::BTreeSet;
 
-use lemonfiber_manifest::container::egressed::{Egress, Host, Opens};
 use lemonfiber_manifest::container::Posture;
+use lemonfiber_manifest::container::egressed::{Egress, Host, Opens};
 
-use super::super::{generated, topology, Project, Reading, UNEGRESSED};
+use super::super::{Project, Reading, UNEGRESSED, generated, topology};
 use super::egressed::{EGRESS, MACHINE};
 use super::{carried, entry, environment, sequence, text};
-use crate::egress::{Unegressed, BYPASS, HOSTS, OPEN, PROXY};
+use crate::egress::{BYPASS, HOSTS, OPEN, PROXY, Unegressed};
 use crate::plugin::Installed;
 use crate::ports::service::RouteOut;
 use crate::test_support::{a_placed, an_installed};
@@ -116,11 +116,13 @@ fn a_service_its_egress_carries_to_no_host_has_none_written_and_no_proxy() {
     assert_eq!(environment(&tracker, BYPASS), "");
     assert!(project.egresses_of(&[TRACKER.to_owned()]).is_empty());
     assert!(!project.topology.placed.contains_key(ITS_EGRESS));
-    assert!(project
-        .topology
-        .networks
-        .keys()
-        .all(|network| !network.contains(ITS_EGRESS)));
+    assert!(
+        project
+            .topology
+            .networks
+            .keys()
+            .all(|network| !network.contains(ITS_EGRESS))
+    );
     assert_eq!(
         project
             .routes_out
@@ -246,8 +248,10 @@ fn a_service_carried_to_no_host_is_still_held_back_where_no_egress_could_be_writ
         assert!(entry(&project, ITS_EGRESS).is_null(), "{why:?}");
         assert!(!project.routes_out.contains_key(TRACKER), "{why:?}");
     }
-    assert!(written_closed_with(Some(EGRESS), &MACHINE)
-        .unegressed
-        .iter()
-        .all(|(service, _)| service != TRACKER));
+    assert!(
+        written_closed_with(Some(EGRESS), &MACHINE)
+            .unegressed
+            .iter()
+            .all(|(service, _)| service != TRACKER)
+    );
 }
