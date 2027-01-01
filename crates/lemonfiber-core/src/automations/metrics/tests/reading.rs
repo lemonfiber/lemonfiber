@@ -1,13 +1,14 @@
 //! The store read as the engine asks for it: every target's days within reach, each series
 //! once and in order, and no more of them than a query may read.
 
+use std::future::ready;
 use std::sync::{Arc, Mutex};
 
 use lunarlight_promql::{
     Engine, Labels, Limits, Metadata, Query, Samples, SamplesError, Selection, Series,
 };
 
-use super::super::reading::engine;
+use super::super::reading::{apart, engine};
 use super::super::store::Open;
 use super::super::ticking::Ticking;
 use super::querying::{FIRST, FIRST_MS, machine, on, up};
@@ -21,19 +22,29 @@ const DAY_MS: i64 = 86_400_000;
 struct Overheard(Mutex<Vec<Selection>>);
 
 impl Samples for Overheard {
-    async fn select(&self, selection: Selection) -> Result<Vec<Series>, SamplesError> {
+    fn select(
+        &self,
+        selection: Selection,
+    ) -> impl Future<Output = Result<Vec<Series>, SamplesError>> + Send {
         if let Ok(mut asked) = self.0.lock() {
             asked.push(selection);
         }
-        Ok(Vec::new())
+        ready(Ok(Vec::new()))
     }
 
-    async fn series(&self, _: Selection) -> Result<Vec<Labels>, SamplesError> {
-        Ok(Vec::new())
+    fn series(
+        &self,
+        _: Selection,
+    ) -> impl Future<Output = Result<Vec<Labels>, SamplesError>> + Send {
+        ready(Ok(Vec::new()))
     }
 
-    async fn metadata(&self, _: Option<String>, _: usize) -> Result<Vec<Metadata>, SamplesError> {
-        Ok(Vec::new())
+    fn metadata(
+        &self,
+        _: Option<String>,
+        _: usize,
+    ) -> impl Future<Output = Result<Vec<Metadata>, SamplesError>> + Send {
+        ready(Ok(Vec::new()))
     }
 }
 
@@ -202,4 +213,20 @@ async fn nothing_is_read_where_there_is_no_store_and_nothing_is_known_of_a_metri
 
     assert_eq!(counted(&ctx, "up[2d]", at_ms, every).await, Ok(0));
     assert_eq!(named(&ctx, "up[2d]", at_ms, every).await, Ok(Vec::new()));
+}
+
+/// A query is worked out off the thread it was asked on, so the thread goes on with others.
+#[tokio::test]
+async fn a_query_is_worked_out_apart_from_the_thread_it_is_asked_on() {
+    let asked_on = std::thread::current().id();
+    let worked_on = apart(async { std::thread::current().id() }).await;
+    assert_ne!(worked_on, asked_on);
+}
+
+/// A query that fell over is no answer, so whoever waits for it falls over with it.
+#[tokio::test]
+async fn a_query_that_falls_over_is_no_answer() {
+    let waiting = tokio::spawn(apart(async { unreachable!("a query that falls over") }));
+    let ended: Result<(), _> = waiting.await;
+    assert!(ended.is_err_and(|stopped| stopped.is_panic()));
 }

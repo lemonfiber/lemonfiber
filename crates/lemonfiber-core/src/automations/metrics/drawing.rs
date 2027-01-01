@@ -4,7 +4,7 @@
 use lemonfiber_ports::service::Panel;
 use lunarlight_promql::{Limits, Query, Series, Value};
 
-use super::reading::{Answering, engine};
+use super::reading::{Answering, apart, engine};
 use crate::app::Ctx;
 use crate::error::Problem;
 use crate::error::codes::metrics::{NO_SUCH_DASHBOARD, NO_SUCH_RANGE};
@@ -64,10 +64,15 @@ pub(super) async fn drawn(
     let end = u64::try_from(super::milliseconds(ctx.seams.clock.now()) / 1000).unwrap_or(0);
     let start = end.saturating_sub(range / step * step);
     let engine = engine(ctx);
-    let mut panels = Vec::with_capacity(dashboard.panels.len());
-    for panel in &dashboard.panels {
-        panels.push(panel_drawn(&engine, panel, start, end, step).await);
-    }
+    let declared = dashboard.panels;
+    let panels = apart(async move {
+        let mut panels = Vec::with_capacity(declared.len());
+        for panel in &declared {
+            panels.push(panel_drawn(&engine, panel, start, end, step).await);
+        }
+        panels
+    })
+    .await;
     Ok(MetricsDashboard {
         name: dashboard.name,
         title: dashboard.title,

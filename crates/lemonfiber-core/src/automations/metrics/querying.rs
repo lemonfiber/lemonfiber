@@ -63,7 +63,10 @@ pub(crate) fn holds(ctx: &Ctx, presented: &str) -> bool {
 pub async fn answered(ctx: &Ctx, asked: Asked) -> Result<Queried, Box<Problem>> {
     super::renderer::admitted(ctx, &asked.presented, asked.from).await?;
     let api = Api::new(super::reading::engine(ctx));
-    let reply = api.answer(&asked.endpoint, &asked.query, &asked.form).await;
+    let reply = super::reading::apart(async move {
+        api.answer(&asked.endpoint, &asked.query, &asked.form).await
+    })
+    .await;
     Ok(Queried {
         status: reply.status,
         octets: Octets {

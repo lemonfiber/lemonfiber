@@ -163,6 +163,16 @@ pub(crate) async fn rendering_seeded(
     renderer::provisioned(ctx, renderer, &generated, whole).await
 }
 
+/// Each panel of `dashboards` that draws nothing from the store now, by its dashboard's name.
+async fn drawing_nothing(
+    ctx: &Ctx,
+    dashboards: &[lemonfiber_ports::service::Dashboard],
+) -> BTreeMap<String, Vec<String>> {
+    let (engine, dashboards) = (reading::engine(ctx), dashboards.to_vec());
+    let now = milliseconds(ctx.seams.clock.now());
+    reading::apart(async move { proving::empty_panels(&engine, &dashboards, now).await }).await
+}
+
 /// Run the proof and keep what it came to; on a rehearsal, keep nothing.
 ///
 /// # Errors
@@ -176,12 +186,7 @@ async fn proved(ctx: &Ctx) -> Result<(), Box<Problem>> {
     };
     let report = report(ctx).await?;
     let generated = generated(ctx).await?;
-    let empty = proving::empty_panels(
-        &reading::engine(ctx),
-        &generated,
-        milliseconds(ctx.seams.clock.now()),
-    )
-    .await;
+    let empty = drawing_nothing(ctx, &generated).await;
     let (_, _, fillers) = crate::seed::run::read_managed(ctx)?;
     let rendered = match renderer::asked(ctx, &fillers).await {
         None => proving::Rendered::Unsettled,
@@ -363,12 +368,7 @@ async fn report(ctx: &Ctx) -> Result<MetricsReport, Box<Problem>> {
         .is_some_and(|store| ctx.dry_run || store::writable(store));
     let emitted = store.as_deref().map(store::emitted).unwrap_or_default();
     let generated = dashboards::generated(&targets, &emitted);
-    let empty = proving::empty_panels(
-        &reading::engine(ctx),
-        &generated,
-        milliseconds(ctx.seams.clock.now()),
-    )
-    .await;
+    let empty = drawing_nothing(ctx, &generated).await;
     let drifted = dashboards_at(ctx)
         .zip(store.as_deref())
         .map(|(directory, store)| dashboards::standing(&directory, store, &generated).drifted)

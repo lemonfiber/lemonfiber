@@ -2,6 +2,7 @@
 //! from them.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::future::ready;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -25,41 +26,48 @@ pub(super) fn engine(ctx: &Ctx) -> Answering {
     Engine::new(kept, Ticking(Arc::clone(&ctx.seams.clock)))
 }
 
-/// The store a query reads, where there is one.
+/// The store a query reads, where there is one. Its files are read where it is asked, so it
+/// is asked [`apart`].
 pub(super) struct Kept {
     /// The metrics directory, where the context has a layout.
     store: Option<PathBuf>,
 }
 
 impl Samples for Kept {
-    async fn select(&self, selection: Selection) -> Result<Vec<Series>, SamplesError> {
-        self.read(move |store| sampled(store, &selection)).await
+    fn select(
+        &self,
+        selection: Selection,
+    ) -> impl Future<Output = Result<Vec<Series>, SamplesError>> + Send {
+        let read = self.store.as_deref();
+        ready(read.map_or(Ok(Vec::new()), |store| sampled(store, &selection)))
     }
 
-    async fn series(&self, selection: Selection) -> Result<Vec<Labels>, SamplesError> {
-        self.read(move |store| labelled(store, &selection)).await
+    fn series(
+        &self,
+        selection: Selection,
+    ) -> impl Future<Output = Result<Vec<Labels>, SamplesError>> + Send {
+        let read = self.store.as_deref();
+        ready(read.map_or(Ok(Vec::new()), |store| labelled(store, &selection)))
     }
 
     /// A day file keeps no type, unit or help of a metric.
-    async fn metadata(&self, _: Option<String>, _: usize) -> Result<Vec<Metadata>, SamplesError> {
-        Ok(Vec::new())
+    fn metadata(
+        &self,
+        _: Option<String>,
+        _: usize,
+    ) -> impl Future<Output = Result<Vec<Metadata>, SamplesError>> + Send {
+        ready(Ok(Vec::new()))
     }
 }
 
-impl Kept {
-    /// What `reading` reads of the store, on a thread that may wait for the disk; nothing
-    /// where there is no store.
-    async fn read<T: Send + 'static>(
-        &self,
-        reading: impl FnOnce(&Path) -> Result<Vec<T>, SamplesError> + Send + 'static,
-    ) -> Result<Vec<T>, SamplesError> {
-        let Some(store) = self.store.clone() else {
-            return Ok(Vec::new());
-        };
-        tokio::task::spawn_blocking(move || reading(&store))
-            .await
-            .unwrap_or(Err(SamplesError::Failed))
-    }
+/// What `answering` comes to, worked out on a thread of its own: a query is work of the
+/// processor and its store is files, and neither gives a thread of the runtime back.
+pub(super) async fn apart<T: Send + 'static>(
+    answering: impl Future<Output = T> + Send + 'static,
+) -> T {
+    let here = tokio::runtime::Handle::current();
+    let worked = tokio::task::spawn_blocking(move || here.block_on(answering)).await;
+    worked.unwrap_or_else(|stopped| std::panic::resume_unwind(stopped.into_panic()))
 }
 
 /// Every series of `store` that `selection` asks for, with its samples in time order, a
