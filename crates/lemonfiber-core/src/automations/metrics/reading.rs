@@ -4,7 +4,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::future::ready;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 
 use lemonfiber_manifest::Date;
 use lemonfiber_metrics::day::Day;
@@ -12,18 +11,18 @@ use lunarlight_promql::{
     Engine, Labels, Metadata, Sample, Samples, SamplesError, Selection, Series,
 };
 
-use super::ticking::Ticking;
 use crate::app::Ctx;
+use crate::app::lent::Machine;
 
 /// What answers the queries of one run, over the store where there is one.
-pub(super) type Answering = Engine<Kept, Ticking>;
+pub(super) type Answering = Engine<Kept, Machine>;
 
 /// The engine that answers a query over `ctx`'s store, on its clock.
 pub(super) fn engine(ctx: &Ctx) -> Answering {
     let kept = Kept {
         store: super::store::at(ctx),
     };
-    Engine::new(kept, Ticking(Arc::clone(&ctx.seams.clock)))
+    Engine::new(kept, Machine::of(ctx))
 }
 
 /// The store a query reads, where there is one. Its files are read where it is asked, so it

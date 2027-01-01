@@ -5,15 +5,14 @@ use std::collections::BTreeSet;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
-use base64::Engine as _;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use lunarlight_http::{Headers, Response};
+use lunarlight_webpush::Answer;
 
-use super::run::{GONE, HELD_FOR, MOST_OWED, WAITED_FOR, said_as, waiting_at};
-use super::{Kept, Record, Said, Saying, sealing, vapid};
+use super::run::{MOST_OWED, WAITED_FOR, said_as, waiting_at};
+use super::{Kept, Record, Said, Saying};
 use crate::alert::{Alert, Named, Outside};
 use crate::app::Ctx;
 use crate::model::DeliveryOutcome;
-use crate::ports::http::{Method, Request};
 
 /// The deliveries under way, one to an endpoint, each apart from whatever reads the stack
 /// and from every other endpoint's, so one that hangs delays nothing but itself.
@@ -150,61 +149,17 @@ fn next_owed(path: &Path, name: &str, browsers: bool) -> Option<(Record, Saying)
     written.ok().and(next)
 }
 
-/// The message that wakes `record` carrying `id`, where its keys can be read: only that the
-/// stack has something to say, the id the phone confirms it by, and the name the endpoint
-/// was registered under, which the phone confirms it beside.
-fn sealed_for(record: &Record, id: &str) -> Option<Vec<u8>> {
-    let public = URL_SAFE_NO_PAD.decode(&record.p256dh).ok()?;
-    let secret = URL_SAFE_NO_PAD.decode(&record.auth).ok()?;
-    sealing::sealed(&public, &secret, carried(record, id).as_bytes())
-}
-
-/// What the message that wakes `record` carrying `id` holds, before it is encrypted.
-fn carried(record: &Record, id: &str) -> String {
-    serde_json::json!({ "wake": true, "id": id, "name": record.name }).to_string()
-}
-
 /// Send `record` one message carrying `id`, and what became of it: taken by its
 /// distributor, or failed with what the distributor answered; and whether the distributor
 /// answered that the endpoint is gone.
 async fn woke(ctx: &Ctx, record: &Record, id: &str) -> (DeliveryOutcome, bool) {
-    let Some(sealed) = sealed_for(record, id) else {
-        let unreadable = DeliveryOutcome::Failed("its keys cannot be encrypted to".to_owned());
-        return (unreadable, false);
-    };
-    let Some(signed) = vapid::authorisation(ctx, &record.endpoint, crate::notify::now(ctx)) else {
-        let unsigned =
-            DeliveryOutcome::Failed("this stack's waking key cannot be read or made".to_owned());
-        return (unsigned, false);
-    };
-    let request = Request {
-        method: Method::Post,
-        url: record.endpoint.clone(),
-        headers: vec![
-            ("Content-Encoding".to_owned(), "aes128gcm".to_owned()),
-            (
-                "Content-Type".to_owned(),
-                "application/octet-stream".to_owned(),
-            ),
-            ("TTL".to_owned(), HELD_FOR.to_string()),
-            ("Urgency".to_owned(), "high".to_owned()),
-            ("Authorization".to_owned(), signed),
-        ],
-        body: None,
-        pinned: None,
-        deadline: None,
+    let (request, sealed) = match super::request::written(ctx, record, id).await {
+        Ok(written) => written,
+        Err(why) => return (DeliveryOutcome::Failed(why.to_owned()), false),
     };
     let sent = tokio::time::timeout(WAITED_FOR, ctx.seams.http.send_octets(&request, &sealed));
     match sent.await {
-        Ok(Ok(answered)) if (200..300).contains(&answered.status) => (DeliveryOutcome::Sent, false),
-        Ok(Ok(answered)) if GONE.contains(&answered.status) => (
-            DeliveryOutcome::Failed(format!(
-                "{}: its distributor no longer holds it, so the phone registers again",
-                answered.status
-            )),
-            true,
-        ),
-        Ok(Ok(answered)) => (DeliveryOutcome::Failed(answered.status.to_string()), false),
+        Ok(Ok(answered)) => became(answered.status),
         Ok(Err(why)) => (
             DeliveryOutcome::Failed(format!(
                 "{} could not be reached: {}",
@@ -220,6 +175,21 @@ async fn woke(ctx: &Ctx, record: &Record, id: &str) -> (DeliveryOutcome, bool) {
             DeliveryOutcome::Failed("it did not answer in time".to_owned()),
             false,
         ),
+    }
+}
+
+/// What became of a message its distributor answered with `status`, and whether the endpoint
+/// is gone.
+fn became(status: u16) -> (DeliveryOutcome, bool) {
+    match Answer::read(&Response::new(status, Headers::new(), Vec::new())) {
+        Answer::Created => (DeliveryOutcome::Sent, false),
+        Answer::Gone => (
+            DeliveryOutcome::Failed(format!(
+                "{status}: its distributor no longer holds it, so the phone registers again"
+            )),
+            true,
+        ),
+        _ => (DeliveryOutcome::Failed(status.to_string()), false),
     }
 }
 

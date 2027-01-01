@@ -620,5 +620,7 @@ fn removing_one_endpoint_of_two_keeps_what_was_sent() {
 }
 
 mod browsers;
+mod opening;
 mod owning;
+mod refusing;
 mod telling;

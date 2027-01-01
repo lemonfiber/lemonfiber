@@ -10,13 +10,13 @@ use lemonfiber_fixtures::ports::Stopped;
 use ring::agreement::{ECDH_P256, EphemeralPrivateKey};
 use ring::rand::SystemRandom;
 
+use super::opening::opened;
 use super::{alert, machine, messages, owed, refused, registering, soon};
 use crate::alert::Moment;
 use crate::app::{Ctx, Outcome};
 use crate::error::codes::push::{BROWSER_PUSH_OFF, NO_WAKE_TO_READ, PUSH_NOT_HTTPS};
 use crate::model::DeliveryOutcome;
 use crate::push::run::{Asked, HELD_FOR, Waking, asked};
-use crate::push::sealing::tests::opened;
 
 /// Where a browser's vendor wakes it.
 const A_BROWSER: &str = "https://fcm.googleapis.com/fcm/send/a-browser";

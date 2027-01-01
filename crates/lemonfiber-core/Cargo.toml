@@ -36,11 +36,15 @@ lemonfiber-ports = { workspace = true }
 lemonfiber-sidecar = { workspace = true }
 lunarlight-clock = { workspace = true }
 lunarlight-crypto = { workspace = true }
+lunarlight-crypto-rustcrypto = { workspace = true, features = ["ecdsa", "push"] }
+lunarlight-http = { workspace = true }
 lunarlight-named = { workspace = true }
 lunarlight-problem = { workspace = true }
 lunarlight-promql = { workspace = true }
+lunarlight-rand = { workspace = true }
 lunarlight-secret = { workspace = true }
 lunarlight-token = { workspace = true }
+lunarlight-webpush = { workspace = true }
 regex = { workspace = true }
 ring = { workspace = true }
 bcrypt = { workspace = true }

@@ -10,8 +10,10 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use lunarlight_webpush::Kind as Unwritten;
+
 pub use super::waking::Waking;
-use super::{FILE, Kept, Listed, Listing, PushKey, Record, Registered, sealing};
+use super::{FILE, Kept, Listed, Listing, PushKey, Record, Registered, request};
 use crate::alert::Alert;
 use crate::app::{Ctx, Outcome};
 use crate::config::REACH_WAKING_KEY;
@@ -36,9 +38,6 @@ pub(super) const MOST_OWED: usize = crate::alert::KEPT;
 
 /// The operation every journal entry about a push endpoint is written under.
 const OPERATION: &str = "push-endpoint";
-
-/// The statuses a distributor answers an endpoint that is no more with.
-pub(super) const GONE: [u16; 2] = [404, 410];
 
 /// What was asked of the push endpoints.
 #[derive(Clone, PartialEq, Eq)]
@@ -179,7 +178,15 @@ fn register(ctx: &Ctx, record: &Record) -> Result<Registered, Box<Problem>> {
     if super::named_host(&record.endpoint).is_none() {
         return Err(Box::new(not_https(&record.name)));
     }
-    if sealing::readable(&record.p256dh, &record.auth).is_none() {
+    let to =
+        request::subscribed(&record.endpoint, &record.p256dh, &record.auth).map_err(|why| {
+            Box::new(if why.reason() == Unwritten::Endpoint {
+                not_https(&record.name)
+            } else {
+                unreadable_keys(&record.name)
+            })
+        })?;
+    if !request::sealable(ctx, &to) {
         return Err(Box::new(unreadable_keys(&record.name)));
     }
     let browsers = super::is_a_browsers(&record.endpoint);
@@ -226,8 +233,10 @@ fn key(ctx: &Ctx, member: bool) -> Result<PushKey, Box<Problem>> {
     if member && !crate::settings::browser_push(ctx) {
         return Err(Box::new(browsers_asleep()));
     }
-    super::vapid::public(ctx)
-        .map(|public_key| PushKey { public_key })
+    super::vapid::pair(ctx)
+        .map(|pair| PushKey {
+            public_key: pair.application_server_key().to_owned(),
+        })
         .map_err(|failure| Box::new(failure.problem()))
 }
 
@@ -411,8 +420,8 @@ fn not_https(name: &str) -> Problem {
              host's name"
         ),
         "A push endpoint is reached over https at a host name of plain letters, digits and \
-         hyphens, never an IP address, an internationalised name or one ending in a dot, so \
-         nothing was registered.",
+         hyphens, never an IP address, an internationalised name or one ending in a dot, and its \
+         address carries no login and is at most 2048 bytes, so nothing was registered.",
         Remedy::new("Register the https address the phone's distributor gives"),
     )
     .in_state(State::Guided)

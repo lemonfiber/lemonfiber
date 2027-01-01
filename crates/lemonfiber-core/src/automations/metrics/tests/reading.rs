@@ -2,7 +2,7 @@
 //! once and in order, and no more of them than a query may read.
 
 use std::future::ready;
-use std::sync::{Arc, Mutex};
+use std::sync::Mutex;
 
 use lunarlight_promql::{
     Engine, Labels, Limits, Metadata, Query, Samples, SamplesError, Selection, Series,
@@ -10,9 +10,9 @@ use lunarlight_promql::{
 
 use super::super::reading::{apart, engine};
 use super::super::store::Open;
-use super::super::ticking::Ticking;
 use super::querying::{FIRST, FIRST_MS, machine, on, up};
 use crate::app::Ctx;
+use crate::app::lent::Machine;
 
 /// A day, in milliseconds.
 const DAY_MS: i64 = 86_400_000;
@@ -50,8 +50,7 @@ impl Samples for Overheard {
 
 /// What the engine asks a store for to answer `query` at `at_ms` within `limits`.
 async fn selection(ctx: &Ctx, query: &str, at_ms: i64, limits: Limits) -> Selection {
-    let clock = Ticking(Arc::clone(&ctx.seams.clock));
-    let engine = Engine::new(Overheard::default(), clock).limits(limits);
+    let engine = Engine::new(Overheard::default(), Machine::of(ctx)).limits(limits);
     let Ok(query) = Query::parse(query, limits) else {
         unreachable!("{query}")
     };

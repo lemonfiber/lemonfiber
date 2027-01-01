@@ -31,7 +31,6 @@ mod store;
 mod targets;
 #[cfg(test)]
 mod tests;
-mod ticking;
 
 use targets::{Target, Targets};
 

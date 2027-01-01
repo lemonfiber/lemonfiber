@@ -8,13 +8,14 @@ use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::phones::{a_phone_key, a_phone_secret};
 use lemonfiber_fixtures::ports::Chance;
 
-use super::{carried, delivered, saying, woke};
+use super::{delivered, saying, woke};
 use crate::alert::{Moment, Outside};
 use crate::app::Ctx;
 use crate::config::Settings;
 use crate::instant::Instant;
 use crate::model::DeliveryOutcome;
 use crate::ports::http::Http;
+use crate::push::request::carried;
 use crate::push::{Kept, Record, Saying};
 
 fn record(auth: &str) -> Record {
@@ -115,6 +116,93 @@ async fn a_distributor_that_cannot_be_reached_is_named_by_its_host_and_fingerpri
         "{said}"
     );
     assert!(!said.contains("push.example/a"), "{said}");
+}
+
+/// What is asked of the service that carries a wake: to hold it for a day, to hand it over on
+/// a low battery, and nothing else that it could tell one wake from another by.
+#[tokio::test]
+async fn a_wake_is_held_for_a_day_and_is_urgent() {
+    let http = Fake::distributing(vec![("", Answer::reply(201, ""))]);
+
+    let outcome = woke(&reaching(&http, "push-headed"), &readable(), "w1").await;
+
+    assert_eq!(outcome, (DeliveryOutcome::Sent, false));
+    let sent = http.octets();
+    let [(request, sealed)] = sent.as_slice() else {
+        unreachable!("one message is sent: {sent:?}");
+    };
+    assert_eq!(request.url, "https://push.example/a");
+    let mut headers: Vec<_> = request
+        .headers
+        .iter()
+        .filter(|(name, _)| name != "Authorization")
+        .map(|(name, value)| (name.as_str(), value.as_str()))
+        .collect();
+    headers.sort_unstable();
+    assert_eq!(
+        headers,
+        [
+            ("Content-Encoding", "aes128gcm"),
+            ("Content-Type", "application/octet-stream"),
+            ("TTL", "86400"),
+            ("Urgency", "high"),
+        ]
+    );
+    let (header, delimiter, tag) = (86, 1, 16);
+    assert_eq!(
+        sealed.len(),
+        header + carried(&readable(), "w1").len() + delimiter + tag
+    );
+}
+
+#[tokio::test]
+async fn only_an_endpoint_answered_as_gone_is_gone_and_any_other_refusal_is_its_status() {
+    for (status, sent, gone) in [
+        (200, true, false),
+        (201, true, false),
+        (204, true, false),
+        (400, false, false),
+        (403, false, false),
+        (404, false, true),
+        (410, false, true),
+        (413, false, false),
+        (429, false, false),
+        (503, false, false),
+    ] {
+        let http = Fake::distributing(vec![("", Answer::reply(status, ""))]);
+
+        let (outcome, over) = woke(&reaching(&http, "push-answered"), &readable(), "w1").await;
+
+        assert_eq!(over, gone, "{status}");
+        match outcome {
+            DeliveryOutcome::Failed(said) => {
+                assert!(!sent && said.starts_with(&status.to_string()), "{said}");
+                assert_eq!(said == status.to_string(), !gone, "{said}");
+            }
+            other => assert!(
+                sent && other == DeliveryOutcome::Sent,
+                "{status}: {other:?}"
+            ),
+        }
+    }
+}
+
+/// An address kept before with a login in it is sent nothing, and its failure says why.
+#[tokio::test]
+async fn an_address_kept_with_a_login_is_sent_nothing_and_says_so() {
+    let http = Fake::always(Answer::reply(201, ""));
+    let kept = Record {
+        endpoint: "https://ada:pw@push.example/a".to_owned(),
+        ..readable()
+    };
+
+    let outcome = woke(&reaching(&http, "push-login"), &kept, "w1").await;
+
+    assert!(
+        matches!(&outcome, (DeliveryOutcome::Failed(said), false) if said.contains("login") && !said.contains("ada")),
+        "{outcome:?}"
+    );
+    assert!(http.requests().is_empty());
 }
 
 #[tokio::test]
