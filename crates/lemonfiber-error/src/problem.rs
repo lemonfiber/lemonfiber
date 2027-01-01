@@ -5,6 +5,7 @@
 //! wording lives here because all three surfaces must say the same thing;
 //! colour, wrapping and placement are the surface's business.
 
+use serde::ser::SerializeStruct;
 use serde::{Deserialize, Serialize};
 
 use crate::codes::Declared;
@@ -129,15 +130,8 @@ impl Remedy {
         }
     }
 
-    /// Point the remedy at a command, a path or a log.
+    /// Point the remedy at a command, a path or a log, with any credential in it withheld.
     #[must_use]
-    /// Attach the underlying technical detail, with any credential in it withheld.
-    ///
-    /// Detail is where a service's own words are quoted verbatim, and a service that
-    /// echoes its configuration back in an error message is an ordinary thing rather
-    /// than an exotic one. So the withholding happens here rather than at each of the
-    /// dozens of call sites: a rule you have to remember at every one of them is a
-    /// rule that holds until somebody is in a hurry.
     pub fn with_detail(mut self, detail: impl Into<String>) -> Self {
         self.detail = Some(crate::withheld::withheld_text(&detail.into()));
         self
@@ -167,7 +161,7 @@ fn escalation() -> Remedy {
 }
 
 /// Something that went wrong, in the form an operator can act on.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, schemars::JsonSchema)]
 pub struct Problem {
     /// The stable identifier for this kind of problem.
     pub code: Code,
@@ -190,13 +184,37 @@ pub struct Problem {
     ///
     /// Data beside the detail rather than in it, so a client reads what changed
     /// somewhere going back cannot reach without parsing a sentence written for a person.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    #[schemars(default)]
+    #[schemars(default, skip_serializing_if = "Vec::is_empty")]
     pub steps: Vec<Stepped>,
     /// How many whole seconds to wait before asking again, where the refusal says.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[schemars(default)]
+    #[schemars(default, skip_serializing_if = "Option::is_none")]
     pub retry_after: Option<u64>,
+    /// The lines of a service it quotes, which only the operator is handed.
+    #[schemars(skip)]
+    lines: Vec<String>,
+}
+
+/// Written out as the operator is told it: the detail, and after it every line it quotes.
+impl Serialize for Problem {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let beside = usize::from(!self.steps.is_empty()) + usize::from(self.retry_after.is_some());
+        let mut said = serializer.serialize_struct("Problem", 8 + beside)?;
+        said.serialize_field("code", &self.code)?;
+        said.serialize_field("severity", &self.severity)?;
+        said.serialize_field("state", &self.state)?;
+        said.serialize_field("summary", &self.summary)?;
+        said.serialize_field("meaning", &self.meaning)?;
+        said.serialize_field("remedies", &self.remedies)?;
+        said.serialize_field("detail", &self.detail_to_the_operator())?;
+        said.serialize_field("cause", &self.cause)?;
+        if !self.steps.is_empty() {
+            said.serialize_field("steps", &self.steps)?;
+        }
+        if let Some(left) = &self.retry_after {
+            said.serialize_field("retry_after", left)?;
+        }
+        said.end()
+    }
 }
 
 /// What one step of a run that stopped part-way came to.
@@ -273,6 +291,7 @@ impl Problem {
             cause: None,
             steps: Vec::new(),
             retry_after: code.declaration().and_then(Declared::retry_after),
+            lines: Vec::new(),
         }
     }
 
@@ -321,8 +340,6 @@ impl Problem {
         self
     }
 
-    /// Attach the underlying technical detail, verbatim.
-    #[must_use]
     /// Attach the underlying technical detail, with any credential in it withheld.
     ///
     /// Detail is where a service's own words are quoted verbatim, and a service that
@@ -330,9 +347,52 @@ impl Problem {
     /// than an exotic one. So the withholding happens here rather than at each of the
     /// dozens of call sites: a rule you have to remember at every one of them is a
     /// rule that holds until somebody is in a hurry.
+    #[must_use]
     pub fn with_detail(mut self, detail: impl Into<String>) -> Self {
         self.detail = Some(crate::withheld::withheld_text(&detail.into()));
         self
+    }
+
+    /// `reason` beneath the detail it carries, and every line `reason` quotes apart from it.
+    #[must_use]
+    pub fn beneath(self, reason: &crate::Reason) -> Self {
+        let said: Vec<String> = self.detail.iter().cloned().chain([reason.why()]).collect();
+        self.with_detail(said.join("; ")).quoting(reason.lines())
+    }
+
+    /// Quote `lines` a service wrote, after any already quoted, with any credential in them
+    /// withheld.
+    #[must_use]
+    pub fn quoting(mut self, lines: impl IntoIterator<Item = String>) -> Self {
+        self.lines.extend(
+            lines
+                .into_iter()
+                .map(|line| crate::withheld::withheld_text(&line)),
+        );
+        self
+    }
+
+    /// The detail, and after it every line it quotes: what only the operator is told.
+    #[must_use]
+    pub fn detail_to_the_operator(&self) -> Option<String> {
+        let said: Vec<&str> = self
+            .detail
+            .iter()
+            .chain(&self.lines)
+            .map(String::as_str)
+            .collect();
+        (!said.is_empty()).then(|| said.join("\n"))
+    }
+
+    /// The problem as a key that is no member's is answered with it: without the lines a
+    /// service wrote, which only the operator is handed.
+    #[must_use]
+    pub fn for_a_key(&self) -> Self {
+        Self {
+            lines: Vec::new(),
+            cause: self.cause.as_ref().map(|cause| Box::new(cause.for_a_key())),
+            ..self.clone()
+        }
     }
 
     /// Say that asking again is refused for `left`, in whole seconds and never less than one.

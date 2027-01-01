@@ -38,6 +38,7 @@ pub(super) fn marked(marks: &[Mark]) -> Lines {
                 one.establishes,
                 super::plugin::machine::came_to(&one.came_to)
             ));
+            lines.extend(super::plugin::machine::said(&one.said));
         }
     }
     lines.put(

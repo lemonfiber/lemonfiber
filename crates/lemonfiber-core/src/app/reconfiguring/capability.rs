@@ -5,7 +5,7 @@
 //! here and decided in [`crate::reconfigure::protocols`].
 
 use crate::dashboard::Protocol;
-use crate::reconfigure::protocols::{changed, kept, opened, reduces, stopped};
+use crate::reconfigure::protocols::{changed, dropped, kept, opened, stopped};
 use crate::reconfigure::{Active, Findings};
 
 use super::Ctx;
@@ -37,41 +37,36 @@ pub(crate) async fn opening(ctx: &Ctx, found: &mut Findings, key: &str, value: &
             supporting(after),
         );
     }
-    if reduces(before, after) {
-        found.active = interrupted(ctx, before, after).await;
+    let gone = dropped(before, after);
+    if !gone.is_empty() {
+        (found.active, found.active_unread) = interrupted(ctx, &gone).await;
     }
 }
 
-/// Whether this change is one waiting could carry through: a reduction, and so a
-/// change with work under it that finishing would clear.
-///
-/// Read by the write path before it sits down to wait, so `--wait` on a change
-/// that takes nothing away waits for nothing rather than for every download on the
-/// machine.
-pub(crate) fn waits_for_downloads(ctx: &Ctx, key: &str, value: &str) -> bool {
-    changed(ctx.settings.protocols, key, value)
-        .is_some_and(|after| reduces(ctx.settings.protocols, after))
+/// The protocols changing `key` to `value` takes away: none where it takes none away, so
+/// `--wait` on such a change waits for nothing.
+pub(crate) fn dropped_protocols(ctx: &Ctx, key: &str, value: &str) -> Vec<Protocol> {
+    let before = ctx.settings.protocols;
+    changed(before, key, value)
+        .map(|after| dropped(before, after))
+        .unwrap_or_default()
 }
 
-/// What is still coming down over a protocol this change takes away.
+/// What is still coming down over the protocols `gone`, and each client of them that did
+/// not say.
 ///
-/// Narrowed to the protocols actually being dropped: a Usenet download is not
-/// interrupted by switching torrents off, and naming it would be reporting work
-/// that is in no danger. The clients are asked through the same read a teardown
+/// A client moving another protocol is not asked: the change does not stop it, so what it
+/// is downloading is in no danger. The clients are asked through the same read a teardown
 /// makes, so "what is in flight" has one answer on this machine.
 async fn interrupted(
     ctx: &Ctx,
-    before: crate::config::Protocols,
-    after: crate::config::Protocols,
-) -> Vec<Active> {
-    let dropped = |protocol: Protocol| match protocol {
-        Protocol::Usenet => before.usenet && !after.usenet,
-        Protocol::Torrent => before.torrent && !after.torrent,
-    };
-    super::super::engine::in_flight(ctx, &[], &[])
-        .await
+    gone: &[Protocol],
+) -> (Vec<Active>, Vec<super::super::engine::Unread>) {
+    let clients = super::super::engine::Clients::Moving(gone);
+    let read = super::super::engine::coming_down(ctx, clients).await;
+    let active = read
+        .downloads
         .into_iter()
-        .filter(|download| dropped(download.protocol))
         .map(|download| Active {
             protocol: match download.protocol {
                 Protocol::Usenet => "usenet".to_owned(),
@@ -80,5 +75,6 @@ async fn interrupted(
             name: download.name,
             progress: download.progress,
         })
-        .collect()
+        .collect();
+    (active, read.unread)
 }

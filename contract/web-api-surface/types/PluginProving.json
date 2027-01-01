@@ -30,6 +30,12 @@
       ],
       "required": true
     },
+    "said": {
+      "type": [
+        "array[string]"
+      ],
+      "required": false
+    },
     "why": {
       "type": [
         "string"

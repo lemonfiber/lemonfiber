@@ -74,6 +74,8 @@ fn account(id: &str, name: &str) -> Member {
         claimed: true,
         tells_password: true,
         last_signed_in: None,
+        locks: None,
+        taken_out: crate::ports::service::TakenOut::NotKnown,
         access: Access::default(),
         last_seen: None,
     }

@@ -10,8 +10,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::config::paths::BOOT as RECORD;
 use crate::docker::State;
-use crate::error::Problem;
-use crate::model::{BootOutcome, BootReport, BootTunnel, BootVerification, LifecycleReport};
+use crate::error::{Problem, Recorded, Remedy};
+use crate::model::{
+    BootOutcome, BootReport, BootTunnel, BootVerification, Forwarded, LifecycleReport, Unsettled,
+};
 
 use super::super::Ctx;
 use super::CHECK;
@@ -30,11 +32,83 @@ pub(super) struct Acted {
     pub(super) at: Option<u64>,
     /// What the newest run that reached the stack came to.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    verified: Option<BootVerification>,
+    verified: Option<Verified>,
     /// Why the newest run that started nothing did not, where none has reached the stack
     /// since.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     declined: Option<Declined>,
+}
+
+/// What the newest run that reached the stack came to, as the record keeps it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+struct Verified {
+    /// The moment this machine started, where it said.
+    #[serde(default)]
+    against: Option<u64>,
+    /// When the run finished.
+    at: u64,
+    /// What it came to.
+    outcome: BootOutcome,
+    /// Each service that did not come back.
+    #[serde(default)]
+    not_back: Vec<String>,
+    /// Whether the tunnel came back with the stack.
+    tunnel: BootTunnel,
+    /// The forwarded port before the start and after it.
+    #[serde(default)]
+    port: Option<Forwarded>,
+    /// Each step after the start that did not come through.
+    #[serde(default)]
+    left: Vec<Left>,
+    /// The sentence the run raised, where it raised one.
+    #[serde(default)]
+    said: Option<String>,
+}
+
+/// A step after a start that did not come through, why kept apart from the lines it quotes.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+struct Left {
+    /// The step.
+    step: String,
+    /// Why it did not come through.
+    why: Recorded,
+    /// What to do about it.
+    remedy: Remedy,
+}
+
+impl From<Unsettled> for Left {
+    fn from(one: Unsettled) -> Self {
+        Self {
+            step: one.step,
+            why: one.why.into(),
+            remedy: one.remedy,
+        }
+    }
+}
+
+impl From<Left> for Unsettled {
+    fn from(one: Left) -> Self {
+        Self {
+            step: one.step,
+            why: one.why.into(),
+            remedy: one.remedy,
+        }
+    }
+}
+
+impl From<Verified> for BootVerification {
+    fn from(kept: Verified) -> Self {
+        Self {
+            against: kept.against,
+            at: kept.at,
+            outcome: kept.outcome,
+            not_back: kept.not_back,
+            tunnel: kept.tunnel,
+            port: kept.port,
+            unsettled: kept.left.into_iter().map(Into::into).collect(),
+            said: kept.said,
+        }
+    }
 }
 
 /// Why a run started nothing, against the restart it came after.
@@ -76,16 +150,19 @@ pub(super) async fn verified(
     if ctx.dry_run {
         return;
     }
-    let verification = BootVerification {
+    let verification = Verified {
         against: ctx.started.at().await,
         at: ctx.seconds(),
         outcome,
         not_back: report.map(not_back).unwrap_or_default(),
         tunnel,
         port: report.and_then(|report| report.forwarded),
-        unsettled: report
+        left: report
             .map(|report| report.unsettled.clone())
-            .unwrap_or_default(),
+            .unwrap_or_default()
+            .into_iter()
+            .map(Into::into)
+            .collect(),
         said: said.map(str::to_owned),
     };
     kept(ctx, |record| {
@@ -149,8 +226,9 @@ pub(crate) async fn booted(ctx: &Ctx) -> Result<BootReport, Box<Problem>> {
         verified: record
             .verified
             .clone()
-            .filter(|verification| latest(verification.against)),
-        last_verified: record.verified,
+            .filter(|verification| latest(verification.against))
+            .map(Into::into),
+        last_verified: record.verified.map(Into::into),
         declined: record
             .declined
             .filter(|declined| latest(declined.against))

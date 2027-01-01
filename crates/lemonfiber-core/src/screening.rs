@@ -172,7 +172,9 @@ async fn title(ctx: &Ctx, whose: &Whom, id: &str) -> Result<TitleReport, Box<Pro
     }
     let server = server(ctx).await?;
     let member = match whose {
-        Whom::Named(named) => Some(member(server.identity.as_ref(), named).await?),
+        Whom::Named(named) | Whom::Themselves(named) => {
+            Some(member(server.identity.as_ref(), named).await?)
+        }
         Whom::Defaults => None,
     };
     let title = server
@@ -210,7 +212,9 @@ pub(crate) async fn picture(
     }
     let server = server(ctx).await?;
     let member = match whose {
-        Whom::Named(named) => Some(member(server.identity.as_ref(), named).await?),
+        Whom::Named(named) | Whom::Themselves(named) => {
+            Some(member(server.identity.as_ref(), named).await?)
+        }
         Whom::Defaults => None,
     };
     server
@@ -229,7 +233,7 @@ pub(crate) async fn picture(
 /// A [`Problem`] where nobody is named, where there is no server, and where the member
 /// is not in the household. A server that will not say is answered as unread.
 async fn part_way(ctx: &Ctx, whose: &Whom, most: u32) -> Result<PartWayReport, Box<Problem>> {
-    let Whom::Named(named) = whose else {
+    let (Whom::Named(named) | Whom::Themselves(named)) = whose else {
         return Err(nobody());
     };
     let server = server(ctx).await?;
@@ -385,6 +389,19 @@ pub(crate) async fn leaving(ctx: &Ctx, manifest: &lemonfiber_manifest::Manifest,
         tuned::closed(ctx, server.serve.as_ref(), &|one| one.member == member).await;
         grants::signed_out(ctx, &server, member).await;
     }
+    crate::app::project::passing::unrenewed(ctx, member);
+}
+
+/// Whether a live stream the core opened for `member` is not closed yet.
+pub(crate) fn watching(ctx: &Ctx, member: &str) -> bool {
+    tuned::holds(ctx, member)
+}
+
+/// End what the core itself holds open for `member`, asking the media server nothing: their live
+/// streams lapse, their grant is forgotten and no pass of theirs is good for longer.
+pub(crate) fn ending(ctx: &Ctx, member: &str) {
+    tuned::let_go(ctx, member);
+    grants::forgotten(ctx, member);
     crate::app::project::passing::unrenewed(ctx, member);
 }
 

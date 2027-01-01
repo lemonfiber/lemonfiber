@@ -32,8 +32,9 @@ pub(super) async fn invited(ctx: &Ctx, inviting: Inviting) -> Result<Outcome, Bo
         name,
         allowance,
         confirm,
+        with_code,
     } = inviting;
-    invite::offer(ctx, name, allowance, confirm)
+    invite::offer(ctx, name, allowance, invite::Asked { confirm, with_code })
         .await
         .map(Outcome::Invitation)
 }

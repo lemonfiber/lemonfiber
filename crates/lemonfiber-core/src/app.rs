@@ -43,6 +43,7 @@ pub mod appetite;
 pub mod apply;
 pub mod archives;
 pub(crate) mod arrangement;
+pub(crate) mod at_work;
 pub mod authoring;
 pub(crate) mod beside;
 pub(crate) mod boot;
@@ -118,12 +119,12 @@ pub use crate::automations::{
     WatchedAction,
 };
 pub use command::{
-    AlertAction, Allowance, Answer, Arranged, Asking, BandwidthAsked, Chosen, Command, Decision,
-    Diagnosing, Doorway, Downloading, Entered, Exporting, Fetching, Filling, Gathering, Halting,
-    Hostable, Inviting, Keeping, LettingGo, Linking, Live, MigrateAction, PlayFrom, Polled,
-    QualityAction, Queueing, ReadingLogs, Reclaiming, Removing, Restarting, Restoring, Selecting,
-    Setting, Settling, Shelf, Shown, SubtitlesAction, Surfacing, Teardown, Tracing, Viewing, Whom,
-    Wishing, HOSTABLE,
+    AlertAction, Allowance, Answer, Arranged, AskedWhere, Asking, BandwidthAsked, Chosen, Command,
+    Decision, Diagnosing, Doorway, Downloading, Entered, Exporting, Fetching, Filling, Gathering,
+    Halting, Hostable, Inviting, Keeping, LettingGo, Linking, Live, MigrateAction, PlayFrom,
+    Polled, QualityAction, Queueing, ReadingLogs, Reclaiming, Reissuing, Removing, Restarting,
+    Restoring, Selecting, Setting, Settling, Shelf, Shown, SubtitlesAction, Surfacing, Teardown,
+    Tracing, Viewing, Whom, Wishing, HOSTABLE,
 };
 pub(crate) mod outcome;
 pub use ctx::{Ctx, PATIENCE};
@@ -133,9 +134,9 @@ pub use rehearsal::{carried, permitted, Asked, Rehearsal};
 pub use setup::SetupAction;
 
 pub use engine::{
-    claimed, diagnose, in_flight_report, offline, pull_progress, released, start_progress, started,
-    unstarted, Claim, Containers, InFlightReport, InstallOffered, InstallsAgreed, LogsReport,
-    Offline, Unfinished, Waiting, INSTALL_REFUSALS, LOCKFILE,
+    claimed, diagnose, in_flight, offline, pull_progress, released, start_progress, started,
+    unstarted, Because, Claim, Containers, InFlightReport, InstallOffered, InstallsAgreed,
+    LogsReport, Offline, Unfinished, Unread, Waiting, INSTALL_REFUSALS, LOCKFILE,
 };
 pub use notify::{notify, Notified, CHANNEL_CHECK};
 use self_update::standing as stands;
@@ -144,10 +145,8 @@ pub use walkthrough::{walkthrough, worth_offering};
 pub use watch::{supervise, WATCH};
 pub use {invite::REFUSALS as INVITE_REFUSALS, scheduled::REFUSALS as SCHEDULED_REFUSALS};
 
-/// Every refusal a run on the stack answers with, by its code: another run holding it, a
-/// registry refusing it or limiting its rate, a project the operator edited, a data location it
-/// cannot write from, a mount source linked or another user's, and a restart of what waits.
-pub const REFUSALS: [Code; 8] = [
+/// Every refusal a run on the stack answers with, by its code.
+pub const REFUSALS: [Code; 9] = [
     ALREADY_WORKING,
     REGISTRY_REFUSED,
     crate::error::codes::stack::PROJECT_EDITED,
@@ -156,6 +155,7 @@ pub const REFUSALS: [Code; 8] = [
     crate::error::codes::life::MOUNT_UNOWNED,
     crate::error::codes::life::PULL_THROTTLED,
     crate::error::codes::life::RESTART_UNMET,
+    crate::error::codes::life::CLIENT_SILENT,
 ];
 
 /// Ask the engine to act on a set of services, which five commands do identically.
@@ -192,7 +192,7 @@ async fn halted(ctx: &Ctx, halting: &Halting) -> Result<Outcome, Box<Problem>> {
 /// What is still coming down inside what stopping `forms`, or the named `services` of them,
 /// would stop.
 async fn interrupted(ctx: &Ctx, forms: &[String], services: &[String]) -> Outcome {
-    Outcome::InFlight(in_flight_report(ctx, forms, services).await)
+    Outcome::InFlight(in_flight(ctx, forms, services).await)
 }
 
 /// The download queue read, or one healing pass run now.
@@ -213,13 +213,6 @@ async fn queued(ctx: &Ctx, queueing: Queueing) -> Result<Outcome, Box<Problem>> 
 /// nothing set up is answered in full and simply warned about nothing.
 fn guided(ctx: &Ctx) -> Outcome {
     Outcome::Clients(crate::clients::guidance(quality::straining(ctx)))
-}
-
-/// Put back the last repair, or the run a stamp names.
-///
-/// Beside the table for the reason [`down`] is.
-async fn undone(ctx: &Ctx, run: Option<crate::instant::Instant>) -> Result<Outcome, Box<Problem>> {
-    putting_back::undo(ctx, run).await.map(Outcome::Undo)
 }
 
 /// Read, reveal or rotate what the stack holds as credentials.
@@ -261,15 +254,16 @@ fn outbound(ctx: &Ctx) -> Result<Outcome, Box<Problem>> {
 
 /// A diagnosis, and the warning it was told to consider answered.
 ///
-/// Named apart for the reason [`lifecycle`] is: the run happens first and what it found
-/// is then read against what was accepted, which is two steps rather than a
-/// pass-along.
+/// Named apart for the reason [`lifecycle`] is: the run happens first and what it found is
+/// then read against what was accepted, which is two steps rather than a pass-along.
 async fn diagnosed(ctx: &Ctx, asked: &Diagnosing) -> Result<Outcome, Box<Problem>> {
+    let tried = crate::accesses::trying::asked_for(ctx, asked).await;
     let report = engine::diagnose(ctx, &asked.narrowing, asked.disruptive).await?;
     let mut report = accepted::acknowledge(ctx, asked.accept.as_deref(), report)?;
     // Dated after an acceptance is applied, so a warning the operator has just
     // accepted is not remembered as wrong.
     report.findings = conditions::dated(ctx, report.findings);
+    crate::doctor::open_accounts::tried(&mut report.findings, &tried);
     Ok(Outcome::Doctor(report))
 }
 
@@ -348,6 +342,8 @@ async fn mended(
 /// and the one that says so where a rehearsal was asked for and this command cannot give one.
 pub async fn dispatch(command: Command, ctx: &Ctx) -> Result<Outcome, Box<Problem>> {
     rehearsal::permitted(&command, ctx)?;
+    let beside = ctx.answering(&command);
+    let ctx = beside.as_deref().unwrap_or(ctx);
     let ctx = &ctx.as_it_stands(!rehearsal::unsettled(&command)).await?;
     let reported = command.asked().rehearsal == rehearsal::Rehearsal::Reports;
     if !rehearsal::unsettled(&command) {
@@ -474,7 +470,7 @@ async fn routed(command: Command, ctx: &Ctx) -> Result<Outcome, Box<Problem>> {
         Command::Glossary => worded(None),
         Command::Clients => Ok(guided(ctx)),
         Command::Invite(inviting) => household_commands::invited(ctx, inviting).await,
-        Command::Reissue { name } => invite::reissue(ctx, name).await.map(Outcome::Invitation),
+        Command::Reissue(reissuing) => invite::reissue(ctx, reissuing).await,
         Command::Handoff { name } => handoff::handoff(ctx, name).await.map(Outcome::Handoff),
         Command::Remove { name, agreement } => removed(ctx, name, agreement).await,
         Command::Catalogue => engine::catalogue(ctx).map(Outcome::Catalogue),
@@ -489,7 +485,7 @@ async fn routed(command: Command, ctx: &Ctx) -> Result<Outcome, Box<Problem>> {
             consent,
             disruptive,
         } => mended(ctx, &consent, disruptive).await,
-        Command::Undo { run } => undone(ctx, run).await,
+        Command::Undo { run, agreed } => putting_back::undone(ctx, run, &agreed).await,
         Command::Credentials(asked) => inventoried(ctx, asked).await,
         Command::Stored => stored::listing(ctx).await.map(Outcome::Stored),
         Command::Plugins(_) | Command::PluginCatalogue => plugins::routed(ctx, command).await,

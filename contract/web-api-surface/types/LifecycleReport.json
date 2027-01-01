@@ -36,6 +36,12 @@
       ],
       "required": false
     },
+    "down": {
+      "type": [
+        "array[ref:Down]"
+      ],
+      "required": false
+    },
     "fencing": {
       "type": [
         "null|string"

@@ -1,5 +1,6 @@
 //! How good the operator wants their video to look, as four presets in plain terms.
 
+use lemonfiber_words::bytes::span;
 use serde::{Deserialize, Serialize};
 
 /// How good the operator wants their media to look, and how much disk they will
@@ -21,12 +22,12 @@ pub enum Preset {
 /// What choosing a preset practically costs: the resolution it targets, roughly how
 /// much disk an hour of it takes, and whether a typical client will have to
 /// transcode it — the three things the choice actually decides.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Consequence {
     /// The resolution and encode the preset targets, in plain terms.
     pub resolution: &'static str,
     /// Roughly how much disk an hour of content at this preset takes.
-    pub size_per_hour: &'static str,
+    pub size_per_hour: String,
     /// What playback costs: whether content at this preset plays directly on most
     /// devices, or commonly needs transcoding — and what that means.
     pub transcoding: &'static str,
@@ -81,29 +82,28 @@ impl Preset {
     /// What the preset practically costs — resolution, size per hour, and the
     /// transcoding it implies — so the choice is made knowing its consequence.
     #[must_use]
-    pub const fn consequence(self) -> Consequence {
-        match self {
-            Self::SpaceSaving => Consequence {
-                resolution: "720p–1080p, smaller encodes",
-                size_per_hour: "about 0.5–1 GB per hour",
-                transcoding: "plays directly on virtually any device",
-            },
-            Self::Balanced => Consequence {
-                resolution: "1080p, good encodes",
-                size_per_hour: "about 2–3 GB per hour",
-                transcoding: "plays directly on most devices",
-            },
-            Self::HighQuality => Consequence {
-                resolution: "1080p, high-bitrate",
-                size_per_hour: "about 4–6 GB per hour",
-                transcoding: "plays directly on most devices; a weak client may transcode",
-            },
-            Self::Maximum => Consequence {
-                resolution: "2160p (4K), HDR preserved",
-                size_per_hour: "about 10–25 GB per hour",
-                transcoding: "4K HDR often needs transcoding on a device that cannot play \
+    pub fn consequence(self) -> Consequence {
+        let (resolution, transcoding) = match self {
+            Self::SpaceSaving => (
+                "720p–1080p, smaller encodes",
+                "plays directly on virtually any device",
+            ),
+            Self::Balanced => ("1080p, good encodes", "plays directly on most devices"),
+            Self::HighQuality => (
+                "1080p, high-bitrate",
+                "plays directly on most devices; a weak client may transcode",
+            ),
+            Self::Maximum => (
+                "2160p (4K), HDR preserved",
+                "4K HDR often needs transcoding on a device that cannot play \
                     it directly, which is CPU-bound without hardware support",
-            },
+            ),
+        };
+        let (least, most) = self.range_per_hour();
+        Consequence {
+            resolution,
+            size_per_hour: format!("about {} per hour", span(least, most)),
+            transcoding,
         }
     }
 
@@ -117,21 +117,22 @@ impl Preset {
         matches!(self, Self::Maximum)
     }
 
-    /// Roughly how many bytes an hour of content at this preset takes — the midpoint
-    /// of the range [`Consequence::size_per_hour`] states in words, a representative
-    /// figure rather than a guarantee. Real sizes vary with the source; what a
-    /// storage projection turns on is the ratio between presets, which the midpoints
-    /// preserve without the systematic over-estimate an upper bound would carry.
+    /// The fewest and the most bytes an hour of content at this preset roughly takes.
+    #[must_use]
+    pub const fn range_per_hour(self) -> (u64, u64) {
+        match self {
+            Self::SpaceSaving => (500_000_000, 1_000_000_000),
+            Self::Balanced => (2_000_000_000, 3_000_000_000),
+            Self::HighQuality => (4_000_000_000, 6_000_000_000),
+            Self::Maximum => (10_000_000_000, 25_000_000_000),
+        }
+    }
+
+    /// Roughly how many bytes an hour of content at this preset takes: the midpoint of
+    /// [`Self::range_per_hour`], a representative figure rather than a guarantee.
     #[must_use]
     pub const fn bytes_per_hour(self) -> u64 {
-        // Decimal gigabytes, to read the same as the "GB per hour" the operator sees.
-        // The midpoint of each stated range: 0.5–1 → 0.75, 2–3 → 2.5, 4–6 → 5,
-        // 10–25 → 17.5.
-        match self {
-            Self::SpaceSaving => 750_000_000,
-            Self::Balanced => 2_500_000_000,
-            Self::HighQuality => 5_000_000_000,
-            Self::Maximum => 17_500_000_000,
-        }
+        let (least, most) = self.range_per_hour();
+        u64::midpoint(least, most)
     }
 }

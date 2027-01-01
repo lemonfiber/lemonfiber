@@ -246,6 +246,15 @@ pub trait MusicCurating: Send + Sync {
     /// Returns [`Failure::Refused`] where it holds no such album or artist, and [`Failure`]
     /// when the curator is unreachable.
     async fn remove(&self, unit: MusicUnit, reference: &str) -> Result<(), Failure>;
+
+    /// Where the files are that `remove` would delete for the `unit` `reference` names: each a
+    /// file, or a folder that goes whole, by its path as the curator sees it. None where it
+    /// holds no file of it.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Failure`] when the curator is unreachable or refuses.
+    async fn files(&self, unit: MusicUnit, reference: &str) -> Result<Vec<String>, Failure>;
 }
 
 /// What a member asks a curator of books for, found and asked for over `books.curate`.
@@ -300,6 +309,15 @@ pub trait BookCurating: Send + Sync {
     /// Returns [`Failure::Refused`] where it holds no such book, author or series, and
     /// [`Failure`] when the curator is unreachable.
     async fn remove(&self, unit: BookUnit, reference: &str) -> Result<(), Failure>;
+
+    /// Where the files are that `remove` would delete for the `unit` `reference` names: each a
+    /// file, or a folder that goes whole, by its path as the curator sees it. None where it
+    /// holds no file of it.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Failure`] when the curator is unreachable or refuses.
+    async fn files(&self, unit: BookUnit, reference: &str) -> Result<Vec<String>, Failure>;
 }
 
 #[cfg(test)]

@@ -3,7 +3,7 @@
   "files": [
     {
       "path": "quality.sync/v1/openapi.json",
-      "sha256": "2d8c67c4e53adbfc79d8a92973370092219056624c25420b17df04169a0023e4"
+      "sha256": "f303c664e3963192a6837f23807c302e89cfe631281d0acc954a3b07cb268b4f"
     },
     {
       "path": "quality.sync/v1/operations/apply.json",

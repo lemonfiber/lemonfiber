@@ -10,6 +10,7 @@ mod shape;
 mod source_tree;
 mod spelling;
 
+mod a_filler_is_asked_at_the_minor_it_declares;
 mod a_frame_awaits_nothing;
 mod a_latch_is_settled_once;
 mod a_port_is_faked_in_one_place;
@@ -33,6 +34,7 @@ mod nothing_sent_carries_markup;
 mod nothing_shapes_this_machines_traffic;
 mod one_gate_for_every_credential;
 mod one_number_one_place;
+mod one_size_form;
 mod one_spelling_on_the_wire;
 mod plain_language;
 mod seeding_names_nothing_that_fills_an_ask;

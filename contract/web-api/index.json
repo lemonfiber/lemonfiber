@@ -184,6 +184,7 @@
   },
   "key_callable": "key-callable.json",
   "kinds": {
+    "administrator-reset": "kinds/administrator-reset.json",
     "admission": "kinds/admission.json",
     "adoption": "kinds/adoption.json",
     "alert": "kinds/alert.json",
@@ -469,6 +470,7 @@
   },
   "examples": {
     "kinds": {
+      "administrator-reset": "examples/kinds/administrator-reset.json",
       "admission": "examples/kinds/admission.json",
       "adoption": "examples/kinds/adoption.json",
       "alert": "examples/kinds/alert.json",

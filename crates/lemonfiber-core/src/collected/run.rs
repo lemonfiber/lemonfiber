@@ -39,6 +39,20 @@ pub(crate) fn every(ctx: &Ctx) -> Vec<Ask> {
         .unwrap_or_default()
 }
 
+/// The name of every ask withdrawn from the household list.
+pub(crate) fn withdrawn(ctx: &Ctx) -> Vec<String> {
+    crate::app::targets::beside_env(ctx, ASKS)
+        .and_then(|path| store::kept(&path).ok())
+        .map(|kept| {
+            kept.asks
+                .iter()
+                .filter(|ask| ask.standing == Standing::Withdrawn)
+                .map(|ask| ask.named().to_string())
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 /// The operation an ask sent to a curator is journalled under.
 pub(crate) const OPERATION: &str = "asking a curator for a member";
 
@@ -91,6 +105,20 @@ pub(crate) fn journalled(
             &failure,
         ))
     })
+}
+
+/// Where the curator `target` holds the files of the `unit` `reference` names, as it sees
+/// them, or nothing where it is not the curator in place or does not say.
+pub(crate) async fn held_at(
+    ctx: &Ctx,
+    target: &str,
+    unit: Unit,
+    reference: &str,
+) -> Option<Vec<String>> {
+    let (_, curator) = named_collector(ctx, unit.medium())
+        .await
+        .filter(|(service, _)| service == target)?;
+    curator.files(unit, reference).await.ok()
 }
 
 /// Take the ask `undo` names back from the curator it was sent to, and off the household

@@ -12,7 +12,7 @@ fn an_action_takes_a_key_a_choice_and_an_answer_before_it_reaches_a_command() {
     let (mut acting, first) = choosing('t', a_listing());
     assert_eq!(first, Wanted::Ask(Command::Forms));
 
-    assert_eq!(acting.pressed(&Press::Accept), Wanted::Nothing);
+    assert_eq!(taken(&mut acting), Wanted::Nothing);
     let carried = acting.pressed(&Press::Typed('y'));
 
     assert_eq!(
@@ -38,7 +38,7 @@ fn moving_over_the_list_and_typing_at_it_take_nothing() {
     let said = showing(&acting);
     assert!(said.contains("> [ ] Full stack"), "{said}");
 
-    acting.pressed(&Press::Accept);
+    taken(&mut acting);
     let carried = acting.pressed(&Press::Typed('y'));
 
     assert_eq!(
@@ -58,7 +58,7 @@ fn a_lifecycle_report_is_shown_in_the_words_the_command_line_gives() {
     let report = a_lifecycle("restart", a_plan("full", Vec::new()));
     let printed = crate::render::stack::lifecycle(&report).text();
     let (mut acting, _) = choosing('t', a_listing());
-    acting.pressed(&Press::Accept);
+    taken(&mut acting);
     acting.pressed(&Press::Typed('y'));
 
     acting.came_to(Ok(Outcome::from(report)));
@@ -88,7 +88,7 @@ fn marking_several_forms_acts_on_every_one_of_them() {
     acting.pressed(&Press::Forward);
     acting.pressed(&Press::Typed(' '));
     let listed = showing(&acting);
-    assert_eq!(acting.pressed(&Press::Accept), Wanted::Nothing);
+    assert_eq!(taken(&mut acting), Wanted::Nothing);
     let asked = showing(&acting);
     let carried = acting.pressed(&Press::Typed('y'));
 
@@ -118,7 +118,7 @@ fn taking_every_mark_off_again_leaves_the_row_under_the_cursor() {
     acting.pressed(&Press::Typed(' '));
     acting.pressed(&Press::Typed(' '));
     let listed = showing(&acting);
-    acting.pressed(&Press::Accept);
+    taken(&mut acting);
     let carried = acting.pressed(&Press::Typed('y'));
 
     assert!(listed.contains("enter takes this one"), "{listed}");
@@ -192,7 +192,7 @@ fn a_running_action_over_several_says_how_many_it_is_running_on() {
     acting.pressed(&Press::Typed(' '));
     acting.pressed(&Press::Forward);
     acting.pressed(&Press::Typed(' '));
-    acting.pressed(&Press::Accept);
+    taken(&mut acting);
     acting.pressed(&Press::Typed('y'));
 
     let footer = footing(&acting);
@@ -209,7 +209,7 @@ fn what_was_selected_is_what_is_acted_on() {
     let (mut acting, _) = choosing('t', a_listing());
 
     acting.pressed(&Press::Forward);
-    acting.pressed(&Press::Accept);
+    taken(&mut acting);
     let carried = acting.pressed(&Press::Typed('Y'));
 
     assert_eq!(
@@ -228,7 +228,7 @@ fn what_was_selected_is_what_is_acted_on() {
 fn the_whole_stack_is_a_choice_where_the_command_can_mean_it() {
     let (mut acting, _) = choosing('d', a_listing());
 
-    acting.pressed(&Press::Accept);
+    taken(&mut acting);
     let carried = acting.pressed(&Press::Typed('y'));
 
     assert_eq!(
@@ -252,7 +252,7 @@ fn a_question_answered_with_anything_else_changes_nothing() {
         Press::Forward,
     ] {
         let (mut acting, _) = choosing('d', a_listing());
-        acting.pressed(&Press::Accept);
+        taken(&mut acting);
 
         let answered = acting.pressed(&answer);
 
@@ -267,7 +267,7 @@ fn a_question_answered_with_anything_else_changes_nothing() {
 fn the_question_says_what_is_about_to_happen() {
     let (mut acting, _) = choosing('d', a_listing());
     acting.pressed(&Press::Forward);
-    acting.pressed(&Press::Accept);
+    taken(&mut acting);
 
     let said = showing(&acting);
 
@@ -358,7 +358,7 @@ fn a_run_that_explains_nothing_opens_no_words() {
 #[test]
 fn a_running_action_says_so_on_the_footer_and_covers_nothing() {
     let (mut acting, _) = choosing('t', a_listing());
-    acting.pressed(&Press::Accept);
+    taken(&mut acting);
     acting.pressed(&Press::Typed('y'));
 
     assert!(
@@ -377,7 +377,7 @@ fn a_running_action_says_so_on_the_footer_and_covers_nothing() {
 #[test]
 fn leaving_while_an_action_runs_says_what_is_still_being_waited_on() {
     let (mut acting, _) = choosing('t', a_listing());
-    acting.pressed(&Press::Accept);
+    taken(&mut acting);
     acting.pressed(&Press::Typed('y'));
 
     assert_eq!(acting.pressed(&Press::Forward), Wanted::Nothing);
@@ -405,7 +405,7 @@ fn leaving_with_nothing_running_waits_for_nothing() {
 #[test]
 fn what_an_action_came_to_is_shown_and_then_put_away() {
     let (mut acting, _) = choosing('t', a_listing());
-    acting.pressed(&Press::Accept);
+    taken(&mut acting);
     acting.pressed(&Press::Typed('y'));
 
     acting.came_to(Err(Box::new(a_failure())));
@@ -448,7 +448,7 @@ fn an_answer_of_the_wrong_shape_is_said_rather_than_swallowed() {
     asked.told(Ok(Outcome::Version(a_version())));
 
     let (mut acted, _) = choosing('t', a_listing());
-    acted.pressed(&Press::Accept);
+    taken(&mut acted);
     acted.pressed(&Press::Typed('y'));
     acted.came_to(Ok(Outcome::Version(a_version())));
 

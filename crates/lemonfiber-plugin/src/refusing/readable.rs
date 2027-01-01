@@ -78,6 +78,7 @@ pub(super) fn declared(manifest: &Manifest) -> Vec<(String, &str)> {
                 every.push((format!("{at}.{field}"), text));
             }
         }
+        offers(&at, &service.offers, &mut every);
     }
     for (at, wiring) in manifest.wirings.iter().enumerate() {
         let at = wiring.service.as_deref().map_or_else(
@@ -125,6 +126,27 @@ pub(super) fn declared(manifest: &Manifest) -> Vec<(String, &str)> {
         every.push((format!("override {}.why", over.id), over.why.as_str()));
     }
     every
+}
+
+/// What a service says it offers: each contract, each operation of it, and why no recording
+/// shows one.
+fn offers<'a>(
+    at: &str,
+    offers: &'a lemonfiber_contract::Offers,
+    every: &mut Vec<(String, &'a str)>,
+) {
+    for (contract, offered) in offers {
+        let at = format!("{at}.offers.{contract}");
+        every.push((at.clone(), contract.as_str()));
+        for operation in &offered.operations {
+            every.push((format!("{at}.operations"), operation.as_str()));
+        }
+        for (operation, why) in &offered.unshown {
+            let here = format!("{at}.unshown.{operation}");
+            every.push((here.clone(), operation.as_str()));
+            every.push((here, why.as_str()));
+        }
+    }
 }
 
 /// What each proof says: its title, what it asks or runs, why, and what its failing

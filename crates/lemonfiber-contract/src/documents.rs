@@ -245,6 +245,19 @@ pub fn conformance(capability: &Capability) -> Value {
             if let (Some(media_type), Some(fields)) = (case.media_type, listed.as_object_mut()) {
                 fields.insert("media_type".to_owned(), json!(media_type));
             }
+            if let (true, Some(fields)) = (case.step, listed.as_object_mut()) {
+                fields.insert("step".to_owned(), json!(true));
+            }
+            if let (Some(shows), Some(fields)) = (case.shows, listed.as_object_mut()) {
+                fields.insert(
+                    "shows".to_owned(),
+                    json!({
+                        "pointer": shows.pointer,
+                        "value": shows.value,
+                        "once": shows.once
+                    }),
+                );
+            }
             listed
         })
         .collect();

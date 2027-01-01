@@ -54,7 +54,16 @@ pub use scan::{residual, Residual};
 /// round it reads is decided here, once — a surface that read it the other way
 /// round would put a library's contents in a file people post in public.
 #[derive(
-    Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, serde::Deserialize, schemars::JsonSchema,
+    Debug,
+    Clone,
+    Copy,
+    Default,
+    PartialEq,
+    Eq,
+    Hash,
+    Serialize,
+    serde::Deserialize,
+    schemars::JsonSchema,
 )]
 #[serde(from = "bool", into = "bool")]
 pub enum Filenames {

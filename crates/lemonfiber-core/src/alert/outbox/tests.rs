@@ -86,6 +86,20 @@ fn a_fault_that_came_and_went_unseen_is_still_in_the_history() {
 }
 
 #[test]
+fn what_was_said_to_be_over_is_let_go_of_with_every_check_it_spoke_for() {
+    let mut outbox = Outbox::new();
+    outbox.owe([alert("a", Moment::Onset), alert("b", Moment::Onset)]);
+    outbox.delivered(&first);
+    outbox.owe([Alert {
+        affected: vec!["a".to_owned(), "b".to_owned()],
+        ..alert("a", Moment::Resolved)
+    }]);
+    assert_eq!(outbox.told("a"), Some(0), "not said to be over yet");
+    outbox.delivered(&first);
+    assert_eq!((outbox.told("a"), outbox.told("b")), (None, None));
+}
+
+#[test]
 fn the_history_is_bounded_and_keeps_the_recent_end() {
     // It is written between runs and nothing else prunes it.
     let mut outbox = Outbox::new();

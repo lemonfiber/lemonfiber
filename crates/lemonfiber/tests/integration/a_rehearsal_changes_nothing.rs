@@ -38,7 +38,8 @@
 //! logs, the terminal and the pass service are not values that arrive once. `help` is
 //! clap's, not lemonfiber's, and answers nothing.
 
-use samples::{beyond_the_command_line, samples, NOT_DISPATCHED};
+use samples::NOT_DISPATCHED;
+pub(crate) use samples::{beyond_the_command_line, samples};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -157,7 +158,7 @@ fn tree(root: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
 /// catch — the resumable progress file among them. Given the choice rather than
 /// special-cased inside, so the two shapes of machine are named where a sample is
 /// driven rather than inferred somewhere further down.
-fn scratch(named: &str, configured: bool) -> lemonfiber_fixtures::scratch::Scratch {
+pub(crate) fn scratch(named: &str, configured: bool) -> lemonfiber_fixtures::scratch::Scratch {
     let dir = lemonfiber_fixtures::scratch::Scratch::unmade(named);
     let _ = std::fs::create_dir_all(dir.join("data"));
     if configured {
@@ -288,7 +289,7 @@ impl Reader for Vaulting {
 }
 
 /// What a rehearsal was handed, and what it was asked of afterwards.
-struct Watched {
+pub(crate) struct Watched {
     runner: Arc<Recording>,
     http: Arc<Fake>,
     eraser: Arc<Erasing>,
@@ -297,7 +298,7 @@ struct Watched {
 }
 
 /// A context that rehearses, over a real disk and recording seams.
-fn rehearsing(dir: &Path) -> (Ctx, Watched) {
+pub(crate) fn rehearsing(dir: &Path) -> (Ctx, Watched) {
     let runner = Arc::new(Recording::answering(Ok(spoke(""))));
     let http = Fake::always(Answer::reply(200, "{}"));
     let eraser = Erasing::willing();

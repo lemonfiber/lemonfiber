@@ -71,6 +71,38 @@ pub(crate) fn nowhere_to_send() -> crate::error::Problem {
     )
 }
 
+/// Said where it cannot be told whether somebody took up the invitation they have.
+///
+/// Offering it again would give the account a new password and put them out of it, so that is
+/// left to the operator to ask for by its own name.
+pub(crate) fn not_told(name: &str) -> crate::error::Problem {
+    crate::error::Problem::new(
+        crate::error::codes::invite::NOT_TOLD,
+        format!("whether {name} already took up their invitation could not be told"),
+        "Nothing was changed. Offering it again would give the account a new password and sign \
+         out whoever is using it",
+        crate::error::Remedy::new(
+            "Check the media server and the decline service are running, then run this again",
+        )
+        .with_detail("lemonfiber status"),
+    )
+    .or_try(
+        crate::error::Remedy::new("Or give them a new way in all the same")
+            .with_detail(crate::commands::reissue(name)),
+    )
+}
+
+/// Said where a one-time code was asked for an account that is held at `host`.
+pub(crate) fn no_code_outside(host: &str) -> crate::error::Problem {
+    crate::error::Problem::new(
+        crate::error::codes::invite::NO_CODE_OUTSIDE,
+        format!("no one-time code can be given: the household's accounts are held at {host}"),
+        "Nothing was made. A code stands in for a password here, and theirs is the one of the \
+         account they have there",
+        crate::error::Remedy::new("Invite them without a code"),
+    )
+}
+
 /// Said where an invitation offered again could not be dated again, so its window is not
 /// real.
 ///
@@ -113,5 +145,22 @@ pub(crate) fn no_credential() -> crate::error::Problem {
          has not recorded one",
         crate::error::Remedy::new("Run setup so the media server's account is made and recorded")
             .with_detail("lemonfiber setup"),
+    )
+}
+
+/// Said where `name`, the media server filed as `id`, holds an account lemonfiber recorded and
+/// cannot be asked anything.
+pub(crate) fn silent(name: &str, id: &str) -> crate::error::Problem {
+    crate::error::Problem::new(
+        crate::error::codes::invite::NO_CREDENTIAL,
+        format!("{name} cannot be asked anything now"),
+        "Everybody's account is on it. It is not running, or its adapter does not hold the key \
+         lemonfiber asks it with",
+        crate::error::Remedy::new("Start it, then run this again")
+            .with_detail(format!("lemonfiber up --service {id}")),
+    )
+    .or_try(
+        crate::error::Remedy::new("Where it is running, connect the stack again")
+            .with_detail("lemonfiber seed"),
     )
 }

@@ -3,7 +3,7 @@
   "files": [
     {
       "path": "stream.guard/v1/openapi.json",
-      "sha256": "e9d935cb373add308541f868d1cba65c7b74de0d4863c3caa89f965b36009eaa"
+      "sha256": "684899a241333f9eee7a5f4eb128efc229ee21c15efbff25264b92b6ee3957c7"
     },
     {
       "path": "stream.guard/v1/operations/guard.json",

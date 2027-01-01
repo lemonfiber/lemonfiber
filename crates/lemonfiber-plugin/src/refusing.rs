@@ -58,6 +58,7 @@ mod replacing;
 mod shaping;
 mod speaking;
 mod standing_in;
+mod stating;
 mod stopping;
 
 pub use installing::uninstallable;
@@ -214,6 +215,7 @@ fn running(manifest: &Manifest, found: &mut Vec<Violation>) {
         filing(service, found);
         contained(manifest, service, found);
         speaking::spoken(service, &manifest.services, found);
+        stating::offered(service, found);
         shaping::shaped(service, &manifest.services, found);
         shaping::critical(service, found);
         shaping::inside_its_guard(service, &manifest.services, found);
@@ -231,6 +233,7 @@ fn running(manifest: &Manifest, found: &mut Vec<Violation>) {
         joining::joined(manifest, service, found);
         beside::beside(manifest, service, found);
         accounts::kept(manifest, service, found);
+        accounts::elsewhere(service, found);
         picturing::shown(manifest, service, found);
         replacing::replaced(manifest, service, found);
         minting::handed(manifest, service, found);

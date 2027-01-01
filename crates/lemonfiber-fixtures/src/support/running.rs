@@ -5,7 +5,8 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use async_trait::async_trait;
-use lemonfiber_ports::process::{Failure, Output, Runner};
+use lemonfiber_ports::process::{Failure, Output, Progress, Runner};
+use tokio::sync::mpsc::Receiver;
 
 /// A runner that answers with whatever the test scripted.
 pub struct Scripted(pub Result<Output, Failure>);
@@ -379,6 +380,33 @@ fn keyed_run(fake: &Keyed, argv: &[String]) -> Result<Output, Failure> {
     answer.map_or_else(|| not_found(argv), echoed)
 }
 
+/// A runner whose one streamed command says what the test sends, and ends when the test
+/// lets it. Every other command is answered as a program that is not there.
+pub struct Paced(Mutex<Option<Receiver<Progress>>>);
+
+impl Paced {
+    /// A runner streaming what arrives on `said`.
+    #[must_use]
+    pub fn streaming(said: Receiver<Progress>) -> Arc<Self> {
+        Arc::new(Self(Mutex::new(Some(said))))
+    }
+}
+
+#[async_trait]
+impl Runner for Paced {
+    async fn run(&self, argv: &[String]) -> Result<Output, Failure> {
+        Err(missing(argv))
+    }
+
+    async fn stream(&self, argv: &[String]) -> Result<Receiver<Progress>, Failure> {
+        self.0
+            .lock()
+            .ok()
+            .and_then(|mut said| said.take())
+            .ok_or_else(|| missing(argv))
+    }
+}
+
 /// Each key and its answer, owned.
 fn owned(answers: Vec<(&str, Result<Output, Failure>)>) -> Vec<(String, Result<Output, Failure>)> {
     answers
@@ -389,9 +417,14 @@ fn owned(answers: Vec<(&str, Result<Output, Failure>)>) -> Vec<(String, Result<O
 
 /// A program that is not there, named as the call named it.
 fn not_found(argv: &[String]) -> Result<Output, Failure> {
-    Err(Failure::NotFound {
+    Err(missing(argv))
+}
+
+/// That the program `argv` names is not there.
+fn missing(argv: &[String]) -> Failure {
+    Failure::NotFound {
         program: argv.first().cloned().unwrap_or_default(),
-    })
+    }
 }
 
 /// A program that succeeded, saying `stdout`.

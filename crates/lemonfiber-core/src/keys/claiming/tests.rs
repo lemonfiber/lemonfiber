@@ -41,6 +41,7 @@ fn a_claim_and_its_link_are_never_printed() {
     let claimed = Claimed {
         name: "ha".to_owned(),
         scope: "read".to_owned(),
+        logs: Some("It reads the logs.".to_owned()),
         purpose: Purpose::HomeAssistant,
         link: "lemonfiber://key?claim=lfc_secretish".to_owned(),
         lapses: LAPSES,

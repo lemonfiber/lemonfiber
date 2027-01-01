@@ -14,9 +14,9 @@ use crate::app::Ctx;
 use crate::doctor::administrator::{Administrator, AdministratorCheck, OnRecord};
 use crate::doctor::astray::{AstrayCheck, Named};
 use crate::doctor::credentials::CredentialsCheck;
-use crate::doctor::declining::{Dating, Decline, DeclineKeyCheck, KeyDates};
 use crate::doctor::deferred::Deferred;
 use crate::doctor::gating::{Gate, GateRecordCheck};
+use crate::doctor::guides::GuidesCheck;
 use crate::doctor::owned::{OwnedCheck, Part};
 use crate::doctor::playing::{Household, PlayingCheck};
 use crate::doctor::plex_link::{Linked, PlexLinkCheck};
@@ -31,6 +31,10 @@ use crate::doctor::{Category, Check, CHECK_BUDGET, FILESYSTEM_BUDGET};
 use crate::ports::service::{Indexers, Ownership};
 
 use super::Stack;
+pub(super) use declining::declined;
+pub(crate) use declining::locked_out;
+
+mod declining;
 
 /// Whether what is meant to leave the house through the tunnel actually does, built
 /// when it runs.
@@ -150,17 +154,6 @@ pub(super) fn telling(ctx: &Ctx, manifest: &lemonfiber_manifest::Manifest) -> De
                 requests, recorded,
             )) as Box<dyn Check>
         }
-    })
-}
-
-/// Whether the decline service's key was used for anything the service did not record,
-/// built when it runs, so the media server that dates the key is asked over its contract
-/// where it speaks it.
-pub(super) fn declined(ctx: &Ctx, manifest: &lemonfiber_manifest::Manifest) -> Deferred {
-    let (ctx, manifest) = (ctx.clone(), manifest.clone());
-    Deferred::new(Category::Services, CHECK_BUDGET, move || {
-        let (ctx, manifest) = (ctx.clone(), manifest.clone());
-        async move { Box::new(DeclineKeyCheck::new(decline(&ctx, &manifest).await)) as Box<dyn Check> }
     })
 }
 
@@ -306,22 +299,6 @@ async fn gate(ctx: &Ctx, manifest: &lemonfiber_manifest::Manifest) -> Option<Gat
     Some(Gate {
         service: crate::app::gating::asked(ctx, &fillers).await,
         read: crate::app::targets::beside_env(ctx, crate::config::paths::GATE_READ),
-    })
-}
-
-/// The decline service as the core asks it and the media server that dates its key, where
-/// the stack runs one it can ask.
-async fn decline(ctx: &Ctx, manifest: &lemonfiber_manifest::Manifest) -> Option<Decline> {
-    crate::app::invite::declining::service(&manifest.services)?;
-    let fillers = crate::app::targets::fillers_here(ctx, manifest);
-    let service = crate::app::invite::declining::asked(ctx, &fillers).await;
-    let keys = match crate::app::targets::declined_server(&fillers) {
-        Some(server) => server.administering(ctx).await,
-        None => None,
-    };
-    Some(Decline {
-        service,
-        keys: keys.map(|server| Arc::new(Dating(server)) as Arc<dyn KeyDates>),
     })
 }
 
@@ -514,6 +491,16 @@ async fn provider_accounts(
             .map(|aggregator| Arc::new(aggregator) as Arc<dyn Indexers>),
         ctx.today(),
         ctx.seams.clock.now(),
+    )
+}
+
+/// Whether the upstream quality guides can be reached, so a sync that would come back empty,
+/// leaving the profiles in place stale rather than unconfigured, is reported.
+pub(super) fn guides(ctx: &Ctx) -> GuidesCheck {
+    let reaching = &ctx.settings.reaching;
+    GuidesCheck::new(
+        ctx.seams.http.clone(),
+        reaching.allows(crate::config::REACH_GUIDES_KEY),
     )
 }
 

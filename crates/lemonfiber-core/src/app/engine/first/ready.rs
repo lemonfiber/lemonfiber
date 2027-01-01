@@ -46,13 +46,12 @@ pub(super) async fn claimed_as_ready(
             .filter(|service| !stopped.contains(service))
             .collect();
         let unready = (!unran.is_empty()).then(|| {
-            unran
-                .iter()
-                .map(|one| format!("{} did not come up: {}", one.service, one.because))
-                .collect::<Vec<_>>()
-                .join("; ")
+            crate::error::Reason::all(unran.into_iter().map(|one| {
+                one.because
+                    .led_by(&format!("{} did not come up: ", one.service))
+            }))
         });
-        let reached = super::claimed(ctx, &mut first, &unit, (unready.as_deref(), revoked)).await;
+        let reached = super::claimed(ctx, &mut first, &unit, (unready.as_ref(), revoked)).await;
         if !reached.is_empty() {
             stopped.extend(reached);
             let gone = super::Containers::listed(ctx).await.map(|now| {

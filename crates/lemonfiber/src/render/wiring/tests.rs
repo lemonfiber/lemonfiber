@@ -292,6 +292,7 @@ fn substituting(applied: bool, leaves: Vec<Unfilled>) -> SubstitutionReport {
         ended: Vec::new(),
         unvetted: None,
         created_again: Vec::new(),
+        restarts: Vec::new(),
         unran: Vec::new(),
         substitution: Substitution {
             capability: "indexer.search".to_owned(),
@@ -445,6 +446,7 @@ fn a_reading_says_which_parts_it_stops_and_starts_and_a_change_which_did_not() {
         report.substitution.starts = vec!["jackett".to_owned()];
         report.substitution.stops_called = vec!["Prowlarr".to_owned()];
         report.substitution.starts_called = vec!["Jackett".to_owned()];
+        report.restarts = vec!["gluetun".to_owned()];
         report
     };
     let read = substituted(&with_parts(false)).text();
@@ -453,17 +455,25 @@ fn a_reading_says_which_parts_it_stops_and_starts_and_a_change_which_did_not() {
         "{read}"
     );
     assert!(read.contains("starts   Jackett"), "{read}");
+    assert!(
+        read.contains("again    gluetun is stopped and started again"),
+        "{read}"
+    );
     assert!(!read.contains("prowlarr-adapter"), "{read}");
     assert!(!read.contains("did not stop or start"), "{read}");
 
     let mut made = with_parts(true);
     made.unran = vec![lemonfiber_core::model::Unran {
         service: "prowlarr".to_owned(),
-        because: "the container engine refused: busy".to_owned(),
+        because: "the container engine refused: busy".into(),
     }];
     let said = substituted(&made).text();
     assert!(said.contains("stopped  Prowlarr"), "{said}");
     assert!(said.contains("started  Jackett"), "{said}");
+    assert!(
+        said.contains("again    gluetun was stopped and started again"),
+        "{said}"
+    );
     assert!(
         said.contains("prowlarr — the container engine refused: busy"),
         "{said}"
@@ -524,6 +534,15 @@ fn a_substitution_of_what_nothing_filled_names_no_service_it_was() {
         "{said}"
     );
     assert!(!said.contains("was "), "{said}");
+}
+
+#[test]
+fn what_wired_nothing_shows_nothing() {
+    let other =
+        lemonfiber_core::app::Outcome::Password(lemonfiber_core::app::password::PasswordReport {
+            device_keys_revoked: false,
+        });
+    assert_eq!(super::shown(&other).text(), "");
 }
 
 /// What goes along is said, and of a household left between two servers one sentence is.

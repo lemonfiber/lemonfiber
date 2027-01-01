@@ -8,7 +8,7 @@ fn unchecked() -> Vec<Unchecked> {
     vec![Unchecked {
         service: "trackarr".to_owned(),
         adapter: "trackarr-adapter".to_owned(),
-        why: "the adapter did not answer".to_owned(),
+        why: "the adapter did not answer".into(),
     }]
 }
 

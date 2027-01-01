@@ -34,30 +34,34 @@ pub async fn everything(ctx: &Ctx) {
             ))
             .await;
     }
-    for name in super::renaming::clashing(ctx) {
-        ctx.narrator
-            .say(&format!(
-                "two services' credentials would both be kept as {name}, so neither is \
-                 kept or read under it"
-            ))
-            .await;
-    }
     filed(ctx);
-    if let Err(failure) = stack(ctx).and_then(|()| credentials(ctx)) {
+    if let Err(failure) = stack(ctx) {
         ctx.narrator
             .say(&format!(
                 "the stack's settings could not be moved into lemonfiber's own stores yet: {failure}"
             ))
             .await;
     }
+    if let Err(failure) = credentials(ctx) {
+        ctx.narrator
+            .say(&super::typed::unmoved(
+                &super::typed::left_in(ctx),
+                &failure,
+            ))
+            .await;
+    }
+    for said in super::typed::untold(ctx) {
+        ctx.narrator.say(&said).await;
+    }
 }
 
-/// File every credential the environment file still holds into the secret store, under
-/// the name the store holds it as, journalled by its keyed fingerprint, and take it out of the
-/// file: one the store already holds a value for leaves the file without being kept.
+/// File every credential the environment file holds and the secret store does not into that
+/// store, under the name the store holds it as, journalled by its keyed fingerprint, and take
+/// every line that says what the store holds out of the file. A line that differs from what the
+/// store holds stays as it is.
 ///
-/// Asked on every run rather than once, so a credential an earlier release wrote to the
-/// file after its settings were filed is filed too, and the file is never read for one.
+/// Asked on every run rather than once, so a credential somebody writes into the file is filed
+/// whenever they do, and the file is never read for one.
 pub(crate) fn credentials(ctx: &Ctx) -> Result<(), Failure> {
     if ctx.dry_run {
         return Ok(());
@@ -69,6 +73,11 @@ pub(crate) fn credentials(ctx: &Ctx) -> Result<(), Failure> {
     let held = credentials_in(&file);
     if held.is_empty() {
         return Ok(());
+    }
+    let secrets = env.with_file_name(SECRETS);
+    let store = Secrets::at(&secrets)?;
+    if held.iter().all(|(_, name, _)| store.value(name).is_some()) {
+        return taken_out(env, &secrets, &held);
     }
     let journal = env.with_file_name(JOURNAL);
     let (at, stamp) = (ctx.seconds(), ctx.stamp());
@@ -82,7 +91,7 @@ pub(crate) fn credentials(ctx: &Ctx) -> Result<(), Failure> {
         })
         .collect();
     let random = ctx.seams.random.as_ref();
-    super::secrets::filed(&env.with_file_name(SECRETS), &keeping, random, &|absent| {
+    super::secrets::filed(&secrets, &keeping, random, &|absent| {
         let changes: Vec<Change> = absent
             .iter()
             .map(|(one, current)| {
@@ -95,15 +104,24 @@ pub(crate) fn credentials(ctx: &Ctx) -> Result<(), Failure> {
             .collect();
         crate::app::recover::journalled(&journal, &changes)
     })?;
-    for (key, _, _) in &held {
-        store::unset(env, key)?;
+    taken_out(env, &secrets, &held)
+}
+
+/// Take each of `held` out of the environment file at `env` where the store at `secrets` holds
+/// that very value.
+fn taken_out(env: &Path, secrets: &Path, held: &[(String, String, &str)]) -> Result<(), Failure> {
+    let store = Secrets::at(secrets)?;
+    for (key, name, value) in held {
+        if store.value(name) == Some(*value) {
+            super::legacy::settled(env, key, value)?;
+        }
     }
     Ok(())
 }
 
 /// Every credential `file` holds, as the key it is written under, the name the secret
 /// store holds it as and its value.
-fn credentials_in(file: &EnvFile) -> Vec<(String, String, &str)> {
+pub(super) fn credentials_in(file: &EnvFile) -> Vec<(String, String, &str)> {
     file.keys()
         .into_iter()
         .filter_map(|key| {
@@ -290,9 +308,15 @@ pub fn stack(ctx: &Ctx) -> Result<(), Failure> {
                 .collect();
             crate::app::recover::journalled(&journal, &changes)
         })?;
-        for (row, _) in &rows {
+        for (row, _) in rows.iter().filter(|(row, _)| !row.secret) {
             store::unset(env, &row.key)?;
         }
+        let secrets: Vec<(String, String, &str)> = rows
+            .iter()
+            .filter(|(row, _)| row.secret)
+            .map(|(row, value)| (row.key.clone(), row.name.clone(), *value))
+            .collect();
+        taken_out(env, &env.with_file_name(SECRETS), &secrets)?;
     }
     nas_folded(ctx, env, &file)?;
     super::store::marked_stack_filed(&settings)

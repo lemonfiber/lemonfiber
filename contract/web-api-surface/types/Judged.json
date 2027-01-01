@@ -18,6 +18,12 @@
       ],
       "required": true
     },
+    "unshown": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
     "verdict": {
       "type": [
         "ref:Verdict"

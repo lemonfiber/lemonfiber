@@ -36,7 +36,7 @@ webpki-roots = { workspace = true }
 lemonfiber-adapters = { workspace = true }
 lemonfiber-fixtures = { workspace = true }
 lemonfiber-pinned = { workspace = true, features = ["test-support"] }
-tokio = { workspace = true, features = ["io-util", "macros", "rt", "rt-multi-thread"] }
+tokio = { workspace = true, features = ["io-util", "macros", "rt", "rt-multi-thread", "test-util"] }
 tower = { workspace = true, features = ["util"] }
 
 [lints]

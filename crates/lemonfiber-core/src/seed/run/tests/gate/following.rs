@@ -73,10 +73,10 @@ fn recorded(
 }
 
 /// What the gate's step left among `left`, by why and by the command that tries it again.
-fn of_the_gate(left: &[Unsettled]) -> Vec<(&str, Option<&str>)> {
+fn of_the_gate(left: &[Unsettled]) -> Vec<(String, Option<&str>)> {
     left.iter()
         .filter(|one| one.step == STEP)
-        .map(|one| (one.why.as_str(), one.remedy.detail.as_deref()))
+        .map(|one| (one.why.why(), one.remedy.detail.as_deref()))
         .collect()
 }
 

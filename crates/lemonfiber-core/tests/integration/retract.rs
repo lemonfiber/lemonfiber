@@ -324,11 +324,17 @@ async fn a_dispatched_reversal_answers_under_its_own_kind_and_says_what_went_bac
         lemonfiber_core::config::store::set(&paths(&root).env_file(), "QBITTORRENT_PORT", "51413");
     assert!(set.is_ok(), "the repair's own value was written");
 
-    let json = dispatch(Command::Undo { run: None }, &ctx(&root, Fake::silent()))
-        .await
-        .ok()
-        .map(|outcome| outcome.envelope().to_json().unwrap_or_default())
-        .unwrap_or_default();
+    let json = dispatch(
+        Command::Undo {
+            run: None,
+            agreed: lemonfiber_core::app::putting_back::Agreed::Unasked,
+        },
+        &ctx(&root, Fake::silent()),
+    )
+    .await
+    .ok()
+    .map(|outcome| outcome.envelope().to_json().unwrap_or_default())
+    .unwrap_or_default();
 
     assert!(json.contains(r#""kind":"undo""#), "{json}");
     // What went back, said as what reversing it does rather than as a count.

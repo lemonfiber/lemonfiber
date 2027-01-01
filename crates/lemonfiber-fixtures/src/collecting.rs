@@ -109,6 +109,11 @@ impl MusicCurating for Curator {
         self.told(format!("remove {unit:?} {reference}"));
         Ok(())
     }
+
+    async fn files(&self, unit: MusicUnit, reference: &str) -> Result<Vec<String>, Failure> {
+        self.told(format!("files {unit:?} {reference}"));
+        Ok(vec![format!("/data/media/{reference}")])
+    }
 }
 
 #[async_trait]
@@ -147,6 +152,11 @@ impl BookCurating for Curator {
     async fn remove(&self, unit: BookUnit, reference: &str) -> Result<(), Failure> {
         self.told(format!("remove {unit:?} {reference}"));
         Ok(())
+    }
+
+    async fn files(&self, unit: BookUnit, reference: &str) -> Result<Vec<String>, Failure> {
+        self.told(format!("files {unit:?} {reference}"));
+        Ok(vec![format!("/data/media/{reference}")])
     }
 }
 

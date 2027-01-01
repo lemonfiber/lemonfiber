@@ -408,10 +408,41 @@ fn the_logs_and_the_bundle_are_listed_and_kept_from_a_member() {
     let operator = declared(&reaching(None), &Caller::Operator);
     let member = declared(&reaching(None), &Caller::Member("ana".to_owned()));
     for read in [crate::read::table::LOGS, crate::read::table::BUNDLE] {
-        assert!(BESIDE.contains(&(read, Ruled::AllButAMember)), "{read}");
+        assert!(BESIDE.contains(&(read, Ruled::LogReaders)), "{read}");
         assert_eq!(operator.capabilities.get(read), Some(&Standing::Available));
         assert_eq!(member.capabilities.get(read), Some(&Standing::Unpermitted));
     }
+}
+
+/// **A support bundle, which holds lines of the logs, is given to exactly the callers who read
+/// the logs**, and its route rules as its capability says.
+#[test]
+fn a_bundle_is_given_only_where_the_logs_are_read() {
+    let mut refused = 0;
+    for caller in every_caller() {
+        let declared = declared(&reaching(None), &caller);
+        let standing = |read: &str| declared.capabilities.get(read).copied();
+        let reads = caller.reads_the_logs();
+        refused += usize::from(!reads);
+
+        assert_eq!(
+            standing(crate::read::table::BUNDLE),
+            standing(crate::read::table::LOGS)
+        );
+        assert_eq!(
+            standing(crate::read::table::BUNDLE),
+            Some(if reads {
+                Standing::Available
+            } else {
+                Standing::Unpermitted
+            })
+        );
+        assert_eq!(crate::serve::log_readers_only(&caller).is_none(), reads);
+        if let Caller::Key(keyed) = &caller {
+            assert_eq!(keyed.scope.logs().is_some(), reads);
+        }
+    }
+    assert_eq!(refused, 2, "a member, and a key scoped to one");
 }
 
 /// Each credential is told whose it is.
@@ -442,7 +473,7 @@ fn a_read_ruled_as_a_table_read_is_offered_where_that_read_is() {
         .iter()
         .filter_map(|(read, ruled)| match ruled {
             Ruled::As(table_read) => Some((*read, *table_read)),
-            Ruled::AllButAMember => None,
+            Ruled::LogReaders => None,
         })
         .collect();
     assert_eq!(

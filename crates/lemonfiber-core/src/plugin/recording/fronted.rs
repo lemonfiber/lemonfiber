@@ -393,6 +393,7 @@ impl Asking<'_> {
     /// The adapter at `base` through `http`, asked over its contracts under the plugin's key.
     fn contracted(&self, http: Arc<dyn Http>, base: &str) -> Contracted {
         Contracted::new(http, base, &self.adapter.placed.service, self.key)
+            .declaring(&self.adapter.placed.speaks)
     }
 
     /// One case and what the adapter answered it: what the first run heard where it asked

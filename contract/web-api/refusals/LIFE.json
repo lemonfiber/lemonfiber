@@ -59,6 +59,11 @@
     "status": 409,
     "description": "Raised when a service that runs on a schedule was still running once an operation that stops the stack for its files had waited for it."
   },
+  "LIFE-23": {
+    "name": "CLIENT_SILENT",
+    "status": 409,
+    "description": "Raised when an act told to wait for the downloads ended its wait on a client that did not say what it is downloading."
+  },
   "LIFE-3": {
     "name": "ALREADY_WORKING",
     "status": 409,

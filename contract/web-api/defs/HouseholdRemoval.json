@@ -26,6 +26,13 @@
       "description": "The name of this reading, which the removal takes as its yes.",
       "type": "string"
     },
+    "own-account": {
+      "description": "The host outside the stack that holds their account, where one does. What removing them\ndoes to it is said among the findings.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "rehearsed": {
       "description": "Whether this was a rehearsal: what would have happened, with none of it done.\n\nSaid in a field of its own so that a rehearsal is never told from the real run by\nits wording alone.",
       "type": "boolean"
@@ -40,6 +47,10 @@
       "description": "How far it got.",
       "$ref": "Revoked.json"
     },
+    "taken-out": {
+      "description": "What removing them does to their account where it is held.",
+      "$ref": "TakenOut.json"
+    },
     "watch-history": {
       "description": "What removing them does to their watch history, in the stack's words.",
       "type": "string"
@@ -53,6 +64,7 @@
     "asks-through-the-request-service",
     "revoked",
     "watch-history",
+    "taken-out",
     "findings",
     "rehearsed"
   ]

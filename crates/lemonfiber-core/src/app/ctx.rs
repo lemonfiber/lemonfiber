@@ -32,6 +32,7 @@ use crate::walkthrough::{Narrator as Stepwise, Unheard};
 
 mod acting;
 mod afresh;
+mod aside;
 mod asker;
 pub(crate) use afresh::Wakes;
 pub use asker::Asker;
@@ -101,6 +102,9 @@ pub struct Ctx {
     /// line could have. A run whose surface is not listening holds a narrator that
     /// says nothing, so there is no second code path for the case where nobody is.
     pub narrator: Arc<dyn Narrator>,
+    /// Who hears that instead where a command only answers and its answer has to be the one
+    /// document a script reads.
+    pub aside: Option<Arc<dyn Narrator>>,
     /// What this run said once already, which is not said again.
     pub said: Arc<std::sync::Mutex<std::collections::BTreeSet<String>>>,
     /// Where a walk says what it has just done, for the surface to render.
@@ -209,6 +213,10 @@ impl Ctx {
     /// A context over the seams a surface handed it, against a given stack.
     #[must_use]
     pub fn new(seams: Seams, stack: Source, settings: Settings, environment: Environment) -> Self {
+        let seams = Seams {
+            runner: super::at_work::over(seams.runner, settings.env_file.as_deref()),
+            ..seams
+        };
         // Built here rather than handed over, because it is written over the runner
         // rather than over the machine: asking this machine its name means running a
         // program, and which program runner that is, is this context's answer already.
@@ -238,6 +246,7 @@ impl Ctx {
             // thing that would listen exists in both surfaces, and a default that
             // said something would have to guess where.
             narrator: Arc::new(Silent),
+            aside: None,
             said: Arc::default(),
             // Nobody either, and for the same reason.
             steps: Arc::new(Unheard),
@@ -431,6 +440,7 @@ impl Ctx {
     #[must_use]
     pub fn with_narrator(mut self, narrator: Arc<dyn Narrator>) -> Self {
         self.narrator = narrator;
+        self.aside = None;
         self.said = Arc::default();
         self
     }

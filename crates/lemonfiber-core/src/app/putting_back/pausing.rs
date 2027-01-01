@@ -1,6 +1,6 @@
 //! Stopping the services that read what a reversal writes, and starting them again.
 
-use crate::error::Problem;
+use crate::error::{Problem, Reason};
 use crate::journal::Change;
 
 use super::refused::cannot_succeed;
@@ -60,7 +60,7 @@ pub(super) async fn brought_back(
                 .iter()
                 .filter(|service| !stopped.contains(service))
                 .map(|service| Noted {
-                    because: format!("{service}: {}", crate::settings::unseen(service, why)),
+                    because: format!("{service}: {}", crate::settings::unseen(service, why)).into(),
                     target: service.clone(),
                 })
         })
@@ -68,32 +68,27 @@ pub(super) async fn brought_back(
     let mut services = running.unwrap_or_default();
     services.retain(|service| !stopped.contains(service));
     services.extend(stopped.iter().cloned());
-    let down: Vec<Noted> = if services.is_empty() {
+    let down = if services.is_empty() {
         Vec::new()
     } else {
-        crate::settings::resumed(ctx, &services, stopped)
-            .await
-            .into_iter()
-            .map(|(service, why)| Noted {
-                because: format!("{service}: {}", crate::settings::unrisen(&service, &why)),
-                target: service,
-            })
-            .collect()
+        crate::settings::resumed(ctx, &services, stopped).await
     };
     match put {
         Ok((reversal, _)) => Ok(Reversal {
-            noted: noted.into_iter().chain(down).chain(unseen).collect(),
+            noted: noted
+                .into_iter()
+                .chain(down.into_iter().map(|one| Noted {
+                    target: one.0.clone(),
+                    because: crate::settings::fallen(one),
+                }))
+                .chain(unseen)
+                .collect(),
             ..reversal
         }),
         Err(problem) if down.is_empty() => Err(problem),
         Err(problem) => {
-            let said: Vec<String> = problem
-                .detail
-                .iter()
-                .cloned()
-                .chain(down.into_iter().map(|one| one.because))
-                .collect();
-            Err(Box::new(problem.with_detail(said.join("; "))))
+            let down = Reason::all(down.into_iter().map(crate::settings::fallen));
+            Err(Box::new(problem.beneath(&down)))
         }
     }
 }

@@ -6,9 +6,15 @@
   "answered": {
     "api_version": 1,
     "data": {
-      "agreement": "229056d8-0622ed83-12feb78e-00000000-00000000-b913cc2c",
+      "agreement": "229056d8-0622ed83-12feb78e-00000000-00000000-e8820928",
       "applied": false,
       "rehearsed": false,
+      "restarts": [
+        "jellyfin",
+        "qbittorrent",
+        "radarr",
+        "sonarr"
+      ],
       "substitution": {
         "along": [],
         "asked_by": [

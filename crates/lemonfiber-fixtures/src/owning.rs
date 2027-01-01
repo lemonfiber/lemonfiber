@@ -188,6 +188,7 @@ fn opt_out(fake: &Part) -> Result<Vec<Unheld>, Failure> {
         Opting::Unsupported => Err(Failure::Unsupported {
             service: SERVICE.to_owned(),
             detail: "it is held with no outside account".to_owned(),
+            behind: None,
         }),
         Opting::Unanswered => Err(Failure::Unavailable {
             service: SERVICE.to_owned(),

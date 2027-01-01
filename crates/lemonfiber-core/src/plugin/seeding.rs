@@ -147,8 +147,8 @@ pub(crate) fn mint(random: &dyn Random) -> Option<String> {
 
 /// A secret the plugin `plugin` has lemonfiber mint in `shape`: a key as [`mint`] makes
 /// one, a password of [`PASSWORD_LENGTH`] characters holding one of each of [`CLASSES`], or
-/// a key at `<plugin>.invalid` as an email address; nothing where it is not minted or
-/// `random` supplies no bytes.
+/// a key at `<plugin>.invalid` as an email address, or an account name of
+/// [`NAME_BYTES`] bytes; nothing where it is not minted or `random` supplies no bytes.
 #[must_use]
 pub(crate) fn minted_as(random: &dyn Random, shape: Minted, plugin: &str) -> Option<String> {
     match shape {
@@ -156,8 +156,14 @@ pub(crate) fn minted_as(random: &dyn Random, shape: Minted, plugin: &str) -> Opt
         Minted::Key => mint(random),
         Minted::Password => password(random),
         Minted::Email => mint(random).map(|key| format!("{key}@{plugin}{MINTED_DOMAIN}")),
+        Minted::Name => random
+            .bytes(NAME_BYTES)
+            .map(|bytes| crate::secret::render(&bytes)),
     }
 }
+
+/// How many bytes a minted account name is written from, two hexadecimal characters each.
+const NAME_BYTES: usize = 8;
 
 /// How many characters a minted password holds.
 const PASSWORD_LENGTH: usize = 32;

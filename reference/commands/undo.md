@@ -20,6 +20,9 @@ Options:
       --json
           Print machine-readable output
 
+      --yes
+          Say yes, without being asked, to every file it deletes. Undoing what a member asked for deletes every file held for it; `--dry-run` says how many
+
       --dry-run
           Say what would happen, and change nothing
 

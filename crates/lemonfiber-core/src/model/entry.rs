@@ -4,6 +4,7 @@
 use serde::Serialize;
 
 use crate::instant::Instant;
+use crate::ports::service::TakenOut;
 
 /// A place a reset signs somebody out of.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, schemars::JsonSchema)]
@@ -40,6 +41,23 @@ pub struct ResetSignedOut {
     pub said: String,
 }
 
+impl ResetSignedOut {
+    /// The command that ends what a device of `name`'s that is lost is still signed in to,
+    /// where this place names one: to say what that comes to, or where `rehearsed` said it, to
+    /// go ahead.
+    #[must_use]
+    pub fn for_a_lost_device(&self, name: &str, rehearsed: bool) -> Option<String> {
+        if self.place != SignedOutOf::RequestService {
+            return None;
+        }
+        match self.how {
+            SignedOutHow::StillSignedIn => Some(crate::commands::reissue_lost(name, false)),
+            SignedOutHow::NotKnown => Some(crate::commands::reissue_lost(name, rehearsed)),
+            SignedOutHow::SignedOut => rehearsed.then(|| crate::commands::reissue_lost(name, true)),
+        }
+    }
+}
+
 /// What an invitation hands out for its person to get in with, beside the address they sign
 /// in at afterwards.
 #[derive(Clone, Default, PartialEq, Eq, Serialize, schemars::JsonSchema)]
@@ -60,6 +78,13 @@ pub struct InvitationEntry {
     pub encrypted: Option<bool>,
     /// After a reset, where the person was signed out and where not. Empty otherwise.
     pub signed_out: Vec<ResetSignedOut>,
+    /// The host outside the stack that holds the household's accounts, where one does: they
+    /// accept with the account they have there and choose no password here, so there is no link
+    /// and no code. Absent where the stack's own media server holds them.
+    pub own_account: Option<String>,
+    /// Whether the media server was shared with them already, not accepted yet and not by
+    /// lemonfiber. That share is taken back too where they do not accept in time.
+    pub shared_before: bool,
 }
 
 impl std::fmt::Debug for InvitationEntry {
@@ -70,6 +95,8 @@ impl std::fmt::Debug for InvitationEntry {
             .field("with_code", &self.with_code)
             .field("encrypted", &self.encrypted)
             .field("signed_out", &self.signed_out)
+            .field("own_account", &self.own_account)
+            .field("shared_before", &self.shared_before)
             .finish_non_exhaustive()
     }
 }
@@ -132,16 +159,17 @@ pub struct MemberLocked {
     pub until: Instant,
     /// How the lock stands.
     pub standing: LockedHow,
-    /// The same in words every surface can show.
+    /// The same in words every surface can show, holding no moment.
     pub said: String,
 }
 
 /// How one member gets in, as only the operator is told it.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 pub struct MemberEntry {
-    /// How they get in. Absent in a member's own reading.
+    /// How they get in. Absent in a member's own reading, and with all that goes with it where
+    /// their account is held outside the stack.
     pub way_in: Option<WayIn>,
-    /// The same in words every surface can show.
+    /// The same in words every surface can show, holding no moment: each is in its own field.
     pub way_said: Option<String>,
     /// When and where they chose their password, where that is recorded.
     pub chosen: Option<PasswordChosen>,
@@ -151,8 +179,18 @@ pub struct MemberEntry {
     pub invited_at: Option<Instant>,
     /// Until when their link is good, or was.
     pub link_until: Option<Instant>,
+    /// When the doctor last tried the account, where what is said rests on that try.
+    pub tried_at: Option<Instant>,
     /// The lock on their account, where it is locked or was left off.
     pub locked: Option<MemberLocked>,
+    /// The host outside the stack that holds their account, where one does.
+    pub own_account: Option<String>,
+    /// Whether they accepted what was shared with that account. Absent where the stack's own
+    /// media server holds it.
+    pub accepted: Option<bool>,
+    /// What taking them out of the household does to their account where it is held. Absent in
+    /// a member's own reading.
+    pub taken_out: Option<TakenOut>,
 }
 
 #[cfg(test)]

@@ -20,6 +20,8 @@ fn kind(stage: &Stage) -> &'static str {
         Stage::Choosing { .. } => "Choosing",
         Stage::Inside { .. } => "Inside",
         Stage::Confirming { .. } => "Confirming",
+        Stage::Interrupting { account: None, .. } => "Interrupting, asking",
+        Stage::Interrupting { .. } => "Interrupting",
         Stage::Installing { .. } => "Installing",
         Stage::Running { .. } => "Running",
         Stage::Came(_) => "Came",
@@ -66,11 +68,13 @@ fn kind(stage: &Stage) -> &'static str {
 }
 
 /// Every name [`kind`] gives, which the walks have to reach between them.
-const EVERY: [&str; 44] = [
+const EVERY: [&str; 46] = [
     "Idle",
     "Choosing",
     "Inside",
     "Confirming",
+    "Interrupting, asking",
+    "Interrupting",
     "Installing",
     "Running",
     "Came",
@@ -292,6 +296,15 @@ fn actions() -> Vec<(&'static str, Acting)> {
             then(acting, &Press::Accept)
         }),
         ("Confirming", then(listing(), &Press::Accept)),
+        (
+            "Interrupting, asking",
+            then(choosing('t', a_listing()).0, &Press::Accept),
+        ),
+        ("Interrupting", {
+            let mut acting = then(choosing('t', a_listing()).0, &Press::Accept);
+            acting.came_to(Ok(Outcome::InFlight(coming_down())));
+            acting
+        }),
         ("Installing", an_unanswered_install()),
         (
             "Running",

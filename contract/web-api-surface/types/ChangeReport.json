@@ -18,6 +18,18 @@
       ],
       "required": false
     },
+    "deleted": {
+      "type": [
+        "anyOf(null,ref:UndoDeleting)"
+      ],
+      "required": false
+    },
+    "deletes_files": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    },
     "did": {
       "type": [
         "string"

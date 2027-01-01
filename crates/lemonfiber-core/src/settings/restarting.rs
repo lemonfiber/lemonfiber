@@ -1,6 +1,7 @@
 use std::collections::BTreeSet;
 
 use crate::app::Ctx;
+use crate::error::Reason;
 use crate::model::{FirstStart, Unran};
 use crate::ports::docker::{Failure, Lifecycle};
 use crate::stack::compose::Action;
@@ -68,9 +69,9 @@ pub(crate) fn unknowing(services: &[String], why: &str) -> String {
 
 /// `unread`, why what runs could not be read, and `unrestarted`, why what was addressed did not
 /// come up, as one.
-pub(super) fn both(unread: Option<String>, unrestarted: Option<String>) -> Option<String> {
-    let said: Vec<String> = unread.into_iter().chain(unrestarted).collect();
-    (!said.is_empty()).then(|| said.join("; "))
+pub(super) fn both(unread: Option<Reason>, unrestarted: Option<Reason>) -> Option<Reason> {
+    let said: Vec<Reason> = unread.into_iter().chain(unrestarted).collect();
+    (!said.is_empty()).then(|| Reason::all(said))
 }
 
 /// The command that starts `service` on what is written for it.
@@ -80,10 +81,10 @@ pub(crate) fn starting(service: &str) -> String {
 
 /// Why each of `services` running now could not be brought up again on the project a change
 /// wrote, or was not since what runs could not be read, where either is so.
-pub(crate) async fn restarted_where_running(ctx: &Ctx, services: &[String]) -> Option<String> {
+pub(crate) async fn restarted_where_running(ctx: &Ctx, services: &[String]) -> Option<Reason> {
     match running(ctx, services).await {
         Ok(running) => restarted(ctx, &running).await,
-        Err(why) => Some(why),
+        Err(why) => Some(why.into()),
     }
 }
 
@@ -102,17 +103,21 @@ pub(crate) async fn listed(ctx: &Ctx) -> Vec<String> {
 
 /// Why `services` could not be brought up again on the project a change wrote, where
 /// they could not.
-pub(crate) async fn restarted(ctx: &Ctx, services: &[String]) -> Option<String> {
+pub(crate) async fn restarted(ctx: &Ctx, services: &[String]) -> Option<Reason> {
     let brought = brought_up(ctx, services, &[]).await;
-    brought.err().map(|unrestarted| withheld(ctx, &unrestarted))
+    brought
+        .err()
+        .map(|unrestarted| withheld(ctx, unrestarted.reason()))
 }
 
 /// [`restarted`], with what first starting each of `services` came to: each part claimed
 /// as soon as it is ready, before the rest is waited on, and none stopped again waited on.
-pub(crate) async fn first_started(ctx: &Ctx, services: &[String]) -> (Option<String>, FirstStart) {
+pub(crate) async fn first_started(ctx: &Ctx, services: &[String]) -> (Option<Reason>, FirstStart) {
     let (brought, first) = brought(ctx, services, &[], true).await;
     (
-        brought.err().map(|unrestarted| withheld(ctx, &unrestarted)),
+        brought
+            .err()
+            .map(|unrestarted| withheld(ctx, unrestarted.reason())),
         first,
     )
 }
@@ -133,7 +138,7 @@ pub(crate) async fn paused(ctx: &Ctx, services: &[String]) -> Result<(), String>
         Ok(refused) => {
             let why = refused.stderr.trim();
             let said = format!("the container engine would not stop them: {why}");
-            Err(withheld(ctx, &Unrestarted::Refused(said)))
+            Err(withheld(ctx, said.into()).why())
         }
         Err(why) => Err(why.to_string()),
     }
@@ -145,42 +150,46 @@ pub(crate) async fn resumed(
     ctx: &Ctx,
     services: &[String],
     paused: &[String],
-) -> Vec<(String, String)> {
-    let unrisen: Vec<(String, String)> = match brought_up(ctx, services, paused).await {
+) -> Vec<(String, Reason)> {
+    let unrisen: Vec<(String, Reason)> = match brought_up(ctx, services, paused).await {
         Ok(()) => Vec::new(),
         Err(Unrestarted::Refused(why)) => services
             .iter()
-            .map(|service| (service.clone(), why.clone()))
+            .map(|service| (service.clone(), why.clone().into()))
             .collect(),
         Err(Unrestarted::Unrisen(unran)) => unran
             .into_iter()
             .map(|one| (one.service, one.because))
             .collect(),
     };
-    let held = crate::app::engine::first::withheld::held(ctx);
     unrisen
         .into_iter()
-        .map(|(service, why)| {
-            let said = crate::app::engine::first::withheld::text(held.as_deref(), &why);
-            (service, said)
-        })
+        .map(|(service, why)| (service, withheld(ctx, why)))
         .collect()
 }
 
 /// What is said of `service`, stopped or restarted for a change to a file it reads, that did
 /// not come up again for `why`, with what starts it.
-pub(crate) fn unrisen(service: &str, why: &str) -> String {
-    format!(
-        "it did not come up again: {why}; {} up --service {service} starts it",
-        crate::PRODUCT
-    )
+pub(crate) fn unrisen(service: &str, why: Reason) -> Reason {
+    why.led_by("it did not come up again: ")
+        .followed_by(&format!("; {} starts it", starting(service)))
 }
 
-/// What `unrestarted` says, with each value the secret store holds withheld from the
-/// words the services and the engine wrote into it.
-fn withheld(ctx: &Ctx, unrestarted: &Unrestarted) -> String {
+/// `why`, and beside it each of `down` that did not come up again, by its service.
+pub(crate) fn beside(why: impl Into<Reason>, down: Vec<(String, Reason)>) -> Reason {
+    Reason::all(std::iter::once(why.into()).chain(down.into_iter().map(fallen)))
+}
+
+/// One service that did not come up again, named before why.
+pub(crate) fn fallen((service, why): (String, Reason)) -> Reason {
+    unrisen(&service, why).led_by(&format!("{service}: "))
+}
+
+/// `why`, with each value the secret store holds withheld from the words the services and the
+/// engine wrote into it.
+fn withheld(ctx: &Ctx, why: Reason) -> Reason {
     let held = crate::app::engine::first::withheld::held(ctx);
-    crate::app::engine::first::withheld::text(held.as_deref(), &unrestarted.said())
+    why.worded(&|words| crate::app::engine::first::withheld::text(held.as_deref(), words))
 }
 
 /// Why a restart did not bring its services up.
@@ -194,14 +203,14 @@ pub(crate) enum Unrestarted {
 
 impl Unrestarted {
     /// What it comes to, in one sentence naming each service.
-    pub(crate) fn said(&self) -> String {
+    pub(crate) fn reason(&self) -> Reason {
         match self {
-            Self::Refused(because) => because.clone(),
-            Self::Unrisen(unran) => unran
-                .iter()
-                .map(|one| format!("{} did not come up: {}", one.service, one.because))
-                .collect::<Vec<_>>()
-                .join("; "),
+            Self::Refused(because) => because.clone().into(),
+            Self::Unrisen(unran) => Reason::all(unran.iter().map(|one| {
+                one.because
+                    .clone()
+                    .led_by(&format!("{} did not come up: ", one.service))
+            })),
         }
     }
 }
@@ -309,6 +318,6 @@ async fn ran(ctx: &Ctx, kept: Vec<String>) -> Result<(), String> {
         )),
         Err(why) => Err(why.to_string()),
     };
-    crate::app::engine::halted::after(ctx, &action, &invocation.addressed).await;
+    crate::app::engine::halted::after(ctx, &action, &invocation.addressed, Vec::new()).await;
     said
 }

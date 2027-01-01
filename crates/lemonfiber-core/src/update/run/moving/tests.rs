@@ -1,4 +1,4 @@
-use super::{held, taken, unwatched, updates, Read, UNRECORDED};
+use super::{found, held, taken, unwatched, updates, Read, UNRECORDED};
 use crate::app::plugins::MoveOffered;
 use crate::doctor::{Category, Finding, Verdict};
 use crate::plugin::{Changed, Restored, Update, Verification};
@@ -54,8 +54,8 @@ async fn a_move_whose_approval_was_not_given_is_left_on_offer_naming_it() {
     assert!(!one.taken);
     assert!(
         one.why
-            .as_deref()
-            .is_some_and(|why| why.contains("render@jellyfin")),
+            .as_ref()
+            .is_some_and(|why| why.why().contains("render@jellyfin")),
         "{one:?}"
     );
 }
@@ -98,7 +98,8 @@ async fn an_update_to_an_earlier_version_than_a_service_has_been_through_is_not_
     assert_eq!(one.from.as_deref(), Some("0.21.0"));
     assert!(
         one.why
-            .as_deref()
+            .as_ref()
+            .map(crate::error::Reason::why)
             .is_some_and(|why| why.starts_with("of seerr: ") && why.contains("3.4.0")),
         "{one:?}"
     );
@@ -129,6 +130,25 @@ fn an_install_taken_back_names_each_check_it_broke() {
         held(&installs),
         Err("its install was taken back over service.door".to_owned())
     );
+}
+
+/// What a check found is said with its name, so whoever reads why nothing moved need not run
+/// the check again to learn it.
+#[test]
+fn a_check_an_update_broke_is_named_with_what_it_found() {
+    let problem = crate::error::Problem::new(
+        crate::error::codes::lockout::UNLOOKED,
+        "the decline service does not answer",
+        "nothing is known of it",
+        crate::error::Remedy::new("Start it again"),
+    );
+    let finding = |verdict| {
+        Finding::in_category(Category::Services, "services.locked-out", "locked", verdict)
+    };
+
+    let said = "services.locked-out (the decline service does not answer)";
+    assert_eq!(found(&finding(Verdict::Warn(problem.clone()))), said);
+    assert_eq!(found(&finding(Verdict::Fail(problem))), said);
 }
 
 /// An update that was stopped says why, and that the version it replaced does not run where

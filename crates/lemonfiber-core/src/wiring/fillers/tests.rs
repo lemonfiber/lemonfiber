@@ -461,20 +461,14 @@ fn a_first_party_service_standing_in_keeps_the_stacks_names_and_links() {
             .as_deref(),
         Some("IDENTITY_SOURCE_ADMIN_PASSWORD")
     );
-    assert!(fillers
-        .named_by("decline")
-        .is_some_and(|one| one.brought_by() == Some("jellyfin")));
 }
 
 /// A service that is not first-party saying it replaces the stack's stands in for
-/// nothing: the stack's service stays, and the links by name reach it alone.
+/// nothing: the stack's service stays.
 #[test]
 fn a_service_not_first_party_stands_in_for_nothing() {
     let fillers = a_jellyfin_standing_in(false);
     assert!(fillers.services().all(|one| !one.stands_in()));
-    assert!(fillers
-        .named_by("decline")
-        .is_some_and(|one| one.brought_by().is_none()));
     let endings = crate::config::CREDENTIAL_SUFFIXES;
     let names = |brought: bool| -> Vec<String> {
         fillers

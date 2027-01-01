@@ -164,6 +164,7 @@ fn a_removal_that_found_nothing_says_so() {
             foreign: Vec::new(),
             volume: None,
             coming: Vec::new(),
+            coming_unread: Vec::new(),
             outside: Vec::new(),
             backup: None,
             backups: None,
@@ -176,6 +177,33 @@ fn a_removal_that_found_nothing_says_so() {
 
     let rendered = answer(&Outcome::Uninstall(nothing), false).text();
     assert!(rendered.contains("Nothing of this was found"), "{rendered}");
+}
+
+/// A removal names a download client that did not say what it is downloading, and offers the
+/// wait for it alone.
+#[test]
+fn a_removal_names_a_client_that_did_not_say() {
+    let said = |unread: Vec<lemonfiber_core::app::Unread>| {
+        let mut removal = super::a_removal();
+        removal.manifest.coming = Vec::new();
+        removal.manifest.coming_unread = unread;
+        answer(&Outcome::Uninstall(removal), false).text()
+    };
+    let unread = lemonfiber_core::app::Unread {
+        service: "qbittorrent".to_owned(),
+        protocol: lemonfiber_core::dashboard::Protocol::Torrent,
+        because: lemonfiber_core::app::Because::Refused,
+    };
+
+    let named = said(vec![unread]);
+    let quiet = said(Vec::new());
+
+    assert!(
+        named.contains("qbittorrent answered without saying what it is downloading"),
+        "{named}"
+    );
+    assert!(named.contains("Add --wait"), "{named}");
+    assert!(!quiet.contains("Add --wait"), "{quiet}");
 }
 
 #[test]
@@ -359,14 +387,13 @@ fn each_dispatched_read_renders_what_it_says() {
         (Outcome::Logs(LogsReport { lines: 0 }), "no output"),
         (Outcome::Logs(LogsReport { lines: 2 }), "2 lines read"),
         (
-            Outcome::InFlight(InFlightReport {
-                downloads: Vec::new(),
-            }),
+            Outcome::InFlight(InFlightReport::default()),
             "Nothing is coming down.",
         ),
         (
             Outcome::InFlight(InFlightReport {
                 downloads: vec![coming],
+                unread: Vec::new(),
             }),
             "Sintel",
         ),

@@ -110,7 +110,7 @@ async fn a_container_the_stack_does_not_hold_is_started_again_only_where_its_net
             .map(|one| {
                 (
                     one.step.as_str(),
-                    one.why.contains("a network it was on is gone"),
+                    one.why.why().contains("a network it was on is gone"),
                 )
             })
             .collect();

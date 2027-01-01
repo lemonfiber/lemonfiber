@@ -47,6 +47,7 @@ fn each_run_and_exit_service_says_how_its_last_run_ended_and_a_failed_one_its_la
         waiting: Vec::new(),
         marked: Vec::new(),
         nonconforming: Vec::new(),
+        low: Vec::new(),
     };
     let text = status(&report).text();
     assert!(text.contains("run on a schedule:"), "{text}");
@@ -101,6 +102,7 @@ fn a_plugin_asked_nothing_is_named_with_why_since_when_and_the_command() {
             why: "the answer did not read".to_owned(),
             at,
         }],
+        low: Vec::new(),
     };
 
     let text = status(&report).text();

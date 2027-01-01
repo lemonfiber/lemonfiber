@@ -71,11 +71,25 @@
         "type": "string"
       }
     },
+    "in_flight_unread": {
+      "description": "Each download client that did not say what it is downloading, which counts as one still\ndownloading.",
+      "type": "array",
+      "items": {
+        "$ref": "Unread.json"
+      }
+    },
     "interrupted": {
       "description": "Each download the run interrupted, as it was asked to, named as `in_flight` names\none.",
       "type": "array",
       "items": {
         "type": "string"
+      }
+    },
+    "interrupted_unread": {
+      "description": "Each download client the run stopped, as it was asked to, that had not said what it was\ndownloading.",
+      "type": "array",
+      "items": {
+        "$ref": "Unread.json"
       }
     },
     "interrupts": {

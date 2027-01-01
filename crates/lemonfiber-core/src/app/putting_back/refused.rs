@@ -1,7 +1,10 @@
 //! What a reversal that cannot go ahead says: nowhere to look for the record, no run
 //! by the stamp named, more than one, and a change that cannot be put back.
 
-use crate::error::codes::undo::{CANNOT_SUCCEED, MORE_THAN_ONE_RUN, NOWHERE_TO_LOOK, NO_SUCH_RUN};
+use super::deleting::{listed, Deleting, EVERYTHING};
+use crate::error::codes::undo::{
+    CANNOT_SUCCEED, DELETES_FILES, DELETION_MOVED, MORE_THAN_ONE_RUN, NOWHERE_TO_LOOK, NO_SUCH_RUN,
+};
 use crate::error::{Problem, Remedy, State};
 
 pub(super) fn nowhere_to_look() -> Problem {
@@ -88,4 +91,32 @@ pub(super) fn cannot_succeed(at: &str, target: &str, why: &str) -> Problem {
         Remedy::new("Deal with that change first, or restore from a backup"),
     )
     .in_state(State::Actionable)
+}
+
+/// A run that deletes files, where nobody said yes to them.
+pub(super) fn unagreed(at: &str, deleting: &[Deleting]) -> Problem {
+    Problem::new(
+        DELETES_FILES,
+        format!("Putting back the run stamped {at} deletes files, and nobody said yes to that"),
+        format!("{EVERYTHING} Nothing was put back or deleted."),
+        Remedy::new("Rehearse it to read what would go, then answer that")
+            .with_detail(format!("lemonfiber undo {at} --dry-run")),
+    )
+    .in_state(State::Guided)
+    .with_detail(listed(deleting))
+}
+
+/// A yes to an offer that is not the one standing now.
+pub(super) fn went_on(at: &str, answered: &str, stands: &str, deleting: &[Deleting]) -> Problem {
+    Problem::new(
+        DELETION_MOVED,
+        format!("What putting back the run stamped {at} deletes has changed since you read it"),
+        format!(
+            "The offer you answered was {answered}, and a fresh look offers {stands}. Nothing \
+             was put back or deleted."
+        ),
+        Remedy::new("Rehearse it again, and read what would go now"),
+    )
+    .in_state(State::Guided)
+    .with_detail(listed(deleting))
 }

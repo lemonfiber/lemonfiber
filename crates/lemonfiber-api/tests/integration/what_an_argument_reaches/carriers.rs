@@ -12,11 +12,10 @@ use lemonfiber_core::app::Restarting;
 use lemonfiber_core::app::{Answer, Asking, Chosen, Decision, Filling, Keeping, Linking};
 use lemonfiber_core::app::{Command, MigrateAction, QualityAction, Setting, Waiting};
 use lemonfiber_core::app::{Diagnosing, Gathering, Restoring, Teardown, Tracing};
-use lemonfiber_core::app::{Inviting, LettingGo};
+use lemonfiber_core::app::{Inviting, LettingGo, Reissuing};
 use lemonfiber_core::bundle::run::Wanted;
 use lemonfiber_core::companion::Asked as Paired;
 use lemonfiber_core::doctor::Narrowing;
-use lemonfiber_core::ports::service::Unrated;
 use lemonfiber_core::repair::run::Consent;
 use lemonfiber_core::update::run::Underway;
 
@@ -39,6 +38,12 @@ use filing::{
 
 mod holding;
 use holding::{carries_item_id, carries_media_type, give_item_id, give_media_type};
+
+mod letting_in;
+use letting_in::{
+    carries_age_limit, carries_libraries, carries_lost, carries_unrated, carries_with_code,
+    give_age_limit, give_libraries, give_lost, give_unrated, give_with_code,
+};
 
 mod automating;
 use automating::{
@@ -151,6 +156,7 @@ fn carries_agreement(command: &Command) -> bool {
             | Command::QualityUpgrade { confirm: true }
             | Command::Forget { confirm: true, .. }
             | Command::Invite(Inviting { confirm: true, .. })
+            | Command::Reissue(Reissuing { confirm: true, .. })
             | Command::Migrate(MigrateAction::Act {
                 confirmed: true,
                 ..
@@ -217,6 +223,10 @@ fn carries_offer(command: &Command) -> bool {
     match command {
         Command::Repair {
             consent: Consent::Given { offer, .. },
+            ..
+        }
+        | Command::Undo {
+            agreed: lemonfiber_core::app::putting_back::Agreed::Offer(offer),
             ..
         } => offer == OFFER,
         Command::Restore(Restoring {
@@ -471,39 +481,6 @@ fn give_unrestricted_for(given: &mut Arguments) {
     given.unrestricted_for = Some(MINUTES);
 }
 
-/// Whether the command has the libraries it was told they may open in it.
-fn carries_libraries(command: &Command) -> bool {
-    matches!(command, Command::Invite(Inviting { allowance, .. })
-        if allowance.libraries.iter().any(|named| named == LIBRARY))
-}
-
-fn give_libraries(given: &mut Arguments) {
-    given.libraries = vec![LIBRARY.to_owned()];
-}
-
-/// Whether the command has the age limit it was given in it, as the age it was given
-/// as — the media server keeps an age, so there is nothing here to translate.
-fn carries_age_limit(command: &Command) -> bool {
-    matches!(command, Command::Invite(Inviting { allowance, .. }) if allowance.age_limit == Some(AGE))
-}
-
-fn give_age_limit(given: &mut Arguments) {
-    given.age_limit = Some(AGE);
-}
-
-/// Whether the command has the choice about unrated content it was given in it.
-///
-/// The word given is the one a restriction does *not* default to, so a command that
-/// dropped it and fell to the default cannot pass for one that carried it.
-fn carries_unrated(command: &Command) -> bool {
-    matches!(command, Command::Invite(Inviting { allowance, .. })
-        if allowance.unrated == Some(Unrated::LetThrough))
-}
-
-fn give_unrated(given: &mut Arguments) {
-    given.unrated = Some(UNRATED.to_owned());
-}
-
 fn give_check(given: &mut Arguments) {
     given.check = Some(WARNED.to_owned());
 }
@@ -644,7 +621,7 @@ type Sweep = (&'static str, fn(&mut Arguments), fn(&Command) -> bool);
 /// One row per argument rather than one test per argument, because the rule is one
 /// thing: an action may accept an argument only if the command it reaches has
 /// somewhere to put it, and must refuse it by that name otherwise.
-pub(super) const SWEEPS: [Sweep; 78] = [
+pub(super) const SWEEPS: [Sweep; 80] = [
     ("forms", give_forms, carries_forms),
     ("services", give_services, carries_services),
     ("wait", give_wait, carries_wait),
@@ -679,6 +656,8 @@ pub(super) const SWEEPS: [Sweep; 78] = [
     ("libraries", give_libraries, carries_libraries),
     ("age_limit", give_age_limit, carries_age_limit),
     ("unrated", give_unrated, carries_unrated),
+    ("with_code", give_with_code, carries_with_code),
+    ("lost", give_lost, carries_lost),
     ("term", give_term, carries_term),
     ("season", give_season, carries_season),
     ("download", give_download, carries_download),

@@ -164,7 +164,7 @@ pub(super) fn journalled(ctx: &Ctx, target: &str, kind: Kind, what: &str) -> Res
 
 /// Start the service `id` of the stack written to disk again, journalled first, where the
 /// one gate passes a restart a seed names.
-pub(super) async fn restart(ctx: &Ctx, id: &str) -> Result<(), String> {
+pub(crate) async fn restart(ctx: &Ctx, id: &str) -> Result<(), String> {
     restart_as(ctx, id, Chooser::Naming).await
 }
 

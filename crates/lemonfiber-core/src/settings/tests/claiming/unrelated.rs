@@ -160,7 +160,7 @@ async fn a_start_that_cannot_read_what_is_installed_to_ask_leaves_the_part_uncla
 
         assert!(
             first.unclaimed.iter().any(|one| one.service == "answering"
-                && one.why.starts_with("who holds it could not be asked")),
+                && one.why.why().starts_with("who holds it could not be asked")),
             "{name}: {first:?}"
         );
         assert_eq!(asked_at(&http, CLAIM), 0, "{name}");

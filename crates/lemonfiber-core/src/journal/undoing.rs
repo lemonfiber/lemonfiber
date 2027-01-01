@@ -62,6 +62,11 @@ impl Action {
         }
     }
 
+    /// Leaves the title whose `files` were deleted as it is: nothing brings them back.
+    fn undeleted(files: &crate::app::putting_back::Deleting) -> Self {
+        Self::unask(files.unit, &files.reference, &files.title, false)
+    }
+
     /// Put `field` of the service's `resource` `id` back to `value`.
     fn reconfigure(resource: &str, id: &str, field: &str, value: Option<&str>) -> Self {
         Self::Reconfigure {
@@ -175,7 +180,8 @@ impl Action {
 
 impl Change {
     /// Whether it wrote nothing a reversal puts back: a preset handed to the quality sync
-    /// with no diff, which wrote nothing to the curator and stays the operator's choice.
+    /// with no diff, which wrote nothing to the curator and stays the operator's choice, and
+    /// the record of files deleted, which nothing brings back.
     #[must_use]
     pub const fn wrote_nothing(&self) -> bool {
         matches!(
@@ -183,7 +189,7 @@ impl Change {
             Kind::QualitySynced {
                 unread: Some(_),
                 ..
-            }
+            } | Kind::Deleted { .. }
         )
     }
 
@@ -295,6 +301,7 @@ impl Change {
                 kept,
                 whole,
             } => Action::unask(*unit, reference, kept, *whole),
+            Kind::Deleted { files } => Action::undeleted(files),
             Kind::Cleaned { path, .. } => Action::LeaveCleaned { path: path.clone() },
         }
     }

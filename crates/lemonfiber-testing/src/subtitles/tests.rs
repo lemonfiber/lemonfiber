@@ -24,10 +24,7 @@ fn the_moved_plugin_is_bazarrs_with_an_adapter_speaking_the_subtitles_contract()
         installed.is_some_and(|one| one.services.iter().any(|placed| {
             placed.service == ADAPTER
                 && placed.fronts.as_deref() == Some(PLUGIN)
-                && placed
-                    .speaks
-                    .iter()
-                    .any(|spoken| spoken == "subtitles.fetch@1")
+                && lemonfiber_contract::speaks(&placed.speaks, "subtitles.fetch", 1)
         }))
     );
 }

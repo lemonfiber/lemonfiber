@@ -58,6 +58,7 @@ fn lifecycle(status: Option<i32>) -> LifecycleReport {
     LifecycleReport {
         status,
         compose_said: None,
+        down: Vec::new(),
         ..crate::render::fixtures::a_lifecycle(
             "up",
             crate::render::fixtures::a_plan("tv", Vec::new()),
@@ -156,7 +157,7 @@ fn a_start_that_left_a_part_unclaimed_exits_as_its_refusal_and_one_left_running_
     unclaimed.first.unclaimed = vec![lemonfiber_core::model::Unclaimed {
         service: "trackarr".to_owned(),
         adapter: Some("trackarr-adapter".to_owned()),
-        why: "nobody holds it".to_owned(),
+        why: "nobody holds it".into(),
     }];
     assert_eq!(
         shown(settled(&Outcome::from(unclaimed))),
@@ -174,7 +175,7 @@ fn a_start_that_left_a_part_unclaimed_exits_as_its_refusal_and_one_left_running_
     unstopped.first.unclaimed = vec![lemonfiber_core::model::Unclaimed {
         service: "trackarr".to_owned(),
         adapter: Some("trackarr-adapter".to_owned()),
-        why: "nobody holds it".to_owned(),
+        why: "nobody holds it".into(),
     }];
     assert_eq!(
         shown(settled(&Outcome::from(unstopped.clone()))),
@@ -194,13 +195,32 @@ fn a_start_that_left_a_part_unclaimed_exits_as_its_refusal_and_one_left_running_
     );
 }
 
+/// **A start whose service did not stay up fails**, although the command that started it
+/// succeeded.
+#[test]
+fn a_start_whose_service_did_not_stay_up_does_not_succeed() {
+    let mut fell = lifecycle(Some(0));
+    assert_eq!(shown(settled(&Outcome::from(fell.clone()))), success());
+    fell.down = vec![lemonfiber_core::model::Down {
+        service: "jellyfin".to_owned(),
+        name: "Jellyfin".to_owned(),
+        how: lemonfiber_core::model::Fell::KeepsRestarting,
+        said: Vec::new(),
+        because: None,
+    }];
+    assert_eq!(
+        shown(settled(&Outcome::from(fell))),
+        shown(std::process::ExitCode::from(FAILURE))
+    );
+}
+
 #[test]
 fn a_start_that_left_running_a_part_it_could_not_check_still_exits_as_it_ran() {
     let mut unchecked = lifecycle(Some(0));
     unchecked.first.unchecked = vec![lemonfiber_core::model::Unchecked {
         service: "plex".to_owned(),
         adapter: "plex-adapter".to_owned(),
-        why: "its adapter did not answer".to_owned(),
+        why: "its adapter did not answer".into(),
     }];
 
     assert_eq!(shown(settled(&Outcome::from(unchecked))), success());
@@ -375,6 +395,8 @@ fn removal(revoked: lemonfiber_core::model::Revoked) -> lemonfiber_core::model::
         revoked,
         watch_history: "Their watch history goes with the account, and cannot be got back."
             .to_owned(),
+        own_account: None,
+        taken_out: lemonfiber_core::ports::service::TakenOut::NotKnown,
         findings: Vec::new(),
     }
 }
@@ -559,4 +581,12 @@ fn a_cleanup_answer_succeeds_whatever_it_says_of_the_library() {
         }));
         assert_eq!(shown(settled(&answered)), success(), "{state:?}");
     }
+}
+
+#[test]
+fn what_made_no_room_is_no_failure() {
+    let other = Outcome::Password(lemonfiber_core::app::password::PasswordReport {
+        device_keys_revoked: false,
+    });
+    assert_eq!(super::making_room(&other), std::process::ExitCode::SUCCESS);
 }

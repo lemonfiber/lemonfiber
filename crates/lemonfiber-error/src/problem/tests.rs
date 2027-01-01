@@ -1,4 +1,4 @@
-use super::{folded, Code, Diagnose, Problem, Remedy, Repeated, Severity, State};
+use super::{folded, Came, Code, Diagnose, Problem, Remedy, Repeated, Severity, State, Stepped};
 
 const TEST: Code = Code::new("TEST-1");
 
@@ -234,4 +234,30 @@ fn what_lemonfiber_can_mend_is_what_the_problem_already_said() {
     assert!(!State::Guided.mendable());
     assert!(!State::Unknown.mendable());
     assert!(!State::Suppressed.mendable());
+}
+
+/// A problem is written out with the steps of the run it stopped and the wait it asks for,
+/// each only where it has one.
+#[test]
+fn a_problem_is_written_with_its_steps_and_its_wait_only_where_it_has_them() {
+    let plain = serde_json::to_value(a_problem()).unwrap_or_default();
+    assert_eq!((plain.get("steps"), plain.get("retry_after")), (None, None));
+
+    let stopped = a_problem()
+        .with_steps(vec![Stepped {
+            recipe: "sign-in".to_owned(),
+            step: "ask".to_owned(),
+            came: Came::Unreachable,
+            landed: false,
+        }])
+        .waiting(std::time::Duration::from_secs(7));
+    let written = serde_json::to_value(stopped).unwrap_or_default();
+
+    assert_eq!(
+        written
+            .pointer("/steps/0/came")
+            .and_then(serde_json::Value::as_str),
+        Some("unreachable")
+    );
+    assert_eq!(written.get("retry_after"), Some(&serde_json::json!(7)));
 }

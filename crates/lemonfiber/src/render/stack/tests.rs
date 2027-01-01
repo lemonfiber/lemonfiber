@@ -206,6 +206,7 @@ fn a_failed_run_is_followed_by_what_compose_said() {
     let failed = LifecycleReport {
         status: Some(1),
         compose_said: Some("services.seerr: bad\nline two".to_owned()),
+        down: Vec::new(),
         ..a_lifecycle("up", a_plan("media", Vec::new()))
     };
     let said = lifecycle(&failed).text();
@@ -515,6 +516,7 @@ fn a_status_report_leads_with_the_condition() {
         waiting: Vec::new(),
         marked: Vec::new(),
         nonconforming: Vec::new(),
+        low: Vec::new(),
     };
     let text = status(&report).text();
     assert!(text.starts_with("running, and something needs attention"));
@@ -594,6 +596,7 @@ fn a_container_the_stack_never_declared_is_shown_with_an_unknown_description() {
         waiting: Vec::new(),
         marked: Vec::new(),
         nonconforming: Vec::new(),
+        low: Vec::new(),
     };
     let text = status(&report).text();
 
@@ -632,6 +635,7 @@ fn a_stranger_that_failed_is_worded_without_an_exit_code_to_quote() {
         waiting: Vec::new(),
         marked: Vec::new(),
         nonconforming: Vec::new(),
+        low: Vec::new(),
     };
     let text = status(&report).text();
 
@@ -659,6 +663,7 @@ fn a_stack_with_nothing_strange_running_says_nothing_about_strangers() {
         waiting: Vec::new(),
         marked: Vec::new(),
         nonconforming: Vec::new(),
+        low: Vec::new(),
     };
 
     assert!(!status(&report).text().contains("does not declare"));

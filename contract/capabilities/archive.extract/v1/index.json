@@ -3,7 +3,7 @@
   "files": [
     {
       "path": "archive.extract/v1/openapi.json",
-      "sha256": "c73ce9ed5f0f385c9cee93e5efda06de173fb2688f6862ccfc9ed794e5a1a018"
+      "sha256": "de5e4caaba8b855a2bd46f529b039b70adfcd631adb077e1178de63c30a2336f"
     },
     {
       "path": "archive.extract/v1/operations/watch.json",

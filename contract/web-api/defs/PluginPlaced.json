@@ -133,6 +133,13 @@
         "type": "string"
       }
     },
+    "offers": {
+      "description": "What it offers of each of them, as its manifest says; empty where it says nothing.",
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "OfferedOperations.json"
+      }
+    },
     "provides": {
       "description": "Every core capability this one service fills, which is what makes it a candidate\nwhen the stack asks for one.\n\nPer service rather than read off the plugin's whole list, because a wiring\nreaches a service and not a plugin: of a plugin's two services, the one that\nfills a capability is the one an ask for it would reach. Defaulted for a record\nwritten before this was kept, which reads as filling nothing — a service nothing\nis wired to, rather than one wired to on a guess.",
       "type": "array",

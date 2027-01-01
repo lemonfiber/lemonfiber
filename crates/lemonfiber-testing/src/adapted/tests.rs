@@ -11,6 +11,7 @@ use lemonfiber_fixtures::scratch::Scratch;
 
 use super::super::context::a_context;
 use super::super::curators::TELEVISION;
+use super::super::guards::DECLINE;
 use super::super::usenet::{ADAPTER, PLUGIN};
 use super::{asked_at, holding_keys, installed_parts, operation, responded, Adapted, KEY, PORT};
 use lemonfiber_contract::wire;
@@ -62,6 +63,28 @@ fn an_embedded_stack_keys_the_adapter_in_the_stack_directory_its_settings_name()
         Some(lemonfiber_core::plugin::key_file(&directory, ADAPTER))
     );
     assert_eq!(MOVED.key_at(&embedded(None)), None);
+}
+
+/// The minor the manifest declares, and not the later one the core's tests are given.
+#[test]
+fn an_adapter_speaks_what_the_bundled_manifest_declares() {
+    let declared = lemonfiber_bundled::PINNED
+        .iter()
+        .find(|one| one.first_party.plugin == DECLINE.plugin)
+        .and_then(|one| {
+            one.copy
+                .lines()
+                .find_map(|line| line.strip_prefix("speaks"))
+        })
+        .and_then(|line| line.split_once('='))
+        .map(|(_, declared)| declared.trim().to_owned());
+
+    assert_eq!(declared, Some(format!("{:?}", DECLINE.speaks())));
+    let unknown = Adapted {
+        adapter: "nobody",
+        ..DECLINE
+    };
+    assert_eq!(unknown.speaks(), Vec::<String>::new());
 }
 
 #[test]

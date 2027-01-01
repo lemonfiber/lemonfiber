@@ -4,7 +4,7 @@ use async_trait::async_trait;
 use lemonfiber_ports::service::{
     ActedOn, ClaimMade, ClaimedAt, Claiming, Claims, CodeUsed, Declined, Declining, Failure,
     HoldAside, Invitations, KeyHeld, Lapsed, LeftBecause, LockStanding, LockUntold, LockedOut,
-    LockedOuts, TakenBack, UnreadLock,
+    LockedOuts, LocksOf, TakenBack, UnreadLock,
 };
 
 use super::Upstream;
@@ -39,6 +39,7 @@ impl Declining for Upstream {
             server: Some(ActedOn {
                 native: "jellyfin".to_owned(),
                 address: "https://media:8920".to_owned(),
+                locks: Some(LocksOf::Everybody),
             }),
         }))
     }

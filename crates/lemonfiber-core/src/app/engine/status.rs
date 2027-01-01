@@ -1,5 +1,6 @@
 //! What every service is doing, and what the stack amounts to.
 
+use super::super::at_work::Working;
 use super::super::Ctx;
 use crate::docker::{
     condition, condition_of_the_stack, survey_beside, undeclared_beside, Condition, Service, State,
@@ -33,12 +34,14 @@ pub(crate) async fn status(ctx: &Ctx, forms: &[String]) -> Result<StatusReport, 
             .collect()
     };
 
+    let working = Working::now(ctx);
     let containers = ctx
         .seams
         .engine
         .list(&ctx.settings.project)
         .await
         .map_err(|err| Box::new(err.problem()))?;
+    let working = working.or_now(ctx);
     // Surveyed whole and narrowed after, because which forms are up is a question
     // about every service they hold rather than about the ones asked after.
     let halted = super::halted::load(ctx);
@@ -48,6 +51,7 @@ pub(crate) async fn status(ctx: &Ctx, forms: &[String]) -> Result<StatusReport, 
     let waiting = crate::settings::run::waiting(ctx, &manifest, &installed);
     let beside = crate::app::plugins::beside_waiting(ctx, &manifest, &installed, &waiting);
     let mut everything = survey_beside(&manifest, &beside, &whole, &containers, &halted, supported);
+    working.on_their_way(&mut everything);
     shut_out(ctx, &manifest, &mut everything).await;
     let brought = brought(&manifest, supported, &beside, &everything);
     let active_forms: Vec<String> = brought.iter().map(|(form, _)| form.clone()).collect();
@@ -82,6 +86,7 @@ pub(crate) async fn status(ctx: &Ctx, forms: &[String]) -> Result<StatusReport, 
         waiting,
         marked,
         nonconforming: crate::app::plugins::nonconforming(ctx),
+        low: crate::space::run::low(ctx).await,
         condition,
         undeclared: undeclared_beside(&manifest, &beside.services, &containers, &halted)
             .into_iter()

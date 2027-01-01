@@ -58,7 +58,9 @@ async fn both_choices_are_one_entry_in_the_journal_and_one_undo_takes_both_back(
     );
 
     let stamp = set.first().map(|change| change.at);
-    let back = crate::app::putting_back::undo(&ctx, stamp).await;
+    let back =
+        crate::app::putting_back::undo(&ctx, stamp, &crate::app::putting_back::Agreed::Unasked)
+            .await;
 
     assert!(back.is_ok(), "{back:?}");
     assert_eq!(recorded(&at), None);
@@ -137,7 +139,7 @@ async fn an_answer_to_a_reading_with_less_going_along_names_signing_in() {
 
     assert_eq!(
         crate::agreement::differs(
-            &crate::wiring::run::offer(&alone, read.signing_in.as_deref()),
+            &crate::wiring::run::offer(&alone, read.signing_in.as_deref(), &read.restarts),
             &read.agreement,
             &crate::wiring::run::OFFERED
         ),

@@ -86,7 +86,15 @@ fn answered(outcome: &Outcome, json: bool) -> ExitCode {
 
 /// Put back what the last repair changed, or say what putting it back would do.
 async fn undone(ctx: &Ctx, json: bool) -> ExitCode {
-    match dispatch(Command::Undo { run: None }, ctx).await {
+    match dispatch(
+        Command::Undo {
+            run: None,
+            agreed: lemonfiber_core::app::putting_back::Agreed::Unasked,
+        },
+        ctx,
+    )
+    .await
+    {
         Ok(outcome) => answered(&outcome, json),
         Err(problem) => crate::complain(&problem),
     }

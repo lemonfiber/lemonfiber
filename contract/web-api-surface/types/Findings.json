@@ -6,6 +6,12 @@
       ],
       "required": true
     },
+    "active_unread": {
+      "type": [
+        "array[ref:Unread]"
+      ],
+      "required": false
+    },
     "edited": {
       "type": [
         "anyOf(null,ref:Edited)"

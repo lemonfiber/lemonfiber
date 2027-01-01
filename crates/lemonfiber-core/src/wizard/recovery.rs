@@ -183,6 +183,7 @@ pub fn described(change: &Change) -> String {
         Kind::Unqueued { .. } => "the drop of a stuck download".to_owned(),
         Kind::Cleaned { path, .. } => format!("the deletion of {path} by library cleanup"),
         Kind::Asked { kept, .. } => format!("the ask {kept}"),
+        Kind::Deleted { files } => format!("the deletion of the files of {}", files.title),
     }
 }
 

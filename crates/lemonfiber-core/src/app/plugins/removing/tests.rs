@@ -248,7 +248,7 @@ fn another_parts_files_are_named_in_a_services_own_directory_and_a_level_down() 
     assert!(
         back.noted
             .iter()
-            .all(|one| one.because.contains("files of kavita are in it")),
+            .all(|one| one.because.why().contains("files of kavita are in it")),
         "{:?}",
         back.noted
     );

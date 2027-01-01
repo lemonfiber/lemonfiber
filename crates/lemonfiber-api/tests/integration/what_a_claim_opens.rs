@@ -1,69 +1,88 @@
-//! Claiming an invitation at the door: the password the person chose set on the account
-//! the invitation names, and their session opened, or one refusal for every invitation
-//! that is not open.
+//! Claiming an invitation at the door: the decline service asked to set the password the
+//! person chose, and their session opened, or a refusal that says more than that no such
+//! invitation is open only to whoever holds its secret.
 
 use crate::door;
 use door::*;
-use lemonfiber_core::app::admitting::Remembered;
-use lemonfiber_fixtures::http::Answer as Reply;
+use lemonfiber_core::ports::service::{ClaimMade, ClaimedAt, Claiming, Claims};
+use lemonfiber_testing::guards::{with_decline, Decline};
 
-/// The claim token an invitation's join link carries.
-const CLAIM: &str = "the-claim-on-ana";
+/// The secret the links of Ana's invitation carry.
+const SECRET: &str = "the-claim-on-ana";
 
-/// Its SHA-256, as the record of offers keeps it.
-const CLAIM_HASHED: &str = "4937ceb5cd32fb8486f0e47e678405b43c5893c216c71e1aa81ac11be22a0ddf";
+/// Its SHA-256, as the record of offers and the decline service keep it.
+const HASHED: &str = "4937ceb5cd32fb8486f0e47e678405b43c5893c216c71e1aa81ac11be22a0ddf";
 
-/// Ana's account, nobody having set its password yet.
-fn unclaimed() -> Vec<Member> {
-    vec![media::member("a7f3", "ana", false)]
-}
-
-/// A media server holding `household`, answering the first password set on an account
-/// with `claim`.
-fn holding(household: &[Member], claim: Reply) -> Arc<Fake> {
+/// A media server holding Ana's account, signing her in where `recognises`.
+fn holding(recognises: bool) -> Arc<Fake> {
+    let whoever = if recognises {
+        recognised()
+    } else {
+        unrecognised()
+    };
     Fake::by_path(vec![
-        (media::identity("household"), media::answered(&household)),
-        (media::identity("claim"), claim),
-        (media::identity("whoever"), recognised()),
+        (media::identity("household"), media::answered(&household())),
+        (media::identity("whoever"), whoever),
         (media::identity("standing"), standing()),
     ])
 }
 
-/// A stack named `named` over `transport`, seeded, with Ana's invitation on record and
-/// claimable by [`CLAIM`] until long after the stopped clock.
-fn offered(named: &str, transport: Arc<Fake>) -> Ctx {
-    let ctx = a_stack(named, transport);
-    seeded(&ctx);
+/// Where a stack keeps its record of offers.
+fn offers_at(ctx: &Ctx) -> PathBuf {
     let Some(env) = ctx.settings.env_file.as_deref() else {
         unreachable!("a stack built here has an env file")
     };
-    let record = format!(
-        r#"{{"a7f3":{{"offered":"2023-11-14T00:00:00Z","lapses":"2999-01-01T00:00:00Z","claim":"{CLAIM_HASHED}"}}}}"#
-    );
-    let Ok(()) = fs::write(env.with_file_name("invitations.json"), record) else {
+    env.with_file_name("invitations.json")
+}
+
+/// A stack named `named` over `transport`, seeded, keeping `offers` as its record of them.
+fn keeping_offers(named: &str, transport: Arc<Fake>, offers: &str) -> Ctx {
+    let ctx = a_stack(named, transport);
+    seeded(&ctx);
+    let Ok(()) = fs::write(offers_at(&ctx), offers) else {
         unreachable!("a scratch directory can be written")
     };
     ctx
 }
 
-/// A claim as the app sends it.
-fn claiming(password: &str, claim: &str) -> String {
+/// The record holding Ana's invitation, claimable by [`SECRET`].
+fn invited() -> String {
     format!(
-        "{{\"name\":\"Ana\",\"password\":{},\"claim\":{}}}",
-        serde_json::json!(password),
-        serde_json::json!(claim)
+        r#"{{"format":2,"offers":{{"a7f3":{{"offered":"2023-11-14T00:00:00Z","lapses":"2999-01-01T00:00:00Z","claim":"{HASHED}"}}}}}}"#
     )
 }
 
-async fn claimed(router: axum::Router, password: &str, claim: &str) -> door::Answer {
-    asked(
-        router,
-        "POST",
-        SESSION,
-        &from_here(),
-        &claiming(password, claim),
-    )
-    .await
+/// The record holding no invitation.
+fn no_offers() -> String {
+    media::on_offer(&serde_json::json!({}))
+}
+
+/// The claim made with [`SECRET`], to its end where `finished`.
+fn made(finished: bool) -> Claims {
+    Claims {
+        claims: vec![ClaimMade {
+            token: HASHED.to_owned(),
+            account: "a7f3".to_owned(),
+            name: "ana".to_owned(),
+            at: 1,
+            by: ClaimedAt::Page,
+            finished,
+        }],
+        codes: Vec::new(),
+    }
+}
+
+/// What the door answers `name` choosing `password` with `secret`, and the code it does so
+/// under.
+async fn chosen(ctx: &Ctx, name: &str, password: &str, secret: &str) -> (door::Answer, String) {
+    let (router, _) = door_over(ctx);
+    let sent = serde_json::json!({ "name": name, "password": password, "claim": secret });
+    let answer = asked(router, "POST", SESSION, &from_here(), &sent.to_string()).await;
+    let code = serde_json::from_str::<serde_json::Value>(&answer.body)
+        .ok()
+        .and_then(|said| said.pointer("/data/code")?.as_str().map(str::to_owned))
+        .unwrap_or_default();
+    (answer, code)
 }
 
 /// A password one character shorter than the least the core takes, built rather than
@@ -72,28 +91,41 @@ fn too_short() -> String {
     ('a'..='z').take(credential::LEAST - 1).collect()
 }
 
-/// Whether the media server was asked to set a password.
-fn set_a_password(transport: &Fake) -> bool {
-    !media::asked(&transport.requests(), "claim").is_empty()
-}
-
-fn the_code(body: &str) -> String {
-    serde_json::from_str::<serde_json::Value>(body)
-        .ok()
-        .and_then(|said| said.pointer("/data/code")?.as_str().map(str::to_owned))
-        .unwrap_or_default()
+/// The code Ana's claim with [`SECRET`] is refused under where `decline` makes it and the
+/// media server signs her in where `recognises`, empty where it opens a session.
+async fn refused_under(named: &str, decline: Decline, recognises: bool) -> String {
+    let ctx = keeping_offers(named, holding(recognises), &invited());
+    let (answer, code) = chosen(
+        &with_decline(ctx, &Arc::new(decline)),
+        "Ana",
+        &hers(),
+        SECRET,
+    )
+    .await;
+    assert_eq!(
+        code.is_empty(),
+        !session(&answer.body).is_empty(),
+        "{}",
+        answer.body
+    );
+    code
 }
 
 #[tokio::test]
-async fn a_claim_on_an_open_invitation_sets_the_password_and_opens_a_session() {
-    let transport = holding(&unclaimed(), media::answered(&true));
-    let ctx = offered("claim-opens", transport.clone());
+async fn a_claim_on_an_open_invitation_opens_a_session_under_the_accounts_own_name() {
+    let transport = holding(true);
+    let decline = Arc::new(Decline::default().claiming(Claiming::Claimed, Claims::default()));
+    let ctx = with_decline(
+        keeping_offers("claim-opens", transport.clone(), &invited()),
+        &decline,
+    );
     let (router, admitting) = door_over(&ctx);
+    let sent = serde_json::json!({ "name": "ANA", "password": hers(), "claim": SECRET });
 
-    let answer = claimed(router, &hers(), CLAIM).await;
+    let answer = asked(router, "POST", SESSION, &from_here(), &sent.to_string()).await;
 
     assert_eq!(answer.status, StatusCode::OK, "{}", answer.body);
-    assert!(set_a_password(&transport));
+    assert_eq!(decline.presented(), vec![SECRET.to_owned()]);
     let Some(token) = Token::mint(&Chance::exactly(Some(vec![b'q'; 32]))) else {
         unreachable!("bytes of the minting width mint a token")
     };
@@ -103,42 +135,86 @@ async fn a_claim_on_an_open_invitation_sets_the_password_and_opens_a_session() {
             .await,
         Knocking::Known(Caller::Member("a7f3".to_owned()))
     );
-    let Some(env) = ctx.settings.env_file.as_deref() else {
-        unreachable!("a stack built here has an env file")
-    };
-    let record = fs::read_to_string(env.with_file_name("invitations.json")).unwrap_or_default();
+    assert!(answer.body.contains("\"ana\""), "{}", answer.body);
     assert!(
-        !record.contains(CLAIM_HASHED),
-        "the claim was not spent: {record}"
+        ["claim", "allow", "claimable", "reset"]
+            .iter()
+            .all(|operation| media::asked(&transport.requests(), operation).is_empty()),
+        "the core changed the account itself"
     );
 }
 
+/// Whoever does not hold the invitation's secret is answered the same whether the name they
+/// give is somebody's or nobody's, and whether that somebody was invited, used it, or never
+/// was; and nothing is asked in their name.
 #[tokio::test]
-async fn a_token_the_invitation_does_not_carry_is_refused_and_sets_nothing() {
-    let transport = holding(&unclaimed(), media::answered(&true));
-    let ctx = offered("claim-opening-guessed", transport.clone());
-    let (router, _) = door_over(&ctx);
+async fn whoever_holds_no_secret_learns_nothing_of_who_is_here() {
+    let mut said = Vec::new();
+    for (named, offers, claims) in [
+        ("claim-guess-open", invited(), Claims::default()),
+        ("claim-guess-used", no_offers(), made(true)),
+        ("claim-guess-none", no_offers(), Claims::default()),
+    ] {
+        for name in ["ana", "nobody", ""] {
+            let decline = Arc::new(Decline::default().claiming(Claiming::Claimed, claims.clone()));
+            let ctx = with_decline(keeping_offers(named, holding(true), &offers), &decline);
 
-    let answer = claimed(router, &hers(), "a-guess").await;
+            let (answer, code) = chosen(&ctx, name, &hers(), "a-guess").await;
 
-    assert_eq!(answer.status, StatusCode::UNAUTHORIZED, "{}", answer.body);
-    assert_eq!(the_code(&answer.body), "ADMIT-13");
-    assert!(session(&answer.body).is_empty());
-    assert!(!set_a_password(&transport));
+            assert_eq!(code, "ADMIT-13");
+            assert!(decline.presented().is_empty());
+            said.push((answer.status, answer.body));
+        }
+    }
+    said.dedup();
+    assert_eq!(said.len(), 1, "{said:?}");
+}
+
+/// The secret opens the account it was made for and no other, whatever name comes with it.
+#[tokio::test]
+async fn a_secret_offered_under_another_name_claims_nothing() {
+    let decline = Arc::new(Decline::default().claiming(Claiming::Claimed, Claims::default()));
+    let ctx = with_decline(
+        keeping_offers("claim-other-name", holding(true), &invited()),
+        &decline,
+    );
+
+    let (_, code) = chosen(&ctx, "bo", &hers(), SECRET).await;
+
+    assert_eq!(code, "ADMIT-13");
+    assert!(decline.presented().is_empty());
+}
+
+/// Somebody holding the secret is told that it was used, though the offer has gone from the
+/// record since.
+#[tokio::test]
+async fn an_invitation_already_used_says_so_to_whoever_holds_its_secret() {
+    for (named, finished) in [("claim-used", true), ("claim-begun", false)] {
+        let decline = Decline::default().claiming(Claiming::NotOpen, made(finished));
+        let ctx = with_decline(
+            keeping_offers(named, holding(true), &no_offers()),
+            &Arc::new(decline),
+        );
+
+        let (answer, code) = chosen(&ctx, "Ana", &hers(), SECRET).await;
+
+        assert_eq!(code, "ADMIT-21");
+        assert_eq!(answer.status, StatusCode::UNAUTHORIZED);
+        assert!(session(&answer.body).is_empty());
+    }
 }
 
 /// A password shorter than the least the core takes is refused before anything is
-/// asked of the media server, naming that least.
+/// asked, naming that least.
 #[tokio::test]
-async fn a_short_password_is_refused_before_the_media_server_is_asked() {
-    let transport = holding(&unclaimed(), media::answered(&true));
-    let ctx = offered("claim-short", transport.clone());
-    let (router, _) = door_over(&ctx);
+async fn a_short_password_is_refused_before_anything_is_asked() {
+    let transport = holding(true);
+    let ctx = keeping_offers("claim-short", transport.clone(), &invited());
 
-    let answer = claimed(router, &too_short(), CLAIM).await;
+    let (answer, code) = chosen(&ctx, "Ana", &too_short(), SECRET).await;
 
     assert_eq!(answer.status, StatusCode::BAD_REQUEST, "{}", answer.body);
-    assert_eq!(the_code(&answer.body), "ADMIT-14");
+    assert_eq!(code, "ADMIT-14");
     assert!(
         answer
             .body
@@ -150,92 +226,88 @@ async fn a_short_password_is_refused_before_the_media_server_is_asked() {
 }
 
 #[tokio::test]
-async fn an_account_somebody_already_claimed_is_not_claimed_again() {
-    let transport = holding(&household(), media::answered(&true));
-    let ctx = offered("claim-taken", transport.clone());
-    let (router, _) = door_over(&ctx);
+async fn each_thing_that_comes_of_a_claim_is_answered_under_its_own_code() {
+    for (named, claiming, code) in [
+        ("claim-said-claimed", Claiming::Claimed, ""),
+        ("claim-said-used", Claiming::Used, "ADMIT-21"),
+        ("claim-said-closed", Claiming::NotOpen, "ADMIT-13"),
+        (
+            "claim-said-short",
+            Claiming::TooShort { least: 12 },
+            "ADMIT-14",
+        ),
+        ("claim-said-unchanged", Claiming::Unchanged, "ADMIT-23"),
+    ] {
+        let decline = Decline::default().claiming(claiming, Claims::default());
 
-    let answer = claimed(router, &hers(), CLAIM).await;
-
-    assert_eq!(answer.status, StatusCode::UNAUTHORIZED, "{}", answer.body);
-    assert_eq!(the_code(&answer.body), "ADMIT-13");
-    assert!(!set_a_password(&transport));
+        assert_eq!(refused_under(named, decline, true).await, code, "{named}");
+    }
 }
 
-/// The media server setting no password is an account that is claimed or switched off by
-/// the time the claim reaches it: refused, and the claim kept.
+/// A password that was set and a session that did not come of it is never said to be a
+/// password that was not set.
 #[tokio::test]
-async fn an_account_the_media_server_will_not_sign_in_empty_is_refused() {
-    let transport = holding(&unclaimed(), media::answered(&false));
-    let ctx = offered("claim-closed", transport.clone());
-    let (router, _) = door_over(&ctx);
+async fn a_claim_that_took_and_opened_no_session_says_the_password_stands() {
+    let decline = Decline::default().claiming(Claiming::Claimed, Claims::default());
 
-    let answer = claimed(router, &hers(), CLAIM).await;
-
-    assert_eq!(answer.status, StatusCode::UNAUTHORIZED, "{}", answer.body);
-    assert!(session(&answer.body).is_empty());
-    let Some(env) = ctx.settings.env_file.as_deref() else {
-        unreachable!("a stack built here has an env file")
-    };
-    let record = fs::read_to_string(env.with_file_name("invitations.json")).unwrap_or_default();
-    assert!(record.contains(CLAIM_HASHED), "{record}");
-}
-
-/// A media server that cannot be asked is said as that, not as an invitation that is
-/// closed, so nobody is sent to ask for a new one.
-#[tokio::test]
-async fn a_household_that_cannot_be_read_claims_nothing() {
-    let transport = Fake::by_path(vec![(media::identity("household"), media::refusing())]);
-    let ctx = offered("claim-unread", transport.clone());
-    let (router, _) = door_over(&ctx);
-
-    let answer = claimed(router, &hers(), CLAIM).await;
-
-    assert_eq!(answer.status, StatusCode::FORBIDDEN, "{}", answer.body);
-    assert_eq!(the_code(&answer.body), "ADMIT-7");
-    assert!(!set_a_password(&transport));
-}
-
-/// A password the media server will not take is said as the media server not
-/// answering, and the claim is kept for another try.
-#[tokio::test]
-async fn a_password_the_media_server_will_not_take_keeps_the_claim() {
-    let transport = holding(&unclaimed(), media::refusing());
-    let ctx = offered("claim-refused", transport.clone());
-    let (router, _) = door_over(&ctx);
-
-    let answer = claimed(router, &hers(), CLAIM).await;
-
-    assert_eq!(answer.status, StatusCode::FORBIDDEN, "{}", answer.body);
-    assert_eq!(the_code(&answer.body), "ADMIT-7");
-    let Some(env) = ctx.settings.env_file.as_deref() else {
-        unreachable!("a stack built here has an env file")
-    };
-    let record = fs::read_to_string(env.with_file_name("invitations.json")).unwrap_or_default();
-    assert!(record.contains(CLAIM_HASHED), "{record}");
-}
-
-/// A household handed to the door keeps no record of what it offered, so nothing it
-/// holds is claimable and nothing is spent.
-#[tokio::test]
-async fn a_household_keeping_no_record_offers_no_claim() {
-    let at: Arc<dyn Household> = Recognising::knowing("a7f3");
-    let ctx = crate::idle::ctx();
-
-    assert!(!at.offers_claim(&ctx, "a7f3", CLAIM).await);
-    at.claim_spent(&ctx, "a7f3");
-}
-
-/// A household kept for a while asks the stack's own record about a claim each time.
-#[tokio::test]
-async fn a_household_kept_for_a_while_asks_the_record_about_a_claim() {
-    let ctx = offered(
-        "claim-remembered",
-        holding(&unclaimed(), media::answered(&true)),
+    assert_eq!(
+        refused_under("claim-unopened", decline, false).await,
+        "ADMIT-21"
     );
-    let kept = Remembered::over(Arc::new(Stacked));
+}
 
-    assert!(kept.offers_claim(&ctx, "a7f3", CLAIM).await);
-    kept.claim_spent(&ctx, "a7f3");
-    assert!(!kept.offers_claim(&ctx, "a7f3", CLAIM).await);
+/// A claim whose answer never came is looked up: made, it opens the session it was for; not
+/// made, or nobody saying, it is not known.
+#[tokio::test]
+async fn a_claim_whose_answer_never_came_is_looked_up_and_never_guessed() {
+    let unheard = |claims: Claims| {
+        Decline::default()
+            .claiming(Claiming::Claimed, claims)
+            .refusing(&["claim"])
+    };
+
+    assert_eq!(
+        refused_under("claim-unheard-made", unheard(made(true)), true).await,
+        ""
+    );
+    assert_eq!(
+        refused_under("claim-unheard-not-made", unheard(Claims::default()), true).await,
+        "ADMIT-23"
+    );
+    assert_eq!(
+        refused_under(
+            "claim-unheard-unsaid",
+            unheard(made(true)).refusing(&["claims"]),
+            true
+        )
+        .await,
+        "ADMIT-23"
+    );
+}
+
+/// Where the service, the record or the media server cannot be asked, that is said, and not
+/// that the invitation is closed, so nobody is sent to ask for a new one.
+#[tokio::test]
+async fn what_cannot_be_asked_is_never_said_to_be_closed() {
+    let silent = Fake::by_path(vec![(media::identity("household"), media::refusing())]);
+    let willing = || Decline::default().claiming(Claiming::Claimed, Claims::default());
+    let without_the_service = keeping_offers("claim-no-service", holding(true), &invited());
+    let unread = with_decline(
+        keeping_offers("claim-no-record", holding(true), "[7]"),
+        &Arc::new(willing()),
+    );
+    let no_server = with_decline(
+        keeping_offers("claim-no-server", silent, &invited()),
+        &Arc::new(willing()),
+    );
+    let unsaid = with_decline(
+        keeping_offers("claim-unsaid", holding(true), &no_offers()),
+        &Arc::new(willing().refusing(&["claims"])),
+    );
+    for ctx in [without_the_service, unread, no_server, unsaid] {
+        let (answer, code) = chosen(&ctx, "Ana", &hers(), SECRET).await;
+
+        assert_eq!(code, "ADMIT-23", "{}", answer.body);
+        assert_eq!(answer.status, StatusCode::SERVICE_UNAVAILABLE);
+    }
 }

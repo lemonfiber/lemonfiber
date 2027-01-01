@@ -164,6 +164,7 @@ fn the_keys() -> Vec<Outcome> {
         Outcome::Minted(Minted {
             name: "ha".to_owned(),
             scope: "act".to_owned(),
+            logs: Some("It reads the logs.".to_owned()),
             purpose: Purpose::HomeAssistant,
             secret,
             address: Some("https://den.local:8443".to_owned()),
@@ -173,6 +174,7 @@ fn the_keys() -> Vec<Outcome> {
         Outcome::KeyClaim(Claimed {
             name: "camera".to_owned(),
             scope: "read".to_owned(),
+            logs: Some("It reads the logs.".to_owned()),
             purpose: Purpose::Other,
             link: format!("lemonfiber://key?claim=lfc_{}", "7".repeat(64)),
             lapses: Instant::from_seconds(1_791_180_600),
@@ -408,6 +410,8 @@ fn a_member_removed() -> Outcome {
         revoked: lemonfiber_core::model::Revoked::Nothing,
         watch_history: "Their watch history goes with the account, and cannot be got back."
             .to_owned(),
+        own_account: None,
+        taken_out: lemonfiber_core::ports::service::TakenOut::NotKnown,
         findings: Vec::new(),
     })
 }
@@ -426,6 +430,7 @@ fn a_status() -> StatusReport {
         waiting: Vec::new(),
         marked: Vec::new(),
         nonconforming: Vec::new(),
+        low: Vec::new(),
     }
 }
 
@@ -434,7 +439,6 @@ fn an_invitation() -> Outcome {
     Outcome::Invitation(lemonfiber_core::model::Invitation {
         name: "ana".to_owned(),
         address: "http://a-machine.local:8096".to_owned(),
-        decline: None,
         join: None,
         unjoinable: None,
         caution: None,
@@ -588,6 +592,7 @@ fn a_removal() -> lemonfiber_core::uninstall::Uninstall {
                 name: "A.Show.S01E01".to_owned(),
                 progress: 94,
             }],
+            coming_unread: Vec::new(),
             outside: vec![lemonfiber_core::uninstall::Outside {
                 what: "Docker itself".to_owned(),
                 why: "lemonfiber runs on it and did not install it".to_owned(),

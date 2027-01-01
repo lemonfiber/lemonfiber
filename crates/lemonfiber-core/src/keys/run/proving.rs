@@ -210,9 +210,7 @@ fn answered(proved: Result<bool, std::time::Duration>) -> Result<Option<String>,
 }
 
 fn not_yours() -> Box<Problem> {
-    let refused = crate::app::admitting::Caller::not_yours();
-    Box::new(Problem {
-        summary: "Device keys are the operator's, and only theirs.".to_owned(),
-        ..*refused
-    })
+    let mut refused = crate::app::admitting::Caller::not_yours();
+    "Device keys are the operator's, and only theirs.".clone_into(&mut refused.summary);
+    refused
 }

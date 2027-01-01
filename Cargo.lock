@@ -1816,6 +1816,7 @@ name = "lemonfiber-adapters"
 version = "0.19.2"
 dependencies = [
  "async-trait",
+ "axum",
  "base64 0.23.1",
  "bollard",
  "futures-util",
@@ -1824,6 +1825,7 @@ dependencies = [
  "lemonfiber-error",
  "lemonfiber-fixtures",
  "lemonfiber-outward",
+ "lemonfiber-pinned",
  "lemonfiber-platform",
  "lemonfiber-ports",
  "lemonfiber-random",
@@ -2103,6 +2105,7 @@ dependencies = [
  "lemonfiber-error",
  "lemonfiber-manifest",
  "lemonfiber-platform",
+ "lemonfiber-words",
  "regex",
  "regex-syntax",
  "ring",

@@ -18,7 +18,7 @@ fn a_refused_replacement_leaves_the_existing_credential_in_force() {
     let stopped = Rotation::stopped(
         "Indexer API key",
         Settled::Refused {
-            detail: "the indexer refused it".to_owned(),
+            detail: "the indexer refused it".into(),
         },
     );
 
@@ -87,7 +87,7 @@ fn a_consumer_waiting_on_one_more_step_counts_as_carrying_the_replacement() {
     }
     .carried());
     assert!(!Reach::Failed {
-        detail: "did not answer".to_owned()
+        detail: "did not answer".into()
     }
     .carried());
 }
@@ -120,11 +120,13 @@ fn a_key_the_service_replaced_that_did_not_answer_kept_nothing_and_failed() {
 
 #[test]
 fn an_outcome_says_its_own_words_where_it_has_any() {
-    let said = |settled: Settled| settled.detail().map(ToOwned::to_owned);
+    let said = |settled: Settled| settled.detail();
     let words = || "the words".to_owned();
 
     for settled in [
-        Settled::Refused { detail: words() },
+        Settled::Refused {
+            detail: words().into(),
+        },
         Settled::Unproven { detail: words() },
         Settled::ReplacedUnproven { detail: words() },
         Settled::Elsewhere { detail: words() },

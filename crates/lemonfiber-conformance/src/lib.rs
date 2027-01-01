@@ -18,5 +18,6 @@ pub mod recording;
 mod judging;
 
 pub use judging::{
-    judged, judged_now, owed, recording_of, Judged, Owed, Speaker, Verdict, ASKED_WITH, RECORDINGS,
+    judged, judged_now, owed, recording_of, Judged, Owed, Speaker, Stated, Verdict, ASKED_WITH,
+    LEFT, RECORDINGS,
 };

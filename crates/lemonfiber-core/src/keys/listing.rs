@@ -17,6 +17,10 @@ pub struct Minted {
     pub name: String,
     /// What it admits: `read`, `act` or `member:<name>`.
     pub scope: String,
+    /// What it reads of the services' logs, in one sentence. Absent for a member's key, which
+    /// reads none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub logs: Option<String>,
     /// What the minter said it is for.
     pub purpose: Purpose,
     /// The secret, sent in `X-Lemonfiber-Token`. It is not shown again.

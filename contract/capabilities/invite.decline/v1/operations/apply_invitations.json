@@ -31,7 +31,7 @@
                 "description": "One invitation the service may decline.",
                 "properties": {
                   "account": {
-                    "description": "The media server's id for the account made for it.",
+                    "description": "The media server's id for its account.",
                     "type": "string"
                   },
                   "code": {
@@ -45,6 +45,11 @@
                     "minimum": 0,
                     "type": "integer"
                   },
+                  "keep": {
+                    "description": "Whether the account stays where the invitation lapses: it was there before one, so it is\nswitched off and never removed.",
+                    "type": "boolean",
+                    "x-lemonfiber-since": 2
+                  },
                   "lapses": {
                     "description": "When it lapses, in seconds since the Unix epoch.",
                     "format": "uint64",
@@ -56,12 +61,8 @@
                     "type": "string"
                   },
                   "sealed": {
-                    "description": "The password the account holds until somebody chooses one, sealed under the\ninvitation's secret as [`crate::sealing::seal`] writes it; none where the core made it\nnone.",
-                    "type": [
-                      "string",
-                      "null"
-                    ],
-                    "x-lemonfiber-since": 1
+                    "description": "The password the account holds until somebody chooses one, sealed under the\ninvitation's secret as [`crate::sealing::seal`] writes it.",
+                    "type": "string"
                   },
                   "token": {
                     "description": "The SHA-256 of its decline token, in lower-case hexadecimal.",
@@ -73,17 +74,26 @@
                   "account",
                   "name",
                   "issued",
-                  "lapses"
+                  "lapses",
+                  "sealed"
                 ],
                 "type": "object"
               },
               "Invitations": {
                 "additionalProperties": false,
-                "description": "Every invitation the service may act on, and how it tells a claimed account.",
+                "description": "Every invitation the service may act on.",
                 "properties": {
                   "claimed": {
-                    "$ref": "#/$defs/Claimed",
-                    "description": "How the running media server tells a claimed account."
+                    "anyOf": [
+                      {
+                        "$ref": "#/$defs/Claimed"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "How the running media server tells a claimed account. A service that speaks minor `2` is\ntold it or not; one below is always told.",
+                    "x-lemonfiber-optional-since": 2
                   },
                   "invitations": {
                     "description": "Every invitation, open or lapsed.",
@@ -104,7 +114,6 @@
                   }
                 },
                 "required": [
-                  "claimed",
                   "invitations"
                 ],
                 "type": "object"

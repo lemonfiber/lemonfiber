@@ -40,7 +40,7 @@ fn each_preset_states_a_size_and_a_transcoding_consequence() {
         } = preset.consequence();
         assert!(!resolution.is_empty());
         assert!(
-            size_per_hour.contains("GB"),
+            size_per_hour.contains("iB per hour"),
             "{size_per_hour} names no size"
         );
         assert!(!transcoding.is_empty());

@@ -26,6 +26,10 @@ fn a_scope_is_written_the_way_it_is_asked_for() {
     assert_eq!(member.written(), "member:alice");
     assert_eq!(member.member(), Some("a1b2"));
     assert_eq!(Scope::Act.member(), None);
+    assert_eq!(member.logs(), None);
+    for scope in [Scope::Read, Scope::Act] {
+        assert!(scope.logs().is_some_and(|said| said.contains("every line")));
+    }
 }
 
 #[test]

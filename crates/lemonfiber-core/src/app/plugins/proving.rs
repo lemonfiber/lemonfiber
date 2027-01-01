@@ -26,6 +26,7 @@ mod declaring;
 mod healthy;
 mod inside;
 mod owed;
+mod quoting;
 mod readying;
 mod restarting;
 mod waiting;
@@ -35,6 +36,7 @@ pub(super) use asking::answering;
 pub(super) use healthy::passed;
 pub(super) use inside::asked_inside;
 pub(crate) use owed::{held_back, held_but_owed, owed};
+pub(super) use quoting::said;
 use readying::{pulled, readied};
 
 use std::path::Path;
@@ -246,7 +248,9 @@ pub(crate) async fn asked(
         .filter(|placed| !placed.speaks.is_empty());
     for (placed, stated) in speaking.zip(stated.iter_mut().skip(manifest.proofs.len())) {
         if !held.contains(&placed.service) {
-            stated.came_to = Some(spoken(ctx, stack, installed, placed, deadline).await);
+            let came_to = spoken(ctx, stack, installed, placed, deadline).await;
+            stated.said = said(ctx, &placed.service, &came_to).await;
+            stated.came_to = Some(came_to);
         }
     }
     let reached = crate::plugin::answering(
@@ -341,10 +345,7 @@ pub(super) async fn conforming(
             }
             (Err(why), _) if ctx.seams.clock.now() >= deadline => {
                 return Err(Verdict::Unproven {
-                    why: format!(
-                        "{why}{}",
-                        crate::app::engine::standing(ctx, &placed.service).await
-                    ),
+                    why: crate::app::engine::stands(ctx, &placed.service, &why).await,
                 })
             }
             (_, Err(why)) if ctx.seams.clock.now() >= deadline => {
@@ -364,10 +365,7 @@ async fn departing(
     (installed, placed): (&Installed, &crate::plugin::Placed),
     about: &lemonfiber_contract::adapter::About,
 ) -> Vec<String> {
-    let mut faults: Vec<String> =
-        lemonfiber_plugin::conformance::departs(&placed.speaks, &about.speaks)
-            .into_iter()
-            .collect();
+    let mut faults = lemonfiber_plugin::conformance::departs(&placed.speaks, &placed.offers, about);
     faults.extend(crate::plugin::unlisted(
         about,
         placed,

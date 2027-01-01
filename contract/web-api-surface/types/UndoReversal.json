@@ -1,5 +1,11 @@
 {
   "fields": {
+    "deletes": {
+      "type": [
+        "array[ref:UndoDeleting]"
+      ],
+      "required": false
+    },
     "ended": {
       "type": [
         "array[ref:CredentialGrantEnded]"
@@ -21,6 +27,12 @@
     "noted": {
       "type": [
         "array[ref:UndoNoted]"
+      ],
+      "required": false
+    },
+    "offer": {
+      "type": [
+        "null|string"
       ],
       "required": false
     },

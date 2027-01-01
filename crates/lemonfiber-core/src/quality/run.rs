@@ -315,7 +315,7 @@ pub(crate) fn music_choice(format: Format) -> MusicChoice {
         format: format.label().to_owned(),
         means: format.means().to_owned(),
         targets: consequence.format.to_owned(),
-        size_per_hour: consequence.size_per_hour.to_owned(),
+        size_per_hour: consequence.size_per_hour,
         note: consequence.note.to_owned(),
     }
 }
@@ -329,7 +329,7 @@ fn choice(scope: &str, preset: Preset, playback: Playback) -> PresetChoice {
         preset: preset.label().to_owned(),
         means: preset.means().to_owned(),
         resolution: consequence.resolution.to_owned(),
-        size_per_hour: consequence.size_per_hour.to_owned(),
+        size_per_hour: consequence.size_per_hour,
         transcoding: consequence.transcoding.to_owned(),
         needs_transcoding_here: warn_before_confirming(preset, playback).is_some(),
     }

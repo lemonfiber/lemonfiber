@@ -144,6 +144,7 @@ async fn each_way_a_client_is_not_handed_the_login_is_told_apart() {
         &Provided::default().failing(|| Failure::Unsupported {
             service: "sabnzbd-adapter".to_owned(),
             detail: "an older adapter".to_owned(),
+            behind: None,
         }),
         &a_login(),
         ADDED,
@@ -295,7 +296,7 @@ async fn a_client_reading_back_another_account_is_reported_not_updated() {
     let reached = propagated(&ctx, &fillers(&ctx)).await;
 
     assert!(
-        matches!(reached.first().map(|one| &one.reach), Some(Reach::Failed { detail }) if detail.contains(":119")),
+        matches!(reached.first().map(|one| &one.reach), Some(Reach::Failed { detail }) if detail.why().contains(":119")),
         "{reached:?}"
     );
 }
@@ -309,7 +310,7 @@ async fn a_client_nothing_here_can_ask_is_reported_not_updated() {
 
     assert!(matches!(found.as_slice(), [one] if matches!(one.reached, Reached::Unanswered)));
     assert!(
-        matches!(reached.first().map(|one| &one.reach), Some(Reach::Failed { detail }) if detail.contains("could not be asked")),
+        matches!(reached.first().map(|one| &one.reach), Some(Reach::Failed { detail }) if detail.why().contains("could not be asked")),
         "{reached:?}"
     );
 }
@@ -381,9 +382,9 @@ async fn an_unapproved_third_party_usenet_client_is_never_handed_the_login_and_i
     assert!(!http.asked_for(usenet::operation("set_provider")));
     assert!(
         matches!(reached.first().map(|one| &one.reach), Some(Reach::Failed { detail })
-            if detail.contains("third-party plugin")
-                && detail.contains("lemonfiber credentials grant sabnzbd USENET_PASS")
-                && !detail.contains("the-password")),
+            if detail.why().contains("third-party plugin")
+                && detail.why().contains("lemonfiber credentials grant sabnzbd USENET_PASS")
+                && !detail.why().contains("the-password")),
         "{reached:?}"
     );
 }
@@ -580,7 +581,7 @@ async fn an_unmanaged_client_is_handed_no_login_and_reported_not_updated() {
     assert!(
         matches!(reached.as_slice(), [one] if one.consumer == "SABnzbd, the Usenet client"
             && matches!(&one.reach, Reach::Failed { detail }
-                if detail == crate::unmanaged::UNWRITTEN)),
+                if detail.why() == crate::unmanaged::UNWRITTEN)),
         "{reached:?}"
     );
     assert!(http.requests().is_empty(), "{:?}", http.requests());

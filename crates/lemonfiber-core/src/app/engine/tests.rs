@@ -258,8 +258,9 @@ async fn a_rehearsed_start_takes_nothing_away() {
 
 mod left_over;
 mod listening;
+mod rendered;
 mod severed;
-mod sweeping;
+pub(super) mod sweeping;
 mod taken_out;
 mod unfenced;
 

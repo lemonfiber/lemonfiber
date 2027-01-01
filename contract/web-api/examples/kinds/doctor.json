@@ -432,6 +432,68 @@
         }
       },
       {
+        "category": "credentials",
+        "check": "credentials.unfiled",
+        "origin": {
+          "origin": "bundled"
+        },
+        "title": "Credentials in the settings file",
+        "verdict": {
+          "note": "the settings file holds none",
+          "outcome": "pass"
+        }
+      },
+      {
+        "category": "credentials",
+        "check": "credentials.sharing-a-name",
+        "origin": {
+          "origin": "bundled"
+        },
+        "title": "Credentials that would share a name",
+        "verdict": {
+          "note": "each service's are kept under names of its own",
+          "outcome": "pass"
+        }
+      },
+      {
+        "category": "services",
+        "check": "services.locked-out",
+        "origin": {
+          "origin": "bundled"
+        },
+        "service": "decline",
+        "service_name": "Decline service",
+        "title": "Accounts locked after wrong passwords",
+        "verdict": {
+          "outcome": "skipped",
+          "reason": "the engine names no container of the service that lets a locked account in again, so it cannot be asked which are locked"
+        }
+      },
+      {
+        "category": "services",
+        "check": "services.open-accounts",
+        "origin": {
+          "origin": "bundled"
+        },
+        "title": "Accounts that open without a password",
+        "verdict": {
+          "outcome": "skipped",
+          "reason": "there is no media server to ask who is in the household"
+        }
+      },
+      {
+        "category": "services",
+        "check": "services.owed-right",
+        "origin": {
+          "origin": "bundled"
+        },
+        "title": "Administrators a reset left without their right",
+        "verdict": {
+          "note": "no reset left anybody without it",
+          "outcome": "pass"
+        }
+      },
+      {
         "category": "services",
         "check": "services.waiting",
         "onset": 1893456000,
@@ -465,6 +527,30 @@
         "title": "Your credentials a third-party plugin is not handed",
         "verdict": {
           "note": null,
+          "outcome": "pass"
+        }
+      },
+      {
+        "category": "services",
+        "check": "services.standing",
+        "origin": {
+          "origin": "bundled"
+        },
+        "title": "Services on their feet",
+        "verdict": {
+          "note": null,
+          "outcome": "pass"
+        }
+      },
+      {
+        "category": "storage",
+        "check": "storage.services-space",
+        "origin": {
+          "origin": "bundled"
+        },
+        "title": "Free space for the services' own files",
+        "verdict": {
+          "note": "3.0 TiB free at /srv/lemonfiber/stack/config",
           "outcome": "pass"
         }
       },

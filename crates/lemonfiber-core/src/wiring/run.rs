@@ -139,7 +139,8 @@ async fn substituting(
         (&held, &chosen),
     );
     let signing_in = signing_in(ctx, &manifest, &installed, (&filling.capability, &chosen));
-    let standing = offer(&substitution, signing_in.as_deref());
+    let restarts = started_again(ctx, (&manifest, &installed), &chosen, &substitution).await;
+    let standing = offer(&substitution, signing_in.as_deref(), &restarts);
     let created_again = crate::app::project::loose(ctx, &substitution.starts, &[]).await;
     let reading = |applied, unran, guards: Vec<crate::update::run::Moved>| SubstitutionReport {
         rehearsed: false,
@@ -148,6 +149,7 @@ async fn substituting(
         agreement: standing.clone(),
         unvetted: unvetted.clone(),
         created_again: created_again.clone(),
+        restarts: restarts.clone(),
         unran,
         unsettled: crate::seed::run::left(Vec::new(), guards.iter()),
         watched: crate::seed::run::lost(None, guards.iter()),
@@ -207,6 +209,19 @@ async fn substituting(
 
     let unran = carried_out(ctx, &stack, &substitution).await;
     Ok(reading(true, unran, taken(ctx, &manifest).await))
+}
+
+/// Each running service that choosing as `chosen` does stops and starts again beside those
+/// `substitution` names.
+async fn started_again(
+    ctx: &Ctx,
+    (manifest, installed): (&lemonfiber_manifest::Manifest, &crate::plugin::Register),
+    chosen: &super::Chosen,
+    substitution: &crate::wiring::Substitution,
+) -> Vec<String> {
+    let running = crate::settings::restarting::listed(ctx).await;
+    let parts = (stopping(substitution, &running), &*substitution.starts);
+    crate::app::plugins::chosen_again(ctx, (manifest, installed.installed()), chosen, parts).await
 }
 
 /// What `chosen`, a choice for `capability`, would mean for who signs in and who can be
@@ -276,7 +291,7 @@ async fn parts_ran(
         if let Err(because) = crate::app::engine::ran(ctx, stack, part, running).await {
             unran.push(crate::model::Unran {
                 service: part.clone(),
-                because,
+                because: because.into(),
             });
         }
     }
@@ -305,7 +320,7 @@ async fn rejoined(
             .into_iter()
             .map(|service| crate::model::Unran {
                 service,
-                because: because.clone(),
+                because: because.clone().into(),
             })
             .collect(),
     }
@@ -352,8 +367,13 @@ fn kept(path: &std::path::Path, key: &str, value: &str) -> Result<(), Box<Proble
 }
 
 /// What a reading of a choice names itself, part by part, `signing_in` what it says of a
-/// household it leaves watching from one server with its accounts in another.
-fn offer(substitution: &crate::wiring::Substitution, signing_in: Option<&str>) -> String {
+/// household it leaves watching from one server with its accounts in another, and `restarts`
+/// each running service it starts again.
+fn offer(
+    substitution: &crate::wiring::Substitution,
+    signing_in: Option<&str>,
+    restarts: &[String],
+) -> String {
     let choice = [substitution.capability.as_str(), substitution.now.as_str()];
     let was = [substitution.was.as_deref().unwrap_or_default()];
     let asked: Vec<&str> = substitution.asked_by.iter().map(String::as_str).collect();
@@ -378,7 +398,8 @@ fn offer(substitution: &crate::wiring::Substitution, signing_in: Option<&str>) -
         .starts
         .iter()
         .map(|part| ["starts", part.as_str()]);
-    let moving: Vec<&str> = stops.chain(starts).flatten().collect();
+    let again = restarts.iter().map(|service| ["again", service.as_str()]);
+    let moving: Vec<&str> = stops.chain(starts).chain(again).flatten().collect();
     crate::agreement::parted(&[&choice, &was, &asked, &left, &signing, &moving])
 }
 

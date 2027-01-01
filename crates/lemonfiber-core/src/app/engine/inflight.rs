@@ -19,10 +19,10 @@
 //! in the stack profile its bundle entry names, so it is among them where
 //! that profile stops.
 //!
-//! **A client that will not answer contributes nothing rather than an alarm.** It is
-//! already being torn down, or was never up; either way the honest answer to "what is
-//! in flight" from a client that will not say is silence, and blocking a teardown on a
-//! service that is not there would be a guard that fires when it is least wanted.
+//! **A client that does not say is named rather than left out.** Whether anything is
+//! coming down there cannot be told, and a teardown that said nothing of it would
+//! interrupt what nobody had named. One the engine says does not run has nothing to
+//! interrupt, so it is not named.
 //!
 //! **A finished download is not something stopping can interrupt.** Clients keep
 //! completed items in the same list they report active ones from, and naming those
@@ -33,14 +33,20 @@
 //! rather than in front of it, so a surface that cannot sit in a loop for an hour
 //! reaches the same wait a shell does.
 
-use std::time::Duration;
+mod unread;
+mod waiting;
 
-use crate::app::targets::{chosen_fillers, download_targets, project_directory, read_transfers};
+pub use unread::{Because, Unread};
+pub(crate) use waiting::{drained, Ways, GO_AHEAD};
+
+use crate::app::targets::{
+    answered_transfers, chosen_fillers, declared_downloads, project_directory,
+};
 use crate::app::Ctx;
 use crate::dashboard::Protocol;
 use crate::error::Problem;
 use crate::model::LifecycleReport;
-use crate::plural::s;
+use crate::ports::docker::Lifecycle;
 use crate::ports::service::Download;
 use crate::stack::closure::{everything, resolve};
 use crate::stack::compose::Action;
@@ -54,7 +60,7 @@ use lemonfiber_manifest::Manifest;
 /// in a request body are one word that is there or is not. Named rather than left a
 /// bare boolean because the field it lands on decides how long a teardown takes,
 /// and a `true` at a call site says nothing about which way round that reads.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, serde::Deserialize)]
 #[serde(from = "bool")]
 pub enum Waiting {
     /// Stop now, interrupting whatever is still coming down.
@@ -90,25 +96,34 @@ pub struct Unfinished {
 }
 
 /// What is still coming down inside what a stop would stop.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, schemars::JsonSchema)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, schemars::JsonSchema)]
 pub struct InFlightReport {
     /// Each download still coming down, with how far it has got.
     pub downloads: Vec<Unfinished>,
+    /// Each client that did not say what it is downloading, where the engine does not say
+    /// that it is not running.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unread: Vec<Unread>,
 }
 
-/// What is still coming down inside `forms`, or inside the named `services` of them, as the
-/// answer to asking.
-pub async fn in_flight_report(ctx: &Ctx, forms: &[String], services: &[String]) -> InFlightReport {
-    InFlightReport {
-        downloads: in_flight(ctx, forms, services).await,
+impl InFlightReport {
+    /// Whether every client answered and none is downloading anything.
+    #[must_use]
+    pub fn quiet(&self) -> bool {
+        self.downloads.is_empty() && self.unread.is_empty()
     }
 }
 
 /// Say `again`, that `services` are started again, with how many downloads that interrupts
 /// there, and the title of none.
 pub(crate) async fn said_interrupting(ctx: &Ctx, again: &str, services: &[String]) {
-    let downloads = in_flight(ctx, &[], services).await.len();
-    ctx.narrator.say(&interrupting(again, downloads)).await;
+    let read = in_flight(ctx, &[], services).await;
+    ctx.narrator
+        .say(&interrupting(again, read.downloads.len()))
+        .await;
+    if let Some(said) = Unread::said(&read.unread) {
+        ctx.narrator.say(&said).await;
+    }
 }
 
 /// `again`, with how many `downloads` it interrupts.
@@ -120,36 +135,77 @@ fn interrupting(again: &str, downloads: usize) -> String {
     }
 }
 
+/// The download clients asked what is still coming down.
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum Clients<'a> {
+    /// Each one a stop of `forms`, or of the named `services` of them, stops.
+    StoppedWith {
+        /// The forms, every one where none is named.
+        forms: &'a [String],
+        /// The services of them, every one where none is named.
+        services: &'a [String],
+    },
+    /// Each one that moves one of these protocols.
+    Moving(&'a [Protocol]),
+}
+
+impl Clients<'static> {
+    /// Every client a stop of the whole stack stops.
+    pub(crate) const EVERY: Self = Self::StoppedWith {
+        forms: &[],
+        services: &[],
+    };
+}
+
 /// What the download clients inside these forms are still working on: every one the forms
 /// hold where `services` names none, and only those it names where it names some.
 ///
-/// Services named with no form are asked wherever they sit.
+/// Services named with no form are asked wherever they sit, and one that stops with a named
+/// one is asked with it.
 ///
-/// Empty where the forms hold no client, where the clients hold nothing, where none
-/// of them will answer, and where the stack cannot be read at all — the cases a
-/// teardown should proceed through without comment. Nothing here is worth failing a
-/// stop over: this exists to tell an operator something they would want to know, and
-/// a guard that cannot find out has nothing to tell them.
-pub async fn in_flight(ctx: &Ctx, forms: &[String], services: &[String]) -> Vec<Unfinished> {
-    let targets = {
+/// Quiet where the forms hold no client, where the clients hold nothing, and where the
+/// stack cannot be read at all — the cases a teardown should proceed through without
+/// comment.
+pub async fn in_flight(ctx: &Ctx, forms: &[String], services: &[String]) -> InFlightReport {
+    coming_down(ctx, Clients::StoppedWith { forms, services }).await
+}
+
+/// What `asked` are still working on, read as [`in_flight`] reads it; no client but those is
+/// asked anything.
+pub(crate) async fn coming_down(ctx: &Ctx, asked: Clients<'_>) -> InFlightReport {
+    let (forms, services) = match asked {
+        Clients::StoppedWith { forms, services } => (forms, services),
+        Clients::Moving(_) => (&[][..], &[][..]),
+    };
+    let services = super::accompanied::besides(services, false, &installed(ctx), &|_| false);
+    let clients = {
         let Ok(manifest) = ctx.stack.checked_manifest(ctx.today()) else {
-            return Vec::new();
+            return InFlightReport::default();
         };
         let (stopping, beside) = if forms.is_empty() && !services.is_empty() {
             (manifest, installed(ctx))
         } else {
             let Some(held) = held_by(ctx, manifest, forms) else {
-                return Vec::new();
+                return InFlightReport::default();
             };
             held
         };
         let project = project_directory(&ctx.stack, ctx.settings.stack_dir.as_deref());
         let fillers = Fillers::of(&stopping, &beside, &chosen_fillers(ctx), project.as_deref())
             .numbered(crate::app::targets::ordinals(ctx));
-        download_targets(ctx, &fillers)
+        declared_downloads(ctx, &fillers)
             .await
             .into_iter()
-            .filter(|target| services.is_empty() || stops(&fillers, &target.service, services))
+            .filter(|client| match asked {
+                Clients::StoppedWith { .. } => {
+                    services.is_empty() || stops(&fillers, &client.id, &services)
+                }
+                Clients::Moving(protocols) => protocols.contains(&client.protocol),
+            })
+            .map(|client| {
+                let named = standing_behind(&fillers, &client.id);
+                (named, client.protocol, client.target)
+            })
             .collect::<Vec<_>>()
     };
 
@@ -157,25 +213,81 @@ pub async fn in_flight(ctx: &Ctx, forms: &[String], services: &[String]) -> Vec<
     // dashboard and the diagnosis both are: these are independent HTTP calls, and an
     // operator waiting to be told whether they can stop should wait for the slowest
     // client rather than for the sum of them. An empty list asks nothing at all.
-    let read = futures_util::future::join_all(
-        targets
-            .iter()
-            .map(|target| async move { (target.protocol, read_transfers(target).await) }),
-    )
+    let read = futures_util::future::join_all(clients.into_iter().map(
+        |(service, protocol, target)| async move {
+            let answered = match target {
+                Some(target) => answered_transfers(&target)
+                    .await
+                    .map_err(|failure| Because::of(&failure)),
+                None => Err(Because::Unasked),
+            };
+            (service, protocol, answered)
+        },
+    ))
     .await;
 
-    read.into_iter()
-        .flat_map(|(protocol, downloads)| {
-            downloads
-                .into_iter()
-                .filter(underway)
-                .map(move |download| Unfinished {
-                    protocol,
-                    name: download.name,
-                    progress: download.progress,
-                })
+    let mut report = InFlightReport::default();
+    for (service, protocol, answered) in read {
+        match answered {
+            Ok(downloads) => report
+                .downloads
+                .extend(
+                    downloads
+                        .into_iter()
+                        .filter(underway)
+                        .map(|download| Unfinished {
+                            protocol,
+                            name: download.name,
+                            progress: download.progress,
+                        }),
+                ),
+            Err(because) => report.unread.push(Unread {
+                service,
+                protocol,
+                because,
+            }),
+        }
+    }
+    report.unread = not_stopped(ctx, report.unread).await;
+    report
+}
+
+/// The service a stop interrupts where the client asked at `asked` stops: the one it stands
+/// in front of, or itself.
+fn standing_behind(fillers: &Fillers, asked: &str) -> String {
+    let fronted = fillers
+        .service(asked)
+        .and_then(|adapter| fillers.fronted_by(adapter));
+    fronted
+        .map_or(asked, |upstream| upstream.id.as_str())
+        .to_owned()
+}
+
+/// Those of `silent` the engine does not say are stopped or not there: every one of them
+/// where it does not answer.
+async fn not_stopped(ctx: &Ctx, silent: Vec<Unread>) -> Vec<Unread> {
+    if silent.is_empty() {
+        return silent;
+    }
+    let Ok(containers) = ctx.seams.engine.list(&ctx.settings.project).await else {
+        return silent;
+    };
+    silent
+        .into_iter()
+        .filter(|client| {
+            containers
+                .iter()
+                .any(|one| one.service == client.service && up(one.lifecycle))
         })
         .collect()
+}
+
+/// Whether a container in this state may be holding a download that a stop interrupts.
+const fn up(lifecycle: Lifecycle) -> bool {
+    matches!(
+        lifecycle,
+        Lifecycle::Running | Lifecycle::Paused | Lifecycle::Restarting | Lifecycle::Removing
+    )
 }
 
 /// The part of `manifest` that a stop of `forms` stops, every form where none is named, with
@@ -238,13 +350,6 @@ fn underway(download: &Download) -> bool {
     download.progress < 100
 }
 
-/// How often a wait looks again.
-///
-/// Ten seconds: long enough that two clients are not being polled at, short enough
-/// that whoever is watching the last download finish is not left wondering whether
-/// the wait noticed.
-const AGAIN: Duration = Duration::from_secs(10);
-
 /// Let anything still downloading finish where that was asked for, then stop.
 ///
 /// The wait runs before the stack is claimed for the teardown, because it can last
@@ -270,7 +375,8 @@ pub(crate) async fn halt(
 }
 
 /// `action` carried out on `forms`, once anything still downloading inside `services` of
-/// them has finished where that was asked for.
+/// them has finished where that was asked for, and who chose a password is asked of the service
+/// that keeps it while it still answers.
 async fn stopped(
     ctx: &Ctx,
     forms: &[String],
@@ -284,41 +390,10 @@ async fn stopped(
     // would hold a terminal open for an hour to say something it already knows, while
     // signing in to every download client each ten seconds to find it out.
     if wait == Waiting::ForTheDownloads && !ctx.dry_run {
-        drained(ctx, forms, services).await;
+        drained(ctx, Clients::StoppedWith { forms, services }, &GO_AHEAD).await?;
     }
+    let _ = crate::accesses::judging::claims_read(ctx).await;
     super::lifecycle(ctx, forms, action).await
-}
-
-/// Hold on until nothing inside these forms, or inside the named `services` of them, is
-/// coming down any more.
-///
-/// The waiting itself rather than the decision to wait: whoever asked has already
-/// settled that, and a surface that put the question is not the one that has to sit
-/// through the answer. That is what lets a browser ask for it — a request cannot be
-/// held open for an hour, and the wait is inside the teardown rather than around it.
-///
-/// Said again only when the count changes, because a line repeated every ten seconds
-/// is one whoever is reading scrolls past — and the one moment it has news is the
-/// moment another download finishes.
-pub(crate) async fn drained(ctx: &Ctx, forms: &[String], services: &[String]) {
-    let mut counted = usize::MAX;
-    loop {
-        let active = in_flight(ctx, forms, services).await;
-        if active.is_empty() {
-            ctx.narrator.say("downloads finished — stopping now").await;
-            return;
-        }
-        if active.len() != counted {
-            counted = active.len();
-            ctx.narrator
-                .say(&format!(
-                    "waiting for {counted} download{} to finish",
-                    s(counted)
-                ))
-                .await;
-        }
-        tokio::time::sleep(AGAIN).await;
-    }
 }
 
 #[cfg(test)]

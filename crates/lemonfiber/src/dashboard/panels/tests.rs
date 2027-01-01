@@ -174,7 +174,7 @@ fn a_stalled_download_and_a_client_that_stopped_talking_do_not_read_alike() {
         WIDE,
     ));
     assert_ne!(stalled, quiet);
-    assert!(stalled.first().is_some_and(|line| line.contains("0 MB/s")));
+    assert!(stalled.first().is_some_and(|line| line.contains("0 B/s")));
     assert!(quiet.first().is_some_and(|line| line.contains("not read")));
 }
 
@@ -186,7 +186,9 @@ fn a_stale_speed_is_shown_and_marked_rather_than_dropped() {
         &Panel::Ready(vec![transfer("Some.Release", Reading::Stale(5_000_000))]),
         WIDE,
     ));
-    assert!(stale.first().is_some_and(|line| line.contains("5 MB/s ·")));
+    assert!(stale
+        .first()
+        .is_some_and(|line| line.contains("4.8 MiB/s ·")));
 }
 
 #[test]
@@ -334,7 +336,7 @@ fn a_volume_that_could_not_be_read_never_reads_as_a_full_one() {
         }),
         WIDE,
     ));
-    assert!(empty.first().is_some_and(|line| line.contains("0 MB free")));
+    assert!(empty.first().is_some_and(|line| line.contains("0 B free")));
 }
 
 #[test]
@@ -509,7 +511,7 @@ fn a_free_space_reading_that_went_stale_is_shown_and_marked() {
     ));
     assert!(stale
         .first()
-        .is_some_and(|line| line.contains("2.0 GB free ·")));
+        .is_some_and(|line| line.contains("1.9 GiB free ·")));
 }
 
 #[test]

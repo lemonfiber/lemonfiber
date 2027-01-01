@@ -13,10 +13,10 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use crate::accesses::judging::{Judged, Stand};
 use crate::app::Ctx;
 use crate::invitation::{
-    closed, lapsed_unseen, offered, run_out, Offers, Seen, Spent, HOURS_OF_RECORD, HOURS_TO_CLAIM,
-    RECORD,
+    closed, lapsed_unseen, offered, run_out, Offers, Seen, Spent, HOURS_TO_CLAIM, RECORD,
 };
 use crate::model::MemberStanding;
 use crate::ports::service::{Access, Member};
@@ -27,7 +27,7 @@ pub(super) struct Invitations {
     /// The ones that ran out, read before any was taken back, so this reading still says
     /// what it found.
     pub(super) expired: BTreeSet<String>,
-    /// The accounts with no password that are no invitation of this program's.
+    /// The accounts open to anybody that are no invitation of this program's.
     pub(super) open: BTreeSet<String>,
     /// The ones the invitee declined.
     pub(super) declined: BTreeSet<String>,
@@ -36,19 +36,27 @@ pub(super) struct Invitations {
     pub(super) removed: Vec<Member>,
 }
 
-/// Where the invitations among the accounts `seen` stand, with what has run out taken back.
+/// Where the invitations on `offers` stand among the accounts `judged`, with what has run out
+/// taken back.
 pub(super) async fn invitations(
     ctx: &Ctx,
     server: &dyn crate::ports::service::Household,
-    seen: &Seen<'_>,
+    judged: &Judged,
+    offers: &Offers,
     findings: &mut Vec<String>,
 ) -> Invitations {
-    let accounts = seen.household;
-    let Judged { spent, mut open } = judged(ctx, server, accounts, findings).await;
-    let declined = declined(ctx, server, accounts, findings).await;
-    let offers: Offers = crate::app::record::beside(ctx, RECORD);
-    let removed = crate::app::invite::declining::removed_at_lapse(ctx, &offers).await;
-    close_taken_up(ctx, seen, &removed);
+    let accounts = &judged.accounts;
+    let waiting = offered(judged, offers);
+    let spent = run_out(&waiting, ctx.hours_ago(HOURS_TO_CLAIM));
+    let mut open: BTreeSet<String> = waiting
+        .iter()
+        .filter(|one| one.at.is_none())
+        .map(|one| one.member.id.clone())
+        .collect();
+    findings.extend(untold(judged, offers));
+    let declined = declined(ctx, server, (accounts, offers), findings).await;
+    let removed = crate::app::invite::declining::removed_at_lapse(ctx, offers).await;
+    close_taken_up(ctx, judged, offers, &removed);
     open.retain(|id| !declined.contains(id));
     findings.extend(
         accounts
@@ -64,7 +72,7 @@ pub(super) async fn invitations(
     );
     taken_back(ctx, server, &spent, &declined, findings).await;
     let mut expired: BTreeSet<String> = spent.every().map(|gone| gone.member.id.clone()).collect();
-    expired.extend(switched_off_at_lapse(accounts, &offers, ctx.stamp()));
+    expired.extend(switched_off_at_lapse(accounts, offers, ctx.stamp()));
     expired.extend(removed.keys().cloned());
     Invitations {
         expired,
@@ -106,6 +114,8 @@ fn listed_as_removed(accounts: &[Member], removed: BTreeMap<String, String>) -> 
             claimed: false,
             tells_password: false,
             last_signed_in: None,
+            locks: None,
+            taken_out: crate::ports::service::TakenOut::NotKnown,
             access: Access {
                 disabled: true,
                 ..Access::default()
@@ -115,64 +125,35 @@ fn listed_as_removed(accounts: &[Member], removed: BTreeMap<String, String>) -> 
         .collect()
 }
 
-/// What was read of the accounts with no password.
-#[derive(Default)]
-struct Judged {
-    /// The invitations that have run out.
-    spent: Spent,
-    /// The accounts that are no invitation of this program's.
-    open: BTreeSet<String>,
-}
-
-/// The accounts with no password, judged against what this program offered.
-///
-/// Read only where there is one to judge. Where the media server's record of when passwords
-/// moved will not answer, nothing is called run out and the reading says why: that record is
-/// what tells an account still as it was offered from one somebody has had since.
-async fn judged(
-    ctx: &Ctx,
-    server: &dyn crate::ports::service::Household,
-    accounts: &[Member],
-    findings: &mut Vec<String>,
-) -> Judged {
-    if accounts.iter().all(|account| account.claimed) {
-        return Judged::default();
-    }
-    let offers: Offers = crate::app::record::beside(ctx, RECORD);
-    let records = server.when_invited(ctx.hours_ago(HOURS_OF_RECORD)).await;
-    let waiting = offered(
-        accounts.to_vec(),
-        records.as_deref().unwrap_or_default(),
-        &offers,
-    );
-    let spent = if records.is_ok() {
-        run_out(&waiting, ctx.hours_ago(HOURS_TO_CLAIM))
-    } else {
-        findings.push(
-            "when the invitations were offered could not be read, so none of them is shown \
-             as run out"
-                .to_owned(),
-        );
-        Spent::default()
-    };
-    let open = waiting
-        .into_iter()
-        .filter(|one| one.at.is_none())
-        .map(|one| one.member.id)
+/// Said of the accounts whose invitation somebody may have taken up, where that could not be
+/// told.
+fn untold(judged: &Judged, offers: &Offers) -> Option<String> {
+    let names: Vec<&str> = judged
+        .accounts
+        .iter()
+        .filter(|account| judged.stands.get(&account.id) == Some(&Stand::Unsure))
+        .filter(|account| offers.contains_key(&account.id))
+        .map(|account| account.name.as_str())
         .collect();
-    Judged { spent, open }
+    (!names.is_empty()).then(|| {
+        format!(
+            "whether a password was chosen on the invitation of {} could not be told, so it is \
+             not shown as run out and nothing is taken back",
+            names.join(", ")
+        )
+    })
 }
 
-/// What the operator is told of an account nobody has claimed that is no invitation of this
+/// What the operator is told of an account open to anybody that is no invitation of this
 /// program's.
 fn left_open(account: &Member) -> String {
     let name = &account.name;
+    let command = crate::commands::reissue(name);
     format!(
-        "nobody has claimed {name}'s account, and lemonfiber has no invitation out for it, so \
-         it leaves the account as it is. Where people sign in to the media server with a \
-         password, this account has none, and anybody who knows the name can sign in as \
-         {name}: set a password for it in the media server, reissue {name} so that whoever \
-         holds the account sets one, or remove {name} if nobody uses it"
+        "{name}'s account has no password, and lemonfiber has no invitation out for it, so it \
+         leaves the account as it is. Anybody who knows the name can sign in as {name}. Run \
+         {command} so that whoever holds the account chooses a password, or \
+         remove {name} if nobody uses it"
     )
 }
 
@@ -239,24 +220,44 @@ async fn taken_back(
 /// after it ran out is kept, which is what keeps it refused there. One the decline service
 /// removed at its lapse is kept too, so it is still listed as run out; the next offer takes it
 /// off. A rehearsal writes nothing.
-fn close_taken_up(ctx: &Ctx, seen: &Seen<'_>, removed: &BTreeMap<String, String>) {
-    let judged: Offers = seen
-        .offers
+///
+/// When and how somebody chose their password is written down before the offer that dates it goes,
+/// and where that cannot be, the offer stays.
+fn close_taken_up(ctx: &Ctx, judged: &Judged, offers: &Offers, removed: &BTreeMap<String, String>) {
+    if ctx.dry_run {
+        return;
+    }
+    let closing: Offers = offers
         .iter()
-        .filter(|(id, _)| !removed.contains_key(*id))
+        .filter(|(id, _)| !removed.contains_key(*id) && kept(ctx, judged, id))
         .map(|(id, offer)| (id.clone(), offer.clone()))
         .collect();
-    if ctx.dry_run || judged.is_empty() {
+    if closing.is_empty() {
         return;
     }
     let seen = Seen {
-        offers: &judged,
-        ..*seen
+        household: &judged.accounts,
+        offers: &closing,
     };
     let now = ctx.stamp();
     let _ = crate::app::record::changed(ctx, RECORD, &mut |offers: &mut Offers| {
         closed(offers, &seen, now);
     });
+}
+
+/// Whether when and how the person of account `id` chose their password is on record, once it
+/// was written down where it was not, or there is nothing to write of it.
+fn kept(ctx: &Ctx, judged: &Judged, id: &str) -> bool {
+    let Some(Stand::Theirs(Some(chosen))) = judged.stands.get(id) else {
+        return true;
+    };
+    let on_record = judged.held.of(id).and_then(|access| access.chosen);
+    let account = judged.accounts.iter().find(|account| account.id == id);
+    on_record == Some(*chosen)
+        || account.is_some_and(|account| {
+            crate::accesses::noted(ctx, account, &mut |access| access.chosen = Some(*chosen))
+                .is_ok()
+        })
 }
 
 /// The accounts whose invitation was declined, switched off where the decline service
@@ -269,11 +270,10 @@ fn close_taken_up(ctx: &Ctx, seen: &Seen<'_>, removed: &BTreeMap<String, String>
 async fn declined(
     ctx: &Ctx,
     server: &dyn crate::ports::service::Household,
-    accounts: &[Member],
+    (accounts, offers): (&[Member], &Offers),
     findings: &mut Vec<String>,
 ) -> BTreeSet<String> {
-    let offers: Offers = crate::app::record::beside(ctx, RECORD);
-    let declined = crate::app::invite::declining::declined(ctx, &offers).await;
+    let declined = crate::app::invite::declining::declined(ctx, offers).await;
     for account in accounts {
         if !ctx.dry_run
             && declined.contains(&account.id)

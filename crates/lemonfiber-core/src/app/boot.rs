@@ -348,6 +348,11 @@ async fn confirmed(ctx: &Ctx, report: &LifecycleReport) {
             let tunnel = BootTunnel::NotEstablished { said: said.clone() };
             (BootOutcome::Failed, tunnel, Some(said))
         }
+        tunnel if !report.down.is_empty() => {
+            let said = fell(report);
+            raised(ctx, &said, DOWN_COSTS);
+            (BootOutcome::Failed, tunnel, Some(said))
+        }
         tunnel if !report.installing.is_empty() => {
             let said = waits(report);
             raised(ctx, &said, WAITING_COSTS);
@@ -360,6 +365,15 @@ async fn confirmed(ctx: &Ctx, report: &LifecycleReport) {
     };
     kept::verified(ctx, outcome, Some(report), tunnel, said.as_deref()).await;
 }
+
+/// What a boot after which a service did not stay up says.
+fn fell(report: &LifecycleReport) -> String {
+    let names: Vec<&str> = report.down.iter().map(|one| one.name.as_str()).collect();
+    format!("{} did not stay up", names.join(", "))
+}
+
+/// What a service that did not stay up costs.
+const DOWN_COSTS: &str = "what it does is not happening while it is down";
 
 /// What a boot that left parts waiting for their install says.
 fn waits(report: &LifecycleReport) -> String {
@@ -489,6 +503,7 @@ pub(crate) fn nothing_started(reason: &str) -> LifecycleReport {
         rehearsed: false,
         status: None,
         compose_said: None,
+        down: Vec::new(),
         services: Vec::new(),
         condition: None,
         stack_edits: Vec::new(),

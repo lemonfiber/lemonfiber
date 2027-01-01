@@ -1,6 +1,7 @@
 //! A media server standing in, proved through what it serves: the library the seed
 //! furnished it holds a title written there once the walkthrough has it look again, and,
-//! where it holds the household's members too, a member invited into it holds that title.
+//! where it holds the household's members too, a member invited into it holds that title, and
+//! one invited once the household moved back signs in at the server it moved back to.
 //! One serving nothing watched runs beside the one chosen, holds a title of its own and is
 //! refused in its place. One claimed against an account outside the house is installed and left unclaimed, and
 //! read as held by nobody.
@@ -20,6 +21,7 @@ use super::{
     fixture, providing, started, step, undone, waited_every, Substitution, IDENTIFIES, LOOKING,
     MEMBER,
 };
+use crate::SERVES;
 
 /// What setup is told to fetch over: nothing, which makes it a stack serving a library
 /// alone.
@@ -30,6 +32,12 @@ const FAILED: &str = "failed";
 
 /// How long a title written into a library may take to be held.
 const HELD_WITHIN: Duration = Duration::from_secs(5 * 60);
+
+/// Whoever is invited once the household moved back.
+const LATER: &str = "later";
+
+/// Why the household moves back, as the choice records it.
+const BACK: &str = "the substitutes arm proves the way back";
 
 /// The media servers of the bundle that serve nothing watched.
 const SHELVES: [&str; 3] = ["navidrome", "audiobookshelf", "calibre-web-automated"];
@@ -104,7 +112,8 @@ pub fn run(root: &Path, media: &str, forms: &[&str], substitution: &Substitution
     );
 
     if identifies.is_some() {
-        step(&core.run(&["invite", MEMBER], ""), "invite");
+        let invited = core.run(&["invite", MEMBER], "");
+        step(&invited, "invite");
         assert!(
             waited_every(HELD_WITHIN, LOOKING, || holds(&core, &["--member", MEMBER])),
             "{MEMBER} never held {written:?} in {}",
@@ -112,11 +121,44 @@ pub fn run(root: &Path, media: &str, forms: &[&str], substitution: &Substitution
         );
         let trees = super::trees(std::slice::from_ref(substitution));
         if let Some(behind) = super::door::Behind::of(&core, forms, &trees) {
-            behind.signs_in(&core, MEMBER, Some(fixture::TITLE));
+            let link = super::invited::link(&invited);
+            behind.signs_in(&core, (MEMBER, &link), Some(fixture::TITLE));
         }
+        moved_back(&core, forms, &substitution.stands_in_for);
     }
 
     undone(&core);
+}
+
+/// The household moved back to `server`, a media server the bundle holds, and somebody invited
+/// there choosing a password on the page and signing in with it.
+///
+/// # Panics
+///
+/// At the first step that does not come to what it should, naming it and what was said.
+fn moved_back(core: &Core, forms: &[&str], server: &str) {
+    let (media, accounts) = (providing(server, SERVES), providing(server, IDENTIFIES));
+    assert!(media.is_some() && accounts.is_some(), "{server}");
+    let media = media.unwrap_or_default();
+    step(
+        &core.agreed(&["wiring", "fill", SERVES, &media, "--reason", BACK]),
+        "the way back",
+    );
+    step(&core.run(&["seed"], ""), "seed after the way back");
+    assert_eq!(
+        super::door::settled(&core.run(&["wiring"], ""), None, IDENTIFIES),
+        accounts,
+        "the household does not sign in through {server} again"
+    );
+
+    let invited = core.run(&["invite", LATER], "");
+    step(&invited, "invite after the way back");
+    let behind = super::door::Behind::of(core, forms, &[]);
+    assert!(behind.is_some(), "nothing guards {server}");
+    if let Some(behind) = behind {
+        let link = super::invited::link(&invited);
+        behind.signs_in(core, (LATER, &link), None);
+    }
 }
 
 /// Run `substitution`, a media server that serves nothing watched, live through a stack this

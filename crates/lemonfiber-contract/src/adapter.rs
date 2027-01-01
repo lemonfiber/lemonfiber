@@ -7,8 +7,8 @@ use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 
-use crate::wire::Answer;
-use crate::Refusal;
+use crate::wire::{Answer, Kind};
+use crate::{Offers, Refusal, Spoken};
 
 /// The file in an adapter's configuration directory the core writes the plugin's key to.
 pub const KEY_FILE: &str = "lemonfiber.key";
@@ -95,6 +95,9 @@ pub struct About {
     /// Each contract it speaks, exactly as its manifest names it: `capability@major`, or
     /// `capability@major.minor` where it declares a minor.
     pub speaks: Vec<String>,
+    /// What it offers of each of them, exactly as its manifest says.
+    #[serde(default)]
+    pub offers: Offers,
     /// The upstream it fronts, as its project names itself.
     pub upstream: String,
     /// Every upstream release it supports.
@@ -109,6 +112,46 @@ pub struct Release {
     pub version: String,
     /// The digest of the image its recordings were taken from.
     pub digest: String,
+}
+
+/// What an adapter states of itself, once: all it says it is, and what it refuses whatever
+/// is asked, follow from it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Statement {
+    /// Each contract it speaks.
+    pub speaks: &'static [Spoken],
+    /// The upstream it fronts, as its project names itself.
+    pub upstream: &'static str,
+    /// Every upstream release it supports.
+    pub releases: Vec<Release>,
+}
+
+impl Statement {
+    /// What the adapter says it is.
+    #[must_use]
+    pub fn about(&self) -> About {
+        About {
+            speaks: self.speaks.iter().map(Spoken::declared).collect(),
+            offers: self
+                .speaks
+                .iter()
+                .map(|spoken| (spoken.contract(), spoken.offered()))
+                .collect(),
+            upstream: self.upstream.to_owned(),
+            releases: self.releases.clone(),
+        }
+    }
+
+    /// The refusal of `operation` of `capability`'s `major`, where the adapter refuses it
+    /// whatever is asked.
+    #[must_use]
+    pub fn refusal(&self, capability: &str, major: u32, operation: &str) -> Option<Refusal> {
+        self.speaks
+            .iter()
+            .find(|spoken| spoken.capability == capability && spoken.major == major)
+            .and_then(|spoken| spoken.withholds(operation))
+            .map(|why| Refusal::new(Kind::Unsupported, why))
+    }
 }
 
 /// What a served call comes to.

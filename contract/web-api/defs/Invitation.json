@@ -33,14 +33,6 @@
       ],
       "x-lemonfiber-secret": true
     },
-    "decline": {
-      "description": "Where they can decline it instead, where the stack runs the decline service.\n\nA page on the household's own network that refuses this invitation and nothing\nelse, and switches the account made for it off. Its token is in this address\nalone: offering the same person again mints a new one, and the old address stops\ndeclining anything. Absent on a rehearsal, for somebody already in the household,\nand where the stack runs no decline service.\nThe page behind `link` declines it too, and takes the place of this.",
-      "type": [
-        "string",
-        "null"
-      ],
-      "x-lemonfiber-secret": true
-    },
     "encrypted": {
       "description": "Whether what is typed on the link's page is encrypted on its way. Absent where there\nis no link.",
       "type": [
@@ -49,7 +41,7 @@
       ]
     },
     "hours": {
-      "description": "How many hours it stands before it is withdrawn.\n\nCounted from when it was *offered*, which for an account whose password was\ntaken off is the moment of the reset rather than when the account was made.\nWhat happens at the end depends on the account: one nobody has been in is\nremoved, and one somebody has is switched off and kept.",
+      "description": "How many hours it stands before it is withdrawn.\n\nCounted from when it was *offered*, which for an account whose password was\ntaken off is the moment of the reset rather than when the account was made.\nWhat happens at the end depends on the account: one lemonfiber made that nobody has\nbeen in is removed, where the media server tells that nobody chose a password, and any\nother is switched off and kept.",
       "type": "integer",
       "format": "int64"
     },
@@ -88,8 +80,19 @@
       "description": "The name they sign in as.",
       "type": "string"
     },
+    "own_account": {
+      "description": "The host outside the stack that holds the household's accounts, where one does: they\naccept with the account they have there and choose no password here, so there is no link\nand no code. Absent where the stack's own media server holds them.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "rehearsed": {
       "description": "Whether the account was made, or only described.\n\nA rehearsal can say the whole answer without writing any of it — the name is\nthe one asked for, the address is the stack's, and what has run out has just\nbeen read — so the only thing separating it from the real run is this.",
+      "type": "boolean"
+    },
+    "shared_before": {
+      "description": "Whether the media server was shared with them already, not accepted yet and not by\nlemonfiber. That share is taken back too where they do not accept in time.",
       "type": "boolean"
     },
     "signed_out": {
@@ -104,7 +107,7 @@
       "$ref": "InvitationStanding.json"
     },
     "suspended": {
-      "description": "Accounts somebody had been in, reset and not claimed again in time, switched off\non the way past rather than removed.\n\nKept because removing one takes what they watched with it. Switched off because\nan account with no password that anybody may still claim is the thing a window\nexists to close. Offering it again, or reissuing it, switches it back on. On a\nrehearsal these are the ones that *would* be switched off.",
+      "description": "Accounts somebody had been in, or that were there before they were offered, not\nclaimed in time and switched off on the way past rather than removed.\n\nKept because removing one takes what they watched with it, and because one lemonfiber\ndid not make is not its to remove. Switched off because\nan account with no password that anybody may still claim is the thing a window\nexists to close. Offering it again, or reissuing it, switches it back on. On a\nrehearsal these are the ones that *would* be switched off.",
       "type": "array",
       "items": {
         "type": "string"
@@ -139,6 +142,7 @@
     "standing",
     "linked",
     "with_code",
-    "signed_out"
+    "signed_out",
+    "shared_before"
   ]
 }

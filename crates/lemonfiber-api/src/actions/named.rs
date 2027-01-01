@@ -21,6 +21,7 @@
 
 use std::ops::ControlFlow;
 
+use lemonfiber_core::app::putting_back::Agreed;
 use lemonfiber_core::app::restore::Kept;
 use lemonfiber_core::app::{
     Command, Diagnosing, Hostable, Keeping, LettingGo, Removing, Restarting, Restoring, Waiting,
@@ -153,6 +154,15 @@ pub const OFFERED: &[&str] = &[
 /// refuses all four the same way.
 const NAMES_ITS_FORMS: [&str; 4] = ["switch", "restart", "pull", "watch"];
 
+/// The removal of everything lemonfiber keeps, `unseen` being the listing it is agreed to though
+/// Docker says nothing.
+fn forgetting(confirm: bool, unseen: Option<String>) -> Command {
+    Command::Forget {
+        confirm,
+        unseen: filled(unseen),
+    }
+}
+
 /// Which completed download to stop seeding, and the offer being answered.
 ///
 /// Named apart for the same reason, and it is the one where the subject matters most:
@@ -184,6 +194,7 @@ fn accepting(check: Option<String>, disruptive: Disturbing) -> Result<Command, R
     Ok(Command::Doctor(Diagnosing {
         narrowing: Narrowing::Suite,
         disruptive: disruptive.included(),
+        by_hand: disruptive.included(),
         accept: Some(check),
     }))
 }
@@ -291,10 +302,7 @@ pub(crate) fn carried(action: &str, given: Arguments) -> Result<Command, Refused
         }),
         // Unconfirmed it lists what would go, which is the same listing `/api/stored`
         // answers with — so what a browser agrees to is what it was shown.
-        "forget" => Ok(Command::Forget {
-            confirm,
-            unseen: filled(unseen),
-        }),
+        "forget" => Ok(forgetting(confirm, unseen)),
         // The same reading twice, over the operator's own disk: unconfirmed it is the
         // account `/api/space` answers with, and confirmed it takes only what that
         // account named as costing nothing.
@@ -331,7 +339,12 @@ pub(crate) fn carried(action: &str, given: Arguments) -> Result<Command, Refused
         // for the last repair, which is what this action meant before a run could be
         // named and what the dashboard's errand still sends. What reversing a run takes
         // and which of its changes need a service to reach stay the core's to decide.
-        "undo" => Ok(Command::Undo { run: at }),
+        // An offer is the yes to the files a named run deletes, so it says nothing alone.
+        "undo" if at.is_none() && offer.is_some() => Err(missing(action, "at")),
+        "undo" => Ok(Command::Undo {
+            run: at,
+            agreed: filled(offer).map_or(Agreed::Unasked, Agreed::Offer),
+        }),
         "accept" => accepting(check, disruptive),
         // By the name it was written under, never by a path. The server runs as the
         // operator, so a path it accepted would be a path it could read; a name is

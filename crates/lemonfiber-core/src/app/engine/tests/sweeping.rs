@@ -55,7 +55,7 @@ fn machine(name: &str, networks: &Arc<Networked>, runner: Arc<dyn Runner>) -> (S
 
 /// A machine whose network engine holds `HELD` and whose engine is `engine`, running the
 /// stack through `runner`.
-pub(super) fn machine_running(
+pub(in crate::app::engine) fn machine_running(
     name: &str,
     networks: &Arc<Networked>,
     runner: Arc<dyn Runner>,
@@ -88,7 +88,7 @@ pub(super) fn machine_running(
 }
 
 /// What starting the indexer's form came to.
-pub(super) async fn started(ctx: &Ctx) -> Option<LifecycleReport> {
+pub(in crate::app::engine) async fn started(ctx: &Ctx) -> Option<LifecycleReport> {
     match crate::app::dispatch(
         Command::Up {
             forms: vec!["search".to_owned()],

@@ -177,6 +177,21 @@ pub fn call_at(
     })
 }
 
+/// `form` posted to `path` of the service at `at`, an address of this machine and a port, as a
+/// browser posts one.
+///
+/// # Errors
+///
+/// Where the service cannot be reached or answers nothing HTTP.
+pub fn posted_at(at: (&str, u16), path: &str, form: &str) -> Result<Answered, String> {
+    let headers = "Content-Type: application/x-www-form-urlencoded";
+    let (head, body) = exchanged(at, ("POST", path), headers, form, PATIENCE)?;
+    Ok(Answered {
+        status: status_of(&head),
+        body,
+    })
+}
+
 /// `method` on `path` of the service at `address` and `port`, with `headers` and `sent`,
 /// waiting up to `patience`: the head it answered and its body, unchunked.
 fn exchanged(

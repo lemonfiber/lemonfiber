@@ -20,6 +20,21 @@
         "null"
       ]
     },
+    "deleted": {
+      "description": "The files an undo had a curator delete, and what became of them, where this is that.",
+      "anyOf": [
+        {
+          "$ref": "UndoDeleting.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "deletes_files": {
+      "description": "Whether putting it back deletes the files a curator holds, which takes a yes of its own.",
+      "type": "boolean"
+    },
     "did": {
       "description": "What it did, in the operator's terms.",
       "type": "string"
@@ -50,6 +65,7 @@
     "target",
     "did",
     "reversal",
-    "alongside"
+    "alongside",
+    "deletes_files"
   ]
 }

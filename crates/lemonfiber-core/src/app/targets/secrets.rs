@@ -153,30 +153,28 @@ pub(crate) fn record_secret(
             .collect();
         crate::app::recover::journalled(&journal, &changes)
     })?;
-    unfiled_where(ctx, key)
-}
-
-/// The line an earlier release wrote for the credential `key` taken out of the
-/// environment file, where there is one.
-fn unfiled_where(ctx: &Ctx, key: &str) -> Result<(), store::Failure> {
-    ctx.settings
-        .env_file
-        .as_deref()
-        .map_or(Ok(()), |env| crate::settings::legacy::unfiled(env, key))
+    ctx.settings.env_file.as_deref().map_or(Ok(()), |env| {
+        crate::settings::legacy::settled(env, key, value)
+    })
 }
 
 /// The credential recorded for `key` forgotten from the secret store, journalled under
 /// `operation` by the fingerprint of the value it held, and from the environment file
-/// where an earlier release left it there.
+/// where a line stands there for it.
 ///
 /// # Errors
 ///
 /// Returns the [`store::Failure`] that stopped it being forgotten, or
 /// [`store::Failure::Nowhere`] where there is no store.
 pub(crate) fn forget_secret(ctx: &Ctx, key: &str, operation: &str) -> Result<(), store::Failure> {
+    let env = ctx
+        .settings
+        .env_file
+        .as_deref()
+        .ok_or(store::Failure::Nowhere)?;
     let (secrets, journal) = held_where(ctx)?;
     let name = stored_as(&secrets, key)?;
-    unfiled_where(ctx, key)?;
+    crate::settings::legacy::unfiled(env, key)?;
     if crate::settings::Secrets::at(&secrets)?
         .value(&name)
         .is_none()
