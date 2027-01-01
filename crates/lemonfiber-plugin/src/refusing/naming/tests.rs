@@ -7,9 +7,9 @@ use crate::refusing::tests::{INSTALLABLE, names, paired, said};
 /// A wiring that does not say which service it is about, where there are two.
 #[test]
 fn a_wiring_naming_no_service_is_refused_where_a_plugin_declares_two() {
-    let said = said(&paired().replace("service         = \"komga\"\n", ""));
+    let said = said(&paired().replace("service         = \"kiosk\"\n", ""));
     assert!(
-        names(&said, &["wiring", "names no service", "komga-stats"]),
+        names(&said, &["wiring", "names no service", "kiosk-stats"]),
         "got: {said:?}"
     );
 }
@@ -19,20 +19,20 @@ fn a_wiring_naming_no_service_is_refused_where_a_plugin_declares_two() {
 fn a_wiring_naming_no_service_is_accepted_where_a_plugin_declares_one() {
     assert!(said(INSTALLABLE).is_empty(), "the fixture holds");
     let named =
-        said(&INSTALLABLE.replace("[[wiring]]\n", "[[wiring]]\nservice         = \"komga\"\n"));
+        said(&INSTALLABLE.replace("[[wiring]]\n", "[[wiring]]\nservice         = \"kiosk\"\n"));
     assert!(named.is_empty(), "naming it is also fine: {named:?}");
 }
 
 #[test]
 fn a_wiring_naming_a_service_this_plugin_does_not_declare_is_refused() {
     let said = said(&paired().replace(
-        "service         = \"komga\"",
+        "service         = \"kiosk\"",
         "service         = \"elsewhere\"",
     ));
     assert!(
         names(
             &said,
-            &["wiring elsewhere.service", "elsewhere", "komga-stats"]
+            &["wiring elsewhere.service", "elsewhere", "kiosk-stats"]
         ),
         "got: {said:?}"
     );
@@ -42,22 +42,22 @@ fn a_wiring_naming_a_service_this_plugin_does_not_declare_is_refused() {
 #[test]
 fn a_service_wired_twice_is_refused_by_name() {
     let said = said(&paired().replace(
-        "[[wiring]]\nservice         = \"komga\"\n",
-        "[[wiring]]\nservice         = \"komga\"\n\n[[wiring]]\nservice = \"komga\"\n",
+        "[[wiring]]\nservice         = \"kiosk\"\n",
+        "[[wiring]]\nservice         = \"kiosk\"\n\n[[wiring]]\nservice = \"kiosk\"\n",
     ));
-    assert!(names(&said, &["komga is wired twice"]), "got: {said:?}");
+    assert!(names(&said, &["kiosk is wired twice"]), "got: {said:?}");
 }
 
 /// The tier decides whether a service is reachable by name, and a plugin may not.
 #[test]
 fn a_loopback_service_given_a_hostname_is_refused_naming_the_tier() {
     let said = said(&paired().replace(
-        "[[wiring]]\nservice         = \"komga\"\n",
-        "[[wiring]]\nservice         = \"komga-stats\"\nhostname = \"stats\"\n\n\
-         [[wiring]]\nservice         = \"komga\"\n",
+        "[[wiring]]\nservice         = \"kiosk\"\n",
+        "[[wiring]]\nservice         = \"kiosk-stats\"\nhostname = \"stats\"\n\n\
+         [[wiring]]\nservice         = \"kiosk\"\n",
     ));
     assert!(
-        names(&said, &["komga-stats", "loopback", "not proxied"]),
+        names(&said, &["kiosk-stats", "loopback", "not proxied"]),
         "got: {said:?}"
     );
 }
@@ -70,9 +70,9 @@ fn a_loopback_service_given_a_hostname_is_refused_naming_the_tier() {
 #[test]
 fn a_loopback_service_may_be_given_a_dashboard_group() {
     let said = said(&paired().replace(
-        "[[wiring]]\nservice         = \"komga\"\n",
-        "[[wiring]]\nservice         = \"komga-stats\"\ndashboard_group = \"Library\"\n\n\
-         [[wiring]]\nservice         = \"komga\"\n",
+        "[[wiring]]\nservice         = \"kiosk\"\n",
+        "[[wiring]]\nservice         = \"kiosk-stats\"\ndashboard_group = \"Library\"\n\n\
+         [[wiring]]\nservice         = \"kiosk\"\n",
     ));
     assert!(said.is_empty(), "got: {said:?}");
 }
@@ -80,23 +80,23 @@ fn a_loopback_service_may_be_given_a_dashboard_group() {
 /// A proof that does not say which service it asks, where there are two.
 #[test]
 fn a_proof_naming_no_service_is_refused_where_a_plugin_declares_two() {
-    let said = said(&paired().replace("service = \"komga\"\n", ""));
+    let said = said(&paired().replace("service = \"kiosk\"\n", ""));
     assert!(
-        names(&said, &["proof komga.serves.service", "names no service"]),
+        names(&said, &["proof kiosk.serves.service", "names no service"]),
         "got: {said:?}"
     );
 }
 
 #[test]
 fn a_contributed_check_naming_a_service_this_plugin_does_not_declare_is_refused() {
-    let said = said(&paired().replace("service   = \"komga\"", "service   = \"elsewhere\""));
+    let said = said(&paired().replace("service   = \"kiosk\"", "service   = \"elsewhere\""));
     assert!(
         names(
             &said,
             &[
-                "contribution komga:claimed.service",
+                "contribution kiosk:claimed.service",
                 "elsewhere",
-                "komga-stats"
+                "kiosk-stats"
             ]
         ),
         "got: {said:?}"
@@ -108,7 +108,7 @@ fn a_contributed_check_naming_a_service_this_plugin_does_not_declare_is_refused(
 fn a_remedy_is_not_asked_which_service_it_is_about() {
     let said = said(&paired());
     assert!(
-        !names(&said, &["komga:claim-it"]),
+        !names(&said, &["kiosk:claim-it"]),
         "a remedy carries no request: {said:?}"
     );
 }

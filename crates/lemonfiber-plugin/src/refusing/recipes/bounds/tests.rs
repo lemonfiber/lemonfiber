@@ -9,7 +9,7 @@ use crate::schema::tests::WHOLE;
 fn refused(recipe: &str) -> Vec<String> {
     let before = WHOLE.split("[[recipe]]").next().unwrap_or_default();
     let text = format!(
-        "{before}{recipe}\n[[secret]]\nid  = \"api-key\"\nof  = \"komga\"\nwhy = \"Held\"\n\n\
+        "{before}{recipe}\n[[secret]]\nid  = \"api-key\"\nof  = \"kiosk\"\nwhy = \"Held\"\n\n\
          [requires]\ncapabilities = [\"doctor.contribute\", \"recipe.run\"]\n"
     );
     Manifest::from_toml(&text).map_or_else(
@@ -46,12 +46,12 @@ ask    = "A word"
 
 [[recipe.step]]
 id   = "first"
-call = {{ method = "GET", to = "komga", path = "/first" }}
+call = {{ method = "GET", to = "kiosk", path = "/first" }}
 {first}
 
 [[recipe.step]]
 id   = "second"
-call = {{ method = "GET", to = "komga", path = "/second" }}
+call = {{ method = "GET", to = "kiosk", path = "/second" }}
 {second}
 "#
     )

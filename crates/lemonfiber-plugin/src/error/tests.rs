@@ -34,11 +34,11 @@ fn an_unsupported_schema_names_both_sides() {
 fn a_nonconforming_manifest_reports_every_fault_in_it() {
     let message = Failure::Nonconforming(vec![
         Violation {
-            location: "service komga".to_owned(),
+            location: "service kiosk".to_owned(),
             message: "criticality: unknown variant critical".to_owned(),
         },
         Violation {
-            location: "service komga".to_owned(),
+            location: "service kiosk".to_owned(),
             message: "bind: unknown variant wan".to_owned(),
         },
     ])

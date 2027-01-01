@@ -11,8 +11,8 @@ fn watching(speaks: &str) -> String {
     let (_, after) = rest.split_once("[requires]").unwrap_or_default();
     format!("{before}[requires]{after}")
         .replace(
-            "provides    = [\"media.serve\", \"komga:opds\"]",
-            "provides    = [\"status.watch\", \"komga:opds\"]",
+            "provides    = [\"media.serve\", \"kiosk:opds\"]",
+            "provides    = [\"status.watch\", \"kiosk:opds\"]",
         )
         .replace(
             "criticality = \"enhancing\"\n",
@@ -30,7 +30,7 @@ fn a_service_speaking_an_awaited_contract_may_provide_it_and_no_other_may() {
         says(
             &silent,
             &[
-                "service komga.provides",
+                "service kiosk.provides",
                 "status.watch awaits its bundled declarer",
                 "speaking its contract"
             ]
@@ -53,7 +53,7 @@ fn every_awaited_capability_a_manifest_provides_is_named_for_the_caller_to_refus
     assert_eq!(
         named,
         [
-            "service komga.provides: status.watch awaits its bundled declarer, and until one is \
+            "service kiosk.provides: status.watch awaits its bundled declarer, and until one is \
           bundled only a first-party plugin may provide it"
         ]
     );

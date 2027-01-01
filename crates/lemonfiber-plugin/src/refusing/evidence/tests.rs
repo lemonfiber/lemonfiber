@@ -119,7 +119,7 @@ fn a_recipe_steps_expectation_is_held_to_the_same_places() {
     let text = format!(
         "{INSTALLABLE}\n[[recipe]]\nid = \"seed\"\ntitle = \"Seed\"\nwhy = \"Because\"\n\
              [[recipe.step]]\nid = \"one\"\n\
-             call = {{ method = \"GET\", to = \"komga\", path = \"/x\" }}\n\
+             call = {{ method = \"GET\", to = \"kiosk\", path = \"/x\" }}\n\
              expect = {{ status = 200, json_has_keys = [\"/a~\"] }}\n"
     );
     let said = said(&text);
@@ -207,7 +207,7 @@ fn a_header_off_the_list_off_a_proof_or_shaped_like_a_secret_is_refused_by_name(
     ] {
         let said = proving_with(headers);
         assert!(
-            names(&said, &["proof komga.serves.request.headers", words]),
+            names(&said, &["proof kiosk.serves.request.headers", words]),
             "{headers} was not refused for {words}: {said:?}"
         );
     }

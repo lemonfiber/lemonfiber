@@ -32,7 +32,7 @@ fn handing_as(speaks: &str, upstream: &str, secrets: &str) -> String {
 fn a_minted_secret_of_the_plugins_own_upstream_handed_to_its_adapter_is_refused_nothing() {
     let said = said(&handing(
         r#"{ api_key = { secret = "upstream-key" } }"#,
-        &minted("komga-server"),
+        &minted("kiosk-server"),
     ));
     assert!(
         !said
@@ -61,11 +61,11 @@ why   = "Read the key"
 
 [[recipe.step]]
 id      = "read"
-call    = { method = "GET", to = "komga", path = "/key" }
+call    = { method = "GET", to = "kiosk", path = "/key" }
 expect  = { status = 200 }
 capture = [{ name = "upstream-key", from = "json.key", origin = "stack-service" }]
 "#;
-    let said = said(&(INSTALLABLE.to_owned() + &minted("komga") + recipe));
+    let said = said(&(INSTALLABLE.to_owned() + &minted("kiosk") + recipe));
     assert!(
         names(&said, &["secret upstream-key", "also captured"]),
         "{said:?}"
@@ -74,7 +74,7 @@ capture = [{ name = "upstream-key", from = "json.key", origin = "stack-service" 
 
 #[test]
 fn a_secret_minted_as_an_account_name_is_handed_to_an_adapter_as_one_and_nothing_else() {
-    let named = minted("komga-server").replace("minted = true", "minted = \"name\"");
+    let named = minted("kiosk-server").replace("minted = true", "minted = \"name\"");
     let refused = |manifest: &str| {
         names(
             &said(manifest),
@@ -98,10 +98,10 @@ fn only_an_adapter_hands_an_upstream_its_credentials() {
         &(INSTALLABLE.replace(
             "config_path = \"/config\"\n",
             "config_path = \"/config\"\nupstream    = { api_key = { secret = \"upstream-key\" } }\n",
-        ) + &minted("komga")),
+        ) + &minted("kiosk")),
     );
     assert!(
-        names(&said, &["service komga.upstream", "speaks a contract"]),
+        names(&said, &["service kiosk.upstream", "speaks a contract"]),
         "{said:?}"
     );
 }
@@ -111,12 +111,12 @@ fn an_upstream_field_is_written_as_a_field_and_names_one_of_the_plugins_own_secr
     for (upstream, secrets, says) in [
         (
             r#"{ ApiKey = { secret = "upstream-key" } }"#,
-            minted("komga-server"),
-            "service komga.upstream.ApiKey",
+            minted("kiosk-server"),
+            "service kiosk.upstream.ApiKey",
         ),
         (
             r#"{ api_key = { secret = "nowhere" } }"#,
-            minted("komga-server"),
+            minted("kiosk-server"),
             "no [[secret]] of this manifest declares",
         ),
         (
@@ -135,7 +135,7 @@ fn an_upstream_field_is_written_as_a_field_and_names_one_of_the_plugins_own_secr
 fn a_secret_lemonfiber_mints_is_never_stood_in_for_when_recorded() {
     let said = said(
         &(INSTALLABLE.to_owned()
-            + &minted("komga")
+            + &minted("kiosk")
                 .replace("minted = true", "minted = true\nrecorded_with = \"minted\"")),
     );
     assert!(
@@ -149,7 +149,7 @@ fn a_secret_lemonfiber_mints_is_never_stood_in_for_when_recorded() {
 
 #[test]
 fn a_secret_stood_in_for_by_a_value_holding_a_control_character_is_refused() {
-    let entered = "\n[[secret]]\nid            = \"tunnel\"\nof            = \"komga\"\nwhy           = \
+    let entered = "\n[[secret]]\nid            = \"tunnel\"\nof            = \"kiosk\"\nwhy           = \
                    \"Reach the tunnel\"\nrecorded_with = \"a\\tb\"\n";
     let refused = said(&(INSTALLABLE.to_owned() + entered));
     assert!(
@@ -174,7 +174,7 @@ fn claiming(speaks: &str, extra: &str) -> Vec<String> {
         speaks,
         r#"{ claim_code = { secret = "claim-code" } }"#,
         &format!(
-            "\n[[secret]]\nid  = \"claim-code\"\nof  = \"komga-server\"\nwhy = \"Claim it\"\n{extra}"
+            "\n[[secret]]\nid  = \"claim-code\"\nof  = \"kiosk-server\"\nwhy = \"Claim it\"\n{extra}"
         ),
     ))
 }

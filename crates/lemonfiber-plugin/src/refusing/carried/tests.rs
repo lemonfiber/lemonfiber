@@ -8,7 +8,7 @@ use crate::refusing::tests::{names, without};
 /// A manifest this build would act on, with its one service renamed.
 fn renamed(id: &str) -> Vec<String> {
     without(
-        "[[service]]\nid          = \"komga\"",
+        "[[service]]\nid          = \"kiosk\"",
         &format!("[[service]]\nid          = {}", toml(id)),
     )
 }
@@ -25,7 +25,7 @@ fn a_line_break_in_a_configuration_directory_is_refused() {
         &format!("config_path = {}", toml("/config\n      - /:/host")),
     );
     assert!(
-        names(&said, &["komga.config_path", "plain absolute path"]),
+        names(&said, &["kiosk.config_path", "plain absolute path"]),
         "got: {said:?}"
     );
 }
@@ -38,7 +38,7 @@ fn a_configuration_directory_outside_its_alphabet_is_refused() {
             &format!("config_path = {}", toml(path)),
         );
         assert!(
-            names(&said, &["komga.config_path", "\"._/-\""]),
+            names(&said, &["kiosk.config_path", "\"._/-\""]),
             "{path}: {said:?}"
         );
     }
@@ -47,14 +47,14 @@ fn a_configuration_directory_outside_its_alphabet_is_refused() {
 #[test]
 fn a_line_break_in_an_image_is_refused() {
     let said = without(
-        "image       = \"docker.io/gotson/komga\"",
+        "image       = \"docker.io/example/kiosk\"",
         &format!(
             "image       = {}",
-            toml("docker.io/gotson/komga\n    privileged: true\n    x: a/b")
+            toml("docker.io/example/kiosk\n    privileged: true\n    x: a/b")
         ),
     );
     assert!(
-        names(&said, &["komga.image", "not a registry path"]),
+        names(&said, &["kiosk.image", "not a registry path"]),
         "got: {said:?}"
     );
 }
@@ -64,11 +64,11 @@ fn a_line_break_in_an_image_is_refused() {
 #[test]
 fn an_image_that_would_end_before_its_digest_is_refused() {
     let said = without(
-        "image       = \"docker.io/gotson/komga\"",
-        "image       = \"docker.io/gotson/komga #/b\"",
+        "image       = \"docker.io/example/kiosk\"",
+        "image       = \"docker.io/example/kiosk #/b\"",
     );
     assert!(
-        names(&said, &["komga.image", "not a registry path"]),
+        names(&said, &["kiosk.image", "not a registry path"]),
         "got: {said:?}"
     );
 }
@@ -76,11 +76,11 @@ fn an_image_that_would_end_before_its_digest_is_refused() {
 #[test]
 fn an_image_the_stack_would_substitute_into_is_refused() {
     let said = without(
-        "image       = \"docker.io/gotson/komga\"",
-        "image       = \"registry.example/${SECRET}/komga\"",
+        "image       = \"docker.io/example/kiosk\"",
+        "image       = \"registry.example/${SECRET}/kiosk\"",
     );
     assert!(
-        names(&said, &["komga.image", "not a registry path"]),
+        names(&said, &["kiosk.image", "not a registry path"]),
         "got: {said:?}"
     );
 }
@@ -89,12 +89,12 @@ fn an_image_the_stack_would_substitute_into_is_refused() {
 #[test]
 fn an_image_carrying_a_tag_is_refused_once() {
     let said = without(
-        "image       = \"docker.io/gotson/komga\"",
-        "image       = \"docker.io/gotson/komga:latest\"",
+        "image       = \"docker.io/example/kiosk\"",
+        "image       = \"docker.io/example/kiosk:latest\"",
     );
     assert_eq!(
         said.iter()
-            .filter(|one| one.contains("komga.image"))
+            .filter(|one| one.contains("kiosk.image"))
             .count(),
         1,
         "got: {said:?}"
@@ -109,10 +109,10 @@ fn a_service_id_that_is_not_one_label_is_refused() {
         "..",
         "/etc",
         "a/b",
-        "Komga",
-        "komga_sync",
-        "-komga",
-        "komga\n",
+        "Kiosk",
+        "kiosk_sync",
+        "-kiosk",
+        "kiosk\n",
     ] {
         let said = renamed(id);
         assert!(names(&said, &[".id", "one DNS label"]), "{id:?}: {said:?}");
@@ -129,7 +129,7 @@ fn a_hostname_that_is_not_one_label_is_refused() {
         "",
     ] {
         let said = without(
-            "hostname        = \"comics\"",
+            "hostname        = \"kiosks\"",
             &format!("hostname        = {}", toml(hostname)),
         );
         assert!(
@@ -149,9 +149,9 @@ fn dashboard_prose_the_dashboard_would_expand_is_refused() {
             "plugin.description",
         ),
         (
-            "name        = \"Komga\"\nimage",
-            "name        = \"Komga ${KEY}\"\nimage",
-            "service komga.name",
+            "name        = \"Kiosk\"\nimage",
+            "name        = \"Kiosk ${KEY}\"\nimage",
+            "service kiosk.name",
         ),
         (
             "dashboard_group = \"Library\"",
@@ -183,8 +183,8 @@ fn a_dashboard_line_and_a_pictures_name_are_refused_nothing() {
     for named in [
         "dashboard_description = \"Comics\"",
         &format!("dashboard_description = {}", toml(&"é".repeat(60))),
-        "dashboard_icon = \"komga.png\"",
-        "dashboard_icon = \"komga-dark.png\"",
+        "dashboard_icon = \"kiosk.png\"",
+        "dashboard_icon = \"kiosk-dark.png\"",
     ] {
         assert_eq!(wired(named), Vec::<String>::new(), "{named}");
     }
@@ -211,20 +211,20 @@ fn a_dashboard_line_longer_than_one_short_line_is_refused() {
 #[test]
 fn a_dashboard_icon_that_is_no_pictures_name_is_refused() {
     for icon in [
-        "https://example.com/komga.png",
-        "//example.com/komga.png",
-        "/icons/komga.png",
-        "Komga.png",
-        "komga.gif",
-        "komga.svg",
-        "komga.webp",
+        "https://example.com/kiosk.png",
+        "//example.com/kiosk.png",
+        "/icons/kiosk.png",
+        "Kiosk.png",
+        "kiosk.gif",
+        "kiosk.svg",
+        "kiosk.webp",
         "mdi-book-open",
         "si-jellyfin",
-        "komga",
+        "kiosk",
         ".png",
         "mdi-",
         "si-",
-        "komga png",
+        "kiosk png",
         "",
     ] {
         let said = wired(&format!("dashboard_icon = {}", toml(icon)));
@@ -242,12 +242,12 @@ fn a_request_path_that_is_not_a_route_is_refused_wherever_it_is_declared() {
         (
             "path = \"/actuator/health\" }\nexpect  = { status = 200, json",
             "path = \"@elsewhere:9000/x\" }\nexpect  = { status = 200, json",
-            "proof komga.serves.request.path",
+            "proof kiosk.serves.request.path",
         ),
         (
             "path = \"/api/v1/claim\" }",
             "path = \"/api/v1/claim#x\" }",
-            "contribution komga:claimed.request.path",
+            "contribution kiosk:claimed.request.path",
         ),
         (
             "id      = \"guarded\"\nrequest = { method = \"GET\", path = \"/api/v1/series\" }",
@@ -273,7 +273,7 @@ fn a_health_path_that_is_not_a_route_is_refused() {
             ),
         );
         assert!(
-            names(&said, &["service komga.health.path", "not a route"]),
+            names(&said, &["service kiosk.health.path", "not a route"]),
             "{path}: {said:?}"
         );
     }
@@ -287,30 +287,30 @@ fn a_control_character_is_named_in_every_field_that_reaches_a_file() {
         (
             "config_path = \"/config\"".to_owned(),
             format!("config_path = \"/config{bell}\""),
-            "komga.config_path",
+            "kiosk.config_path",
         ),
         (
-            "hostname        = \"comics\"".to_owned(),
-            format!("hostname        = \"comics{bell}\""),
+            "hostname        = \"kiosks\"".to_owned(),
+            format!("hostname        = \"kiosks{bell}\""),
             "hostname",
         ),
         (
             "path = \"/api/v1/claim\" }".to_owned(),
             format!("path = \"/api/v1/claim{bell}\" }}"),
-            "komga:claimed.request.path",
+            "kiosk:claimed.request.path",
         ),
     ];
     for (before, after, at) in cases {
         let said = without(&before, &after);
         assert!(names(&said, &[at, "U+0007"]), "{at}: {said:?}");
     }
-    let said = renamed("komga\u{7}");
+    let said = renamed("kiosk\u{7}");
     assert!(names(&said, &[".id", "U+0007"]), "got: {said:?}");
 }
 
 #[test]
 fn a_label_is_lowercase_letters_digits_and_inner_hyphens() {
-    for good in ["a", "komga", "komga-sync", "a1", &"a".repeat(63)] {
+    for good in ["a", "kiosk", "kiosk-sync", "a1", &"a".repeat(63)] {
         assert!(is_label(good), "{good}");
     }
     for bad in ["", "-a", "a-", "A", "a.b", "a_b", "a b", &"a".repeat(64)] {
@@ -321,12 +321,12 @@ fn a_label_is_lowercase_letters_digits_and_inner_hyphens() {
 #[test]
 fn a_reference_is_what_a_registry_reads_as_a_name() {
     for good in [
-        "komga",
-        "gotson/komga",
-        "docker.io/gotson/komga",
+        "kiosk",
+        "example/kiosk",
+        "docker.io/example/kiosk",
         "ghcr.io/a/b-c",
-        "localhost/komga",
-        "localhost:5000/komga",
+        "localhost/kiosk",
+        "localhost:5000/kiosk",
         "registry.example.com:443/a__b/c.d",
         "Registry.Example/a",
         "a---b",
@@ -336,7 +336,7 @@ fn a_reference_is_what_a_registry_reads_as_a_name() {
     }
     for bad in [
         "",
-        "Komga",
+        "Kiosk",
         "a/",
         "/a",
         "a//b",

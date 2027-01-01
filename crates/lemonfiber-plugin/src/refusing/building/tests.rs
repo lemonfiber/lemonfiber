@@ -22,7 +22,7 @@ fn an_upstream_image_carrying_its_own_tag_or_digest_is_refused() {
         assert!(
             names(
                 &said,
-                &["service komga.built_on.image", image, "tag or digest"]
+                &["service kiosk.built_on.image", image, "tag or digest"]
             ),
             "{said:?}"
         );
@@ -39,16 +39,16 @@ fn an_upstream_image_on_a_registry_with_a_port_is_read() {
 fn a_blank_upstream_image_or_release_is_refused() {
     let said = built(r#"{ image = " ", release = "2.11 .7" }"#);
     assert!(
-        names(&said, &["service komga.built_on.image", "is blank"]),
+        names(&said, &["service kiosk.built_on.image", "is blank"]),
         "{said:?}"
     );
     assert!(
-        names(&said, &["service komga.built_on.release", "not one tag"]),
+        names(&said, &["service kiosk.built_on.release", "not one tag"]),
         "{said:?}"
     );
     let said = built(r#"{ image = "caddy", release = "" }"#);
     assert!(
-        names(&said, &["service komga.built_on.release", "not one tag"]),
+        names(&said, &["service kiosk.built_on.release", "not one tag"]),
         "{said:?}"
     );
 }

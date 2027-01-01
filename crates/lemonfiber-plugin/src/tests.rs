@@ -54,7 +54,7 @@ fn a_speaker_fronting_nothing_is_its_own_upstream_and_speaks_on_its_contract_por
             .and_then(|speaker| manifest.upstream_of(speaker))
             .map(|one| one.id.clone())
     };
-    assert_eq!(upstream(&manifest).as_deref(), Some("komga-server"));
+    assert_eq!(upstream(&manifest).as_deref(), Some("kiosk-server"));
     assert_eq!(
         manifest
             .services
@@ -66,7 +66,7 @@ fn a_speaker_fronting_nothing_is_its_own_upstream_and_speaks_on_its_contract_por
         service.fronts = None;
         service.contract = None;
     }
-    assert_eq!(upstream(&manifest).as_deref(), Some("komga"));
+    assert_eq!(upstream(&manifest).as_deref(), Some("kiosk"));
     assert_eq!(
         manifest
             .services

@@ -1,10 +1,10 @@
 use super::super::tests::{INSTALLABLE, names, said};
 
-const SERVICE: &str = "[[service]]\nid          = \"komga\"";
+const SERVICE: &str = "[[service]]\nid          = \"kiosk\"";
 
-const PORT: &str = "port        = 25600";
+const PORT: &str = "port        = 25690";
 
-const HOSTNAME: &str = "hostname        = \"comics\"";
+const HOSTNAME: &str = "hostname        = \"kiosks\"";
 
 /// The fixture with its service taken over as `id`, published on `port`, with `added`
 /// after its id.
@@ -25,7 +25,7 @@ fn standing_in(id: &str, port: u16, added: &str) -> Vec<String> {
 /// What validation says of the fixture's service replacing seerr, proxied at `hostname`.
 fn seerr_at(hostname: &str) -> Vec<String> {
     said(
-        &taken_over("seerr", 25600, "replaces    = \"seerr\"")
+        &taken_over("seerr", 25690, "replaces    = \"seerr\"")
             .replace(HOSTNAME, &format!("hostname        = \"{hostname}\"")),
     )
 }
@@ -54,11 +54,11 @@ fn a_service_naming_another_than_itself_is_refused_and_still_collides() {
 
 #[test]
 fn a_service_replacing_what_the_stack_does_not_ship_is_refused() {
-    let said = standing_in("komga", 25600, "replaces    = \"komga\"");
+    let said = standing_in("kiosk", 25690, "replaces    = \"kiosk\"");
     assert!(
         names(
             &said,
-            &["service komga.replaces", "komga", "does not declare"]
+            &["service kiosk.replaces", "kiosk", "does not declare"]
         ),
         "got: {said:?}"
     );
@@ -96,8 +96,8 @@ fn offered() -> Vec<&'static str> {
 /// The fixture as the plugin `plugin`, with its service taken over as `id` and `added`
 /// after its id.
 fn as_plugin(plugin: &str, id: &str, added: &str) -> Vec<String> {
-    said(&taken_over(id, 25600, added).replacen(
-        "[plugin]\nid          = \"komga\"",
+    said(&taken_over(id, 25690, added).replacen(
+        "[plugin]\nid          = \"kiosk\"",
         &format!("[plugin]\nid          = \"{plugin}\""),
         1,
     ))
@@ -106,7 +106,7 @@ fn as_plugin(plugin: &str, id: &str, added: &str) -> Vec<String> {
 #[test]
 fn the_bundle_offers_at_least_two_plugins_these_tests_can_name() {
     assert!(offered().len() >= 2, "{:?}", offered());
-    assert!(INSTALLABLE.contains("[plugin]\nid          = \"komga\""));
+    assert!(INSTALLABLE.contains("[plugin]\nid          = \"kiosk\""));
 }
 
 #[test]
@@ -118,7 +118,7 @@ fn a_service_of_an_offered_plugin_may_replace_the_plugins_own_id() {
             !names(&said, &[&format!("service {plugin}.replaces")]),
             "{plugin}: {said:?}"
         );
-        let elsewhere = as_plugin("komga", plugin, &replacing);
+        let elsewhere = as_plugin("kiosk", plugin, &replacing);
         assert!(
             names(&elsewhere, &[&format!("service {plugin}.replaces")]),
             "{plugin}: {elsewhere:?}"
@@ -131,7 +131,7 @@ fn a_service_naming_an_offered_plugin_it_is_not_part_of_is_refused() {
     let Some(&plugin) = offered().first() else {
         return;
     };
-    let said = standing_in(plugin, 25600, &format!("replaces    = \"{plugin}\""));
+    let said = standing_in(plugin, 25690, &format!("replaces    = \"{plugin}\""));
     assert!(
         names(
             &said,

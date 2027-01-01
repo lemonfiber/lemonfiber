@@ -7,15 +7,15 @@ const SERVED: &str = "pictures = \"/app/public/icons\"\n";
 fn the_page_a_dashboards_speaker_applies_may_say_where_its_pictures_are_served_from() {
     let itself = running(&format!("speaks = [\"dashboard.show@1\"]\n{SERVED}"), &[]);
     assert!(
-        refused_at(&itself, "komga", "pictures").is_empty(),
+        refused_at(&itself, "kiosk", "pictures").is_empty(),
         "{itself:?}"
     );
     let fronted = running(
-        "speaks = [\"dashboard.show@1\"]\nfronts = \"komga-page\"\n",
-        &[("komga-page", SERVED)],
+        "speaks = [\"dashboard.show@1\"]\nfronts = \"kiosk-page\"\n",
+        &[("kiosk-page", SERVED)],
     );
     assert!(
-        refused_at(&fronted, "komga-page", "pictures").is_empty(),
+        refused_at(&fronted, "kiosk-page", "pictures").is_empty(),
         "{fronted:?}"
     );
 }
@@ -23,16 +23,16 @@ fn the_page_a_dashboards_speaker_applies_may_say_where_its_pictures_are_served_f
 #[test]
 fn any_other_service_saying_so_is_refused() {
     for (added, siblings, id) in [
-        (SERVED.to_owned(), vec![], "komga"),
+        (SERVED.to_owned(), vec![], "kiosk"),
         (
-            format!("speaks = [\"dashboard.show@1\"]\nfronts = \"komga-page\"\n{SERVED}"),
-            vec![("komga-page", "")],
-            "komga",
+            format!("speaks = [\"dashboard.show@1\"]\nfronts = \"kiosk-page\"\n{SERVED}"),
+            vec![("kiosk-page", "")],
+            "kiosk",
         ),
         (
             "speaks = [\"dashboard.show@1\"]\n".to_owned(),
-            vec![("komga-page", SERVED)],
-            "komga-page",
+            vec![("kiosk-page", SERVED)],
+            "kiosk-page",
         ),
     ] {
         let said = running(&added, &siblings);
@@ -59,7 +59,7 @@ fn where_the_pictures_are_served_from_is_held_to_what_a_mount_may_land_on() {
             &[],
         );
         assert!(
-            refused_at(&said, "komga", "pictures")
+            refused_at(&said, "kiosk", "pictures")
                 .iter()
                 .any(|one| one.contains(why)),
             "{at}: {said:?}"
@@ -70,11 +70,11 @@ fn where_the_pictures_are_served_from_is_held_to_what_a_mount_may_land_on() {
 #[test]
 fn the_page_a_dashboards_speaker_applies_saying_nothing_is_refused() {
     for (added, siblings, id) in [
-        ("speaks = [\"dashboard.show@1\"]\n", vec![], "komga"),
+        ("speaks = [\"dashboard.show@1\"]\n", vec![], "kiosk"),
         (
-            "speaks = [\"dashboard.show@1\"]\nfronts = \"komga-page\"\n",
-            vec![("komga-page", "")],
-            "komga-page",
+            "speaks = [\"dashboard.show@1\"]\nfronts = \"kiosk-page\"\n",
+            vec![("kiosk-page", "")],
+            "kiosk-page",
         ),
     ] {
         let said = running(added, &siblings);

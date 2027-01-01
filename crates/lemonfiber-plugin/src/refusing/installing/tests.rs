@@ -20,7 +20,7 @@ fn a_service_naming_an_in_process_adapter_is_refused_naming_the_field() {
         "api = { kind = \"servarr\", key_source = \"config-xml\", path = \"/config/config.xml\", version = 3 }\nlistens = 8989\n",
     ));
     assert!(
-        names(&refused, &["service komga.api", "declares no such field"]),
+        names(&refused, &["service kiosk.api", "declares no such field"]),
         "{refused:?}"
     );
 }

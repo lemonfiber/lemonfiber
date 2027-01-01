@@ -15,9 +15,9 @@ fn refused_for(said: &[String], id: &str, why: &str) -> bool {
 
 #[test]
 fn a_service_claimed_for_itself_may_keep_its_accounts_in_a_sibling_with_a_mount() {
-    let said = running(&claimed_itself("komga-db"), &[("komga-db", MOUNTED)]);
+    let said = running(&claimed_itself("kiosk-db"), &[("kiosk-db", MOUNTED)]);
     assert!(
-        refused_at(&said, "komga", "accounts_in").is_empty(),
+        refused_at(&said, "kiosk", "accounts_in").is_empty(),
         "{said:?}"
     );
 }
@@ -25,26 +25,26 @@ fn a_service_claimed_for_itself_may_keep_its_accounts_in_a_sibling_with_a_mount(
 #[test]
 fn a_service_claimed_through_its_adapter_may_keep_its_accounts_in_a_sibling_with_a_mount() {
     let said = running(
-        "speaks      = [\"owner.claim@1\"]\nfronts      = \"komga-server\"\n",
+        "speaks      = [\"owner.claim@1\"]\nfronts      = \"kiosk-server\"\n",
         &[
-            ("komga-server", "accounts_in = [\"komga-db\"]"),
-            ("komga-db", MOUNTED),
+            ("kiosk-server", "accounts_in = [\"kiosk-db\"]"),
+            ("kiosk-db", MOUNTED),
         ],
     );
     assert!(
-        refused_at(&said, "komga-server", "accounts_in").is_empty(),
+        refused_at(&said, "kiosk-server", "accounts_in").is_empty(),
         "{said:?}"
     );
 }
 
 #[test]
 fn a_name_that_is_no_other_service_of_the_plugin_is_refused() {
-    for named in ["komga-cache", "komga"] {
-        let said = running(&claimed_itself(named), &[("komga-db", MOUNTED)]);
+    for named in ["kiosk-cache", "kiosk"] {
+        let said = running(&claimed_itself(named), &[("kiosk-db", MOUNTED)]);
         assert!(
             refused_for(
                 &said,
-                "komga",
+                "kiosk",
                 &format!("names {named}, which is no other service of this plugin")
             ),
             "{named}: {said:?}"
@@ -54,12 +54,12 @@ fn a_name_that_is_no_other_service_of_the_plugin_is_refused() {
 
 #[test]
 fn a_sibling_that_declares_no_mount_is_refused() {
-    let said = running(&claimed_itself("komga-db"), &[("komga-db", "")]);
+    let said = running(&claimed_itself("kiosk-db"), &[("kiosk-db", "")]);
     assert!(
         refused_for(
             &said,
-            "komga",
-            "names komga-db, which declares no mount and so has no mount tree to keep them in"
+            "kiosk",
+            "names kiosk-db, which declares no mount and so has no mount tree to keep them in"
         ),
         "{said:?}"
     );
@@ -71,17 +71,17 @@ fn a_service_no_speaker_of_the_claim_claims_is_refused() {
                      decides who holds it";
     for (added, siblings) in [
         (
-            "accounts_in = [\"komga-db\"]\n",
-            vec![("komga-db", MOUNTED)],
+            "accounts_in = [\"kiosk-db\"]\n",
+            vec![("kiosk-db", MOUNTED)],
         ),
         (
-            "speaks      = [\"owner.claim@1\"]\nfronts      = \"komga-server\"\n\
-             accounts_in = [\"komga-db\"]\n",
-            vec![("komga-server", ""), ("komga-db", MOUNTED)],
+            "speaks      = [\"owner.claim@1\"]\nfronts      = \"kiosk-server\"\n\
+             accounts_in = [\"kiosk-db\"]\n",
+            vec![("kiosk-server", ""), ("kiosk-db", MOUNTED)],
         ),
     ] {
         let said = running(added, &siblings);
-        assert!(refused_for(&said, "komga", unclaimed), "{added}: {said:?}");
+        assert!(refused_for(&said, "kiosk", unclaimed), "{added}: {said:?}");
     }
 }
 
@@ -100,7 +100,7 @@ fn a_source_whose_accounts_a_host_outside_holds_names_one_it_reaches() {
     for reaches in ["accounts.example", "metadata, accounts.example"] {
         let said = said(source, "accounts.example", reaches);
         assert!(
-            refused_at(&said, "komga", "accounts_at").is_empty(),
+            refused_at(&said, "kiosk", "accounts_at").is_empty(),
             "{said:?}"
         );
     }
@@ -121,7 +121,7 @@ fn a_source_whose_accounts_a_host_outside_holds_names_one_it_reaches() {
     ] {
         let said = said(speaks, host, reaches);
         assert!(
-            matches!(refused_at(&said, "komga", "accounts_at").as_slice(), [one] if one.ends_with(why)),
+            matches!(refused_at(&said, "kiosk", "accounts_at").as_slice(), [one] if one.ends_with(why)),
             "{said:?}"
         );
     }

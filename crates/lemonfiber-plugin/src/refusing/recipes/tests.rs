@@ -63,7 +63,7 @@ fn a_manifest_declaring_no_recipe_is_not_asked_for_it() {
 #[test]
 fn a_value_carried_to_a_destination_no_pair_declares_is_refused() {
     let said = without(
-        "[[recipe.pair]]\nvalue = \"token\"\nto    = \"komga\"",
+        "[[recipe.pair]]\nvalue = \"token\"\nto    = \"kiosk\"",
         "[[recipe.pair]]\nvalue = \"token\"\nto    = \"elsewhere\"",
     );
     assert!(
@@ -84,7 +84,7 @@ fn a_substitution_no_earlier_step_captures_is_refused() {
 #[test]
 fn a_call_to_an_address_rather_than_a_name_is_refused() {
     let said = without(
-        r#"to = "komga", path = "/api/v1/libraries""#,
+        r#"to = "kiosk", path = "/api/v1/libraries""#,
         r#"to = "10.0.0.5", path = "/api/v1/libraries""#,
     );
     assert!(names(&said, &["call.to", "10.0.0.5"]), "got: {said:?}");
@@ -93,8 +93,8 @@ fn a_call_to_an_address_rather_than_a_name_is_refused() {
 #[test]
 fn a_method_outside_the_verbs_a_call_may_use_is_refused() {
     let said = without(
-        r#"call    = { method = "POST", to = "komga", path = "/api/v1/libraries""#,
-        r#"call    = { method = "TRACE", to = "komga", path = "/api/v1/libraries""#,
+        r#"call    = { method = "POST", to = "kiosk", path = "/api/v1/libraries""#,
+        r#"call    = { method = "TRACE", to = "kiosk", path = "/api/v1/libraries""#,
     );
     assert!(names(&said, &["call.method", "TRACE"]), "got: {said:?}");
 }
@@ -103,11 +103,11 @@ fn a_method_outside_the_verbs_a_call_may_use_is_refused() {
 #[test]
 fn a_recipe_a_step_or_a_capture_declared_twice_is_refused() {
     let twice = WHOLE.replace(
-        "[[recipe.pair]]\nvalue = \"token\"\nto    = \"komga\"",
+        "[[recipe.pair]]\nvalue = \"token\"\nto    = \"kiosk\"",
         "[[recipe.step]]\nid      = \"sign-in\"\n\
-         call    = { method = \"GET\", to = \"komga\", path = \"/again\" }\n\
+         call    = { method = \"GET\", to = \"kiosk\", path = \"/again\" }\n\
          capture = [{ name = \"token\", from = \"token\", origin = \"stack-service\" }]\n\n\
-         [[recipe.pair]]\nvalue = \"token\"\nto    = \"komga\"",
+         [[recipe.pair]]\nvalue = \"token\"\nto    = \"kiosk\"",
     );
     let twice_said = said(&twice);
     assert!(
@@ -183,15 +183,15 @@ fn a_value_substituted_into_a_header_s_value_names_no_header() {
 /// A file the schema refuses never reaches these rules.
 #[test]
 fn a_manifest_that_is_not_one_is_answered_by_the_reader_rather_than_here() {
-    let said = said("schema_version = 1\n[plugin]\nid = \"komga\"\n");
+    let said = said("schema_version = 1\n[plugin]\nid = \"kiosk\"\n");
     assert!(names(&said, &["does not conform"]), "got: {said:?}");
 }
 
 #[test]
 fn an_address_is_told_from_a_name_by_its_last_label() {
     assert!(looks_like_an_address("10.0.0.5"));
-    assert!(looks_like_an_address("komga:25600"));
-    assert!(!looks_like_an_address("komga"));
+    assert!(looks_like_an_address("kiosk:25690"));
+    assert!(!looks_like_an_address("kiosk"));
     assert!(!looks_like_an_address("api.example.com"));
 }
 
@@ -213,7 +213,7 @@ fn a_recipe_whose_words_instruct_a_terminal_is_refused() {
             "title = \"Point it \\u001b[2Kat the comics\"",
         ),
         (
-            "why   = \"The stack already files comics, and a fresh Komga knows nothing about them.\"",
+            "why   = \"The stack already files comics, and a fresh Kiosk knows nothing about them.\"",
             "why   = \"The stack already files comics\\rApproved.\"",
         ),
     ] {
@@ -256,16 +256,16 @@ fn a_name_an_approval_is_written_with_must_be_one_word() {
 /// a name with a capital in it, and an address are each refused.
 #[test]
 fn a_destination_must_be_a_name_as_it_is_written() {
-    for written in ["Komga", "kom ga", "komga\\u202e", "-komga", "[::1]"] {
-        let said = without("to    = \"komga\"", &format!("to    = \"{written}\""));
+    for written in ["Kiosk", "kom ga", "kiosk\\u202e", "-kiosk", "[::1]"] {
+        let said = without("to    = \"kiosk\"", &format!("to    = \"{written}\""));
         assert!(
             names(&said, &["pair #1.to", "not a service id"]),
             "{written}: {said:?}"
         );
     }
     let said = without(
-        "to = \"komga\", path = \"/api/v1/login\"",
-        "to = \"Komga.Example\", path = \"/api/v1/login\"",
+        "to = \"kiosk\", path = \"/api/v1/login\"",
+        "to = \"Kiosk.Example\", path = \"/api/v1/login\"",
     );
     assert!(
         names(&said, &["call.to", "not a service id"]),
@@ -349,7 +349,7 @@ fn only_a_query_value_in_a_path_carries_a_value() {
 #[test]
 fn a_destination_carrying_a_substitution_is_refused() {
     let said = without(
-        r#"to = "komga", path = "/api/v1/libraries""#,
+        r#"to = "kiosk", path = "/api/v1/libraries""#,
         r#"to = "{{token}}", path = "/api/v1/libraries""#,
     );
     assert!(names(&said, &["call.to", "written out"]), "got: {said:?}");
@@ -359,15 +359,15 @@ fn a_destination_carrying_a_substitution_is_refused() {
 #[test]
 fn a_pair_naming_no_value_or_no_destination_is_refused() {
     let valueless = without(
-        "value = \"token\"\nto    = \"komga\"",
-        "value = \"nothing\"\nto    = \"komga\"",
+        "value = \"token\"\nto    = \"kiosk\"",
+        "value = \"nothing\"\nto    = \"kiosk\"",
     );
     assert!(
         names(&valueless, &["pair #1.value", "nothing", "permits nothing"]),
         "got: {valueless:?}"
     );
     let nowhere = without(
-        "value = \"token\"\nto    = \"komga\"",
+        "value = \"token\"\nto    = \"kiosk\"",
         "value = \"token\"\nto    = \"elsewhere\"",
     );
     assert!(
@@ -402,7 +402,7 @@ fn a_destination_is_outside_where_it_is_a_host_and_inside_where_it_is_a_service(
         unreachable!("the whole fixture parses");
     };
     assert!(super::outside(&manifest, "metadata.example.org"));
-    assert!(!super::outside(&manifest, "komga"));
+    assert!(!super::outside(&manifest, "kiosk"));
     assert!(!super::outside(&manifest, "sonarr"));
     assert!(!super::outside(&manifest, "elsewhere"));
 }

@@ -15,7 +15,7 @@ ask    = "Which comic"
 
 [[step]]
 id      = "sign-in"
-call    = { method = "POST", to = "komga", path = "/api/v1/login" }
+call    = { method = "POST", to = "kiosk", path = "/api/v1/login" }
 capture = [{ name = "token", from = "token", origin = "stack-service" }]
 
 [[step]]
@@ -25,16 +25,16 @@ capture = [{ name = "cover", from = "url", origin = "external-response" }]
 
 [[step]]
 id      = "hang"
-call    = { method = "POST", to = "komga", path = "/api/v1/covers", headers = { Authorization = "Bearer {{token}}" }, body = "{{cover}}" }
+call    = { method = "POST", to = "kiosk", path = "/api/v1/covers", headers = { Authorization = "Bearer {{token}}" }, body = "{{cover}}" }
 
 [[step]]
 id      = "found"
 when    = { step = "art", status = 200 }
-call    = { method = "GET", to = "komga", path = "/api/v1/found" }
+call    = { method = "GET", to = "kiosk", path = "/api/v1/found" }
 
 [[step]]
 id      = "libraries"
-call    = { method = "GET", to = "komga", path = "/api/v1/libraries", headers = { Authorization = "Bearer {{token}}" } }
+call    = { method = "GET", to = "kiosk", path = "/api/v1/libraries", headers = { Authorization = "Bearer {{token}}" } }
 "#;
 
 fn stopped(refused: &str) -> Vec<String> {
@@ -61,5 +61,5 @@ fn refusing_a_host_no_step_calls_stops_nothing() {
 
 #[test]
 fn refusing_its_own_service_leaves_a_step_reading_nothing_it_captured() {
-    assert_eq!(stopped("komga"), ["sign-in", "hang", "found", "libraries"]);
+    assert_eq!(stopped("kiosk"), ["sign-in", "hang", "found", "libraries"]);
 }

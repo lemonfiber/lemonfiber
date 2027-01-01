@@ -9,7 +9,7 @@ use crate::schema::tests::WHOLE;
 fn refused(recipe: &str) -> Vec<String> {
     let before = WHOLE.split("[[recipe]]").next().unwrap_or_default();
     let text = format!(
-        "{before}{recipe}\n[[secret]]\nid  = \"api-key\"\nof  = \"komga\"\nwhy = \"Held\"\n\n\
+        "{before}{recipe}\n[[secret]]\nid  = \"api-key\"\nof  = \"kiosk\"\nwhy = \"Held\"\n\n\
          [requires]\ncapabilities = [\"doctor.contribute\", \"recipe.run\"]\n"
     );
     Manifest::from_toml(&text).map_or_else(
@@ -77,8 +77,8 @@ fn a_credential_of_a_shipped_service_lemonfiber_holds_none_for_is_refused() {
 
 #[test]
 fn a_credential_sent_to_the_plugins_own_service_is_refused() {
-    let said = refused(&carrying("credential-store", r#"of = "sonarr""#, "komga"));
-    assert!(says(&said, &["held", "sonarr", "komga"]), "{said:?}");
+    let said = refused(&carrying("credential-store", r#"of = "sonarr""#, "kiosk"));
+    assert!(says(&said, &["held", "sonarr", "kiosk"]), "{said:?}");
 }
 
 #[test]
@@ -195,12 +195,12 @@ fn an_input_says_what_its_origin_needs_and_nothing_else() {
 /// is refused whether or not that service names one of lemonfiber's adapters.
 #[test]
 fn a_credential_of_the_plugins_own_service_is_refused() {
-    let held = carrying("credential-store", r#"of = "komga""#, "komga");
+    let held = carrying("credential-store", r#"of = "kiosk""#, "kiosk");
     let without = refused(&held);
     assert!(
         says(
             &without,
-            &["of", "komga is one of this plugin's own services"]
+            &["of", "kiosk is one of this plugin's own services"]
         ),
         "{without:?}"
     );
@@ -310,12 +310,12 @@ of     = "sonarr"
 
 [[recipe.step]]
 id   = "call"
-call = { method = "GET", to = "komga", path = "/x?key={{held}}", body = "{{held}}", headers = { X-Key = "{{held}}" } }
+call = { method = "GET", to = "kiosk", path = "/x?key={{held}}", body = "{{held}}", headers = { X-Key = "{{held}}" } }
 "#;
     let said = refused(recipe);
     for place in ["call.path", "call.body", "call.headers.X-Key"] {
         assert!(
-            says(&said, &[place, "held", "sonarr", "komga", "goes back only"]),
+            says(&said, &[place, "held", "sonarr", "kiosk", "goes back only"]),
             "{place}: {said:?}"
         );
     }
@@ -445,7 +445,7 @@ fn a_capture_goes_to_a_host_outside_no_more_than_to_another_service() {
 fn releasing(to: &str) -> String {
     trading(to).replace(
         &format!("to    = \"{to}\"\n"),
-        &format!("to    = \"{to}\"\nrelease = \"Komga files what Sonarr names.\"\n"),
+        &format!("to    = \"{to}\"\nrelease = \"Kiosk files what Sonarr names.\"\n"),
     )
 }
 
@@ -553,7 +553,7 @@ release = "Sonarr names it."
 /// A release is a sentence, so one that says nothing is refused.
 #[test]
 fn a_release_that_says_nothing_is_refused() {
-    let said = refused(&releasing("radarr").replace("Komga files what Sonarr names.", " "));
+    let said = refused(&releasing("radarr").replace("Kiosk files what Sonarr names.", " "));
     assert!(
         says(&said, &["pair #4.release", "says nothing"]),
         "{said:?}"
@@ -561,7 +561,7 @@ fn a_release_that_says_nothing_is_refused() {
 }
 
 /// A recipe whose step to `to` is guarded, or waits, on sonarr's credential, and then
-/// carries what that step captured to komga.
+/// carries what that step captured to kiosk.
 fn deciding(guard: &str, to: &str) -> String {
     format!(
         r#"[[recipe]]
@@ -582,7 +582,7 @@ capture = [{{ name = "state", from = "state", origin = "stack-service" }}]
 
 [[recipe.step]]
 id   = "carry"
-call = {{ method = "POST", to = "komga", path = "/y", body = "{{{{state}}}}" }}
+call = {{ method = "POST", to = "kiosk", path = "/y", body = "{{{{state}}}}" }}
 
 [[recipe.pair]]
 value = "held"
@@ -590,7 +590,7 @@ to    = "sonarr"
 
 [[recipe.pair]]
 value = "state"
-to    = "komga"
+to    = "kiosk"
 "#
     )
 }
@@ -621,7 +621,7 @@ fn a_guard_reading_a_credential_is_held_where_the_credential_is() {
             "{place}: {home:?}"
         );
         assert!(
-            says(&home, &["step carry.call.body", "state", "komga", "sonarr"]),
+            says(&home, &["step carry.call.body", "state", "kiosk", "sonarr"]),
             "{place}: {home:?}"
         );
     }

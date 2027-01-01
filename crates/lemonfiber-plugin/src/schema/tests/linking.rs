@@ -8,7 +8,7 @@ fn reads_how_the_stack_is_told_to_reach_it() {
         .map(|wiring| (wiring.service, wiring.hostname, wiring.dashboard_group));
     assert_eq!(
         read,
-        Some((None, Some("comics".to_owned()), Some("Library".to_owned())))
+        Some((None, Some("kiosks".to_owned()), Some("Library".to_owned())))
     );
 }
 
@@ -19,7 +19,7 @@ fn reads_what_a_service_asks_for() {
         read,
         Some(vec![crate::schema::Ask {
             native: None,
-            service: Some("komga".to_owned()),
+            service: Some("kiosk".to_owned()),
             capability: "library.curate".to_owned(),
             each: true,
             media_types: None,
@@ -40,9 +40,9 @@ fn reads_what_a_service_asks_for() {
 /// A wiring naming its service, which is how a plugin with two says which is which.
 #[test]
 fn a_wiring_says_which_service_it_is_about() {
-    let read = parse(&WHOLE.replace("[[wiring]]", "[[wiring]]\nservice = \"komga\""))
+    let read = parse(&WHOLE.replace("[[wiring]]", "[[wiring]]\nservice = \"kiosk\""))
         .map(|manifest| manifest.wirings)
         .and_then(|wirings| wirings.into_iter().next())
         .map(|wiring| wiring.service);
-    assert_eq!(read, Some(Some("komga".to_owned())));
+    assert_eq!(read, Some(Some("kiosk".to_owned())));
 }

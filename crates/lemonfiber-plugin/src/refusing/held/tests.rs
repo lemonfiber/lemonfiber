@@ -55,12 +55,12 @@ fn every_service_the_stack_ships_is_held_by_a_pinned_plugin() {
 fn nothing_is_held_against_the_plugin_holding_it() {
     assert_eq!(taking(held(), "jellyfin", "jellyfin-adapter"), None);
     assert_eq!(
-        taking(held(), "komga", "jellyfin-adapter").and_then(|one| one.plugin.as_deref()),
+        taking(held(), "kiosk", "jellyfin-adapter").and_then(|one| one.plugin.as_deref()),
         Some("jellyfin")
     );
     assert_eq!(spelled_as(held(), "jellyfin", "Jellyfin_Adapter"), None);
     assert_eq!(
-        spelled_as(held(), "komga", "Jellyfin_Adapter").map(|one| one.id.as_str()),
+        spelled_as(held(), "kiosk", "Jellyfin_Adapter").map(|one| one.id.as_str()),
         Some("jellyfin-adapter")
     );
 }
@@ -74,22 +74,22 @@ fn a_port_is_held_by_the_plugin_publishing_it() {
         ports: vec![8096, 8920],
     }];
     assert_eq!(
-        on_port(&held, "komga", 8920).and_then(|one| one.plugin.as_deref()),
+        on_port(&held, "kiosk", 8920).and_then(|one| one.plugin.as_deref()),
         Some("door")
     );
     assert_eq!(on_port(&held, "door", 8920), None);
-    assert_eq!(on_port(&held, "komga", 8921), None);
+    assert_eq!(on_port(&held, "kiosk", 8921), None);
     assert_eq!(
-        on_port(super::held(), "komga", 8096).and_then(|one| one.plugin.as_deref()),
+        on_port(super::held(), "kiosk", 8096).and_then(|one| one.plugin.as_deref()),
         Some("door")
     );
 }
 
 #[test]
 fn a_name_the_household_reaches_is_held_by_the_plugin_answering_on_it() {
-    assert_eq!(answering(answered(), "komga", "watch"), Some("door"));
+    assert_eq!(answering(answered(), "kiosk", "watch"), Some("door"));
     assert_eq!(answering(answered(), "door", "watch"), None);
-    assert_eq!(answering(answered(), "komga", "comics"), None);
+    assert_eq!(answering(answered(), "kiosk", "kiosks"), None);
 }
 
 #[test]
@@ -139,10 +139,10 @@ fn a_further_port_a_shipped_service_publishes_is_held() {
     }
     let held = super::reserved(&[], &shipped);
     assert_eq!(
-        on_port(&held, "komga", further).map(|one| one.id.as_str()),
+        on_port(&held, "kiosk", further).map(|one| one.id.as_str()),
         Some("jellyfin")
     );
-    assert_eq!(on_port(&held, "komga", further + 1), None);
+    assert_eq!(on_port(&held, "kiosk", further + 1), None);
 }
 
 #[test]
@@ -166,7 +166,7 @@ fn a_label_only_the_proxy_configuration_answers_on_is_held_by_the_proxy_plugin()
             }
         ]
     );
-    assert_eq!(answering(&joined, "komga", "status"), Some("caddy"));
+    assert_eq!(answering(&joined, "kiosk", "status"), Some("caddy"));
     assert_eq!(answering(&joined, "caddy", "status"), None);
 }
 

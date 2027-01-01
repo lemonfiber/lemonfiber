@@ -2,7 +2,7 @@ use lemonfiber_manifest::container::{LONGEST_ARG, MOST_ARGS};
 
 use super::{INSTALLABLE, names, said};
 
-const SERVICE: &str = "[[service]]\nid          = \"komga\"";
+const SERVICE: &str = "[[service]]\nid          = \"kiosk\"";
 
 fn with_args(args: &str) -> Vec<String> {
     said(&INSTALLABLE.replace(SERVICE, &format!("{SERVICE}\nargs        = {args}")))
@@ -25,7 +25,7 @@ fn constant_arguments_within_the_limits_are_accepted() {
 
     for args in [r#"["serve"]"#.to_owned(), listed(&most), listed(&longest)] {
         let said = with_args(&args);
-        assert!(!names(&said, &["service komga.args"]), "{args}: {said:?}");
+        assert!(!names(&said, &["service kiosk.args"]), "{args}: {said:?}");
     }
 }
 
@@ -35,11 +35,11 @@ fn no_arguments_or_too_many_are_refused_naming_the_service() {
     let many = with_args(&listed(&vec!["serve".to_owned(); MOST_ARGS + 1]));
 
     assert!(
-        names(&empty, &["service komga.args", "is empty"]),
+        names(&empty, &["service kiosk.args", "is empty"]),
         "{empty:?}"
     );
     assert!(
-        names(&many, &["service komga.args", "17 entries", "16"]),
+        names(&many, &["service kiosk.args", "17 entries", "16"]),
         "{many:?}"
     );
 }
@@ -57,11 +57,11 @@ fn an_empty_long_substituting_or_controlling_argument_is_refused_naming_the_entr
     ] {
         let said = with_args(&listed(&["serve".to_owned(), arg.clone()]));
         assert!(
-            names(&said, &["service komga.args[1]", words]),
+            names(&said, &["service kiosk.args[1]", words]),
             "{arg:?}: {said:?}"
         );
         assert!(
-            !names(&said, &["service komga.args[0]"]),
+            !names(&said, &["service kiosk.args[0]"]),
             "{arg:?}: {said:?}"
         );
     }
@@ -79,7 +79,7 @@ fn an_argument_carrying_what_a_diff_cannot_show_is_refused_naming_it() {
     let said = with_args("[\"ser\\u202eve\"]");
 
     assert!(
-        names(&said, &["service komga.args[0]", "U+202E"]),
+        names(&said, &["service kiosk.args[0]", "U+202E"]),
         "{said:?}"
     );
 }
