@@ -1,21 +1,19 @@
-use super::{Day, MOST_AHEAD_MS, MOST_BEHIND_MS, MOST_SERIES, Point, STALE, Written, framed};
-use crate::labels::{Labels, NAME};
+use lunarlight_promql::{Labels, NAME, STALE, Sample, is_stale};
+
+use super::{Day, MOST_AHEAD_MS, MOST_BEHIND_MS, MOST_SERIES, Written, framed};
 
 fn series(name: &str, pairs: &[(&str, &str)]) -> Labels {
-    std::iter::once((NAME, name))
-        .chain(pairs.iter().copied())
-        .map(|(label, value)| (label.to_owned(), value.to_owned()))
-        .collect()
+    Labels::new(std::iter::once((NAME, name)).chain(pairs.iter().copied()))
 }
 
 fn sample(labels: &Labels, value: f64) -> (Labels, f64, Option<i64>) {
     (labels.clone(), value, None)
 }
 
-fn bits(points: &[Point]) -> Vec<(i64, u64)> {
-    points
+fn bits(samples: &[Sample]) -> Vec<(i64, u64)> {
+    samples
         .iter()
-        .map(|point| (point.at_ms, point.value.to_bits()))
+        .map(|sample| (sample.at, sample.value.to_bits()))
         .collect()
 }
 
@@ -122,11 +120,11 @@ fn a_series_a_scrape_no_longer_reads_is_marked_stale_once() {
     }
     let read = Day::read(&file);
     let points: Vec<_> = read.series().map(|(_, points)| points.to_vec()).collect();
-    let stale = |points: &[Point]| -> Vec<i64> {
-        points
+    let stale = |samples: &[Sample]| -> Vec<i64> {
+        samples
             .iter()
-            .filter(|point| point.is_stale())
-            .map(|point| point.at_ms)
+            .filter(|sample| is_stale(sample.value))
+            .map(|sample| sample.at)
             .collect()
     };
     assert_eq!(points.first().map(|kept| stale(kept)), Some(vec![121_000]));
@@ -134,7 +132,6 @@ fn a_series_a_scrape_no_longer_reads_is_marked_stale_once() {
         points.get(1).map(|gone| stale(gone)),
         Some(vec![31_000, 121_000])
     );
-    assert_eq!(f64::from_bits(STALE).to_bits(), STALE);
 }
 
 #[test]
@@ -264,11 +261,87 @@ fn a_block_whose_checksum_holds_but_whose_payload_is_no_block_is_not_read() {
     assert_eq!(Day::read(&framed(&[0, 0, 0, 0])).whole(), 12);
 }
 
+/// What the day file's first version wrote for two scrapes: three series, one of them with a
+/// time of its own and one of them gone at the second.
+const WRITTEN: &str = "7b00000080e0fdefce68000303085f5f6e616d655f5f0b71756575655f746f74616c08696e\
+                       7374616e63650b736f6e6172723a39373037036a6f6206736f6e61727202085f5f6e616d65\
+                       5f5f05726174696f036a6f6206736f6e61727201085f5f6e616d655f5f04676f6e65030001\
+                       060182000000000000e03fdb0b0201024a9a344f15000000e0d40300000300010801000202\
+                       020000000000f07f4e0ed9c3";
+
+/// The same of two series apart by a label with an empty value alone.
+const WRITTEN_EMPTY: &str = "5900000080e0fdefce68000202085f5f6e616d655f5f05726174696f036a6f6206736f\
+                             6e61727203085f5f6e616d655f5f05726174696f036a6f6206736f6e617272047a6f6e\
+                             6500020002000000000000e03f0102000000000000d03f8ff60ce212000000e0d40300\
+                             000200000102020000000000f07ff0166057";
+
+/// The bytes `hex` writes.
+fn bytes(hex: &str) -> Vec<u8> {
+    (0..hex.len())
+        .step_by(2)
+        .filter_map(|at| u8::from_str_radix(hex.get(at..at + 2)?, 16).ok())
+        .collect()
+}
+
 #[test]
-fn a_series_names_itself_under_the_name_label_or_not_at_all() {
-    assert_eq!(
-        crate::labels::name(&series("queue_total", &[])),
-        Some("queue_total")
+fn a_day_file_is_written_and_read_byte_for_byte_as_its_first_version_wrote_it() {
+    let at = 1_797_292_800_000;
+    let queue = series(
+        "queue_total",
+        &[("job", "sonarr"), ("instance", "sonarr:9707")],
     );
-    assert_eq!(crate::labels::name(&Labels::new()), None);
+    let ratio = series("ratio", &[("job", "sonarr")]);
+    let gone = series("gone", &[]);
+    let mut day = Day::default();
+    let mut file = Vec::new();
+    for (at, samples) in [
+        (
+            at,
+            vec![
+                sample(&queue, 3.0),
+                (ratio.clone(), 0.5, Some(at - 750)),
+                sample(&gone, 1.0),
+            ],
+        ),
+        (at + 30_000, vec![sample(&queue, 7.0), sample(&ratio, 0.5)]),
+    ] {
+        file.extend(day.block(at, &samples).0);
+    }
+
+    assert_eq!(file, bytes(WRITTEN));
+    assert_eq!(held(&Day::read(&file)), held(&day));
+    assert_eq!(
+        held(&day),
+        [
+            (
+                queue,
+                vec![(at, 3.0_f64.to_bits()), (at + 30_000, 7.0_f64.to_bits())]
+            ),
+            (
+                ratio,
+                vec![
+                    (at - 750, 0.5_f64.to_bits()),
+                    (at + 30_000, 0.5_f64.to_bits())
+                ]
+            ),
+            (
+                gone,
+                vec![(at, 1.0_f64.to_bits()), (at + 30_000, STALE.to_bits())]
+            ),
+        ]
+    );
+}
+
+#[test]
+fn a_day_file_holding_an_empty_label_is_read_whole_and_the_label_as_none() {
+    let file = bytes(WRITTEN_EMPTY);
+    let ratio = series("ratio", &[("job", "sonarr")]);
+
+    let read = Day::read(&file);
+
+    assert_eq!(read.whole(), file.len());
+    assert_eq!(
+        read.series().map(|(labels, _)| labels).collect::<Vec<_>>(),
+        [&ratio, &ratio]
+    );
 }

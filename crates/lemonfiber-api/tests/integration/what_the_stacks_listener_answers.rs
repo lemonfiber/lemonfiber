@@ -201,6 +201,7 @@ async fn every_other_path_is_not_there_with_a_key_or_without() {
         "/api/metrics",
         "/api/metrics/query",
         "/api/metrics/query/api/v1/targets",
+        "/api/metrics/query/api/v1/metadata",
         "/api/notify/events/more",
         "/api/actions/stack-up",
     ] {

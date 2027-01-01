@@ -7,7 +7,7 @@ use lemonfiber_fixtures::scratch::Scratch;
 use lemonfiber_ports::service::{Dashboard, Panel};
 
 use super::super::lines::Named;
-use super::super::reading::Kept;
+use super::super::reading;
 use super::super::scraping::{Declared, Emitted};
 use super::super::targets::Targets;
 use super::super::{MetricsAction, dashboards, drawing, proving, store, woken};
@@ -506,20 +506,20 @@ async fn a_dashboard_is_drawn_by_its_name_over_a_range_within_the_days_kept() {
     assert!(matches!(widest, Ok(Outcome::MetricsDashboard(drawn)) if drawn.step == 5_195));
 }
 
-#[test]
-fn a_panel_whose_query_is_refused_draws_nothing_and_says_why() {
-    let read = Kept { store: None };
+#[tokio::test]
+async fn a_panel_whose_query_is_refused_draws_nothing_and_says_why() {
+    let engine = reading::engine(&crate::test_support::a_context().build());
     let panel = Panel {
         title: "broken".to_owned(),
         query: "up[".to_owned(),
     };
 
-    let drawn = drawing::panel_drawn(&read, &panel, 0, 600, 60);
+    let drawn = drawing::panel_drawn(&engine, &panel, 0, 600, 60).await;
 
     assert!(drawn.series.is_empty());
     assert!(drawn.why.is_some_and(|why| !why.is_empty()));
     let held = drawing::panel_drawn(
-        &read,
+        &engine,
         &Panel {
             title: "up".to_owned(),
             query: "up".to_owned(),
@@ -527,7 +527,8 @@ fn a_panel_whose_query_is_refused_draws_nothing_and_says_why() {
         0,
         600,
         60,
-    );
+    )
+    .await;
     assert_eq!((held.series.len(), held.why), (0, None));
 }
 
@@ -549,17 +550,22 @@ async fn a_panel_drawing_a_number_a_string_or_a_range_draws_where_the_store_hold
             panel("\"said\""),
             panel("sonarr_queue_total[5m]"),
             panel("sonarr_gone[5m]"),
+            panel("up["),
         ],
     };
 
     let empty = proving::empty_panels(
-        &Kept { store: Some(kept) },
+        &reading::engine(&ctx),
         &[constant],
         super::super::milliseconds(ctx.seams.clock.now()),
-    );
+    )
+    .await;
 
     assert_eq!(
         empty,
-        BTreeMap::from([("constant".to_owned(), vec!["sonarr_gone[5m]".to_owned()])])
+        BTreeMap::from([(
+            "constant".to_owned(),
+            vec!["sonarr_gone[5m]".to_owned(), "up[".to_owned()]
+        )])
     );
 }

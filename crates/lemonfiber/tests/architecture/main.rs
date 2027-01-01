@@ -51,6 +51,7 @@ mod what_a_nas_template_holds;
 mod what_a_self_update_may_reach;
 mod what_a_source_file_may_not_say;
 mod what_a_verb_disturbs;
+mod what_comes_from_lunarlight;
 mod what_seeding_does_in_order;
 mod what_the_build_forbids;
 mod what_the_coverage_report_can_see;

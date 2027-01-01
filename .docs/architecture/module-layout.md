@@ -75,11 +75,10 @@ crates/
 │                              detail passes through. Depends on nothing of ours.
 │
 ├── lemonfiber-metrics/   lib — the metrics pipeline's own parts: an exporter's page
-│                              read in the Prometheus text format, one target's day
-│                              file of samples written and read, and PromQL
-│                              evaluated over them. Depends on the manifest only,
-│                              and on promql-parser for the grammar, patched in
-│                              vendor/promql-parser as its README lists.
+│                              read in the Prometheus text format, and one target's
+│                              day file of samples written and read. Depends on the
+│                              manifest only, and on lunarlight-promql for a series'
+│                              labels and samples.
 │
 ├── lemonfiber-words/     lib — how a value with no stack behind it is worded:
 │                              text made safe for a terminal, sizes, ratios, waits,

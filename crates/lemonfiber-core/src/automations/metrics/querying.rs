@@ -4,54 +4,12 @@
 
 use std::net::IpAddr;
 
-use lemonfiber_metrics::query::served::{self, Bounds};
-use lemonfiber_metrics::query::{Answer, Fault, Refused};
+use lunarlight_promql::{Api, Endpoint, Reply};
 use serde::Serialize;
 
-use super::reading::Kept;
 use crate::app::Ctx;
 use crate::error::Problem;
 use crate::model::Octets;
-
-/// The type every answer is written as.
-const JSON: &str = "application/json";
-
-/// What a query asks, by the names Prometheus' HTTP API gives its parameters.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Parameters {
-    /// The query.
-    pub query: Option<String>,
-    /// When an instant query is asked about.
-    pub time: Option<String>,
-    /// Where a range query starts.
-    pub start: Option<String>,
-    /// Where a range query ends.
-    pub end: Option<String>,
-    /// How far apart a range query's steps are.
-    pub step: Option<String>,
-    /// The most results answered.
-    pub limit: Option<String>,
-    /// The series selectors a read of the labels or series is narrowed to, one each
-    /// `match[]`.
-    pub matches: Vec<String>,
-    /// The label whose values are read, as the path names it, percent-decoded.
-    pub label: Vec<u8>,
-}
-
-/// Which of Prometheus' reads is asked.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Asking {
-    /// An instant query, `/api/v1/query`.
-    Instant,
-    /// A range query, `/api/v1/query_range`.
-    Range,
-    /// The label names held, `/api/v1/labels`.
-    Labels,
-    /// One label's values, `/api/v1/label/<name>/values`.
-    LabelValues,
-    /// The series held, `/api/v1/series`.
-    Series,
-}
 
 /// A query the renderer asked, with the key it presented and where it came from.
 #[derive(Clone, PartialEq, Eq)]
@@ -60,10 +18,12 @@ pub struct Asked {
     pub presented: String,
     /// The address it came from, where it came over a socket.
     pub from: Option<IpAddr>,
-    /// Which query it asked.
-    pub asking: Asking,
-    /// What it asked.
-    pub parameters: Parameters,
+    /// Which of Prometheus' reads it asked.
+    pub endpoint: Endpoint,
+    /// What follows the `?` of the address it asked at.
+    pub query: String,
+    /// The form it posted; empty where it posted none.
+    pub form: Vec<u8>,
 }
 
 impl std::fmt::Debug for Asked {
@@ -71,8 +31,9 @@ impl std::fmt::Debug for Asked {
         out.debug_struct("Asked")
             .field("presented", &"withheld")
             .field("from", &self.from)
-            .field("asking", &self.asking)
-            .field("parameters", &self.parameters)
+            .field("endpoint", &self.endpoint)
+            .field("query", &self.query)
+            .field("form", &String::from_utf8_lossy(&self.form))
             .finish()
     }
 }
@@ -101,61 +62,16 @@ pub(crate) fn holds(ctx: &Ctx, presented: &str) -> bool {
 /// Where the key is not the renderer's, or wrong keys have earned a wait.
 pub async fn answered(ctx: &Ctx, asked: Asked) -> Result<Queried, Box<Problem>> {
     super::renderer::admitted(ctx, &asked.presented, asked.from).await?;
-    let kept = Kept {
-        store: super::store::at(ctx),
-    };
-    let now_ms = super::milliseconds(ctx.seams.clock.now());
-    let stopped = served::replied::<Answer>(&Err(Refused {
-        fault: Fault::Execution,
-        message: "the query stopped before it was answered".to_owned(),
-    }));
-    let (status, body) = tokio::task::spawn_blocking(move || {
-        evaluated(&kept, asked.asking, &asked.parameters, now_ms)
+    let api = Api::new(super::reading::engine(ctx));
+    let reply = super::reading::apart(async move {
+        api.answer(&asked.endpoint, &asked.query, &asked.form).await
     })
-    .await
-    .unwrap_or(stopped);
+    .await;
     Ok(Queried {
-        status,
+        status: reply.status,
         octets: Octets {
-            media_type: JSON,
-            bytes: body.into_bytes(),
+            media_type: Reply::CONTENT_TYPE,
+            bytes: reply.body.into_bytes(),
         },
     })
-}
-
-/// What `parameters` ask of `kept`, as the read `asking` names, as Prometheus answers it:
-/// the status, and the JSON.
-fn evaluated(kept: &Kept, asking: Asking, parameters: &Parameters, now_ms: i64) -> (u16, String) {
-    let query = parameters.query.as_deref();
-    let limit = parameters.limit.as_deref();
-    let start = parameters.start.as_deref();
-    let end = parameters.end.as_deref();
-    let bounds = Bounds {
-        matches: &parameters.matches,
-        start,
-        end,
-        limit,
-    };
-    match asking {
-        Asking::Instant => served::replied(&served::instant(
-            kept,
-            query,
-            parameters.time.as_deref(),
-            limit,
-            now_ms,
-        )),
-        Asking::Range => served::replied(&served::range(
-            kept,
-            query,
-            start,
-            end,
-            parameters.step.as_deref(),
-            limit,
-        )),
-        Asking::Labels => served::replied(&served::labels(kept, &bounds)),
-        Asking::LabelValues => {
-            served::replied(&served::label_values(kept, &parameters.label, &bounds))
-        }
-        Asking::Series => served::replied(&served::series(kept, &bounds)),
-    }
 }

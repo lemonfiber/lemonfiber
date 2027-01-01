@@ -6,16 +6,16 @@
 //! block. In the payload, the scrape's time is held as its distance from the block before,
 //! and each value as its distance from its series' value before where both are whole
 //! numbers, as nothing where it did not change, and as its bits otherwise.
+//!
+//! A label a block declares with an empty value is read as no label, as Prometheus reads it,
+//! so two series of a day apart by such a label alone are read with the same labels.
 
 use std::collections::HashMap;
 
-use crate::labels::Labels;
+use lunarlight_promql::{Labels, STALE, Sample, is_stale};
 
 /// The most series one target's day holds; the rest a scrape reads are dropped and counted.
 pub const MOST_SERIES: usize = 10_000;
-
-/// The value Prometheus marks a series stale with: a NaN no arithmetic yields.
-pub const STALE: u64 = 0x7ff0_0000_0000_0002;
 
 /// The bytes a block's length is written in, before its payload.
 const LENGTH: usize = 4;
@@ -46,23 +46,6 @@ pub const MOST_AHEAD_MS: i64 = 10 * 60 * 1000;
 /// Prometheus' default two-hour block range, behind which it takes no sample.
 pub const MOST_BEHIND_MS: i64 = 60 * 60 * 1000;
 
-/// One sample a series holds.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Point {
-    /// When it was taken, in milliseconds since the epoch.
-    pub at_ms: i64,
-    /// Its value; [`STALE`]'s bits where the series went stale then.
-    pub value: f64,
-}
-
-impl Point {
-    /// Whether it marks its series stale.
-    #[must_use]
-    pub fn is_stale(&self) -> bool {
-        self.value.to_bits() == STALE
-    }
-}
-
 /// What one scrape is written as.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Written {
@@ -85,7 +68,7 @@ pub struct Day {
     /// Each series' id.
     ids: HashMap<Labels, u32>,
     /// Each series' samples, by id.
-    points: Vec<Vec<Point>>,
+    samples: Vec<Vec<Sample>>,
     /// Each series' value before, by id.
     last: Vec<f64>,
     /// The time of the block before.
@@ -116,10 +99,10 @@ impl Day {
     }
 
     /// Each series and its samples, in time order.
-    pub fn series(&self) -> impl Iterator<Item = (&Labels, &[Point])> {
+    pub fn series(&self) -> impl Iterator<Item = (&Labels, &[Sample])> {
         self.series
             .iter()
-            .zip(self.points.iter().map(Vec::as_slice))
+            .zip(self.samples.iter().map(Vec::as_slice))
     }
 
     /// How many series the day's scrapes dropped past [`MOST_SERIES`].
@@ -167,9 +150,9 @@ impl Day {
             };
             let at = own.unwrap_or(at_ms);
             let before = self
-                .points_of(id)
-                .and_then(|points| points.last())
-                .map(|point| point.at_ms);
+                .samples_of(id)
+                .and_then(|samples| samples.last())
+                .map(|sample| sample.at);
             if before.is_some_and(|before| at <= before) || !seen.insert(id) {
                 written.out_of_order += 1;
                 continue;
@@ -179,15 +162,15 @@ impl Day {
         held.extend(
             self.gone(&seen, at_ms)
                 .into_iter()
-                .map(|id| (id, f64::from_bits(STALE), None, at_ms)),
+                .map(|id| (id, STALE, None, at_ms)),
         );
         let mut payload = Vec::new();
         put_signed(&mut payload, at_ms.wrapping_sub(self.at_ms.unwrap_or(0)));
         put(&mut payload, written.dropped as u64);
         put(&mut payload, declared.len() as u64);
         for labels in &declared {
-            put(&mut payload, labels.len() as u64);
-            for (name, value) in *labels {
+            put(&mut payload, labels.iter().count() as u64);
+            for (name, value) in labels.iter() {
                 put_text(&mut payload, name);
                 put_text(&mut payload, value);
             }
@@ -206,7 +189,7 @@ impl Day {
         self.at_ms = Some(at_ms);
         self.present = held
             .iter()
-            .filter(|(_, value, ..)| value.to_bits() != STALE)
+            .filter(|(_, value, ..)| !is_stale(*value))
             .map(|(id, ..)| *id)
             .collect();
         self.dropped += written.dropped;
@@ -215,7 +198,7 @@ impl Day {
         (block, written)
     }
 
-    /// Each series the block before held that `seen` does not, and whose last point is
+    /// Each series the block before held that `seen` does not, and whose last sample is
     /// before `at_ms` and not already stale.
     fn gone(&self, seen: &std::collections::HashSet<u32>, at_ms: i64) -> Vec<u32> {
         self.present
@@ -223,9 +206,9 @@ impl Day {
             .copied()
             .filter(|id| !seen.contains(id))
             .filter(|id| {
-                self.points_of(*id)
-                    .and_then(|points| points.last())
-                    .is_some_and(|point| point.at_ms < at_ms && !point.is_stale())
+                self.samples_of(*id)
+                    .and_then(|samples| samples.last())
+                    .is_some_and(|sample| sample.at < at_ms && !is_stale(sample.value))
             })
             .collect()
     }
@@ -249,12 +232,11 @@ impl Day {
         let dropped = usize::try_from(reading.next()?).ok()?;
         let mut declared = Vec::new();
         for _ in 0..reading.next()? {
-            let mut labels = Labels::new();
+            let mut labels = Vec::new();
             for _ in 0..reading.next()? {
-                let name = reading.text()?;
-                labels.insert(name, reading.text()?);
+                labels.push((reading.text()?, reading.text()?));
             }
-            declared.push(labels);
+            declared.push(Labels::new(labels));
         }
         let mut held = Vec::new();
         let mut last = self.last.clone();
@@ -290,7 +272,7 @@ impl Day {
         self.dropped += dropped;
         self.present = held
             .iter()
-            .filter(|(.., value)| value.to_bits() != STALE)
+            .filter(|(.., value)| !is_stale(*value))
             .map(|(id, ..)| *id)
             .collect();
         Some(start + LENGTH + length + CHECKSUM)
@@ -300,21 +282,21 @@ impl Day {
         let id = u32::try_from(self.series.len()).unwrap_or(u32::MAX);
         self.ids.insert(labels.clone(), id);
         self.series.push(labels);
-        self.points.push(Vec::new());
+        self.samples.push(Vec::new());
         self.last.push(0.0);
     }
 
-    fn hold(&mut self, id: u32, at_ms: i64, value: f64) {
-        if let Some(points) = self.points.get_mut(id as usize) {
-            points.push(Point { at_ms, value });
+    fn hold(&mut self, id: u32, at: i64, value: f64) {
+        if let Some(samples) = self.samples.get_mut(id as usize) {
+            samples.push(Sample { at, value });
         }
         if let Some(last) = self.last.get_mut(id as usize) {
             *last = value;
         }
     }
 
-    fn points_of(&self, id: u32) -> Option<&Vec<Point>> {
-        self.points.get(id as usize)
+    fn samples_of(&self, id: u32) -> Option<&Vec<Sample>> {
+        self.samples.get(id as usize)
     }
 }
 

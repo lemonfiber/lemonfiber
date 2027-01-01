@@ -7,15 +7,16 @@
 //! which answer nothing else.
 //!
 //! **Asked either way Prometheus is.** A renderer asks with its parameters in the address, or
-//! posts them as a form where Prometheus takes one; `Told` reads both the same way.
+//! posts them as a form where Prometheus takes one, and both are handed on as they came.
 
 use axum::Extension;
-use axum::extract::{FromRequest, Request, State};
-use axum::http::{HeaderMap, Method, StatusCode, Uri, header};
+use axum::extract::{Path, Request, State};
+use axum::http::{HeaderMap, Method, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use lemonfiber_core::app::admitting::Arrived;
 use lemonfiber_core::app::{Command, Ctx, Outcome, Surfacing, dispatch};
-use lemonfiber_core::metrics_query::{Asked, Asking, Parameters};
+use lemonfiber_core::metrics_query::Asked;
+use lunarlight_promql::Endpoint;
 
 use crate::notify_events::BEARER;
 use crate::read::went_wrong;
@@ -46,9 +47,6 @@ const FORM: &str = "application/x-www-form-urlencoded";
 /// The most bytes of a form that are read.
 pub(crate) const LARGEST: usize = 64 * 1024;
 
-/// The parameter each series selector a read is narrowed to is given as.
-const MATCH: &str = "match[]";
-
 /// What the path of [`LABEL_VALUES`] holds before the label's name.
 const BEFORE_NAME: &str = "/api/metrics/query/api/v1/label/";
 
@@ -62,13 +60,11 @@ const NAMED: [&str; 4] = [INSTANT, RANGE, LABELS, SERIES];
 /// routes below, with a label's name, of one segment, where [`LABEL_VALUES`] takes one.
 #[must_use]
 pub fn reads_the_store(path: &str) -> bool {
-    NAMED.contains(&path) || named(path).is_some_and(|name| !name.is_empty() && !name.contains('/'))
-}
-
-/// The label's name in a path of [`LABEL_VALUES`], as it was sent.
-fn named(path: &str) -> Option<&str> {
-    path.strip_prefix(BEFORE_NAME)
-        .and_then(|rest| rest.strip_suffix(AFTER_NAME))
+    NAMED.contains(&path)
+        || path
+            .strip_prefix(BEFORE_NAME)
+            .and_then(|rest| rest.strip_suffix(AFTER_NAME))
+            .is_some_and(|name| !name.is_empty() && !name.contains('/'))
 }
 
 /// The routes, each answering with Prometheus' JSON.
@@ -90,142 +86,65 @@ pub fn routes<S: Commanding>() -> Serves<S> {
 async fn instant<S: Commanding>(
     State(serving): State<S>,
     arrived: Option<Extension<Arrived>>,
-    headers: HeaderMap,
-    told: Told,
+    request: Request,
 ) -> Response {
-    asked(
-        serving.ctx(),
-        arrived,
-        &headers,
-        &told,
-        Asking::Instant,
-        Vec::new(),
-    )
-    .await
+    asked(serving.ctx(), arrived, request, Endpoint::Query).await
 }
 
 /// A range query.
 async fn range<S: Commanding>(
     State(serving): State<S>,
     arrived: Option<Extension<Arrived>>,
-    headers: HeaderMap,
-    told: Told,
+    request: Request,
 ) -> Response {
-    asked(
-        serving.ctx(),
-        arrived,
-        &headers,
-        &told,
-        Asking::Range,
-        Vec::new(),
-    )
-    .await
+    asked(serving.ctx(), arrived, request, Endpoint::QueryRange).await
 }
 
 /// A read of the label names held.
 async fn labels<S: Commanding>(
     State(serving): State<S>,
     arrived: Option<Extension<Arrived>>,
-    headers: HeaderMap,
-    told: Told,
+    request: Request,
 ) -> Response {
-    asked(
-        serving.ctx(),
-        arrived,
-        &headers,
-        &told,
-        Asking::Labels,
-        Vec::new(),
-    )
-    .await
+    asked(serving.ctx(), arrived, request, Endpoint::Labels).await
 }
 
-/// A read of one label's values, the label named by the path as the bytes it was sent as.
+/// A read of one label's values, the label named by the path; a name that is no UTF-8 is
+/// refused.
 async fn label_values<S: Commanding>(
     State(serving): State<S>,
     arrived: Option<Extension<Arrived>>,
-    headers: HeaderMap,
-    uri: Uri,
-    told: Told,
+    Path(name): Path<String>,
+    request: Request,
 ) -> Response {
-    let label = named(uri.path())
-        .map(|name| percent_encoding::percent_decode_str(name).collect())
-        .unwrap_or_default();
-    asked(
-        serving.ctx(),
-        arrived,
-        &headers,
-        &told,
-        Asking::LabelValues,
-        label,
-    )
-    .await
+    asked(serving.ctx(), arrived, request, Endpoint::LabelValues(name)).await
 }
 
 /// A read of the series held.
 async fn series<S: Commanding>(
     State(serving): State<S>,
     arrived: Option<Extension<Arrived>>,
-    headers: HeaderMap,
-    told: Told,
+    request: Request,
 ) -> Response {
-    asked(
-        serving.ctx(),
-        arrived,
-        &headers,
-        &told,
-        Asking::Series,
-        Vec::new(),
-    )
-    .await
+    asked(serving.ctx(), arrived, request, Endpoint::Series).await
 }
 
-/// What a renderer asks with, a form's parameters ahead of the address's, the first given for
-/// a name being the one Prometheus takes.
-struct Told(Vec<(String, String)>);
-
-impl Told {
-    /// The parameters each of `forms` writes, in their order.
-    fn read(forms: &[&[u8]]) -> Self {
-        Self(
-            forms
-                .iter()
-                .flat_map(|form| form_urlencoded::parse(form).into_owned())
-                .collect(),
-        )
+/// The form `request` posts, empty where it is no `POST`.
+///
+/// # Errors
+///
+/// The status a body that is no form, or longer than [`LARGEST`], is refused with.
+async fn form(request: Request) -> Result<Vec<u8>, StatusCode> {
+    if request.method() != Method::POST {
+        return Ok(Vec::new());
     }
-
-    /// Every value given for `name`.
-    fn given<'a>(&'a self, name: &'a str) -> impl Iterator<Item = String> + 'a {
-        self.0
-            .iter()
-            .filter(move |(key, _)| key == name)
-            .map(|(_, value)| value.clone())
+    if !posts_a_form(request.headers()) {
+        return Err(StatusCode::UNSUPPORTED_MEDIA_TYPE);
     }
-
-    /// The first value given for `name`.
-    fn first(&self, name: &str) -> Option<String> {
-        self.given(name).next()
-    }
-}
-
-impl<S: Send + Sync> FromRequest<S> for Told {
-    type Rejection = StatusCode;
-
-    async fn from_request(request: Request, _: &S) -> Result<Self, Self::Rejection> {
-        let (parts, body) = request.into_parts();
-        let address = parts.uri.query().unwrap_or_default().as_bytes();
-        if parts.method != Method::POST {
-            return Ok(Self::read(&[address]));
-        }
-        if !posts_a_form(&parts.headers) {
-            return Err(StatusCode::UNSUPPORTED_MEDIA_TYPE);
-        }
-        let form = axum::body::to_bytes(body, LARGEST)
-            .await
-            .map_err(|_| StatusCode::PAYLOAD_TOO_LARGE)?;
-        Ok(Self::read(&[&form, address]))
-    }
+    axum::body::to_bytes(request.into_body(), LARGEST)
+        .await
+        .map(|form| form.to_vec())
+        .map_err(|_| StatusCode::PAYLOAD_TOO_LARGE)
 }
 
 /// Whether `headers` say the body is a form.
@@ -237,37 +156,36 @@ fn posts_a_form(headers: &HeaderMap) -> bool {
         .is_some_and(|kind| kind.trim().eq_ignore_ascii_case(FORM))
 }
 
+/// What `endpoint` answers `request`, where it came over a connection that may carry a key and
+/// presents the renderer's.
 async fn asked(
     ctx: &Ctx,
     arrived: Option<Extension<Arrived>>,
-    headers: &HeaderMap,
-    told: &Told,
-    asking: Asking,
-    label: Vec<u8>,
+    request: Request,
+    endpoint: Endpoint,
 ) -> Response {
     let Some(Extension(arrived)) = arrived.filter(|Extension(arrived)| arrived.may_carry_a_key())
     else {
         return Refusal::KeyInTheClear.answered();
     };
-    let presented = headers
+    let presented = request
+        .headers()
         .get(header::AUTHORIZATION)
         .and_then(|value| value.to_str().ok())
         .and_then(|value| value.strip_prefix(BEARER))
-        .unwrap_or_default();
+        .unwrap_or_default()
+        .to_owned();
+    let query = request.uri().query().unwrap_or_default().to_owned();
+    let form = match form(request).await {
+        Ok(form) => form,
+        Err(status) => return status.into_response(),
+    };
     let asked = Asked {
-        presented: presented.to_owned(),
+        presented,
         from: Some(arrived.from),
-        asking,
-        parameters: Parameters {
-            query: told.first("query"),
-            time: told.first("time"),
-            start: told.first("start"),
-            end: told.first("end"),
-            step: told.first("step"),
-            limit: told.first("limit"),
-            matches: told.given(MATCH).collect(),
-            label,
-        },
+        endpoint,
+        query,
+        form,
     };
     match dispatch(Command::Surface(Surfacing::Query(Box::new(asked))), ctx)
         .await

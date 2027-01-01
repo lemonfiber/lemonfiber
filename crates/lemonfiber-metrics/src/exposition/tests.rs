@@ -1,11 +1,8 @@
 use super::{Kind, Unreadable, kind_of, read};
-use crate::labels::{Labels, NAME};
+use lunarlight_promql::{Labels, NAME};
 
 fn labels(pairs: &[(&str, &str)]) -> Labels {
-    pairs
-        .iter()
-        .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
-        .collect()
+    Labels::new(pairs.iter().copied())
 }
 
 #[test]
@@ -73,10 +70,7 @@ fn a_label_value_reads_its_escapes_and_keeps_any_other_backslash_as_written() {
     let Some(one) = read.samples.first() else {
         unreachable!();
     };
-    assert_eq!(
-        one.labels.get("a").map(String::as_str),
-        Some("x\"y\\z\nw\\t")
-    );
+    assert_eq!(one.labels.get("a"), "x\"y\\z\nw\\t");
     assert!(one.value.is_infinite() && one.value.is_sign_negative());
 }
 

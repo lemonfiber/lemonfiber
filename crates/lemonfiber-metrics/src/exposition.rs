@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use lemonfiber_manifest::container::is_series_name;
 
-use crate::labels::{Labels, NAME, is_label_name};
+use lunarlight_promql::{Labels, NAME};
 
 /// What a family declares itself to be.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -71,6 +71,16 @@ impl std::fmt::Display for Unreadable {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(formatter, "line {}: {}", self.line, self.why)
     }
+}
+
+/// Whether `name` is a label name: a letter or `_` first, then letters, digits and `_`.
+#[must_use]
+pub fn is_label_name(name: &str) -> bool {
+    let mut chars = name.chars();
+    chars
+        .next()
+        .is_some_and(|first| first.is_ascii_alphabetic() || first == '_')
+        && chars.all(|rest| rest.is_ascii_alphanumeric() || rest == '_')
 }
 
 /// The kind of the family a sample named `name` belongs to, where its page declares one:
@@ -150,12 +160,10 @@ fn sampled(line: &str) -> Result<Sample, String> {
     if !is_series_name(name) {
         return Err(format!("{name} is no series name"));
     }
-    let mut labels = Labels::new();
+    let mut labels = BTreeMap::from([(NAME.to_owned(), name.to_owned())]);
     if let Some(inner) = rest.strip_prefix('{') {
         rest = labelled(inner, &mut labels)?;
-        labels.retain(|_, value| !value.is_empty());
     }
-    labels.insert(NAME.to_owned(), name.to_owned());
     let mut words = rest.split_ascii_whitespace();
     let value = words
         .next()
@@ -173,7 +181,7 @@ fn sampled(line: &str) -> Result<Sample, String> {
         return Err(format!("{extra} follows the timestamp"));
     }
     Ok(Sample {
-        labels,
+        labels: Labels::new(labels),
         value,
         at_ms,
     })
@@ -187,7 +195,10 @@ fn valued(word: &str) -> Result<f64, String> {
 }
 
 /// The labels between braces read into `labels`, and what follows the closing brace.
-fn labelled<'a>(mut inner: &'a str, labels: &mut Labels) -> Result<&'a str, String> {
+fn labelled<'a>(
+    mut inner: &'a str,
+    labels: &mut BTreeMap<String, String>,
+) -> Result<&'a str, String> {
     loop {
         inner = inner.trim_start_matches([' ', '\t']);
         if let Some(after) = inner.strip_prefix('}') {
