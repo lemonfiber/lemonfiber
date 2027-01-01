@@ -279,14 +279,6 @@ fn an_act_missing_its_subject_is_refused_by_name() {
         },
         "plugin",
     );
-    missing(
-        "plugin-update",
-        Arguments {
-            plugin: Some("kavita".to_owned()),
-            ..Arguments::default()
-        },
-        "source",
-    );
     missing("plugin-remove", Arguments::default(), "plugin");
     missing("plugin-prove", Arguments::default(), "plugin");
     missing(
@@ -305,6 +297,28 @@ fn an_act_missing_its_subject_is_refused_by_name() {
         },
         "recipe",
     );
+}
+
+/// An update naming no source, or a blank one, is of the version the catalogue has of the
+/// plugin, as the command reads it.
+#[test]
+fn an_update_naming_no_source_takes_the_one_the_catalogue_has() {
+    for source in [None, Some(" ".to_owned())] {
+        let given = Arguments {
+            plugin: Some("kavita".to_owned()),
+            source,
+            ..Arguments::default()
+        };
+        assert_eq!(
+            named("plugin-update", given),
+            Ok(Command::Plugins(Asked::Update {
+                plugin: "kavita".to_owned(),
+                source: Source::Name("kavita".to_owned()),
+                signers: Vec::new(),
+                consent: Consent::default(),
+            }))
+        );
+    }
 }
 
 /// A bare `confirm` is no yes to any of the three, an approval is no part of a removal,

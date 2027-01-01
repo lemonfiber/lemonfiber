@@ -74,6 +74,13 @@ impl Source {
         }
     }
 
+    /// Where the new version in an update of `plugin` is: as the operator wrote it, or the
+    /// plugin's own id in the catalogue where they wrote nothing.
+    #[must_use]
+    pub fn updating(plugin: &str, written: Option<&str>) -> Self {
+        Self::named(written.unwrap_or(plugin))
+    }
+
     /// Whether this is a repository rather than a directory.
     #[must_use]
     pub const fn is_git(&self) -> bool {

@@ -459,7 +459,7 @@ fn the_words_about_this_machine_become_commands() {
         }),
         Some(Command::Plugins(plugins::Asked::Remove {
             plugin: "komga".to_owned(),
-            consent: consent(None, &[]),
+            consent: plugins::Consent::default(),
         })),
         "a removal names the plugin rather than a path, because the source may be gone"
     );
@@ -498,7 +498,7 @@ fn the_words_about_this_machine_become_commands() {
         door(lemonfiber::cli::PluginCommand::Update {
             keys: Vec::new(),
             plugin: "komga".to_owned(),
-            source: "https://example.org/komga@v2".to_owned(),
+            source: Some("https://example.org/komga@v2".to_owned()),
             offer: Some("1a2b3c4d".to_owned()),
             approved: Vec::new(),
             declined: Vec::new(),
@@ -511,6 +511,28 @@ fn the_words_about_this_machine_become_commands() {
             consent: consent(Some("1a2b3c4d"), &[]),
         })),
         "an update names the plugin and any source the install takes"
+    );
+}
+
+/// The command a remedy tells an operator to run, `lemonfiber plugin update` and a
+/// plugin's id, is one that runs, on the version the catalogue has of it.
+#[test]
+fn an_update_naming_no_source_takes_the_one_the_catalogue_has() {
+    use clap::Parser as _;
+
+    let read = lemonfiber::cli::Cli::try_parse_from(["lemonfiber", "plugin", "update", "komga"]);
+    let Ok(Some(lemonfiber::cli::Request::Plugin { read: asked })) = read.map(|cli| cli.command)
+    else {
+        unreachable!("an update by a plugin's id alone is read");
+    };
+    assert_eq!(
+        door(asked),
+        Some(Command::Plugins(plugins::Asked::Update {
+            signers: Vec::new(),
+            plugin: "komga".to_owned(),
+            source: lemonfiber_core::plugin::Source::Name("komga".to_owned()),
+            consent: plugins::Consent::default(),
+        }))
     );
 }
 
@@ -549,7 +571,7 @@ fn a_value_for_a_recipe_is_carried_by_name_and_a_malformed_one_refused() {
     let update = lemonfiber::cli::PluginCommand::Update {
         keys: Vec::new(),
         plugin: "komga".to_owned(),
-        source: "/srv/komga".to_owned(),
+        source: Some("/srv/komga".to_owned()),
         offer: None,
         approved: Vec::new(),
         declined: Vec::new(),

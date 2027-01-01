@@ -236,8 +236,9 @@ pub enum PluginCommand {
         /// The plugin's id, as `lemonfiber plugin installed` lists it.
         plugin: String,
         /// The new version's source: its name in the catalogue, its directory, the
-        /// `plugin.toml` inside it, or a git repository at a revision.
-        source: String,
+        /// `plugin.toml` inside it, or a git repository at a revision. The plugin's own id
+        /// in the catalogue where none is given.
+        source: Option<String>,
         /// The offer being answered, as the run that made it printed it.
         #[arg(long, value_name = "NAME")]
         offer: Option<String>,

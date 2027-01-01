@@ -65,8 +65,8 @@ pub(crate) fn plugin(read: PluginCommand) -> Result<Under, u8> {
             inputs,
             keys,
         } => Plugins::Update {
+            source: lemonfiber_core::plugin::Source::updating(&plugin, source.as_deref()),
             plugin,
-            source: lemonfiber_core::plugin::Source::named(&source),
             signers: signers(&keys)?,
             consent: Consent {
                 declined,

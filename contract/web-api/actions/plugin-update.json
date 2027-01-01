@@ -27,7 +27,7 @@
       "name": "source",
       "type": {
         "default": null,
-        "description": "Where a plugin comes from: its name in the catalogue, its directory on this\nmachine or the `plugin.toml` inside it, or a git repository, at a branch, tag or\ncommit named after its last `@`.",
+        "description": "Where a plugin comes from: its name in the catalogue, its directory on this\nmachine or the `plugin.toml` inside it, or a git repository, at a branch, tag or\ncommit named after its last `@`. An update given none takes the plugin's own id in\nthe catalogue.",
         "type": [
           "string",
           "null"
