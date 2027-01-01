@@ -94,15 +94,33 @@ fn a_chain_to_another_root_is_refused() {
 #[test]
 fn certificates_out_of_date_are_refused_and_the_keys_own_dates_can_be_set_aside() {
     let root = Authority::root("root");
+    let authority = root.below("authority", Some(BasicConstraints::Unconstrained));
+    let own = authority.certify("own", &pair(), Vec::new());
+    for above in [
+        vec![authority.der.clone()],
+        vec![authority.der, root.der.clone()],
+    ] {
+        let chain = [vec![own.clone()], above].concat();
+        let held =
+            |at, dated| read(&chain).is_some_and(|read| verified(&read, &[&root.der], at, dated));
+        assert!(!held(std::time::UNIX_EPOCH, Dated::Every));
+        assert!(!held(std::time::UNIX_EPOCH, Dated::ButTheKeys));
+        assert!(held(now(), Dated::ButTheKeys));
+    }
+}
+
+/// A phone sends the issue of the root it was made with, and Google's of 2016 ended in 2026.
+#[test]
+fn a_phones_own_copy_of_the_root_is_held_to_no_dates() {
+    let root = Authority::root("root");
     let own = root.certify("own", &pair(), Vec::new());
     let chain = [own, root.der.clone()];
-    let Some(read) = read(&chain) else {
-        return;
+    let held = |roots: &[&[u8]], dated| {
+        read(&chain).is_some_and(|read| verified(&read, roots, std::time::UNIX_EPOCH, dated))
     };
-    let long_ago = std::time::UNIX_EPOCH;
-    assert!(!verified(&read, &[&root.der], long_ago, Dated::Every));
-    assert!(!verified(&read, &[&root.der], long_ago, Dated::ButTheKeys));
-    assert!(verified(&read, &[&root.der], now(), Dated::ButTheKeys));
+    assert!(held(&[&root.der], Dated::ButTheKeys));
+    assert!(!held(&[&root.der], Dated::Every));
+    assert!(!held(&[&Authority::root("root").der], Dated::ButTheKeys));
 }
 
 #[test]

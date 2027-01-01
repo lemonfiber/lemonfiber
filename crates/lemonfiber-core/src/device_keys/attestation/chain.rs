@@ -3,7 +3,7 @@
 //! Each certificate is signed by the next, each signer is a certificate authority, and
 //! the last is signed by a shipped root's key under that root's name. A chain ending in
 //! an older issue of the same root, under the same name and key, is read the same as one
-//! ending in the newest. Nothing here asks anybody anything: no
+//! ending in the newest, whatever its dates say. Nothing here asks anybody anything: no
 //! revocation list is fetched, and the roots are the ones this build carries.
 
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -81,7 +81,8 @@ fn understood(certificate: &X509Certificate<'_>) -> bool {
 /// have signed it. Each authority is one by its basic constraints, may sign certificates
 /// where it says what it may do, and holds to the path length it allows; and the last
 /// certificate is signed by a shipped root's key under that root's name, whether it is a
-/// certificate the root issued or an issue of the root itself.
+/// certificate the root issued or an issue of the root itself. An issue of the root itself
+/// is held to no dates: the shipped root is trusted by its key.
 pub(crate) fn verified(
     certificates: &[X509Certificate<'_>],
     roots: &[&[u8]],
@@ -98,6 +99,9 @@ pub(crate) fn verified(
         .iter()
         .enumerate()
         .filter(|(index, _)| dated == Dated::Every || *index > 0)
+        .filter(|(index, certificate)| {
+            index + 1 < certificates.len() || !issue_of_a_root(certificate, roots)
+        })
         .all(|(_, certificate)| certificate.validity().is_valid_at(at));
     let links_hold = certificates
         .windows(2)
@@ -157,6 +161,17 @@ fn anchored(last: &X509Certificate<'_>, roots: &[&[u8]]) -> bool {
         .filter_map(|root| X509Certificate::from_der(root).ok().map(|(_, root)| root))
         .any(|root| {
             last.issuer().as_raw() == root.subject().as_raw() && signed_by(last, root.public_key())
+        })
+}
+
+/// Whether `certificate` is one of `roots` in any issue of it: the same name and the same key.
+fn issue_of_a_root(certificate: &X509Certificate<'_>, roots: &[&[u8]]) -> bool {
+    roots
+        .iter()
+        .filter_map(|root| X509Certificate::from_der(root).ok().map(|(_, root)| root))
+        .any(|root| {
+            certificate.subject().as_raw() == root.subject().as_raw()
+                && certificate.public_key().raw == root.public_key().raw
         })
 }
 
