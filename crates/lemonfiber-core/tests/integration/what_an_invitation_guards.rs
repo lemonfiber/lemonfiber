@@ -653,11 +653,11 @@ async fn reading_the_household_takes_back_what_has_run_out() {
 
 /// Offers to `bo` and `cy`, each run out.
 fn offered_to_bo_and_cy(directory: &std::path::Path) {
-    let offer = r#"{"offered":"2026-01-01T10:00:00Z","lapses":"2026-01-03T10:00:00Z"}"#;
-    let _ = std::fs::write(
-        directory.join("invitations.json"),
-        format!(r#"{{"7":{offer},"5":{offer}}}"#),
-    );
+    let january = Instant::from_seconds(1_767_261_600);
+    let offer =
+        serde_json::json!({"offered": january, "lapses": january.later(2 * 86_400), "made": true});
+    let record = serde_json::json!({"7": offer, "5": offer});
+    let _ = std::fs::write(directory.join("invitations.json"), media::on_offer(&record));
 }
 
 /// An invitation that ran out is neither removed nor switched off where its account
