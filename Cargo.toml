@@ -178,7 +178,7 @@ ciborium-ll = { version = "0.2", default-features = false }
 ciborium-io = { version = "0.2", default-features = false }
 # Reading a secret without echoing it needs raw-terminal control, which
 # `unsafe_code = "forbid"` rules out doing directly.
-rpassword = "7"
+rpassword = "8"
 # Proving a Usenet provider means a real TLS-wrapped NNTP connection. rustls with
 # bundled Mozilla roots, so the static musl release carries its own trust anchors.
 # Over aws-lc-rs, preferring a post-quantum key exchange where the server offers one.
