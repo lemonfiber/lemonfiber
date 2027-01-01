@@ -1,3 +1,5 @@
+use lemonfiber_fixtures::support::a_password;
+
 #[cfg(unix)]
 use super::{begun, flushed};
 #[cfg(unix)]
@@ -41,7 +43,7 @@ fn a_secret_in_a_services_environment_is_read_by_it() {
 fn an_update_whose_directory_cannot_be_made_does_not_begin() {
     use std::os::unix::fs::PermissionsExt as _;
 
-    let env_file = crate::test_support::env_at("aside-in-the-way", "a-password");
+    let env_file = crate::test_support::env_at("aside-in-the-way", &a_password());
     let ctx = crate::test_support::a_context()
         .settings(crate::config::Settings {
             env_file: Some(env_file.to_path_buf()),
@@ -77,7 +79,7 @@ fn an_update_whose_directory_cannot_be_made_does_not_begin() {
 /// Two things moved out of the way in one second go by names of their own.
 #[test]
 fn what_is_moved_out_of_the_way_never_takes_a_name_in_use() {
-    let env_file = crate::test_support::env_at("aside-left", "a-password");
+    let env_file = crate::test_support::env_at("aside-left", &a_password());
     let ctx = crate::test_support::a_context()
         .settings(crate::config::Settings {
             env_file: Some(env_file.to_path_buf()),

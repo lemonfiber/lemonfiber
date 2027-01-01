@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use lemonfiber_fixtures::support::{spoke, Recording, Reporting};
+use lemonfiber_fixtures::support::{a_password, spoke, Recording, Reporting};
 
 use super::super::super::super::aside::{Aside, Returning};
 use super::given_up;
@@ -11,7 +11,7 @@ use crate::test_support::{a_context, a_placed, an_installed, env_at};
 /// written over.
 #[tokio::test]
 async fn a_service_nobody_can_tell_runs_is_stopped_too() {
-    let env_file = env_at("giving-up-untold", "a-password");
+    let env_file = env_at("giving-up-untold", &a_password());
     let stack = env_file.with_file_name("data").join("stack");
     let mut ctx = a_context()
         .engine(Arc::new(Reporting::absent()))

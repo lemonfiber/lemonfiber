@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use lemonfiber_fixtures::http::{Answer, Fake};
-use lemonfiber_fixtures::support::{refused, spoke, Keyed, Recording, Reporting};
+use lemonfiber_fixtures::support::{a_password, refused, spoke, Keyed, Recording, Reporting};
 
 use super::super::super::super::aside::{Aside, Returning};
 use super::{files, opened, staying, withdrawn, KeptOut, CLOSED};
@@ -26,7 +26,7 @@ const DOOR: &str = "door";
 /// A house of Ada and Bea whose media server runs from its plugin and takes an account
 /// away where `withdraws`.
 fn house(name: &str, withdraws: bool) -> (Ctx, Arc<Fake>) {
-    let env_file = env_at(name, "a-password");
+    let env_file = env_at(name, &a_password());
     let (ada, bea) = (
         media::member("a7f3", "Ada", true),
         media::member("b8e4", "Bea", true),
@@ -444,7 +444,7 @@ async fn lemonfibers_own_account_that_does_not_open_lets_nobody_in() {
         ("closed-own-none", false, wrong(), false),
     ] {
         let (ctx, _) = house(name, true);
-        assert!(!holds || recorded(&ctx, "held-now"));
+        assert!(!holds || recorded(&ctx, &a_password()));
         let http = Fake::by_path_in_turn(vec![
             (media::identity("household"), vec![media::refusing()]),
             (media::identity("whoever"), vec![answer]),
@@ -462,7 +462,7 @@ async fn lemonfibers_own_account_that_does_not_open_lets_nobody_in() {
             .iter()
             .filter_map(|asked| asked.get("password")?.as_str().map(str::to_owned))
             .collect();
-        assert_eq!(given, vec!["held-now"; usize::from(holds)]);
+        assert_eq!(given, vec![a_password(); usize::from(holds)]);
     }
 }
 

@@ -1,3 +1,4 @@
+use lemonfiber_fixtures::support::a_password;
 use std::sync::Arc;
 
 use lemonfiber_fixtures::http::Fake;
@@ -293,7 +294,7 @@ fn whoever_is_switched_off_is_told_how_they_come_back() {
 
 /// Who a media server holding `members` says is in the household.
 async fn said(name: &str, members: &[Member]) -> Option<Vec<Member>> {
-    let env_file = env_at(name, "a-password");
+    let env_file = env_at(name, &a_password());
     let invited = somebody("nobody", false);
     let ctx = a_context()
         .engine(Arc::new(media::running()))

@@ -1,3 +1,5 @@
+use lemonfiber_fixtures::support::a_password;
+
 use super::{SetAsideCheck, CHECK};
 use crate::app::Ctx;
 use crate::doctor::{Category, Check, Verdict};
@@ -6,7 +8,7 @@ use crate::test_support::{a_context, env_at};
 
 /// A machine of its own, and where it keeps earlier versions of plugins.
 fn machine(name: &str) -> (Ctx, std::path::PathBuf) {
-    let env = env_at(name, "a-password");
+    let env = env_at(name, &a_password());
     let ctx = a_context()
         .settings(crate::config::Settings {
             env_file: Some(env.to_path_buf()),

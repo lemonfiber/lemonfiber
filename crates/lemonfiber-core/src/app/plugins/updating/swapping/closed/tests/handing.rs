@@ -1,6 +1,8 @@
 //! The administrator's credential, handed to the media server's adapter wherever a version of its
 //! plugin is put on or back on.
 
+use lemonfiber_fixtures::support::{a_password, another_password};
+
 use lemonfiber_contract::adapter::UPSTREAM_FILE;
 
 use super::{house, installed, recorded};
@@ -22,18 +24,18 @@ async fn a_version_put_on_is_given_the_administrators_credential_again() {
     let was = installed(&ctx).unwrap_or_else(|| unreachable!("the media server is installed"));
     let manifest = ctx.stack.manifest();
     let manifest = manifest.unwrap_or_else(|why| unreachable!("{why}"));
-    let handed = || std::fs::read_to_string(&at).is_ok_and(|text| text.contains("held-then"));
-    assert!(recorded(&ctx, "held-then"));
+    let handed = || std::fs::read_to_string(&at).is_ok_and(|text| text.contains(&a_password()));
+    assert!(recorded(&ctx, &a_password()));
     assert!(std::fs::remove_file(&at).is_ok());
 
     assert_eq!(handed_again(&ctx, &manifest, &was), Ok(()));
     assert!(handed());
 
-    assert!(recorded(&ctx, "another-one"));
+    assert!(recorded(&ctx, &another_password()));
     assert!(std::fs::remove_file(&at).is_ok());
     let stamp = Instant::from_seconds(1);
     let _ = restored(&ctx, (&was, &[]), &stack, stamp).await;
-    assert!(std::fs::read_to_string(&at).is_ok_and(|text| text.contains("another-one")));
+    assert!(std::fs::read_to_string(&at).is_ok_and(|text| text.contains(&another_password())));
     assert!(!handed());
 
     let mut unread = ctx.clone();
