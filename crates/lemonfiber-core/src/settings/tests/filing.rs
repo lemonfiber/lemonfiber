@@ -31,7 +31,7 @@ name        = "Kiosk"
 image       = "example.invalid/kiosk"
 digest      = "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
 tag         = "1.11.0"
-port        = 25600
+port        = 25690
 bind        = "lan"
 criticality = "important"
 takes_data  = true
@@ -261,7 +261,7 @@ fn a_rehearsal_reads_a_plugins_captured_secret_as_filing_would_keep_it_and_files
 #[test]
 fn a_filing_plan_is_debugged_without_the_secrets_it_would_keep() {
     let plan = crate::settings::filing::Plan {
-        settings: vec![("kiosk:port".to_owned(), "25600".to_owned())],
+        settings: vec![("kiosk:port".to_owned(), "25690".to_owned())],
         secrets: vec![(
             "kiosk:api-key".to_owned(),
             "key-secret".to_owned(),
@@ -269,5 +269,5 @@ fn a_filing_plan_is_debugged_without_the_secrets_it_would_keep() {
         )],
     };
     let said = format!("{plan:?}");
-    assert!(said.contains("25600") && !said.contains("secret"));
+    assert!(said.contains("25690") && !said.contains("secret"));
 }

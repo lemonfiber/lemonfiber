@@ -23,7 +23,7 @@ fn a_crossing_secret_names_a_capability_one_of_the_plugins_services_provides() {
             &[
                 "secret series-key.for",
                 "subtitle.find",
-                "media.serve, komga:kobo-sync"
+                "media.serve, kiosk:kobo-sync"
             ]
         ),
         "{said:?}"
@@ -52,9 +52,9 @@ fn one_credential_crosses_for_each_capability() {
 
 #[test]
 fn a_secret_of_the_plugins_own_names_nothing_it_is_for() {
-    let said = said(&(INSTALLABLE.to_owned() + &crossing("own-key", "komga", "media.serve")));
+    let said = said(&(INSTALLABLE.to_owned() + &crossing("own-key", "kiosk", "media.serve")));
     assert!(
-        names(&said, &["secret own-key.for", "komga is this plugin's own"]),
+        names(&said, &["secret own-key.for", "kiosk is this plugin's own"]),
         "{said:?}"
     );
 }
@@ -62,7 +62,7 @@ fn a_secret_of_the_plugins_own_names_nothing_it_is_for() {
 #[test]
 fn a_crossing_secret_of_a_plugin_providing_nothing_is_told_it_provides_nothing() {
     let providing_nothing = INSTALLABLE.replace(
-        r#"provides    = ["media.serve", "komga:kobo-sync"]"#,
+        r#"provides    = ["media.serve", "kiosk:kobo-sync"]"#,
         "provides    = []",
     );
     let said = said(&(providing_nothing + &crossing("series-key", "sonarr", "media.serve")));

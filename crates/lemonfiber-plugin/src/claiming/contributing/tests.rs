@@ -12,8 +12,8 @@ const DECLARING: &str = r#"
 schema_version = 1
 
 [plugin]
-id          = "komga"
-name        = "Komga"
+id          = "kiosk"
+name        = "Kiosk"
 version     = "1.1.0"
 description = "Reads comics in a browser"
 without_it  = "Comics stay folders of images"
@@ -22,12 +22,12 @@ license     = "MIT"
 forms       = ["library"]
 
 [[service]]
-id          = "komga"
-name        = "Komga"
-image       = "example.invalid/komga"
+id          = "kiosk"
+name        = "Kiosk"
+image       = "example.invalid/kiosk"
 digest      = "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
 tag         = "1.26.3"
-port        = 25600
+port        = 25690
 bind        = "lan"
 criticality = "enhancing"
 
@@ -36,19 +36,19 @@ capabilities = ["doctor.contribute"]
 
 [[contribution]]
 at        = "doctor.check"
-id        = "komga:claimed"
-title     = "Komga has an administrator"
+id        = "kiosk:claimed"
+title     = "Kiosk has an administrator"
 category  = "credentials"
 request   = { method = "GET", path = "/api/v1/claim" }
 expect    = { status = 200, json = { isClaimed = true } }
 fixture   = "fixtures/claim.json"
-why       = "An unclaimed Komga hands administrator to whoever asks first."
+why       = "An unclaimed Kiosk hands administrator to whoever asks first."
 
 [[contribution]]
 at     = "doctor.remedy"
-id     = "komga:claim-it"
-for    = "komga:claimed"
-action = "Open Komga and create the administrator account"
+id     = "kiosk:claim-it"
+for    = "kiosk:claimed"
+action = "Open Kiosk and create the administrator account"
 why    = "Until somebody does, the first caller on the household network becomes it."
 "#;
 
@@ -91,12 +91,12 @@ fn a_plugin_declaring_a_check_and_its_remedy_is_refused_for_nothing() {
 #[test]
 fn a_remedy_that_would_act_on_the_operator_s_system_is_refused_as_a_remedy() {
     let acting = DECLARING.replace(
-        r#"action = "Open Komga and create the administrator account""#,
+        r#"action = "Open Kiosk and create the administrator account""#,
         "action = \"Claim it\"\nrequest = { method = \"POST\", path = \"/api/v1/claim\" }",
     );
     let said = against(&acting);
     assert!(
-        says(&said, &["komga:claim-it", "request", "[[recipe]]"]),
+        says(&said, &["kiosk:claim-it", "request", "[[recipe]]"]),
         "{said:?}"
     );
     assert!(
@@ -113,8 +113,8 @@ fn a_remedy_that_would_act_on_the_operator_s_system_is_refused_as_a_remedy() {
 #[test]
 fn a_field_that_says_rather_than_does_is_refused_without_mentioning_recipes() {
     let misplaced = DECLARING.replace(
-        r#"action = "Open Komga and create the administrator account""#,
-        "action = \"Open Komga\"\ncategory = \"credentials\"",
+        r#"action = "Open Kiosk and create the administrator account""#,
+        "action = \"Open Kiosk\"\ncategory = \"credentials\"",
     );
     let said = against(&misplaced);
     assert!(

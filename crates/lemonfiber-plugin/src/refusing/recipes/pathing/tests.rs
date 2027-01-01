@@ -39,7 +39,7 @@ fn a_path_not_plain_is_refused_at_its_step_and_named_for_its_code() {
 #[test]
 fn a_host_the_address_carries_otherwise_is_refused_at_its_step() {
     let written = WHOLE.replace(
-        "to = \"komga\", path = \"/api/v1/login\"",
+        "to = \"kiosk\", path = \"/api/v1/login\"",
         "to = \"0x7f.1\", path = \"/api/v1/login\"",
     );
     assert_ne!(written, WHOLE);

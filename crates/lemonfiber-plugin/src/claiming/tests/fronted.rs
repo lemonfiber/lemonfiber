@@ -5,13 +5,13 @@ use super::{CLAIMANT, against, says};
 
 const ADAPTER: &str = r#"
 [[service]]
-id          = "komga-adapter"
-name        = "Komga adapter"
-image       = "example.invalid/komga-adapter"
+id          = "kiosk-adapter"
+name        = "Kiosk adapter"
+image       = "example.invalid/kiosk-adapter"
 digest      = "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
 tag         = "1.0.0"
 criticality = "enhancing"
-fronts      = "komga"
+fronts      = "kiosk"
 speaks      = ["subtitles.fetch@1"]
 "#;
 
@@ -23,17 +23,17 @@ fn a_probe_asked_as_the_operator_of_a_service_an_adapter_fronts_is_refused_namin
         said,
         vec![
             "claim media.serve.probe catalogue: catalogue is asked with the operator's \
-             credential, and komga is fronted by the adapter komga-adapter, so lemonfiber holds \
-             no credential for komga but the key it mints for komga-adapter; what this probe \
-             would show is shown through komga-adapter's conformance cases instead"
+             credential, and kiosk is fronted by the adapter kiosk-adapter, so lemonfiber holds \
+             no credential for kiosk but the key it mints for kiosk-adapter; what this probe \
+             would show is shown through kiosk-adapter's conformance cases instead"
                 .to_owned()
         ]
     );
-    let elsewhere = fronted.replace("fronts      = \"komga\"", "fronts      = \"kavita\"");
+    let elsewhere = fronted.replace("fronts      = \"kiosk\"", "fronts      = \"kavita\"");
     assert_eq!(against(&elsewhere), Vec::<String>::new());
     let unprovided = fronted.replace(
-        "provides    = [\"media.serve\", \"komga:opds\"]",
-        "provides    = [\"komga:opds\"]",
+        "provides    = [\"media.serve\", \"kiosk:opds\"]",
+        "provides    = [\"kiosk:opds\"]",
     );
     let said = against(&unprovided);
     assert!(

@@ -32,7 +32,7 @@ name        = "Kiosk"
 image       = "example.invalid/kiosk"
 digest      = "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
 tag         = "1.11.0"
-port        = 25600
+port        = 25690
 bind        = "lan"
 criticality = "important"
 takes_data  = true
@@ -122,7 +122,7 @@ fn an_adapter_service_states_its_key_by_path() {
     let speaking = manifest(|read| {
         for service in &mut read.services {
             service.speaks = vec!["library.curate@1".to_owned()];
-            service.listens = Some(25600);
+            service.listens = Some(25690);
         }
     });
     let planned = speaking

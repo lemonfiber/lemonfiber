@@ -5,12 +5,12 @@ fn asking(asks: &str) -> Vec<String> {
     said(&format!("{INSTALLABLE}\n{asks}"))
 }
 
-/// The fixture with a second service, `komga-sync`, and `asks` appended.
+/// The fixture with a second service, `kiosk-sync`, and `asks` appended.
 fn two_asking(asks: &str) -> Vec<String> {
     let second = r#"[[service]]
-id          = "komga-sync"
-name        = "Komga's reading history"
-image       = "example.invalid/komga-sync"
+id          = "kiosk-sync"
+name        = "Kiosk's reading history"
+image       = "example.invalid/kiosk-sync"
 digest      = "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
 tag         = "1.0.0"
 criticality = "optional"
@@ -21,10 +21,10 @@ criticality = "optional"
         "{}\n{asks}",
         INSTALLABLE
             .replacen("[[claim]]\n", second, 1)
-            .replace("[[wiring]]\n", "[[wiring]]\nservice         = \"komga\"\n")
+            .replace("[[wiring]]\n", "[[wiring]]\nservice         = \"kiosk\"\n")
             .replace(
                 "why     = \"The path the health probe",
-                "service = \"komga\"\nwhy     = \"The path the health probe"
+                "service = \"kiosk\"\nwhy     = \"The path the health probe"
             )
     ))
 }
@@ -37,7 +37,7 @@ fn an_ask_for_a_core_capability_by_the_plugins_one_service_is_refused_nothing() 
 
 #[test]
 fn an_ask_naming_its_own_service_is_refused_nothing() {
-    let said = asking("[[ask]]\nservice = \"komga\"\ncapability = \"download.usenet\"\n");
+    let said = asking("[[ask]]\nservice = \"kiosk\"\ncapability = \"download.usenet\"\n");
     assert_eq!(said, Vec::<String>::new());
 }
 
@@ -47,7 +47,7 @@ fn an_ask_naming_another_service_is_refused_naming_the_services_declared() {
     assert!(
         names(
             &said,
-            &["ask sonarr.service", "sonarr is no service", "komga"]
+            &["ask sonarr.service", "sonarr is no service", "kiosk"]
         ),
         "got: {said:?}"
     );
@@ -57,7 +57,7 @@ fn an_ask_naming_another_service_is_refused_naming_the_services_declared() {
 fn an_ask_naming_no_service_where_the_plugin_declares_two_is_refused() {
     let said = two_asking("[[ask]]\ncapability = \"download.usenet\"\n");
     assert!(
-        names(&said, &["ask #1.service", "komga, komga-sync"]),
+        names(&said, &["ask #1.service", "kiosk, kiosk-sync"]),
         "got: {said:?}"
     );
 }
@@ -125,10 +125,10 @@ fn an_ask_for_a_capability_awaiting_its_bundled_declarer_is_named_for_the_caller
 #[test]
 fn a_service_asking_for_one_capability_twice_is_refused() {
     let said = asking(
-        "[[ask]]\ncapability = \"library.curate\"\n\n[[ask]]\nservice = \"komga\"\ncapability = \"library.curate\"\neach = true\n",
+        "[[ask]]\ncapability = \"library.curate\"\n\n[[ask]]\nservice = \"kiosk\"\ncapability = \"library.curate\"\neach = true\n",
     );
     assert!(
-        names(&said, &["ask komga", "komga asks for library.curate twice"]),
+        names(&said, &["ask kiosk", "kiosk asks for library.curate twice"]),
         "got: {said:?}"
     );
 }
@@ -169,7 +169,7 @@ fn a_variable_holding_the_address_of_a_capability_asked_each_of_is_refused() {
         names(
             &said,
             &[
-                "service komga.env.CURATOR",
+                "service kiosk.env.CURATOR",
                 "library.curate",
                 "asks each of"
             ]
@@ -195,7 +195,7 @@ fn a_variable_asking_the_address_of_anything_but_a_core_capability_is_refused() 
         names(
             &by_name,
             &[
-                "service komga.env.REACHED",
+                "service kiosk.env.REACHED",
                 "jellyfin",
                 "not a core capability"
             ]
@@ -205,7 +205,7 @@ fn a_variable_asking_the_address_of_anything_but_a_core_capability_is_refused() 
     let namespaced = addressing("kavita.reader");
     assert_eq!(namespaced.len(), 1, "{namespaced:?}");
     assert!(
-        names(&namespaced, &["service komga.env.REACHED", "kavita.reader"]),
+        names(&namespaced, &["service kiosk.env.REACHED", "kavita.reader"]),
         "{namespaced:?}"
     );
     assert_eq!(addressing("library.curate"), Vec::<String>::new());

@@ -11,7 +11,7 @@ mount       = [{ from = "cache", to = "/cache" }, { from = "cache", to = "/again
 user_mode   = "image"
 posture     = "confined"
 mem_limit_mib = 0
-env         = { TZ = "Europe/Amsterdam", MODE = { setting = "elsewhere:mode", default = "fast" }, LEVEL = { setting = "komga:level", default = "info" } }
+env         = { TZ = "Europe/Amsterdam", MODE = { setting = "elsewhere:mode", default = "fast" }, LEVEL = { setting = "kiosk:level", default = "info" } }
 "#;
 
 /// Every field the one container model declares, which the stack's services and every
@@ -58,14 +58,14 @@ fn a_stack_service_and_a_plugin_service_declare_one_set_of_container_fields_of_o
 fn a_stack_service_and_a_plugin_service_are_refused_alike_for_the_same_fields() {
     let stack: Result<lemonfiber_manifest::Service, _> = toml::from_str(&format!(
         r#"
-id           = "komga"
-name         = "Komga"
+id           = "kiosk"
+name         = "Kiosk"
 profile      = "library"
-image        = "docker.io/gotson/komga"
+image        = "docker.io/example/kiosk"
 tag          = "1.11.0"
 criticality  = "important"
 license      = "MIT"
-upstream     = "https://github.com/gotson/komga"
+upstream     = "https://github.com/example/kiosk"
 last_release = "2026-01-01"
 describes    = "Reads comics"
 without_it   = "Files on disk, no way to read them"
@@ -73,9 +73,9 @@ without_it   = "Files on disk, no way to read them"
     ));
     let plugin: Result<Service, _> = toml::from_str(&format!(
         r#"
-id     = "komga"
-name   = "Komga"
-image  = "docker.io/gotson/komga"
+id     = "kiosk"
+name   = "Kiosk"
+image  = "docker.io/example/kiosk"
 digest = "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
 tag    = "1.11.0"
 criticality = "important"
@@ -86,7 +86,7 @@ criticality = "important"
     };
     let refused = stack.container().broken();
     assert_eq!(refused.len(), 9, "{refused:#?}");
-    assert_eq!(plugin.container("komga", &[]).broken(), refused);
+    assert_eq!(plugin.container("kiosk", &[]).broken(), refused);
 }
 
 #[test]
@@ -136,15 +136,15 @@ fn a_retired_field_of_a_plugins_service_is_refused_naming_what_replaces_it() {
     for (field, said) in [
         (
             r#"grants = ["NET_ADMIN"]"#,
-            r#"service komga.grants: NET_ADMIN is refused; shape = "egress-guard" grants it"#,
+            r#"service kiosk.grants: NET_ADMIN is refused; shape = "egress-guard" grants it"#,
         ),
         (
             r#"capabilities = ["SYS_ADMIN"]"#,
-            "service komga.grants: SYS_ADMIN is refused, and no shape grants it",
+            "service kiosk.grants: SYS_ADMIN is refused, and no shape grants it",
         ),
         (
             r#"depends_on = ["gluetun"]"#,
-            r#"service komga.depends_on: gluetun is refused; network = { via = "<capability>" } replaces it"#,
+            r#"service kiosk.depends_on: gluetun is refused; network = { via = "<capability>" } replaces it"#,
         ),
     ] {
         let manifest = WHOLE.replace(

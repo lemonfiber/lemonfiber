@@ -31,9 +31,9 @@ fn the_proxy(speaking: bool) -> crate::plugin::Installed {
 
 /// A plugin whose one service the household reaches at `comics`.
 fn the_comics() -> crate::plugin::Installed {
-    let mut placed = crate::test_support::a_placed("kiosk", &[], Some(25600));
+    let mut placed = crate::test_support::a_placed("kiosk", &[], Some(25690));
     placed.reached = Some(crate::plugin::Reached::Household {
-        port: 25600,
+        port: 25690,
         hostname: "comics".to_owned(),
         group: None,
     });
@@ -45,7 +45,7 @@ fn comics_route() -> Route {
     Route {
         name: "comics.home.local".to_owned(),
         host: "kiosk".to_owned(),
-        port: 25600,
+        port: 25690,
         lan: None,
     }
 }

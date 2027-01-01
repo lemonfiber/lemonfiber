@@ -12,28 +12,28 @@ pub(crate) const WHOLE: &str = r#"
 schema_version = 1
 
 [plugin]
-id          = "komga"
-name        = "Komga"
+id          = "kiosk"
+name        = "Kiosk"
 version     = "1.2.0"
 description = "Reads your comics on any browser"
 without_it  = "Files on disk, no way to read them"
-upstream    = "https://github.com/gotson/komga"
+upstream    = "https://github.com/example/kiosk"
 license     = "MIT"
 forms       = ["library"]
 
 [[service]]
-id          = "komga"
-name        = "Komga"
-image       = "docker.io/gotson/komga"
+id          = "kiosk"
+name        = "Kiosk"
+image       = "docker.io/example/kiosk"
 digest      = "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
 tag         = "1.11.0"
-port        = 25600
+port        = 25690
 bind        = "lan"
 health      = { kind = "http", path = "/actuator/health", timeout_s = 90 }
 criticality = "important"
 media_types = ["comics"]
 takes_data  = true
-provides    = ["media.serve", "komga:kobo-sync"]
+provides    = ["media.serve", "kiosk:kobo-sync"]
 config_path = "/config"
 
 [[claim]]
@@ -52,17 +52,17 @@ expect  = { status = 200, json_has_keys = ["content"], json_types = { content = 
 fixture = "fixtures/media-serve-catalogue.json"
 
 [[wiring]]
-hostname        = "comics"
+hostname        = "kiosks"
 dashboard_group = "Library"
 
 [[ask]]
-service    = "komga"
+service    = "kiosk"
 capability = "library.curate"
 each       = true
 
 [[proof]]
-id      = "komga.serves"
-title   = "Komga answers on its declared health path"
+id      = "kiosk.serves"
+title   = "Kiosk answers on its declared health path"
 request = { method = "GET", path = "/actuator/health" }
 expect  = { status = 200, json = { status = "UP", claimed = true, libraries = 3 } }
 fixture = "fixtures/health.json"
@@ -70,28 +70,28 @@ why     = "The path the health probe asks for is one this image serves."
 
 [[contribution]]
 at        = "doctor.check"
-id        = "komga:claimed"
-title     = "Komga has an administrator, so nobody else can become one"
+id        = "kiosk:claimed"
+title     = "Kiosk has an administrator, so nobody else can become one"
 category  = "services"
 request   = { method = "GET", path = "/api/v1/claim" }
 expect    = { status = 200, json = { isClaimed = true } }
 fixture   = "fixtures/api-v1-claim-claimed.json"
 timeout_s = 10
-service   = "komga"
-why       = "An unclaimed Komga hands administrator to whoever asks first."
+service   = "kiosk"
+why       = "An unclaimed Kiosk hands administrator to whoever asks first."
 
 [[contribution]]
 at     = "doctor.remedy"
-id     = "komga:claim-it"
-for    = "komga:claimed"
-action = "Open Komga and create the administrator account"
+id     = "kiosk:claim-it"
+for    = "kiosk:claimed"
+action = "Open Kiosk and create the administrator account"
 detail = "POST /api/v1/claim with an email and a password creates it."
 why    = "Until somebody does, the first caller on the household network becomes it."
 
 [[recipe]]
 id    = "adopt-existing-library"
 title = "Point it at the comics the stack already files"
-why   = "The stack already files comics, and a fresh Komga knows nothing about them."
+why   = "The stack already files comics, and a fresh Kiosk knows nothing about them."
 on    = "install"
 
 [[recipe.input]]
@@ -101,7 +101,7 @@ ask    = "What the comics library is called"
 
 [[recipe.step]]
 id      = "sign-in"
-call    = { method = "POST", to = "komga", path = "/api/v1/login", body = "{\"password\": \"read from the operator's store\"}" }
+call    = { method = "POST", to = "kiosk", path = "/api/v1/login", body = "{\"password\": \"read from the operator's store\"}" }
 expect  = { status = 200 }
 capture = [{ name = "token", from = "token", origin = "stack-service" }]
 retry   = { times = 3, every = "5s", until = { status = 200 } }
@@ -109,17 +109,17 @@ retry   = { times = 3, every = "5s", until = { status = 200 } }
 [[recipe.step]]
 id      = "create"
 when    = { value = "library-name", equals = "Comics" }
-call    = { method = "POST", to = "komga", path = "/api/v1/libraries", headers = { Authorization = "Bearer {{token}}" }, body = "{\"name\": \"Comics\"}" }
+call    = { method = "POST", to = "kiosk", path = "/api/v1/libraries", headers = { Authorization = "Bearer {{token}}" }, body = "{\"name\": \"Comics\"}" }
 expect  = { status = 200 }
 capture = [{ name = "library", from = "id", origin = "stack-service" }]
 
 [[recipe.pair]]
 value = "token"
-to    = "komga"
+to    = "kiosk"
 
 [[secret]]
 id  = "api-key"
-of  = "komga"
+of  = "kiosk"
 why = "Read the library counts the dashboard panel shows"
 
 [[override]]
@@ -172,12 +172,12 @@ fn reads_who_the_plugin_is_and_where_it_came_from() {
     assert_eq!(
         read,
         Some((
-            "komga".to_owned(),
-            "Komga".to_owned(),
+            "kiosk".to_owned(),
+            "Kiosk".to_owned(),
             "1.2.0".to_owned(),
             "Reads your comics on any browser".to_owned(),
             "Files on disk, no way to read them".to_owned(),
-            "https://github.com/gotson/komga".to_owned(),
+            "https://github.com/example/kiosk".to_owned(),
             "MIT".to_owned(),
             vec!["library".to_owned()],
         ))
@@ -206,16 +206,16 @@ fn reads_what_the_plugin_runs() {
     assert_eq!(
         read,
         Some((
-            "komga".to_owned(),
-            "docker.io/gotson/komga".to_owned(),
+            "kiosk".to_owned(),
+            "docker.io/example/kiosk".to_owned(),
             true,
             "1.11.0".to_owned(),
-            Some(25600),
+            Some(25690),
             Some(Bind::Lan),
             Criticality::Important,
             vec!["comics".to_owned()],
             true,
-            vec!["media.serve".to_owned(), "komga:kobo-sync".to_owned()],
+            vec!["media.serve".to_owned(), "kiosk:kobo-sync".to_owned()],
             Some("/config".to_owned()),
         ))
     );
@@ -387,8 +387,8 @@ fn a_contribution_carries_the_row_its_point_declares() {
     assert_eq!(
         named,
         vec![
-            ("doctor.check", "komga:claimed"),
-            ("doctor.remedy", "komga:claim-it"),
+            ("doctor.check", "kiosk:claimed"),
+            ("doctor.remedy", "kiosk:claim-it"),
         ]
     );
 
@@ -411,7 +411,7 @@ fn a_contribution_carries_the_row_its_point_declares() {
     assert_eq!(remedy, Some(vec!["why", "for", "action", "detail"]));
     assert_eq!(
         rows.get(1).and_then(|row| row.about.clone()),
-        Some("komga:claimed".to_owned())
+        Some("kiosk:claimed".to_owned())
     );
 }
 
@@ -453,7 +453,7 @@ fn a_recipe_declares_its_calls_its_captures_and_where_each_value_may_go() {
             Some((
                 "create".to_owned(),
                 "POST".to_owned(),
-                "komga".to_owned(),
+                "kiosk".to_owned(),
                 "/api/v1/libraries".to_owned(),
                 Some("Bearer {{token}}".to_owned()),
                 true,
@@ -464,7 +464,7 @@ fn a_recipe_declares_its_calls_its_captures_and_where_each_value_may_go() {
                     crate::schema::Origin::StackService
                 )),
             )),
-            Some(("token".to_owned(), "komga".to_owned())),
+            Some(("token".to_owned(), "kiosk".to_owned())),
         ))
     );
 }
@@ -489,7 +489,7 @@ fn reads_what_it_will_hold_what_it_will_change_and_what_it_needs() {
     assert_eq!(
         read,
         Some((
-            Some(("api-key".to_owned(), "komga".to_owned(), false)),
+            Some(("api-key".to_owned(), "kiosk".to_owned(), false)),
             Some(("homepage.services".to_owned(), false)),
             Some(vec![
                 "doctor.contribute".to_owned(),
@@ -562,7 +562,7 @@ fn refuses_a_field_it_does_not_know() {
         .map(|refused| refused.to_string())
         .unwrap_or_default();
     assert!(
-        refusal.contains("service komga.privileged"),
+        refusal.contains("service kiosk.privileged"),
         "names the field and the entry it was declared on: {refusal}"
     );
     assert!(
@@ -622,15 +622,15 @@ fn where_a_services_own_entry_goes_is_what_the_manifest_declared() {
     let entry = manifest
         .as_ref()
         .and_then(|one| one.services.first().map(|service| one.entry(service)));
-    assert_eq!(entry.map(|entry| entry.hostname), Some("comics"));
+    assert_eq!(entry.map(|entry| entry.hostname), Some("kiosks"));
     assert_eq!(entry.and_then(|entry| entry.group), Some("Library"));
 }
 
 /// A second service of the same plugin, which is what makes the stanzas ambiguous.
 const ALONGSIDE: &str = r#"[[service]]
-id          = "komga-sync"
-name        = "Komga's reading history"
-image       = "docker.io/gotson/komga-sync"
+id          = "kiosk-sync"
+name        = "Kiosk's reading history"
+image       = "docker.io/example/kiosk-sync"
 digest      = "sha256:0000000000000000000000000000000000000000000000000000000000000000"
 tag         = "1.0.0"
 criticality = "enhancing"
@@ -638,12 +638,12 @@ criticality = "enhancing"
 
 /// One stanza for each of them, each saying which it is about.
 const WIRED: &str = r#"[[wiring]]
-service         = "komga"
-hostname        = "comics"
+service         = "kiosk"
+hostname        = "kiosks"
 dashboard_group = "Library"
 
 [[wiring]]
-service         = "komga-sync"
+service         = "kiosk-sync"
 hostname        = "history"
 "#;
 
@@ -657,7 +657,7 @@ hostname        = "history"
 #[test]
 fn a_wiring_naming_a_service_is_read_for_that_one_and_not_for_the_other() {
     let two = WHOLE.replace(
-        "[[wiring]]\nhostname        = \"comics\"\ndashboard_group = \"Library\"\n",
+        "[[wiring]]\nhostname        = \"kiosks\"\ndashboard_group = \"Library\"\n",
         &format!("{ALONGSIDE}\n{WIRED}"),
     );
     let read = parse(&two).map(|manifest| {
@@ -671,7 +671,7 @@ fn a_wiring_naming_a_service_is_read_for_that_one_and_not_for_the_other() {
     assert_eq!(
         read,
         Some(vec![
-            ("comics".to_owned(), Some("Library".to_owned())),
+            ("kiosks".to_owned(), Some("Library".to_owned())),
             ("history".to_owned(), None),
         ])
     );
@@ -690,7 +690,7 @@ fn a_manifest_declaring_no_wiring_leaves_the_service_its_own_id_and_no_group() {
     let entry = manifest
         .as_ref()
         .and_then(|one| one.services.first().map(|service| one.entry(service)));
-    assert_eq!(entry.map(|entry| entry.hostname), Some("komga"));
+    assert_eq!(entry.map(|entry| entry.hostname), Some("kiosk"));
     assert_eq!(entry.map(|entry| entry.group), Some(None));
 }
 

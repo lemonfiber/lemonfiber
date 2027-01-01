@@ -34,6 +34,7 @@ const UNSTATED: &[&str] = &[
     "gluetun",
     "homepage",
     "jellyfin",
+    "komga",
     "lidarr",
     "medusa",
     "navidrome",

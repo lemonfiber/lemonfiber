@@ -34,7 +34,7 @@ fn an_entry_that_does_not_read_as_its_kind_is_refused_naming_it() {
             names(
                 &said,
                 &[
-                    &format!("service komga.discovery.{kind}"),
+                    &format!("service kiosk.discovery.{kind}"),
                     entry,
                     "does not read as"
                 ]
@@ -59,7 +59,7 @@ fn an_address_beyond_the_link_is_refused_naming_it() {
             names(
                 &said,
                 &[
-                    &format!("service komga.discovery.{kind}"),
+                    &format!("service kiosk.discovery.{kind}"),
                     entry,
                     "beyond the link",
                     "224.0.0.0/24"
@@ -76,13 +76,13 @@ fn another_kind_an_entry_named_twice_and_more_than_sixteen_are_refused() {
     assert!(
         names(
             &said,
-            &["service komga.discovery.tcp", "is neither udp nor igmp"]
+            &["service kiosk.discovery.tcp", "is neither udp nor igmp"]
         ),
         "{said:?}"
     );
     let said = discovering(r#"{ igmp = ["224.0.0.22", "224.0.0.22"] }"#);
     assert!(
-        names(&said, &["service komga.discovery.igmp", "224.0.0.22 twice"]),
+        names(&said, &["service kiosk.discovery.igmp", "224.0.0.22 twice"]),
         "{said:?}"
     );
     let udp: Vec<String> = (1..=9)
@@ -98,7 +98,7 @@ fn another_kind_an_entry_named_twice_and_more_than_sixteen_are_refused() {
     assert!(
         names(
             &said,
-            &["service komga.discovery.udp", "224.0.0.251:9", "16 entries"]
+            &["service kiosk.discovery.udp", "224.0.0.251:9", "16 entries"]
         ),
         "{said:?}"
     );

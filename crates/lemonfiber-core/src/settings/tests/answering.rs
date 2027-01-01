@@ -32,7 +32,7 @@ name        = "Kiosk"
 image       = "example.invalid/kiosk"
 digest      = "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
 tag         = "1.11.0"
-port        = 25600
+port        = 25690
 bind        = "lan"
 criticality = "important"
 takes_data  = true
@@ -68,7 +68,7 @@ async fn listed(machine: &Machine, name: &str) -> Option<SettingRead> {
 
 #[tokio::test]
 async fn it_is_told_this_machine_with_nothing_set() {
-    assert_eq!(told(&machine("unset")).as_deref(), Some("localhost:25600"));
+    assert_eq!(told(&machine("unset")).as_deref(), Some("localhost:25690"));
 }
 
 #[tokio::test]
@@ -83,7 +83,7 @@ async fn it_is_told_again_where_the_households_address_or_domain_changes() {
     );
     assert_eq!(
         told(&machine).as_deref(),
-        Some("localhost:25600,192.0.2.7:25600")
+        Some("localhost:25690,192.0.2.7:25690")
     );
 
     assert!(
@@ -94,7 +94,7 @@ async fn it_is_told_again_where_the_households_address_or_domain_changes() {
 
     assert_eq!(
         told(&machine).as_deref(),
-        Some("localhost:25600,192.0.2.7:25600,kiosk.home.arpa")
+        Some("localhost:25690,192.0.2.7:25690,kiosk.home.arpa")
     );
 }
 
@@ -120,7 +120,7 @@ async fn what_the_operator_names_stands_beside_what_the_household_is_handed() {
 
     assert_eq!(
         told(&machine).as_deref(),
-        Some("localhost:25600,my-mac.local:25600,home.example.org")
+        Some("localhost:25690,my-mac.local:25690,home.example.org")
     );
 }
 
@@ -171,7 +171,7 @@ async fn an_entry_recorded_before_that_is_no_address_is_left_out_and_named() {
 
     assert_eq!(
         told(&machine).as_deref(),
-        Some("localhost:25600,192.0.2.7:25600,home")
+        Some("localhost:25690,192.0.2.7:25690,home")
     );
     assert!(
         listed(&machine, HOSTS)
@@ -227,7 +227,7 @@ async fn a_service_reached_by_its_name_alone_is_told_that_name_and_this_machine(
 
     assert_eq!(
         told(&machine).as_deref(),
-        Some("localhost:25600,kiosk.home.arpa")
+        Some("localhost:25690,kiosk.home.arpa")
     );
 }
 
@@ -247,6 +247,6 @@ async fn a_service_the_proxy_publishes_is_told_the_port_it_publishes_for_it() {
 
     assert_eq!(
         told(&machine).as_deref(),
-        Some("localhost:25600,192.0.2.7:25600")
+        Some("localhost:25690,192.0.2.7:25690")
     );
 }

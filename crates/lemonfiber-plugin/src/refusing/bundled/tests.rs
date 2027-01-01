@@ -49,7 +49,7 @@ fn the_register_holds_the_names_the_household_reaches_the_bundle_at() {
     );
     assert!(routed_to("watch").is_some());
     assert!(
-        routed_to("comics").is_none(),
+        routed_to("kiosks").is_none(),
         "and nothing the bundle does not name"
     );
 }
@@ -57,7 +57,7 @@ fn the_register_holds_the_names_the_household_reaches_the_bundle_at() {
 /// A name nothing declares is not held.
 #[test]
 fn nothing_the_stack_does_not_ship_is_reserved() {
-    assert!(named("komga").is_none());
+    assert!(named("kiosk").is_none());
 }
 
 #[test]

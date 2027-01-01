@@ -38,7 +38,7 @@ const INSTALLED: &str = r#"{
           "tag": "1.11.0",
           "config_path": "/config",
           "takes_data": true,
-          "reached": { "tier": "household", "port": 25600, "hostname": "comics", "group": "Library" }
+          "reached": { "tier": "household", "port": 25690, "hostname": "comics", "group": "Library" }
         }
       ],
       "contributions": [

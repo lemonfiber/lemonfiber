@@ -143,7 +143,7 @@ async fn a_service_naming_an_in_process_adapter_is_not_installed() {
         "in-process",
         &MANIFEST.replace(
             r#"config_path = "/app/data""#,
-            "config_path = \"/app/data\"\nlistens     = 25600\napi         = { kind = \"servarr\", \
+            "config_path = \"/app/data\"\nlistens     = 25690\napi         = { kind = \"servarr\", \
              key_source = \"config-xml\", path = \"/app/data/config.xml\", version = 3 }",
         ),
     );
@@ -597,7 +597,7 @@ async fn a_port_the_stacks_model_publishes_is_refused_before_anything_is_written
         .filter_map(toml::Value::as_table_mut)
         .filter(|service| service.get("id").and_then(toml::Value::as_str) == Some("homepage"))
         .for_each(|service| {
-            service.insert("port".to_owned(), toml::Value::Integer(25600));
+            service.insert("port".to_owned(), toml::Value::Integer(25690));
         });
     lemonfiber_fixtures::stack::manifest_written(
         &fork,
@@ -618,7 +618,7 @@ async fn a_port_the_stacks_model_publishes_is_refused_before_anything_is_written
         refused
             .as_ref()
             .and_then(|one| one.detail.as_deref())
-            .is_some_and(|detail| detail.contains("25600") && detail.contains("homepage"))
+            .is_some_and(|detail| detail.contains("25690") && detail.contains("homepage"))
     );
     assert_eq!(counted(reading(&ctx).await), Some(0));
     assert_eq!(std::fs::read_to_string(project_of(&ctx)).ok(), before);
@@ -646,7 +646,7 @@ async fn a_port_an_overlay_publishes_through_a_setting_is_refused() {
         ctx.settings
             .env_file
             .as_deref()
-            .is_some_and(|env| crate::config::store::set(env, "THEIRS_PORT", "25600").is_ok())
+            .is_some_and(|env| crate::config::store::set(env, "THEIRS_PORT", "25690").is_ok())
     );
     ctx.settings.overlays = vec![overlay];
 
@@ -662,7 +662,7 @@ async fn a_port_an_overlay_publishes_through_a_setting_is_refused() {
         refused
             .as_ref()
             .and_then(|one| one.detail.as_deref())
-            .is_some_and(|detail| detail.contains("25600") && detail.contains("theirs"))
+            .is_some_and(|detail| detail.contains("25690") && detail.contains("theirs"))
     );
 }
 

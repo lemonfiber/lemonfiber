@@ -4,7 +4,7 @@ use crate::schema::tests::WHOLE;
 
 /// The whole fixture with one more step, to a host outside the stack, and `reaches`.
 fn reaching(reaches: &str) -> Vec<String> {
-    let step = "[[recipe.pair]]\nvalue = \"token\"\nto    = \"komga\"";
+    let step = "[[recipe.pair]]\nvalue = \"token\"\nto    = \"kiosk\"";
     assert!(WHOLE.contains(step));
     let text = WHOLE.replace(
         step,
@@ -34,7 +34,7 @@ fn a_reach_naming_a_host_a_recipe_calls_outside_the_stack_is_read() {
 
 #[test]
 fn a_reach_naming_a_service_of_its_own_or_a_host_nothing_calls_is_refused_naming_it() {
-    for host in ["komga", "posters.example.com"] {
+    for host in ["kiosk", "posters.example.com"] {
         let said = reaching(&format!(
             "[[reach]]\nhost  = \"{host}\"\nstops = \"Something.\""
         ));

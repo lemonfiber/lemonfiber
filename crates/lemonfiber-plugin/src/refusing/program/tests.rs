@@ -3,14 +3,14 @@ use crate::schema::Expect;
 use crate::vocabulary::Constraint;
 
 const SERVES: &str = r#"[[proof]]
-id      = "komga.serves""#;
+id      = "kiosk.serves""#;
 
 /// The fixture with one more proof, a run, appended after the one it declares.
 fn running(run: &str, expect: &str) -> Vec<String> {
     said(&INSTALLABLE.replace(
         SERVES,
         &format!(
-            "[[proof]]\nid      = \"komga.runs\"\ntitle   = \"It starts\"\nrun     = {run}\n\
+            "[[proof]]\nid      = \"kiosk.runs\"\ntitle   = \"It starts\"\nrun     = {run}\n\
              expect  = {expect}\nwhy     = \"It starts as the service runs it.\"\n\n{SERVES}"
         ),
     ))
@@ -40,7 +40,7 @@ fn a_proof_declaring_both_or_neither_is_refused_by_name() {
 run     = { args = ["--version"] }"#,
     );
     assert!(
-        names(&both, &["proof komga.serves", "both request and run"]),
+        names(&both, &["proof kiosk.serves", "both request and run"]),
         "{both:?}"
     );
     let neither = without(
@@ -49,7 +49,7 @@ run     = { args = ["--version"] }"#,
         "",
     );
     assert!(
-        names(&neither, &["proof komga.serves", "neither request nor run"]),
+        names(&neither, &["proof kiosk.serves", "neither request nor run"]),
         "{neither:?}"
     );
 }
@@ -62,12 +62,12 @@ fn a_run_holds_from_one_to_sixty_four_arguments() {
     let sixty_five = format!("{{ args = [{}] }}", vec!["\"a\""; 65].join(", "));
     let refused = running(&sixty_five, expect);
     assert!(
-        names(&refused, &["proof komga.runs.run.args", "65 arguments"]),
+        names(&refused, &["proof kiosk.runs.run.args", "65 arguments"]),
         "{refused:?}"
     );
     let none = running("{ args = [] }", expect);
     assert!(
-        names(&none, &["proof komga.runs.run.args", "0 arguments"]),
+        names(&none, &["proof kiosk.runs.run.args", "0 arguments"]),
         "{none:?}"
     );
 }
@@ -80,12 +80,12 @@ fn an_argument_holds_at_most_4096_bytes_and_no_nul() {
     let longer = format!("{{ args = [\"ok\", \"{}\"] }}", "a".repeat(4097));
     let refused = running(&longer, expect);
     assert!(
-        names(&refused, &["proof komga.runs.run.args[1]", "4097 bytes"]),
+        names(&refused, &["proof kiosk.runs.run.args[1]", "4097 bytes"]),
         "{refused:?}"
     );
     let nul = running(r#"{ args = ["a\u0000b"] }"#, expect);
     assert!(
-        names(&nul, &["proof komga.runs.run.args[0]", "null character"]),
+        names(&nul, &["proof kiosk.runs.run.args[0]", "null character"]),
         "{nul:?}"
     );
 }
@@ -109,7 +109,7 @@ fn a_run_is_given_from_one_to_one_hundred_and_twenty_seconds() {
             names(
                 &said,
                 &[
-                    "proof komga.runs.run.timeout_s",
+                    "proof kiosk.runs.run.timeout_s",
                     &format!("is {seconds} seconds")
                 ]
             ),
@@ -128,7 +128,7 @@ fn a_runs_expect_takes_only_exit_and_its_output() {
         assert!(
             names(
                 &said,
-                &[&format!("proof komga.runs.expect.{key}"), "only exit"]
+                &[&format!("proof kiosk.runs.expect.{key}"), "only exit"]
             ),
             "{key}: {said:?}"
         );
@@ -149,7 +149,7 @@ fn a_requests_expect_takes_neither_of_a_runs_keys() {
         assert!(
             names(
                 &proof,
-                &[&format!("proof komga.serves.expect.{key}"), "about a run"]
+                &[&format!("proof kiosk.serves.expect.{key}"), "about a run"]
             ),
             "{key}: {proof:?}"
         );
@@ -173,7 +173,7 @@ fn a_requests_expect_takes_neither_of_a_runs_keys() {
         names(
             &check,
             &[
-                "contribution komga:claimed.expect.stdout_starts_with",
+                "contribution kiosk:claimed.expect.stdout_starts_with",
                 "about a run"
             ]
         ),
@@ -198,7 +198,7 @@ fn every_proof_saying_only_how_it_ended_is_refused_naming_each() {
         "expect  = { status = 200 }",
     );
     assert!(
-        names(&status, &["proof komga.serves.expect", "only a status"]),
+        names(&status, &["proof kiosk.serves.expect", "only a status"]),
         "{status:?}"
     );
     let exit = without(
@@ -210,7 +210,7 @@ expect  = { exit = 0 }"#,
     assert!(
         names(
             &exit,
-            &["proof komga.serves.expect", "only a status or an exit"]
+            &["proof kiosk.serves.expect", "only a status or an exit"]
         ),
         "{exit:?}"
     );

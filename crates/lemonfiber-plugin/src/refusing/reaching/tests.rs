@@ -12,7 +12,7 @@ use crate::schema::Manifest;
 /// Named apart from the recipe so a test can take one out without matching the
 /// text of a whole block by hand, and so the text it takes out is by
 /// construction the text the fixture carries.
-const SECRET: &str = "\n[[secret]]\nid  = \"token\"\nof  = \"komga\"\n\
+const SECRET: &str = "\n[[secret]]\nid  = \"token\"\nof  = \"kiosk\"\n\
                           why = \"The session the sign-in hands back\"\n";
 
 /// The one bundled thing it says it will change.
@@ -31,11 +31,11 @@ const CALLS: &str = r#"
 [[recipe]]
 id    = "adopt-existing-library"
 title = "Point it at the comics the stack already files"
-why   = "The stack already files comics, and a fresh Komga knows nothing about them."
+why   = "The stack already files comics, and a fresh Kiosk knows nothing about them."
 
 [[recipe.step]]
 id      = "sign-in"
-call    = { method = "POST", to = "komga", path = "/api/v1/login" }
+call    = { method = "POST", to = "kiosk", path = "/api/v1/login" }
 expect  = { status = 200 }
 capture = [{ name = "token", from = "json.token", origin = "stack-service" }]
 
@@ -47,7 +47,7 @@ expect  = { status = 200 }
 [[recipe.pair]]
 value   = "token"
 to      = "homepage"
-release = "The dashboard shows the library, so it signs in with Komga's session."
+release = "The dashboard shows the library, so it signs in with Kiosk's session."
 "#;
 
 /// The installable manifest, with a recipe and its declarations on the end.
@@ -109,7 +109,7 @@ fn a_recipe_that_captures_and_declares_no_secret_is_refused() {
 
 #[test]
 fn a_bundled_thing_changed_that_no_override_declares_is_refused_naming_both() {
-    let said = edited(r#"id  = "homepage.services""#, r#"id  = "komga.libraries""#);
+    let said = edited(r#"id  = "homepage.services""#, r#"id  = "kiosk.libraries""#);
     assert!(
         names(
             &said,

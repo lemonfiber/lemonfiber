@@ -1,13 +1,13 @@
 use crate::refusing::tests::{names, said, with};
 
-const ADAPTER: &str = "komga";
+const ADAPTER: &str = "kiosk";
 
-const UPSTREAM: &str = "komga-server";
+const UPSTREAM: &str = "kiosk-server";
 
 const UPSTREAM_SERVICE: &str = r#"[[service]]
-id          = "komga-server"
-name        = "Komga server"
-image       = "docker.io/gotson/komga"
+id          = "kiosk-server"
+name        = "Kiosk server"
+image       = "docker.io/example/kiosk"
 digest      = "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
 tag         = "1.11.0"
 media_types = ["comics"]
@@ -34,8 +34,8 @@ fn fronted(upstream: &str, adapter: &str) -> String {
         &format!("[[wiring]]\nservice         = \"{ADAPTER}\"\n"),
     )
     .replace(
-        "id      = \"komga.serves\"\n",
-        &format!("id      = \"komga.serves\"\nservice = \"{ADAPTER}\"\n"),
+        "id      = \"kiosk.serves\"\n",
+        &format!("id      = \"kiosk.serves\"\nservice = \"{ADAPTER}\"\n"),
     )
 }
 
@@ -48,7 +48,7 @@ fn solving(network: &str) -> Vec<String> {
             "",
         )
         .replace(
-            "provides    = [\"media.serve\", \"komga:kobo-sync\"]",
+            "provides    = [\"media.serve\", \"kiosk:kobo-sync\"]",
             "provides    = [\"indexer.proxy\"]",
         ),
     )
@@ -84,19 +84,19 @@ fn a_fenced_challenge_solver_is_not_refused_for_its_network() {
 
 #[test]
 fn an_upstream_no_solver_fronts_need_not_be_fenced() {
-    let said = fronting("native = \"komga\"\n", "");
+    let said = fronting("native = \"kiosk\"\n", "");
     assert!(!names(&said, &["is not fenced"]), "{said:?}");
 }
 
 #[test]
 fn the_upstream_an_adapter_fronts_may_name_its_native_api() {
-    let said = fronting("native = \"komga\"\n", "");
+    let said = fronting("native = \"kiosk\"\n", "");
     assert!(said.is_empty(), "{said:?}");
 }
 
 #[test]
 fn a_service_nothing_fronts_may_not_name_a_native_api() {
-    let said = fronting("", "native = \"komga\"\n");
+    let said = fronting("", "native = \"kiosk\"\n");
     assert!(
         names(&said, &[&format!("service {ADAPTER}.native"), "fronts"]),
         "{said:?}"
@@ -105,7 +105,7 @@ fn a_service_nothing_fronts_may_not_name_a_native_api() {
 
 #[test]
 fn a_native_api_is_one_lowercase_word() {
-    for named in ["Komga", "komga api", "9komga", "kom-ga", ""] {
+    for named in ["Kiosk", "kiosk api", "9kiosk", "kom-ga", ""] {
         let said = fronting(&format!("native = \"{named}\"\n"), "");
         assert!(
             names(
@@ -119,7 +119,7 @@ fn a_native_api_is_one_lowercase_word() {
 
 #[test]
 fn a_one_word_native_api_with_digits_is_named_rightly() {
-    let said = fronting("native = \"komga2\"\n", "");
+    let said = fronting("native = \"kiosk2\"\n", "");
     assert!(said.is_empty(), "{said:?}");
 }
 

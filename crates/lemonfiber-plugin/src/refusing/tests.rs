@@ -16,28 +16,28 @@ pub(crate) const INSTALLABLE: &str = r#"
 schema_version = 1
 
 [plugin]
-id          = "komga"
-name        = "Komga"
+id          = "kiosk"
+name        = "Kiosk"
 version     = "1.2.0"
 description = "Reads your comics on any browser"
 without_it  = "Files on disk, no way to read them"
-upstream    = "https://github.com/gotson/komga"
+upstream    = "https://github.com/example/kiosk"
 license     = "MIT"
 forms       = ["library"]
 
 [[service]]
-id          = "komga"
-name        = "Komga"
-image       = "docker.io/gotson/komga"
+id          = "kiosk"
+name        = "Kiosk"
+image       = "docker.io/example/kiosk"
 digest      = "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
 tag         = "1.11.0"
-port        = 25600
+port        = 25690
 bind        = "lan"
 health      = { kind = "http", path = "/actuator/health", timeout_s = 90 }
 criticality = "important"
 media_types = ["comics"]
 takes_data  = true
-provides    = ["media.serve", "komga:kobo-sync"]
+provides    = ["media.serve", "kiosk:kobo-sync"]
 config_path = "/config"
 
 [[claim]]
@@ -56,12 +56,12 @@ expect  = { status = 200, json_has_keys = ["content"], json_types = { content = 
 fixture = "fixtures/media-serve-catalogue.json"
 
 [[wiring]]
-hostname        = "comics"
+hostname        = "kiosks"
 dashboard_group = "Library"
 
 [[proof]]
-id      = "komga.serves"
-title   = "Komga answers on its declared health path"
+id      = "kiosk.serves"
+title   = "Kiosk answers on its declared health path"
 request = { method = "GET", path = "/actuator/health" }
 expect  = { status = 200, json = { status = "UP" } }
 fixture = "fixtures/health.json"
@@ -69,21 +69,21 @@ why     = "The path the health probe asks for is one this image serves."
 
 [[contribution]]
 at        = "doctor.check"
-id        = "komga:claimed"
-title     = "Komga has an administrator, so nobody else can become one"
+id        = "kiosk:claimed"
+title     = "Kiosk has an administrator, so nobody else can become one"
 category  = "services"
 request   = { method = "GET", path = "/api/v1/claim" }
 expect    = { status = 200, json = { isClaimed = true } }
 fixture   = "fixtures/api-v1-claim-claimed.json"
 timeout_s = 10
-service   = "komga"
-why       = "An unclaimed Komga hands administrator to whoever asks first."
+service   = "kiosk"
+why       = "An unclaimed Kiosk hands administrator to whoever asks first."
 
 [[contribution]]
 at     = "doctor.remedy"
-id     = "komga:claim-it"
-for    = "komga:claimed"
-action = "Open Komga and create the administrator account"
+id     = "kiosk:claim-it"
+for    = "kiosk:claimed"
+action = "Open Kiosk and create the administrator account"
 detail = "POST /api/v1/claim with an email and a password creates it."
 why    = "Until somebody does, the first caller on the household network becomes it."
 
@@ -112,9 +112,9 @@ pub(crate) fn names(said: &[String], words: &[&str]) -> bool {
 
 /// The upstream the fixture's service stands in front of when it speaks.
 pub(crate) const UPSTREAM: &str = r#"[[service]]
-id          = "komga-server"
-name        = "Komga server"
-image       = "docker.io/gotson/komga"
+id          = "kiosk-server"
+name        = "Kiosk server"
+image       = "docker.io/example/kiosk"
 digest      = "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
 tag         = "1.11.0"
 media_types = ["comics"]
@@ -135,14 +135,14 @@ pub(crate) fn speaking(speaks: &str, rest: &str) -> String {
         .replace(
             "config_path = \"/config\"\n",
             &format!(
-                "config_path = \"/config\"\nspeaks      = {speaks}\nfronts      = \"komga-server\"\n{contract}{rest}"
+                "config_path = \"/config\"\nspeaks      = {speaks}\nfronts      = \"kiosk-server\"\n{contract}{rest}"
             ),
         )
         .replace("[[claim]]\n", &format!("{UPSTREAM}[[claim]]\n"))
-        .replace("[[wiring]]\n", "[[wiring]]\nservice         = \"komga\"\n")
+        .replace("[[wiring]]\n", "[[wiring]]\nservice         = \"kiosk\"\n")
         .replace(
-            "id      = \"komga.serves\"\n",
-            "id      = \"komga.serves\"\nservice = \"komga\"\n",
+            "id      = \"kiosk.serves\"\n",
+            "id      = \"kiosk.serves\"\nservice = \"kiosk\"\n",
         )
 }
 
@@ -191,7 +191,7 @@ fn an_image_named_by_tag_alone_is_refused() {
         r#"digest      = "1.11.0""#,
     );
     assert!(
-        names(&said, &["service komga.digest", "sha256:"]),
+        names(&said, &["service kiosk.digest", "sha256:"]),
         "got: {said:?}"
     );
 }
@@ -204,7 +204,7 @@ fn a_media_type_outside_the_vocabulary_is_refused() {
             &format!("media_types = [\"comics\", {named:?}]"),
         );
         assert!(
-            names(&said, &["service komga.media_types", &format!("{named:?}")]),
+            names(&said, &["service kiosk.media_types", &format!("{named:?}")]),
             "{named}: {said:?}"
         );
     }
@@ -216,27 +216,27 @@ fn a_digest_of_the_wrong_length_is_not_a_digest() {
         "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
         "sha256:4f53cda",
     );
-    assert!(names(&said, &["service komga.digest"]), "got: {said:?}");
+    assert!(names(&said, &["service kiosk.digest"]), "got: {said:?}");
 }
 
 #[test]
 fn an_image_carrying_its_own_tag_is_refused_because_two_pins_can_disagree() {
     let said = without(
-        r#"image       = "docker.io/gotson/komga""#,
-        r#"image       = "docker.io/gotson/komga:1.11.0""#,
+        r#"image       = "docker.io/example/kiosk""#,
+        r#"image       = "docker.io/example/kiosk:1.11.0""#,
     );
-    assert!(names(&said, &["service komga.image"]), "got: {said:?}");
+    assert!(names(&said, &["service kiosk.image"]), "got: {said:?}");
 }
 
 /// A registry that answers on a port is a host, not a version.
 #[test]
 fn a_registry_host_with_a_port_is_not_read_as_a_tag() {
     let said = without(
-        r#"image       = "docker.io/gotson/komga""#,
-        r#"image       = "localhost:5000/gotson/komga""#,
+        r#"image       = "docker.io/example/kiosk""#,
+        r#"image       = "localhost:5000/example/kiosk""#,
     );
     assert!(
-        !names(&said, &["service komga.image"]),
+        !names(&said, &["service kiosk.image"]),
         "the host's port is not a pin: {said:?}"
     );
 }
@@ -244,7 +244,7 @@ fn a_registry_host_with_a_port_is_not_read_as_a_tag() {
 #[test]
 fn a_port_with_no_tier_behind_it_is_refused() {
     let said = without(r#"bind        = "lan""#, "");
-    assert!(names(&said, &["service komga.bind"]), "got: {said:?}");
+    assert!(names(&said, &["service kiosk.bind"]), "got: {said:?}");
 }
 
 /// A service that names no configuration directory is refused nothing about one.
@@ -263,10 +263,10 @@ fn a_service_that_names_no_configuration_directory_is_refused_nothing_about_one(
 fn a_configuration_directory_inside_the_library_is_refused() {
     let said = without(
         r#"config_path = "/config""#,
-        r#"config_path = "/data/komga""#,
+        r#"config_path = "/data/kiosk""#,
     );
     assert!(
-        names(&said, &["service komga.config_path", "/data"]),
+        names(&said, &["service kiosk.config_path", "/data"]),
         "got: {said:?}"
     );
 }
@@ -279,7 +279,7 @@ fn a_configuration_directory_that_is_not_one_plain_absolute_path_is_refused() {
             &format!("config_path = \"{asked}\""),
         );
         assert!(
-            names(&said, &["service komga.config_path"]),
+            names(&said, &["service kiosk.config_path"]),
             "{asked} is refused: {said:?}"
         );
     }
@@ -301,7 +301,7 @@ fn a_licence_that_is_not_open_is_not_refused() {
 #[test]
 fn an_upstream_an_operator_cannot_go_and_look_at_is_refused() {
     let said = without(
-        r#"upstream    = "https://github.com/gotson/komga""#,
+        r#"upstream    = "https://github.com/example/kiosk""#,
         r#"upstream    = "ask the author""#,
     );
     assert!(names(&said, &["plugin.upstream"]), "got: {said:?}");
@@ -310,8 +310,8 @@ fn an_upstream_an_operator_cannot_go_and_look_at_is_refused() {
 #[test]
 fn an_id_carrying_a_separator_is_refused_because_it_is_the_namespace() {
     let said = without(
-        r#"id          = "komga""#,
-        r#"id          = "komga:reader""#,
+        r#"id          = "kiosk""#,
+        r#"id          = "kiosk:reader""#,
     );
     assert!(names(&said, &["plugin.id"]), "got: {said:?}");
 }
@@ -340,15 +340,15 @@ fn a_capability_this_build_does_not_offer_is_refused_by_name() {
 /// case a core name is refused for and this one is not.
 pub(crate) const BESIDE: &str = r#"
 [[service]]
-id          = "komga-stats"
-name        = "Komga statistics"
-image       = "docker.io/gotson/komga-stats"
+id          = "kiosk-stats"
+name        = "Kiosk statistics"
+image       = "docker.io/example/kiosk-stats"
 digest      = "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 tag         = "0.4.0"
 port        = 8181
 bind        = "loopback"
 criticality = "enhancing"
-provides    = ["komga:kobo-sync"]
+provides    = ["kiosk:kobo-sync"]
 config_path = "/stats"
 "#;
 
@@ -361,10 +361,10 @@ pub(crate) fn paired() -> String {
     format!(
         "{}{BESIDE}",
         INSTALLABLE
-            .replace("[[wiring]]\n", "[[wiring]]\nservice         = \"komga\"\n")
+            .replace("[[wiring]]\n", "[[wiring]]\nservice         = \"kiosk\"\n")
             .replace(
-                "id      = \"komga.serves\"\n",
-                "id      = \"komga.serves\"\nservice = \"komga\"\n"
+                "id      = \"kiosk.serves\"\n",
+                "id      = \"kiosk.serves\"\nservice = \"kiosk\"\n"
             )
     )
 }
@@ -395,9 +395,9 @@ fn a_plugin_declaring_no_service_is_refused() {
 /// One id for two containers, which every later rule would resolve to the first.
 #[test]
 fn two_services_sharing_an_id_are_refused_by_that_id() {
-    let said = said(&paired().replace("id          = \"komga-stats\"", "id          = \"komga\""));
+    let said = said(&paired().replace("id          = \"kiosk-stats\"", "id          = \"kiosk\""));
     assert!(
-        names(&said, &["service komga.id", "declared twice"]),
+        names(&said, &["service kiosk.id", "declared twice"]),
         "got: {said:?}"
     );
 }
@@ -411,13 +411,13 @@ fn a_plugin_joining_no_form_is_refused() {
 #[test]
 fn a_digest_with_no_readable_name_beside_it_is_refused() {
     let said = without(r#"tag         = "1.11.0""#, r#"tag         = """#);
-    assert!(names(&said, &["service komga.tag"]), "got: {said:?}");
+    assert!(names(&said, &["service kiosk.tag"]), "got: {said:?}");
 }
 
 /// A file the schema refuses never reaches the rules over values.
 #[test]
 fn a_manifest_that_is_not_one_is_answered_by_the_reader_rather_than_here() {
-    let said = said("schema_version = 1\n[plugin]\nid = \"komga\"\n");
+    let said = said("schema_version = 1\n[plugin]\nid = \"kiosk\"\n");
     assert!(names(&said, &["does not conform"]), "got: {said:?}");
 }
 
@@ -447,7 +447,7 @@ fn a_value_carrying_something_that_draws_nothing_is_refused() {
         ("\\U000E0041", "U+E0041"),
     ] {
         let said = without(
-            r#"name        = "Komga"
+            r#"name        = "Kiosk"
 version"#,
             &format!("name        = \"Kom{hidden}ga\"\nversion"),
         );
@@ -488,11 +488,11 @@ const UNDECLARED: &str = r#"
 [[recipe]]
 id    = "adopt-existing-library"
 title = "Point it at the comics the stack already files"
-why   = "The stack already files comics, and a fresh Komga knows nothing about it."
+why   = "The stack already files comics, and a fresh Kiosk knows nothing about it."
 
 [[recipe.step]]
 id      = "sign-in"
-call    = { method = "POST", to = "komga", path = "/api/v1/login" }
+call    = { method = "POST", to = "kiosk", path = "/api/v1/login" }
 expect  = { status = 200 }
 capture = [{ name = "token", from = "json.token", origin = "stack-service" }]
 "#;
@@ -519,20 +519,20 @@ fn every_way_a_manifest_can_reach_past_what_it_declares_is_refused() {
         (
             "an id the stack already holds",
             INSTALLABLE.replace(
-                "[[service]]\nid          = \"komga\"",
+                "[[service]]\nid          = \"kiosk\"",
                 "[[service]]\nid          = \"jellyfin\"",
             ),
             "service jellyfin.id",
         ),
         (
             "a port the stack already publishes on",
-            INSTALLABLE.replace("port        = 25600", "port        = 8096"),
-            "service komga.port",
+            INSTALLABLE.replace("port        = 25690", "port        = 8096"),
+            "service kiosk.port",
         ),
         (
             "a name the stack's proxy already answers on",
             INSTALLABLE.replace(
-                r#"hostname        = "comics""#,
+                r#"hostname        = "kiosks""#,
                 r#"hostname        = "watch""#,
             ),
             "wiring.hostname",
@@ -541,9 +541,9 @@ fn every_way_a_manifest_can_reach_past_what_it_declares_is_refused() {
             "a directory outside the one it is given",
             INSTALLABLE.replace(
                 r#"config_path = "/config""#,
-                r#"config_path = "/data/komga""#,
+                r#"config_path = "/data/kiosk""#,
             ),
-            "service komga.config_path",
+            "service kiosk.config_path",
         ),
         (
             "a capability of lemonfiber's this build does not offer",
@@ -556,7 +556,7 @@ fn every_way_a_manifest_can_reach_past_what_it_declares_is_refused() {
         (
             "an identity a register lemonfiber runs already holds",
             INSTALLABLE.replace(
-                r#"id        = "komga:claimed""#,
+                r#"id        = "kiosk:claimed""#,
                 r#"id        = "storage.hardlinks""#,
             ),
             "storage.hardlinks",
@@ -719,7 +719,7 @@ fn a_manifest_that_over_reaches_is_refused_rather_than_narrowed() {
 #[test]
 fn a_refusal_carries_nowhere_to_say_it_is_only_advisory() {
     let one = Violation {
-        location: "service komga.port".to_owned(),
+        location: "service kiosk.port".to_owned(),
         message: "is the port the stack already publishes jellyfin on".to_owned(),
     };
     let carried: Vec<String> = serde_json::to_value(&one)
@@ -744,7 +744,7 @@ fn a_container_field_breaking_the_model_is_refused_through_the_reader() {
         "config_path = \"/config\"\n\n[service.env]\nTZ = \"UTC\"",
     );
     assert!(
-        names(&said, &["service komga.env.TZ", "lemonfiber's to write"]),
+        names(&said, &["service kiosk.env.TZ", "lemonfiber's to write"]),
         "{said:?}"
     );
 }
@@ -771,9 +771,9 @@ to   = "/cache"
 ro   = true
 
 [service.env]
-KOMGA_DOMAIN = { setting = "domain", default = "home.local" }
-KOMGA_SYNC   = { setting = "komga:sync", default = false }
-KOMGA_LIMIT  = 5"#,
+KIOSK_DOMAIN = { setting = "domain", default = "home.local" }
+KIOSK_SYNC   = { setting = "kiosk:sync", default = false }
+KIOSK_LIMIT  = 5"#,
     );
     assert_eq!(said, Vec::<String>::new());
 }

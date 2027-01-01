@@ -50,7 +50,7 @@ async fn a_directory_another_plugin_uses_stays_and_says_whose_files_are_in_it() 
         counted(installing(&ctx, &source("shared-files", PROVING)).await),
         Some(1)
     );
-    let kavita = PROVING.replace("kiosk", "kavita").replace("25600", "25700");
+    let kavita = PROVING.replace("kiosk", "kavita").replace("25690", "25700");
     assert_eq!(
         counted(installing(&ctx, &source("shared-files-beside", &kavita)).await),
         Some(2)

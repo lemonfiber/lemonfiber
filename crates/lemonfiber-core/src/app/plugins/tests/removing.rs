@@ -135,7 +135,7 @@ async fn removing_one_of_two_leaves_the_record_holding_the_other() {
     );
     let second = PROVING
         .replace("\"kiosk\"", "\"kavita\"")
-        .replace("25600", "25601");
+        .replace("25690", "25601");
     assert_eq!(
         counted(installing(&ctx, &source("two-of-them-again", &second)).await),
         Some(2)

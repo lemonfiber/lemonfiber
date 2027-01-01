@@ -13,7 +13,7 @@ use super::{Came, Outcome, Reaching, Running, run};
 /// The stack as these runs reach it: Kiosk is the plugin's own, the curator the stack's.
 fn reaching() -> Reaching {
     Reaching {
-        ports: BTreeMap::from([("kiosk".to_owned(), 25600), ("sonarr".to_owned(), 8989)]),
+        ports: BTreeMap::from([("kiosk".to_owned(), 25690), ("sonarr".to_owned(), 8989)]),
         own: BTreeSet::from(["kiosk".to_owned()]),
     }
 }
@@ -141,9 +141,9 @@ async fn each_step_is_made_in_order_carrying_what_the_ones_before_captured() {
     assert_eq!(
         sent.iter().map(|one| one.url.as_str()).collect::<Vec<_>>(),
         [
-            "http://127.0.0.1:25600/login",
+            "http://127.0.0.1:25690/login",
             "http://127.0.0.1:8989/api/v3/series",
-            "http://127.0.0.1:25600/libraries"
+            "http://127.0.0.1:25690/libraries"
         ]
     );
     assert_eq!(
@@ -418,7 +418,7 @@ to    = "kiosk"
             .iter()
             .map(|one| one.url.as_str())
             .collect::<Vec<_>>(),
-        ["http://127.0.0.1:25600/libraries"]
+        ["http://127.0.0.1:25690/libraries"]
     );
     assert!(outcome.ran.steps.first().is_some_and(|one| !one.landed
         && one.why.as_deref() == Some("was not asked: the operator refused plex.tv")));

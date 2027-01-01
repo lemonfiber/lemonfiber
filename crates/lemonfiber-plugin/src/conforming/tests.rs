@@ -25,10 +25,10 @@ fn names(said: &[String], words: &[&str]) -> bool {
 #[test]
 fn a_violation_names_where_it_is_before_what_it_is() {
     let one = Violation {
-        location: "service komga".to_owned(),
+        location: "service kiosk".to_owned(),
         message: "bind: unknown".to_owned(),
     };
-    assert_eq!(one.to_string(), "service komga: bind: unknown");
+    assert_eq!(one.to_string(), "service kiosk: bind: unknown");
 }
 
 #[test]
@@ -36,12 +36,12 @@ fn a_field_this_build_does_not_declare_is_named_with_those_it_does() {
     let said = said(
         "
 [[service]]
-id = \"komga\"
+id = \"kiosk\"
 environment = { PUID = \"1000\" }
 ",
     );
     assert!(
-        names(&said, &["service komga.environment", "no such field"]),
+        names(&said, &["service kiosk.environment", "no such field"]),
         "got: {said:?}"
     );
     assert!(
@@ -57,11 +57,11 @@ fn a_required_field_that_is_absent_is_named() {
 schema_version = 1
 
 [[service]]
-id = \"komga\"
+id = \"kiosk\"
 ",
     );
     assert!(
-        names(&said, &["service komga.digest", "required"]),
+        names(&said, &["service kiosk.digest", "required"]),
         "got: {said:?}"
     );
     assert!(
@@ -75,12 +75,12 @@ fn a_value_of_the_wrong_kind_names_both_kinds() {
     let said = said(
         "
 [[service]]
-id   = \"komga\"
-port = \"25600\"
+id   = \"kiosk\"
+port = \"25690\"
 ",
     );
     assert!(
-        names(&said, &["service komga.port", "whole number", "a string"]),
+        names(&said, &["service kiosk.port", "whole number", "a string"]),
         "got: {said:?}"
     );
 }
@@ -90,12 +90,12 @@ fn a_word_outside_a_closed_set_is_named_with_the_set() {
     let said = said(
         "
 [[service]]
-id   = \"komga\"
+id   = \"kiosk\"
 bind = \"wan\"
 ",
     );
     assert!(
-        names(&said, &["service komga.bind", "wan"]),
+        names(&said, &["service kiosk.bind", "wan"]),
         "got: {said:?}"
     );
     for available in ["loopback", "lan"] {
@@ -122,9 +122,9 @@ fn every_fault_in_one_pass_rather_than_the_first_one_reached() {
 schema_version = 1
 
 [[service]]
-id          = \"komga\"
+id          = \"kiosk\"
 bind        = \"wan\"
-port        = \"25600\"
+port        = \"25690\"
 environment = { PUID = \"1000\" }
 ",
     );
@@ -154,7 +154,7 @@ why   = \"w\"
 
 [[recipe.step]]
 id   = \"create\"
-call = { method = \"POST\", to = \"komga\", path = \"/x\", nonsense = 1 }
+call = { method = \"POST\", to = \"kiosk\", path = \"/x\", nonsense = 1 }
 ",
     );
     assert!(

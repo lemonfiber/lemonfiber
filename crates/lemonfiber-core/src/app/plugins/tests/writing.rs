@@ -484,7 +484,7 @@ fn only_a_first_party_plugin_replaces_a_stack_service() {
     replacing.tree = crate::test_support::A_TREE.to_owned();
     let plain = crate::test_support::an_installed(
         "contracted",
-        vec![crate::test_support::a_placed("kiosk", &[], Some(25600))],
+        vec![crate::test_support::a_placed("kiosk", &[], Some(25690))],
     );
 
     let stranger = super::super::replacing::unreplaced(&replacing, &[]);

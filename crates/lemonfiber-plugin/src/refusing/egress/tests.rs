@@ -10,9 +10,9 @@ fn carrying(carried: &str, added: &str, after: &str) -> Vec<String> {
     };
     let egress = format!(
         r#"[[service]]
-id          = "komga-egress"
-name        = "Komga egress"
-image       = "docker.io/gotson/komga"
+id          = "kiosk-egress"
+name        = "Kiosk egress"
+image       = "docker.io/example/kiosk"
 digest      = "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
 tag         = "1.11.0"
 criticality = "optional"
@@ -23,26 +23,26 @@ network     = {{ egress_for = "{carried}" }}
     );
     let text = INSTALLABLE
         .replace("[[claim]]\n", &format!("{egress}\n[[claim]]\n"))
-        .replace("[[wiring]]\n", "[[wiring]]\nservice         = \"komga\"\n")
+        .replace("[[wiring]]\n", "[[wiring]]\nservice         = \"kiosk\"\n")
         .replace(
-            "id      = \"komga.serves\"\n",
-            "id      = \"komga.serves\"\nservice = \"komga\"\n",
+            "id      = \"kiosk.serves\"\n",
+            "id      = \"kiosk.serves\"\nservice = \"kiosk\"\n",
         );
     said(&format!("{text}{after}"))
 }
 
 #[test]
 fn a_service_may_carry_another_of_its_plugin_out_of_the_machine_holding_nothing() {
-    let said = carrying("komga", "", "");
+    let said = carrying("kiosk", "", "");
     assert!(said.is_empty(), "{said:?}");
 }
 
 #[test]
 fn an_egress_naming_no_other_service_of_its_plugin_is_refused() {
-    for carried in ["seerr", "komga-egress"] {
+    for carried in ["seerr", "kiosk-egress"] {
         let said = carrying(carried, "", "");
         assert!(
-            names(&said, &["service komga-egress.network.egress_for"]),
+            names(&said, &["service kiosk-egress.network.egress_for"]),
             "{carried}: {said:?}"
         );
     }
@@ -51,14 +51,14 @@ fn an_egress_naming_no_other_service_of_its_plugin_is_refused() {
 #[test]
 fn an_egress_that_asks_for_anything_is_refused() {
     let said = carrying(
-        "komga",
+        "kiosk",
         "",
-        "\n[[ask]]\nservice    = \"komga-egress\"\ncapability = \"media.serve\"\n",
+        "\n[[ask]]\nservice    = \"kiosk-egress\"\ncapability = \"media.serve\"\n",
     );
     assert!(
         names(
             &said,
-            &["service komga-egress.network.egress_for", "makes an ask"]
+            &["service kiosk-egress.network.egress_for", "makes an ask"]
         ),
         "{said:?}"
     );
@@ -73,9 +73,9 @@ fn an_egress_holding_anything_or_reachable_from_outside_is_refused() {
         ("posture     = \"standard\"\n", "is not confined"),
         ("provides    = [\"media.serve\"]\n", "provides a capability"),
     ] {
-        let said = carrying("komga", added, "");
+        let said = carrying("kiosk", added, "");
         assert!(
-            names(&said, &["service komga-egress.network.egress_for", why]),
+            names(&said, &["service kiosk-egress.network.egress_for", why]),
             "{why}: {said:?}"
         );
     }
@@ -101,8 +101,8 @@ fn declaring(read_at: &str, beside: Option<&str>) -> Vec<String> {
         format!(
             r#"[[service]]
 id          = "{id}"
-name        = "Komga egress"
-image       = "docker.io/gotson/komga"
+name        = "Kiosk egress"
+image       = "docker.io/example/kiosk"
 digest      = "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
 tag         = "1.11.0"
 criticality = "optional"
@@ -113,10 +113,10 @@ posture     = "confined"
     });
     let text = INSTALLABLE
         .replace("[[claim]]\n", &format!("{egress}{second}[[claim]]\n"))
-        .replace("[[wiring]]\n", "[[wiring]]\nservice         = \"komga\"\n")
+        .replace("[[wiring]]\n", "[[wiring]]\nservice         = \"kiosk\"\n")
         .replace(
-            "id      = \"komga.serves\"\n",
-            "id      = \"komga.serves\"\nservice = \"komga\"\n",
+            "id      = \"kiosk.serves\"\n",
+            "id      = \"kiosk.serves\"\nservice = \"kiosk\"\n",
         );
     said(&text)
 }
@@ -132,7 +132,7 @@ fn a_service_declaring_egress_read_its_hosts_at_the_version_it_pins() {
         names(
             &moved,
             &[
-                "service komga.egress.read_at",
+                "service kiosk.egress.read_at",
                 &format!("is 0.0.1 and the service is pinned at {tag}")
             ]
         ),
@@ -143,13 +143,13 @@ fn a_service_declaring_egress_read_its_hosts_at_the_version_it_pins() {
 #[test]
 fn no_service_takes_the_name_of_the_egress_written_beside_one_declaring_egress() {
     let tag = pinned();
-    let said = declaring(&tag, Some("komga-egress"));
+    let said = declaring(&tag, Some("kiosk-egress"));
     assert!(
         names(
             &said,
             &[
-                "service komga.egress",
-                "service komga-egress is too, and komga-egress is the name of the egress lemonfiber writes beside komga"
+                "service kiosk.egress",
+                "service kiosk-egress is too, and kiosk-egress is the name of the egress lemonfiber writes beside kiosk"
             ]
         ),
         "{said:?}"

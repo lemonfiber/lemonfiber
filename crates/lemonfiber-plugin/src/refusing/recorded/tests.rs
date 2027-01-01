@@ -13,7 +13,7 @@ fn a_file_laid_beneath_the_configuration_from_beneath_the_source_is_refused_noth
     for table in TABLES {
         assert_eq!(
             said(&with(&format!(
-                "{table} = {{ \"prefs/Preferences.xml\" = \"recording/komga/Preferences.xml\", \
+                "{table} = {{ \"prefs/Preferences.xml\" = \"recording/kiosk/Preferences.xml\", \
                  \"./application.yml\" = \"./application.yml\" }}\n"
             ))),
             Vec::<String>::new(),
@@ -36,7 +36,7 @@ fn a_recorded_file_is_laid_beneath_the_service_s_configuration_directory() {
                 names(
                     &said,
                     &[
-                        &format!("service komga.{table}.{path}"),
+                        &format!("service kiosk.{table}.{path}"),
                         "not a path beneath the service's configuration directory"
                     ]
                 ),
@@ -60,7 +60,7 @@ fn a_recorded_file_is_read_from_beneath_the_plugin_s_source() {
                 names(
                     &said,
                     &[
-                        &format!("service komga.{table}.application.yml"),
+                        &format!("service kiosk.{table}.application.yml"),
                         "not a path beneath the plugin's source"
                     ]
                 ),
@@ -74,14 +74,14 @@ fn a_recorded_file_is_read_from_beneath_the_plugin_s_source() {
 fn a_recorded_file_is_laid_on_no_service_a_recording_never_starts() {
     for table in TABLES {
         let said = said(&with(&format!(
-            "schedule    = {{ setting = \"komga:sweep-at\", default = \"@daily\" }}\n\
+            "schedule    = {{ setting = \"kiosk:sweep-at\", default = \"@daily\" }}\n\
              {table} = {{ \"application.yml\" = \"application.yml\" }}\n"
         )));
         assert!(
             names(
                 &said,
                 &[
-                    &format!("service komga.{table}.application.yml"),
+                    &format!("service kiosk.{table}.application.yml"),
                     "declares schedule, which a recording never starts"
                 ]
             ),
@@ -94,8 +94,8 @@ fn a_recorded_file_is_laid_on_no_service_a_recording_never_starts() {
 fn a_recorded_file_is_read_from_no_directory_an_install_writes_or_a_bundle_carries() {
     for (file, directory) in [
         ("config", "config/"),
-        ("config/komga/application.yml", "config/"),
-        ("./config/komga/application.yml", "config/"),
+        ("config/kiosk/application.yml", "config/"),
+        ("./config/kiosk/application.yml", "config/"),
         ("conformance", "conformance/"),
         ("conformance/media.serve@1/application.yml", "conformance/"),
         ("./conformance/application.yml", "conformance/"),
@@ -106,7 +106,7 @@ fn a_recorded_file_is_read_from_no_directory_an_install_writes_or_a_bundle_carri
                 names(
                     &said,
                     &[
-                        &format!("service komga.{table}.application.yml"),
+                        &format!("service kiosk.{table}.application.yml"),
                         &format!("is read from {file}, beneath {directory}, where a file is"),
                         "a bundle carries"
                     ]

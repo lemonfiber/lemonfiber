@@ -31,12 +31,12 @@ fn a_wiring_hiding_its_entry_is_read_as_hidden() {
 fn a_wiring_naming_its_dashboard_line_and_icon_is_read_for_its_entry() {
     let named = WHOLE.replace(
         "dashboard_group = \"Library\"\n",
-        "dashboard_group = \"Library\"\ndashboard_description = \"Comics\"\ndashboard_icon = \"komga.png\"\n",
+        "dashboard_group = \"Library\"\ndashboard_description = \"Comics\"\ndashboard_icon = \"kiosk.png\"\n",
     );
     let manifest = parse(&named);
     let entry = manifest
         .as_ref()
         .and_then(|one| one.services.first().map(|service| one.entry(service)));
     assert_eq!(entry.map(|entry| entry.description), Some("Comics"));
-    assert_eq!(entry.map(|entry| entry.icon), Some(Some("komga.png")));
+    assert_eq!(entry.map(|entry| entry.icon), Some(Some("kiosk.png")));
 }

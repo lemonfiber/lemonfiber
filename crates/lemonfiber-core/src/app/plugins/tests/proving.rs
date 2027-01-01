@@ -457,7 +457,7 @@ async fn a_service_that_has_not_answered_yet_is_asked_again() {
 /// there is nowhere to ask rather than somewhere to guess.
 #[tokio::test]
 async fn a_proof_of_a_service_with_no_port_has_nowhere_to_ask() {
-    let unpublished = PROVING.replace("port        = 25600\n", "");
+    let unpublished = PROVING.replace("port        = 25690\n", "");
     let unpublished = unpublished.replace("bind        = \"lan\"\n", "");
     let ctx = proving(
         "unpublished",
@@ -574,7 +574,7 @@ async fn a_proof_whose_path_is_not_a_route_on_its_service_is_never_put() {
                     headers: std::collections::BTreeMap::new(),
                 }),
             &proof.expect,
-            "http://kiosk:25600",
+            "http://kiosk:25690",
             now,
         )
         .await;
@@ -623,7 +623,7 @@ async fn an_upstream_the_engine_will_not_start_again_fails_a_claim_taken_on_rest
     use crate::seed::run::owning::Restarts as _;
     let installed = crate::test_support::an_installed(
         "comics",
-        vec![crate::test_support::a_placed("kiosk", &[], Some(25600))],
+        vec![crate::test_support::a_placed("kiosk", &[], Some(25690))],
     );
     let Some(placed) = installed.services.first() else {
         unreachable!("the plugin places one service");

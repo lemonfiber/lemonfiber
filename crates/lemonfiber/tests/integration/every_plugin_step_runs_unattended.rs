@@ -258,9 +258,10 @@ fn engine_agreeing(named: &str) -> lemonfiber_fixtures::scratch::Scratch {
     root
 }
 
-/// One verb on that machine, with nobody there: how it ended and what it said.
+/// One verb on that machine, with nobody there: how it ended, what it said, and what it
+/// said went wrong.
 #[cfg(unix)]
-fn ran(root: &Path, argv: &[&str]) -> (Option<i32>, String) {
+fn ran(root: &Path, argv: &[&str]) -> (Option<i32>, String, String) {
     std::process::Command::new(BINARY)
         .arg("--config-dir")
         .arg(root.join("config"))
@@ -273,10 +274,11 @@ fn ran(root: &Path, argv: &[&str]) -> (Option<i32>, String) {
         .current_dir(root)
         .stdin(Stdio::null())
         .output()
-        .map_or((None, String::new()), |ran| {
+        .map_or((None, String::new(), String::new()), |ran| {
             (
                 ran.status.code(),
                 String::from_utf8_lossy(&ran.stdout).into_owned(),
+                String::from_utf8_lossy(&ran.stderr).into_owned(),
             )
         })
 }
@@ -289,7 +291,7 @@ fn offered(root: &Path, argv: &[&str]) -> String {
     let asked: Vec<&str> = std::iter::once("--json")
         .chain(argv.iter().copied())
         .collect();
-    let (_, said) = ran(root, &asked);
+    let (_, said, _) = ran(root, &asked);
     said.lines()
         .last()
         .and_then(|document| serde_json::from_str::<serde_json::Value>(document).ok())
@@ -397,7 +399,7 @@ fn each_verb_runs_to_its_end_with_nobody_at_the_terminal() {
             .copied()
             .chain(offer.iter().flat_map(|offer| ["--offer", offer.as_str()]))
             .collect();
-        let (ended, said) = ran(&root, &asked);
+        let (ended, said, wrong) = ran(&root, &asked);
         assert!(
             ended.is_some(),
             "{step} did not end with a status: {ended:?}"
@@ -405,7 +407,7 @@ fn each_verb_runs_to_its_end_with_nobody_at_the_terminal() {
         assert_eq!(
             ended == Some(0),
             holds,
-            "{step} ended with {ended:?}, where a script would branch the other way: {said}"
+            "{step} ended with {ended:?}, where a script would branch the other way: {said}{wrong}"
         );
     }
 }

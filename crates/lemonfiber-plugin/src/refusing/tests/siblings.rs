@@ -5,8 +5,8 @@ use super::{said, with};
 /// A sibling of the fixture's service, `id`, with `added` in its table.
 fn sibling(id: &str, added: &str) -> String {
     format!(
-        "[[service]]\nid          = \"{id}\"\nname        = \"Komga {id}\"\n\
-         image       = \"docker.io/gotson/komga\"\n\
+        "[[service]]\nid          = \"{id}\"\nname        = \"Kiosk {id}\"\n\
+         image       = \"docker.io/example/kiosk\"\n\
          digest      = \"sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945\"\n\
          tag         = \"1.11.0\"\ncriticality = \"important\"\n{added}\n"
     )

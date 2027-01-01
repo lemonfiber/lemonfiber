@@ -24,8 +24,8 @@ const CLAIMANT: &str = r#"
 schema_version = 1
 
 [plugin]
-id          = "komga"
-name        = "Komga"
+id          = "kiosk"
+name        = "Kiosk"
 version     = "1.1.0"
 description = "Reads comics in a browser"
 without_it  = "Comics stay folders of images"
@@ -34,15 +34,15 @@ license     = "MIT"
 forms       = ["library"]
 
 [[service]]
-id          = "komga"
-name        = "Komga"
-image       = "example.invalid/komga"
+id          = "kiosk"
+name        = "Kiosk"
+image       = "example.invalid/kiosk"
 digest      = "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
 tag         = "1.26.3"
-port        = 25600
+port        = 25690
 bind        = "lan"
 criticality = "enhancing"
-provides    = ["media.serve", "komga:opds"]
+provides    = ["media.serve", "kiosk:opds"]
 
 [[claim]]
 capability = "media.serve"
@@ -64,20 +64,20 @@ capabilities = ["doctor.contribute"]
 
 [[contribution]]
 at        = "doctor.check"
-id        = "komga:claimed"
-title     = "Komga has an administrator"
+id        = "kiosk:claimed"
+title     = "Kiosk has an administrator"
 category  = "credentials"
 request   = { method = "GET", path = "/api/v1/claim" }
 expect    = { status = 200, json = { isClaimed = true } }
 fixture   = "fixtures/claim.json"
 timeout_s = 10
-why       = "An unclaimed Komga hands administrator to whoever asks first."
+why       = "An unclaimed Kiosk hands administrator to whoever asks first."
 
 [[contribution]]
 at     = "doctor.remedy"
-id     = "komga:claim-it"
-for    = "komga:claimed"
-action = "Open Komga and create the administrator account"
+id     = "kiosk:claim-it"
+for    = "kiosk:claimed"
+action = "Open Kiosk and create the administrator account"
 why    = "Until somebody does, the first caller on the household network becomes it."
 "#;
 
@@ -118,7 +118,7 @@ fn a_claimant_that_binds_what_the_vocabulary_declares_is_refused_nothing() {
 
 #[test]
 fn a_core_name_the_vocabulary_does_not_carry_is_named_with_the_ones_it_does() {
-    let said = changed("\"media.serve\", \"komga:opds\"", "\"media.stream\"");
+    let said = changed("\"media.serve\", \"kiosk:opds\"", "\"media.stream\"");
     assert!(
         says(
             &said,
@@ -160,9 +160,9 @@ fn a_capability_a_later_generation_removed_is_told_when_it_went() {
 /// A second service of the same plugin, declaring what the first one does.
 const ALONGSIDE: &str = r#"
 [[service]]
-id          = "komga-sync"
-name        = "Komga's reading history"
-image       = "example.invalid/komga-sync"
+id          = "kiosk-sync"
+name        = "Kiosk's reading history"
+image       = "example.invalid/kiosk-sync"
 digest      = "sha256:0000000000000000000000000000000000000000000000000000000000000000"
 tag         = "1.0.0"
 criticality = "enhancing"
@@ -183,7 +183,7 @@ fn a_core_capability_two_of_one_plugins_services_declare_is_refused_naming_the_f
         says(
             &said,
             &[
-                "media.serve is a core capability and komga already declares it",
+                "media.serve is a core capability and kiosk already declares it",
                 "two answers to one question",
             ]
         ),
@@ -239,7 +239,7 @@ fn a_contributed_identity_declared_twice_is_refused() {
     let again = r#"
 [[contribution]]
 at        = "doctor.check"
-id        = "komga:claimed"
+id        = "kiosk:claimed"
 title     = "The same identity, a second time"
 category  = "services"
 request   = { method = "GET", path = "/api/v1/claim" }
@@ -249,14 +249,14 @@ why       = "Two rows, one name."
 "#;
     let said = against(&format!("{CLAIMANT}{again}"));
     assert!(
-        says(&said, &["komga:claimed is declared twice"]),
+        says(&said, &["kiosk:claimed is declared twice"]),
         "got: {said:?}"
     );
 }
 
 #[test]
 fn a_capability_namespaced_with_somebody_else_s_id_is_refused() {
-    let said = changed("\"komga:opds\"", "\"plex:opds\"");
+    let said = changed("\"kiosk:opds\"", "\"plex:opds\"");
     assert!(
         says(&said, &["plex:opds", "namespaced with this plugin's id"]),
         "got: {said:?}"
@@ -265,7 +265,7 @@ fn a_capability_namespaced_with_somebody_else_s_id_is_refused() {
 
 #[test]
 fn a_name_that_is_neither_shape_is_refused_as_neither() {
-    let said = changed("\"komga:opds\"", "\"OPDS\"");
+    let said = changed("\"kiosk:opds\"", "\"OPDS\"");
     assert!(
         says(&said, &["OPDS", "neither a core name"]),
         "got: {said:?}"
@@ -311,7 +311,7 @@ fn a_core_name_its_service_speaks_the_contract_of_is_demonstrated_by_the_contrac
 
 #[test]
 fn a_claim_for_a_capability_no_service_declares_names_both_halves() {
-    let said = changed("\"media.serve\", \"komga:opds\"", "\"komga:opds\"");
+    let said = changed("\"media.serve\", \"kiosk:opds\"", "\"kiosk:opds\"");
     assert!(
         says(&said, &["media.serve", "in no service's provides"]),
         "got: {said:?}"
@@ -324,10 +324,10 @@ fn a_claim_for_a_capability_no_service_declares_names_both_halves() {
 fn a_claim_block_for_a_namespaced_capability_is_refused() {
     let said = changed(
         "capability = \"media.serve\"",
-        "capability = \"komga:opds\"",
+        "capability = \"kiosk:opds\"",
     );
     assert!(
-        says(&said, &["komga:opds", "no published contract"]),
+        says(&said, &["kiosk:opds", "no published contract"]),
         "got: {said:?}"
     );
 }
@@ -510,7 +510,7 @@ fn a_contribution_at_a_point_this_build_does_not_publish_names_the_ones_it_does(
 #[test]
 fn a_contributed_identity_that_is_not_the_plugin_s_own_is_refused() {
     let said = changed(
-        "id        = \"komga:claimed\"",
+        "id        = \"kiosk:claimed\"",
         "id        = \"storage.space\"",
     );
     assert!(
@@ -527,7 +527,7 @@ fn a_contributed_identity_that_is_not_the_plugin_s_own_is_refused() {
 #[test]
 fn an_identity_a_bundled_row_holds_is_refused_naming_it() {
     let said = changed(
-        "id        = \"komga:claimed\"",
+        "id        = \"kiosk:claimed\"",
         "id        = \"environment.engine\"",
     );
     assert!(
@@ -540,7 +540,7 @@ fn an_identity_a_bundled_row_holds_is_refused_naming_it() {
 #[test]
 fn an_identity_inside_a_bundled_family_is_refused_naming_the_family() {
     let said = changed(
-        "for    = \"komga:claimed\"",
+        "for    = \"kiosk:claimed\"",
         "for    = \"credentials.indexer\"",
     );
     assert!(
@@ -552,14 +552,14 @@ fn an_identity_inside_a_bundled_family_is_refused_naming_the_family() {
 #[test]
 fn a_remedy_for_a_check_this_manifest_does_not_declare_is_refused() {
     let said = changed(
-        "for    = \"komga:claimed\"",
-        "for    = \"komga:something-else\"",
+        "for    = \"kiosk:claimed\"",
+        "for    = \"kiosk:something-else\"",
     );
     assert!(
         says(
             &said,
             &[
-                "komga:something-else",
+                "kiosk:something-else",
                 "names no check this manifest declares"
             ]
         ),
@@ -586,8 +586,8 @@ fn a_row_missing_what_its_point_requires_is_refused_naming_the_field() {
 #[test]
 fn a_row_carrying_a_field_its_point_does_not_declare_is_refused_with_what_it_takes() {
     let said = changed(
-        "action = \"Open Komga and create the administrator account\"",
-        "action = \"Open Komga\"\ncategory = \"services\"",
+        "action = \"Open Kiosk and create the administrator account\"",
+        "action = \"Open Kiosk\"\ncategory = \"services\"",
     );
     assert!(
         says(

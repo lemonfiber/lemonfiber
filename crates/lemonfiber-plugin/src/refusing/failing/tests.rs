@@ -84,7 +84,7 @@ fn a_blank_reason_or_recording_is_refused() {
         r#"{ fixture = " ", verdict = "fails", constraint = "status", reason = " " }"#,
     );
     assert!(
-        names(&refused, &["komga:claimed.expected", "names no recording"]),
+        names(&refused, &["kiosk:claimed.expected", "names no recording"]),
         "{refused:?}"
     );
     assert!(
@@ -103,7 +103,7 @@ fn a_constraint_the_assertion_does_not_make_is_refused_with_those_it_makes() {
         names(
             &refused,
             &[
-                "contribution komga:claimed.expected f.json.constraint",
+                "contribution kiosk:claimed.expected f.json.constraint",
                 "content_type is not a constraint",
                 "it makes json, status"
             ]
@@ -158,7 +158,7 @@ fn a_recording_named_twice_is_refused() {
         names(
             &refused,
             &[
-                "proof komga.serves.expected f.json",
+                "proof kiosk.serves.expected f.json",
                 "more than one declaration"
             ]
         ),
@@ -176,7 +176,7 @@ fn neither_a_remedy_nor_a_probe_may_declare_a_failure() {
         &format!("{entry}\ndetail = \"POST /api/v1/claim"),
     );
     assert!(
-        names(&remedy, &["komga:claim-it", "expected"]),
+        names(&remedy, &["kiosk:claim-it", "expected"]),
         "{remedy:?}"
     );
 

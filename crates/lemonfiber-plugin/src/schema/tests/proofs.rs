@@ -18,8 +18,8 @@ fn reads_what_a_proof_asks_and_why_it_is_worth_asking() {
     assert_eq!(
         read,
         Some((
-            "komga.serves".to_owned(),
-            "Komga answers on its declared health path".to_owned(),
+            "kiosk.serves".to_owned(),
+            "Kiosk answers on its declared health path".to_owned(),
             Some("GET".to_owned()),
             Some("fixtures/health.json".to_owned()),
             true,

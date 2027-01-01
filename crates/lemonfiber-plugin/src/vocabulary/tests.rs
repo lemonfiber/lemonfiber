@@ -137,9 +137,9 @@ fn a_capability_only_an_installed_parts_service_declares_is_published_naming_it(
     };
     let parts = installed();
     assert_eq!(parts.len(), 1);
-    assert_eq!(declarers(&parts), Ok(Some(vec!["komga".to_owned()])));
+    assert_eq!(declarers(&parts), Ok(Some(vec!["kiosk".to_owned()])));
     let twice = [parts.clone(), parts].concat();
-    assert_eq!(declarers(&twice), Ok(Some(vec!["komga".to_owned()])));
+    assert_eq!(declarers(&twice), Ok(Some(vec!["kiosk".to_owned()])));
     assert_eq!(
         declarers(&[]),
         Err(vec![Unpublishable::Unclaimed("media.serve")])
@@ -242,7 +242,7 @@ fn every_core_name_is_an_area_and_a_verb_and_nothing_else() {
 #[test]
 fn a_name_that_is_not_an_area_and_a_verb_is_not_a_core_name() {
     for odd in [
-        "komga:opds",
+        "kiosk:opds",
         "media",
         "media.serve.now",
         "Media.Serve",

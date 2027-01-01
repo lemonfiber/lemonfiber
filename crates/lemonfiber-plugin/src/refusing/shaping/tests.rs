@@ -1,14 +1,14 @@
 use crate::refusing::installing::tests::uninstallable;
 use crate::refusing::tests::{INSTALLABLE, names, said, with};
 
-const ADAPTER: &str = "komga";
+const ADAPTER: &str = "kiosk";
 
-const UPSTREAM: &str = "komga-server";
+const UPSTREAM: &str = "kiosk-server";
 
 const UPSTREAM_SERVICE: &str = r#"[[service]]
-id          = "komga-server"
-name        = "Komga server"
-image       = "docker.io/gotson/komga"
+id          = "kiosk-server"
+name        = "Kiosk server"
+image       = "docker.io/example/kiosk"
 digest      = "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
 tag         = "1.11.0"
 criticality = "important"
@@ -32,8 +32,8 @@ fn fronting(speaks: &str, upstream: &str, adapter: &str) -> Vec<String> {
             &format!("[[wiring]]\nservice         = \"{ADAPTER}\"\n"),
         )
         .replace(
-            "id      = \"komga.serves\"\n",
-            &format!("id      = \"komga.serves\"\nservice = \"{ADAPTER}\"\n"),
+            "id      = \"kiosk.serves\"\n",
+            &format!("id      = \"kiosk.serves\"\nservice = \"{ADAPTER}\"\n"),
         ),
     )
 }
@@ -53,7 +53,7 @@ fn refused_at(said: &[String], service: &str) -> bool {
 fn the_upstream_an_egress_guard_adapter_fronts_may_take_the_shape() {
     let said = fronting(r#"["network.egress-guard@1"]"#, ASKED, "");
     assert!(
-        names(&said, &["service komga.speaks", "network.egress-guard@1"]),
+        names(&said, &["service kiosk.speaks", "network.egress-guard@1"]),
         "the manifest was read and its values judged: {said:?}"
     );
     assert!(!refused_at(&said, UPSTREAM), "{said:?}");
@@ -100,11 +100,11 @@ fn a_service_serving_media_may_take_the_render_shape() {
 #[test]
 fn a_service_serving_no_media_may_not_take_the_render_shape() {
     let said = said(&with("shape = \"render\"\n").replace(
-        "provides    = [\"media.serve\", \"komga:kobo-sync\"]",
-        "provides = [\"komga:kobo-sync\"]",
+        "provides    = [\"media.serve\", \"kiosk:kobo-sync\"]",
+        "provides = [\"kiosk:kobo-sync\"]",
     ));
     assert!(
-        names(&said, &["service komga.shape", "render", "media.serve"]),
+        names(&said, &["service kiosk.shape", "render", "media.serve"]),
         "{said:?}"
     );
 }
@@ -113,7 +113,7 @@ fn a_service_serving_no_media_may_not_take_the_render_shape() {
 /// configuration directory.
 fn guarding(added: &str) -> String {
     with(&format!("{ASKED}{added}")).replace(
-        "provides    = [\"media.serve\", \"komga:kobo-sync\"]",
+        "provides    = [\"media.serve\", \"kiosk:kobo-sync\"]",
         "provides    = [\"network.egress-guard\"]",
     )
 }
@@ -142,7 +142,7 @@ fn critical_without_the_egress_guard_s_shape_is_refused_naming_the_four_without_
         names(
             &said,
             &[
-                "service komga.criticality",
+                "service kiosk.criticality",
                 "is critical,",
                 "shape = \"egress-guard\"",
                 "core, important, enhancing, optional"
@@ -169,7 +169,7 @@ fn a_plugin_s_one_egress_guard_is_refused_at_install() {
         names(
             &refused,
             &[
-                "service komga.shape",
+                "service kiosk.shape",
                 "egress-guard",
                 "the bundle assembles"
             ]

@@ -2,7 +2,7 @@ use super::super::tests::{INSTALLABLE, names, said, without};
 
 /// The plugin's id and its service's id are written the same way in the fixture,
 /// so the service is reached through the table header above it.
-const SERVICE: &str = "[[service]]\nid          = \"komga\"";
+const SERVICE: &str = "[[service]]\nid          = \"kiosk\"";
 
 #[test]
 fn a_service_taking_the_id_of_a_bundled_one_is_refused_naming_both() {
@@ -42,9 +42,9 @@ fn a_service_taking_the_id_lemonfiber_runs_its_pass_service_under_is_refused() {
 
 #[test]
 fn a_service_on_a_port_the_stack_publishes_is_refused_naming_both() {
-    let said = without("port        = 25600", "port        = 8096");
+    let said = without("port        = 25690", "port        = 8096");
     assert!(
-        names(&said, &["service komga.port", "8096", "door"]),
+        names(&said, &["service kiosk.port", "8096", "door"]),
         "got: {said:?}"
     );
 }
@@ -52,7 +52,7 @@ fn a_service_on_a_port_the_stack_publishes_is_refused_naming_both() {
 #[test]
 fn a_hostname_the_stack_answers_on_is_refused() {
     let said = without(
-        r#"hostname        = "comics""#,
+        r#"hostname        = "kiosks""#,
         r#"hostname        = "watch""#,
     );
     assert!(names(&said, &["wiring.hostname", "watch"]), "got: {said:?}");
@@ -62,8 +62,8 @@ fn a_hostname_the_stack_answers_on_is_refused() {
 #[test]
 fn a_hostname_the_stack_answers_on_is_refused_where_the_wiring_names_its_service() {
     let said = without(
-        "[[wiring]]\nhostname        = \"comics\"",
-        "[[wiring]]\nservice         = \"komga\"\nhostname        = \"watch\"",
+        "[[wiring]]\nhostname        = \"kiosks\"",
+        "[[wiring]]\nservice         = \"kiosk\"\nhostname        = \"watch\"",
     );
     assert!(names(&said, &["wiring.hostname", "watch"]), "got: {said:?}");
 }
@@ -72,12 +72,12 @@ fn a_hostname_the_stack_answers_on_is_refused_where_the_wiring_names_its_service
 /// still refusing everything it was shown.
 #[test]
 fn an_id_a_port_and_a_name_the_stack_does_not_hold_are_refused_nothing() {
-    let said = without("port        = 25600", "port        = 25601");
-    assert!(!names(&said, &["service komga.port"]), "got: {said:?}");
+    let said = without("port        = 25690", "port        = 25601");
+    assert!(!names(&said, &["service kiosk.port"]), "got: {said:?}");
     let said = without(SERVICE, "[[service]]\nid          = \"kavita\"");
     assert!(!names(&said, &["service kavita.id"]), "got: {said:?}");
     let said = without(
-        r#"hostname        = "comics""#,
+        r#"hostname        = "kiosks""#,
         r#"hostname        = "graphic-novels""#,
     );
     assert!(!names(&said, &["wiring.hostname"]), "got: {said:?}");
@@ -87,9 +87,9 @@ fn an_id_a_port_and_a_name_the_stack_does_not_hold_are_refused_nothing() {
 /// nothing where the stack's proxy answers on no such name.
 #[test]
 fn a_plugin_that_declares_no_hostname_is_held_to_its_id() {
-    let said = without(r#"hostname        = "comics""#, "");
+    let said = without(r#"hostname        = "kiosks""#, "");
     assert!(!names(&said, &["wiring.hostname"]), "got: {said:?}");
-    assert!(!names(&said, &["service komga.id"]), "got: {said:?}");
+    assert!(!names(&said, &["service kiosk.id"]), "got: {said:?}");
 }
 
 /// And refused where the stack's proxy already answers on that id: the default is a
@@ -98,9 +98,9 @@ fn a_plugin_that_declares_no_hostname_is_held_to_its_id() {
 fn a_service_proxied_at_an_id_the_stack_answers_on_is_refused() {
     let said = said(
         &INSTALLABLE
-            .replace(r#"hostname        = "comics""#, "")
+            .replace(r#"hostname        = "kiosks""#, "")
             .replace(SERVICE, "[[service]]\nid          = \"home\"")
-            .replace("service   = \"komga\"", "service   = \"home\""),
+            .replace("service   = \"kiosk\"", "service   = \"home\""),
     );
     assert!(
         names(&said, &["service home.id", "home", "no wiring names one"]),
@@ -115,7 +115,7 @@ fn a_proxied_service_at_a_hostname_the_stack_answers_on_is_refused() {
     let said = said(
         &INSTALLABLE
             .replace(
-                r#"hostname        = "comics""#,
+                r#"hostname        = "kiosks""#,
                 r#"hostname        = "watch""#,
             )
             .replace(r#"bind        = "lan""#, r#"bind        = "proxied""#),
@@ -128,9 +128,9 @@ fn a_proxied_service_at_a_hostname_the_stack_answers_on_is_refused() {
 fn a_loopback_service_takes_no_label() {
     let said = said(
         &INSTALLABLE
-            .replace(r#"hostname        = "comics""#, "")
+            .replace(r#"hostname        = "kiosks""#, "")
             .replace(SERVICE, "[[service]]\nid          = \"home\"")
-            .replace("service   = \"komga\"", "service   = \"home\"")
+            .replace("service   = \"kiosk\"", "service   = \"home\"")
             .replace(r#"bind        = "lan""#, r#"bind        = "loopback""#),
     );
     assert!(!names(&said, &["service home.id"]), "got: {said:?}");
@@ -144,8 +144,8 @@ fn a_loopback_service_takes_no_label() {
 /// publishes there the day something does.
 #[test]
 fn a_service_with_no_port_takes_none() {
-    let said = without("port        = 25600", "");
-    assert!(!names(&said, &["service komga.port"]), "got: {said:?}");
+    let said = without("port        = 25690", "");
+    assert!(!names(&said, &["service kiosk.port"]), "got: {said:?}");
 }
 
 #[test]
@@ -155,7 +155,7 @@ fn a_further_port_the_stack_publishes_is_refused_naming_both() {
         "config_path = \"/config\"\n\n[[service.publish]]\nport = 8096\n",
     );
     assert!(
-        names(&said, &["service komga.publish", "8096", "door"]),
+        names(&said, &["service kiosk.publish", "8096", "door"]),
         "got: {said:?}"
     );
 }
@@ -164,18 +164,18 @@ fn a_further_port_the_stack_publishes_is_refused_naming_both() {
 fn a_port_two_of_the_plugins_services_publish_is_refused_naming_both() {
     let said = without(
         "config_path = \"/config\"\n",
-        "config_path = \"/config\"\n\n[[service]]\nid          = \"komga-reader\"\nname        = \
-         \"Komga reader\"\nimage       = \"docker.io/gotson/komga\"\ndigest      = \
+        "config_path = \"/config\"\n\n[[service]]\nid          = \"kiosk-reader\"\nname        = \
+         \"Kiosk reader\"\nimage       = \"docker.io/example/kiosk\"\ndigest      = \
          \"sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945\"\ntag         \
          = \"1.11.0\"\nport        = 9100\nbind        = \"loopback\"\ncriticality = \
-         \"enhancing\"\n\n[[service.publish]]\nport = 25600\n",
+         \"enhancing\"\n\n[[service.publish]]\nport = 25690\n",
     );
     assert!(
         names(
             &said,
             &[
-                "service komga-reader.publish",
-                "publishes 25600, which service komga already publishes, and one address answers for one service"
+                "service kiosk-reader.publish",
+                "publishes 25690, which service kiosk already publishes, and one address answers for one service"
             ]
         ),
         "got: {said:?}"
@@ -200,13 +200,13 @@ fn a_service_taking_the_id_of_an_installed_parts_adapter_is_refused_naming_its_p
 
 #[test]
 fn each_reservation_refused_names_the_plugin_holding_it() {
-    let said = without("port        = 25600", "port        = 8096");
+    let said = without("port        = 25690", "port        = 8096");
     assert!(
-        names(&said, &["service komga.port", "plugin door"]),
+        names(&said, &["service kiosk.port", "plugin door"]),
         "got: {said:?}"
     );
     let said = without(
-        r#"hostname        = "comics""#,
+        r#"hostname        = "kiosks""#,
         r#"hostname        = "watch""#,
     );
     assert!(
@@ -232,7 +232,7 @@ fn the_plugin_holding_an_id_is_refused_none_of_what_it_holds() {
     let said = said(
         &INSTALLABLE
             .replace(
-                "[plugin]\nid          = \"komga\"",
+                "[plugin]\nid          = \"kiosk\"",
                 "[plugin]\nid          = \"jellyfin\"",
             )
             .replace(SERVICE, "[[service]]\nid          = \"jellyfin-adapter\""),

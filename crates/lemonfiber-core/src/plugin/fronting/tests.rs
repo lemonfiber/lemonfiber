@@ -69,7 +69,7 @@ fn installed(services: Vec<Placed>) -> Installed {
 
 fn household(group: Option<&str>) -> Reached {
     Reached::Household {
-        port: 25600,
+        port: 25690,
         hostname: "comics".to_owned(),
         group: group.map(str::to_owned),
     }
@@ -97,7 +97,7 @@ fn a_household_service_is_routed_at_its_label_to_its_name_and_the_port_it_listen
     let mut listening = placed("kiosk", Some(household(None)));
     assert_eq!(
         routes(&[installed(vec![listening.clone()])], "home.example"),
-        vec![route("comics", "kiosk", 25600)]
+        vec![route("comics", "kiosk", 25690)]
     );
     listening.listens = Some(8080);
     assert_eq!(
@@ -154,7 +154,7 @@ fn every_household_service_of_every_plugin_is_a_route_in_the_order_installed() {
             "home.example"
         ),
         vec![
-            route("comics", "kiosk", 25600),
+            route("comics", "kiosk", 25690),
             route("reader", "reader", 8080)
         ]
     );
@@ -276,7 +276,7 @@ fn a_service_declaring_egress_is_also_answered_on_its_port_and_no_other_is() {
             .iter()
             .map(|route| route.lan)
             .collect::<Vec<_>>(),
-        [Some(25600), None, None]
+        [Some(25690), None, None]
     );
     assert_eq!(
         super::stack_routes(&services, &[], "home.example")
@@ -287,6 +287,6 @@ fn a_service_declaring_egress_is_also_answered_on_its_port_and_no_other_is() {
     );
     assert_eq!(
         super::lan_ports(&services, std::slice::from_ref(&plugin)),
-        [5055, 25600]
+        [5055, 25690]
     );
 }
