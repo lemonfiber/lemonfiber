@@ -86,7 +86,6 @@ pub fn run(release: &Path, root: &Path) {
     let chosen = chosen.unwrap_or_default();
 
     let core = Core::beneath(root);
-    step(&core.run(&["seed"], ""), "seed by this build");
     let before = reached(&core, &behind, &chosen);
     let update = ["plugin", "update", PLUGIN, PLUGIN];
     held_to(&core.approved(&update), "update");
@@ -97,7 +96,6 @@ pub fn run(release: &Path, root: &Path) {
 
     step(&core.run(&["undo", &updated(&core, PLUGIN)], ""), "undo");
     assert_eq!(reached(&core, &behind, &chosen), before);
-    step(&core.run(&["seed"], ""), "seed after the undo");
 
     let again = core.run(&["undo", &updated(&core, PLUGIN)], "");
     step(&again, "the undo undone");
@@ -132,5 +130,6 @@ fn reached(core: &Core, behind: &Behind, chosen: &str) -> [String; 2] {
         said.is_ok()
     });
     assert!(routed, "{said:?}");
+    println!("{MEMBER} signs in with their own password, and {PROXY} leads there, on {images:?}.");
     images
 }
