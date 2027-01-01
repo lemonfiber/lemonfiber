@@ -571,10 +571,10 @@ fn an_update_that_carried_a_database_forward_is_undone_with_the_data_of_before_i
 #[test]
 fn an_update_of_what_holds_the_household_is_undone_behind_what_leads_there() {
     use live::undoing::household;
-    let Some((earlier, later)) = versions(household::EARLIER, household::LATER) else {
+    let Some(release) = std::env::var_os(household::RELEASE) else {
         return;
     };
-    household::run(&scratch("undo-household"), (&earlier, &later));
+    household::run(Path::new(&release), &scratch("undo-household"));
 }
 
 /// Where the job checked out both versions an undo goes between, `earlier` and `later` being
