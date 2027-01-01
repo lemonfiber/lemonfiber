@@ -9,6 +9,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use async_trait::async_trait;
+use lunarlight_problem::plural::s;
 
 use super::{Category, Check, Finding, Verdict};
 use crate::error::Problem;
@@ -111,7 +112,7 @@ fn verdict(faults: &Faults, now: Instant) -> Verdict {
             code,
             format!(
                 "A member was told asking isn't working {times} time{} in the last day",
-                if times == 1 { "" } else { "s" }
+                s(usize::try_from(times).unwrap_or(usize::MAX))
             ),
         )
         .with_detail(listed),
@@ -129,7 +130,7 @@ fn said(cause: Cause, kept: Kept) -> String {
     format!(
         "{code} ({} time{}, last at {at}): {}",
         kept.times,
-        if kept.times == 1 { "" } else { "s" },
+        s(usize::try_from(kept.times).unwrap_or(usize::MAX)),
         code.declaration().map_or("", |declared| declared.meaning())
     )
 }

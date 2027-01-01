@@ -25,7 +25,7 @@ pub fn duration(seconds: u64) -> String {
     // that has gone wrong, and reporting "1 minute" for it would be worse than
     // reporting an implausibly large number honestly.
     let plural = usize::try_from(count).unwrap_or(usize::MAX);
-    format!("{count} {unit}{}", crate::plural::s(plural))
+    format!("{count} {unit}{}", lunarlight_problem::plural::s(plural))
 }
 
 #[cfg(test)]

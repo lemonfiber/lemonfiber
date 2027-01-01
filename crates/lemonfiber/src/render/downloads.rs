@@ -2,8 +2,8 @@
 
 use lemonfiber_core::app::{InFlightReport, Unread};
 use lemonfiber_core::dashboard::Protocol;
-use lemonfiber_error::plural::s;
 use lemonfiber_words::text::{fitted, plain};
+use lunarlight_problem::plural::s;
 
 use super::Lines;
 

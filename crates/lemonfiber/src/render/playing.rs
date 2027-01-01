@@ -5,6 +5,7 @@
 //! quiet house on the day the server is down is the one reading this must not give.
 
 use lemonfiber_core::model::{Playback, PlayingReport};
+use lunarlight_problem::plural::s;
 
 use super::Lines;
 
@@ -25,10 +26,7 @@ pub(super) fn playing(report: &PlayingReport) -> Lines {
         lines.put("  Nothing is playing — which is the answer, not a gap.");
     } else if report.available {
         let count = report.sessions.len();
-        lines.spaced(format!(
-            "  {count} {} playing",
-            if count == 1 { "session" } else { "sessions" }
-        ));
+        lines.spaced(format!("  {count} session{} playing", s(count)));
     }
 
     for finding in &report.findings {

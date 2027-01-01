@@ -1,8 +1,10 @@
 use std::sync::Arc;
 
 use super::{Http, Method, Request, Retrying};
-use lemonfiber_error::retry::ATTEMPTS;
 use lemonfiber_fixtures::http::{Answer, Fake};
+
+/// How many times a service that does not answer is asked, the first included.
+const ATTEMPTS: u32 = 3;
 
 /// What a service that is up answers.
 fn answered() -> Answer {

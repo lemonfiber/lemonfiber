@@ -15,6 +15,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use async_trait::async_trait;
+use lunarlight_problem::plural::s;
 
 use super::{Category, Check, Finding, Verdict};
 use crate::error::codes::gate::{LOST, REFUSED};
@@ -161,12 +162,12 @@ fn listed(entries: &[&Entry]) -> String {
 
 /// The calls the gate refused.
 fn refusals(refused: &[&Entry]) -> Problem {
-    let calls = if refused.len() == 1 { "call" } else { "calls" };
     Problem::new(
         REFUSED,
         format!(
-            "the request gate refused {} {calls} since the last check: {}",
+            "the request gate refused {} call{} since the last check: {}",
             refused.len(),
+            s(refused.len()),
             listed(refused)
         ),
         "Something reaching the request service asked a curator or the media server for more \

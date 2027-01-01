@@ -186,7 +186,7 @@ fn exposed(open: &[Open]) -> Problem {
         format!(
             "{} file{} holding credentials can be read by others on this machine",
             open.len(),
-            crate::plural::s(open.len())
+            lunarlight_problem::plural::s(open.len())
         ),
         "Anyone with their own account on this machine can read the credential in it. That is \
          the one thing owner-only permissions protect against, and it is not protecting it. \

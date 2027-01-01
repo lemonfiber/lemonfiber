@@ -111,7 +111,7 @@ fn a_service_that_kept_not_answering_is_told_apart_from_one_that_was_busy() {
     assert_eq!(super::persisting(&once), "connection refused");
 
     let persisted = crate::ports::http::Unreachable {
-        attempts: crate::retry::ATTEMPTS,
+        attempts: 3,
         ..once
     };
     assert_eq!(

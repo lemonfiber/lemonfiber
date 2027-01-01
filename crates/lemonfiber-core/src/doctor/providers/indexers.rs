@@ -16,9 +16,9 @@ use std::time::Duration;
 use crate::doctor::{Category, Finding, Verdict};
 use crate::error::{Problem, Remedy, State};
 use crate::instant::Instant;
-use crate::plural;
 use crate::ports::service::IndexerUse;
 use crate::provider::Allowance;
+use lunarlight_problem::plural;
 
 use super::{INDEXER_CAPPED, INDEXER_RESTED, INDEXERS_ALL_FAILING};
 

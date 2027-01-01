@@ -275,11 +275,10 @@ async fn media_server_admin(
 
 /// How many credentials the request service holds, as a rehearsal says it.
 fn held_count(count: usize) -> String {
-    if count == 1 {
-        "1 credential held".to_owned()
-    } else {
-        format!("{count} credentials held")
-    }
+    format!(
+        "{count} credential{} held",
+        lunarlight_problem::plural::s(count)
+    )
 }
 
 /// This connection, resting in `state`.

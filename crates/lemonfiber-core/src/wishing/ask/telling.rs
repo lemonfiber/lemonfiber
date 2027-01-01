@@ -57,5 +57,5 @@ fn more(count: u32, noun: &str, after: &str) -> String {
 
 /// The ending a count of `many` takes.
 fn plural(many: u32) -> &'static str {
-    crate::plural::s(usize::try_from(many).unwrap_or(usize::MAX))
+    lunarlight_problem::plural::s(usize::try_from(many).unwrap_or(usize::MAX))
 }
