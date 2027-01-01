@@ -4,7 +4,7 @@
 //! one succeeds. What it is asked here is asked with the invitation's own secret, and only
 //! that secret earns an answer that says more than that no such invitation is open.
 
-use lemonfiber_sidecar::TokenHash;
+use lunarlight_token::{HASH_PREFIX, Hash};
 
 use super::household::opened;
 use super::refused::{claimed_already, not_open, short_choice, unanswered, unheard};
@@ -28,11 +28,14 @@ pub(super) async fn claimed(
     password: &str,
 ) -> Result<(Signed, String), Box<Problem>> {
     let declining = declining::here(ctx).await.ok_or_else(unanswered)?;
-    let hash = TokenHash::of(secret);
+    let hash = Hash::of(secret);
     let offers = on_record(ctx).map_err(|_| unanswered())?;
     let offered = offers
         .iter()
-        .find(|(_, offer)| offer.claim.as_ref() == Some(&hash))
+        .find(|(_, offer)| {
+            let kept = offer.claim.as_deref().unwrap_or_default();
+            Hash::read(&format!("{HASH_PREFIX}{kept}")).is_ok_and(|kept| kept == hash)
+        })
         .map(|(id, _)| id.as_str());
     let Some(id) = offered else {
         return Err(match used(declining.as_ref(), &hash).await {
@@ -74,9 +77,9 @@ async fn theirs(household: &dyn Household, id: &str, name: &str) -> Result<Membe
 
 /// Whether somebody chose a password with the invitation whose secret `hash` is of, or began
 /// to; nothing where the service does not say.
-async fn used(declining: &dyn Declining, hash: &TokenHash) -> Option<bool> {
+async fn used(declining: &dyn Declining, hash: &Hash) -> Option<bool> {
     let made = declining.claims().await.ok()?.claims;
-    Some(made.iter().any(|claim| claim.token == hash.as_str()))
+    Some(made.iter().any(|claim| claim.token == hash.hex()))
 }
 
 /// `member` signed in with the `password` they just chose.

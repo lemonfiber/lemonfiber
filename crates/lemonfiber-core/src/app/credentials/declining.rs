@@ -14,7 +14,7 @@
 use std::sync::Arc;
 
 use lemonfiber_manifest::Service;
-use lemonfiber_sidecar::TokenHash;
+use lunarlight_token::Hash;
 
 use super::rotating::{said, unproven, would_rotate};
 use crate::app::Ctx;
@@ -148,7 +148,7 @@ pub(super) async fn rotate(ctx: &Ctx, held: &Held, fillers: &Fillers) -> Rotatio
         let _ = client.revoke(&minted).await;
         return unproven(held, UNWRITTEN);
     }
-    let fingerprint = TokenHash::of(key);
+    let fingerprint = Hash::of(key);
     if decline.hold(&minted, &pins, None).await.is_err() {
         let why = put_back(&decline, client.as_ref(), (&old, &pins), &minted, UNWRITTEN).await;
         return unproven(held, why);
@@ -196,7 +196,7 @@ async fn put_back(
     why: &'static str,
 ) -> &'static str {
     let _ = decline.hold(old, pins, None).await;
-    if !holds(decline.as_ref(), &TokenHash::of(old)).await {
+    if !holds(decline.as_ref(), &Hash::of(old)).await {
         return EITHER;
     }
     let _ = client.revoke(minted).await;
@@ -204,11 +204,11 @@ async fn put_back(
 }
 
 /// Whether the service answers holding the key of `fingerprint`.
-async fn holds(decline: &dyn Declining, fingerprint: &TokenHash) -> bool {
+async fn holds(decline: &dyn Declining, fingerprint: &Hash) -> bool {
     decline
         .held()
         .await
-        .is_ok_and(|holding| holding.is_some_and(|holding| holding.key == fingerprint.as_str()))
+        .is_ok_and(|holding| holding.is_some_and(|holding| holding.key == fingerprint.hex()))
 }
 
 #[cfg(test)]

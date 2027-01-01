@@ -13,8 +13,6 @@
 pub mod pass;
 
 mod shape;
-mod token;
 mod unreadable;
 
-pub use token::TokenHash;
 pub use unreadable::Unreadable;

@@ -29,11 +29,12 @@
 
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use lunarlight_token::Hash;
 use ring::{aead, hmac};
 use serde::{Deserialize, Serialize};
 
+use crate::Unreadable;
 use crate::shape::{formatted, read, unreadable, written};
-use crate::{TokenHash, Unreadable};
 
 /// The query parameter a pass travels in.
 pub const PARAMETER: &str = "lfpass";
@@ -325,7 +326,7 @@ impl Key {
 #[must_use]
 pub fn renewed_as(pass: &str) -> Option<String> {
     let [_, _, made] = three(pass)?;
-    Some(TokenHash::of(made).as_str().to_owned())
+    Some(Hash::of(made).hex())
 }
 
 /// One renewed pass: the member it was issued to and the moment it now lapses.

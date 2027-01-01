@@ -16,9 +16,9 @@ use lemonfiber_core::ports::http::Request;
 use lemonfiber_core::ports::service::{Dated, Declinable, Declined, Invitations, Member};
 use lemonfiber_core::stack::Source;
 use lemonfiber_fixtures::http::{Answer, Fake};
-use lemonfiber_sidecar::TokenHash;
 use lemonfiber_testing::guards::{Decline, PAGE, with_decline};
 use lemonfiber_testing::media;
+use lunarlight_token::Hash;
 
 /// The shipped stack with the decline service taken out, written under a scratch
 /// directory named for `tag`.
@@ -100,7 +100,7 @@ fn handed(decline: &Decline, token: &str) -> Option<Declinable> {
         handed
             .invitations
             .into_iter()
-            .find(|one| one.token == TokenHash::of(token).as_str())
+            .find(|one| one.token == Hash::of(token).hex())
     })
 }
 
@@ -177,7 +177,7 @@ async fn an_invitation_carries_the_link_that_answers_it() {
         !record.contains(&token),
         "the offer record holds the token itself"
     );
-    assert!(record.contains(TokenHash::of(&token).as_str()));
+    assert!(record.contains(&Hash::of(&token).hex()));
 }
 
 /// A rehearsal mints no secret, so it carries no link and hands the service nothing.
@@ -243,7 +243,7 @@ fn offered_and_maybe_refused(env: &Path, token: &str, refused: bool) -> Arc<Decl
             .unwrap_or_default()
     };
     let record = serde_json::json!({
-        "9": {"offered": at(-1), "lapses": at(47), "claim": TokenHash::of(token).as_str()}
+        "9": {"offered": at(-1), "lapses": at(47), "claim": Hash::of(token).hex()}
     });
     let _ = std::fs::write(
         env.with_file_name("invitations.json"),
@@ -251,7 +251,7 @@ fn offered_and_maybe_refused(env: &Path, token: &str, refused: bool) -> Arc<Decl
     );
     let refusals = if refused {
         vec![Declined {
-            token: TokenHash::of(token).as_str().to_owned(),
+            token: Hash::of(token).hex(),
             account: "9".to_owned(),
             at: 1,
         }]
@@ -375,7 +375,7 @@ fn offered_with(env: &Path, token: &str) -> Arc<Decline> {
             .unwrap_or_default()
     };
     let record = serde_json::json!({
-        "9": {"offered": at(-1), "lapses": at(47), "claim": TokenHash::of(token).as_str()}
+        "9": {"offered": at(-1), "lapses": at(47), "claim": Hash::of(token).hex()}
     });
     let _ = std::fs::write(
         env.with_file_name("invitations.json"),
@@ -384,7 +384,7 @@ fn offered_with(env: &Path, token: &str) -> Arc<Decline> {
     Arc::new(paging().handed(Invitations {
         claimed: None,
         invitations: vec![Declinable {
-            token: TokenHash::of(token).as_str().to_owned(),
+            token: Hash::of(token).hex(),
             account: "9".to_owned(),
             name: "ana".to_owned(),
             issued: 1,
@@ -464,12 +464,12 @@ async fn reissuing_a_declined_account_offers_it_under_a_new_token() {
         recorded.and_then(serde_json::Value::as_str),
         token
             .as_deref()
-            .map(|token| TokenHash::of(token).as_str().to_owned())
+            .map(|token| Hash::of(token).hex())
             .as_deref()
     );
     assert_ne!(
         recorded.and_then(serde_json::Value::as_str),
-        Some(TokenHash::of("ana-token").as_str())
+        Some(Hash::of("ana-token").hex().as_str())
     );
 }
 
