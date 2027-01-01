@@ -172,32 +172,32 @@ fn a_written_change_is_said_plainly_enough_to_recognise() {
 
     assert_eq!(
         described(&change(Kind::Setting {
-            name: "komga:mode".to_owned(),
+            name: "kiosk:mode".to_owned(),
             previous: None,
             current: Some("fast".to_owned()),
             filed: None,
             default: None,
         })),
-        "the setting komga:mode"
+        "the setting kiosk:mode"
     );
     assert_eq!(
         described(&change(Kind::Secret {
-            name: "komga:token".to_owned(),
+            name: "kiosk:token".to_owned(),
             from: "recipe".to_owned(),
             previous: None,
             current: Some("~1".to_owned()),
             filed: None,
         })),
-        "the secret komga:token"
+        "the secret kiosk:token"
     );
     assert_eq!(
         described(&change(Kind::Region {
             path: "/srv/stack/config/caddy/Caddyfile".to_owned(),
             key: "config/caddy/Caddyfile".to_owned(),
-            owner: "plugin komga".to_owned(),
+            owner: "plugin kiosk".to_owned(),
             written: 0,
         })),
-        "plugin komga's region in /srv/stack/config/caddy/Caddyfile"
+        "plugin kiosk's region in /srv/stack/config/caddy/Caddyfile"
     );
     // An update's own record, found for the same reason as a repair's: the journal
     // is one file, and what a recovery offers to leave alone has to have a name.
@@ -226,11 +226,11 @@ fn a_written_change_is_said_plainly_enough_to_recognise() {
     // plugin's document, and the journal is one file.
     assert_eq!(
         described(&change(Kind::Rewritten {
-            path: "/srv/stack/compose/plugins/komga.yml".to_owned(),
+            path: "/srv/stack/compose/plugins/kiosk.yml".to_owned(),
             previous: String::new(),
             written: 0,
         })),
-        "the file /srv/stack/compose/plugins/komga.yml"
+        "the file /srv/stack/compose/plugins/kiosk.yml"
     );
 }
 
@@ -545,8 +545,8 @@ fn files_an_undo_deleted_are_named_by_their_title() {
 fn an_update_of_a_plugin_is_named_as_a_move() {
     let updated = Change {
         at: Instant::EPOCH,
-        operation: crate::plugin::owner("komga"),
-        target: "komga".to_owned(),
+        operation: crate::plugin::owner("kiosk"),
+        target: "kiosk".to_owned(),
         kind: Kind::Updated {
             previous: "1.2.0".to_owned(),
             current: "1.3.0".to_owned(),

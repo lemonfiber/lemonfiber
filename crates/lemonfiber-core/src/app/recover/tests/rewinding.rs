@@ -13,7 +13,7 @@ use crate::journal::{Action, Undo};
 #[test]
 fn a_file_written_over_is_written_back_only_while_it_is_what_was_written() {
     let dir = scratch("rewind");
-    let file = dir.join("komga.yml");
+    let file = dir.join("kiosk.yml");
     let env = dir.join(".env");
     let rewind = |at: &Path, wrote: &str| Undo {
         target: at.display().to_string(),
@@ -91,7 +91,7 @@ fn a_file_the_machine_refuses_to_write_back_stops_the_reversal() {
 
     let dir = scratch("rewind-refused");
     let holding = dir.join("holding");
-    let file = holding.join("komga.yml");
+    let file = holding.join("kiosk.yml");
     assert!(std::fs::create_dir_all(&holding).is_ok());
     assert!(std::fs::write(&file, "after\n").is_ok());
     let rewind = Undo {

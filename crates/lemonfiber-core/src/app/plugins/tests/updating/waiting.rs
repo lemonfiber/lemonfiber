@@ -19,7 +19,7 @@ use crate::ports::docker::{Health, Lifecycle};
 /// `ctx` with the plugin on and a run of `once` that is going, and every command it runs.
 fn beside(mut ctx: Ctx, once: &str) -> (Ctx, Arc<Recording>) {
     let run = Reporting::holding(&[once], Lifecycle::Running, Health::None).running_once();
-    let on = Reporting::holding(&["komga"], Lifecycle::Running, Health::Healthy);
+    let on = Reporting::holding(&["kiosk"], Lifecycle::Running, Health::Healthy);
     let runner = Arc::new(Recording::answering(Ok(spoke(""))));
     ctx.seams.engine = Arc::new(on.alongside(run));
     ctx.seams.runner = runner.clone();
@@ -28,7 +28,7 @@ fn beside(mut ctx: Ctx, once: &str) -> (Ctx, Arc<Recording>) {
 
 /// Whether `refused` names a run of the plugin that goes on.
 fn over_a_run(refused: Option<Box<Problem>>) -> bool {
-    refused.is_some_and(|why| why.code == RUN_STILL_GOING && why.summary.contains("komga"))
+    refused.is_some_and(|why| why.code == RUN_STILL_GOING && why.summary.contains("kiosk"))
 }
 
 /// Whether nothing was stopped, taken away or started.
@@ -46,22 +46,22 @@ fn untouched(runner: &Recording) -> bool {
 #[tokio::test(start_paused = true)]
 async fn nothing_of_a_plugin_is_replaced_under_a_run_of_it() {
     let at = source("waiting-update-next", &next());
-    let (ctx, runner) = beside(machine("waiting-update").await, "komga");
+    let (ctx, runner) = beside(machine("waiting-update").await, "kiosk");
     assert!(over_a_run(updating(&ctx, &at).await.err()));
     assert!(untouched(&runner), "{:?}", runner.seen());
     assert_eq!(held(&ctx).as_deref(), Some(EARLIER));
     assert_eq!(on(&ctx).await.as_deref(), Some("1.2.0"));
 
-    let (ctx, runner) = beside(moved("waiting-undo").await, "komga");
+    let (ctx, runner) = beside(moved("waiting-undo").await, "kiosk");
     assert!(over_a_run(undo(&ctx, last(&ctx)).await.err()));
     assert!(untouched(&runner), "{:?}", runner.seen());
     assert_eq!(held(&ctx).as_deref(), Some(NEWER));
     assert_eq!(on(&ctx).await.as_deref(), Some("1.3.0"));
 
-    let (ctx, runner) = beside(archived(stuck("waiting-cut-off").await, |_| ()), "komga");
+    let (ctx, runner) = beside(archived(stuck("waiting-cut-off").await, |_| ()), "kiosk");
     assert!(over_a_run(aside::mended(&ctx).await.err()));
     assert!(untouched(&runner), "{:?}", runner.seen());
-    assert_eq!(kept(&ctx), vec!["komga.coming"]);
+    assert_eq!(kept(&ctx), vec!["kiosk.coming"]);
 }
 
 /// A run of another service writes nothing of the plugin, so none of the three waits for it.
@@ -133,7 +133,7 @@ async fn an_undo_says_the_ports_it_could_not_renew() {
         };
         ctx.seams.engine =
             Arc::new(
-                Reporting::holding(&["komga", "caddy"], Lifecycle::Running, Health::Healthy)
+                Reporting::holding(&["kiosk", "caddy"], Lifecycle::Running, Health::Healthy)
                     .labelled("caddy", Some("another entry"), &[]),
             );
 

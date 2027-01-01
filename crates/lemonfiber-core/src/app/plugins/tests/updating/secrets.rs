@@ -102,7 +102,7 @@ fn standing(ctx: &Ctx) -> Machine {
     let files = [
         held(ctx),
         read(made(ctx).join("index")),
-        read(root(ctx).join("komga/about.json")),
+        read(root(ctx).join("kiosk/about.json")),
     ];
     let register = crate::app::plugins::read_or_empty(ctx);
     (
@@ -122,7 +122,7 @@ async fn older_data_that_does_not_open_to_lemonfiber_leaves_the_machine_as_it_wa
     let (mut ctx, seen) = holding_accounts(moved("secrets-own").await);
     media::moved_in(&ctx);
     ctx.seams.engine = Arc::new(
-        Reporting::holding(&["komga"], Lifecycle::Running, Health::Healthy)
+        Reporting::holding(&["kiosk"], Lifecycle::Running, Health::Healthy)
             .alongside(media::running()),
     );
     assert!(recorded(&ctx, &a_password()));
@@ -149,14 +149,14 @@ async fn older_data_that_does_not_open_to_lemonfiber_leaves_the_machine_as_it_wa
     assert_eq!(standing(&ctx), before);
     let next = refused.as_ref().is_some_and(|one| {
         let mut ways = one.remedies.iter();
-        ways.any(|way| way.action.contains("lemonfiber plugin update komga"))
+        ways.any(|way| way.action.contains("lemonfiber plugin update kiosk"))
     });
     let said = why(refused);
     assert!(next, "{said}");
     for told in [
-        "komga 1.3.0 is on again, with its data",
-        "the account admin, which lemonfiber signs in to komga with",
-        "The password of admin is set in komga itself",
+        "kiosk 1.3.0 is on again, with its data",
+        "the account admin, which lemonfiber signs in to kiosk with",
+        "The password of admin is set in kiosk itself",
     ] {
         assert!(said.contains(told), "{said}");
     }

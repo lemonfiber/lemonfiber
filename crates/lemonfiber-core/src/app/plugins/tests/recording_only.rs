@@ -7,8 +7,8 @@ use super::*;
 fn told(manifest: &str) -> String {
     manifest.replace(
         "takes_data  = true\n",
-        "takes_data  = true\nstand_ins   = { \"mirror.komga.org\" = \"mirror.json\" }\n\
-         stand_in_env = { MIRROR_URL = \"mirror.komga.org\" }\n",
+        "takes_data  = true\nstand_ins   = { \"mirror.kiosk.org\" = \"mirror.json\" }\n\
+         stand_in_env = { MIRROR_URL = \"mirror.kiosk.org\" }\n",
     )
 }
 
@@ -55,7 +55,7 @@ fn recording_source(named: &str, manifest: &str) -> lemonfiber_fixtures::scratch
         ),
     );
     for (path, text) in [
-        ("config/komga/application.yml", "shipped: true\n"),
+        ("config/kiosk/application.yml", "shipped: true\n"),
         ("recording/prefs.xml", "<Preferences GdmEnabled=\"0\"/>"),
     ] {
         let file = at.join(path);
@@ -71,7 +71,7 @@ fn recording_source(named: &str, manifest: &str) -> lemonfiber_fixtures::scratch
 async fn an_install_and_an_update_write_no_file_a_recording_starts_the_service_over() {
     let runner = Arc::new(Recording::answering(Ok(spoke(""))));
     let ctx = proving("update-recorded", runner, answering(200));
-    let config = stack_of(&ctx).join("config/komga");
+    let config = stack_of(&ctx).join("config/kiosk");
     assert_eq!(
         counted(installing(&ctx, &recording_source("update-recorded", PROVING)).await),
         Some(1)
@@ -107,10 +107,10 @@ fn replacing_source(
             ),
         ),
     );
-    let _ = std::fs::create_dir_all(at.join("config/komga"));
+    let _ = std::fs::create_dir_all(at.join("config/kiosk"));
     let _ = std::fs::create_dir_all(at.join("recording"));
     for file in shipped {
-        let _ = std::fs::write(at.join("config/komga").join(file), "dht: true\n");
+        let _ = std::fs::write(at.join("config/kiosk").join(file), "dht: true\n");
     }
     let _ = std::fs::write(at.join("recording/app.yml"), "dht: false\n");
     at
@@ -123,7 +123,7 @@ fn replacing_source(
 async fn an_install_and_an_update_write_the_starting_file_a_recording_replaces_as_shipped() {
     let runner = Arc::new(Recording::answering(Ok(spoke(""))));
     let ctx = proving("update-replaced", runner, answering(200));
-    let config = stack_of(&ctx).join("config/komga");
+    let config = stack_of(&ctx).join("config/kiosk");
     let first = replacing_source("update-replaced", PROVING, "first.yml", &["first.yml"]);
     assert_eq!(counted(installing(&ctx, &first).await), Some(1));
     assert_eq!(read(&config.join("first.yml")), "dht: true\n");
@@ -162,8 +162,8 @@ async fn an_install_refuses_a_replacement_where_the_plugin_ships_no_starting_fil
         problem
             .as_ref()
             .and_then(|problem| problem.detail.as_deref())
-            .is_some_and(|said| said.contains("service komga.recorded_replacements.app.yml")),
+            .is_some_and(|said| said.contains("service kiosk.recorded_replacements.app.yml")),
         "{problem:?}"
     );
-    assert!(!stack_of(&ctx).join("config/komga").exists());
+    assert!(!stack_of(&ctx).join("config/kiosk").exists());
 }

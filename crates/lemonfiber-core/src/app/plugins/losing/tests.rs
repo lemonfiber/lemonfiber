@@ -27,15 +27,15 @@ fn plugins(register: Option<Register>) -> Option<Vec<String>> {
 #[test]
 fn a_read_install_leaves_the_record_with_it_and_a_landed_one_reads_nothing() {
     assert_eq!(
-        plugins(leaving(holding("komga"), &a_plugin_act("kavita", false))),
-        Some(vec!["kavita".to_owned(), "komga".to_owned()])
+        plugins(leaving(holding("kiosk"), &a_plugin_act("kavita", false))),
+        Some(vec!["kavita".to_owned(), "kiosk".to_owned()])
     );
     assert_eq!(
-        plugins(leaving(holding("komga"), &a_plugin_act("kavita", true))),
+        plugins(leaving(holding("kiosk"), &a_plugin_act("kavita", true))),
         None
     );
     assert_eq!(
-        plugins(leaving(holding("komga"), &Installs::default())),
+        plugins(leaving(holding("kiosk"), &Installs::default())),
         None
     );
 }

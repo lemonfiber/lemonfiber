@@ -9,7 +9,7 @@ fn stack() -> &'static Path {
 }
 
 /// The project an install writes, as the caller generated it.
-const GENERATED: &str = "services:\n  komga: {}\n";
+const GENERATED: &str = "services:\n  kiosk: {}\n";
 
 /// Where the project is kept beneath the stack directory.
 fn project_at() -> PathBuf {
@@ -32,7 +32,7 @@ fn placed(service: &str) -> Placed {
     Placed {
         fields: lemonfiber_manifest::container::Fields::default(),
         service: service.to_owned(),
-        image: "example.invalid/komga".to_owned(),
+        image: "example.invalid/kiosk".to_owned(),
         digest: "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
             .to_owned(),
         tag: "1.11.0".to_owned(),
@@ -41,11 +41,11 @@ fn placed(service: &str) -> Placed {
         takes_data: true,
         reached: Some(Reached::Household {
             port: 25600,
-            hostname: "komga".to_owned(),
+            hostname: "kiosk".to_owned(),
             group: None,
         }),
         provides: Vec::new(),
-        name: "Komga".to_owned(),
+        name: "Kiosk".to_owned(),
         description: "Reads comics".to_owned(),
         icon: None,
         hidden: false,
@@ -101,8 +101,8 @@ fn installed(plugin: &str, services: &[&str]) -> Installed {
 #[test]
 fn a_service_keeps_its_configuration_where_the_bundled_ones_keep_theirs() {
     assert_eq!(
-        configuration(stack(), "komga"),
-        PathBuf::from("/opt/lemonfiber/stack/config/komga")
+        configuration(stack(), "kiosk"),
+        PathBuf::from("/opt/lemonfiber/stack/config/kiosk")
     );
 }
 
@@ -121,7 +121,7 @@ fn document(planned: &[Write]) -> Option<String> {
 #[test]
 fn installing_writes_a_directory_for_each_service_and_the_project() {
     let planned = writes(
-        &installed("komga", &["komga", "komga-worker"]),
+        &installed("kiosk", &["kiosk", "kiosk-worker"]),
         stack(),
         &Reading::bare(),
     );
@@ -129,8 +129,8 @@ fn installing_writes_a_directory_for_each_service_and_the_project() {
     assert_eq!(
         paths,
         vec![
-            PathBuf::from("/opt/lemonfiber/stack/config/komga"),
-            PathBuf::from("/opt/lemonfiber/stack/config/komga-worker"),
+            PathBuf::from("/opt/lemonfiber/stack/config/kiosk"),
+            PathBuf::from("/opt/lemonfiber/stack/config/kiosk-worker"),
             PathBuf::from("/opt/lemonfiber/stack/compose.generated.yml"),
         ]
     );
@@ -142,7 +142,7 @@ fn installing_writes_a_directory_for_each_service_and_the_project() {
 /// directory that is not there, which is a service that will not start.
 #[test]
 fn the_directories_a_document_mounts_are_written_before_the_document() {
-    let planned = writes(&installed("komga", &["komga"]), stack(), &Reading::bare());
+    let planned = writes(&installed("kiosk", &["kiosk"]), stack(), &Reading::bare());
     let document = planned.iter().position(|one| !one.is_directory());
     let first = document
         .and_then(|at| planned.get(at))
@@ -162,7 +162,7 @@ fn the_directories_a_document_mounts_are_written_before_the_document() {
 
 #[test]
 fn a_directory_carries_no_content_and_the_project_carries_what_was_generated() {
-    let planned = writes(&installed("komga", &["komga"]), stack(), &Reading::bare());
+    let planned = writes(&installed("kiosk", &["kiosk"]), stack(), &Reading::bare());
     assert_eq!(
         planned.len(),
         2,
@@ -204,7 +204,7 @@ fn an_adapter_service_is_keyed_before_the_document_that_starts_it() {
 #[test]
 fn a_service_with_further_mounts_gets_its_mount_tree_and_each_writable_source_before_the_document()
 {
-    let mut plugin = installed("komga", &["komga"]);
+    let mut plugin = installed("kiosk", &["kiosk"]);
     if let Some(service) = plugin.services.first_mut() {
         service.fields.mount = vec![
             lemonfiber_manifest::container::Mount {
@@ -221,7 +221,7 @@ fn a_service_with_further_mounts_gets_its_mount_tree_and_each_writable_source_be
     }
     let planned = writes(&plugin, stack(), &Reading::bare());
     let paths: Vec<PathBuf> = planned.iter().map(|one| one.path.clone()).collect();
-    let tree = PathBuf::from("/opt/lemonfiber/stack/mounts/komga");
+    let tree = PathBuf::from("/opt/lemonfiber/stack/mounts/kiosk");
     let at = |path: &PathBuf| paths.iter().position(|one| one == path);
     let document = at(&project_at());
     assert!(at(&tree) < at(&tree.join("cache")));
@@ -235,8 +235,8 @@ fn a_service_with_further_mounts_gets_its_mount_tree_and_each_writable_source_be
 
 #[test]
 fn a_service_showing_pictures_gets_where_they_are_kept_before_the_document() {
-    let mut plugin = installed("komga", &["komga"]);
-    let kept = PathBuf::from("/opt/lemonfiber/stack/mounts/komga/pictures");
+    let mut plugin = installed("kiosk", &["kiosk"]);
+    let kept = PathBuf::from("/opt/lemonfiber/stack/mounts/kiosk/pictures");
     for (to, planned) in [("/app/public/icons", true), ("/data/icons", false)] {
         for service in &mut plugin.services {
             service.fields.pictures = Some(to.to_owned());
@@ -255,7 +255,7 @@ fn a_service_showing_pictures_gets_where_they_are_kept_before_the_document() {
 
 #[test]
 fn a_mount_the_model_refuses_plans_no_directory_and_is_no_source() {
-    let mut plugin = installed("komga", &["komga"]);
+    let mut plugin = installed("kiosk", &["kiosk"]);
     let mount = |from: &str, to: &str| lemonfiber_manifest::container::Mount {
         from: from.to_owned(),
         to: to.to_owned(),
@@ -271,7 +271,7 @@ fn a_mount_the_model_refuses_plans_no_directory_and_is_no_source() {
             mount("ok", "/c:ro"),
         ];
     }
-    let tree = PathBuf::from("/opt/lemonfiber/stack/mounts/komga");
+    let tree = PathBuf::from("/opt/lemonfiber/stack/mounts/kiosk");
     let planned = writes(&plugin, stack(), &Reading::bare());
     assert!(
         planned.iter().all(|one| !one.path.starts_with(&tree)),
@@ -282,7 +282,7 @@ fn a_mount_the_model_refuses_plans_no_directory_and_is_no_source() {
 
 #[test]
 fn a_source_inside_another_is_planned_for_neither() {
-    let mut plugin = installed("komga", &["komga"]);
+    let mut plugin = installed("kiosk", &["kiosk"]);
     if let Some(service) = plugin.services.first_mut() {
         service.fields.mount = ["outer", "outer/inner"]
             .map(|from| lemonfiber_manifest::container::Mount {
@@ -292,7 +292,7 @@ fn a_source_inside_another_is_planned_for_neither() {
             })
             .to_vec();
     }
-    let tree = PathBuf::from("/opt/lemonfiber/stack/mounts/komga");
+    let tree = PathBuf::from("/opt/lemonfiber/stack/mounts/kiosk");
     assert_eq!(
         super::mount_sources(&plugin, stack()),
         vec![tree.join("outer")]
@@ -307,7 +307,7 @@ fn a_source_inside_another_is_planned_for_neither() {
 
 #[test]
 fn a_service_naming_a_secret_has_its_file_written_before_the_document_naming_it() {
-    let mut plugin = installed("komga", &["komga", "reader"]);
+    let mut plugin = installed("kiosk", &["kiosk", "reader"]);
     if let Some(first) = plugin.services.first_mut() {
         first.fields.env.insert(
             "KEY".to_owned(),
@@ -335,7 +335,7 @@ fn a_service_naming_a_secret_has_its_file_written_before_the_document_naming_it(
             .iter()
             .map(|one| one.path.clone())
             .collect::<Vec<_>>(),
-        [PathBuf::from("/home/op/env/komga.env")]
+        [PathBuf::from("/home/op/env/kiosk.env")]
     );
     assert!(
         at(|lands| matches!(lands, Lands::Secrets(_)))
@@ -345,7 +345,7 @@ fn a_service_naming_a_secret_has_its_file_written_before_the_document_naming_it(
 
 #[test]
 fn accounts_are_kept_in_the_mount_tree_of_each_named_service_of_the_plugin() {
-    let mut plugin = installed("komga", &["komga", "database", "cache"]);
+    let mut plugin = installed("kiosk", &["kiosk", "database", "cache"]);
     let mut kept_in = |named: &[&str]| {
         for service in &mut plugin.services {
             service.fields.accounts_in = named.iter().map(|&one| one.to_owned()).collect();
@@ -355,7 +355,7 @@ fn accounts_are_kept_in_the_mount_tree_of_each_named_service_of_the_plugin() {
     };
 
     let one = kept_in(&["database"]);
-    assert_eq!(one.as_ref().map(|one| one.plugin.as_str()), Some("komga"));
+    assert_eq!(one.as_ref().map(|one| one.plugin.as_str()), Some("kiosk"));
     assert_eq!(
         one.map(|one| one.listed()).as_deref(),
         Some("/opt/lemonfiber/stack/mounts/database")

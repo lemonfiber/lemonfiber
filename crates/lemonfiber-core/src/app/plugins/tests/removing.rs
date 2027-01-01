@@ -21,7 +21,7 @@ async fn a_rehearsed_removal_with_nowhere_to_look_is_refused_as_the_real_one_is(
     nowhere.settings.stack_dir = None;
     nowhere.stack = crate::test_support::embedded();
     nowhere.dry_run = true;
-    assert_eq!(refusal(removing(&nowhere, "komga").await), "UNDO-4");
+    assert_eq!(refusal(removing(&nowhere, "kiosk").await), "UNDO-4");
 }
 
 /// A disk that refuses partway through a removal's reversal is reported, and the
@@ -44,7 +44,7 @@ async fn a_removal_the_disk_refuses_partway_leaves_the_plugin_recorded() {
     let config = stack_of(&ctx).join("config");
     let locked = std::fs::set_permissions(&config, std::fs::Permissions::from_mode(0o500));
 
-    let stopped = refusal(removing(&ctx, "komga").await);
+    let stopped = refusal(removing(&ctx, "kiosk").await);
 
     let _ = std::fs::set_permissions(&config, std::fs::Permissions::from_mode(0o700));
     assert!(locked.is_ok());
@@ -77,17 +77,17 @@ async fn what_a_removal_stops_is_said_before_it_stops_it() {
     let heard = heard_beside(&runner);
     ctx.narrator = heard.clone();
 
-    let gone = removal(removing(&ctx, "komga").await);
+    let gone = removal(removing(&ctx, "kiosk").await);
 
     assert_eq!(
         gone.map(|one| one.interrupts),
-        Some(vec!["komga".to_owned()]),
+        Some(vec!["kiosk".to_owned()]),
         "the report names the service it took away"
     );
     assert_eq!(
         heard.said_while(),
         vec![(
-            "removing komga stops komga — for good, since nothing is left to start again"
+            "removing kiosk stops kiosk — for good, since nothing is left to start again"
                 .to_owned(),
             false
         )],
@@ -110,11 +110,11 @@ async fn a_rehearsed_removal_names_what_it_would_stop_and_says_nothing_aloud() {
     ctx.narrator = heard.clone();
     ctx.dry_run = true;
 
-    let would = removal(removing(&ctx, "komga").await);
+    let would = removal(removing(&ctx, "kiosk").await);
 
     assert_eq!(
         would.map(|one| one.interrupts),
-        Some(vec!["komga".to_owned()])
+        Some(vec!["kiosk".to_owned()])
     );
     assert_eq!(
         heard.said().len(),
@@ -134,14 +134,14 @@ async fn removing_one_of_two_leaves_the_record_holding_the_other() {
         Some(1)
     );
     let second = PROVING
-        .replace("\"komga\"", "\"kavita\"")
+        .replace("\"kiosk\"", "\"kavita\"")
         .replace("25600", "25601");
     assert_eq!(
         counted(installing(&ctx, &source("two-of-them-again", &second)).await),
         Some(2)
     );
 
-    let gone = removal(removing(&ctx, "komga").await);
+    let gone = removal(removing(&ctx, "kiosk").await);
     assert!(gone.as_ref().is_some_and(|one| one.removed));
     assert!(document(&ctx).is_empty(), "its entry left the project");
     assert!(
@@ -179,7 +179,7 @@ async fn a_removal_on_an_unreadable_stack_is_refused_before_it_takes_anything() 
         .settings(ctx.settings.clone())
         .build();
     assert_eq!(
-        refusal(removing(&blind, "komga").await),
+        refusal(removing(&blind, "kiosk").await),
         crate::error::codes::stack::STACK_UNREADABLE.to_string()
     );
     assert!(!document(&ctx).is_empty(), "and nothing of its was taken");
@@ -198,7 +198,7 @@ async fn rehearsing_a_removal_says_what_would_go_back_and_takes_nothing() {
     );
     let mut rehearsing = ctx;
     rehearsing.dry_run = true;
-    let gone = removal(removing(&rehearsing, "komga").await);
+    let gone = removal(removing(&rehearsing, "kiosk").await);
 
     assert_eq!(gone.as_ref().map(|one| one.removed), Some(false));
     assert!(
@@ -224,7 +224,7 @@ async fn removing_something_that_is_not_installed_is_refused_naming_what_is() {
         answering(200),
     );
     assert_eq!(
-        refusal(removing(&ctx, "komga").await),
+        refusal(removing(&ctx, "kiosk").await),
         "PLUGIN-10",
         "on a machine with nothing installed"
     );
@@ -232,10 +232,10 @@ async fn removing_something_that_is_not_installed_is_refused_naming_what_is() {
         counted(installing(&ctx, &source("not-installed", PROVING)).await),
         Some(1)
     );
-    let (code, said) = refused(removing(&ctx, "komgaa").await);
+    let (code, said) = refused(removing(&ctx, "kioska").await);
     assert_eq!(code, "PLUGIN-10");
     assert!(
-        said.contains("What is installed: komga"),
+        said.contains("What is installed: kiosk"),
         "it names what is there: {said}"
     );
 }
@@ -255,13 +255,13 @@ async fn a_removal_whose_container_would_not_come_off_names_it_as_still_standing
         Some(1)
     );
 
-    let gone = removal(removing(&ctx, "komga").await);
+    let gone = removal(removing(&ctx, "kiosk").await);
     assert!(
         gone.as_ref().is_some_and(|one| one
             .went_back
             .left
             .iter()
-            .any(|left| left.target == "komga" && left.because.contains("could not be taken off"))),
+            .any(|left| left.target == "kiosk" && left.because.contains("could not be taken off"))),
         "the container is named with the reason it is still there"
     );
     assert!(
@@ -291,7 +291,7 @@ async fn a_removal_with_nowhere_to_look_for_the_record_is_refused_by_the_layer_t
     nowhere.stack = crate::test_support::embedded();
 
     assert_eq!(
-        refusal(removing(&nowhere, "komga").await),
+        refusal(removing(&nowhere, "kiosk").await),
         "UNDO-4",
         "the layer that looks for the record is the one that says it cannot"
     );
@@ -313,7 +313,7 @@ async fn a_register_that_cannot_be_rewritten_stops_the_removal() {
     let register = record_of(&ctx);
     assert!(unrewritable(&register));
 
-    let (code, said) = refused(removing(&ctx, "komga").await);
+    let (code, said) = refused(removing(&ctx, "kiosk").await);
     assert_eq!(code, "PLUGIN-8");
     assert!(said.contains("was put back"), "{said}");
 
@@ -336,14 +336,14 @@ async fn a_setting_edited_since_the_install_refuses_the_removal() {
     // A setting the plugin is on the record as having written, and an operator's
     // own value in the file where that change would be put back.
     let key = "LEMONFIBER_PLUGIN_TEST_KEY";
-    journal_a_set(&ctx, "plugin komga", key, "what the plugin wrote");
+    journal_a_set(&ctx, "plugin kiosk", key, "what the plugin wrote");
     let _ = ctx
         .settings
         .env_file
         .as_deref()
         .map(|file| crate::config::store::set(file, key, "what the operator wrote"));
 
-    let (code, said) = refused(removing(&ctx, "komga").await);
+    let (code, said) = refused(removing(&ctx, "kiosk").await);
     assert_eq!(
         code, "UNDO-3",
         "the rollback layer's own refusal, not a second one"
@@ -374,7 +374,7 @@ async fn a_plugin_named_after_an_operation_takes_none_of_its_changes() {
         Arc::new(Recording::answering(Ok(spoke("")))),
         answering(200),
     );
-    let apply = PROVING.replacen("id          = \"komga\"", "id          = \"apply\"", 1);
+    let apply = PROVING.replacen("id          = \"kiosk\"", "id          = \"apply\"", 1);
     assert_eq!(
         counted(installing(&ctx, &source("named-apply", &apply)).await),
         Some(1)
@@ -409,10 +409,10 @@ async fn a_path_made_under_the_bare_id_goes_back_with_the_plugin() {
         counted(installing(&ctx, &source("bare-id", PROVING)).await),
         Some(1)
     );
-    let made = stack_of(&ctx).join("config/komga-cache");
-    journal_a_made(&ctx, "komga", &made);
+    let made = stack_of(&ctx).join("config/kiosk-cache");
+    journal_a_made(&ctx, "kiosk", &made);
 
-    let gone = removal(removing(&ctx, "komga").await);
+    let gone = removal(removing(&ctx, "kiosk").await);
 
     assert!(gone.is_some_and(|one| one.removed), "it is removed");
     assert!(!made.exists(), "what it made under its bare id is gone");
@@ -435,10 +435,10 @@ async fn the_directories_the_project_lies_in_stay_when_the_plugin_that_made_them
         unreachable!("the machine keeps a project")
     };
     let _ = std::fs::create_dir_all(&project);
-    journal_a_made(&ctx, "komga", &project);
-    journal_a_made(&ctx, "komga", project.parent().unwrap_or(&project));
+    journal_a_made(&ctx, "kiosk", &project);
+    journal_a_made(&ctx, "kiosk", project.parent().unwrap_or(&project));
 
-    let gone = removal(removing(&ctx, "komga").await);
+    let gone = removal(removing(&ctx, "kiosk").await);
 
     assert!(
         gone.is_some_and(|one| one.removed && one.went_back.left.is_empty()),
@@ -463,7 +463,7 @@ async fn a_removal_over_an_edited_project_is_refused_naming_it() {
     let project = crate::app::project::path(&ctx).unwrap_or_default();
     assert!(std::fs::write(&project, "services: {}\n# mine\n").is_ok());
 
-    let refused = removing(&ctx, "komga").await;
+    let refused = removing(&ctx, "kiosk").await;
 
     assert!(
         refused.is_err_and(|problem| problem.code == crate::error::codes::stack::PROJECT_EDITED),
@@ -494,19 +494,19 @@ async fn a_credential_kept_for_the_plugin_goes_with_it() {
         Some(1)
     );
     let file = ctx.settings.env_file.clone().unwrap_or_default();
-    let _ = crate::config::store::set(&file, "PLUGIN_KOMGA_KOMGA_PASSWORD", "minted");
-    let _ = crate::config::store::set(&file, "KOMGA_PASSWORD", "somebody else's");
+    let _ = crate::config::store::set(&file, "PLUGIN_KIOSK_KIOSK_PASSWORD", "minted");
+    let _ = crate::config::store::set(&file, "KIOSK_PASSWORD", "somebody else's");
 
-    let gone = removal(removing(&ctx, "komga").await);
+    let gone = removal(removing(&ctx, "kiosk").await);
 
     assert!(gone.is_some_and(|one| one.removed), "it is removed");
     let read = crate::config::store::read(&file).unwrap_or_default();
-    assert_eq!(read.get("PLUGIN_KOMGA_KOMGA_PASSWORD"), None);
-    assert_eq!(read.get("KOMGA_PASSWORD"), Some("somebody else's"));
+    assert_eq!(read.get("PLUGIN_KIOSK_KIOSK_PASSWORD"), None);
+    assert_eq!(read.get("KIOSK_PASSWORD"), Some("somebody else's"));
     let held =
         crate::settings::Secrets::at(&file.with_file_name("secrets.json")).unwrap_or_default();
-    assert_eq!(held.value("PLUGIN_KOMGA_KOMGA_PASSWORD"), None);
-    assert_eq!(held.value("KOMGA_PASSWORD"), None);
+    assert_eq!(held.value("PLUGIN_KIOSK_KIOSK_PASSWORD"), None);
+    assert_eq!(held.value("KIOSK_PASSWORD"), None);
     for left in ["settings.json", "settings.json.lock"] {
         assert!(
             !file.with_file_name(left).exists(),
@@ -530,12 +530,12 @@ async fn re_pointing_where_data_lives_says_the_data_does_not_move_back() {
     );
     journal_a_set(
         &ctx,
-        "plugin komga",
+        "plugin kiosk",
         crate::config::DATA_ROOT_KEY,
         "/srv/elsewhere",
     );
 
-    let gone = removal(removing(&ctx, "komga").await);
+    let gone = removal(removing(&ctx, "kiosk").await);
     assert!(
         gone.as_ref().is_some_and(|one| one.removed),
         "it is removed rather than refused"
@@ -606,7 +606,7 @@ async fn what_a_plugin_contributed_goes_with_it_when_the_plugin_does() {
     let holding = looked().await;
     assert_ne!(holding, never, "the plugin's row was there to be withdrawn");
 
-    assert!(removal(removing(&ctx, "komga").await).is_some_and(|one| one.removed));
+    assert!(removal(removing(&ctx, "kiosk").await).is_some_and(|one| one.removed));
     assert_eq!(
         looked().await,
         never,
@@ -624,13 +624,13 @@ async fn a_journal_that_cannot_be_read_refuses_a_removal() {
         .unwrap_or_default();
     assert!(std::fs::create_dir_all(journal.join("held")).is_ok());
 
-    let whose = |change: &crate::journal::Change| crate::plugin::owns("komga", change);
-    let admitted = crate::app::putting_back::admitted(&ctx, "plugin komga", &whose);
+    let whose = |change: &crate::journal::Change| crate::plugin::owns("kiosk", change);
+    let admitted = crate::app::putting_back::admitted(&ctx, "plugin kiosk", &whose);
     assert!(
         admitted.is_err_and(|problem| problem.summary.contains("could not be read")),
         "a removal was admitted over a journal nothing could read"
     );
-    let everything = crate::app::putting_back::everything(&ctx, "plugin komga", &whose).await;
+    let everything = crate::app::putting_back::everything(&ctx, "plugin kiosk", &whose).await;
     assert!(
         everything.is_err_and(|problem| problem.summary.contains("could not be read")),
         "a removal went ahead over a journal nothing could read"
@@ -653,7 +653,7 @@ async fn an_installed_plugin_whose_journal_cannot_be_read_is_not_removed() {
     assert!(std::fs::create_dir_all(journal.join("held")).is_ok());
     let before = runner.seen().len();
 
-    let refused = removing(&ctx, "komga").await.err();
+    let refused = removing(&ctx, "kiosk").await.err();
 
     assert!(
         refused
@@ -681,7 +681,7 @@ async fn a_removal_answering_a_reading_that_moved_takes_nothing_away() {
     );
     let before = runner.seen().len();
     let asked = Asked::Remove {
-        plugin: "komga".to_owned(),
+        plugin: "kiosk".to_owned(),
         consent: stale(),
     };
     assert_eq!(refusal(plugins(&ctx, &asked).await), "PLUGIN-25");
@@ -700,9 +700,9 @@ fn a_removal_with_nowhere_to_look_is_not_admitted() {
     let mut nowhere = ctx("not-admitted");
     nowhere.settings.stack_dir = None;
     nowhere.stack = crate::test_support::embedded();
-    let whose = |change: &crate::journal::Change| crate::plugin::owns("komga", change);
+    let whose = |change: &crate::journal::Change| crate::plugin::owns("kiosk", change);
     let admitted =
-        crate::app::putting_back::admitted(&nowhere, &crate::plugin::owner("komga"), &whose);
+        crate::app::putting_back::admitted(&nowhere, &crate::plugin::owner("kiosk"), &whose);
     assert_eq!(
         admitted.err().map(|problem| problem.code.to_string()),
         Some("UNDO-4".to_owned())
@@ -721,7 +721,7 @@ async fn an_install_and_a_removal_each_journal_the_overlay_as_it_stands() {
             .as_deref()
             .unwrap_or_else(|| std::path::Path::new("")),
     );
-    let (written, changed) = ("services: {}\n", "services:\n  komga: {}\n");
+    let (written, changed) = ("services: {}\n", "services:\n  kiosk: {}\n");
     let (was, now) = (
         crate::credential::fingerprint(written),
         crate::credential::fingerprint(changed),
@@ -734,7 +734,7 @@ async fn an_install_and_a_removal_each_journal_the_overlay_as_it_stands() {
     );
     let installed = crate::test_support::overlaid(&ctx);
     let _ = std::fs::write(&overlay, changed);
-    let gone = removal(removing(&ctx, "komga").await);
+    let gone = removal(removing(&ctx, "kiosk").await);
 
     assert!(gone.as_ref().is_some_and(|one| one.removed));
     assert_eq!(installed, [(None, Some(was.clone()))]);
@@ -759,8 +759,8 @@ async fn removing_a_plugin_ends_every_grant_of_its_services_credentials() {
         Some(1)
     );
     let grant = crate::plugin::Grant {
-        credential: "PLUGIN_KOMGA_KOMGA_API_KEY".to_owned(),
-        owner: crate::plugin::Owner::Service("komga".to_owned()),
+        credential: "PLUGIN_KIOSK_KIOSK_API_KEY".to_owned(),
+        owner: crate::plugin::Owner::Service("kiosk".to_owned()),
         ..crate::test_support::a_grant()
     };
     let mut reader = crate::test_support::a_crossing_reader();
@@ -775,7 +775,7 @@ async fn removing_a_plugin_ends_every_grant_of_its_services_credentials() {
         .unwrap_or_default();
     assert!(std::fs::write(&at, serde_json::to_string(&register).unwrap_or_default()).is_ok());
 
-    let gone = removal(removing(&ctx, "komga").await);
+    let gone = removal(removing(&ctx, "kiosk").await);
 
     assert!(
         gone.as_ref().is_some_and(|one| one.removed
@@ -783,7 +783,7 @@ async fn removing_a_plugin_ends_every_grant_of_its_services_credentials() {
                 == vec![crate::credential::Ended {
                     grant: crate::credential::Granted::of("reader", &grant),
                     held: true,
-                    rotate: "lemonfiber credentials --rotate PLUGIN_KOMGA_KOMGA_API_KEY".to_owned(),
+                    rotate: "lemonfiber credentials --rotate PLUGIN_KIOSK_KIOSK_API_KEY".to_owned(),
                 }]),
         "{gone:?}"
     );

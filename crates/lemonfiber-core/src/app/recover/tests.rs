@@ -349,7 +349,7 @@ fn a_region_is_taken_out_left_where_edited_and_refused_where_unwritable() {
         action: Action::Withdraw {
             path: at.display().to_string(),
             key: "config/caddy/Caddyfile".to_owned(),
-            owner: "plugin komga".to_owned(),
+            owner: "plugin kiosk".to_owned(),
             written: crate::materialised::checksum(body.as_bytes()),
         },
     };
@@ -357,7 +357,7 @@ fn a_region_is_taken_out_left_where_edited_and_refused_where_unwritable() {
     assert!(
         std::fs::write(
             &file,
-            crate::region::put("watch\n", "plugin komga", "komga\n")
+            crate::region::put("watch\n", "plugin kiosk", "kiosk\n")
         )
         .is_ok()
     );
@@ -376,7 +376,7 @@ fn a_region_is_taken_out_left_where_edited_and_refused_where_unwritable() {
 
     let taken = super::carrying_out(
         &lemonfiber_adapters::Disk,
-        &[withdraw(&file, "komga\n")],
+        &[withdraw(&file, "kiosk\n")],
         &env,
         Vec::new(),
     );
@@ -388,7 +388,7 @@ fn a_region_is_taken_out_left_where_edited_and_refused_where_unwritable() {
 
     let unreadable = super::carrying_out(
         &lemonfiber_adapters::Disk,
-        &[withdraw(&dir, "komga\n")],
+        &[withdraw(&dir, "kiosk\n")],
         &env,
         Vec::new(),
     );

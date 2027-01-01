@@ -61,12 +61,12 @@ fn bytes_that_do_not_open_as_a_png_are_no_picture_whatever_they_are_called() {
 
 #[test]
 fn a_service_shows_its_plugins_own_picture_then_the_sets_then_the_generic_one() {
-    let set = ["generic.png", "sonarr.png", "komga.png"];
+    let set = ["generic.png", "sonarr.png", "kiosk.png"];
     let holding = |more: &'static str| move |name: &str| set.contains(&name) || name == more;
 
     let without = holding("");
     assert_eq!(chosen("sonarr", None, &without), "sonarr.png");
-    assert_eq!(chosen("reader", Some("komga.png"), &without), "komga.png");
+    assert_eq!(chosen("reader", Some("kiosk.png"), &without), "kiosk.png");
     assert_eq!(chosen("reader", None, &without), GENERIC);
     assert_eq!(chosen("sonarr", Some("gone.png"), &without), GENERIC);
     for elsewhere in ["mdi-television", "sonarr.svg", "https://example.com/a.png"] {
@@ -75,7 +75,7 @@ fn a_service_shows_its_plugins_own_picture_then_the_sets_then_the_generic_one() 
     }
 
     let with = holding("reader.own.png");
-    assert_eq!(chosen("reader", Some("komga.png"), &with), own("reader"));
+    assert_eq!(chosen("reader", Some("kiosk.png"), &with), own("reader"));
 }
 
 #[test]

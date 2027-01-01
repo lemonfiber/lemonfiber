@@ -17,8 +17,8 @@ const MANIFEST: &str = r#"
 schema_version = 1
 
 [plugin]
-id          = "komga"
-name        = "Komga"
+id          = "kiosk"
+name        = "Kiosk"
 version     = "1.2.0"
 description = "Reads your comics on any browser"
 without_it  = "Files on disk, no way to read them"
@@ -27,9 +27,9 @@ license     = "MIT"
 forms       = ["library"]
 
 [[service]]
-id          = "komga"
-name        = "Komga"
-image       = "example.invalid/komga"
+id          = "kiosk"
+name        = "Kiosk"
+image       = "example.invalid/kiosk"
 digest      = "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
 tag         = "1.11.0"
 port        = 25600
@@ -102,7 +102,7 @@ fn every_write_is_stated_as_a_path_and_what_goes_at_it() {
         changes(&planned()),
         vec![
             Changing {
-                path: "/opt/lemonfiber/stack/config/komga".to_owned(),
+                path: "/opt/lemonfiber/stack/config/kiosk".to_owned(),
                 puts: Puts::Directory,
                 placeholders: Vec::new(),
             },
@@ -146,7 +146,7 @@ fn an_adapter_service_states_its_key_by_path() {
             .filter(|one| one.puts == Puts::Key)
             .collect::<Vec<Changing>>(),
         vec![Changing {
-            path: "/opt/lemonfiber/stack/config/komga/lemonfiber.key".to_owned(),
+            path: "/opt/lemonfiber/stack/config/kiosk/lemonfiber.key".to_owned(),
             puts: Puts::Key,
             placeholders: Vec::new(),
         }]
@@ -178,7 +178,7 @@ fn a_proof_is_stated_with_what_it_asks_of_which_service_and_why() {
         vec![Proving {
             proof: "answers".to_owned(),
             establishes: "the library API answers".to_owned(),
-            of: Some("komga".to_owned()),
+            of: Some("kiosk".to_owned()),
             asks: "GET /api/v1/libraries".to_owned(),
             why: "a plugin whose service does not answer is not installed".to_owned(),
             came_to: None,
@@ -242,12 +242,12 @@ fn a_service_taking_the_egress_guard_shape_is_stated_with_what_it_is_given() {
     assert_eq!(
         shaped.as_ref().map(taking),
         Some(vec![Taking {
-            service: "komga".to_owned(),
+            service: "kiosk".to_owned(),
             shape: Shape::EgressGuard,
             grants: vec!["NET_ADMIN".to_owned()],
             devices: vec!["/dev/net/tun".to_owned()],
             grouped: false,
-            approval: "egress-guard@komga".to_owned(),
+            approval: "egress-guard@kiosk".to_owned(),
         }])
     );
     assert_eq!(
@@ -346,7 +346,7 @@ fn placeholder(secret: &str, form: Form) -> Placeholding {
 #[test]
 fn a_starting_file_is_stated_with_its_placeholders() {
     let starting = |bytes: &[u8]| Write {
-        path: stack().join("config/komga/application.yml"),
+        path: stack().join("config/kiosk/application.yml"),
         lands: Lands::Starting {
             bytes: bytes.to_vec(),
             seeded: true,
@@ -375,7 +375,7 @@ fn a_starting_file_is_stated_with_its_placeholders() {
 #[test]
 fn an_update_states_the_starting_files_whose_placeholders_it_changes() {
     let file = |path: &str, bytes: &str| Shipped {
-        service: "komga".to_owned(),
+        service: "kiosk".to_owned(),
         path: path.to_owned(),
         bytes: bytes.as_bytes().to_vec(),
     };
@@ -391,7 +391,7 @@ fn an_update_states_the_starting_files_whose_placeholders_it_changes() {
         file("added.yml", "key: {{secret:api-key}}\n"),
     ];
     let stated = reshipped(stack(), &was, &becomes);
-    let at = |name: &str| format!("/opt/lemonfiber/stack/config/komga/{name}");
+    let at = |name: &str| format!("/opt/lemonfiber/stack/config/kiosk/{name}");
     assert_eq!(
         stated
             .iter()

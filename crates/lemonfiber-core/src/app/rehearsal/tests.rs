@@ -32,7 +32,7 @@ fn reading_a_credential_is_not_read_the_way_rotating_one_is() {
             == Rehearsal::Reports
     );
     let revoke = Command::Credentials(Asking::Revoke {
-        plugin: "komga".to_owned(),
+        plugin: "kiosk".to_owned(),
         credential: "SONARR_API_KEY".to_owned(),
         agreement: None,
     })
@@ -77,7 +77,7 @@ fn examining(disruptive: bool) -> Command {
 /// A recording of a plugin's run proofs, held to what is there or written.
 fn recording(check: bool) -> Command {
     Command::Authoring(authoring::Asked::Record {
-        path: "komga".into(),
+        path: "kiosk".into(),
         taking: crate::plugin::Retaking {
             check,
             ..crate::plugin::Retaking::default()
@@ -265,13 +265,13 @@ fn read_beside() -> Vec<Command> {
         Command::Plugins(plugins::Asked::Installed),
         Command::PluginCatalogue,
         Command::Authoring(authoring::Asked::Claims {
-            path: "komga".into(),
+            path: "kiosk".into(),
         }),
         Command::Authoring(authoring::Asked::Conform {
-            path: "komga".into(),
+            path: "kiosk".into(),
         }),
         Command::Authoring(authoring::Asked::Provenance {
-            path: "komga".into(),
+            path: "kiosk".into(),
             keys: Vec::new(),
         }),
         recording(true),
@@ -506,21 +506,21 @@ fn taught_to_report() -> Vec<Command> {
         Command::Backup { service: None },
         Command::Plugins(plugins::Asked::Install {
             signers: Vec::new(),
-            source: crate::plugin::Source::Path(std::path::PathBuf::from("/srv/komga")),
+            source: crate::plugin::Source::Path(std::path::PathBuf::from("/srv/kiosk")),
             consent: plugins::Consent::default(),
         }),
         Command::Plugins(plugins::Asked::Update {
             signers: Vec::new(),
-            plugin: "komga".to_owned(),
-            source: crate::plugin::Source::Path(std::path::PathBuf::from("komga")),
+            plugin: "kiosk".to_owned(),
+            source: crate::plugin::Source::Path(std::path::PathBuf::from("kiosk")),
             consent: plugins::Consent::default(),
         }),
         Command::Plugins(plugins::Asked::Remove {
-            plugin: "komga".to_owned(),
+            plugin: "kiosk".to_owned(),
             consent: plugins::Consent::default(),
         }),
         Command::Plugins(plugins::Asked::Prove {
-            plugin: "komga".to_owned(),
+            plugin: "kiosk".to_owned(),
             consent: plugins::Consent::default(),
         }),
     ]

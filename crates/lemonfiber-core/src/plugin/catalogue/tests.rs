@@ -6,9 +6,9 @@ use super::{Entry, Refused, carried, signer, verified};
 const INDEX: &str = r#"{
   "plugins": [
     {
-      "id": "komga",
+      "id": "kiosk",
       "manifest": "sha256:3e5a6b0d3f2c3a0a64f3cb6bd4c2f69f0f7f06a6b7c1a0f3d7ce5f1d3b1b0f4a",
-      "origin": "https://github.com/lemonfiber/plugin-komga",
+      "origin": "https://github.com/lemonfiber/plugin-kiosk",
       "revision": "8fa05ba718f70624f2c122f8c0371d47e6c90d0e"
     }
   ],
@@ -33,11 +33,11 @@ fn a_signed_index_resolves_a_name_to_what_was_reviewed() {
     let read = Signing::new()
         .and_then(|signing| verified(INDEX, &signing.signed(INDEX), signing.key().as_ref()).ok());
 
-    let entry = read.as_ref().and_then(|index| index.entry("komga"));
+    let entry = read.as_ref().and_then(|index| index.entry("kiosk"));
     assert_eq!(
         entry.map(|one| (one.origin.as_str(), one.revision.as_str())),
         Some((
-            "https://github.com/lemonfiber/plugin-komga",
+            "https://github.com/lemonfiber/plugin-kiosk",
             "8fa05ba718f70624f2c122f8c0371d47e6c90d0e"
         ))
     );
@@ -131,8 +131,8 @@ fn a_signed_index_of_another_shape_is_unreadable() {
 fn an_entry_holds_only_the_manifest_it_names() {
     let manifest = b"schema_version = 1\n";
     let entry = |digest: &str| Entry {
-        id: "komga".to_owned(),
-        origin: "https://example.org/plugin-komga".to_owned(),
+        id: "kiosk".to_owned(),
+        origin: "https://example.org/plugin-kiosk".to_owned(),
         revision: "8fa05ba718f70624f2c122f8c0371d47e6c90d0e".to_owned(),
         manifest: digest.to_owned(),
         ..Entry::default()
@@ -151,8 +151,8 @@ fn an_entry_holds_only_the_manifest_it_names() {
 #[test]
 fn only_a_whole_commit_is_pinned() {
     let entry = |revision: &str| Entry {
-        id: "komga".to_owned(),
-        origin: "https://example.org/plugin-komga".to_owned(),
+        id: "kiosk".to_owned(),
+        origin: "https://example.org/plugin-kiosk".to_owned(),
         revision: revision.to_owned(),
         ..Entry::default()
     };

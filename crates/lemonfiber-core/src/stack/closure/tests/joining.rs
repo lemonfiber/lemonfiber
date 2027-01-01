@@ -32,24 +32,24 @@ fn planned(forms: &[&str], plugins: &[Joining]) -> Option<Plan> {
 
 #[test]
 fn a_plugins_profile_joins_the_closure_of_each_form_it_names() {
-    let comics = [plugin("komga", &["books", "full"])];
+    let comics = [plugin("kiosk", &["books", "full"])];
     for form in ["books", "full"] {
         let plan = planned(&[form], &comics);
         assert!(
             plan.as_ref()
-                .is_some_and(|plan| plan.profiles.contains("plugin-komga"))
+                .is_some_and(|plan| plan.profiles.contains("plugin-kiosk"))
         );
-        assert!(plan.is_some_and(|plan| plan.services.last().map(String::as_str) == Some("komga")));
+        assert!(plan.is_some_and(|plan| plan.services.last().map(String::as_str) == Some("kiosk")));
     }
 }
 
 #[test]
 fn a_plugin_none_of_whose_forms_is_named_does_not_run() {
-    let plan = planned(&["tv"], &[plugin("komga", &["books"])]);
+    let plan = planned(&["tv"], &[plugin("kiosk", &["books"])]);
     assert!(
         plan.as_ref()
-            .is_some_and(|plan| !plan.profiles.contains("plugin-komga")
-                && !plan.services.iter().any(|service| service == "komga"))
+            .is_some_and(|plan| !plan.profiles.contains("plugin-kiosk")
+                && !plan.services.iter().any(|service| service == "kiosk"))
     );
     assert!(plan.is_some_and(|plan| plan.vanished.is_empty()));
 }
@@ -58,11 +58,11 @@ fn a_plugin_none_of_whose_forms_is_named_does_not_run() {
 fn naming_no_form_runs_every_plugin_naming_a_declared_form() {
     let plan = planned(
         &[],
-        &[plugin("komga", &["books"]), plugin("ghost", &["cartoons"])],
+        &[plugin("kiosk", &["books"]), plugin("ghost", &["cartoons"])],
     );
     assert!(
         plan.as_ref()
-            .is_some_and(|plan| plan.profiles.contains("plugin-komga"))
+            .is_some_and(|plan| plan.profiles.contains("plugin-kiosk"))
     );
     assert!(plan.is_some_and(|plan| !plan.profiles.contains("plugin-ghost")));
 }
@@ -72,7 +72,7 @@ fn a_form_the_stack_no_longer_declares_is_named_with_its_plugin() {
     let plan = planned(
         &["books"],
         &[
-            plugin("komga", &["books", "comics"]),
+            plugin("kiosk", &["books", "comics"]),
             plugin("ghost", &["cartoons"]),
         ],
     );
@@ -80,7 +80,7 @@ fn a_form_the_stack_no_longer_declares_is_named_with_its_plugin() {
         plan.as_ref().map(|plan| plan.vanished.clone()),
         Some(vec![
             Vanished {
-                plugin: "komga".to_owned(),
+                plugin: "kiosk".to_owned(),
                 forms: named(&["comics"]),
             },
             Vanished {
@@ -91,7 +91,7 @@ fn a_form_the_stack_no_longer_declares_is_named_with_its_plugin() {
     );
     assert!(
         plan.as_ref()
-            .is_some_and(|plan| plan.profiles.contains("plugin-komga"))
+            .is_some_and(|plan| plan.profiles.contains("plugin-kiosk"))
     );
     assert!(plan.is_some_and(|plan| !plan.profiles.contains("plugin-ghost")));
 }
@@ -107,7 +107,7 @@ fn a_plugin_whose_record_kept_no_forms_joins_every_form() {
 #[test]
 fn a_plugin_runs_with_the_forms_the_last_start_ran() {
     let manifest = Manifest::from_toml(STACK).ok();
-    let comics = plugin("komga", &["books"]);
+    let comics = plugin("kiosk", &["books"]);
     assert!(manifest.as_ref().is_some_and(|manifest| {
         comics.runs_with(&named(&["books", "tv"]), manifest)
             && !comics.runs_with(&named(&["tv"]), manifest)

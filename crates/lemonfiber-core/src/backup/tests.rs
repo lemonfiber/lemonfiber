@@ -150,9 +150,9 @@ fn what_a_service_rebuilds_is_left_out_of_the_capture_and_nothing_else_is() {
 #[test]
 fn what_a_manifest_says_its_service_rebuilds_is_left_out_beside_the_table() {
     let declared = [
-        ("komga".to_owned(), "cache/thumbnails".to_owned()),
+        ("kiosk".to_owned(), "cache/thumbnails".to_owned()),
         ("sonarr".to_owned(), "logs".to_owned()),
-        ("komga".to_owned(), "../elsewhere".to_owned()),
+        ("kiosk".to_owned(), "../elsewhere".to_owned()),
     ];
     let whole = plan(&Grounds::carried(&paths()), &Scope::WholeStack, &declared);
     let services = whole
@@ -161,12 +161,12 @@ fn what_a_manifest_says_its_service_rebuilds_is_left_out_beside_the_table() {
         .find(|item| item.archive_path == area::SERVICES)
         .map(|item| item.left_out.clone())
         .unwrap_or_default();
-    assert!(services.contains(&PathBuf::from("komga/cache/thumbnails")));
+    assert!(services.contains(&PathBuf::from("kiosk/cache/thumbnails")));
     assert_eq!(services.len(), super::REBUILT.len() + 1, "{services:?}");
     let one = plan(
         &Grounds::carried(&paths()),
         &Scope::Service {
-            name: "komga".to_owned(),
+            name: "kiosk".to_owned(),
         },
         &declared,
     );

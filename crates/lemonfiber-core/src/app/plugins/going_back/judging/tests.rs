@@ -34,12 +34,12 @@ fn an_undone_update_puts_its_own_grants_back_and_keeps_what_was_given_since() {
     assert_eq!(back, vec![grant("kept"), grant("ended")]);
 }
 
-/// An update of komga, as the journal says it.
+/// An update of kiosk, as the journal says it.
 fn updated() -> Change {
     Change {
         at: Instant::from_seconds(1),
-        operation: crate::plugin::owner("komga"),
-        target: "komga".to_owned(),
+        operation: crate::plugin::owner("kiosk"),
+        target: "kiosk".to_owned(),
         kind: Kind::Updated {
             previous: "1.0.0".to_owned(),
             current: "1.1.0".to_owned(),
@@ -54,7 +54,7 @@ fn the_grants_an_update_moved_are_those_of_its_own_run() {
     let change = |at: u64, credential: &str, given: bool| Change {
         at: Instant::from_seconds(at),
         kind: Kind::Granted {
-            plugin: "komga".to_owned(),
+            plugin: "kiosk".to_owned(),
             grant: grant(credential),
             given,
         },
@@ -75,13 +75,13 @@ fn the_grants_an_update_moved_are_those_of_its_own_run() {
 #[test]
 fn a_version_withdrawn_since_is_named_with_why() {
     let update = updated();
-    let was = crate::test_support::an_installed("komga", Vec::new());
+    let was = crate::test_support::an_installed("kiosk", Vec::new());
 
     let refused = withdrawn_since(&update, &was, Some("it leaks its key"));
 
     let said = refused.err().map(|why| why.meaning).unwrap_or_default();
     assert!(
-        said.contains("komga 1.0.0 was withdrawn: it leaks its key"),
+        said.contains("kiosk 1.0.0 was withdrawn: it leaks its key"),
         "{said}"
     );
     assert!(said.contains("Nothing was changed"), "{said}");
@@ -150,7 +150,7 @@ fn a_capability_nothing_fills_any_more_is_said_with_what_asks_for_it() {
 /// reason, is named as stopping beside them.
 #[test]
 fn what_starts_again_with_the_plugin_is_named_as_stopping() {
-    let now = an_installed("komga", vec![a_placed("komga", &[], None)]);
+    let now = an_installed("kiosk", vec![a_placed("kiosk", &[], None)]);
     let aside = super::Aside {
         stamp: Instant::from_seconds(1),
         was: now.clone(),
@@ -169,7 +169,7 @@ fn what_starts_again_with_the_plugin_is_named_as_stopping() {
     let said = stopping((&now, &returning), &["inside".to_owned()]);
 
     let targets: Vec<&str> = said.iter().map(|one| one.target.as_str()).collect();
-    assert_eq!(targets, ["komga", "inside"]);
+    assert_eq!(targets, ["kiosk", "inside"]);
     assert!(
         said.last()
             .is_some_and(|one| one.because.why().contains("stopped and started again"))

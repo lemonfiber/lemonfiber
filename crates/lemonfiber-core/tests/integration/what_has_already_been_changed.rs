@@ -119,7 +119,7 @@ async fn the_record_reads_newest_first() {
 #[tokio::test]
 async fn a_file_written_over_reads_as_which_file_it_was() {
     let root = scratch("rewritten");
-    let path = root.join("komga.yml").display().to_string();
+    let path = root.join("kiosk.yml").display().to_string();
     journalled(
         &root,
         &[Change {
@@ -479,20 +479,20 @@ async fn a_region_edited_since_is_refused_and_one_that_is_not_can_go_back() {
     let root = scratch("region");
     let file = root.join("Caddyfile");
     let _ = std::fs::create_dir_all(&root);
-    let written = lemonfiber_core::region::put("watch {\n}\n", "plugin komga", "komga\n");
+    let written = lemonfiber_core::region::put("watch {\n}\n", "plugin kiosk", "kiosk\n");
     assert!(std::fs::write(&file, &written).is_ok(), "the proxy's file");
     let region = |body: &str| Change {
         at: Instant::from_seconds(2000),
-        operation: "komga".to_owned(),
+        operation: "kiosk".to_owned(),
         target: file.display().to_string(),
         kind: Kind::Region {
             path: file.display().to_string(),
             key: "config/caddy/Caddyfile".to_owned(),
-            owner: "plugin komga".to_owned(),
+            owner: "plugin kiosk".to_owned(),
             written: lemonfiber_core::materialised::checksum(body.as_bytes()),
         },
     };
-    journalled(&root, &[region("komga\n"), region("something else\n")]);
+    journalled(&root, &[region("kiosk\n"), region("something else\n")]);
     let ctx = ctx(&root);
 
     let report = recorded(&ctx).await;

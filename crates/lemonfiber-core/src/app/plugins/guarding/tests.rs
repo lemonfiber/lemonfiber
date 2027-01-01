@@ -473,14 +473,14 @@ async fn installing_another_plugin_moves_the_guards_once_it_lands() {
 
     let read = super::carried(
         &ctx,
-        &installing("komga", None),
-        &a_plugin_act("komga", false),
+        &installing("kiosk", None),
+        &a_plugin_act("kiosk", false),
     )
     .await;
     let unlanded = super::carried(
         &ctx,
-        &installing("komga", Some("yes")),
-        &a_plugin_act("komga", false),
+        &installing("kiosk", Some("yes")),
+        &a_plugin_act("kiosk", false),
     )
     .await;
     let itself = super::carried(
@@ -489,15 +489,15 @@ async fn installing_another_plugin_moves_the_guards_once_it_lands() {
         &a_plugin_act(GATE, true),
     )
     .await;
-    let listed = super::carried(&ctx, &Asked::Installed, &a_plugin_act("komga", true)).await;
+    let listed = super::carried(&ctx, &Asked::Installed, &a_plugin_act("kiosk", true)).await;
     assert_eq!(read, both_read());
     assert!(unlanded.is_empty() && itself.is_empty() && listed.is_empty());
     assert!(installed(&ctx).is_empty());
 
     let landed = super::carried(
         &ctx,
-        &installing("komga", Some("yes")),
-        &a_plugin_act("komga", true),
+        &installing("kiosk", Some("yes")),
+        &a_plugin_act("kiosk", true),
     )
     .await;
 
@@ -536,8 +536,8 @@ async fn an_act_over_a_stack_that_cannot_be_read_carries_no_move() {
 
     let carried = super::carried(
         &ctx,
-        &installing("komga", Some("yes")),
-        &a_plugin_act("komga", true),
+        &installing("kiosk", Some("yes")),
+        &a_plugin_act("kiosk", true),
     )
     .await;
 
@@ -565,7 +565,7 @@ fn a_move_that_cannot_be_journalled_is_refused() {
                 .is_some_and(|gate| super::journalled(at, &stack, gate).is_err())
         );
     }
-    let other = crate::test_support::an_installed("komga", Vec::new());
+    let other = crate::test_support::an_installed("kiosk", Vec::new());
     assert!(super::journalled(&homeless, &stack, &other).is_ok());
 }
 

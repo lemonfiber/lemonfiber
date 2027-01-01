@@ -24,17 +24,17 @@ async fn a_service_nobody_can_tell_runs_is_stopped_too() {
         .build();
     let runner = Arc::new(Recording::answering(Ok(spoke(""))));
     ctx.seams.runner = runner.clone();
-    let mut placed = a_placed("komga", &[], None);
-    placed.replaces = Some("komga".to_owned());
-    let was = an_installed("komga", vec![placed]);
-    let now = an_installed("komga", Vec::new());
+    let mut placed = a_placed("kiosk", &[], None);
+    placed.replaces = Some("kiosk".to_owned());
+    let was = an_installed("kiosk", vec![placed]);
+    let now = an_installed("kiosk", Vec::new());
     let aside = Aside {
         stamp: Instant::from_seconds(1),
         was,
         to: now.clone(),
         claimed: Vec::new(),
         credentials: std::collections::BTreeMap::new(),
-        state: std::iter::once(("komga".to_owned(), Vec::new())).collect(),
+        state: std::iter::once(("kiosk".to_owned(), Vec::new())).collect(),
         withdrawn: Vec::new(),
         shut: Vec::new(),
     };
@@ -45,12 +45,12 @@ async fn a_service_nobody_can_tell_runs_is_stopped_too() {
 
     let up = given_up(&ctx, &stack, (&now, Some(&returning))).await;
 
-    assert!(up.is_ok_and(|up| up.taken == ["komga"] && up.ran == ["komga"]));
+    assert!(up.is_ok_and(|up| up.taken == ["kiosk"] && up.ran == ["kiosk"]));
     assert!(
         runner
             .seen()
             .iter()
             .any(|argv| argv.iter().any(|one| one == "stop")
-                && argv.iter().any(|one| one == "komga"))
+                && argv.iter().any(|one| one == "kiosk"))
     );
 }

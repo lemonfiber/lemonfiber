@@ -80,7 +80,7 @@ fn a_network_keeps_its_subnet_when_another_comes_or_goes() {
         "ask__sonarr__download.torrent__gluetun",
     ]);
     let mut after = before.clone();
-    after.insert("own__komga".to_owned(), internal(None));
+    after.insert("own__kiosk".to_owned(), internal(None));
     assigned(&mut before, &BTreeMap::new());
     assigned(&mut after, &BTreeMap::new());
 

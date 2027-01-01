@@ -59,7 +59,7 @@ fn a_plugin_installed_beside_the_stacks_choice_stands_by_and_contests_nothing() 
         stands,
         Some(vec![waiting(
             FRONT,
-            ("traefik", "Komga"),
+            ("traefik", "Kiosk"),
             ("caddy", "caddy")
         )])
     );
@@ -86,8 +86,8 @@ fn a_plugin_installed_beside_the_operators_choice_stands_by_for_that_one() {
         stands,
         Some(vec![waiting(
             FRONT,
-            ("nginx", "Komga"),
-            ("traefik", "Komga")
+            ("nginx", "Kiosk"),
+            ("traefik", "Kiosk")
         )])
     );
 }

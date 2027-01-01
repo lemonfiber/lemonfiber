@@ -35,8 +35,8 @@ fn more_than_one_candidate_is_contested_and_names_each() {
         claiming("jellyfin", Shown::Demonstrated),
         claiming("navidrome", Shown::Claimed),
         Claimant {
-            service: "komga".to_owned(),
-            plugin: Some("komga".to_owned()),
+            service: "kiosk".to_owned(),
+            plugin: Some("kiosk".to_owned()),
             shown: Shown::Demonstrated,
         },
     ]);
@@ -46,7 +46,7 @@ fn more_than_one_candidate_is_contested_and_names_each() {
             claimants: vec![
                 "jellyfin".to_owned(),
                 "navidrome".to_owned(),
-                "komga (plugin komga)".to_owned(),
+                "kiosk (plugin kiosk)".to_owned(),
             ]
         }
     );

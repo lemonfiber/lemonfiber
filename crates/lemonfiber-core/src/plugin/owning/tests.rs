@@ -15,7 +15,7 @@ fn under(operation: &str, kind: Kind) -> Change {
 
 fn made() -> Kind {
     Kind::Made {
-        path: "/stack/compose/plugins/komga.yml".to_owned(),
+        path: "/stack/compose/plugins/kiosk.yml".to_owned(),
     }
 }
 
@@ -44,21 +44,21 @@ fn a_plugins_region_is_named_as_the_plugins() {
 /// Every change under the plugin's own operation is its own, whatever it did.
 #[test]
 fn every_change_under_the_plugins_operation_is_the_plugins() {
-    for kind in [made(), region("plugin komga"), set()] {
-        assert!(owns("komga", &under("plugin komga", kind)));
+    for kind in [made(), region("plugin kiosk"), set()] {
+        assert!(owns("kiosk", &under("plugin kiosk", kind)));
     }
-    assert!(!owns("kavita", &under("plugin komga", made())));
+    assert!(!owns("kavita", &under("plugin kiosk", made())));
 }
 
 /// Under the bare id, a path made and a region marked as the plugin's are its own; a
 /// setting, and a region somebody else's markers bound, are not.
 #[test]
 fn under_the_bare_id_only_what_an_install_writes_is_the_plugins() {
-    assert!(owns("komga", &under("komga", made())));
-    assert!(owns("komga", &under("komga", region("plugin komga"))));
-    assert!(!owns("komga", &under("komga", region("plugin kavita"))));
-    assert!(!owns("komga", &under("komga", set())));
-    assert!(!owns("komga", &under("kavita", made())));
+    assert!(owns("kiosk", &under("kiosk", made())));
+    assert!(owns("kiosk", &under("kiosk", region("plugin kiosk"))));
+    assert!(!owns("kiosk", &under("kiosk", region("plugin kavita"))));
+    assert!(!owns("kiosk", &under("kiosk", set())));
+    assert!(!owns("kiosk", &under("kavita", made())));
 }
 
 /// A plugin whose id is one of lemonfiber's operations owns nothing journalled under

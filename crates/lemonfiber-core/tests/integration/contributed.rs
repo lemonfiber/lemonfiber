@@ -28,12 +28,12 @@ use lemonfiber_fixtures::support::Reporting;
 const INSTALLED: &str = r#"{
   "installed": [
     {
-      "plugin": "komga",
+      "plugin": "kiosk",
       "version": "1.2.0",
       "services": [
         {
-          "service": "komga",
-          "image": "docker.io/gotson/komga",
+          "service": "kiosk",
+          "image": "docker.io/example/kiosk",
           "digest": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
           "tag": "1.11.0",
           "config_path": "/config",
@@ -44,20 +44,20 @@ const INSTALLED: &str = r#"{
       "contributions": [
         {
           "at": "doctor.check",
-          "id": "komga:libraries",
-          "title": "Komga libraries",
+          "id": "kiosk:libraries",
+          "title": "Kiosk libraries",
           "category": "services",
-          "service": "komga",
+          "service": "kiosk",
           "request": { "method": "GET", "path": "/api/v1/libraries" },
           "expect": { "status": 200 },
           "why": "a library server with no library is not serving anything"
         },
         {
           "at": "doctor.remedy",
-          "id": "komga:libraries:add",
-          "for": "komga:libraries",
+          "id": "kiosk:libraries:add",
+          "for": "kiosk:libraries",
           "why": "nothing has been added to it yet",
-          "action": "Add a library in Komga's settings"
+          "action": "Add a library in Kiosk's settings"
         }
       ]
     }
@@ -125,15 +125,15 @@ async fn a_row_a_plugin_declared_runs_where_the_bundled_ones_run() {
 
     assert!(
         matches!(
-            asking(&ctx, "komga:libraries").await,
+            asking(&ctx, "kiosk:libraries").await,
             Some(Verdict::Pass { .. })
         ),
         "the plugin's own row answered, on the port its install published"
     );
     assert_eq!(
-        origin_of(&ctx, "komga:libraries").await,
+        origin_of(&ctx, "kiosk:libraries").await,
         Some(lemonfiber_core::origin::Origin::Plugin {
-            named: "komga".to_owned()
+            named: "kiosk".to_owned()
         }),
         "and it says whose row it is, beside it rather than in its punctuation"
     );
@@ -166,9 +166,9 @@ async fn a_row_whose_service_is_not_answering_is_unrun_and_names_the_plugin() {
     let env = kept("silent", INSTALLED);
     let ctx = machine(&env, Fake::silent());
 
-    let verdict = asking(&ctx, "komga:libraries").await;
+    let verdict = asking(&ctx, "kiosk:libraries").await;
     assert!(
-        matches!(&verdict, Some(Verdict::Unverified { reason, .. }) if reason.contains("komga")),
+        matches!(&verdict, Some(Verdict::Unverified { reason, .. }) if reason.contains("kiosk")),
         "it says which plugin's row could not be run: {verdict:?}"
     );
 }
@@ -182,7 +182,7 @@ async fn a_machine_with_no_plugin_installed_has_no_row_to_ask_for() {
     let ctx = machine(&env, Fake::silent());
 
     assert!(
-        diagnose(&ctx, &Narrowing::Check("komga:libraries".to_owned()), false)
+        diagnose(&ctx, &Narrowing::Check("kiosk:libraries".to_owned()), false)
             .await
             .is_err(),
         "a name nothing reports is refused rather than answered as nothing wrong"

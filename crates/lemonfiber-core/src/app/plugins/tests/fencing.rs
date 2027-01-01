@@ -66,8 +66,8 @@ async fn an_install_asks_the_engines_host_its_addresses_and_writes_the_fence_bes
     assert!(
         written
             .as_deref()
-            .is_ok_and(|text| text.contains("komga-fence")
-                && text.contains("network_mode: service:komga-fence")),
+            .is_ok_and(|text| text.contains("kiosk-fence")
+                && text.contains("network_mode: service:kiosk-fence")),
         "{written:?}"
     );
 }
@@ -92,13 +92,13 @@ async fn an_install_holding_its_service_inside_the_stack_hands_the_fence_the_net
     let networks = std::fs::read_to_string(&held).unwrap_or_default();
     let own = crate::fence::answered(&networks)
         .into_iter()
-        .find(|(declared, _)| declared.contains("komga-fence"))
+        .find(|(declared, _)| declared.contains("kiosk-fence"))
         .map(|(_, answered)| crate::fence::networks([&answered]));
     let written = std::fs::read_to_string(stack_of(&ctx).join(crate::project::FILE));
     assert!(
         own.as_deref()
             .is_some_and(|own| written.as_deref().is_ok_and(|text| {
-                text.contains("network_mode: service:komga-fence")
+                text.contains("network_mode: service:kiosk-fence")
                     && text.contains(crate::fence::NETWORKS)
                     && text.contains(own)
             })),
@@ -189,7 +189,7 @@ async fn an_install_on_an_engine_whose_containers_cannot_hold_the_rules_is_refus
         crate::error::codes::stack::SERVICE_UNFENCED.to_string()
     );
     assert!(
-        detail.contains("komga is fenced")
+        detail.contains("kiosk is fenced")
             && detail.contains("cannot hold the nftables rules a fence installs")
             && detail.contains("Operation not permitted"),
         "{detail}"
@@ -237,24 +237,24 @@ async fn an_install_whose_fences_name_is_taken_says_no_rate_limit_beneath() {
         "\n[[proof]]",
         r#"
 [[service]]
-id          = "komga-fence"
-name        = "Komga fence"
-image       = "example.invalid/komga-fence"
+id          = "kiosk-fence"
+name        = "Kiosk fence"
+image       = "example.invalid/kiosk-fence"
 digest      = "sha256:6f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
 tag         = "1.0.0"
 criticality = "enhancing"
 
 [[service]]
-id          = "komga-reader"
-name        = "Komga reader"
-image       = "example.invalid/komga-reader"
+id          = "kiosk-reader"
+name        = "Kiosk reader"
+image       = "example.invalid/kiosk-reader"
 digest      = "sha256:7f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
 tag         = "1.0.0"
 criticality = "enhancing"
 network     = { fenced = true }
 
 [[proof]]
-service = "komga""#,
+service = "kiosk""#,
     );
 
     let outcome = installing(&ctx, &source(name, &manifest)).await;
@@ -271,6 +271,6 @@ service = "komga""#,
             String::new()
         )
     );
-    assert!(detail.contains("named komga-fence"), "{detail}");
+    assert!(detail.contains("named kiosk-fence"), "{detail}");
     assert!(program.asked().len() >= 4, "{:?}", program.asked());
 }

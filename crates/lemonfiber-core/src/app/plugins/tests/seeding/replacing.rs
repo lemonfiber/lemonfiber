@@ -4,7 +4,7 @@ use super::*;
 use crate::credential::{Reach, Rotation, Settled};
 
 /// The minted key's credential, by the setting a message names it with.
-const CREDENTIAL: &str = "komga:upstream-key";
+const CREDENTIAL: &str = "kiosk:upstream-key";
 
 /// What rotating the minted key comes to in `ctx`.
 pub(super) async fn rotating(ctx: &Ctx) -> Option<Rotation> {
@@ -22,12 +22,12 @@ pub(super) async fn rotating(ctx: &Ctx) -> Option<Rotation> {
 
 /// Where the seeded upstream keeps its settings in `ctx`'s stack.
 pub(super) fn starting_of(ctx: &Ctx) -> PathBuf {
-    stack_of(ctx).join("config/komga/application.yml")
+    stack_of(ctx).join("config/kiosk/application.yml")
 }
 
 /// The upstream's settings once it has run, holding `key`.
 pub(super) fn settled(key: &str) -> String {
-    format!("server:\n  port: 25600\nkomga:\n  api-key: {key}\n  remember: true\n")
+    format!("server:\n  port: 25600\nkiosk:\n  api-key: {key}\n  remember: true\n")
 }
 
 /// A context the seeded plugin is installed into, its upstream's settings rewritten as a
@@ -74,16 +74,16 @@ async fn a_replaced_upstream_key_is_written_where_the_old_one_stands_and_handed_
     assert_ne!(after, before);
     assert_eq!(read(&starting_of(&ctx)), settled(&after));
     assert_eq!(
-        read(&stack_of(&ctx).join("config/komga-adapter/upstream.json")),
+        read(&stack_of(&ctx).join("config/kiosk-adapter/upstream.json")),
         format!(r#"{{"api_key":"{after}"}}"#)
     );
     assert_eq!(
-        reach(rotated.as_ref(), "komga-adapter"),
+        reach(rotated.as_ref(), "kiosk-adapter"),
         Some(Reach::Updated)
     );
     assert!(journalled(&ctx).iter().any(|change| matches!(
         &change.kind,
-        crate::journal::Kind::Secret { name, previous: Some(_), .. } if name == "komga:upstream-key"
+        crate::journal::Kind::Secret { name, previous: Some(_), .. } if name == "kiosk:upstream-key"
     )));
 }
 
@@ -98,13 +98,13 @@ async fn a_plugin_whose_key_was_replaced_is_removed_writing_none_of_its_files_ag
         "{rotated:?}"
     );
 
-    let removed = removing(&ctx, "komga").await;
+    let removed = removing(&ctx, "kiosk").await;
 
     assert!(removed.is_ok(), "{removed:?}");
     assert_eq!(removal(removed).map(|one| one.removed), Some(true));
     assert!(
         !stack_of(&ctx)
-            .join("config/komga-adapter/upstream.json")
+            .join("config/kiosk-adapter/upstream.json")
             .exists()
     );
 }
@@ -114,7 +114,7 @@ async fn a_plugin_whose_key_was_replaced_is_removed_writing_none_of_its_files_ag
 async fn a_replacement_a_file_naming_it_could_not_take_is_not_called_replaced() {
     use std::os::unix::fs::PermissionsExt;
     let (ctx, _) = installed("seeded-replaced-unwritable").await;
-    let upstream = stack_of(&ctx).join("config/komga-adapter/upstream.json");
+    let upstream = stack_of(&ctx).join("config/kiosk-adapter/upstream.json");
     let _ = std::fs::set_permissions(&upstream, std::fs::Permissions::from_mode(0o400));
 
     let rotated = rotating(&ctx).await;
@@ -124,13 +124,13 @@ async fn a_replacement_a_file_naming_it_could_not_take_is_not_called_replaced() 
         rotated.as_ref().is_some_and(|rotation| matches!(
             &rotation.settled,
             Settled::ReplacedUnproven { detail }
-                if detail.contains("komga-adapter")
-                    && detail.contains("lemonfiber credentials --rotate komga:upstream-key writes")
+                if detail.contains("kiosk-adapter")
+                    && detail.contains("lemonfiber credentials --rotate kiosk:upstream-key writes")
         )),
         "{rotated:?}"
     );
     assert!(matches!(
-        reach(rotated.as_ref(), "komga-adapter"),
+        reach(rotated.as_ref(), "kiosk-adapter"),
         Some(Reach::Failed { .. })
     ));
     assert_eq!(
@@ -194,7 +194,7 @@ async fn a_replacement_whose_settings_directory_is_a_link_is_refused_and_writes_
     let (ctx, before) = installed("seeded-replaced-linked-directory").await;
     let elsewhere = lemonfiber_fixtures::scratch::Scratch::new("seeded-replaced-directory");
     let _ = std::fs::write(elsewhere.path().join("application.yml"), settled(&before));
-    let config = stack_of(&ctx).join("config/komga");
+    let config = stack_of(&ctx).join("config/kiosk");
     let _ = std::fs::remove_dir_all(&config);
     let _ = std::os::unix::fs::symlink(elsewhere.path(), &config);
 
@@ -238,7 +238,7 @@ async fn a_service_reading_the_key_from_its_environment_is_handed_it_in_its_secr
         at.join("plugin.toml"),
         seeded().replacen(
             "config_path = \"/app/data\"\n",
-            "config_path = \"/app/data\"\n\n[service.env]\nKOMGA_TZ = \"UTC\"\nKOMGA_KEY = { secret = \"upstream-key\" }\n",
+            "config_path = \"/app/data\"\n\n[service.env]\nKIOSK_TZ = \"UTC\"\nKIOSK_KEY = { secret = \"upstream-key\" }\n",
             1,
         ),
     );
@@ -249,7 +249,7 @@ async fn a_service_reading_the_key_from_its_environment_is_handed_it_in_its_secr
         .settings
         .env_file
         .as_deref()
-        .map(|env| env.with_file_name("env").join("komga.env"))
+        .map(|env| env.with_file_name("env").join("kiosk.env"))
         .unwrap_or_default();
     assert!(read(&file).contains(&before), "{}", read(&file));
 
@@ -265,7 +265,7 @@ async fn a_service_reading_the_key_from_its_environment_is_handed_it_in_its_secr
         rotated.map(|rotation| rotation
             .consumers
             .into_iter()
-            .filter(|one| one.consumer == "komga" && one.reach == Reach::Updated)
+            .filter(|one| one.consumer == "kiosk" && one.reach == Reach::Updated)
             .count()),
         Some(2)
     );
@@ -275,10 +275,10 @@ async fn a_service_reading_the_key_from_its_environment_is_handed_it_in_its_secr
 #[tokio::test]
 async fn a_replacement_whose_kept_starting_files_cannot_be_read_is_refused() {
     let (ctx, before) = installed("seeded-replaced-unkept").await;
-    let kept = crate::app::plugins::kept::root(&ctx, "komga").unwrap_or_default();
+    let kept = crate::app::plugins::kept::root(&ctx, "kiosk").unwrap_or_default();
     let _ = std::os::unix::fs::symlink(
-        kept.join("config/komga/application.yml"),
-        kept.join("config/komga/linked.yml"),
+        kept.join("config/kiosk/application.yml"),
+        kept.join("config/kiosk/linked.yml"),
     );
 
     let rotated = rotating(&ctx).await;
@@ -372,14 +372,14 @@ async fn a_replacement_the_store_will_not_take_is_refused_before_any_file_is_wri
 #[tokio::test]
 async fn an_adapter_the_new_key_cannot_be_handed_to_is_named_as_not_reached() {
     let (ctx, _) = installed("seeded-replaced-unhanded").await;
-    let upstream = stack_of(&ctx).join("config/komga-adapter/upstream.json");
+    let upstream = stack_of(&ctx).join("config/kiosk-adapter/upstream.json");
     let _ = std::fs::remove_file(&upstream);
     let _ = std::fs::create_dir_all(upstream.join("held"));
 
     let rotated = rotating(&ctx).await;
     assert!(
         matches!(
-            reach(rotated.as_ref(), "komga-adapter"),
+            reach(rotated.as_ref(), "kiosk-adapter"),
             Some(Reach::Failed { .. })
         ),
         "{rotated:?}"
@@ -439,7 +439,7 @@ async fn a_plugin_whose_key_was_replaced_twice_is_removed_leaving_no_value_of_it
     let (ctx, before, after) = replaced("seeded-replaced-twice-removed").await;
     assert_ne!(after, before);
 
-    let removed = removing(&ctx, "komga").await;
+    let removed = removing(&ctx, "kiosk").await;
 
     assert!(removed.is_ok(), "{removed:?}");
     assert_eq!(minted(&ctx), None);
@@ -451,7 +451,7 @@ async fn a_plugin_whose_key_was_replaced_twice_is_removed_leaving_no_value_of_it
         .map(|one| one.went_back.left)
         .unwrap_or_default();
     assert!(
-        left.iter().all(|one| one.target != "komga:upstream-key"),
+        left.iter().all(|one| one.target != "kiosk:upstream-key"),
         "{left:?}"
     );
     assert!(!starting_of(&ctx).exists());
@@ -464,15 +464,15 @@ async fn a_plugin_whose_service_wrote_its_settings_since_a_replacement_is_remove
     let since = format!("{}  theme: dark\n", read(&starting_of(&ctx)));
     let _ = std::fs::write(starting_of(&ctx), since);
 
-    let own = stack_of(&ctx).join("config/komga/database.sqlite");
+    let own = stack_of(&ctx).join("config/kiosk/database.sqlite");
     let _ = std::fs::write(&own, "theirs");
 
     let mut reading = ctx.clone();
     reading.dry_run = true;
-    let said = removal(removing(&reading, "komga").await)
+    let said = removal(removing(&reading, "kiosk").await)
         .map(|one| one.went_back.reversed)
         .unwrap_or_default();
-    let removed = removing(&ctx, "komga").await;
+    let removed = removing(&ctx, "kiosk").await;
 
     assert!(
         said.iter().any(
@@ -489,7 +489,7 @@ async fn a_plugin_whose_service_wrote_its_settings_since_a_replacement_is_remove
     assert!(
         back.noted
             .iter()
-            .any(|one| one.target.ends_with("config/komga")),
+            .any(|one| one.target.ends_with("config/kiosk")),
         "what the service wrote itself is not named: {:?}",
         back.noted
     );
@@ -511,7 +511,7 @@ async fn a_removal_leaves_a_file_that_stays_as_the_replacement_wrote_it() {
     let after = minted(&ctx).unwrap_or_default();
     assert_eq!(read(&standing), settled(&after));
 
-    let removed = removing(&ctx, "komga").await;
+    let removed = removing(&ctx, "kiosk").await;
 
     assert!(removed.is_ok(), "{removed:?}");
     assert_eq!(minted(&ctx), None);
@@ -531,7 +531,7 @@ async fn a_removal_is_refused_over_a_file_that_stays_and_was_written_since_a_rep
     let since = settled("chosen-since");
     let _ = std::fs::write(&standing, &since);
 
-    let refused = removing(&ctx, "komga").await.err();
+    let refused = removing(&ctx, "kiosk").await.err();
 
     assert!(
         refused.is_some_and(|problem| problem
@@ -551,7 +551,7 @@ async fn a_replacement_records_the_settings_file_it_wrote_by_a_checksum_alone() 
         seeded_in(&ctx).map(|change| change.kind),
         Some(crate::journal::Kind::Seeded {
             path,
-            plugin: "komga".to_owned(),
+            plugin: "kiosk".to_owned(),
             secret: "upstream-key".to_owned(),
             written: crate::materialised::checksum(settled(&after).as_bytes()),
         })
@@ -575,7 +575,7 @@ async fn a_replacement_put_back_writes_the_old_key_back_where_the_service_keeps_
     assert_eq!(minted(&ctx), Some(before.clone()));
     assert_eq!(read(&starting_of(&ctx)), settled(&before));
     assert_eq!(
-        read(&stack_of(&ctx).join("config/komga-adapter/upstream.json")),
+        read(&stack_of(&ctx).join("config/kiosk-adapter/upstream.json")),
         format!(r#"{{"api_key":"{before}"}}"#)
     );
 }
@@ -665,8 +665,8 @@ async fn a_settings_file_that_cannot_be_written_back_is_named_putting_it_back() 
 #[tokio::test]
 async fn a_settings_file_no_longer_among_the_kept_starting_files_is_named_putting_it_back() {
     let (ctx, _, after) = replaced("seeded-reseeded-dropped").await;
-    let kept = crate::app::plugins::kept::root(&ctx, "komga").unwrap_or_default();
-    assert!(std::fs::remove_file(kept.join("config/komga/application.yml")).is_ok());
+    let kept = crate::app::plugins::kept::root(&ctx, "kiosk").unwrap_or_default();
+    assert!(std::fs::remove_file(kept.join("config/kiosk/application.yml")).is_ok());
 
     let run = seeded_in(&ctx).map(|change| change.at);
     let refused =
@@ -688,10 +688,10 @@ async fn a_settings_file_no_longer_among_the_kept_starting_files_is_named_puttin
 #[tokio::test]
 async fn a_settings_file_whose_kept_starting_files_cannot_be_read_is_named_putting_it_back() {
     let (ctx, _, after) = replaced("seeded-reseeded-unkept").await;
-    let kept = crate::app::plugins::kept::root(&ctx, "komga").unwrap_or_default();
+    let kept = crate::app::plugins::kept::root(&ctx, "kiosk").unwrap_or_default();
     let _ = std::os::unix::fs::symlink(
-        kept.join("config/komga/application.yml"),
-        kept.join("config/komga/linked.yml"),
+        kept.join("config/kiosk/application.yml"),
+        kept.join("config/kiosk/linked.yml"),
     );
 
     let run = seeded_in(&ctx).map(|change| change.at);

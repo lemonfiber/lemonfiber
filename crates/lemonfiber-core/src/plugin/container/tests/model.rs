@@ -17,7 +17,7 @@ fn with(fields: Fields) -> Placed {
 fn entry_of(text: &str) -> serde_norway::Value {
     serde_norway::from_str::<serde_norway::Value>(text)
         .ok()
-        .and_then(|document| document.get("services")?.get("komga").cloned())
+        .and_then(|document| document.get("services")?.get("kiosk").cloned())
         .unwrap_or_default()
 }
 
@@ -109,9 +109,9 @@ fn further_mounts_come_from_the_mount_tree_and_the_configuration_may_be_read_onl
         strings(&entry, "volumes"),
         [
             "./data:/data",
-            "./config/komga:/config:ro",
-            "./mounts/komga/cache:/cache",
-            "./mounts/komga/Caddyfile:/etc/caddy/Caddyfile:ro",
+            "./config/kiosk:/config:ro",
+            "./mounts/kiosk/cache:/cache",
+            "./mounts/kiosk/Caddyfile:/etc/caddy/Caddyfile:ro",
         ]
     );
     assert_eq!(strings(&entry, "tmpfs"), ["/tmp:mode=1777"]);
@@ -132,13 +132,13 @@ fn a_page_is_handed_its_pictures_read_only_where_they_may_land() {
         mounted("/app/public/icons"),
         [
             "./data:/data",
-            "./config/komga:/config",
-            "./mounts/komga/pictures:/app/public/icons:ro",
+            "./config/kiosk:/config",
+            "./mounts/kiosk/pictures:/app/public/icons:ro",
         ]
     );
     assert_eq!(
         mounted("/data/icons"),
-        ["./data:/data", "./config/komga:/config"]
+        ["./data:/data", "./config/kiosk:/config"]
     );
 }
 
@@ -153,20 +153,20 @@ fn an_adapter_shares_the_whole_configuration_directory_of_the_service_it_fronts(
         strings(&entry_of(&document(placed)), "volumes")
     };
     assert_eq!(
-        sharing(Some("komga-server"), "/upstream"),
+        sharing(Some("kiosk-server"), "/upstream"),
         [
             "./data:/data",
-            "./config/komga:/config",
-            "./config/komga-server:/upstream",
+            "./config/kiosk:/config",
+            "./config/kiosk-server:/upstream",
         ]
     );
     assert_eq!(
         sharing(None, "/upstream"),
-        ["./data:/data", "./config/komga:/config"]
+        ["./data:/data", "./config/kiosk:/config"]
     );
     assert_eq!(
-        sharing(Some("komga-server"), "/data/upstream"),
-        ["./data:/data", "./config/komga:/config"]
+        sharing(Some("kiosk-server"), "/data/upstream"),
+        ["./data:/data", "./config/kiosk:/config"]
     );
 }
 
@@ -176,33 +176,33 @@ fn an_adapter_configures_its_rehearsal_through_the_siblings_whole_configuration_
         let mut placed = with(Fields {
             shares_config: shares.map(str::to_owned),
             rehearsal: Some(Rehearsal {
-                service: "komga-rehearsal".to_owned(),
+                service: "kiosk-rehearsal".to_owned(),
                 at: at.to_owned(),
             }),
             ..Fields::default()
         });
-        placed.fronts = Some("komga-server".to_owned());
+        placed.fronts = Some("kiosk-server".to_owned());
         strings(&entry_of(&document(placed)), "volumes")
     };
     assert_eq!(
         rehearsing(Some("/upstream"), "/rehearsal"),
         [
             "./data:/data",
-            "./config/komga:/config",
-            "./config/komga-server:/upstream",
-            "./config/komga-rehearsal:/rehearsal",
+            "./config/kiosk:/config",
+            "./config/kiosk-server:/upstream",
+            "./config/kiosk-rehearsal:/rehearsal",
         ]
     );
     assert_eq!(
         rehearsing(None, "/rehearsal"),
-        ["./data:/data", "./config/komga:/config"]
+        ["./data:/data", "./config/kiosk:/config"]
     );
     assert_eq!(
         rehearsing(Some("/upstream"), "/data/rehearsal"),
         [
             "./data:/data",
-            "./config/komga:/config",
-            "./config/komga-server:/upstream",
+            "./config/kiosk:/config",
+            "./config/kiosk-server:/upstream",
         ]
     );
 }
@@ -215,7 +215,7 @@ fn the_data_root_is_mounted_read_only_where_a_service_asks() {
     })));
     assert_eq!(
         strings(&entry, "volumes"),
-        ["./data:/data:ro", "./config/komga:/config"]
+        ["./data:/data:ro", "./config/kiosk:/config"]
     );
 }
 
@@ -251,7 +251,7 @@ fn each_variable_is_written_as_its_kind_and_none_is_substituted() {
         (
             "SET".to_owned(),
             Value::Setting(Setting {
-                setting: "komga:mode".to_owned(),
+                setting: "kiosk:mode".to_owned(),
                 default: Constant::Flag(false),
                 recorded_with: None,
                 was: None,
@@ -271,7 +271,7 @@ fn each_variable_is_written_as_its_kind_and_none_is_substituted() {
             }),
         ),
     ]);
-    let setting = |name: &str| (name == "komga:mode").then(|| "fast".to_owned());
+    let setting = |name: &str| (name == "kiosk:mode").then(|| "fast".to_owned());
     let reading = Reading {
         setting: &setting,
         ..Reading::bare()
@@ -468,8 +468,8 @@ fn a_record_whose_paths_the_model_refuses_writes_none_of_them() {
         strings(&entry, "volumes"),
         [
             "./data:/data",
-            "./config/komga:/config",
-            "./mounts/komga/outer:/outer",
+            "./config/kiosk:/config",
+            "./mounts/kiosk/outer:/outer",
         ]
     );
     assert!(strings(&entry, "tmpfs").is_empty());
@@ -506,25 +506,25 @@ fn a_record_naming_lemonfibers_own_variables_does_not_override_them() {
 }
 
 const SECRETS_ENTRY: &str = "services:\n  \
-         komga:\n    \
-         image: ghcr.io/gotson/komga@sha256:\
+         kiosk:\n    \
+         image: ghcr.io/example/kiosk@sha256:\
          4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945\n    \
          profiles:\n    \
-         - plugin-komga\n    \
+         - plugin-kiosk\n    \
          restart: unless-stopped\n    \
          environment:\n      \
          MODE: fast$$1\n      \
          TZ: Europe/Amsterdam\n    \
          env_file:\n    \
-         - /home/op/.config/lemonfiber/env/komga.env\n    \
+         - /home/op/.config/lemonfiber/env/kiosk.env\n    \
          ports:\n    \
          - 0.0.0.0:25600:25600\n    \
          volumes:\n    \
          - ./data:/data\n    \
-         - ./config/komga:/config\n    \
+         - ./config/kiosk:/config\n    \
          networks:\n    \
-         - ask__komga__proxy.front__caddy\n    \
-         - own__komga\n    \
+         - ask__kiosk__proxy.front__caddy\n    \
+         - own__kiosk\n    \
          security_opt:\n    \
          - no-new-privileges:true\n    \
          cap_drop:\n    \
@@ -544,7 +544,7 @@ fn naming_a_secret() -> Placed {
             (
                 "MODE".to_owned(),
                 Value::Setting(Setting {
-                    setting: "komga:mode".to_owned(),
+                    setting: "kiosk:mode".to_owned(),
                     default: Constant::Text("slow".to_owned()),
                     recorded_with: None,
                     was: None,
@@ -568,7 +568,7 @@ fn naming_a_secret() -> Placed {
 
 #[test]
 fn a_service_naming_a_secret_reads_its_own_file_and_a_recorded_setting_is_written() {
-    let setting = |name: &str| (name == "komga:mode").then(|| "fast$1".to_owned());
+    let setting = |name: &str| (name == "kiosk:mode").then(|| "fast$1".to_owned());
     let file = |service: &str| {
         Some(std::path::PathBuf::from(format!(
             "/home/op/.config/lemonfiber/env/{service}.env"
@@ -587,7 +587,7 @@ fn a_service_naming_a_secret_reads_its_own_file_and_a_recorded_setting_is_writte
 
 #[test]
 fn a_service_naming_no_secret_has_no_file_and_one_naming_a_secret_has_it_held_or_not() {
-    let file = |_: &str| Some(std::path::PathBuf::from("/x/komga.env"));
+    let file = |_: &str| Some(std::path::PathBuf::from("/x/kiosk.env"));
     let reading = Reading {
         secrets_file: &file,
         ..Reading::bare()
@@ -595,7 +595,7 @@ fn a_service_naming_no_secret_has_no_file_and_one_naming_a_secret_has_it_held_or
     let plain = entry_of(&written(&installed(vec![placed()]), &reading));
     assert!(strings(&plain, "env_file").is_empty());
     let naming = entry_of(&written(&installed(vec![naming_a_secret()]), &reading));
-    assert_eq!(strings(&naming, "env_file"), ["/x/komga.env"]);
+    assert_eq!(strings(&naming, "env_file"), ["/x/kiosk.env"]);
     let nowhere = entry_of(&document(naming_a_secret()));
     assert!(strings(&nowhere, "env_file").is_empty());
 }
@@ -622,7 +622,7 @@ fn a_secret_is_read_from_the_store_unless_its_holder_lets_it_cross() {
         ..one.clone()
     };
     let crossing = |plugin: &str, of: &str| {
-        (plugin == "komga" && of == "sonarr")
+        (plugin == "kiosk" && of == "sonarr")
             .then(|| Holding::Crossing("SONARR_API_KEY".to_owned()))
     };
     let reading = Secrets {
@@ -634,7 +634,7 @@ fn a_secret_is_read_from_the_store_unless_its_holder_lets_it_cross() {
         variables(&one, &placed, &reading),
         [Variable {
             name: "KEY".to_owned(),
-            holding: Holding::Store("komga:key".to_owned()),
+            holding: Holding::Store("kiosk:key".to_owned()),
             within: None,
         }]
     );
@@ -683,7 +683,7 @@ fn a_crossing_secret_whose_holder_nothing_here_names_is_withheld_and_an_own_one_
     assert_eq!(held("sonarr"), [Holding::Withheld]);
     assert_eq!(
         held(&placed.service),
-        [Holding::Store("komga:key".to_owned())]
+        [Holding::Store("kiosk:key".to_owned())]
     );
-    assert_eq!(held("komga"), [Holding::Store("komga:key".to_owned())]);
+    assert_eq!(held("kiosk"), [Holding::Store("kiosk:key".to_owned())]);
 }

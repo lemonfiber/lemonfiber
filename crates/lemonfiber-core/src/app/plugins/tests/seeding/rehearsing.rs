@@ -11,18 +11,18 @@ use crate::credential::Settled;
 fn rehearsed() -> String {
     seeded()
         .replacen(
-            "fronts      = \"komga\"\n",
-            "fronts      = \"komga\"\nshares_config = \"/upstream\"\n\
-             rehearsal   = { service = \"komga-rehearsal\", at = \"/rehearsal\" }\n",
+            "fronts      = \"kiosk\"\n",
+            "fronts      = \"kiosk\"\nshares_config = \"/upstream\"\n\
+             rehearsal   = { service = \"kiosk-rehearsal\", at = \"/rehearsal\" }\n",
             1,
         )
         .replacen(
             "\n[[proof]]",
             r#"
 [[service]]
-id          = "komga-rehearsal"
-name        = "Komga rehearsal"
-image       = "example.invalid/komga"
+id          = "kiosk-rehearsal"
+name        = "Kiosk rehearsal"
+image       = "example.invalid/kiosk"
 digest      = "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
 tag         = "1.11.0"
 criticality = "optional"
@@ -35,7 +35,7 @@ network     = { internal = true }
 }
 
 /// Each service whose starting file names the key.
-const HOLDING: [&str; 2] = ["komga", "komga-rehearsal"];
+const HOLDING: [&str; 2] = ["kiosk", "kiosk-rehearsal"];
 
 /// Where `service` keeps its settings beneath `root`.
 fn settings_of(root: &std::path::Path, service: &str) -> PathBuf {
@@ -48,7 +48,7 @@ fn shipping(name: &str) -> lemonfiber_fixtures::scratch::Scratch {
     for service in HOLDING {
         let file = settings_of(&at, service);
         let _ = file.parent().map(std::fs::create_dir_all);
-        let _ = std::fs::write(file, "komga:\n  api-key: {{secret:upstream-key}}\n");
+        let _ = std::fs::write(file, "kiosk:\n  api-key: {{secret:upstream-key}}\n");
     }
     at
 }
@@ -76,7 +76,7 @@ fn hold(ctx: &Ctx, key: &str) {
         let file = settings_of(&stack_of(ctx), service);
         assert_eq!(
             read(&file),
-            format!("komga:\n  api-key: {key}\n"),
+            format!("kiosk:\n  api-key: {key}\n"),
             "{service}"
         );
         #[cfg(unix)]
@@ -101,7 +101,7 @@ async fn an_install_writes_the_key_into_the_rehearsals_starting_file_and_journal
     assert!(
         made_paths(&ctx)
             .iter()
-            .any(|path| path.ends_with("config/komga-rehearsal/application.yml")),
+            .any(|path| path.ends_with("config/kiosk-rehearsal/application.yml")),
         "{:?}",
         made_paths(&ctx)
     );
@@ -114,7 +114,7 @@ async fn a_replaced_key_is_written_into_the_rehearsals_starting_file_too() {
     let rotated = crate::app::credentials::credentials(
         &ctx,
         crate::app::command::Asking::Rotate {
-            credential: "komga upstream-key".to_owned(),
+            credential: "kiosk upstream-key".to_owned(),
             agreement: None,
         },
     )

@@ -13,7 +13,7 @@ fn later(name: &str, added: &str) -> lemonfiber_fixtures::scratch::Scratch {
         1,
     );
     let _ = std::fs::write(at.join(lemonfiber_bundle::MANIFEST), manifest);
-    let file = at.join("config/komga").join(added);
+    let file = at.join("config/kiosk").join(added);
     let _ = std::fs::create_dir_all(file.parent().unwrap_or(&at));
     let _ = std::fs::write(file, "added-key: {{secret:upstream-key}}\n");
     at
@@ -33,7 +33,7 @@ fn mode(at: &std::path::Path) -> Option<u32> {
 async fn refused_holding(name: &str, text: &[u8]) -> (Option<String>, String) {
     let ctx = seeding(name);
     let at = shipped(name);
-    let _ = std::fs::write(at.join("config/komga/application.yml"), text);
+    let _ = std::fs::write(at.join("config/kiosk/application.yml"), text);
     let problem = installing(&ctx, &at).await.err();
     assert_eq!(minted(&ctx), None, "{problem:?}");
     (
@@ -53,7 +53,7 @@ async fn a_starting_file_holding_a_secret_is_journalled_as_made_where_an_install
     assert!(
         made_paths(&ctx)
             .iter()
-            .any(|path| path.ends_with("config/komga/application.yml")),
+            .any(|path| path.ends_with("config/kiosk/application.yml")),
         "{:?}",
         made_paths(&ctx)
     );
@@ -70,7 +70,7 @@ async fn a_starting_file_an_update_brings_holding_a_secret_is_owners_alone_and_j
 
     let updated = updating(&ctx, &later(name, "added.yml")).await;
 
-    let added = stack_of(&ctx).join("config/komga/added.yml");
+    let added = stack_of(&ctx).join("config/kiosk/added.yml");
     assert!(
         updated
             .as_ref()
@@ -91,7 +91,7 @@ async fn a_starting_file_an_update_brings_holding_a_secret_is_owners_alone_and_j
     assert!(
         made_paths(&ctx)
             .iter()
-            .any(|path| path.ends_with("config/komga/added.yml"))
+            .any(|path| path.ends_with("config/kiosk/added.yml"))
     );
     let reshipped = updated
         .ok()
@@ -112,13 +112,13 @@ async fn an_update_asking_another_form_states_it_and_leaves_the_file_on_the_mach
     let name = "seeded-updated-reformed";
     let ctx = seeding(name);
     let _ = installing(&ctx, &shipped(name)).await;
-    let starting = stack_of(&ctx).join("config/komga/application.yml");
+    let starting = stack_of(&ctx).join("config/kiosk/application.yml");
     let before = format!("{}  remember: true\n", read(&starting));
     let _ = std::fs::write(&starting, &before);
     let at = later(name, "added.yml");
     let _ = std::fs::write(
-        at.join("config/komga/application.yml"),
-        "komga:\n  api-key: {{secret:upstream-key|pbkdf2}}\n",
+        at.join("config/kiosk/application.yml"),
+        "kiosk:\n  api-key: {{secret:upstream-key|pbkdf2}}\n",
     );
 
     let updated = updating(&ctx, &at).await;
@@ -158,7 +158,7 @@ async fn a_starting_file_an_update_would_reach_through_a_link_is_not_written() {
     let ctx = seeding(name);
     let _ = installing(&ctx, &shipped(name)).await;
     let elsewhere = lemonfiber_fixtures::scratch::Scratch::new("seeded-updated-elsewhere");
-    let _ = std::os::unix::fs::symlink(elsewhere.path(), stack_of(&ctx).join("config/komga/conf"));
+    let _ = std::os::unix::fs::symlink(elsewhere.path(), stack_of(&ctx).join("config/kiosk/conf"));
 
     let updated = updating(&ctx, &later(name, "conf/added.yml")).await;
 
@@ -179,12 +179,12 @@ async fn a_starting_file_naming_another_services_secret_or_another_form_is_refus
 {
     let (code, said) = refused_holding(
         "seeded-another-form",
-        b"komga:\n  api-key: {{secret:upstream-key|md5}}\n",
+        b"kiosk:\n  api-key: {{secret:upstream-key|md5}}\n",
     )
     .await;
     assert_eq!(code, Some(crate::error::codes::plugin::REFUSED.to_string()));
     assert!(
-        said.contains("config/komga/application.yml") && said.contains("md5"),
+        said.contains("config/kiosk/application.yml") && said.contains("md5"),
         "{said}"
     );
 
@@ -192,8 +192,8 @@ async fn a_starting_file_naming_another_services_secret_or_another_form_is_refus
     let ctx = seeding(name);
     let at = shipped(name);
     let manifest = read(&at.join(lemonfiber_bundle::MANIFEST)).replacen(
-        "of     = \"komga\"",
-        "of     = \"komga-adapter\"",
+        "of     = \"kiosk\"",
+        "of     = \"kiosk-adapter\"",
         1,
     );
     let _ = std::fs::write(at.join(lemonfiber_bundle::MANIFEST), manifest);
@@ -202,7 +202,7 @@ async fn a_starting_file_naming_another_services_secret_or_another_form_is_refus
         .and_then(|problem| problem.detail)
         .unwrap_or_default();
     assert!(
-        said.contains("config/komga/application.yml") && said.contains("upstream-key"),
+        said.contains("config/kiosk/application.yml") && said.contains("upstream-key"),
         "{said}"
     );
     assert_eq!(minted(&ctx), None);
@@ -212,13 +212,13 @@ async fn a_starting_file_naming_another_services_secret_or_another_form_is_refus
 async fn a_starting_file_naming_a_secret_that_is_not_text_is_refused_naming_the_file() {
     let (code, said) = refused_holding(
         "seeded-not-text",
-        b"komga:\n  api-key: {{secret:upstream-key}}\n\xff\n",
+        b"kiosk:\n  api-key: {{secret:upstream-key}}\n\xff\n",
     )
     .await;
 
     assert_eq!(code, Some(crate::error::codes::plugin::REFUSED.to_string()));
     assert!(
-        said.contains("config/komga/application.yml") && said.contains("not UTF-8"),
+        said.contains("config/kiosk/application.yml") && said.contains("not UTF-8"),
         "{said}"
     );
 }
@@ -228,8 +228,8 @@ async fn a_service_whose_starting_files_name_more_secrets_than_it_may_is_refused
     let ctx = seeding("seeded-crowded");
     let at = shipped("seeded-crowded");
     let nine = "{{secret:upstream-key}}\n".repeat(9);
-    let _ = std::fs::write(at.join("config/komga/application.yml"), &nine);
-    let _ = std::fs::write(at.join("config/komga/more.yml"), &nine);
+    let _ = std::fs::write(at.join("config/kiosk/application.yml"), &nine);
+    let _ = std::fs::write(at.join("config/kiosk/more.yml"), &nine);
 
     let problem = installing(&ctx, &at).await.err();
 
@@ -237,7 +237,7 @@ async fn a_service_whose_starting_files_name_more_secrets_than_it_may_is_refused
         .and_then(|problem| problem.detail)
         .unwrap_or_default();
     assert!(
-        said.contains("config/komga") && said.contains("holds 18 placeholders"),
+        said.contains("config/kiosk") && said.contains("holds 18 placeholders"),
         "{said}"
     );
     assert_eq!(minted(&ctx), None);

@@ -27,9 +27,9 @@ license     = "MIT"
 forms       = ["library"]
 
 [[service]]
-id          = "komga"
-name        = "Komga"
-image       = "example.invalid/komga"
+id          = "kiosk"
+name        = "Kiosk"
+image       = "example.invalid/kiosk"
 digest      = "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
 tag         = "1.11.0"
 port        = 25600
@@ -45,7 +45,7 @@ HOSTS = { setting = "comics:hosts", default = "", reached_at = true }
 /// A machine with [`PLUGIN`] installed.
 #[track_caller]
 fn machine(name: &str) -> Machine {
-    holding(&format!("answering-{name}"), running(&["komga"]), PLUGIN)
+    holding(&format!("answering-{name}"), running(&["kiosk"]), PLUGIN)
 }
 
 /// The addresses `machine`'s project tells the service it answers at.
@@ -53,7 +53,7 @@ fn told(machine: &Machine) -> Option<String> {
     let text = std::fs::read_to_string(&machine.document).unwrap_or_default();
     serde_norway::from_str::<serde_json::Value>(&text)
         .ok()?
-        .pointer("/services/komga/environment/HOSTS")?
+        .pointer("/services/kiosk/environment/HOSTS")?
         .as_str()
         .map(str::to_owned)
 }
@@ -78,7 +78,7 @@ async fn it_is_told_again_where_the_households_address_or_domain_changes() {
     let moved = change(agreed(&machine.ctx, "lan-host", Some("192.0.2.7")).await);
 
     assert_eq!(
-        moved.map(|change| change.regenerates.contains(&"komga".to_owned())),
+        moved.map(|change| change.regenerates.contains(&"kiosk".to_owned())),
         Some(true)
     );
     assert_eq!(
@@ -94,7 +94,7 @@ async fn it_is_told_again_where_the_households_address_or_domain_changes() {
 
     assert_eq!(
         told(&machine).as_deref(),
-        Some("localhost:25600,192.0.2.7:25600,komga.home.arpa")
+        Some("localhost:25600,192.0.2.7:25600,kiosk.home.arpa")
     );
 }
 
@@ -202,7 +202,7 @@ async fn it_is_listed_among_what_reads_the_households_address_and_domain() {
             read.is_some_and(|read| read
                 .readers
                 .iter()
-                .any(|one| one.service == "komga" && one.variable == "HOSTS")),
+                .any(|one| one.service == "kiosk" && one.variable == "HOSTS")),
             "{name}"
         );
     }
@@ -212,7 +212,7 @@ async fn it_is_listed_among_what_reads_the_households_address_and_domain() {
 #[tokio::test]
 async fn a_service_reached_by_its_name_alone_is_told_that_name_and_this_machine() {
     let proxied = PLUGIN.replace(r#"= "lan""#, r#"= "proxied""#);
-    let machine = holding("answering-proxied", running(&["komga"]), &proxied);
+    let machine = holding("answering-proxied", running(&["kiosk"]), &proxied);
 
     assert!(
         agreed(&machine.ctx, "lan-host", Some("192.0.2.7"))
@@ -227,7 +227,7 @@ async fn a_service_reached_by_its_name_alone_is_told_that_name_and_this_machine(
 
     assert_eq!(
         told(&machine).as_deref(),
-        Some("localhost:25600,komga.home.arpa")
+        Some("localhost:25600,kiosk.home.arpa")
     );
 }
 
@@ -237,7 +237,7 @@ async fn a_service_the_proxy_publishes_is_told_the_port_it_publishes_for_it() {
         "{PLUGIN}\n[service.egress]\nread_at = \"1.11.0\"\nhosts = [{{ host = \"api.pixhost.to\", \
          read_from = [\"src/shots.ts:8\"] }}]\n"
     );
-    let machine = holding("answering-carried", running(&["komga"]), &carried);
+    let machine = holding("answering-carried", running(&["kiosk"]), &carried);
 
     assert!(
         agreed(&machine.ctx, "lan-host", Some("192.0.2.7"))

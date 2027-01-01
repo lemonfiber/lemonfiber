@@ -27,7 +27,7 @@ async fn installed_with(
     named: &str,
     signer_signs: bool,
 ) -> Result<Installs, Box<crate::error::Problem>> {
-    let payload = r#"{"critical":{"identity":{"docker-reference":"example.invalid/komga"},"image":{"docker-manifest-digest":"sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"},"type":"cosign container image signature"},"optional":null}"#
+    let payload = r#"{"critical":{"identity":{"docker-reference":"example.invalid/kiosk"},"image":{"docker-manifest-digest":"sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"},"type":"cosign container image signature"},"optional":null}"#
         .to_owned();
     let (pem, signature) = signing_key(&payload).unwrap_or_default();
     let (_, other) = signing_key(&payload).unwrap_or_default();
@@ -90,7 +90,7 @@ async fn an_image_signed_by_another_key_than_the_operator_names_refuses_the_inst
 #[tokio::test]
 async fn an_unproven_image_is_read_back_from_the_record_as_unproven() {
     let image = lemonfiber_ports::registry::Image {
-        repository: "example.invalid/komga".to_owned(),
+        repository: "example.invalid/kiosk".to_owned(),
         digest: "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
             .to_owned(),
     };
@@ -158,7 +158,7 @@ async fn an_unproven_image_is_read_back_from_the_record_as_unproven() {
             .unwrap_or_default();
         assert_eq!(
             images,
-            vec![("komga".to_owned(), "unproven", true)],
+            vec![("kiosk".to_owned(), "unproven", true)],
             "{named}: {read:?}"
         );
     }

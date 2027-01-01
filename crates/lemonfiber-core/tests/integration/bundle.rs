@@ -158,12 +158,12 @@ fn beside(name: &str, register: &str) -> lemonfiber_fixtures::scratch::Scratch {
 #[tokio::test]
 async fn a_bundle_names_each_installed_plugin_and_withholds_its_own_configuration() {
     let register = r#"{"installed": [{
-        "plugin": "komga",
+        "plugin": "kiosk",
         "version": "1.2.0",
-        "from": "https://github.com/example/plugin-komga",
+        "from": "https://github.com/example/plugin-kiosk",
         "services": [{
-            "service": "komga",
-            "image": "docker.io/gotson/komga",
+            "service": "kiosk",
+            "image": "docker.io/example/kiosk",
             "digest": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
             "tag": "1.11.0",
             "config_path": "/config",
@@ -174,7 +174,7 @@ async fn a_bundle_names_each_installed_plugin_and_withholds_its_own_configuratio
     let context = ctx_at(
         Source::External(project()),
         true,
-        Some("PUID=1000\nPLUGIN_KOMGA_KOMGA_API_KEY=held-by-the-plugin"),
+        Some("PUID=1000\nPLUGIN_KIOSK_KIOSK_API_KEY=held-by-the-plugin"),
         env.to_path_buf(),
     );
 
@@ -192,7 +192,7 @@ async fn a_bundle_names_each_installed_plugin_and_withholds_its_own_configuratio
 
     let plugins = body("plugins.txt");
     assert!(
-        plugins.contains("komga 1.2.0, from https://github.com/example/plugin-komga, not reviewed"),
+        plugins.contains("kiosk 1.2.0, from https://github.com/example/plugin-kiosk, not reviewed"),
         "{plugins}"
     );
     assert!(
@@ -201,7 +201,7 @@ async fn a_bundle_names_each_installed_plugin_and_withholds_its_own_configuratio
     );
     let configuration = body("configuration.env");
     assert!(configuration.contains("PUID=1000"), "{configuration}");
-    assert!(!configuration.contains("PLUGIN_KOMGA"), "{configuration}");
+    assert!(!configuration.contains("PLUGIN_KIOSK"), "{configuration}");
 }
 
 #[tokio::test]

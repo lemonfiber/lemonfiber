@@ -24,7 +24,7 @@ fn no_offer_is_the_reading_and_acts_on_nothing() {
     let ctx = crate::test_support::a_context().build();
     let consent = Consent::default();
     assert!(matches!(
-        acting(&ctx, &consent, "komga", &standing(), &INSTALLING, &["a@b"]),
+        acting(&ctx, &consent, "kiosk", &standing(), &INSTALLING, &["a@b"]),
         Ok(false)
     ));
 }
@@ -39,14 +39,14 @@ fn the_offer_standing_with_every_pair_approved_acts_and_a_rehearsal_does_not() {
     };
     let ctx = crate::test_support::a_context().build();
     assert!(matches!(
-        acting(&ctx, &consent, "komga", &standing(), &INSTALLING, &["a@b"]),
+        acting(&ctx, &consent, "kiosk", &standing(), &INSTALLING, &["a@b"]),
         Ok(true)
     ));
     assert!(matches!(
         acting(
             &ctx.rehearsing(),
             &consent,
-            "komga",
+            "kiosk",
             &standing(),
             &INSTALLING,
             &["a@b"]
@@ -71,7 +71,7 @@ fn an_offer_that_moved_is_refused_naming_only_the_part_that_did() {
         declined: Vec::new(),
         inputs: crate::app::plugins::Inputs::default(),
     };
-    let result = acting(&ctx, &consent, "komga", &standing(), &INSTALLING, &["a@b"]);
+    let result = acting(&ctx, &consent, "kiosk", &standing(), &INSTALLING, &["a@b"]);
     assert_eq!(refused(&result), Some("PLUGIN-25"));
     let problem = result.err();
     assert_eq!(problem.as_ref().map(|problem| problem.status()), Some(400));
@@ -90,7 +90,7 @@ fn a_pair_not_approved_is_refused_by_name() {
         declined: Vec::new(),
         inputs: crate::app::plugins::Inputs::default(),
     };
-    let result = acting(&ctx, &consent, "komga", &standing(), &INSTALLING, &["a@b"]);
+    let result = acting(&ctx, &consent, "kiosk", &standing(), &INSTALLING, &["a@b"]);
     assert_eq!(refused(&result), Some("PLUGIN-26"));
     assert!(
         result
@@ -109,7 +109,7 @@ fn an_approval_of_a_pair_nothing_carries_is_refused() {
         declined: Vec::new(),
         inputs: crate::app::plugins::Inputs::default(),
     };
-    let result = acting(&ctx, &consent, "komga", &standing(), &INSTALLING, &["a@b"]);
+    let result = acting(&ctx, &consent, "kiosk", &standing(), &INSTALLING, &["a@b"]);
     assert_eq!(refused(&result), Some("PLUGIN-26"));
     assert!(
         result
@@ -137,7 +137,7 @@ fn an_approval_of_a_pair_inside_the_stack_is_refused_as_one_nothing_asks_for() {
         on: lemonfiber_plugin::On::Install,
         inputs: Vec::new(),
         steps: Vec::new(),
-        pairs: vec![pair("komga", false), pair("meta.example.org", true)],
+        pairs: vec![pair("kiosk", false), pair("meta.example.org", true)],
     }];
     let asked = crate::plugin::Recipe::approvals(&recipes);
     assert_eq!(asked, ["token@meta.example.org"]);
@@ -147,17 +147,17 @@ fn an_approval_of_a_pair_inside_the_stack_is_refused_as_one_nothing_asks_for() {
         agreement: Some(standing()),
         approved: vec![
             "token@meta.example.org".to_owned(),
-            "token@komga".to_owned(),
+            "token@kiosk".to_owned(),
         ],
         declined: Vec::new(),
         inputs: crate::app::plugins::Inputs::default(),
     };
-    let result = acting(&ctx, &consent, "komga", &standing(), &INSTALLING, &asked);
+    let result = acting(&ctx, &consent, "kiosk", &standing(), &INSTALLING, &asked);
     assert_eq!(refused(&result), Some("PLUGIN-26"));
     assert!(
         result
             .err()
-            .is_some_and(|problem| problem.summary.contains("token@komga"))
+            .is_some_and(|problem| problem.summary.contains("token@kiosk"))
     );
 }
 
@@ -172,7 +172,7 @@ fn a_stray_approval_is_repeated_with_nothing_a_terminal_obeys() {
         declined: Vec::new(),
         inputs: crate::app::plugins::Inputs::default(),
     };
-    let result = acting(&ctx, &consent, "komga", &standing(), &INSTALLING, &["a@b"]);
+    let result = acting(&ctx, &consent, "kiosk", &standing(), &INSTALLING, &["a@b"]);
     assert!(result.err().is_some_and(|problem| {
         problem.summary.contains("token[2J@elsewhere") && !problem.summary.contains('\u{1b}')
     }));
@@ -183,7 +183,7 @@ fn a_stray_approval_is_repeated_with_nothing_a_terminal_obeys() {
 /// offer.
 #[test]
 fn the_plugin_is_sealed_over_the_bytes_that_were_read() {
-    let would = crate::test_support::an_installed("komga", Vec::new());
+    let would = crate::test_support::an_installed("kiosk", Vec::new());
     let offer = super::installing("aaaa", &would, &[], &Standing::default());
     let plugin = offer.split('-').next().unwrap_or_default();
     assert_eq!(plugin.len(), 32, "{offer}");
@@ -196,11 +196,11 @@ fn the_plugin_is_sealed_over_the_bytes_that_were_read() {
 /// where it was.
 #[test]
 fn what_the_registry_said_of_the_images_does_not_move_the_offer() {
-    let would = crate::test_support::an_installed("komga", Vec::new());
+    let would = crate::test_support::an_installed("kiosk", Vec::new());
     let answered = crate::plugin::Installed {
         images: vec![crate::plugin::Vouch {
-            service: "komga".to_owned(),
-            image: "example.invalid/komga".to_owned(),
+            service: "kiosk".to_owned(),
+            image: "example.invalid/kiosk".to_owned(),
             digest: "sha256:4f53".to_owned(),
             held: crate::plugin::Provenance::Unproven {
                 why: "the registry could not be reached".to_owned(),
@@ -218,13 +218,13 @@ fn what_the_registry_said_of_the_images_does_not_move_the_offer() {
 
 #[test]
 fn an_install_or_update_whose_asks_moved_is_refused_naming_that_part_alone() {
-    let would = crate::test_support::an_installed("komga", Vec::new());
+    let would = crate::test_support::an_installed("kiosk", Vec::new());
     let was = Standing::default();
     let asking = Standing {
         asks: vec![crate::wiring::Wired {
-            by: "komga".to_owned(),
+            by: "kiosk".to_owned(),
             origin: crate::origin::Origin::Plugin {
-                named: "komga".to_owned(),
+                named: "kiosk".to_owned(),
             },
             reaches: crate::wiring::Reaches::Asked {
                 native: None,
@@ -254,7 +254,7 @@ fn an_install_or_update_whose_asks_moved_is_refused_naming_that_part_alone() {
 
 #[test]
 fn an_install_or_update_that_would_start_others_again_is_refused_naming_that_part_alone() {
-    let would = crate::test_support::an_installed("komga", Vec::new());
+    let would = crate::test_support::an_installed("kiosk", Vec::new());
     let was = Standing::default();
     let more = Standing {
         restarts: vec!["guard".to_owned()],
@@ -343,7 +343,7 @@ fn each_credential_named_is_approved_or_declined_and_never_both() {
 fn an_act_naming_no_credential_takes_no_decline() {
     let ctx = crate::test_support::a_context().build();
     let consent = answering(&["a@b"], &["SONARR_API_KEY@comics"]);
-    let result = acting(&ctx, &consent, "komga", &standing(), &INSTALLING, &["a@b"]);
+    let result = acting(&ctx, &consent, "kiosk", &standing(), &INSTALLING, &["a@b"]);
     assert_eq!(refused(&result), Some("PLUGIN-26"));
 }
 
@@ -372,7 +372,7 @@ fn a_grant_the_reading_names_is_decided_by_its_setting_and_its_plugin() {
 
 #[test]
 fn an_offer_moves_with_who_fills_a_capability_and_not_with_whether_that_one_runs() {
-    let would = crate::test_support::an_installed("komga", Vec::new());
+    let would = crate::test_support::an_installed("kiosk", Vec::new());
     let named = |service: &str| crate::wiring::Candidate {
         service: service.to_owned(),
         called: service.to_owned(),
@@ -380,7 +380,7 @@ fn an_offer_moves_with_who_fills_a_capability_and_not_with_whether_that_one_runs
     let behind = |filler: &str, running: Option<bool>| Standing {
         idle: vec![crate::wiring::StandingBy {
             capability: "proxy.front".to_owned(),
-            candidate: named("komga"),
+            candidate: named("kiosk"),
             filler: named(filler),
             running,
         }],

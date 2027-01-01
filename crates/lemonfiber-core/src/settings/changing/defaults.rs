@@ -24,7 +24,7 @@ fn read_by(readers: Vec<Reader>) -> Readers {
 #[test]
 fn readers_that_agree_declare_one_default() {
     let readers = read_by(vec![
-        reader("komga", Some("slow"), true),
+        reader("kiosk", Some("slow"), true),
         reader("worker", Some("slow"), true),
         reader("idle", Some("fast"), false),
     ]);
@@ -40,7 +40,7 @@ fn readers_that_agree_declare_one_default() {
 #[test]
 fn readers_that_differ_are_each_named_with_whether_they_are_met() {
     let readers = read_by(vec![
-        reader("komga", Some("slow"), true),
+        reader("kiosk", Some("slow"), true),
         reader("worker", Some(""), true),
         reader("idle", None, false),
     ]);
@@ -50,7 +50,7 @@ fn readers_that_differ_are_each_named_with_whether_they_are_met() {
         SettingDefault::PerReader {
             readers: vec![
                 ReaderDefault {
-                    service: "komga".to_owned(),
+                    service: "kiosk".to_owned(),
                     variable: "MODE".to_owned(),
                     default: Some("slow".to_owned()),
                     met: true,
@@ -76,8 +76,8 @@ fn readers_that_differ_are_each_named_with_whether_they_are_met() {
 fn with_nothing_declared_or_nobody_met_there_is_no_default() {
     for readers in [
         Vec::new(),
-        vec![reader("komga", None, true)],
-        vec![reader("komga", Some("slow"), false)],
+        vec![reader("kiosk", None, true)],
+        vec![reader("kiosk", Some("slow"), false)],
     ] {
         assert_eq!(
             fallback("comics:mode", &read_by(readers)),

@@ -13,7 +13,7 @@ async fn an_adapter_declaring_what_no_guard_could_enforce_is_not_installed() {
     };
     let ctx = declaring_as(
         name,
-        &[("komga-adapter", "127.0.0.1", 8080)],
+        &[("kiosk-adapter", "127.0.0.1", 8080)],
         (
             &about(r#"["media.serve@1"]"#, UPSTREAM),
             lemonfiber_fixtures::http::Answer::reply(401, ""),
@@ -59,8 +59,8 @@ async fn an_adapter_with_no_declaration_to_offer_is_installed() {
     let name = "adapter-undeclared";
     let mut ctx = proving(name, Arc::new(Recording::answering(Ok(spoke("")))), http);
     ctx.seams.engine = Arc::new(
-        Reporting::holding(&["komga-adapter"], Lifecycle::Running, Health::Healthy)
-            .publishing(&[("komga-adapter", "127.0.0.1", 8080)]),
+        Reporting::holding(&["kiosk-adapter"], Lifecycle::Running, Health::Healthy)
+            .publishing(&[("kiosk-adapter", "127.0.0.1", 8080)]),
     );
     let verdicts = verdicts(installing(&ctx, &source(name, &speaking())).await);
     assert_eq!(

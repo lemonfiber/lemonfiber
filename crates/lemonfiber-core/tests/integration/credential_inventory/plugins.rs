@@ -27,7 +27,7 @@ async fn a_plugins_secret_is_listed_as_the_plugins_and_as_held_by_nothing() {
     );
     assert_eq!(
         line.map(|one| one.consumers.clone()),
-        Some(vec!["komga".to_owned()])
+        Some(vec!["kiosk".to_owned()])
     );
     assert!(
         inventory
@@ -150,7 +150,7 @@ async fn a_captured_plugin_secret_is_read_from_the_secret_store() {
 async fn a_crossing_secret_is_read_from_its_holder_and_never_kept() {
     let env = beside(
         "plugincrossing",
-        &WITH_A_SECRET.replace(r#""of": "komga""#, r#""of": "sonarr""#),
+        &WITH_A_SECRET.replace(r#""of": "kiosk""#, r#""of": "sonarr""#),
     );
     let absent = asked(
         &ctx(env.to_path_buf(), Files::empty(), silent()),
@@ -183,7 +183,7 @@ async fn a_crossing_secret_is_read_from_its_holder_and_never_kept() {
 async fn a_minted_plugin_secret_is_lemonfibers_and_rotating_it_holds_a_new_one() {
     let env = beside(
         "pluginminted",
-        &WITH_A_SECRET.replace(r#""of": "komga","#, r#""of": "komga", "minted": true,"#),
+        &WITH_A_SECRET.replace(r#""of": "kiosk","#, r#""of": "kiosk", "minted": true,"#),
     );
     let mut ctx = ctx(env.to_path_buf(), Files::empty(), silent());
     ctx.seams.engine = std::sync::Arc::new(lemonfiber_fixtures::support::Reporting::holding(
@@ -256,7 +256,7 @@ const GRANTED: &str = "LIBRARY_CURATE_TV_API_KEY";
 /// nothing.
 fn waiting() -> String {
     WITH_A_SECRET.replace(
-        r#""of": "komga""#,
+        r#""of": "kiosk""#,
         r#""of": "sonarr", "for": "media.serve""#,
     )
 }

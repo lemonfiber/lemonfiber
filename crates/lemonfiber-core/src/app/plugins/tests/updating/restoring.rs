@@ -26,13 +26,13 @@ const BACKED_UP: &str = "held by the backup";
 /// everything beside it.
 fn stopped(ctx: Ctx, change: impl FnOnce(&mut FakeArchive)) -> (Ctx, PathBuf) {
     let archive = record_of(&ctx).with_file_name("whole-backup");
-    let service = archive.join("services/komga");
+    let service = archive.join("services/kiosk");
     assert!(std::fs::create_dir_all(&service).is_ok());
     assert!(std::fs::write(service.join("database.sqlite"), BACKED_UP).is_ok());
     let mut ctx = archived(ctx, change);
     ctx.settings.data_root = Some(PathBuf::from("/srv/media"));
     ctx.seams.engine = Arc::new(Reporting::holding(
-        &["komga"],
+        &["kiosk"],
         Lifecycle::Exited,
         Health::None,
     ));
@@ -55,7 +55,7 @@ async fn restored(ctx: &Ctx, from: PathBuf) -> Result<Restoration, Box<Problem>>
 /// Whether the one thing kept beneath `ctx`'s root is what a restore set aside.
 fn set_aside(ctx: &Ctx) -> bool {
     let kept = kept(ctx);
-    kept.len() == 1 && kept.iter().all(|one| one.starts_with("komga.left-"))
+    kept.len() == 1 && kept.iter().all(|one| one.starts_with("kiosk.left-"))
 }
 
 /// A restore of everything goes ahead over an update that cannot be put back, its record there
@@ -77,7 +77,7 @@ async fn the_next_command_leaves_what_a_whole_restore_put_back_alone() {
         assert!(
             aside
                 .iter()
-                .all(|one| one.plugin == "komga"
+                .all(|one| one.plugin == "kiosk"
                     && PathBuf::from(&one.at).join("about.json").exists()),
             "{aside:?}"
         );
@@ -88,7 +88,7 @@ async fn the_next_command_leaves_what_a_whole_restore_put_back_alone() {
         let heard = Arc::new(Heard::default());
         next.narrator = heard.clone();
         next.seams.engine = Arc::new(Reporting::holding(
-            &["komga"],
+            &["kiosk"],
             Lifecycle::Running,
             Health::Healthy,
         ));
@@ -122,13 +122,13 @@ async fn the_next_command_leaves_what_a_whole_restore_put_back_alone() {
 async fn a_restore_that_does_not_land_leaves_what_was_kept_where_it_is() {
     let (mut ctx, archive) = stopped(stuck("restored-refused").await, |_| ());
     ctx.seams.engine = Arc::new(Reporting::holding(
-        &["komga"],
+        &["kiosk"],
         Lifecycle::Running,
         Health::Healthy,
     ));
     let refused = restored(&ctx, archive).await.err();
-    assert!(refused.is_some_and(|why| !why.meaning.contains("komga.coming")));
-    assert_eq!(kept(&ctx), vec!["komga.coming"]);
+    assert!(refused.is_some_and(|why| !why.meaning.contains("kiosk.coming")));
+    assert_eq!(kept(&ctx), vec!["kiosk.coming"]);
 
     let (ctx, archive) = stopped(stuck("restored-half").await, |vault| {
         vault.extract = Err(Fault {
@@ -143,10 +143,10 @@ async fn a_restore_that_does_not_land_leaves_what_was_kept_where_it_is() {
             .is_some_and(|why| why.meaning.contains("restore again")
                 && why
                     .meaning
-                    .contains(&root(&ctx).join("komga.coming").display().to_string())),
+                    .contains(&root(&ctx).join("kiosk.coming").display().to_string())),
         "{failed:?}"
     );
-    assert_eq!(kept(&ctx), vec!["komga.coming"]);
+    assert_eq!(kept(&ctx), vec!["kiosk.coming"]);
 }
 
 /// Where what was kept cannot be moved away, the restore says so rather than leaving the next
@@ -192,7 +192,7 @@ async fn a_restore_of_one_service_waits_for_the_update_to_be_settled() {
         Some("UPDATE-7")
     );
     assert!(!vault.extractions().contains(&archive));
-    assert_eq!(kept(&ctx), vec!["komga.coming"]);
+    assert_eq!(kept(&ctx), vec!["kiosk.coming"]);
     assert_ne!(held(&ctx).as_deref(), Some(EARLIER));
 }
 
@@ -214,7 +214,7 @@ async fn a_version_whose_update_the_record_no_longer_holds_is_kept_no_longer() {
             unreachable!("the update is on the record")
         };
         aside::swept(&ctx);
-        assert_eq!(kept(&ctx), vec!["komga"], "{name}");
+        assert_eq!(kept(&ctx), vec!["kiosk"], "{name}");
 
         untold(&ctx);
 

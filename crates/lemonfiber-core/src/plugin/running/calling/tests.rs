@@ -28,7 +28,7 @@ fn values() -> BTreeMap<String, String> {
 /// A recipe whose pairs carry every value of [`values`] to each destination these tests
 /// call, and whose `key` is the credential lemonfiber holds for `sonarr`.
 fn paired() -> Recipe {
-    let pairs: String = ["komga", "plex.tv", "sonarr", "radarr"]
+    let pairs: String = ["kiosk", "plex.tv", "sonarr", "radarr"]
         .iter()
         .flat_map(|to| {
             ["token", "code", "key"]
@@ -69,7 +69,7 @@ fn made(
 #[test]
 fn a_service_in_the_stack_is_called_on_this_machine_at_the_port_it_publishes() {
     let built = made(
-        &call("POST", "komga", "/api/v1/login"),
+        &call("POST", "kiosk", "/api/v1/login"),
         Whither::Stack(25600),
         &values(),
     );
@@ -98,7 +98,7 @@ fn a_host_outside_is_called_over_https_by_its_name() {
 
 #[test]
 fn a_header_and_a_body_carry_a_value_as_it_is() {
-    let mut written = call("POST", "komga", "/x");
+    let mut written = call("POST", "kiosk", "/x");
     written.headers = Some(BTreeMap::from([(
         "Authorization".to_owned(),
         "Bearer {{token}}".to_owned(),
@@ -134,7 +134,7 @@ fn a_query_value_carries_a_value_percent_encoded() {
 /// what was put in is said to be carried.
 #[test]
 fn a_substitution_nothing_holds_is_carried_as_it_was_written() {
-    let mut written = call("POST", "komga", "/x?a={{gone}}");
+    let mut written = call("POST", "kiosk", "/x?a={{gone}}");
     written.body = Some("{{missing}} and {{token}} and {{open".to_owned());
     let recipe = paired();
     let built = request(
@@ -156,7 +156,7 @@ fn a_substitution_nothing_holds_is_carried_as_it_was_written() {
 #[test]
 fn a_method_the_port_cannot_carry_makes_no_request() {
     assert_eq!(
-        made(&call("TRACE", "komga", "/x"), Whither::Stack(1), &values()),
+        made(&call("TRACE", "kiosk", "/x"), Whither::Stack(1), &values()),
         Err(Unbuilt::Method)
     );
 }

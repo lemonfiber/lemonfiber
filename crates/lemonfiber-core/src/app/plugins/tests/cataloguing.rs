@@ -10,7 +10,7 @@ use crate::plugin::catalogue::signing::Signing;
 use crate::ports::http::{Request, Response};
 
 /// Where the catalogue registers the plugin, and the commit of it that was reviewed.
-const ORIGIN: &str = "https://github.com/lemonfiber/plugin-komga";
+const ORIGIN: &str = "https://github.com/lemonfiber/plugin-kiosk";
 const REVIEWED: &str = "8fa05ba718f70624f2c122f8c0371d47e6c90d0e";
 
 /// The digest of a manifest, as an index names one.
@@ -21,7 +21,7 @@ fn digest_of(manifest: &str) -> String {
     format!("sha256:{taken}")
 }
 
-/// An index registering komga at `revision`, with the digest of `manifest`, as the
+/// An index registering kiosk at `revision`, with the digest of `manifest`, as the
 /// catalogue's first release.
 fn index(revision: &str, manifest: &str) -> String {
     released(1, revision, manifest)
@@ -30,7 +30,7 @@ fn index(revision: &str, manifest: &str) -> String {
 /// The same, as the catalogue release numbered `serial`.
 fn released(serial: u64, revision: &str, manifest: &str) -> String {
     format!(
-        "{{\n  \"plugins\": [\n    {{\n      \"id\": \"komga\",\n      \"manifest\": \"{}\",\n      \
+        "{{\n  \"plugins\": [\n    {{\n      \"id\": \"kiosk\",\n      \"manifest\": \"{}\",\n      \
          \"origin\": \"{ORIGIN}\",\n      \"revision\": \"{revision}\"\n    }}\n  ],\n  \
          \"schema\": 1,\n  \"serial\": {serial}\n}}\n",
         digest_of(manifest)
@@ -92,7 +92,7 @@ async fn a_name_is_installed_at_what_the_signed_index_reviewed() {
         );
 
         let installed =
-            report(by_name(&ctx, "komga").await).and_then(|one| one.installed.first().cloned());
+            report(by_name(&ctx, "kiosk").await).and_then(|one| one.installed.first().cloned());
 
         assert_eq!(
             installed.as_ref().map(|one| (
@@ -137,7 +137,7 @@ async fn an_index_that_does_not_verify_resolves_nothing() {
         ] {
             let (ctx, serving) = cataloguing(name, release(&listed, signature), key);
 
-            assert_eq!(refusal(by_name(&ctx, "komga").await), "PLUGIN-20", "{name}");
+            assert_eq!(refusal(by_name(&ctx, "kiosk").await), "PLUGIN-20", "{name}");
             assert!(serving.asked().is_empty(), "{name}: {:?}", serving.asked());
             assert_eq!(counted(reading(&ctx).await), Some(0), "{name}");
         }
@@ -174,7 +174,7 @@ async fn a_name_the_index_does_not_pin_is_refused() {
             release(&floating, Some(signing.signed(&floating))),
             signing.key(),
         );
-        assert_eq!(refusal(by_name(&ctx, "komga").await), "PLUGIN-21");
+        assert_eq!(refusal(by_name(&ctx, "kiosk").await), "PLUGIN-21");
         assert!(serving.asked().is_empty(), "{:?}", serving.asked());
     }
 }
@@ -192,7 +192,7 @@ async fn an_unreadable_index_or_an_unfetchable_signature_resolves_nothing() {
             release(&later, Some(signing.signed(&later))),
             signing.key(),
         );
-        assert_eq!(refusal(by_name(&ctx, "komga").await), "PLUGIN-21");
+        assert_eq!(refusal(by_name(&ctx, "kiosk").await), "PLUGIN-21");
         assert!(serving.asked().is_empty(), "{:?}", serving.asked());
 
         let listed = index(REVIEWED, MANIFEST);
@@ -204,7 +204,7 @@ async fn an_unreadable_index_or_an_unfetchable_signature_resolves_nothing() {
             ]),
             signing.key(),
         );
-        assert_eq!(refusal(by_name(&ctx, "komga").await), "PLUGIN-19");
+        assert_eq!(refusal(by_name(&ctx, "kiosk").await), "PLUGIN-19");
         assert!(serving.asked().is_empty(), "{:?}", serving.asked());
     }
 }
@@ -223,7 +223,7 @@ async fn a_manifest_other_than_the_reviewed_one_is_refused() {
             signing.key(),
         );
 
-        assert_eq!(refusal(by_name(&ctx, "komga").await), "PLUGIN-23");
+        assert_eq!(refusal(by_name(&ctx, "kiosk").await), "PLUGIN-23");
         assert_eq!(counted(reading(&ctx).await), Some(0));
         assert!(serving.left_nothing());
     }
@@ -236,11 +236,11 @@ async fn a_catalogue_switched_off_or_unreachable_stops_only_an_install_by_name()
     let silent = Fake::silent();
     let (mut ctx, _) = cataloguing("catalogue-off", silent.clone(), None);
     ctx.settings.reaching = crate::config::Reaching::without(crate::config::REACH_CATALOGUE_KEY);
-    assert_eq!(refusal(by_name(&ctx, "komga").await), "PLUGIN-18");
+    assert_eq!(refusal(by_name(&ctx, "kiosk").await), "PLUGIN-18");
     assert!(silent.requests().is_empty(), "{:?}", silent.requests());
 
     let (ctx, _) = cataloguing("catalogue-down", silent.clone(), None);
-    assert_eq!(refusal(by_name(&ctx, "komga").await), "PLUGIN-19");
+    assert_eq!(refusal(by_name(&ctx, "kiosk").await), "PLUGIN-19");
 
     let asked_before = of_the_catalogue(&silent.requests());
     let installed = counted(installing(&ctx, &source("catalogue-down", MANIFEST)).await);
@@ -270,7 +270,7 @@ async fn a_catalogue_with_no_release_is_said_to_have_published_nothing() {
         None,
     );
 
-    let refused = by_name(&ctx, "komga").await.err();
+    let refused = by_name(&ctx, "kiosk").await.err();
     assert_eq!(
         refused
             .as_ref()
@@ -337,7 +337,7 @@ async fn a_release_file_handed_on_is_followed_and_verified() {
         );
         let (ctx, _) = cataloguing("catalogue-handed-on", handing.clone(), signing.key());
 
-        assert_eq!(counted(by_name(&ctx, "komga").await), Some(1));
+        assert_eq!(counted(by_name(&ctx, "kiosk").await), Some(1));
         assert_eq!(
             addresses(&handing)
                 .into_iter()
@@ -367,7 +367,7 @@ async fn a_hop_that_is_unencrypted_or_endless_is_refused() {
         let handing = handing_on(index_at, String::new(), String::new());
         let (ctx, _) = cataloguing(name, handing.clone(), None);
 
-        assert_eq!(refusal(by_name(&ctx, "komga").await), "PLUGIN-19", "{name}");
+        assert_eq!(refusal(by_name(&ctx, "kiosk").await), "PLUGIN-19", "{name}");
         assert_eq!(addresses(&handing).len(), asked, "{name}");
     }
 }
@@ -395,7 +395,7 @@ async fn an_index_older_than_one_this_machine_verified_resolves_nothing() {
             release(&newer, Some(signing.signed(&newer))),
             signing.key(),
         );
-        assert_eq!(counted(by_name(&ctx, "komga").await), Some(1));
+        assert_eq!(counted(by_name(&ctx, "kiosk").await), Some(1));
 
         let older = released(4, REVIEWED, MANIFEST);
         let (mut replayed, serving) = cataloguing(
@@ -404,7 +404,7 @@ async fn an_index_older_than_one_this_machine_verified_resolves_nothing() {
             signing.key(),
         );
         replayed.settings = ctx.settings.clone();
-        assert_eq!(refusal(by_name(&replayed, "komga").await), "PLUGIN-29");
+        assert_eq!(refusal(by_name(&replayed, "kiosk").await), "PLUGIN-29");
         assert!(serving.asked().is_empty(), "{:?}", serving.asked());
     }
 }
@@ -423,7 +423,7 @@ async fn an_unreadable_record_of_the_newest_index_resolves_nothing() {
             signing.key(),
         );
         assert!(std::fs::write(newest(&ctx), "not a record").is_ok());
-        assert_eq!(refusal(by_name(&ctx, "komga").await), "PLUGIN-30");
+        assert_eq!(refusal(by_name(&ctx, "kiosk").await), "PLUGIN-30");
         assert!(serving.asked().is_empty(), "{:?}", serving.asked());
         assert_eq!(
             read(&newest(&ctx)),
@@ -440,7 +440,7 @@ async fn an_unreadable_record_of_the_newest_index_resolves_nothing() {
         );
         assert!(std::fs::create_dir_all(newest(&unopenable)).is_ok());
         unopenable.dry_run = true;
-        assert_eq!(refusal(by_name(&unopenable, "komga").await), "PLUGIN-30");
+        assert_eq!(refusal(by_name(&unopenable, "kiosk").await), "PLUGIN-30");
     }
 }
 
@@ -458,16 +458,16 @@ async fn only_a_run_that_acts_remembers_the_newest_index() {
             signing.key(),
         );
         let reading = super::install(
-            Source::named("komga"),
+            Source::named("kiosk"),
             crate::app::plugins::Consent::default(),
         );
         assert!(plugins(&ctx, &reading).await.is_ok());
         assert!(!newest(&ctx).exists(), "a reading remembered an index");
         ctx.dry_run = true;
-        assert!(report(by_name(&ctx, "komga").await).is_some());
+        assert!(report(by_name(&ctx, "kiosk").await).is_some());
         assert!(!newest(&ctx).exists(), "a rehearsal remembered an index");
         ctx.dry_run = false;
-        assert_eq!(counted(by_name(&ctx, "komga").await), Some(1));
+        assert_eq!(counted(by_name(&ctx, "kiosk").await), Some(1));
         assert!(read(&newest(&ctx)).contains('3'), "{}", read(&newest(&ctx)));
     }
 }
@@ -489,7 +489,7 @@ async fn a_newest_index_that_cannot_be_kept_resolves_nothing() {
             signing.key(),
         );
         nowhere.settings.env_file = None;
-        assert_eq!(refusal(by_name(&nowhere, "komga").await), "PLUGIN-30");
+        assert_eq!(refusal(by_name(&nowhere, "kiosk").await), "PLUGIN-30");
 
         let (ctx, _) = cataloguing(
             "catalogue-unwritable",
@@ -511,7 +511,7 @@ async fn a_newest_index_that_cannot_be_kept_resolves_nothing() {
             })
         };
         assert!(locked(0o555));
-        let refused = refusal(by_name(&ctx, "komga").await);
+        let refused = refusal(by_name(&ctx, "kiosk").await);
         assert!(locked(0o755));
         assert_eq!(refused, "PLUGIN-30");
     }

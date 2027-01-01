@@ -297,8 +297,8 @@ mod brought {
           "version": "1.2.0",
           "services": [
             {
-              "service": "komga",
-              "image": "docker.io/gotson/komga",
+              "service": "kiosk",
+              "image": "docker.io/example/kiosk",
               "digest": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
               "tag": "1.11.0",
               "config_path": "/config",
@@ -327,7 +327,7 @@ mod brought {
     fn a_plugins_service_is_listed_as_unrecorded_and_as_the_plugins() {
         let listed = listed();
 
-        let service = listed.iter().find(|one| one.service == "komga");
+        let service = listed.iter().find(|one| one.service == "kiosk");
         assert_eq!(
             service.map(|one| (one.recorded, one.purpose.as_str(), one.origin.clone())),
             Some((false, NO_RECORD, comics())),
@@ -353,7 +353,7 @@ mod brought {
             .map(|register| brought(register.installed()))
             .unwrap_or_default();
 
-        let service = listed.iter().find(|one| one.service == "komga");
+        let service = listed.iter().find(|one| one.service == "kiosk");
         assert_eq!(
             service.map(|one| (
                 one.recorded,

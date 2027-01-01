@@ -14,16 +14,16 @@ fn what_lemonfiber_wrote_goes_and_what_somebody_changed_stays_for_the_doctor() {
     let _ = std::fs::create_dir_all(fragments.join("plugins"));
     let _ = std::fs::write(project.join("compose.yml"), OURS);
     let _ = std::fs::write(fragments.join("media.yml"), "services:\n  theirs: {}\n");
-    let _ = std::fs::write(fragments.join("plugins").join("komga.yml"), OURS);
+    let _ = std::fs::write(fragments.join("plugins").join("kiosk.yml"), OURS);
     let at = super::super::record_path(&ctx);
     let mut record = Materialised::default();
     record.record("compose.yml", checksum(OURS.as_bytes()));
     record.record("compose/media.yml", checksum(OURS.as_bytes()));
     record.record("stacks/compose.storage.nas.yml", checksum(OURS.as_bytes()));
     assert!(crate::app::record::keep(at.as_deref(), &record).is_ok());
-    let komga = crate::test_support::an_installed("komga", Vec::new());
+    let kiosk = crate::test_support::an_installed("kiosk", Vec::new());
 
-    super::super::retired(&ctx, &[komga]);
+    super::super::retired(&ctx, &[kiosk]);
 
     assert!(!project.join("compose.yml").exists());
     assert!(!fragments.join("plugins").exists());

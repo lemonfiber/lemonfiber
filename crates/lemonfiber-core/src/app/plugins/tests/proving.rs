@@ -296,7 +296,7 @@ async fn a_plugins_own_contributed_row_does_not_gate_its_own_install() {
             .would
             .contributions
             .iter()
-            .any(|row| row.id == "komga:claimed" && row.service.as_deref() == Some("komga"))),
+            .any(|row| row.id == "kiosk:claimed" && row.service.as_deref() == Some("kiosk"))),
         "though the record keeps it, with the service it asks already settled"
     );
 }
@@ -574,7 +574,7 @@ async fn a_proof_whose_path_is_not_a_route_on_its_service_is_never_put() {
                     headers: std::collections::BTreeMap::new(),
                 }),
             &proof.expect,
-            "http://komga:25600",
+            "http://kiosk:25600",
             now,
         )
         .await;
@@ -623,7 +623,7 @@ async fn an_upstream_the_engine_will_not_start_again_fails_a_claim_taken_on_rest
     use crate::seed::run::owning::Restarts as _;
     let installed = crate::test_support::an_installed(
         "comics",
-        vec![crate::test_support::a_placed("komga", &[], Some(25600))],
+        vec![crate::test_support::a_placed("kiosk", &[], Some(25600))],
     );
     let Some(placed) = installed.services.first() else {
         unreachable!("the plugin places one service");
@@ -631,7 +631,7 @@ async fn an_upstream_the_engine_will_not_start_again_fails_a_claim_taken_on_rest
     let adapter = lemonfiber_contract::Contracted::new(
         Fake::silent(),
         "http://127.0.0.1:8080".to_owned(),
-        "komga".to_owned(),
+        "kiosk".to_owned(),
         "the-key".to_owned(),
     );
     let stack = std::path::PathBuf::from("/srv/stack");
@@ -658,7 +658,7 @@ async fn an_upstream_the_engine_will_not_start_again_fails_a_claim_taken_on_rest
         let failed = restarted.restarted().await;
         assert!(
             matches!(&failed, Err(crate::ports::service::Failure::Refused { service, detail })
-                if service == "komga" && detail.contains(said)),
+                if service == "kiosk" && detail.contains(said)),
             "{failed:?}"
         );
     }
@@ -706,7 +706,7 @@ async fn a_service_held_back_is_not_started_and_its_proofs_are_owed() {
     let ctx = proving("owed", runner.clone(), answering(200));
     let held = PROVING.replace(
         "[[proof]]",
-        "[service.env]\nKOMGA_TOKEN = { setting = \"komga:token\", default = \"\", recorded_with = \
+        "[service.env]\nKIOSK_TOKEN = { setting = \"kiosk:token\", default = \"\", recorded_with = \
          \"0000\" }\n\n[[proof]]",
     );
 

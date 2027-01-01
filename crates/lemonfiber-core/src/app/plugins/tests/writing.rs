@@ -14,7 +14,7 @@ async fn installing_writes_the_service_s_directory_and_the_entry_that_mounts_it(
     );
 
     let stack = stack_of(&ctx);
-    assert!(stack.join("config/komga").is_dir());
+    assert!(stack.join("config/kiosk").is_dir());
     assert!(!document(&ctx).is_empty());
 }
 
@@ -42,7 +42,7 @@ async fn the_document_on_disk_is_the_container_the_record_derives() {
         "the install made its networks before writing"
     );
     assert_eq!(written, entry_in(&recorded));
-    assert!(written.contains("profiles:\n    - plugin-komga\n"));
+    assert!(written.contains("profiles:\n    - plugin-kiosk\n"));
 }
 
 /// The whole of what makes a plugin's changes ordinary: they are in the record
@@ -61,7 +61,7 @@ async fn every_write_is_journalled_under_the_plugin_s_own_name_as_one_run() {
     assert!(
         changes
             .iter()
-            .all(|change| change.operation == "plugin komga")
+            .all(|change| change.operation == "plugin kiosk")
     );
 
     let stamps: BTreeSet<Instant> = changes.iter().map(|change| change.at).collect();
@@ -80,7 +80,7 @@ async fn the_directory_is_journalled_before_the_project_that_mounts_it() {
     );
 
     let made = made_paths(&ctx);
-    let directory = made.iter().position(|path| path.ends_with("config/komga"));
+    let directory = made.iter().position(|path| path.ends_with("config/kiosk"));
     let document = made
         .iter()
         .position(|path| path.ends_with(crate::project::FILE));
@@ -109,7 +109,7 @@ async fn a_plugin_s_changes_are_in_the_history_named_as_the_plugin() {
         shown
             .changes
             .iter()
-            .all(|one| one.operation == "plugin komga")
+            .all(|one| one.operation == "plugin kiosk")
     );
     assert!(
         shown
@@ -153,7 +153,7 @@ async fn a_rehearsed_install_writes_no_wiring_and_journals_nothing() {
     assert_eq!(counted(installing(&ctx, &at).await), Some(0));
 
     let stack = stack_of(&ctx);
-    assert!(!stack.join("config/komga").exists());
+    assert!(!stack.join("config/kiosk").exists());
     assert!(!stack.join(crate::project::FILE).exists());
     assert!(journalled(&ctx).is_empty());
 }
@@ -164,7 +164,7 @@ async fn a_rehearsed_install_writes_no_wiring_and_journals_nothing() {
 #[tokio::test]
 async fn a_directory_that_was_already_there_is_used_and_not_recorded() {
     let ctx = ctx("already-there");
-    let existing = stack_of(&ctx).join("config/komga");
+    let existing = stack_of(&ctx).join("config/kiosk");
     assert!(std::fs::create_dir_all(&existing).is_ok());
 
     assert_eq!(
@@ -228,7 +228,7 @@ async fn a_machine_that_cannot_say_where_its_own_files_are_refuses_the_install()
 #[tokio::test]
 async fn a_write_that_cannot_land_stops_the_install_and_leaves_what_it_wrote_on_the_record() {
     let ctx = ctx("blocked");
-    let occupied = stack_of(&ctx).join("config/komga");
+    let occupied = stack_of(&ctx).join("config/kiosk");
     let _ = occupied.parent().map(std::fs::create_dir_all);
     // A file where the service's configuration directory has to go, so making
     // that directory cannot succeed.
@@ -347,7 +347,7 @@ fn a_write_whose_record_cannot_be_written_is_not_made() {
         .unwrap_or_default();
     assert!(unrewritable(&journal));
 
-    let made = stack_of(&ctx).join("config").join("komga");
+    let made = stack_of(&ctx).join("config").join("kiosk");
     let directory = vec![Write {
         path: made.clone(),
         lands: Lands::Directory {
@@ -357,7 +357,7 @@ fn a_write_whose_record_cannot_be_written_is_not_made() {
     assert!(
         super::super::writing::carry_out(
             &ctx,
-            &crate::test_support::an_installed("komga", Vec::new()),
+            &crate::test_support::an_installed("kiosk", Vec::new()),
             Instant::from_seconds(1),
             &directory
         )
@@ -433,19 +433,19 @@ fn a_secrets_file_is_written_owner_only_and_refused_where_the_store_does_not_rea
 
     let ctx = ctx("secrets-file");
     let env = ctx.settings.env_file.clone().unwrap_or_default();
-    let path = env.with_file_name("env").join("komga.env");
+    let path = env.with_file_name("env").join("kiosk.env");
     let planned = vec![Write {
         path: path.clone(),
         lands: Lands::Secrets(vec![Variable {
             name: "KEY".to_owned(),
-            holding: Holding::Store("komga:key".to_owned()),
+            holding: Holding::Store("kiosk:key".to_owned()),
             within: None,
         }]),
     }];
     assert!(
         super::super::writing::carry_out(
             &ctx,
-            &crate::test_support::an_installed("komga", Vec::new()),
+            &crate::test_support::an_installed("kiosk", Vec::new()),
             Instant::from_seconds(1),
             &planned
         )
@@ -457,7 +457,7 @@ fn a_secrets_file_is_written_owner_only_and_refused_where_the_store_does_not_rea
     assert!(std::fs::write(env.with_file_name("secrets.json"), "{ not json").is_ok());
     let refused = super::super::writing::carry_out(
         &ctx,
-        &crate::test_support::an_installed("komga", Vec::new()),
+        &crate::test_support::an_installed("kiosk", Vec::new()),
         Instant::from_seconds(2),
         &planned,
     );
@@ -484,7 +484,7 @@ fn only_a_first_party_plugin_replaces_a_stack_service() {
     replacing.tree = crate::test_support::A_TREE.to_owned();
     let plain = crate::test_support::an_installed(
         "contracted",
-        vec![crate::test_support::a_placed("komga", &[], Some(25600))],
+        vec![crate::test_support::a_placed("kiosk", &[], Some(25600))],
     );
 
     let stranger = super::super::replacing::unreplaced(&replacing, &[]);
@@ -524,19 +524,19 @@ fn a_directory_reached_through_a_link_is_not_made() {
     let _ = std::fs::create_dir_all(&stack);
     let _ = std::os::unix::fs::symlink(&elsewhere, stack.join("mounts"));
     let directory = vec![Write {
-        path: stack.join("mounts").join("komga"),
+        path: stack.join("mounts").join("kiosk"),
         lands: Lands::Directory { beneath: stack },
     }];
     assert!(
         super::super::writing::carry_out(
             &ctx,
-            &crate::test_support::an_installed("komga", Vec::new()),
+            &crate::test_support::an_installed("kiosk", Vec::new()),
             Instant::from_seconds(1),
             &directory
         )
         .is_err()
     );
-    assert!(!elsewhere.join("komga").exists());
+    assert!(!elsewhere.join("kiosk").exists());
 }
 
 /// A mount source reached through a link from the stack directory refuses the write of
@@ -547,14 +547,14 @@ fn a_directory_reached_through_a_link_is_not_made() {
 fn a_mount_source_reached_through_a_link_refuses_its_document() {
     let ctx = ctx("linked-mount-source");
     let stack = stack_of(&ctx);
-    let mut placed = crate::test_support::a_placed("komga", &[], None);
+    let mut placed = crate::test_support::a_placed("kiosk", &[], None);
     placed.fields.mount = vec![lemonfiber_manifest::container::Mount {
         from: "Caddyfile".to_owned(),
         to: "/etc/caddy/Caddyfile".to_owned(),
         ro: true,
     }];
-    let plugin = crate::test_support::an_installed("komga", vec![placed]);
-    let tree = stack.join("mounts").join("komga");
+    let plugin = crate::test_support::an_installed("kiosk", vec![placed]);
+    let tree = stack.join("mounts").join("kiosk");
     let _ = std::fs::create_dir_all(&tree);
     assert!(super::super::writing::unlinked(&ctx, &plugin, &stack).is_ok());
     let _ = std::os::unix::fs::symlink("/etc/hostname", tree.join("Caddyfile"));

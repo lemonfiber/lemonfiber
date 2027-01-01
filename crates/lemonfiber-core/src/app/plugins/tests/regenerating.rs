@@ -32,7 +32,7 @@ async fn a_removal_takes_the_containers_off_before_the_project_forgets_them() {
         Some(1)
     );
 
-    let gone = removal(removing(&ctx, "komga").await);
+    let gone = removal(removing(&ctx, "kiosk").await);
 
     assert!(gone.is_some_and(|one| one.removed));
     let at_rm = at_rm
@@ -64,5 +64,5 @@ async fn a_removal_whose_project_cannot_be_written_is_refused() {
     let _ = std::fs::remove_file(&project);
     let _ = std::fs::create_dir_all(&project);
 
-    assert!(removing(&ctx, "komga").await.is_err());
+    assert!(removing(&ctx, "kiosk").await.is_err());
 }

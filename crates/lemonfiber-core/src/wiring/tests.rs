@@ -704,7 +704,7 @@ fn plugin_filling(plugin: &str, service: &str, capability: &str) -> crate::plugi
             takes_data: false,
             reached: None,
             provides: vec![capability.to_owned()],
-            name: "Komga".to_owned(),
+            name: "Kiosk".to_owned(),
             description: "Reads comics".to_owned(),
             icon: None,
             hidden: false,

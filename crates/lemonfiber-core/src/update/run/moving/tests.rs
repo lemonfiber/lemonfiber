@@ -124,7 +124,7 @@ fn an_update_of_a_guard_is_no_step_an_undo_walks_back() {
             .collect()
     };
 
-    assert_eq!(irreversible("komga"), vec![false]);
+    assert_eq!(irreversible("kiosk"), vec![false]);
     assert_eq!(irreversible("decline"), vec![true]);
 }
 

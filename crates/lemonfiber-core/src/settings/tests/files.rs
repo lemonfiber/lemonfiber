@@ -46,13 +46,13 @@ fn kept(ctx: &Ctx, name: &str, value: &str) {
 fn every_value_reads_back_as_exactly_itself_so_compose_substitutes_nothing() {
     let ctx = machine("quoted");
     let awkward = r#"a$B${C}"d\e'f"#;
-    kept(&ctx, "komga:token", awkward);
-    kept(&ctx, "komga:plain", "plain-value");
+    kept(&ctx, "kiosk:token", awkward);
+    kept(&ctx, "kiosk:plain", "plain-value");
     let text = crate::settings::text(
         &ctx,
         &[
-            variable("TOKEN", Holding::Store("komga:token".to_owned())),
-            variable("PLAIN", Holding::Store("komga:plain".to_owned())),
+            variable("TOKEN", Holding::Store("kiosk:token".to_owned())),
+            variable("PLAIN", Holding::Store("kiosk:plain".to_owned())),
         ],
     )
     .unwrap_or_default();
@@ -79,7 +79,7 @@ fn a_secret_nothing_holds_or_that_may_not_cross_is_left_out() {
     let text = crate::settings::text(
         &ctx,
         &[
-            variable("MISSING", Holding::Store("komga:missing".to_owned())),
+            variable("MISSING", Holding::Store("kiosk:missing".to_owned())),
             variable("WITHHELD", Holding::Withheld),
             variable("CROSSED", Holding::Crossing("SONARR_API_KEY".to_owned())),
         ],
@@ -89,7 +89,7 @@ fn a_secret_nothing_holds_or_that_may_not_cross_is_left_out() {
         &ctx,
         &[variable(
             "MISSING",
-            Holding::Store("komga:missing".to_owned()),
+            Holding::Store("kiosk:missing".to_owned()),
         )],
     );
     assert_eq!(nothing.ok().as_deref(), Some(""));

@@ -9,19 +9,19 @@ const RECIPED: &str = r#"
 schema_version = 1
 
 [plugin]
-id          = "komga"
-name        = "Komga"
+id          = "kiosk"
+name        = "Kiosk"
 version     = "1.2.0"
 description = "Reads your comics on any browser"
 without_it  = "Files on disk, no way to read them"
-upstream    = "https://github.com/gotson/komga"
+upstream    = "https://github.com/example/kiosk"
 license     = "MIT"
 forms       = ["library"]
 
 [[service]]
-id          = "komga"
-name        = "Komga"
-image       = "docker.io/gotson/komga"
+id          = "kiosk"
+name        = "Kiosk"
+image       = "docker.io/example/kiosk"
 digest      = "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
 tag         = "1.11.0"
 port        = 25600
@@ -36,7 +36,7 @@ why   = "So the comics are read where the household already looks"
 
 [[recipe.step]]
 id      = "in"
-call    = { method = "POST", to = "komga", path = "/api/v1/login" }
+call    = { method = "POST", to = "kiosk", path = "/api/v1/login" }
 capture = [{ name = "token", from = "token", origin = "stack-service" }]
 
 [[recipe.step]]
@@ -61,7 +61,7 @@ to    = "metadata.example.org"
 
 [[recipe.pair]]
 value = "token"
-to    = "komga"
+to    = "kiosk"
 "#;
 
 /// The manifest above, read the way an install reads one.
@@ -157,7 +157,7 @@ fn every_pair_carries_its_origin_and_what_approving_it_is_written_as() {
 fn a_released_pair_says_why_where_from_and_what_approving_it_is_written_as() {
     let released = format!(
         "{RECIPED}\n[[recipe.pair]]\nvalue   = \"token\"\nto      = \"sonarr\"\n\
-         release = \"Sonarr files what Komga names.\"\n"
+         release = \"Sonarr files what Kiosk names.\"\n"
     );
     let pair = Manifest::from_toml(&released)
         .ok()
@@ -174,8 +174,8 @@ fn a_released_pair_says_why_where_from_and_what_approving_it_is_written_as() {
             origin: "stack-service".to_owned(),
             to: "sonarr".to_owned(),
             approval: Some("token@sonarr".to_owned()),
-            release: Some("Sonarr files what Komga names.".to_owned()),
-            from: Some("komga".to_owned()),
+            release: Some("Sonarr files what Kiosk names.".to_owned()),
+            from: Some("kiosk".to_owned()),
         })
     );
 }
@@ -287,12 +287,12 @@ fn only_a_pair_to_a_host_outside_asks_for_approval() {
         .map(|manifest| declared(&manifest))
         .and_then(|recipes| recipes.first().map(|recipe| recipe.pairs.clone()))
         .unwrap_or_default();
-    let inside = pairs.iter().find(|pair| pair.to == "komga");
+    let inside = pairs.iter().find(|pair| pair.to == "kiosk");
     assert_eq!(inside.map(|pair| pair.approval.clone()), Some(None));
     assert!(
         pairs
             .iter()
-            .filter(|pair| pair.to != "komga")
+            .filter(|pair| pair.to != "kiosk")
             .all(|pair| pair.approval.is_some())
     );
 }

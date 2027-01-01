@@ -10,11 +10,11 @@ use lemonfiber_plugin::Recipe;
 
 use super::{Came, Outcome, Reaching, Running, run};
 
-/// The stack as these runs reach it: Komga is the plugin's own, the curator the stack's.
+/// The stack as these runs reach it: Kiosk is the plugin's own, the curator the stack's.
 fn reaching() -> Reaching {
     Reaching {
-        ports: BTreeMap::from([("komga".to_owned(), 25600), ("sonarr".to_owned(), 8989)]),
-        own: BTreeSet::from(["komga".to_owned()]),
+        ports: BTreeMap::from([("kiosk".to_owned(), 25600), ("sonarr".to_owned(), 8989)]),
+        own: BTreeSet::from(["kiosk".to_owned()]),
     }
 }
 
@@ -89,7 +89,7 @@ fn came(outcome: &Outcome) -> Vec<(String, Came)> {
 const SIGN_IN_THEN_CREATE: &str = r#"
 [[step]]
 id      = "in"
-call    = { method = "POST", to = "komga", path = "/login", body = "{\"password\":\"{{password}}\"}" }
+call    = { method = "POST", to = "kiosk", path = "/login", body = "{\"password\":\"{{password}}\"}" }
 expect  = { status = 200 }
 capture = [{ name = "token", from = "token", origin = "stack-service" }]
 
@@ -100,11 +100,11 @@ call    = { method = "GET", to = "sonarr", path = "/api/v3/series", headers = { 
 [[step]]
 id      = "create"
 when    = { step = "in", status = 200 }
-call    = { method = "POST", to = "komga", path = "/libraries", headers = { Authorization = "Bearer {{token}}" } }
+call    = { method = "POST", to = "kiosk", path = "/libraries", headers = { Authorization = "Bearer {{token}}" } }
 
 [[pair]]
 value = "password"
-to    = "komga"
+to    = "kiosk"
 
 [[pair]]
 value = "key"
@@ -112,7 +112,7 @@ to    = "sonarr"
 
 [[pair]]
 value = "token"
-to    = "komga"
+to    = "kiosk"
 "#;
 
 /// Every step is made in order, what one captures is carried by the next, and only a
@@ -175,8 +175,8 @@ async fn a_step_whose_guard_does_not_hold_is_skipped() {
         Answer::reply(200, "[]"),
     ]);
     let guarded = SIGN_IN_THEN_CREATE.replace(
-        "status = 200 }\ncall    = { method = \"POST\", to = \"komga\", path = \"/libraries\"",
-        "status = 401 }\ncall    = { method = \"POST\", to = \"komga\", path = \"/libraries\"",
+        "status = 200 }\ncall    = { method = \"POST\", to = \"kiosk\", path = \"/libraries\"",
+        "status = 401 }\ncall    = { method = \"POST\", to = \"kiosk\", path = \"/libraries\"",
     );
     let outcome = ran(
         &http,
@@ -258,7 +258,7 @@ async fn a_step_is_made_again_until_it_answers_what_it_waits_for() {
         r#"
 [[step]]
 id      = "in"
-call    = { method = "POST", to = "komga", path = "/login" }
+call    = { method = "POST", to = "kiosk", path = "/login" }
 capture = [{ name = "token", from = "token", origin = "stack-service" }]
 retry   = { times = 5, every = "6s", until = { status = 200 } }
 "#,
@@ -281,7 +281,7 @@ async fn a_retry_that_runs_out_is_judged_on_its_last_answer() {
         r#"
 [[step]]
 id     = "wait"
-call   = { method = "GET", to = "komga", path = "/ready" }
+call   = { method = "GET", to = "kiosk", path = "/ready" }
 expect = { status = 200 }
 retry  = { times = 2, every = "1s", until = { value = "ready", equals = "yes" } }
 "#,
@@ -309,7 +309,7 @@ async fn a_retry_ends_on_a_value_its_step_captured() {
         r#"
 [[step]]
 id      = "wait"
-call    = { method = "GET", to = "komga", path = "/state" }
+call    = { method = "GET", to = "kiosk", path = "/state" }
 capture = [{ name = "state", from = "state", origin = "stack-service" }]
 retry   = { times = 4, every = "2s", until = { value = "state", equals = "ready" } }
 "#,
@@ -371,11 +371,11 @@ capture = [{ name = "server", from = "id", origin = "external-response" }]
 
 [[step]]
 id   = "name"
-call = { method = "PUT", to = "komga", path = "/server", body = "{{server}}" }
+call = { method = "PUT", to = "kiosk", path = "/server", body = "{{server}}" }
 
 [[step]]
 id   = "libraries"
-call = { method = "GET", to = "komga", path = "/libraries" }
+call = { method = "GET", to = "kiosk", path = "/libraries" }
 
 [[pair]]
 value = "code"
@@ -383,7 +383,7 @@ to    = "plex.tv"
 
 [[pair]]
 value = "server"
-to    = "komga"
+to    = "kiosk"
 "#;
     let reaching = reaching();
     let refused = ["plex.tv".to_owned()];
@@ -502,7 +502,7 @@ async fn a_capture_reads_a_header_of_the_answer() {
         r#"
 [[step]]
 id      = "in"
-call    = { method = "GET", to = "komga", path = "/x" }
+call    = { method = "GET", to = "kiosk", path = "/x" }
 capture = [{ name = "token", from = "header.x-plex-token", origin = "stack-service" }]
 "#,
         &[],
@@ -520,7 +520,7 @@ async fn a_step_calling_with_a_method_lemonfiber_does_not_send_is_refused() {
     let outcome = ran(
         &http,
         &Resolving::anywhere(),
-        "[[step]]\nid = \"odd\"\ncall = { method = \"TRACE\", to = \"komga\", path = \"/x\" }\n",
+        "[[step]]\nid = \"odd\"\ncall = { method = \"TRACE\", to = \"kiosk\", path = \"/x\" }\n",
         &[],
     )
     .await;
@@ -545,7 +545,7 @@ async fn a_redirect_is_judged_as_an_answer_and_never_followed() {
     let outcome = ran(
         &http,
         &Resolving::anywhere(),
-        "[[step]]\nid = \"in\"\ncall = { method = \"GET\", to = \"komga\", path = \"/x\" }\n\
+        "[[step]]\nid = \"in\"\ncall = { method = \"GET\", to = \"kiosk\", path = \"/x\" }\n\
          expect = { status = 200 }\n",
         &[],
     )
@@ -589,7 +589,7 @@ async fn a_retry_stops_at_an_answer_larger_than_a_recipe_reads() {
     let outcome = ran(
         &http,
         &Resolving::anywhere(),
-        "[[step]]\nid = \"wait\"\ncall = { method = \"GET\", to = \"komga\", path = \"/x\" }\n\
+        "[[step]]\nid = \"wait\"\ncall = { method = \"GET\", to = \"kiosk\", path = \"/x\" }\n\
          retry = { times = 3, every = \"1s\", until = { status = 204 } }\n",
         &[],
     )
@@ -611,7 +611,7 @@ async fn a_retry_waiting_on_a_value_stops_at_an_answer_larger_than_a_recipe_read
     let outcome = ran(
         &http,
         &Resolving::anywhere(),
-        "[[step]]\nid = \"wait\"\ncall = { method = \"GET\", to = \"komga\", path = \"/x\" }\n\
+        "[[step]]\nid = \"wait\"\ncall = { method = \"GET\", to = \"kiosk\", path = \"/x\" }\n\
          capture = [{ name = \"state\", from = \"state\", origin = \"stack-service\" }]\n\
          retry = { times = 3, every = \"1s\", until = { value = \"state\", equals = \"done\" } }\n",
         &[],
@@ -630,7 +630,7 @@ async fn an_unexpected_answer_is_said_without_what_it_held() {
     let expecting = r#"
 [[step]]
 id     = "in"
-call   = { method = "GET", to = "komga", path = "/x" }
+call   = { method = "GET", to = "kiosk", path = "/x" }
 expect = { status = 200, json = { state = "ok" }, body_starts_with = "[" }
 "#;
     let http = Fake::always(Answer::reply(200, r#"{"state":"t0k3n-that-leaks"}"#));

@@ -14,11 +14,11 @@ async fn removing_a_plugin_puts_back_what_installing_it_wrote() {
     );
     assert!(!document(&ctx).is_empty(), "it was installed");
 
-    let gone = removal(removing(&ctx, "komga").await);
+    let gone = removal(removing(&ctx, "kiosk").await);
     assert_eq!(gone.as_ref().map(|one| one.removed), Some(true));
     assert!(document(&ctx).is_empty(), "its entry left the project");
     assert!(
-        !stack_of(&ctx).join("config/komga").exists(),
+        !stack_of(&ctx).join("config/kiosk").exists(),
         "and so is the directory"
     );
     assert!(runner.ran("rm"), "its container was taken off the machine");
@@ -72,7 +72,7 @@ async fn a_household_service_is_written_into_none_of_the_stacks_own_files() {
         "{changes:?}"
     );
 
-    let gone = removal(removing(&ctx, "komga").await);
+    let gone = removal(removing(&ctx, "kiosk").await);
 
     assert_eq!(gone.map(|one| one.removed), Some(true));
     assert_eq!(read(&dashboard), SHIPPED_DASHBOARD);
@@ -88,8 +88,8 @@ async fn a_label_another_plugin_answers_on_refuses_the_install() {
     let before = document(&ctx);
     let second = PROVING
         .replace(
-            r#"id          = "komga"
-name        = "Komga"
+            r#"id          = "kiosk"
+name        = "Kiosk"
 version"#,
             r#"id          = "shelf"
 name        = "Shelf"
@@ -97,11 +97,11 @@ version"#,
         )
         .replace(
             r#"[[service]]
-id          = "komga""#,
+id          = "kiosk""#,
             r#"[[service]]
 id          = "shelf""#,
         )
-        + "\n[[wiring]]\nservice  = \"shelf\"\nhostname = \"komga\"\n";
+        + "\n[[wiring]]\nservice  = \"shelf\"\nhostname = \"kiosk\"\n";
 
     let refused = installing(&ctx, &source("label-taken-second", &second)).await;
 
@@ -122,13 +122,13 @@ async fn a_service_named_as_another_plugins_refuses_the_install() {
     let _ = installing(&ctx, &source("service-taken", PROVING)).await;
     let before = document(&ctx);
     let second = PROVING.replace(
-        r#"id          = "komga"
-name        = "Komga"
+        r#"id          = "kiosk"
+name        = "Kiosk"
 version"#,
         r#"id          = "shelf"
 name        = "Shelf"
 version"#,
-    ) + "\n[[wiring]]\nservice  = \"komga\"\nhostname = \"shelf\"\n";
+    ) + "\n[[wiring]]\nservice  = \"kiosk\"\nhostname = \"shelf\"\n";
 
     let refused = installing(&ctx, &source("service-taken-second", &second)).await;
 
@@ -138,7 +138,7 @@ version"#,
         Some("PLUGIN-24".to_owned())
     );
     assert!(
-        said.is_some_and(|problem| problem.summary.contains("komga")),
+        said.is_some_and(|problem| problem.summary.contains("kiosk")),
         "the refusal names the service both would bring"
     );
     assert_eq!(document(&ctx), before, "nothing of it was written");
@@ -153,14 +153,14 @@ async fn a_variable_another_plugin_was_kept_under_refuses_the_install() {
     let kept = |namespace: &str| {
         format!(
             "\n[service.env]\nLOG = {{ setting = \"{namespace}:log\", default = \"info\", was = \
-             \"KOMGA_LOG\" }}\n"
+             \"KIOSK_LOG\" }}\n"
         )
     };
-    let first = PROVING.to_owned() + &kept("komga");
+    let first = PROVING.to_owned() + &kept("kiosk");
     let installed = installing(&ctx, &source("was-taken", &first)).await;
     assert_eq!(counted(installed), Some(1));
     let before = document(&ctx);
-    let second = PROVING.replace("\"komga\"", "\"shelf\"") + &kept("shelf");
+    let second = PROVING.replace("\"kiosk\"", "\"shelf\"") + &kept("shelf");
 
     let refused = installing(&ctx, &source("was-taken-second", &second)).await;
 
@@ -171,7 +171,7 @@ async fn a_variable_another_plugin_was_kept_under_refuses_the_install() {
     );
     assert!(
         said.is_some_and(|problem| problem.summary.contains("setting shelf:log")
-            && problem.summary.contains("komga's setting komga:log")),
+            && problem.summary.contains("kiosk's setting kiosk:log")),
         "the refusal names both"
     );
     assert_eq!(document(&ctx), before, "nothing of it was written");

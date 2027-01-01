@@ -92,7 +92,7 @@ fn update(at: u64, plugin: &str) -> [Change; 2] {
 /// days last, and nothing else.
 #[test]
 fn the_last_update_of_a_plugin_outlasts_the_bound_for_its_days() {
-    let updates = [(0, "komga"), (1, "komga"), (2, "gone")];
+    let updates = [(0, "kiosk"), (1, "kiosk"), (2, "gone")];
     let mut held: Vec<Change> = updates
         .iter()
         .flat_map(|(at, plugin)| update(*at, plugin))
@@ -109,24 +109,24 @@ fn the_last_update_of_a_plugin_outlasts_the_bound_for_its_days() {
             .map(|one| (one.at.seconds(), one.target.clone()))
             .collect()
     };
-    let komga = vec![(1, "komga".to_owned()), (1, "komga".to_owned())];
+    let kiosk = vec![(1, "kiosk".to_owned()), (1, "kiosk".to_owned())];
 
-    let still = left(3, Some("komga"), &held);
-    assert_eq!(older(&still), komga);
+    let still = left(3, Some("kiosk"), &held);
+    assert_eq!(older(&still), kiosk);
     assert_eq!(runs(&still), RUNS_KEPT + 1);
     assert!(horizon(&still).contains("each older update of a plugin that can still be undone"));
     assert_eq!(older(&left(3, None, &held)).len(), 4);
-    assert!(older(&left(0, Some("komga"), &held)).is_empty());
+    assert!(older(&left(0, Some("kiosk"), &held)).is_empty());
 
     held.push(change(1 + 3 * crate::instant::DAY, "PGID"));
-    assert!(older(&left(3, Some("komga"), &held)).is_empty());
+    assert!(older(&left(3, Some("kiosk"), &held)).is_empty());
 }
 
 /// However often each plugin was updated, the record grows past its bound by one run of each
 /// one installed, and by none of a plugin that is not.
 #[test]
 fn the_record_grows_by_one_run_of_each_plugin_installed_and_no_more() {
-    let plugins = ["komga", "navidrome", "gone"];
+    let plugins = ["kiosk", "navidrome", "gone"];
     let mut held: Vec<Change> = (0_u64..15)
         .zip(plugins.iter().cycle())
         .flat_map(|(at, plugin)| update(at, plugin))
@@ -148,5 +148,5 @@ fn the_record_grows_by_one_run_of_each_plugin_installed_and_no_more() {
         .filter(|one| matches!(one.kind, Kind::Updated { .. }))
         .map(|one| (one.at.seconds(), one.target.as_str()))
         .collect();
-    assert_eq!(updates, [(12, "komga"), (13, "navidrome")]);
+    assert_eq!(updates, [(12, "kiosk"), (13, "navidrome")]);
 }

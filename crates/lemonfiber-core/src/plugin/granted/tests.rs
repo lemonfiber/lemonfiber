@@ -3,7 +3,7 @@ use crate::instant::Instant;
 
 #[test]
 fn each_credential_that_would_cross_is_stated_with_how_it_is_approved() {
-    let mut installed = crate::test_support::an_installed("komga", Vec::new());
+    let mut installed = crate::test_support::an_installed("kiosk", Vec::new());
     installed.granted = vec![Grant {
         credential: "SONARR_API_KEY".to_owned(),
         owner: crate::plugin::Owner::Service("sonarr".to_owned()),
@@ -20,14 +20,14 @@ fn each_credential_that_would_cross_is_stated_with_how_it_is_approved() {
             of: Some("sonarr".to_owned()),
             serves: "library.curate".to_owned(),
             asks: None,
-            approval: "SONARR_API_KEY@komga".to_owned(),
+            approval: "SONARR_API_KEY@kiosk".to_owned(),
         }]
     );
 }
 
 #[test]
 fn a_plugin_granted_nothing_states_nothing() {
-    assert!(granting(&crate::test_support::an_installed("komga", Vec::new())).is_empty());
+    assert!(granting(&crate::test_support::an_installed("kiosk", Vec::new())).is_empty());
 }
 
 /// **A grant is written with its owner, and `of` only where a service owns it.** The

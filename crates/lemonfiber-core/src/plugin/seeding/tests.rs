@@ -165,12 +165,12 @@ fn a_services_starting_files_hold_no_more_placeholders_in_all_than_it_may() {
         bytes: text.clone().into_bytes(),
     };
     let said = super::refusing::crowded(&[
-        shipped("komga", "a.ini"),
-        shipped("komga", "b.ini"),
+        shipped("kiosk", "a.ini"),
+        shipped("kiosk", "b.ini"),
         shipped("adapter", "c.ini"),
     ]);
     assert_eq!(said.len(), 1, "{said:?}");
-    assert!(said.iter().all(|one| one.location == "config/komga"
+    assert!(said.iter().all(|one| one.location == "config/kiosk"
         && one.message.contains("holds 18 placeholders, past the 16")));
 }
 
@@ -452,11 +452,11 @@ fn a_key_is_minted_as_before_and_an_unminted_secret_is_minted_nothing() {
 fn a_minted_email_is_a_key_at_the_plugins_own_invalid_domain() {
     let random = Chance::exactly(Some(vec![0xab; MINTED_BYTES]));
     assert_eq!(
-        minted_as(&random, Minted::Email, "komga"),
-        Some(format!("{}@komga.invalid", "ab".repeat(MINTED_BYTES)))
+        minted_as(&random, Minted::Email, "kiosk"),
+        Some(format!("{}@kiosk.invalid", "ab".repeat(MINTED_BYTES)))
     );
     assert_eq!(
-        minted_as(&Chance::exactly(None), Minted::Email, "komga"),
+        minted_as(&Chance::exactly(None), Minted::Email, "kiosk"),
         None
     );
 }
@@ -479,7 +479,7 @@ fn a_minted_name_is_sixteen_hexadecimal_characters() {
 
 #[test]
 fn a_minted_email_is_one_an_adapter_reads_from_its_upstream() {
-    for plugin in ["komga", "plugin-2"] {
+    for plugin in ["kiosk", "plugin-2"] {
         let random = Chance::exactly(Some(
             (0..MINTED_BYTES)
                 .filter_map(|at| u8::try_from(at * 17).ok())
@@ -551,7 +551,7 @@ fn a_starting_file_where_a_declared_certificate_is_written_is_refused() {
 fn only_a_declared_services_directory_may_hold_starting_files() {
     let source = lemonfiber_fixtures::scratch::Scratch::new("seeding-strays");
     for (path, bytes) in [
-        ("config/komga/settings.yml", "a: 1"),
+        ("config/kiosk/settings.yml", "a: 1"),
         ("config/kavita/settings.yml", "b: 2"),
         ("config/loose.yml", "c: 3"),
     ] {
@@ -562,13 +562,13 @@ fn only_a_declared_services_directory_may_hold_starting_files() {
         );
         assert!(std::fs::write(file, bytes).is_ok());
     }
-    let found: Vec<String> = super::refusing::strays(["komga"], &source)
+    let found: Vec<String> = super::refusing::strays(["kiosk"], &source)
         .into_iter()
         .map(|refused| refused.location)
         .collect();
     assert_eq!(found, ["config/kavita", "config/loose.yml"]);
     let nowhere = lemonfiber_fixtures::scratch::Scratch::new("seeding-no-tree");
-    assert!(super::refusing::strays(["komga"], &nowhere).is_empty());
+    assert!(super::refusing::strays(["kiosk"], &nowhere).is_empty());
 }
 
 /// What the line of a file shipped as `key = <placeholder>` is said of where it now holds

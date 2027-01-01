@@ -99,11 +99,11 @@ async fn a_part_is_claimed_once_its_adapter_says_its_upstream_answers() {
     .with_patience(std::time::Duration::from_secs(30));
     ctx.seams.engine = Arc::new(
         lemonfiber_fixtures::support::Reporting::holding(
-            &["komga-adapter"],
+            &["kiosk-adapter"],
             crate::ports::docker::Lifecycle::Running,
             crate::ports::docker::Health::Healthy,
         )
-        .publishing(&[("komga-adapter", "127.0.0.1", 8080)]),
+        .publishing(&[("kiosk-adapter", "127.0.0.1", 8080)]),
     );
 
     let outcome = installing(&ctx, &source(name, &super::speaking::claiming())).await;

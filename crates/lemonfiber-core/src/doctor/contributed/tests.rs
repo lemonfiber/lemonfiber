@@ -21,8 +21,8 @@ const DECLARING: &str = r#"
 schema_version = 1
 
 [plugin]
-id          = "komga"
-name        = "Komga"
+id          = "kiosk"
+name        = "Kiosk"
 version     = "1.1.0"
 description = "Reads comics in a browser"
 without_it  = "Comics stay folders of images"
@@ -31,9 +31,9 @@ license     = "MIT"
 forms       = ["library"]
 
 [[service]]
-id          = "komga"
-name        = "Komga"
-image       = "example.invalid/komga"
+id          = "kiosk"
+name        = "Kiosk"
+image       = "example.invalid/kiosk"
 digest      = "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
 tag         = "1.26.3"
 port        = 25600
@@ -45,26 +45,26 @@ capabilities = ["doctor.contribute"]
 
 [[contribution]]
 at        = "doctor.check"
-id        = "komga:claimed"
-title     = "Komga has an administrator"
+id        = "kiosk:claimed"
+title     = "Kiosk has an administrator"
 category  = "credentials"
 request   = { method = "GET", path = "/api/v1/claim" }
 expect    = { status = 200, json = { isClaimed = true } }
 fixture   = "fixtures/claim.json"
-why       = "An unclaimed Komga hands administrator to whoever asks first."
+why       = "An unclaimed Kiosk hands administrator to whoever asks first."
 
 [[contribution]]
 at     = "doctor.remedy"
-id     = "komga:claim-it"
-for    = "komga:claimed"
-action = "Open Komga and create the administrator account"
-detail = "http://komga.local:25600"
+id     = "kiosk:claim-it"
+for    = "kiosk:claimed"
+action = "Open Kiosk and create the administrator account"
+detail = "http://kiosk.local:25600"
 why    = "Until somebody does, the first caller on the household network becomes it."
 "#;
 
 /// Where the plugin's one service answers.
 fn answering() -> BTreeMap<String, String> {
-    BTreeMap::from([("komga".to_owned(), "http://komga:25600".to_owned())])
+    BTreeMap::from([("kiosk".to_owned(), "http://kiosk:25600".to_owned())])
 }
 
 /// The plugin's rows, against a transport the case may want to question afterwards.
@@ -166,14 +166,14 @@ fn refuting() -> Answer {
 #[tokio::test]
 async fn a_contributed_row_produces_a_finding_in_the_doctor_s_own_vocabulary() {
     let finding = only(DECLARING, holding()).await;
-    assert_eq!(finding.check, "komga:claimed");
+    assert_eq!(finding.check, "kiosk:claimed");
     assert_eq!(finding.category, Category::Credentials);
-    assert_eq!(finding.title, "Komga has an administrator");
-    assert_eq!(finding.service.as_deref(), Some("komga"));
+    assert_eq!(finding.title, "Kiosk has an administrator");
+    assert_eq!(finding.service.as_deref(), Some("kiosk"));
     assert_eq!(
         finding.verdict,
         Verdict::Pass {
-            note: Some("komga:claimed, contributed by komga answered as it declares".to_owned())
+            note: Some("kiosk:claimed, contributed by kiosk answered as it declares".to_owned())
         }
     );
     // A row that holds fails at nothing and is not unrun, which is the half of
@@ -192,11 +192,11 @@ async fn a_contributed_row_produces_a_finding_in_the_doctor_s_own_vocabulary() {
 async fn a_row_that_names_its_service_is_about_the_one_it_names() {
     let naming = DECLARING.replace(
         r#"category  = "credentials""#,
-        "category  = \"credentials\"\nservice   = \"komga\"",
+        "category  = \"credentials\"\nservice   = \"kiosk\"",
     );
     let finding = only(&naming, holding()).await;
-    assert_eq!(finding.check, "komga:claimed");
-    assert_eq!(finding.service.as_deref(), Some("komga"));
+    assert_eq!(finding.check, "kiosk:claimed");
+    assert_eq!(finding.service.as_deref(), Some("kiosk"));
 }
 
 /// The evaluator is the one a plugin's recordings are judged by, live.
@@ -215,7 +215,7 @@ async fn what_the_service_was_served_as_is_judged_rather_than_assumed() {
     assert_eq!(
         held.verdict,
         Verdict::Pass {
-            note: Some("komga:claimed, contributed by komga answered as it declares".to_owned())
+            note: Some("kiosk:claimed, contributed by kiosk answered as it declares".to_owned())
         }
     );
 
@@ -241,8 +241,8 @@ async fn a_refuted_row_fails_and_carries_the_remedy_the_plugin_declared() {
     assert_eq!(problem.map(|one| one.code), Some(CONTRIBUTED_FAILED));
     assert_eq!(problem.map(|one| one.state), Some(State::Guided));
     assert!(
-        problem.is_some_and(|one| one.summary.contains("komga:claimed")
-            && one.summary.contains("contributed by komga")),
+        problem.is_some_and(|one| one.summary.contains("kiosk:claimed")
+            && one.summary.contains("contributed by kiosk")),
         "{finding:?}"
     );
     assert_eq!(
@@ -252,8 +252,8 @@ async fn a_refuted_row_fails_and_carries_the_remedy_the_plugin_declared() {
     assert_eq!(
         problem.map(|one| one.remedies.clone()),
         Some(vec![
-            Remedy::new("Open Komga and create the administrator account")
-                .with_detail("http://komga.local:25600")
+            Remedy::new("Open Kiosk and create the administrator account")
+                .with_detail("http://kiosk.local:25600")
         ])
     );
 }
@@ -296,8 +296,8 @@ async fn a_declared_failure_changes_nothing_about_the_live_service() {
 #[tokio::test]
 async fn a_remedy_that_reads_like_a_command_is_rendered_and_never_run() {
     let shaped = DECLARING.replace(
-        r#"action = "Open Komga and create the administrator account""#,
-        r#"action = "curl -XPOST http://komga:25600/api/v1/claim""#,
+        r#"action = "Open Kiosk and create the administrator account""#,
+        r#"action = "curl -XPOST http://kiosk:25600/api/v1/claim""#,
     );
     let transport = Fake::always(refuting());
     let checks = checks_of(&shaped, &(Arc::clone(&transport) as Arc<dyn Http>));
@@ -307,11 +307,11 @@ async fn a_remedy_that_reads_like_a_command_is_rendered_and_never_run() {
     assert_eq!(asked.len(), 1, "only the check itself asks: {asked:?}");
     assert_eq!(
         asked.first().map(|one| one.url.as_str()),
-        Some("http://komga:25600/api/v1/claim")
+        Some("http://kiosk:25600/api/v1/claim")
     );
     assert_eq!(
         report.findings.first().map(actions),
-        Some(vec!["curl -XPOST http://komga:25600/api/v1/claim"]),
+        Some(vec!["curl -XPOST http://kiosk:25600/api/v1/claim"]),
         "the action is rendered exactly as it was written: {report:?}"
     );
 }
@@ -324,16 +324,16 @@ async fn a_remedy_that_reads_like_a_command_is_rendered_and_never_run() {
 #[tokio::test]
 async fn several_declared_remedies_are_offered_in_the_order_they_were_declared() {
     let two = format!(
-        "{DECLARING}\n[[contribution]]\nat = \"doctor.remedy\"\nid = \"komga:restart\"\n\
-             for = \"komga:claimed\"\naction = \"Restart Komga and try again\"\n\
-             why = \"A half-started Komga answers before it has read its database.\"\n"
+        "{DECLARING}\n[[contribution]]\nat = \"doctor.remedy\"\nid = \"kiosk:restart\"\n\
+             for = \"kiosk:claimed\"\naction = \"Restart Kiosk and try again\"\n\
+             why = \"A half-started Kiosk answers before it has read its database.\"\n"
     );
     let finding = only(&two, refuting()).await;
     assert_eq!(
         actions(&finding),
         vec![
-            "Open Komga and create the administrator account",
-            "Restart Komga and try again"
+            "Open Kiosk and create the administrator account",
+            "Restart Kiosk and try again"
         ]
     );
     assert!(
@@ -355,7 +355,7 @@ async fn a_failing_row_whose_remedy_cannot_be_rendered_still_carries_one() {
     let offered = actions(&finding);
     assert_eq!(offered.len(), 1, "{finding:?}");
     assert!(
-        offered.iter().all(|one| one.contains("komga")),
+        offered.iter().all(|one| one.contains("kiosk")),
         "the remedy names whose check this is: {offered:?}"
     );
 }
@@ -380,7 +380,7 @@ async fn a_row_whose_service_cannot_be_reached_is_reported_unrun() {
     assert_eq!(report.overall, Overall::Unknown);
     let said = report.findings.first().and_then(unrun).map(|(why, _)| why);
     assert!(
-        said.is_some_and(|why| why.contains("komga:claimed") && why.contains("komga")),
+        said.is_some_and(|why| why.contains("kiosk:claimed") && why.contains("kiosk")),
         "{report:?}"
     );
 }
@@ -395,7 +395,7 @@ async fn a_service_that_does_not_answer_is_unrun_for_the_reason_it_gave() {
         "{finding:?}"
     );
     assert!(
-        said.is_some_and(|(_, remedy)| remedy.action.contains("komga")),
+        said.is_some_and(|(_, remedy)| remedy.action.contains("kiosk")),
         "{finding:?}"
     );
 }
@@ -441,7 +441,7 @@ async fn a_row_that_cannot_be_turned_into_a_question_is_still_a_row() {
     for (about, text) in cases {
         let finding = only(&text, holding()).await;
         assert!(unrun(&finding).is_some(), "{about}: {finding:?}");
-        assert_eq!(finding.check, "komga:claimed", "{about}");
+        assert_eq!(finding.check, "kiosk:claimed", "{about}");
     }
 }
 
@@ -454,8 +454,8 @@ async fn a_row_that_cannot_be_turned_into_a_question_is_still_a_row() {
 async fn a_row_that_does_not_say_which_of_two_services_it_asks_is_unrun() {
     let two = DECLARING.replace(
             "[requires]",
-            "[[service]]\nid          = \"komga-tools\"\nname        = \"Komga tools\"\n\
-             image       = \"example.invalid/komga-tools\"\n\
+            "[[service]]\nid          = \"kiosk-tools\"\nname        = \"Kiosk tools\"\n\
+             image       = \"example.invalid/kiosk-tools\"\n\
              digest      = \"sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945\"\n\
              tag         = \"1.0.0\"\nport        = 25601\nbind        = \"loopback\"\n\
              criticality = \"enhancing\"\n\n[requires]",
@@ -512,7 +512,7 @@ async fn a_row_naming_a_family_the_doctor_does_not_have_is_reported_under_config
     let strange = DECLARING.replace(r#"category  = "credentials""#, r#"category  = "comics""#);
     let finding = only(&strange, holding()).await;
     assert_eq!(finding.category, Category::Config);
-    assert_eq!(finding.check, "komga:claimed");
+    assert_eq!(finding.check, "kiosk:claimed");
     assert!(
         unrun(&finding).is_some_and(|(why, _)| why.contains("comics")),
         "{finding:?}"
@@ -531,7 +531,7 @@ async fn a_row_naming_no_family_is_reported_rather_than_filed_anywhere() {
     let finding = only(&silent, holding()).await;
     assert_eq!(finding.category, Category::Config);
     assert!(
-        unrun(&finding).is_some_and(|(why, _)| why.contains("komga:claimed")),
+        unrun(&finding).is_some_and(|(why, _)| why.contains("kiosk:claimed")),
         "{finding:?}"
     );
 }
@@ -565,7 +565,7 @@ async fn a_contributed_row_runs_beside_the_bundled_checks_in_one_list() {
         .iter()
         .map(|one| one.check.as_str())
         .collect();
-    assert_eq!(named, vec!["storage.space", "komga:claimed"]);
+    assert_eq!(named, vec!["storage.space", "kiosk:claimed"]);
     assert_eq!(report.overall, Overall::Healthy);
 }
 
@@ -574,10 +574,10 @@ async fn a_contributed_row_runs_beside_the_bundled_checks_in_one_list() {
 async fn a_run_narrowed_to_a_contributed_name_runs_that_row_alone() {
     let mut checks = vec![Box::new(Bundled) as Box<dyn Check>];
     checks.extend(checks_of(DECLARING, &saying(holding())));
-    let narrowing = Narrowing::parse("komga:claimed");
+    let narrowing = Narrowing::parse("kiosk:claimed");
     assert_eq!(
         narrowing,
-        Some(Narrowing::Check("komga:claimed".to_owned())),
+        Some(Narrowing::Check("kiosk:claimed".to_owned())),
         "the name an operator reads is the name they can ask for"
     );
     let report = examine(&checks, &narrowing.unwrap_or(Narrowing::Suite)).await;
@@ -586,7 +586,7 @@ async fn a_run_narrowed_to_a_contributed_name_runs_that_row_alone() {
         .iter()
         .map(|one| one.check.as_str())
         .collect();
-    assert_eq!(named, vec!["komga:claimed"]);
+    assert_eq!(named, vec!["kiosk:claimed"]);
 }
 
 /// And a run narrowed to a bundled family leaves a plugin's row alone.
@@ -620,10 +620,10 @@ async fn a_row_abandoned_at_its_budget_names_the_check_and_the_plugin() {
     let report = examine(&checks, &Narrowing::Suite).await;
     assert_eq!(report.findings.len(), 1, "{report:?}");
     let finding = report.findings.first();
-    assert_eq!(finding.map(|one| one.check.as_str()), Some("komga:claimed"));
+    assert_eq!(finding.map(|one| one.check.as_str()), Some("kiosk:claimed"));
     assert_eq!(
         finding.and_then(|one| one.service.as_deref()),
-        Some("komga")
+        Some("kiosk")
     );
     assert!(
         finding.is_some_and(|one| unrun(one).is_some()),
@@ -654,7 +654,7 @@ async fn a_run_after_the_plugin_is_removed_is_the_run_of_a_build_that_never_saw_
     left.retain(|check| {
         check
             .reports()
-            .is_none_or(|one| !one.check.starts_with("komga:"))
+            .is_none_or(|one| !one.check.starts_with("kiosk:"))
     });
     let withdrawn = examine(&left, &Narrowing::Suite).await;
     let never = examine(&bundled(), &Narrowing::Suite).await;

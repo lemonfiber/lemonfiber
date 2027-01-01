@@ -450,10 +450,10 @@ fn each_fixed_address_lies_in_its_subnet_where_the_engine_hands_out_no_other() {
 
 #[test]
 fn two_different_asks_never_spell_one_network() {
-    let members = [member("komga-server"), member("komga"), member("z")];
+    let members = [member("kiosk-server"), member("kiosk"), member("z")];
     let asks = [
-        ask("komga-server", "x.y", "z"),
-        ask("komga", "server-x.y", "z"),
+        ask("kiosk-server", "x.y", "z"),
+        ask("kiosk", "server-x.y", "z"),
     ];
     let topology = derived(&members, &asks, &[], None, false);
     let asked: Vec<&String> = topology

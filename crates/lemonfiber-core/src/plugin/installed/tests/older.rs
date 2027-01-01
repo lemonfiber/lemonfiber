@@ -20,7 +20,7 @@ fn a_record_naming_adapters_reads_and_is_written_without_them() {
     {
         plugin.insert(
             "adapters".to_owned(),
-            serde_json::json!([{ "service": "komga", "kind": "sabnzbd", "owner": "lemonfiber" }]),
+            serde_json::json!([{ "service": "kiosk", "kind": "sabnzbd", "owner": "lemonfiber" }]),
         );
         plugin.insert(
             "recipes".to_owned(),

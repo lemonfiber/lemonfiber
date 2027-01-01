@@ -57,7 +57,7 @@ fn an_update_whose_directory_cannot_be_made_does_not_begin() {
     let mode = |mode| std::fs::set_permissions(&root, std::fs::Permissions::from_mode(mode));
     assert!(mode(0o500).is_ok());
 
-    let refused = begun(&ctx, "komga").err();
+    let refused = begun(&ctx, "kiosk").err();
 
     assert_eq!(
         refused.map(|why| why.code.to_string()).as_deref(),
@@ -65,12 +65,12 @@ fn an_update_whose_directory_cannot_be_made_does_not_begin() {
     );
 
     assert!(mode(0o700).is_ok());
-    let (elsewhere, coming) = (root.join("elsewhere"), root.join("komga.coming"));
+    let (elsewhere, coming) = (root.join("elsewhere"), root.join("kiosk.coming"));
     assert!(std::fs::create_dir_all(&elsewhere).is_ok());
     assert!(std::fs::write(elsewhere.join("mine"), "kept").is_ok());
     assert!(std::os::unix::fs::symlink(&elsewhere, &coming).is_ok());
 
-    assert!(begun(&ctx, "komga").is_ok());
+    assert!(begun(&ctx, "kiosk").is_ok());
 
     assert!(!coming.is_symlink() && coming.is_dir());
     assert!(elsewhere.join("mine").exists());
@@ -88,10 +88,10 @@ fn what_is_moved_out_of_the_way_never_takes_a_name_in_use() {
         })
         .holding(env_file)
         .build();
-    let first = super::left_for(&ctx, "komga").unwrap_or_default();
+    let first = super::left_for(&ctx, "kiosk").unwrap_or_default();
     assert!(std::fs::create_dir_all(&first).is_ok());
 
-    let second = super::left_for(&ctx, "komga").unwrap_or_default();
+    let second = super::left_for(&ctx, "kiosk").unwrap_or_default();
 
     assert!(first != second && first.parent() == second.parent());
 }
@@ -102,16 +102,16 @@ fn what_is_moved_out_of_the_way_never_takes_a_name_in_use() {
 fn a_service_the_version_on_still_has_is_not_taken_back() {
     use crate::test_support::{a_placed, an_installed};
 
-    let mut placed = a_placed("komga", &[], None);
-    placed.replaces = Some("komga".to_owned());
-    let was = an_installed("komga", vec![placed]);
+    let mut placed = a_placed("kiosk", &[], None);
+    placed.replaces = Some("kiosk".to_owned());
+    let was = an_installed("kiosk", vec![placed]);
     let aside = super::Aside {
         stamp: crate::instant::Instant::from_seconds(1),
         was: was.clone(),
         to: was.clone(),
         claimed: Vec::new(),
         credentials: std::collections::BTreeMap::new(),
-        state: std::iter::once(("komga".to_owned(), Vec::new())).collect(),
+        state: std::iter::once(("kiosk".to_owned(), Vec::new())).collect(),
         withdrawn: Vec::new(),
         shut: Vec::new(),
     };
@@ -119,8 +119,8 @@ fn a_service_the_version_on_still_has_is_not_taken_back() {
         aside: &aside,
         at: std::path::Path::new("nowhere"),
     };
-    let another = an_installed("komga", vec![a_placed("another", &[], None)]);
+    let another = an_installed("kiosk", vec![a_placed("another", &[], None)]);
 
-    assert_eq!(super::taken_back(&another, &returning), ["komga"]);
+    assert_eq!(super::taken_back(&another, &returning), ["kiosk"]);
     assert!(super::taken_back(&was, &returning).is_empty());
 }

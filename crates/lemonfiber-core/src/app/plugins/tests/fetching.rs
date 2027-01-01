@@ -42,13 +42,13 @@ async fn a_git_source_is_installed_at_the_commit_it_serves_and_recorded() {
     let serving = Arc::new(Serving::listing(&format!("{HEAD}\tHEAD\n"), MANIFEST));
     let ctx = served("git-head", &serving);
 
-    let installed = report(from_git(&ctx, "https://example.org/plugin-komga").await)
+    let installed = report(from_git(&ctx, "https://example.org/plugin-kiosk").await)
         .and_then(|one| one.installed.first().cloned());
 
     assert_eq!(
         installed.map(|one| (one.from, one.revision)),
         Some((
-            "https://example.org/plugin-komga".to_owned(),
+            "https://example.org/plugin-kiosk".to_owned(),
             HEAD.to_owned()
         ))
     );
@@ -86,7 +86,7 @@ async fn a_tag_is_installed_at_the_commit_it_points_at() {
     ));
     let ctx = served("git-tag", &serving);
 
-    let installed = report(from_git(&ctx, "https://example.org/plugin-komga@v1.2.0").await)
+    let installed = report(from_git(&ctx, "https://example.org/plugin-kiosk@v1.2.0").await)
         .and_then(|one| one.installed.first().cloned());
 
     assert_eq!(installed.map(|one| one.revision), Some(TAGGED.to_owned()));
@@ -101,7 +101,7 @@ async fn a_whole_commit_is_fetched_without_asking() {
     let installed = report(
         from_git(
             &ctx,
-            &format!("https://example.org/plugin-komga@{}", HEAD.to_uppercase()),
+            &format!("https://example.org/plugin-kiosk@{}", HEAD.to_uppercase()),
         )
         .await,
     )
@@ -123,7 +123,7 @@ async fn a_revision_the_source_does_not_hold_is_refused() {
     let ctx = served("git-no-revision", &serving);
 
     assert_eq!(
-        refusal(from_git(&ctx, "https://example.org/plugin-komga@nowhere").await),
+        refusal(from_git(&ctx, "https://example.org/plugin-kiosk@nowhere").await),
         "PLUGIN-17"
     );
     assert!(
@@ -164,7 +164,7 @@ async fn a_commit_that_will_not_be_fetched_is_refused_and_leaves_nothing() {
     let ctx = served("git-unfetched", &serving);
 
     assert_eq!(
-        refusal(from_git(&ctx, "https://example.org/plugin-komga").await),
+        refusal(from_git(&ctx, "https://example.org/plugin-kiosk").await),
         "PLUGIN-16"
     );
     assert!(serving.left_nothing());
@@ -181,7 +181,7 @@ async fn a_git_that_cannot_run_is_a_source_that_could_not_be_fetched() {
     )));
 
     assert_eq!(
-        refusal(from_git(&ctx, "https://example.org/plugin-komga").await),
+        refusal(from_git(&ctx, "https://example.org/plugin-kiosk").await),
         "PLUGIN-16"
     );
 }
@@ -195,7 +195,7 @@ async fn a_git_source_switched_off_is_refused_before_anything_is_asked() {
         crate::config::Reaching::without(crate::config::REACH_PLUGIN_SOURCE_KEY);
 
     assert_eq!(
-        refusal(from_git(&ctx, "https://example.org/plugin-komga").await),
+        refusal(from_git(&ctx, "https://example.org/plugin-kiosk").await),
         "PLUGIN-15"
     );
     assert!(serving.asked().is_empty());
@@ -208,7 +208,7 @@ async fn a_rehearsed_git_install_records_nothing_and_leaves_nothing() {
     let mut ctx = served("git-rehearsed", &serving);
     ctx.dry_run = true;
 
-    let install = report(from_git(&ctx, "https://example.org/plugin-komga").await)
+    let install = report(from_git(&ctx, "https://example.org/plugin-kiosk").await)
         .and_then(|one| one.install);
 
     assert_eq!(
@@ -253,7 +253,7 @@ async fn a_git_source_is_asked_whether_it_still_answers_when_plugins_are_listed(
     let serving = Arc::new(Serving::listing(&format!("{HEAD}\tHEAD\n"), MANIFEST));
     let mut ctx = served("git-listed", &serving);
     assert_eq!(
-        counted(from_git(&ctx, "https://example.org/plugin-komga").await),
+        counted(from_git(&ctx, "https://example.org/plugin-kiosk").await),
         Some(1)
     );
 
@@ -284,7 +284,7 @@ async fn a_git_source_switched_off_is_not_asked_when_plugins_are_listed() {
     let serving = Arc::new(Serving::listing(&format!("{HEAD}\tHEAD\n"), MANIFEST));
     let mut ctx = served("git-listed-off", &serving);
     assert_eq!(
-        counted(from_git(&ctx, "https://example.org/plugin-komga").await),
+        counted(from_git(&ctx, "https://example.org/plugin-kiosk").await),
         Some(1)
     );
     ctx.settings.reaching =
@@ -347,8 +347,8 @@ async fn two_installs_of_one_commit_at_once_never_share_a_checkout() {
     ctx.dry_run = true;
 
     let (one, other) = tokio::join!(
-        from_git(&ctx, "https://example.org/plugin-komga"),
-        from_git(&ctx, "https://example.org/plugin-komga"),
+        from_git(&ctx, "https://example.org/plugin-kiosk"),
+        from_git(&ctx, "https://example.org/plugin-kiosk"),
     );
 
     assert!(report(one).and_then(|one| one.install).is_some());
@@ -397,7 +397,7 @@ async fn a_checkout_that_cannot_be_made_is_refused_before_anything_is_fetched() 
     });
 
     assert_eq!(
-        refusal(from_git(&ctx, "https://example.org/plugin-komga").await),
+        refusal(from_git(&ctx, "https://example.org/plugin-kiosk").await),
         "PLUGIN-16"
     );
     assert!(
@@ -416,7 +416,7 @@ async fn a_machine_not_set_up_has_nowhere_to_check_out() {
     ctx.seams.runner = serving.clone();
 
     assert_eq!(
-        refusal(from_git(&ctx, "https://example.org/plugin-komga").await),
+        refusal(from_git(&ctx, "https://example.org/plugin-kiosk").await),
         "CONFIG-3"
     );
 }

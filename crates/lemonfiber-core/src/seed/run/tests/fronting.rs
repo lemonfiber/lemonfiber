@@ -31,7 +31,7 @@ fn the_proxy(speaking: bool) -> crate::plugin::Installed {
 
 /// A plugin whose one service the household reaches at `comics`.
 fn the_comics() -> crate::plugin::Installed {
-    let mut placed = crate::test_support::a_placed("komga", &[], Some(25600));
+    let mut placed = crate::test_support::a_placed("kiosk", &[], Some(25600));
     placed.reached = Some(crate::plugin::Reached::Household {
         port: 25600,
         hostname: "comics".to_owned(),
@@ -44,7 +44,7 @@ fn the_comics() -> crate::plugin::Installed {
 fn comics_route() -> Route {
     Route {
         name: "comics.home.local".to_owned(),
-        host: "komga".to_owned(),
+        host: "kiosk".to_owned(),
         port: 25600,
         lan: None,
     }
@@ -275,10 +275,10 @@ async fn nothing_is_applied_or_read_where_the_stack_or_its_proxy_cannot_be() {
 /// The comics, claimed against an account outside the house through an adapter handed a
 /// code that lapses.
 fn the_coded_comics() -> crate::plugin::Installed {
-    let mut installed = crate::test_support::contracted("comics", "komga-adapter", "owner.claim");
+    let mut installed = crate::test_support::contracted("comics", "kiosk-adapter", "owner.claim");
     for adapter in &mut installed.services {
         adapter.provides.clear();
-        adapter.fronts = Some("komga".to_owned());
+        adapter.fronts = Some("kiosk".to_owned());
         adapter
             .upstream
             .insert("claim_code".to_owned(), "claim-code".to_owned());
@@ -286,7 +286,7 @@ fn the_coded_comics() -> crate::plugin::Installed {
     installed.services.extend(the_comics().services);
     installed.declared.secrets = vec![crate::plugin::Secret {
         id: "claim-code".to_owned(),
-        of: "komga".to_owned(),
+        of: "kiosk".to_owned(),
         why: "The code the account shows".to_owned(),
         minted: false,
         serves: None,
@@ -304,7 +304,7 @@ fn claimed(claimed: Option<&str>) -> crate::baseline::Baseline {
     let mut baseline = crate::baseline::Baseline::new();
     if let Some(claimed) = claimed {
         baseline.record(
-            "komga",
+            "kiosk",
             super::super::owning::FIELD,
             claimed,
             Instant::from_seconds(1_793_404_800),

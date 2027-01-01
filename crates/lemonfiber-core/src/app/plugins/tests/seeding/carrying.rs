@@ -22,9 +22,9 @@ fn moving_with(extra: &str) -> Option<lemonfiber_plugin::Manifest> {
         "{}{extra}",
         seeded()
             .replacen(
-                "id          = \"komga\"\nname        = \"Komga\"\nimage",
+                "id          = \"kiosk\"\nname        = \"Kiosk\"\nimage",
                 &format!(
-                    "id          = \"komga\"\nname        = \"Komga\"\nreplaces    = \"{RESERVED}\"\nimage"
+                    "id          = \"kiosk\"\nname        = \"Kiosk\"\nreplaces    = \"{RESERVED}\"\nimage"
                 ),
                 1,
             )
@@ -84,7 +84,7 @@ fn minted_carrying(name: &str, file: &str, beneath: &str, holding: &str) -> Opti
     minted_moved(
         &ctx,
         &carrying_from(file)?,
-        &crate::test_support::first_party("komga"),
+        &crate::test_support::first_party("kiosk"),
     )
 }
 
@@ -136,7 +136,7 @@ fn a_first_party_part_moved_in_place_keeps_the_key_the_stack_published_for_it() 
     assert_eq!(
         minted_moving(
             "seeded-moved-trusted",
-            &crate::test_support::first_party("komga")
+            &crate::test_support::first_party("kiosk")
         )
         .as_deref(),
         Some(RECORDED)
@@ -155,14 +155,14 @@ fn a_part_saying_what_it_provides_is_held_to_its_own_word() {
         moving().and_then(|manifest| {
             let mut manifest = manifest;
             for service in &mut manifest.services {
-                if service.id == "komga" {
+                if service.id == "kiosk" {
                     service.provides = vec![provides.to_owned()];
                 }
             }
             minted_moved(
                 &seeding(&format!("seeded-moved-saying-{provides}")),
                 &manifest,
-                &crate::test_support::first_party("komga"),
+                &crate::test_support::first_party("kiosk"),
             )
         })
     };
@@ -412,17 +412,17 @@ fn moving_an_account_text(reserved: &str, native: Option<&str>) -> String {
             1,
         )
         .replace(
-            "id     = \"upstream-key\"\nof     = \"komga\"\nminted = true\nwhy    = \"The key the \
-             adapter signs in to Komga with\"\n",
-            "id     = \"upstream-username\"\nof     = \"komga\"\nminted = true\nwhy    = \"The \
-             account the adapter signs in to Komga as\"\n\n[[secret]]\nid     = \
-             \"upstream-password\"\nof     = \"komga\"\nminted = true\nwhy    = \"That \
+            "id     = \"upstream-key\"\nof     = \"kiosk\"\nminted = true\nwhy    = \"The key the \
+             adapter signs in to Kiosk with\"\n",
+            "id     = \"upstream-username\"\nof     = \"kiosk\"\nminted = true\nwhy    = \"The \
+             account the adapter signs in to Kiosk as\"\n\n[[secret]]\nid     = \
+             \"upstream-password\"\nof     = \"kiosk\"\nminted = true\nwhy    = \"That \
              account's password\"\n",
         )
         .replacen(
-            "id          = \"komga\"\nname        = \"Komga\"\nimage",
+            "id          = \"kiosk\"\nname        = \"Kiosk\"\nimage",
             &format!(
-                "id          = \"komga\"\nname        = \"Komga\"\nreplaces    = \
+                "id          = \"kiosk\"\nname        = \"Kiosk\"\nreplaces    = \
                  \"{reserved}\"\n{native}image"
             ),
             1,
@@ -468,7 +468,7 @@ fn minted_account(
     .ok()?;
     let held =
         crate::settings::secrets_at(&ctx).and_then(|at| crate::settings::Secrets::at(&at).ok())?;
-    let part = |id: &str| held.value(&format!("komga:{id}")).map(str::to_owned);
+    let part = |id: &str| held.value(&format!("kiosk:{id}")).map(str::to_owned);
     Some((part("upstream-username")?, part("upstream-password")?))
 }
 
@@ -481,7 +481,7 @@ const TORRENT: (&str, Option<&str>) = ("qbittorrent", Some("qbittorrent"));
 #[test]
 fn a_first_party_part_moved_in_place_keeps_the_account_the_stack_set_up_on_it() {
     assert!(moving_an_account(TORRENT.0, TORRENT.1).is_some());
-    let trusted = crate::test_support::first_party("komga");
+    let trusted = crate::test_support::first_party("kiosk");
 
     let kept = minted_account("seeded-account-trusted", TORRENT, Some(RECORDED), &trusted);
     assert_eq!(kept, Some(("admin".to_owned(), RECORDED.to_owned())));
@@ -505,7 +505,7 @@ fn a_part_moved_in_place_of_a_service_with_no_account_is_minted_one() {
             &format!("seeded-account-none-{reserved}-{}", native.is_some()),
             (reserved, native),
             Some(RECORDED),
-            &crate::test_support::first_party("komga"),
+            &crate::test_support::first_party("kiosk"),
         )
         .unwrap_or_default();
 
@@ -522,7 +522,7 @@ fn a_part_moved_in_place_of_a_service_with_no_password_recorded_is_minted_one() 
         "seeded-account-unrecorded",
         TORRENT,
         None,
-        &crate::test_support::first_party("komga"),
+        &crate::test_support::first_party("kiosk"),
     )
     .unwrap_or_default();
 

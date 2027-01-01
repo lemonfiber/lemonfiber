@@ -20,7 +20,7 @@ async fn replaced_once(name: &str) -> (Ctx, String, String, Option<Instant>) {
 /// it mounts made.
 async fn started(ctx: &Ctx) {
     assert_eq!(
-        crate::settings::restarting::restarted(ctx, &["komga".to_owned()]).await,
+        crate::settings::restarting::restarted(ctx, &["kiosk".to_owned()]).await,
         None
     );
 }
@@ -145,7 +145,7 @@ async fn a_service_that_neither_stops_nor_starts_refuses_the_undo_naming_what_st
             problem.meaning.contains("would not stop them: busy")
                 && problem.detail.as_deref().is_some_and(|said| {
                     said.contains("no room")
-                        && said.contains("lemonfiber up --service komga starts it")
+                        && said.contains("lemonfiber up --service kiosk starts it")
                 })
         }),
         "{refused:?}"
@@ -165,7 +165,7 @@ async fn a_service_that_does_not_start_once_its_key_is_back_is_named_with_what_s
     assert!(
         reversal
             .as_ref()
-            .is_ok_and(|one| says(one, "lemonfiber up --service komga starts it")),
+            .is_ok_and(|one| says(one, "lemonfiber up --service kiosk starts it")),
         "{reversal:?}"
     );
 }
@@ -181,7 +181,7 @@ async fn a_rehearsed_undo_names_the_service_it_would_stop_and_stops_nothing() {
     assert!(
         reversal
             .as_ref()
-            .is_ok_and(|one| says(one, "komga stops while its settings are written back")),
+            .is_ok_and(|one| says(one, "kiosk stops while its settings are written back")),
         "{reversal:?}"
     );
     assert_eq!(noted(&told), Vec::new());
@@ -314,7 +314,7 @@ async fn a_service_not_known_to_run_once_the_old_key_is_back_is_named_with_what_
         reversal
             .as_ref()
             .is_ok_and(|one| says(one, "it may still run on the old value")
-                && says(one, "lemonfiber up --service komga starts it")),
+                && says(one, "lemonfiber up --service kiosk starts it")),
         "{reversal:?}"
     );
 }

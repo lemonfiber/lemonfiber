@@ -6,9 +6,9 @@ use ring::signature::{ECDSA_P256_SHA256_ASN1_SIGNING, EcdsaKeyPair, KeyPair};
 use super::{Basis, Identity, Key, Named, P256_SPKI_PREFIX, Provenance, Vouched, either, held};
 
 /// The image every case here is about.
-fn komga() -> Image {
+fn kiosk() -> Image {
     Image::new(
-        "docker.io/gotson/komga",
+        "docker.io/example/kiosk",
         "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
     )
 }
@@ -16,7 +16,7 @@ fn komga() -> Image {
 /// What a registry serves as the thing that was signed.
 fn payload(about: &str) -> String {
     format!(
-        r#"{{"critical":{{"identity":{{"docker-reference":"docker.io/gotson/komga"}},"image":{{"docker-manifest-digest":"{about}"}},"type":"cosign container image signature"}},"optional":null}}"#
+        r#"{{"critical":{{"identity":{{"docker-reference":"docker.io/example/kiosk"}},"image":{{"docker-manifest-digest":"{about}"}},"type":"cosign container image signature"}},"optional":null}}"#
     )
 }
 
@@ -73,9 +73,9 @@ fn offering(payload: &str, signature: Vec<u8>) -> Vec<Offered> {
 /// A signature over a payload about this image, made by a key we hold.
 #[test]
 fn a_signature_a_held_key_made_over_this_image_is_the_one_answer_that_says_so() {
-    let about = payload(&komga().digest);
+    let about = payload(&kiosk().digest);
     let read = signed(&about)
-        .map(|(key, signature)| held(&komga(), &Ok(offering(&about, signature)), &[key]));
+        .map(|(key, signature)| held(&kiosk(), &Ok(offering(&about, signature)), &[key]));
 
     assert_eq!(
         read,
@@ -97,22 +97,22 @@ fn a_signature_a_held_key_made_over_this_image_is_the_one_answer_that_says_so() 
 /// mistake in this repository, in the most expensive place to make it.
 #[test]
 fn nothing_that_established_nothing_is_ever_reported_as_signed() {
-    let about = payload(&komga().digest);
+    let about = payload(&kiosk().digest);
     let ways = signed(&about)
         .map(|(key, signature)| {
             let unreachable: Result<Vec<Offered>, Unanswerable> =
-                Err(Unanswerable::about(&komga(), "connection refused"));
+                Err(Unanswerable::about(&kiosk(), "connection refused"));
             let nothing: Result<Vec<Offered>, Unanswerable> = Ok(Vec::new());
             let unchecked: Result<Vec<Offered>, Unanswerable> = Ok(offering(&about, signature));
             vec![
                 (
                     "a registry nobody could reach",
-                    held(&komga(), &unreachable, &[key]),
+                    held(&kiosk(), &unreachable, &[key]),
                 ),
-                ("a registry offering nothing", held(&komga(), &nothing, &[])),
+                ("a registry offering nothing", held(&kiosk(), &nothing, &[])),
                 (
                     "a signature and no key to check it",
-                    held(&komga(), &unchecked, &[]),
+                    held(&kiosk(), &unchecked, &[]),
                 ),
             ]
         })
@@ -136,29 +136,29 @@ fn nothing_that_established_nothing_is_ever_reported_as_signed() {
 #[test]
 fn every_answer_names_the_image_it_is_about() {
     let nothing: Result<Vec<Offered>, Unanswerable> = Ok(Vec::new());
-    let read = held(&komga(), &nothing, &[]);
+    let read = held(&kiosk(), &nothing, &[]);
     let said = why(&read).unwrap_or_default();
 
     assert_eq!(read.as_str(), "unproven");
-    assert!(said.contains("docker.io/gotson/komga"), "{said}");
-    assert!(said.contains(&komga().digest), "{said}");
+    assert!(said.contains("docker.io/example/kiosk"), "{said}");
+    assert!(said.contains(&kiosk().digest), "{said}");
     assert!(said.contains("made no claim"), "{said}");
 }
 
 /// A signature that does not verify is refused, not reported as unproven.
 #[test]
 fn a_signature_no_held_key_made_is_refused() {
-    let about = payload(&komga().digest);
+    let about = payload(&kiosk().digest);
     let read = signed(&about).zip(signed("something else entirely")).map(
         |((_, signature), (somebody_else, _))| {
-            held(&komga(), &Ok(offering(&about, signature)), &[somebody_else])
+            held(&kiosk(), &Ok(offering(&about, signature)), &[somebody_else])
         },
     );
 
     assert!(read.as_ref().is_some_and(Provenance::refuses), "{read:?}");
     assert!(!read.as_ref().is_some_and(Provenance::is_signed));
     let said = read.as_ref().and_then(why).unwrap_or_default();
-    assert!(said.contains("docker.io/gotson/komga"), "{said}");
+    assert!(said.contains("docker.io/example/kiosk"), "{said}");
     assert!(said.contains("no key this build holds made it"), "{said}");
 }
 
@@ -171,12 +171,12 @@ fn a_signature_about_another_image_is_refused_naming_both_digests() {
     let elsewhere = "sha256:0000000000000000000000000000000000000000000000000000000000000000";
     let about = payload(elsewhere);
     let read = signed(&about)
-        .map(|(key, signature)| held(&komga(), &Ok(offering(&about, signature)), &[key]));
+        .map(|(key, signature)| held(&kiosk(), &Ok(offering(&about, signature)), &[key]));
 
     assert!(read.as_ref().is_some_and(Provenance::refuses), "{read:?}");
     let said = read.as_ref().and_then(why).unwrap_or_default();
     assert!(said.contains(elsewhere), "names what it is about: {said}");
-    assert!(said.contains(&komga().digest), "and what it is not: {said}");
+    assert!(said.contains(&kiosk().digest), "and what it is not: {said}");
 }
 
 /// A payload that is not a signing document at all is refused, not guessed at.
@@ -186,7 +186,7 @@ fn a_payload_that_is_not_a_signing_document_is_refused() {
         .into_iter()
         .map(|nonsense| {
             let read = signed(nonsense)
-                .map(|(key, signature)| held(&komga(), &Ok(offering(nonsense, signature)), &[key]));
+                .map(|(key, signature)| held(&kiosk(), &Ok(offering(nonsense, signature)), &[key]));
             (nonsense, read)
         })
         .collect();
@@ -203,7 +203,7 @@ fn a_payload_that_is_not_a_signing_document_is_refused() {
 /// Several offered, one of which holds, is a signed image.
 #[test]
 fn one_signature_that_holds_among_several_is_enough() {
-    let about = payload(&komga().digest);
+    let about = payload(&kiosk().digest);
     let read =
         signed(&about)
             .zip(signed("something else"))
@@ -220,7 +220,7 @@ fn one_signature_that_holds_among_several_is_enough() {
                         certified: None,
                     },
                 ]);
-                held(&komga(), &answer, &[key])
+                held(&kiosk(), &answer, &[key])
             });
 
     assert!(read.as_ref().is_some_and(Provenance::is_signed), "{read:?}");
@@ -233,24 +233,24 @@ fn manifest() -> Option<lemonfiber_plugin::Manifest> {
 schema_version = 1
 
 [plugin]
-id          = "komga"
-name        = "Komga"
+id          = "kiosk"
+name        = "Kiosk"
 version     = "1.2.0"
 description = "Reads your comics on any browser"
 without_it  = "Files on disk, no way to read them"
-upstream    = "https://github.com/gotson/komga"
+upstream    = "https://github.com/example/kiosk"
 license     = "MIT"
 forms       = ["library"]
 
 [[service]]
-id          = "komga"
-name        = "Komga"
-image       = "docker.io/gotson/komga"
+id          = "kiosk"
+name        = "Kiosk"
+image       = "docker.io/example/kiosk"
 digest      = "{}"
 tag         = "1.11.0"
 criticality = "important"
 "#,
-        komga().digest
+        kiosk().digest
     );
     lemonfiber_plugin::Manifest::from_toml(&text).ok()
 }
@@ -317,7 +317,7 @@ async fn an_image_whose_signature_does_not_hold_stops_one() {
     );
 }
 
-/// The fixture plugin, its service saying it is built on komga 1.11.0, read against a
+/// The fixture plugin, its service saying it is built on kiosk 1.11.0, read against a
 /// registry answering its build provenance with `building`.
 async fn built_on(building: Result<Built, &str>) -> Option<Vouched> {
     let asking = Registered::attesting(building);
@@ -325,7 +325,7 @@ async fn built_on(building: Result<Built, &str>) -> Option<Vouched> {
         |one| {
             if let Some(service) = one.services.first_mut() {
                 service.built_on = Some(lemonfiber_plugin::BuiltOn {
-                    image: "gotson/komga".to_owned(),
+                    image: "example/kiosk".to_owned(),
                     release: "1.11.0".to_owned(),
                 });
             }
@@ -355,12 +355,12 @@ fn based(vouched: Option<&Vouched>) -> Option<(Option<&str>, bool)> {
 
 #[tokio::test]
 async fn an_upstream_the_build_is_recorded_starting_from_does_not_stop_an_install() {
-    let digest = komga().digest;
+    let digest = kiosk().digest;
     let base = "504a44d7d74bd2bc28a66afc4774912fc21223ca8a67734af1c54ab2f999b489";
     let statement = Statement {
         attests: digest.clone(),
         body: format!(
-            r#"{{"subject":[{{"digest":{{"sha256":"{}"}}}}],"predicate":{{"materials":[{{"uri":"pkg:docker/gotson/komga@1.11.0","digest":{{"sha256":"{base}"}}}}]}}}}"#,
+            r#"{{"subject":[{{"digest":{{"sha256":"{}"}}}}],"predicate":{{"materials":[{{"uri":"pkg:docker/example/kiosk@1.11.0","digest":{{"sha256":"{base}"}}}}]}}}}"#,
             digest.trim_start_matches("sha256:")
         ),
     };
@@ -376,7 +376,7 @@ async fn an_upstream_the_build_is_recorded_starting_from_does_not_stop_an_instal
 #[tokio::test]
 async fn an_upstream_the_build_is_not_recorded_starting_from_stops_an_install() {
     let unrecorded = built_on(Ok(Built {
-        images: vec![komga().digest],
+        images: vec![kiosk().digest],
         statements: Vec::new(),
         beyond: None,
     }))
@@ -443,21 +443,21 @@ fn a_key_that_is_not_a_p256_public_key_is_refused_by_name() {
 /// says whether that key is among those named, and its service says it is built on an
 /// upstream.
 async fn installing(holding: bool) -> Option<(Vec<&'static str>, bool, Vec<Image>)> {
-    let about = payload(&komga().digest);
+    let about = payload(&kiosk().digest);
     let (key, signature) = signed(&about)?;
     let (other, _) = signed(&about)?;
     let asking = Registered::offering(Ok(offering(&about, signature)));
     let mut one = manifest()?;
     if let Some(service) = one.services.first_mut() {
         service.built_on = Some(lemonfiber_plugin::BuiltOn {
-            image: "gotson/komga".to_owned(),
+            image: "example/kiosk".to_owned(),
             release: "1.11.0".to_owned(),
         });
     }
     let named = if holding { key } else { other };
     let images = super::signed_by(
         &one,
-        &naming("komga", vec![named], Vec::new()),
+        &naming("kiosk", vec![named], Vec::new()),
         asking.as_ref(),
     )
     .await;
@@ -491,7 +491,7 @@ async fn an_install_refuses_an_image_whose_signature_no_named_key_made() {
 /// With no key named, an offered signature establishes nothing either way.
 #[tokio::test]
 async fn an_install_with_no_key_named_leaves_a_signed_image_unproven() {
-    let about = payload(&komga().digest);
+    let about = payload(&kiosk().digest);
     let read = match (signed(&about), manifest()) {
         (Some((_, signature)), Some(one)) => {
             let asking = Registered::offering(Ok(offering(&about, signature)));
@@ -513,12 +513,12 @@ async fn an_install_with_no_key_named_leaves_a_signed_image_unproven() {
 /// truly it signed the image.
 #[tokio::test]
 async fn an_image_is_checked_only_against_those_named_for_the_service_that_runs_it() {
-    let about = payload(&komga().digest);
+    let about = payload(&kiosk().digest);
     let read = match (signed(&about), manifest()) {
         (Some((key, signature)), Some(one)) => {
             let asking = Registered::offering(Ok(offering(&about, signature)));
             let mut answers = Vec::new();
-            for service in ["komga", "komga-sidecar"] {
+            for service in ["kiosk", "kiosk-sidecar"] {
                 let named = naming(service, vec![key.clone()], Vec::new());
                 answers.extend(
                     super::signed_by(&one, &named, asking.as_ref())
@@ -538,10 +538,10 @@ async fn an_image_is_checked_only_against_those_named_for_the_service_that_runs_
 #[test]
 fn what_a_signed_image_rests_on_is_the_key_it_verified_against() {
     let signed = Provenance::Signed {
-        by: "komga's catalogue key 1".to_owned(),
+        by: "kiosk's catalogue key 1".to_owned(),
     };
 
-    assert_eq!(signed.why(), "komga's catalogue key 1");
+    assert_eq!(signed.why(), "kiosk's catalogue key 1");
 }
 
 /// Signed where either read is, else refused where either is, else unproven for both
@@ -572,17 +572,17 @@ fn a_signature_and_an_attestation_together_say_what_the_stronger_of_them_says() 
 async fn an_install_naming_an_identity_asks_the_attestations_too() {
     let asking = Registered::bundling(Ok(Vec::new()), Ok(vec!["not a bundle".to_owned()]));
     let release = Identity {
-        named: "komga's catalogue key 1".to_owned(),
+        named: "kiosk's catalogue key 1".to_owned(),
         issuer: "https://token.actions.githubusercontent.com".to_owned(),
-        subject: "https://github.com/gotson/komga/.github/workflows/release.yml@refs/tags/1.11.0"
+        subject: "https://github.com/example/kiosk/.github/workflows/release.yml@refs/tags/1.11.0"
             .to_owned(),
-        repository: "https://github.com/gotson/komga".to_owned(),
+        repository: "https://github.com/example/kiosk".to_owned(),
     };
     let read = match manifest() {
         Some(one) => Some(
             super::signed_by(
                 &one,
-                &naming("komga", Vec::new(), vec![release]),
+                &naming("kiosk", Vec::new(), vec![release]),
                 asking.as_ref(),
             )
             .await

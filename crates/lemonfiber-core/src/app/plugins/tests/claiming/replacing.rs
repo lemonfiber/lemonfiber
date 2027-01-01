@@ -6,15 +6,15 @@ use crate::credential::{Rotation, Settled};
 use crate::journal::Kind;
 
 /// The administrator's password, as the credential a message names it by.
-const PASSWORD: &str = "komga:admin-password";
+const PASSWORD: &str = "kiosk:admin-password";
 
 /// The claiming manifest, its adapter handed the minted password of its administrator.
 fn administered() -> String {
     claiming().replace(
-        r#"fronts      = "komga""#,
-        "fronts      = \"komga\"\nupstream    = { password = { secret = \"admin-password\" } }",
-    ) + "\n[[secret]]\nid     = \"admin-password\"\nof     = \"komga\"\nminted = true\nwhy    = \
-         \"The password of the administrator Komga is claimed for\"\n"
+        r#"fronts      = "kiosk""#,
+        "fronts      = \"kiosk\"\nupstream    = { password = { secret = \"admin-password\" } }",
+    ) + "\n[[secret]]\nid     = \"admin-password\"\nof     = \"kiosk\"\nminted = true\nwhy    = \
+         \"The password of the administrator Kiosk is claimed for\"\n"
 }
 
 /// A context the plugin of `manifest` is installed into, its part claimed, with `starting`
@@ -23,8 +23,8 @@ async fn installed(name: &str, manifest: &str, starting: Option<&str>) -> Ctx {
     let ctx = claimed_over(name, &answering_claims(&["", "ours"], "ours", 200));
     let at = source(name, manifest);
     if let Some(starting) = starting {
-        let _ = std::fs::create_dir_all(at.join("config/komga"));
-        let _ = std::fs::write(at.join("config/komga/application.yml"), starting);
+        let _ = std::fs::create_dir_all(at.join("config/kiosk"));
+        let _ = std::fs::write(at.join("config/kiosk/application.yml"), starting);
     }
     let outcome = installing(&ctx, &at).await;
     assert!(outcome.is_ok(), "{outcome:?}");
@@ -46,7 +46,7 @@ fn held(ctx: &Ctx) -> Option<String> {
 
 /// What the adapter signs in with.
 fn upstream(ctx: &Ctx) -> String {
-    read(&stack_of(ctx).join("config/komga-adapter/upstream.json"))
+    read(&stack_of(ctx).join("config/kiosk-adapter/upstream.json"))
 }
 
 /// What replacing the password comes to.
@@ -63,14 +63,14 @@ async fn rotating(ctx: &Ctx) -> Option<Rotation> {
     .and_then(|inventory| inventory.rotated)
 }
 
-/// Whether `rotation` was stopped saying that only Komga's own data holds the password, and
+/// Whether `rotation` was stopped saying that only Kiosk's own data holds the password, and
 /// how a new one is come by.
 fn stopped(rotation: Option<&Rotation>) -> bool {
     rotation.is_some_and(|one| {
         matches!(&one.settled, Settled::Elsewhere { detail }
-            if detail.contains("komga keeps this one in its own data")
+            if detail.contains("kiosk keeps this one in its own data")
                 && detail.contains("Nothing was replaced")
-                && detail.contains("lemonfiber plugin remove komga"))
+                && detail.contains("lemonfiber plugin remove kiosk"))
     })
 }
 
@@ -102,8 +102,8 @@ async fn a_rehearsal_says_a_password_only_the_service_holds_is_not_replaced() {
 #[tokio::test]
 async fn a_password_only_the_adapter_reads_is_not_set_on_the_service_and_not_replaced() {
     let manifest = administered().replacen(
-        r#"fronts      = "komga""#,
-        "fronts      = \"komga\"\nenv         = { KOMGA_PASSWORD = { secret = \"admin-password\" } }",
+        r#"fronts      = "kiosk""#,
+        "fronts      = \"kiosk\"\nenv         = { KIOSK_PASSWORD = { secret = \"admin-password\" } }",
         1,
     );
     let ctx = installed("claimed-unreplaced-beside", &manifest, None).await;
@@ -120,7 +120,7 @@ async fn a_password_only_the_adapter_reads_is_not_set_on_the_service_and_not_rep
 async fn a_password_whose_starting_files_cannot_be_read_is_refused_saying_so() {
     let ctx = installed("claimed-unreplaced-unread", &administered(), None).await;
     let before = held(&ctx);
-    let kept = crate::app::plugins::kept::root(&ctx, "komga").unwrap_or_default();
+    let kept = crate::app::plugins::kept::root(&ctx, "kiosk").unwrap_or_default();
     assert!(std::fs::remove_dir_all(kept).is_ok());
 
     let rotated = rotating(&ctx).await;
@@ -138,7 +138,7 @@ async fn a_password_whose_starting_files_cannot_be_read_is_refused_saying_so() {
 
 #[tokio::test]
 async fn a_password_a_starting_file_sets_on_the_claimed_service_is_replaced() {
-    let starting = "komga:\n  password: {{secret:admin-password}}\n";
+    let starting = "kiosk:\n  password: {{secret:admin-password}}\n";
     let ctx = installed("claimed-replaced-file", &administered(), Some(starting)).await;
     let before = held(&ctx);
 
@@ -159,7 +159,7 @@ async fn a_password_a_starting_file_sets_on_the_claimed_service_is_replaced() {
 async fn a_password_the_claimed_service_reads_from_its_environment_is_replaced() {
     let manifest = administered().replacen(
         "config_path = \"/app/data\"\n",
-        "config_path = \"/app/data\"\n\n[service.env]\nKOMGA_PASSWORD = { secret = \"admin-password\" }\n",
+        "config_path = \"/app/data\"\n\n[service.env]\nKIOSK_PASSWORD = { secret = \"admin-password\" }\n",
         1,
     );
     let ctx = installed("claimed-replaced-environment", &manifest, None).await;
@@ -176,8 +176,8 @@ async fn a_password_the_claimed_service_reads_from_its_environment_is_replaced()
     assert!(!same(&held(&ctx), &before));
 }
 
-/// Another password held in place of the one Komga was claimed with, journalled as a run of
-/// its own and handed to the adapter, with nothing set on Komga: what replacing it came to
+/// Another password held in place of the one Kiosk was claimed with, journalled as a run of
+/// its own and handed to the adapter, with nothing set on Kiosk: what replacing it came to
 /// before it was refused. The moment of that run.
 fn replaced_before(ctx: &Ctx, value: &str) -> crate::instant::Instant {
     let at = ctx.stamp();
@@ -197,7 +197,7 @@ fn replaced_before(ctx: &Ctx, value: &str) -> crate::instant::Instant {
                 .iter()
                 .map(|one| Change {
                     at,
-                    operation: crate::plugin::owner("komga"),
+                    operation: crate::plugin::owner("kiosk"),
                     target: one.name.clone(),
                     kind: Kind::Secret {
                         name: one.name.clone(),
@@ -212,7 +212,7 @@ fn replaced_before(ctx: &Ctx, value: &str) -> crate::instant::Instant {
         },
     );
     assert!(kept.is_ok());
-    let at_adapter = stack_of(ctx).join("config/komga-adapter/upstream.json");
+    let at_adapter = stack_of(ctx).join("config/kiosk-adapter/upstream.json");
     let written = std::fs::write(&at_adapter, format!(r#"{{"password":"{value}"}}"#));
     assert!(written.is_ok());
     at

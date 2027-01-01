@@ -20,13 +20,13 @@ async fn an_adapter_in_front_of_an_upstream_built_on_another_lists_the_release_i
     ] {
         let ctx = adapting(
             name,
-            &[("komga-adapter", "127.0.0.1", 8080)],
+            &[("kiosk-adapter", "127.0.0.1", 8080)],
             r#"["media.serve@1"]"#,
         );
         let built = speaking().replacen(
             "tag         = \"1.11.0\"\n",
             &format!(
-                "tag         = \"1.11.0\"\nbuilt_on    = {{ image = \"gotson/komga\", release = \"{release}\" }}\n"
+                "tag         = \"1.11.0\"\nbuilt_on    = {{ image = \"example/kiosk\", release = \"{release}\" }}\n"
             ),
             1,
         );
@@ -39,7 +39,7 @@ async fn an_adapter_in_front_of_an_upstream_built_on_another_lists_the_release_i
             "{name}: {said:?}"
         );
         let fault = format!(
-            "it lists release 1.11.0 at {UPSTREAM}, and komga is built on gotson/komga {release}"
+            "it lists release 1.11.0 at {UPSTREAM}, and kiosk is built on example/kiosk {release}"
         );
         assert_eq!(
             said.iter().flatten().any(|verdict| matches!(

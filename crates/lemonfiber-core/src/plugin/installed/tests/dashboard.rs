@@ -10,7 +10,7 @@ fn a_service_shows_the_dashboard_line_and_icon_its_wiring_names_or_its_own() {
             wiring.dashboard_icon = Some("kavita.png".to_owned());
         }
     });
-    let one = placed(named.as_ref(), "komga");
+    let one = placed(named.as_ref(), "kiosk");
     assert_eq!(
         one.as_ref().map(|one| one.description.as_str()),
         Some("Comics")
@@ -20,7 +20,7 @@ fn a_service_shows_the_dashboard_line_and_icon_its_wiring_names_or_its_own() {
         Some("kavita.png")
     );
 
-    let own = placed(whole().as_ref(), "komga");
+    let own = placed(whole().as_ref(), "kiosk");
     assert_eq!(
         own.as_ref().map(|one| one.description.as_str()),
         Some("Reads your comics on any browser")
@@ -43,7 +43,7 @@ fn only_a_health_asked_over_http_keeps_its_path() {
         })
     };
     let kept =
-        |record: Option<Installed>| placed(record.as_ref(), "komga").and_then(|one| one.health);
+        |record: Option<Installed>| placed(record.as_ref(), "kiosk").and_then(|one| one.health);
 
     assert_eq!(
         kept(health(lemonfiber_plugin::HealthKind::Http, Some("/ping"))),
@@ -62,7 +62,7 @@ fn a_record_carrying_a_dashboard_value_this_build_would_not_have_written_is_refu
             placed.health = Some("@elsewhere/health".to_owned());
         }),
         ("an icon the page would fetch from elsewhere", |placed| {
-            placed.icon = Some("https://example.com/komga.png".to_owned());
+            placed.icon = Some("https://example.com/kiosk.png".to_owned());
         }),
     ];
     for (what, alter) in altered {

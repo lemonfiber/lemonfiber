@@ -7,9 +7,9 @@ use crate::project::Reading;
 fn environment(setting: &dyn Fn(&str) -> Option<String>) -> Vec<(String, Option<String>)> {
     let env: std::collections::BTreeMap<String, Value> = toml::from_str(
         r#"
-VPN_TYPE = { setting = "komga:vpn-type", default = "wireguard", one_of = ["wireguard", "openvpn"] }
-WIREGUARD_ADDRESSES = { setting = "komga:addresses", default = "10.0.0.2/32", needs = { "komga:vpn-type" = ["wireguard"] } }
-OPENVPN_PROTOCOL = { setting = "komga:protocol", default = "udp", needs = { "komga:vpn-type" = ["openvpn"] } }
+VPN_TYPE = { setting = "kiosk:vpn-type", default = "wireguard", one_of = ["wireguard", "openvpn"] }
+WIREGUARD_ADDRESSES = { setting = "kiosk:addresses", default = "10.0.0.2/32", needs = { "kiosk:vpn-type" = ["wireguard"] } }
+OPENVPN_PROTOCOL = { setting = "kiosk:protocol", default = "udp", needs = { "kiosk:vpn-type" = ["openvpn"] } }
 "#,
     )
     .unwrap_or_default();
@@ -29,7 +29,7 @@ OPENVPN_PROTOCOL = { setting = "komga:protocol", default = "udp", needs = { "kom
     );
     let entry = serde_norway::from_str::<serde_norway::Value>(&document)
         .ok()
-        .and_then(|document| document.get("services")?.get("komga").cloned())
+        .and_then(|document| document.get("services")?.get("kiosk").cloned())
         .unwrap_or_default();
     ["VPN_TYPE", "WIREGUARD_ADDRESSES", "OPENVPN_PROTOCOL"]
         .into_iter()
@@ -60,7 +60,7 @@ fn a_variable_is_written_only_where_the_settings_it_needs_hold_what_it_lists() {
             ("OPENVPN_PROTOCOL".to_owned(), None),
         ]
     );
-    let openvpn = |name: &str| (name == "komga:vpn-type").then(|| "openvpn".to_owned());
+    let openvpn = |name: &str| (name == "kiosk:vpn-type").then(|| "openvpn".to_owned());
     assert_eq!(
         environment(&openvpn),
         vec![
@@ -75,7 +75,7 @@ fn a_variable_is_written_only_where_the_settings_it_needs_hold_what_it_lists() {
 fn a_secret_is_written_only_where_the_settings_it_needs_hold_what_it_lists() {
     let env: std::collections::BTreeMap<String, Value> = toml::from_str(
         r#"
-VPN_TYPE = { setting = "komga:vpn-type", default = "wireguard", one_of = ["wireguard", "openvpn"] }
+VPN_TYPE = { setting = "kiosk:vpn-type", default = "wireguard", one_of = ["wireguard", "openvpn"] }
 OPENVPN_USER = { secret = "openvpn-user" }
 "#,
     )
@@ -90,12 +90,12 @@ OPENVPN_USER = { secret = "openvpn-user" }
     let mut one = installed(vec![placed.clone()]);
     one.declared.secrets = vec![crate::plugin::Secret {
         id: "openvpn-user".to_owned(),
-        of: "komga".to_owned(),
+        of: "kiosk".to_owned(),
         why: "Signs in to the provider over OpenVPN.".to_owned(),
         minted: false,
         serves: None,
         was: None,
-        needs: toml::from_str(r#""komga:vpn-type" = ["openvpn"]"#).unwrap_or_default(),
+        needs: toml::from_str(r#""kiosk:vpn-type" = ["openvpn"]"#).unwrap_or_default(),
         needed_to_start: false,
         lapses_s: None,
         captured: false,
@@ -112,7 +112,7 @@ OPENVPN_USER = { secret = "openvpn-user" }
     };
     assert!(named(&|_| None).is_empty());
     assert_eq!(
-        named(&|name| (name == "komga:vpn-type").then(|| "openvpn".to_owned())),
+        named(&|name| (name == "kiosk:vpn-type").then(|| "openvpn".to_owned())),
         ["OPENVPN_USER"]
     );
 }

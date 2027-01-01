@@ -253,7 +253,7 @@ fn what_leads_the_household_on_is_every_service_of_the_plugin_that_does() {
             a_placed("caddy-adapter", &["proxy.front"], None),
         ],
     );
-    let other = an_installed("komga", vec![a_placed("komga", &["media.serve"], None)]);
+    let other = an_installed("kiosk", vec![a_placed("kiosk", &["media.serve"], None)]);
 
     let found = super::leading(&manifest, &[proxy, other]);
 

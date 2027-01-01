@@ -11,7 +11,7 @@ use crate::plugin::program::{Starting, Throwaway};
 
 /// An adapter handing `api_key` the plugin's `upstream-key`, and `other` its `other-key`.
 fn adapter() -> crate::plugin::Placed {
-    let mut placed = crate::test_support::a_placed("komga-adapter", &[], Some(8080));
+    let mut placed = crate::test_support::a_placed("kiosk-adapter", &[], Some(8080));
     placed.upstream = [
         ("api_key".to_owned(), "upstream-key".to_owned()),
         ("other".to_owned(), "other-key".to_owned()),
@@ -22,23 +22,23 @@ fn adapter() -> crate::plugin::Placed {
 
 /// A copy of an upstream's starting files whose one file names `upstream-key`.
 fn seeded(root: &Path) -> Option<Throwaway> {
-    std::fs::create_dir_all(root.join("config/komga")).ok()?;
+    std::fs::create_dir_all(root.join("config/kiosk")).ok()?;
     std::fs::write(
         root.join(lemonfiber_bundle::MANIFEST),
         crate::plugin::program::tests::RUNNING.to_owned()
             + "\n[[secret]]\nid     = \"upstream-key\"\nof     = \"qualitysync\"\n\
-               minted = true\nwhy    = \"Komga's key\"\n",
+               minted = true\nwhy    = \"Kiosk's key\"\n",
     )
     .ok()?;
     std::fs::write(
-        root.join("config/komga/application.yml"),
+        root.join("config/kiosk/application.yml"),
         "api-key: {{secret:upstream-key}}\n",
     )
     .ok()?;
     Throwaway::of(
         Some(Starting {
             root,
-            service: "komga",
+            service: "kiosk",
         }),
         &Chance::exactly(Some(vec![0x11; 16])),
     )
@@ -188,7 +188,7 @@ fn keyed(random: &Chance) -> Minting<'_> {
     Minting {
         random,
         shapes: crate::plugin::seeding::Shapes::declaring(
-            "komga",
+            "kiosk",
             &[
                 ("upstream-key", lemonfiber_manifest::container::Minted::Key),
                 ("other-key", lemonfiber_manifest::container::Minted::Key),

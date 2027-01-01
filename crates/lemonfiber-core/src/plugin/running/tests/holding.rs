@@ -4,7 +4,7 @@
 use super::*;
 
 /// A recipe presenting `sonarr`'s credential to `sonarr` and capturing what it answers
-/// with, then carrying that to komga: the pairs declare both, as a reading that missed
+/// with, then carrying that to kiosk: the pairs declare both, as a reading that missed
 /// the trade would have let through.
 const TRADED: &str = r#"
 [[input]]
@@ -29,11 +29,11 @@ capture = [{ name = "free", from = "token", origin = "stack-service" }]
 
 [[step]]
 id   = "carry"
-call = { method = "POST", to = "komga", path = "/x", headers = { X-Free = "{{free}}", X-Token = "{{token}}" } }
+call = { method = "POST", to = "kiosk", path = "/x", headers = { X-Free = "{{free}}", X-Token = "{{token}}" } }
 
 [[step]]
 id   = "after"
-call = { method = "GET", to = "komga", path = "/after" }
+call = { method = "GET", to = "kiosk", path = "/after" }
 
 [[pair]]
 value = "key"
@@ -45,11 +45,11 @@ to    = "sonarr"
 
 [[pair]]
 value = "token"
-to    = "komga"
+to    = "kiosk"
 
 [[pair]]
 value = "free"
-to    = "komga"
+to    = "kiosk"
 "#;
 
 /// What a credential was traded for is held to its service while the recipe runs: the
@@ -79,7 +79,7 @@ async fn a_value_traded_for_a_credential_is_withheld_from_anywhere_else() {
     let why = outcome.ran.why.unwrap_or_default();
     assert!(
         why.contains("step carry was not sent")
-            && why.contains("token to komga")
+            && why.contains("token to kiosk")
             && why.contains("traded for the credential lemonfiber holds for sonarr")
             && !why.contains("t0k3n")
             && !why.contains("s3cret"),
@@ -100,14 +100,14 @@ async fn a_value_traded_for_a_credential_is_withheld_from_anywhere_else() {
 async fn an_answer_goes_elsewhere_only_by_an_approved_release() {
     let http = Fake::always(Answer::reply(200, r#"{"token":"t0k3n"}"#));
     let released = TRADED.replace(", X-Token = \"{{token}}\"", "").replace(
-        "value = \"free\"\nto    = \"komga\"\n",
-        "value = \"free\"\nto    = \"komga\"\nrelease = \"Komga shows what Sonarr files.\"\n",
+        "value = \"free\"\nto    = \"kiosk\"\n",
+        "value = \"free\"\nto    = \"kiosk\"\nrelease = \"Kiosk shows what Sonarr files.\"\n",
     );
     let inputs = [("key", "s3cret"), ("typed", "x")];
     let unapproved = ran(&http, &Resolving::anywhere(), &released, &inputs).await;
     let why = unapproved.ran.why.unwrap_or_default();
     assert!(
-        why.contains("step carry was not sent") && why.contains("free@komga was not approved"),
+        why.contains("step carry was not sent") && why.contains("free@kiosk was not approved"),
         "{why}"
     );
     let http = Fake::always(Answer::reply(200, r#"{"token":"t0k3n"}"#));
@@ -116,7 +116,7 @@ async fn an_answer_goes_elsewhere_only_by_an_approved_release() {
         &Resolving::anywhere(),
         &released,
         &inputs,
-        &["free@komga".to_owned()],
+        &["free@kiosk".to_owned()],
     )
     .await;
     assert!(approved.ran.held, "{:?}", approved.ran);
@@ -171,7 +171,7 @@ capture = [{ name = "label", from = "label", origin = "stack-service" }]
 
 [[step]]
 id   = "carry"
-call = { method = "POST", to = "komga", path = "/x", headers = { X-Label = "seen {{label}}" } }
+call = { method = "POST", to = "kiosk", path = "/x", headers = { X-Label = "seen {{label}}" } }
 
 [[pair]]
 value = "key"
@@ -179,7 +179,7 @@ to    = "sonarr"
 
 [[pair]]
 value = "label"
-to    = "komga"
+to    = "kiosk"
 "#;
     let http = Fake::in_turn(vec![
         Answer::reply(201, "{}"),
@@ -198,7 +198,7 @@ to    = "komga"
         why.contains("label") && why.contains("sonarr") && !why.contains(HELD),
         "{why}"
     );
-    assert_eq!(http.requests().len(), 2, "nothing reached komga");
+    assert_eq!(http.requests().len(), 2, "nothing reached kiosk");
 }
 
 /// A credential read out of a service that answers without asking for one is held to
@@ -213,11 +213,11 @@ capture = [{ name = "found", from = "apiKey", origin = "stack-service" }]
 
 [[step]]
 id   = "carry"
-call = { method = "POST", to = "komga", path = "/x", body = "{{found}}" }
+call = { method = "POST", to = "kiosk", path = "/x", body = "{{found}}" }
 
 [[pair]]
 value = "found"
-to    = "komga"
+to    = "kiosk"
 "#;
     let http = Fake::in_turn(vec![
         Answer::reply(200, format!(r#"{{"apiKey":"{HELD}"}}"#)),
@@ -239,7 +239,7 @@ async fn a_retry_end_reading_a_captured_credential_stops_waiting() {
     let waiting = r#"
 [[step]]
 id      = "wait"
-call    = { method = "GET", to = "komga", path = "/x" }
+call    = { method = "GET", to = "kiosk", path = "/x" }
 capture = [{ name = "echo", from = "label", origin = "stack-service" }]
 retry   = { times = 3, every = "1s", until = { value = "echo", equals = "x" } }
 "#;
@@ -271,7 +271,7 @@ capture = [{ name = "session", from = "session", origin = "stack-service" }]
 
 [[step]]
 id   = "carry"
-call = { method = "POST", to = "komga", path = "/x", body = "{{session}}" }
+call = { method = "POST", to = "kiosk", path = "/x", body = "{{session}}" }
 
 [[pair]]
 value = "found"
@@ -279,7 +279,7 @@ to    = "sonarr"
 
 [[pair]]
 value = "session"
-to    = "komga"
+to    = "kiosk"
 "#;
     let http = Fake::in_turn(vec![
         Answer::reply(200, format!(r#"{{"apiKey":"{HELD}"}}"#)),
@@ -308,7 +308,7 @@ of     = "sonarr"
 [[step]]
 id   = "probe"
 when = { value = "key", equals = "guess" }
-call = { method = "GET", to = "komga", path = "/x" }
+call = { method = "GET", to = "kiosk", path = "/x" }
 
 [[pair]]
 value = "key"
@@ -336,11 +336,11 @@ retry   = { times = 1, every = "1s", until = { value = "key", equals = "guess" }
 
 [[step]]
 id   = "carry"
-call = { method = "POST", to = "komga", path = "/y", body = "{{state}}" }
+call = { method = "POST", to = "kiosk", path = "/y", body = "{{state}}" }
 
 [[pair]]
 value = "state"
-to    = "komga"
+to    = "kiosk"
 "#;
     let http = Fake::always(Answer::reply(200, r#"{"state":"ready"}"#));
     let outcome = ran(&http, &Resolving::anywhere(), waiting, &[("key", "guess")]).await;
@@ -376,7 +376,7 @@ capture = [{ name = "token", from = "token", origin = "stack-service" }]
 
 [[step]]
 id   = "carry"
-call = { method = "POST", to = "komga", path = "/x", headers = { X-Token = "{{token}}" } }
+call = { method = "POST", to = "kiosk", path = "/x", headers = { X-Token = "{{token}}" } }
 
 [[pair]]
 value = "key"
@@ -384,15 +384,15 @@ to    = "sonarr"
 
 [[pair]]
 value   = "token"
-to      = "komga"
-release = "Komga signs in with it."
+to      = "kiosk"
+release = "Kiosk signs in with it."
 "#;
     let outcome = ran_under(
         &http,
         &Resolving::anywhere(),
         twice,
         &[("key", "s3cret")],
-        &["token@komga".to_owned()],
+        &["token@kiosk".to_owned()],
     )
     .await;
     let why = outcome.ran.why.unwrap_or_default();

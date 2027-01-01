@@ -15,8 +15,8 @@ const MANIFEST: &str = r#"
 schema_version = 1
 
 [plugin]
-id          = "komga"
-name        = "Komga"
+id          = "kiosk"
+name        = "Kiosk"
 version     = "1.2.0"
 description = "Reads your comics on any browser"
 without_it  = "Files on disk, no way to read them"
@@ -25,9 +25,9 @@ license     = "MIT"
 forms       = ["library"]
 
 [[service]]
-id          = "komga"
-name        = "Komga"
-image       = "example.invalid/komga"
+id          = "kiosk"
+name        = "Kiosk"
+image       = "example.invalid/kiosk"
 digest      = "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
 tag         = "1.11.0"
 port        = 25600
@@ -37,9 +37,9 @@ takes_data  = true
 config_path = "/config"
 
 [[service]]
-id          = "komga-sidecar"
-name        = "Komga's indexer"
-image       = "example.invalid/komga-sidecar"
+id          = "kiosk-sidecar"
+name        = "Kiosk's indexer"
+image       = "example.invalid/kiosk-sidecar"
 digest      = "sha256:0000cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
 tag         = "0.4.1"
 port        = 9000
@@ -72,7 +72,7 @@ fn what_a_plugin_fills_is_the_core_names_its_services_provide() {
         for service in &mut manifest.services {
             service.provides = vec![
                 "media.serve".to_owned(),
-                "komga:kobo-sync".to_owned(),
+                "kiosk:kobo-sync".to_owned(),
                 "media.serve".to_owned(),
             ];
         }
@@ -125,14 +125,14 @@ fn each_ask_is_kept_on_the_service_that_makes_it() {
         manifest.asking = vec![
             lemonfiber_plugin::Ask {
                 native: None,
-                service: Some("komga-sidecar".to_owned()),
+                service: Some("kiosk-sidecar".to_owned()),
                 capability: "library.curate".to_owned(),
                 each: true,
                 media_types: Some(vec!["tv".to_owned()]),
             },
             lemonfiber_plugin::Ask {
                 native: None,
-                service: Some("komga".to_owned()),
+                service: Some("kiosk".to_owned()),
                 capability: "download.usenet".to_owned(),
                 each: false,
                 media_types: None,
@@ -148,11 +148,11 @@ fn each_ask_is_kept_on_the_service_that_makes_it() {
         media_types: media_types.iter().map(|one| (*one).to_owned()).collect(),
     };
     assert_eq!(
-        asks("komga-sidecar"),
+        asks("kiosk-sidecar"),
         Some(vec![asking("library.curate", true, &["tv"])])
     );
     assert_eq!(
-        asks("komga"),
+        asks("kiosk"),
         Some(vec![asking("download.usenet", false, &[])])
     );
 }
@@ -177,7 +177,7 @@ fn a_variable_asking_an_address_is_an_ask_once_for_each_medium_it_files() {
     let record = installed(|manifest| {
         manifest.asking = vec![lemonfiber_plugin::Ask {
             native: None,
-            service: Some("komga".to_owned()),
+            service: Some("kiosk".to_owned()),
             capability: "download.usenet".to_owned(),
             each: false,
             media_types: None,
@@ -211,7 +211,7 @@ fn a_variable_asking_an_address_is_an_ask_once_for_each_medium_it_files() {
         ..asked("library.curate")
     };
     assert_eq!(
-        placed(record.as_ref(), "komga").map(|one| one.asks),
+        placed(record.as_ref(), "kiosk").map(|one| one.asks),
         Some(vec![
             asked("download.usenet"),
             asked("indexer.search"),
@@ -248,11 +248,11 @@ fn the_port_a_service_answers_on_survives_the_install() {
     });
 
     assert_eq!(
-        placed(record.as_ref(), "komga").and_then(|one| one.listens),
+        placed(record.as_ref(), "kiosk").and_then(|one| one.listens),
         Some(8080)
     );
     assert_eq!(
-        placed(record.as_ref(), "komga-sidecar").and_then(|one| one.listens),
+        placed(record.as_ref(), "kiosk-sidecar").and_then(|one| one.listens),
         None,
         "and the service that named none keeps none"
     );
@@ -262,20 +262,20 @@ fn the_port_a_service_answers_on_survives_the_install() {
 fn where_a_service_keeps_its_accounts_and_shows_its_pictures_survives_the_install() {
     let record = installed(|manifest| {
         set(manifest, |service| {
-            service.accounts_in = vec!["komga-sidecar".to_owned()];
+            service.accounts_in = vec!["kiosk-sidecar".to_owned()];
             service.pictures = Some("/app/public/icons".to_owned());
         });
     });
 
     assert_eq!(
-        placed(record.as_ref(), "komga").map(|one| (one.fields.accounts_in, one.fields.pictures)),
+        placed(record.as_ref(), "kiosk").map(|one| (one.fields.accounts_in, one.fields.pictures)),
         Some((
-            vec!["komga-sidecar".to_owned()],
+            vec!["kiosk-sidecar".to_owned()],
             Some("/app/public/icons".to_owned())
         ))
     );
     assert_eq!(
-        placed(record.as_ref(), "komga-sidecar").map(|one| one.fields.accounts_in),
+        placed(record.as_ref(), "kiosk-sidecar").map(|one| one.fields.accounts_in),
         Some(Vec::new())
     );
 }
@@ -290,14 +290,14 @@ fn where_a_service_reaches_and_what_it_asks_for_there_survive_the_install() {
     });
 
     assert_eq!(
-        placed(record.as_ref(), "komga").map(|one| (one.reaches, one.asks_for)),
+        placed(record.as_ref(), "kiosk").map(|one| (one.reaches, one.asks_for)),
         Some((
             Some("comicvine.gamespot.com".to_owned()),
             Some("Issue details".to_owned())
         ))
     );
     assert_eq!(
-        placed(record.as_ref(), "komga-sidecar").map(|one| (one.reaches, one.asks_for)),
+        placed(record.as_ref(), "kiosk-sidecar").map(|one| (one.reaches, one.asks_for)),
         Some((None, None)),
         "and the service that said neither keeps neither"
     );
@@ -306,7 +306,7 @@ fn where_a_service_reaches_and_what_it_asks_for_there_survive_the_install() {
 #[test]
 fn the_configuration_directory_a_service_declares_survives_the_install() {
     assert_eq!(
-        config_path(whole().as_ref(), "komga"),
+        config_path(whole().as_ref(), "kiosk"),
         Some("/config".to_owned())
     );
 }
@@ -316,7 +316,7 @@ fn the_configuration_directory_a_service_declares_survives_the_install() {
 #[test]
 fn a_service_that_declares_no_configuration_directory_records_the_published_one() {
     assert_eq!(
-        config_path(whole().as_ref(), "komga-sidecar"),
+        config_path(whole().as_ref(), "kiosk-sidecar"),
         Some(lemonfiber_plugin::CONFIGURATION.to_owned())
     );
 }
@@ -331,17 +331,17 @@ fn a_service_whose_image_reads_its_state_elsewhere_records_that_path() {
         });
     });
     assert_eq!(
-        config_path(record.as_ref(), "komga"),
+        config_path(record.as_ref(), "kiosk"),
         Some("/app/data".to_owned())
     );
 }
 
 #[test]
 fn what_runs_is_recorded_as_the_path_and_the_digest_that_pins_it() {
-    let one = placed(whole().as_ref(), "komga");
+    let one = placed(whole().as_ref(), "kiosk");
     assert_eq!(
         one.as_ref().map(|one| one.image.clone()),
-        Some("example.invalid/komga".to_owned())
+        Some("example.invalid/kiosk".to_owned())
     );
     assert_eq!(
         one.as_ref().map(|one| one.digest.starts_with("sha256:")),
@@ -354,11 +354,11 @@ fn what_runs_is_recorded_as_the_path_and_the_digest_that_pins_it() {
 fn whether_the_library_is_mounted_is_each_services_own_answer() {
     let record = whole();
     assert_eq!(
-        placed(record.as_ref(), "komga").map(|one| one.takes_data),
+        placed(record.as_ref(), "kiosk").map(|one| one.takes_data),
         Some(true)
     );
     assert_eq!(
-        placed(record.as_ref(), "komga-sidecar").map(|one| one.takes_data),
+        placed(record.as_ref(), "kiosk-sidecar").map(|one| one.takes_data),
         Some(false)
     );
 }
@@ -370,7 +370,7 @@ fn the_plugin_is_recorded_under_its_id_and_the_version_that_was_installed() {
         record
             .as_ref()
             .map(|one| (one.plugin.clone(), one.version.clone(), one.services.len())),
-        Some(("komga".to_owned(), "1.2.0".to_owned(), 2))
+        Some(("kiosk".to_owned(), "1.2.0".to_owned(), 2))
     );
 }
 
@@ -386,7 +386,7 @@ fn register(plugins: &[&str]) -> Register {
 
 #[test]
 fn a_record_written_is_a_record_read_back() {
-    let register = register(&["komga"]);
+    let register = register(&["kiosk"]);
     let text = register.to_json().unwrap_or_default();
     assert_eq!(Register::parse(&text), Ok(register));
 }
@@ -396,7 +396,7 @@ fn a_machine_with_no_record_has_nothing_installed() {
     assert_eq!(Register::parse(""), Ok(Register::empty()));
     assert_eq!(Register::parse("   \n"), Ok(Register::empty()));
     assert!(Register::empty().installed().is_empty());
-    assert_eq!(Register::empty().holds("komga"), None);
+    assert_eq!(Register::empty().holds("kiosk"), None);
 }
 
 /// The gate this record exists to pass. Every other small record beside the
@@ -432,9 +432,9 @@ fn a_record_naming_one_plugin_twice_is_refused_naming_it() {
         .and_then(|one| serde_json::to_string(one).ok())
         .unwrap_or_default();
     let refused = Register::parse(&format!(r#"{{"installed": [{one}, {one}]}}"#));
-    assert_eq!(refused, Err(Unreadable::Twice("komga".to_owned())));
+    assert_eq!(refused, Err(Unreadable::Twice("kiosk".to_owned())));
     let said = refused.err().map(|why| why.to_string()).unwrap_or_default();
-    assert!(said.contains("komga"), "got: {said}");
+    assert!(said.contains("kiosk"), "got: {said}");
     assert!(said.contains("twice"), "got: {said}");
 }
 
@@ -443,12 +443,12 @@ fn a_record_naming_one_plugin_twice_is_refused_naming_it() {
 /// one version and the machine carrying two.
 #[test]
 fn installing_over_an_install_is_refused_naming_what_is_there() {
-    let mut register = register(&["komga"]);
+    let mut register = register(&["kiosk"]);
     let said = whole()
         .and_then(|one| register.record(one).err())
         .map(|why| why.to_string())
         .unwrap_or_default();
-    assert!(said.contains("komga"), "got: {said}");
+    assert!(said.contains("kiosk"), "got: {said}");
     assert!(said.contains("1.2.0"), "got: {said}");
     assert_eq!(register.installed().len(), 1);
 }
@@ -457,21 +457,21 @@ fn installing_over_an_install_is_refused_naming_what_is_there() {
 /// where somebody appended.
 #[test]
 fn the_record_keeps_its_plugins_in_one_order_whatever_order_they_arrived_in() {
-    let one = register(&["plex", "komga", "uptime"]);
-    assert_eq!(one, register(&["uptime", "plex", "komga"]));
+    let one = register(&["plex", "kiosk", "uptime"]);
+    assert_eq!(one, register(&["uptime", "plex", "kiosk"]));
     let held: Vec<&str> = one
         .installed()
         .iter()
         .map(|record| record.plugin.as_str())
         .collect();
-    assert_eq!(held, vec!["komga", "plex", "uptime"]);
+    assert_eq!(held, vec!["kiosk", "plex", "uptime"]);
 }
 
 /// A plugin recorded in place of its earlier version stands where that stood, once, and
 /// one recorded in place of nothing stands where the order has it.
 #[test]
 fn a_replaced_record_stands_where_the_order_has_it() {
-    let mut record = register(&["komga", "plex", "uptime"]);
+    let mut record = register(&["kiosk", "plex", "uptime"]);
     let mut plex = record.holds("plex").cloned();
     if let Some(newer) = &mut plex {
         newer.version = "2.0.0".to_owned();
@@ -489,7 +489,7 @@ fn a_replaced_record_stands_where_the_order_has_it() {
     assert_eq!(
         held,
         [
-            ("komga", "1.2.0"),
+            ("kiosk", "1.2.0"),
             ("mylar", "1.2.0"),
             ("plex", "2.0.0"),
             ("uptime", "1.2.0")
@@ -499,9 +499,9 @@ fn a_replaced_record_stands_where_the_order_has_it() {
 
 #[test]
 fn what_is_recorded_for_one_plugin_is_answerable_by_name() {
-    let register = register(&["komga"]);
+    let register = register(&["kiosk"]);
     assert_eq!(
-        register.holds("komga").map(|one| one.version.as_str()),
+        register.holds("kiosk").map(|one| one.version.as_str()),
         Some("1.2.0")
     );
     assert_eq!(register.holds("plex"), None);
@@ -769,7 +769,7 @@ fn the_shape_a_service_took_is_kept_and_a_record_without_one_reads_as_none() {
         .unwrap_or_default();
     assert!(!plain.contains(r#""shape""#), "got: {plain}");
     assert_eq!(
-        placed(whole().as_ref(), "komga").and_then(|one| one.shape),
+        placed(whole().as_ref(), "kiosk").and_then(|one| one.shape),
         None
     );
 }
