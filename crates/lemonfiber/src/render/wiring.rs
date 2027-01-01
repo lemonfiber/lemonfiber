@@ -18,7 +18,7 @@ use lemonfiber_core::app::Outcome;
 use lemonfiber_core::model::{SubstitutionReport, WiringReport};
 use lemonfiber_core::platform::HOST_OS;
 use lemonfiber_core::wiring::{Reaches, Settled, Unfilled, Whose, Wired};
-use lemonfiber_error::plural::s;
+use lunarlight_problem::plural::s;
 
 use super::Lines;
 

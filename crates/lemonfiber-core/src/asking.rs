@@ -254,7 +254,7 @@ pub fn period(days: u32) -> String {
 pub fn limit(quota: Quota) -> String {
     // Two on an overflow, which reads as a plural — the branch is unreachable on any
     // machine this runs on, and a singular there would be the wrong one to guess.
-    let many = crate::plural::s(usize::try_from(quota.requests).unwrap_or(2));
+    let many = lunarlight_problem::plural::s(usize::try_from(quota.requests).unwrap_or(2));
     format!("{} request{many} {}", quota.requests, within(quota.days))
 }
 

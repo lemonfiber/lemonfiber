@@ -4,6 +4,7 @@
 use std::path::PathBuf;
 
 use async_trait::async_trait;
+use lunarlight_problem::plural::s;
 
 use super::{Category, Check, Finding, Reported, Verdict};
 use crate::error::Problem;
@@ -51,8 +52,8 @@ impl UndeliveredCheck {
         Verdict::Warn(Problem::declared(
             ALERTS_WAITING,
             format!(
-                "Waiting to be sent because the web interface has not run since: {waiting} {}",
-                if waiting == 1 { "alert" } else { "alerts" }
+                "Waiting to be sent because the web interface has not run since: {waiting} alert{}",
+                s(waiting)
             ),
         ))
     }

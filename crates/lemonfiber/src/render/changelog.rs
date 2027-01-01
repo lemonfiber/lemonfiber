@@ -20,8 +20,8 @@
 //! what it is unsure of teaches an operator that absence means nothing happened.
 
 use lemonfiber_core::changelog::{Notes, Release, State, Summary};
-use lemonfiber_error::plural::s;
 use lemonfiber_words::text::plain;
+use lunarlight_problem::plural::s;
 
 use super::Lines;
 

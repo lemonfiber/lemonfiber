@@ -13,6 +13,7 @@ use serde::{Deserialize, Serialize};
 
 use super::Step;
 use lemonfiber_words::{bytes, wait};
+use lunarlight_problem::plural::s;
 
 /// One narrated line: a step, and what was specifically true of it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
@@ -57,9 +58,9 @@ impl Line {
         Self::saying(
             Step::Searching,
             format!(
-                "{indexers} {}, {releases} {}",
-                plural(indexers, "indexer", "indexers"),
-                plural(releases, "release", "releases")
+                "{indexers} indexer{}, {releases} release{}",
+                s(indexers),
+                s(releases)
             ),
         )
     }
@@ -143,11 +144,6 @@ pub struct Unheard;
 
 impl Narrator for Unheard {
     fn said(&self, _line: &Line) {}
-}
-
-/// The singular or the plural, because "1 indexers" reads as a bug in the product.
-fn plural(count: usize, one: &'static str, many: &'static str) -> &'static str {
-    if count == 1 { one } else { many }
 }
 
 #[cfg(test)]

@@ -21,15 +21,7 @@
 //! encrypting it at rest would only move the question to where the key is kept,
 //! and a key that can decrypt is a key that can leak.
 //!
-//! **Argon2id**, at the parameters its own crate defaults to, which are the ones
-//! OWASP recommends: 19 MiB of memory, two passes, one lane. Memory is the point.
-//! A hash that costs only arithmetic is a hash an attacker runs on a graphics card
-//! by the billion; one that costs 19 MiB per guess is bounded by memory bandwidth,
-//! which is the resource that does not get cheaper by the rack. The `id` variant is
-//! taken over either half: the first pass is data-independent, so a process sharing
-//! the machine learns nothing from the memory access pattern, and every pass after
-//! it is data-dependent, which is what closes the shortcut a purely data-independent
-//! function leaves open.
+//! **Argon2id**, at what OWASP recommends: 19 MiB of memory, two passes, one lane.
 //!
 //! The parameters travel in the record itself — the stored string names the
 //! algorithm, the version, the costs and the salt — so raising them later is a
@@ -42,7 +34,8 @@
 
 use std::path::Path;
 
-use argon2::{Argon2, PasswordHash, PasswordHasher as _, PasswordVerifier as _};
+use lunarlight_crypto::password::{Hashing, PasswordHash, SALT_LENGTH};
+use lunarlight_secret::Secret;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
@@ -51,12 +44,6 @@ use crate::config::store::{self, Failure};
 use crate::error::codes::admit::{NO_SALT, TOO_SHORT};
 use crate::error::{Diagnose, Problem, Remedy, State};
 use crate::ports::random::Random;
-
-/// How many bytes of salt a record is made with.
-///
-/// Sixteen is what the format calls the recommended length, and it is far past the
-/// point where two operators could be expected to share one.
-const SALT_BYTES: usize = 16;
 
 /// The fewest characters a password may have.
 ///
@@ -152,11 +139,8 @@ impl Credential {
     /// damaged file refuses everybody rather than admitting everybody.
     #[must_use]
     pub fn verifies(&self, offered: &str) -> bool {
-        PasswordHash::new(&self.verifier).is_ok_and(|stored| {
-            Argon2::default()
-                .verify_password(offered.as_bytes(), &stored)
-                .is_ok()
-        })
+        PasswordHash::read(&self.verifier)
+            .is_ok_and(|stored| stored.verifies(&Secret::new(offered)))
     }
 
     /// The SHA-256 of the verifier, in lower-case hex: what tells one password set apart
@@ -188,18 +172,14 @@ impl Credential {
 
 /// The record one password is written down as, or nothing where it could not be.
 ///
-/// Three ways to come back with nothing, and every one of them is the randomness
-/// port answering with something no record may be made from: nothing at all, fewer
-/// bytes than the function will salt with, or more than a record holds. None of
-/// them falls back to a weaker record, because a narrow salt is invisible in the
-/// result — it looks exactly like a wide one right up until two machines write down
+/// Nothing where the randomness port answers with any other number of bytes than it was
+/// asked for. That never falls back to a weaker record, because a narrow salt is invisible
+/// in the result: it looks exactly like a wide one right up until two machines write down
 /// the same password the same way.
 fn written(password: &str, random: &dyn Random) -> Option<String> {
-    let bytes = random.bytes(SALT_BYTES)?;
-    let hashed = Argon2::default()
-        .hash_password_with_salt(password.as_bytes(), &bytes)
-        .ok()?;
-    Some(hashed.to_string())
+    let salt: [u8; SALT_LENGTH] = random.bytes(SALT_LENGTH)?.try_into().ok()?;
+    let hashed = PasswordHash::salted(Hashing::ARGON2ID, &Secret::new(password), &salt).ok()?;
+    Some(hashed.written().expose().clone())
 }
 
 impl Credential {

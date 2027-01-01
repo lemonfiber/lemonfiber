@@ -367,7 +367,7 @@ fn rest(total: usize, noun: &str) -> Option<Line<'static>> {
             Line::styled(
                 format!(
                     "and {more} more {noun}{} — {total} in all",
-                    lemonfiber_error::plural::s(more)
+                    lunarlight_problem::plural::s(more)
                 ),
                 quiet(),
             )

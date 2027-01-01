@@ -9,6 +9,8 @@
 
 use std::path::PathBuf;
 
+use lunarlight_problem::plural::s;
+
 use super::refused::{unagreed, went_on};
 use crate::agreement::over;
 use crate::app::Ctx;
@@ -137,8 +139,8 @@ impl Deleting {
 
 /// `files` and their size, in words.
 fn sized(files: u64, bytes: u64) -> String {
-    let noun = if files == 1 { "file" } else { "files" };
-    format!("{files} {noun}, {}", humanize(bytes))
+    let ending = s(usize::try_from(files).unwrap_or(usize::MAX));
+    format!("{files} file{ending}, {}", humanize(bytes))
 }
 
 /// Every title whose files `undos` delete, each with what stands of it now. One nothing is

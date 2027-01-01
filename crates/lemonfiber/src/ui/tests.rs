@@ -244,6 +244,7 @@ fn keeping(admission: Option<PathBuf>) -> Ctx {
             ..Settings::default()
         },
     )
+    .with_random(Arc::new(Chance::repeating(enough())))
 }
 
 /// A directory of this test's own, emptied first so a rerun starts fresh.

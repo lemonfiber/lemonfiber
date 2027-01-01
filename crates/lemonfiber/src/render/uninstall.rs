@@ -10,8 +10,8 @@
 
 use lemonfiber_core::instant::Instant;
 use lemonfiber_core::uninstall::{Backups, Item, Manifest, Removal, Sort, Uninstall};
-use lemonfiber_error::plural::s;
 use lemonfiber_words::bytes::humanize;
+use lunarlight_problem::plural::s;
 
 use super::Lines;
 

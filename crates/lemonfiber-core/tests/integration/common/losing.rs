@@ -20,10 +20,10 @@ use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::ports::{Chance, HOUR, Stopped, stamp};
 use lemonfiber_fixtures::proving::Proving;
 use lemonfiber_fixtures::support::{Question, Recording, Reporting, refused};
-use lemonfiber_sidecar::TokenHash;
 use lemonfiber_testing::adapted::Adapted;
 use lemonfiber_testing::requests::{self, REQUESTS};
 use lemonfiber_testing::{Holds as _, media};
+use lunarlight_token::Hash;
 
 use super::household::recorded_admin;
 
@@ -579,7 +579,7 @@ impl Home {
         let offers = serde_json::json!({"9": {
             "offered": at(-ago),
             "lapses": at(48 - ago),
-            "claim": TokenHash::of("before").as_str(),
+            "claim": Hash::of("before").hex(),
             "sealed": "sealed",
         }});
         let written = std::fs::write(

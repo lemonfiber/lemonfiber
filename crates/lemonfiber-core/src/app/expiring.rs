@@ -190,14 +190,14 @@ impl CameTo {
                 "{} {closed} request{} nobody had ruled on, for having waited {after} days — \
                  what each of them was told is beside it below",
                 if ctx.dry_run { "would close" } else { "closed" },
-                crate::plural::s(closed),
+                lunarlight_problem::plural::s(closed),
             ),
         }];
         if let Some(why) = &self.why {
             said.push(format!(
                 "{} look{} came to nothing, the last of them because {why}",
                 self.missed,
-                crate::plural::s(self.missed)
+                lunarlight_problem::plural::s(self.missed)
             ));
         }
         said

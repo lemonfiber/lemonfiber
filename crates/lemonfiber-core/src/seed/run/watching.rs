@@ -381,7 +381,7 @@ fn standing(held: &Kept, monitors: &[Monitor], one: &Wanted) -> bool {
 
 /// Monitors, by how many.
 fn said(count: usize) -> String {
-    format!("{count} monitor{}", crate::plural::s(count))
+    format!("{count} monitor{}", lunarlight_problem::plural::s(count))
 }
 
 /// Provision the watcher again, as a change to what it is made from owes it, as a seed

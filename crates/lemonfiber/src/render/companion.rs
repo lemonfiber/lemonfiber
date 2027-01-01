@@ -11,7 +11,7 @@ use lemonfiber_core::companion::served::ServedReport;
 use lemonfiber_core::companion::{LASTS, Pairing, Replacement};
 use lemonfiber_core::notify::events::Heard;
 use lemonfiber_core::screening::Untuned;
-use lemonfiber_error::plural::s;
+use lunarlight_problem::plural::s;
 
 use super::{Lines, qr};
 

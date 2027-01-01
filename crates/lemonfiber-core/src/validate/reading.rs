@@ -9,6 +9,8 @@
 
 use std::time::Duration;
 
+use lunarlight_problem::Retry;
+
 use super::Validation;
 
 /// Read a service's answer to an authenticated identity request into an outcome.
@@ -21,7 +23,7 @@ use super::Validation;
 /// answer every time it was asked is down, and those are different things to do
 /// about.
 pub(crate) fn persisting(unreachable: &crate::ports::http::Unreachable) -> String {
-    let said = match crate::retry::said(unreachable.attempts) {
+    let said = match Retry::DEFAULT.said(unreachable.attempts) {
         Some(persisted) => format!("{} — {persisted}", unreachable.reason),
         None => unreachable.reason.clone(),
     };

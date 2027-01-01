@@ -134,7 +134,7 @@ impl Digest {
         Some(format!(
             "{} (and {rest} other{})",
             first.said(),
-            crate::plural::s(rest)
+            lunarlight_problem::plural::s(rest)
         ))
     }
 }

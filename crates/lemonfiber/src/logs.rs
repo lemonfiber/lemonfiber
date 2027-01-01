@@ -23,8 +23,8 @@ use lemonfiber_core::docker::State;
 use lemonfiber_core::logs::Level;
 use lemonfiber_core::logs::viewer::{Filter, Scrollback};
 use lemonfiber_core::ports::docker::LogLine;
-use lemonfiber_error::plural::s;
 use lemonfiber_words::text::plain;
+use lunarlight_problem::plural::s;
 
 use notices::{SELF, noticed, remark};
 

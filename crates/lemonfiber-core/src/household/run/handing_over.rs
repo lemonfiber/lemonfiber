@@ -109,7 +109,7 @@ fn asked_ago(days: u64) -> String {
     }
     format!(
         ", asked {days} day{} ago",
-        crate::plural::s(usize::try_from(days).unwrap_or(2))
+        lunarlight_problem::plural::s(usize::try_from(days).unwrap_or(2))
     )
 }
 

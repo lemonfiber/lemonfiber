@@ -9,7 +9,7 @@ use super::{Clients, InFlightReport, Unread, coming_down};
 use crate::app::Ctx;
 use crate::error::codes::life::CLIENT_SILENT;
 use crate::error::{Problem, Remedy, State};
-use crate::plural::s;
+use lunarlight_problem::plural::s;
 
 /// How often a wait looks again.
 ///
