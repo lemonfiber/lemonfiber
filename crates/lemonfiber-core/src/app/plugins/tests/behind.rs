@@ -92,6 +92,40 @@ async fn a_plugin_from_an_earlier_release_is_trusted_and_an_update_brings_it_alo
     assert!(offered(&ctx).await.is_empty());
 }
 
+/// Where the installed copy carries the number this build's does, the update is offered and
+/// reported from the release it runs.
+#[tokio::test]
+async fn a_copy_of_the_same_number_is_updated_from_the_release_it_runs() {
+    let ctx = machine("behind-one-number", |_| ()).await;
+    let number = lemonfiber_bundled::PINNED
+        .iter()
+        .find(|one| one.first_party.plugin == PART)
+        .and_then(|one| lemonfiber_plugin::Manifest::from_toml(one.copy).ok())
+        .map(|one| one.plugin.version)
+        .unwrap_or_default();
+    aged(&ctx, PART, |one| {
+        number.clone_into(&mut one.version);
+        for placed in one.services.iter_mut().filter(|one| one.fronts.is_none()) {
+            "10.0.0".clone_into(&mut placed.tag);
+        }
+    });
+    let from = Some(format!("{number} (Jellyfin 10.0.0)"));
+
+    let on_offer = offered(&ctx).await;
+    let read = reading(&ctx, on_offer.clone()).await;
+    let stated = crate::update::run::moving::stated(on_offer, &read);
+    let moved = taken_alone(&ctx, &read, &[]).await;
+
+    assert!(
+        matches!(stated.as_slice(), [one] if one.from == from),
+        "{stated:?}"
+    );
+    assert!(
+        matches!(moved.as_slice(), [one] if one.taken && one.from == from),
+        "{moved:?}"
+    );
+}
+
 /// What the new copy asks for that was not approved for the old one is asked apart from the
 /// update's yes, and the plugin stays at its copy without it.
 #[tokio::test]

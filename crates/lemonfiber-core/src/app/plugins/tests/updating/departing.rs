@@ -126,6 +126,24 @@ async fn a_removal_says_whose_accounts_may_stay_and_what_could_not_be_moved() {
     assert_eq!(aside::forgotten(&ctx, "kiosk"), None);
 }
 
+/// What was kept is moved out of the way and spoken of though nothing readable says which
+/// version it is.
+#[tokio::test]
+async fn a_removal_keeps_a_version_whose_own_account_cannot_be_read() {
+    let ctx = moved("departing-unnamed").await;
+    cut_off(&ctx);
+    assert!(std::fs::write(root(&ctx).join("kiosk.coming/about.json"), "no account").is_ok());
+
+    let said = aside::forgotten(&ctx, "kiosk").map(|one| one.because.why());
+
+    let said = said.unwrap_or_default();
+    let (at, _) = left(&ctx).unwrap_or_default();
+    assert!(
+        said.contains(&format!("one version with its data, was moved to {at}")),
+        "{said}"
+    );
+}
+
 /// A machine whose update to 1.3.0 was cut off before it was recorded, the household having
 /// stored something on that version, with what is said on it.
 async fn cut_off_in_use(name: &str) -> (Ctx, Arc<Heard>) {

@@ -4,7 +4,7 @@ use crate::app::engine::shortfalls;
 use crate::error::codes::undo::CANNOT_SUCCEED;
 use crate::error::{Problem, Remedy};
 use crate::journal::Change;
-use crate::plugin::{Installed, Update};
+use crate::plugin::{Installed, Update, told_apart};
 
 /// The last update of `plugin` cannot be undone for `why`, with nothing changed.
 pub(in crate::app::plugins) fn cannot(
@@ -57,20 +57,25 @@ fn past_the_kept(plugin: &str) -> String {
     )
 }
 
-/// Refuse to put `was`, the version `change` replaced, back where it was `withdrawn` since.
+/// Refuse to put `was`, the version `change` replaced with `now`, back where it was
+/// `withdrawn` since.
 ///
 /// # Errors
 ///
 /// Why it was withdrawn, where it was.
 pub(super) fn withdrawn_since(
     change: &Change,
-    was: &Installed,
+    (was, now): (&Installed, &Installed),
     withdrawn: Option<&str>,
 ) -> Result<(), Box<Problem>> {
     let Some(why) = withdrawn else {
         return Ok(());
     };
-    let why = format!("{} {} was withdrawn: {why}", was.plugin, was.version);
+    let why = format!(
+        "{} {} was withdrawn: {why}",
+        was.plugin,
+        told_apart(was, now).0
+    );
     Err(cannot(&change.target, &why, from_source(&was.plugin)))
 }
 

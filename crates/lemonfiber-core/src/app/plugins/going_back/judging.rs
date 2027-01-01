@@ -13,7 +13,7 @@ use crate::app::staying::{elsewhere, held_elsewhere};
 use crate::config::REACH_REGISTRY_KEY;
 use crate::error::Problem;
 use crate::journal::{Change, Kind};
-use crate::plugin::{Grant, Installed, Register, Update};
+use crate::plugin::{Grant, Installed, Register, Update, told_apart};
 use crate::wiring::{Wired, asks_for};
 
 /// Everything undoing an update is made with.
@@ -123,7 +123,7 @@ pub(super) async fn judged(ctx: &Ctx, change: &Change) -> Result<Judged, Box<Pro
 fn stopping((now, returning): (&Installed, &Returning<'_>), restarts: &[String]) -> Vec<Noted> {
     let own = super::super::offering::stopping(now);
     let taken = aside::taken_back(now, returning);
-    let version = &returning.aside.was.version;
+    let (version, _) = returning.aside.versions();
     [
         (own, format!("stopped until {version} is on")),
         (
@@ -155,6 +155,7 @@ fn leaving(
     let mut standing = beside.to_vec();
     standing.push(now.clone());
     let wired = crate::wiring::settle(stack, &standing, chosen);
+    let (version, _) = told_apart(would, now);
     super::super::removing::unfilled(now, beside, &stack.services)
         .into_iter()
         .map(|one| one.capability)
@@ -172,8 +173,8 @@ fn leaving(
             };
             Noted {
                 because: format!(
-                    "nothing fills {capability} once {} is on {}, so {without}",
-                    would.plugin, would.version
+                    "nothing fills {capability} once {} is on {version}, so {without}",
+                    would.plugin
                 )
                 .into(),
                 target: capability,
@@ -272,7 +273,7 @@ fn kept(
         ));
     };
     let withdrawn = crate::plugin::first_party::behind(&aside.was).and_then(|one| one.withdrawn);
-    withdrawn_since(change, &aside.was, withdrawn)?;
+    withdrawn_since(change, (&aside.was, now), withdrawn)?;
     Ok((now.clone(), aside, at))
 }
 

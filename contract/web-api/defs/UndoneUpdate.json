@@ -4,7 +4,7 @@
   "type": "object",
   "properties": {
     "from": {
-      "description": "The version it goes back from.",
+      "description": "The version it goes back from, with what it runs where `to` carries the same number.",
       "type": "string"
     },
     "plugin": {
@@ -19,7 +19,7 @@
       }
     },
     "to": {
-      "description": "The version it goes back to.",
+      "description": "The version it goes back to, with what it runs where `from` carries the same number.",
       "type": "string"
     }
   },

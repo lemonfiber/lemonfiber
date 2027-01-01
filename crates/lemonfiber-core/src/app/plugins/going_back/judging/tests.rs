@@ -77,7 +77,7 @@ fn a_version_withdrawn_since_is_named_with_why() {
     let update = updated();
     let was = crate::test_support::an_installed("kiosk", Vec::new());
 
-    let refused = withdrawn_since(&update, &was, Some("it leaks its key"));
+    let refused = withdrawn_since(&update, (&was, &was), Some("it leaks its key"));
 
     let said = refused.err().map(|why| why.meaning).unwrap_or_default();
     assert!(
@@ -85,7 +85,7 @@ fn a_version_withdrawn_since_is_named_with_why() {
         "{said}"
     );
     assert!(said.contains("Nothing was changed"), "{said}");
-    assert!(withdrawn_since(&update, &was, None).is_ok());
+    assert!(withdrawn_since(&update, (&was, &was), None).is_ok());
 }
 
 #[test]

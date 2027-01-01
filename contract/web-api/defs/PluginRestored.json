@@ -12,7 +12,7 @@
       "type": "boolean"
     },
     "version": {
-      "description": "The version put back, which is the one the record still names.",
+      "description": "The version put back, which is the one the record still names, with what it runs\nwhere the version that did not hold carries the same number.",
       "type": "string"
     }
   },

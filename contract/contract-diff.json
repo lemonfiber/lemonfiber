@@ -239,6 +239,7 @@
       "PluginPlaced",
       "PluginProving",
       "PluginRemoval",
+      "PluginRestored",
       "PluginSharing",
       "PluginUpdate",
       "Provider",

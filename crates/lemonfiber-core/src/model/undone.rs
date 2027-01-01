@@ -11,9 +11,9 @@ use crate::instant::Instant;
 pub struct UndoneUpdate {
     /// The plugin.
     pub plugin: String,
-    /// The version it goes back from.
+    /// The version it goes back from, with what it runs where `to` carries the same number.
     pub from: String,
-    /// The version it goes back to.
+    /// The version it goes back to, with what it runs where `from` carries the same number.
     pub to: String,
     /// Every service of the version it goes back to, in the order that version declares them.
     pub services: Vec<UndoneService>,

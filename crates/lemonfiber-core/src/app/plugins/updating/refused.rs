@@ -2,7 +2,7 @@
 
 use crate::error::codes::plugin::{ANOTHER_PLUGIN, NOTHING_TO_UPDATE, STUCK};
 use crate::error::{Problem, Remedy, State};
-use crate::plugin::Installed;
+use crate::plugin::{Installed, told_apart};
 
 /// No version of this plugin is installed, so there is nothing to replace.
 pub(super) fn not_installed(plugin: &str) -> Problem {
@@ -33,19 +33,17 @@ pub(super) fn another_plugin(named: &str, holds: &str) -> Problem {
     .in_state(State::Guided)
 }
 
-/// The installed version's containers would not come off, and nothing else was touched.
-pub(super) fn stuck(was: &Installed) -> Problem {
+/// The containers of `was`, which `would` was to replace, would not come off, and nothing
+/// else was touched.
+pub(super) fn stuck(was: &Installed, would: &Installed) -> Problem {
+    let (plugin, (version, _)) = (&was.plugin, told_apart(was, would));
     Problem::new(
         STUCK,
+        format!("{plugin} {version} would not stop, so it was not updated"),
         format!(
-            "{} {} would not stop, so it was not updated",
-            was.plugin, was.version
-        ),
-        format!(
-            "Nothing else was changed: {} is still installed, its files are where they were, \
-             and the record still names {}. The container engine was asked to take its \
-             containers off and would not.",
-            was.plugin, was.version
+            "Nothing else was changed: {plugin} is still installed, its files are where they were, \
+             and the record still names {version}. The container engine was asked to take its \
+             containers off and would not."
         ),
         Remedy::new("Check the container engine is running, then try the update again"),
     )

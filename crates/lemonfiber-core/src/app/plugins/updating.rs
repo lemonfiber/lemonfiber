@@ -20,7 +20,7 @@
 use std::path::Path;
 
 use crate::error::Problem;
-use crate::plugin::{Install, Installed, Installs, Register, Restored, Update};
+use crate::plugin::{Install, Installed, Installs, Register, Restored, Update, told_apart};
 use crate::ports::asking::Nobody;
 
 use super::super::Ctx;
@@ -174,10 +174,11 @@ pub(super) fn started(
     wiring: super::standing::Standing,
     taking: Vec<crate::plugin::Taking>,
 ) -> Update {
+    let (from, to) = told_apart(was, would);
     Update {
         plugin: was.plugin.clone(),
-        from: was.version.clone(),
-        to: would.version.clone(),
+        from,
+        to,
         interrupts: super::offering::stopping(was),
         went_back: crate::app::putting_back::Reversal::default(),
         install: Install {
@@ -211,11 +212,10 @@ pub(super) fn started(
 
 /// What an update of `was` to `would` says aloud before it stops `interrupts`.
 fn stopping(was: &Installed, would: &Installed, interrupts: &[String]) -> String {
+    let (from, to) = told_apart(was, would);
     format!(
-        "updating {} from {} to {} stops {} while the new version comes on",
+        "updating {} from {from} to {to} stops {} while the new version comes on",
         was.plugin,
-        was.version,
-        would.version,
         interrupts.join(", ")
     )
 }

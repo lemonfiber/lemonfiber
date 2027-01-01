@@ -4,7 +4,7 @@
   "type": "object",
   "properties": {
     "from": {
-      "description": "The version it was installed at, where it is updated to this build's copy rather than\nmoved in place.",
+      "description": "The version it was installed at, where it is updated to this build's copy rather than\nmoved in place, with what it runs where that copy carries the same number.",
       "type": [
         "string",
         "null"

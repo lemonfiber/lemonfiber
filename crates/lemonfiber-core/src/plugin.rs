@@ -59,6 +59,7 @@ pub(crate) mod standing_in;
 // the same reason the placing is beside the record: one module turns a decision into
 // paths, and this turns it into the account an operator agrees to.
 mod stating;
+mod telling;
 // What the stack's own checks made of an install, held against what they said before
 // it. Beside the stating rather than in it: that one is a function of the manifest and
 // of nothing else, and this is a function of two readings of a machine.
@@ -137,6 +138,7 @@ pub use stating::{
     overrides, placeholding, proofs, request_proof, reshipped, run_proof, sharing, speaking,
     taking,
 };
+pub(crate) use telling::told_apart;
 pub use verified::{Changed, Verification, against, brought};
 
 // Re-exported so a surface rendering one of these reads it through the module that

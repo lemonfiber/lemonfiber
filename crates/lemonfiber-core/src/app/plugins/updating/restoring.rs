@@ -6,13 +6,13 @@ use futures_util::future::OptionFuture;
 
 use super::swapping::running::told;
 use crate::instant::Instant;
-use crate::plugin::{Installed, Restored};
+use crate::plugin::{Installed, Restored, told_apart};
 
 use super::super::super::Ctx;
 use super::super::proving;
 use super::super::writing::carry_out;
 
-/// Put the version an update replaced back on, from its record alone.
+/// Put `was`, the version an update replaced with `would`, back on, from its record alone.
 ///
 /// Its record is enough because it is what every write its install made was derived
 /// from: the same record yields the same directories and the same document. Nothing is
@@ -21,7 +21,7 @@ use super::super::writing::carry_out;
 /// every plugin installed, waiting or owed a proof, is not started.
 pub(in crate::app::plugins) async fn restored(
     ctx: &Ctx,
-    (was, others): (&Installed, &[Installed]),
+    (was, would, others): (&Installed, &Installed, &[Installed]),
     stack: &Path,
     stamp: Instant,
 ) -> Restored {
@@ -51,7 +51,7 @@ pub(in crate::app::plugins) async fn restored(
             .is_ok();
     crate::settings::before::discarded(ctx, was);
     let running = placed && startable && proving::up(ctx, was, stack, &held).await.is_none();
-    let runs = OptionFuture::from(running.then(|| told(ctx, was))).await;
+    let runs = OptionFuture::from(running.then(|| told(ctx, (was, would)))).await;
     let (other, untold) = runs.map_or((None, None), |runs| (runs.other, runs.untold));
     crate::seed::run::aloud(ctx, &Vec::from_iter(untold)).await;
     let is_other = other.is_some();
@@ -59,7 +59,7 @@ pub(in crate::app::plugins) async fn restored(
         proving::removed(ctx, was, stack).await;
     }
     Restored {
-        version: was.version.clone(),
+        version: told_apart(was, would).0,
         placed: placed && !is_other,
         running: running && !is_other,
     }
