@@ -74,9 +74,9 @@ pub(super) async fn settled(
     (stack, since): (&Path, Since),
 ) -> Option<Unsaved> {
     let mark = coming(ctx, &aside.was.plugin)?.join(CAME_ON);
-    let marked = std::fs::read_to_string(&mark).ok()?;
+    let marked = tokio::fs::read_to_string(&mark).await.ok()?;
     if since == Since::Goes {
-        let _ = std::fs::remove_file(mark);
+        let _ = tokio::fs::remove_file(mark).await;
         return None;
     }
     let mut services: Vec<String> = marked.lines().map(str::to_owned).collect();
@@ -88,7 +88,7 @@ pub(super) async fn settled(
             if let Some(said) = said {
                 ctx.narrator.say(&said).await;
             }
-            let _ = std::fs::remove_file(mark);
+            let _ = tokio::fs::remove_file(mark).await;
             None
         }
         Err(why) => Some(Unsaved {
@@ -117,7 +117,7 @@ impl Unsaved {
                 .await;
         }
         if standing.is_empty() {
-            let _ = std::fs::remove_file(self.mark);
+            let _ = tokio::fs::remove_file(self.mark).await;
             return;
         }
         let _ = store::write(&self.mark, &standing.join("\n"));
@@ -146,7 +146,7 @@ async fn kept(
     let into = left_for(ctx, &aside.was.plugin).ok_or_else(super::nowhere)?;
     let copied = copied(ctx, aside, (stack, services), &into).await;
     if !matches!(copied, Ok(true)) {
-        let _ = std::fs::remove_dir_all(&into);
+        let _ = tokio::fs::remove_dir_all(&into).await;
     }
     Ok(copied?.then(|| {
         format!(
