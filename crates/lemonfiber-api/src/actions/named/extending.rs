@@ -102,20 +102,23 @@ pub(super) fn asked_for(action: &str, given: Arguments) -> Result<Command, Refus
         declined,
         inputs: supplied(inputs)?,
     };
-    let source = filled(source).map(|written| Source::named(&written));
+    let source = filled(source);
     let plugin = filled(plugin);
     let asked = match action {
         "plugin-install" => Asked::Install {
-            source: source.ok_or_else(|| needs("source"))?,
+            source: Source::named(&source.ok_or_else(|| needs("source"))?),
             signers,
             consent,
         },
-        "plugin-update" => Asked::Update {
-            plugin: plugin.ok_or_else(|| needs("plugin"))?,
-            source: source.ok_or_else(|| needs("source"))?,
-            signers,
-            consent,
-        },
+        "plugin-update" => {
+            let plugin = plugin.ok_or_else(|| needs("plugin"))?;
+            Asked::Update {
+                source: Source::updating(&plugin, source.as_deref()),
+                plugin,
+                signers,
+                consent,
+            }
+        }
         "plugin-prove" => Asked::Prove {
             plugin: plugin.ok_or_else(|| needs("plugin"))?,
             consent,

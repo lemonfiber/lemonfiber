@@ -598,14 +598,14 @@ The machine is on one version or the other at every moment, never between them. 
 
 Named on its own it says what would go back, what the new version would write and prove, what would stop meanwhile and what a recipe of the new version would send where and what shape it would take, touches nothing, and prints a name for that offer; answering with that name, and approving each with `--approve`, is the yes.
 
-Usage: lemonfiber plugin update [OPTIONS] <PLUGIN> <SOURCE>
+Usage: lemonfiber plugin update [OPTIONS] <PLUGIN> [SOURCE]
 
 Arguments:
   <PLUGIN>
           The plugin's id, as `lemonfiber plugin installed` lists it
 
-  <SOURCE>
-          The new version's source: its name in the catalogue, its directory, the `plugin.toml` inside it, or a git repository at a revision
+  [SOURCE]
+          The new version's source: its name in the catalogue, its directory, the `plugin.toml` inside it, or a git repository at a revision. The plugin's own id in the catalogue where none is given
 
 Options:
       --json
