@@ -16,13 +16,8 @@ name: substitutes
 # Beside the arms, one job sets a stack up with the last released lemonfiber and starts it
 # with this build, as an operator who takes the update does.
 on:
-  pull_request:
-  merge_group:
   push:
-    branches: [main]
-  schedule:
-    - cron: "17 3 * * *"
-  workflow_dispatch:
+    branches: [probe/undo-household]
 permissions:
   contents: read
 concurrency:
@@ -73,288 +68,6 @@ jobs:
             echo "Nothing an arm reads changed, so every arm is skipped."
           fi
 
-  arm:
-    name: ${{ matrix.arm }}
-    needs: scope
-    if: ${{ !cancelled() }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 90
-    env:
-      RUNS: ${{ needs.scope.result != 'success' || needs.scope.outputs.proves == 'true' }}
-    strategy:
-      fail-fast: false
-      matrix:
-        arm:
-          - indexer-search
-          - indexer-source
-          - media-serve-music
-          - media-serve-audiobooks
-          - media-serve-plex-unclaimed
-          - media-serve-emby
-          - identity-source-emby
-          - library-curate-medusa
-          - library-curate-medusa-with-nzbget
-          - indexer-proxy
-          - download-usenet
-          - download-torrent
-          - network-egress-guard
-          - proxy-front
-          - dashboard-show
-          - quality-sync
-          - status-watch
-          - request-intake
-          - subtitles-fetch
-          - books-curate
-          - music-curate
-          - curator-radarr
-          - curator-lidarr
-          - curator-bindery
-    steps:
-      - name: Why the arm does not run
-        if: env.RUNS != 'true'
-        env:
-          ARM: ${{ matrix.arm }}
-        run: echo "::notice title=${ARM} is skipped::Nothing an arm reads changed in this pull request."
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: env.RUNS == 'true'
-        with:
-          persist-credentials: false
-          submodules: recursive
-      - name: Where the arm's substitute is pinned
-        if: env.RUNS == 'true'
-        id: pinned
-        env:
-          ARM: ${{ matrix.arm }}
-        run: |
-          python3 - <<'PY' >> "$GITHUB_OUTPUT"
-          import os, re, sys, tomllib
-          with open("substitutes.toml", "rb") as file:
-              pinned = tomllib.load(file)
-          arms = pinned["substitute"] + pinned.get("curator", [])
-          one = next(arm for arm in arms if arm["arm"] == os.environ["ARM"])
-          repository = one["origin"].removeprefix("https://github.com/")
-          if not re.fullmatch(r"lemonfiber-plugins/[a-z0-9]+(-[a-z0-9]+)*", repository):
-              sys.exit(f"{one['arm']}: {one['origin']} is not a first-party plugin's repository")
-          if not re.fullmatch(r"[0-9a-f]{40}", one["revision"]):
-              sys.exit(f"{one['arm']}: {one['revision']} is not a full commit")
-          print(f"repository={repository}")
-          print(f"revision={one['revision']}")
-          PY
-      - name: The substitute, at its pin
-        if: env.RUNS == 'true'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: ${{ steps.pinned.outputs.repository }}
-          ref: ${{ steps.pinned.outputs.revision }}
-          path: .substitute
-          persist-credentials: false
-      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
-        if: env.RUNS == 'true'
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        if: env.RUNS == 'true'
-      - name: The arm
-        if: env.RUNS == 'true'
-        env:
-          SUBSTITUTE_ARM: ${{ matrix.arm }}
-          SUBSTITUTE_TREE: ${{ github.workspace }}/.substitute
-          SUBSTITUTES_CHALLENGE_SITE: ${{ vars.SUBSTITUTES_CHALLENGE_SITE }}
-        run: cargo test -p lemonfiber --test substitutes -- --nocapture
-      - name: What every container said, where the arm failed, anything token-like withheld
-        if: failure()
-        env:
-          WITHHELD: 's/((?i:key|token|secret|password)\W{0,3}[=:]\W{0,3})\S+/$1<withheld>/g; s/(?=[\w+\/]*[\d+])[\w+\/]{20,}={0,2}/<withheld>/g'
-        run: |
-          docker ps -a
-          for container in $(docker ps -aq); do
-            name="$(docker inspect --format '{{.Name}}' "${container}")"
-            echo "::group::${name}"
-            docker logs --tail 300 "${container}" 2>&1 | perl -pe "${WITHHELD}" || true
-            echo "::endgroup::"
-          done
-      - name: How names resolve on the runner and from inside each adapter, where the arm failed
-        if: failure() && env.RUNS == 'true'
-        env:
-          LOOKER: docker.io/library/alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f
-          LOOKED_UP: example.com
-          ENDGROUP: '::endgroup::'
-        run: |
-          echo "::group::The runner's resolver"
-          head -n 5 /etc/resolv.conf
-          echo "${ENDGROUP}"
-          echo "::group::What the engine said of names"
-          sudo journalctl -u docker --since "-90min" --no-pager | grep -i -E 'dns|resolv|forward' | tail -n 80 || true
-          echo "${ENDGROUP}"
-          echo "::group::The engine's networks, and who is on each"
-          docker network ls -q | xargs docker network inspect --format \
-            '{{.Name}} {{.Id}} {{range .IPAM.Config}}{{.Subnet}} via {{.Gateway}} {{end}}internal={{.Internal}} {{json .Options}}{{range .Containers}} {{.Name}}={{.IPv4Address}}{{end}}' || true
-          echo "${ENDGROUP}"
-          echo "::group::The runner's links, addresses, routes and neighbours"
-          ip -br link || true
-          ip -4 -br address || true
-          ip -4 route show table all || true
-          ip -4 neighbour || true
-          echo "${ENDGROUP}"
-          echo "::group::What the runner forwards and masquerades"
-          sysctl net.ipv4.ip_forward net.ipv4.conf.all.rp_filter || true
-          sudo iptables-save -c || true
-          sudo nft list ruleset || true
-          echo "${ENDGROUP}"
-          echo "::group::The runner's tracked name lookups"
-          sudo cat /proc/sys/net/netfilter/nf_conntrack_count /proc/sys/net/netfilter/nf_conntrack_max || true
-          sudo grep 'dport=53 ' /proc/net/nf_conntrack || sudo conntrack -L -p udp --dport 53 || true
-          echo "${ENDGROUP}"
-          for container in $(docker ps -q --filter "name=-adapter-"); do
-            name="$(docker inspect --format '{{.Name}}' "${container}")"
-            echo "::group::${LOOKED_UP} looked up from inside ${name}"
-            docker run --rm --network "container:${container}" --env LOOKED_UP "${LOOKER}" sh -c '
-              grep -v "^#" /etc/resolv.conf
-              ip -4 address
-              ip -4 route
-              for attempt in 1 2 3; do
-                started="$(date +%s)"
-                getent hosts "${LOOKED_UP}" || echo "not resolved"
-                echo "attempt ${attempt} took $(( $(date +%s) - started ))s"
-              done
-              nslookup "${LOOKED_UP}" || true
-            ' || true
-            echo "${ENDGROUP}"
-          done
-
-  upgrade:
-    name: upgrade-from-the-last-release
-    needs: scope
-    if: ${{ !cancelled() }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    env:
-      RUNS: ${{ needs.scope.result != 'success' || needs.scope.outputs.proves == 'true' }}
-      RELEASED: v0.19.2
-      BUILT_FOR: lemonfiber-x86_64-unknown-linux-gnu
-    steps:
-      - name: Why the upgrade does not run
-        if: env.RUNS != 'true'
-        run: echo "::notice title=The upgrade is skipped::Nothing it reads changed in this pull request."
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: env.RUNS == 'true'
-        with:
-          persist-credentials: false
-          submodules: recursive
-      - name: The released lemonfiber, held to the sum published with it
-        if: env.RUNS == 'true'
-        run: |
-          set -euo pipefail
-          mkdir -p "${RUNNER_TEMP}/released"
-          cd "${RUNNER_TEMP}/released"
-          for asset in "${BUILT_FOR}.tar.xz" "${BUILT_FOR}.tar.xz.sha256"; do
-            curl --fail --silent --show-error --location --proto '=https' --retry 5 \
-              --output "${asset}" \
-              "https://github.com/lemonfiber/lemonfiber/releases/download/${RELEASED}/${asset}"
-          done
-          sha256sum --check --strict "${BUILT_FOR}.tar.xz.sha256"
-          tar --extract --xz --file "${BUILT_FOR}.tar.xz" --strip-components 1
-          ./lemonfiber --version | grep --fixed-strings "${RELEASED#v}"
-          echo "UPGRADE_RELEASE=${PWD}/lemonfiber" >> "$GITHUB_ENV"
-      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
-        if: env.RUNS == 'true'
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        if: env.RUNS == 'true'
-      - name: The upgrade
-        if: env.RUNS == 'true'
-        run: cargo test -p lemonfiber --test substitutes -- --nocapture
-      - name: What every container said, where the upgrade failed, anything token-like withheld
-        if: failure()
-        env:
-          WITHHELD: 's/((?i:key|token|secret|password)\W{0,3}[=:]\W{0,3})\S+/$1<withheld>/g; s/(?=[\w+\/]*[\d+])[\w+\/]{20,}={0,2}/<withheld>/g'
-        run: |
-          docker ps -a
-          for container in $(docker ps -aq); do
-            name="$(docker inspect --format '{{.Name}}' "${container}")"
-            echo "::group::${name}"
-            docker logs --tail 300 "${container}" 2>&1 | perl -pe "${WITHHELD}" || true
-            echo "::endgroup::"
-          done
-
-  undo:
-    name: undo-an-update
-    needs: scope
-    if: ${{ !cancelled() }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    env:
-      RUNS: ${{ needs.scope.result != 'success' || needs.scope.outputs.proves == 'true' }}
-    steps:
-      - name: Why the undo does not run
-        if: env.RUNS != 'true'
-        run: echo "::notice title=The undo is skipped::Nothing it reads changed in this pull request."
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: env.RUNS == 'true'
-        with:
-          persist-credentials: false
-          submodules: recursive
-      - name: The plugin at Navidrome 0.65.0
-        if: env.RUNS == 'true'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: lemonfiber-plugins/navidrome
-          ref: 976d1cd649d07bcdfa0c3496d2c3d0fc10703481
-          path: .undo/earlier
-          persist-credentials: false
-      - name: The plugin at Navidrome 0.66.0, which carries the database forward
-        if: env.RUNS == 'true'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: lemonfiber-plugins/navidrome
-          ref: eae0779a32cb780144e6ff913b8e898a201a57d6
-          path: .undo/later
-          persist-credentials: false
-      # The build carries this plugin and runs it in the same stack, so each checkout is given
-      # ids and a port of its own.
-      - name: Ids and a port no plugin this build carries has
-        if: env.RUNS == 'true'
-        run: |
-          set -euo pipefail
-          for release in earlier later; do
-            manifest=".undo/${release}/plugin.toml"
-            sed --in-place --regexp-extended \
-              --expression 's/"navidrome(-adapter)?"/"songs\1"/' \
-              --expression '/^replaces +=/d' \
-              --expression 's/^(forms +=.*)"library"/\1"search", "library"/' \
-              --expression 's/^(port +=) 4533$/\1 4534\nlistens = 4533/' \
-              --expression 's|^fronts +=.*$|&\nargs = ["--upstream", "http://songs:4533"]|' "${manifest}"
-            test "$(grep --count --extended-regexp '^id += "songs(-adapter)?"$' "${manifest}")" = 3
-            grep --extended-regexp '^port += 4534$' "${manifest}"
-            grep --extended-regexp '^forms +=.*"search"' "${manifest}"
-            grep --fixed-strings 'args = ["--upstream", "http://songs:4533"]' "${manifest}"
-            mv ".undo/${release}/config/navidrome" ".undo/${release}/config/songs"
-          done
-      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
-        if: env.RUNS == 'true'
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        if: env.RUNS == 'true'
-      - name: The undo
-        if: env.RUNS == 'true'
-        env:
-          UNDO_EARLIER: ${{ github.workspace }}/.undo/earlier
-          UNDO_LATER: ${{ github.workspace }}/.undo/later
-          TEST: an_update_that_carried_a_database_forward_is_undone_with_the_data_of_before_it
-        run: |
-          set -euo pipefail
-          cargo test --locked -p lemonfiber --test substitutes -- --nocapture --exact "${TEST}" | tee "${RUNNER_TEMP}/undone"
-          grep --fixed-strings "test result: ok. 1 passed" "${RUNNER_TEMP}/undone"
-          grep --fixed-strings "The update was undone, and the undo of it too." "${RUNNER_TEMP}/undone"
-      - name: What every container said, where the undo failed, anything token-like withheld
-        if: failure()
-        env:
-          WITHHELD: 's/((?i:key|token|secret|password)\W{0,3}[=:]\W{0,3})\S+/$1<withheld>/g; s/(?=[\w+\/]*[\d+])[\w+\/]{20,}={0,2}/<withheld>/g'
-        run: |
-          docker ps -a
-          for container in $(docker ps -aq); do
-            name="$(docker inspect --format '{{.Name}}' "${container}")"
-            echo "::group::${name}"
-            docker logs --tail 300 "${container}" 2>&1 | perl -pe "${WITHHELD}" || true
-            echo "::endgroup::"
-          done
-
   undo-household:
     name: undo-an-update-of-the-household
     needs: scope
@@ -401,6 +114,26 @@ jobs:
           grep --fixed-strings "${EARLIER}" .undo/earlier/plugin.toml
           grep --extended-regexp '^tag += "4\.11\.0\.22"$' .undo/earlier/plugin.toml
           grep --fixed-strings "${LATER}" .undo/later/plugin.toml
+      # An adapter lists the release its manifest pinned when it was built, and an install
+      # holds it to that, so the published one answers for the later Emby alone.
+      - name: Its adapter, built from it and served from a registry on this machine
+        if: env.RUNS == 'true'
+        env:
+          REGISTRY: docker.io/library/registry@sha256:b16f50434f3fc0f545c4b340b166b0d80f229c027859729bff1407396d006586
+          PUBLISHED: ghcr.io/lemonfiber-plugins/emby
+          BUILT: localhost:5000/emby
+        run: |
+          set -euo pipefail
+          manifest=.undo/earlier/plugin.toml
+          docker run --detach --publish 127.0.0.1:5000:5000 "${REGISTRY}"
+          curl --silent --show-error --fail --retry 10 --retry-all-errors --output /dev/null http://localhost:5000/v2/
+          docker build --provenance=false --tag "${BUILT}:earlier" .undo/earlier
+          docker push "${BUILT}:earlier"
+          digest="$(docker buildx imagetools inspect --format '{{.Manifest.Digest}}' "${BUILT}:earlier")"
+          published="$(grep --after-context 1 --fixed-strings "\"${PUBLISHED}\"" "${manifest}" | grep --only-matching --extended-regexp 'sha256:[0-9a-f]{64}')"
+          sed --in-place --expression "s|\"${PUBLISHED}\"|\"${BUILT}\"|" --expression "s/${published}/${digest}/" "${manifest}"
+          grep --fixed-strings "\"${BUILT}\"" "${manifest}"
+          grep --fixed-strings "\"${digest}\"" "${manifest}"
       # The build carries this plugin, so each checkout is given ids and a port of its own.
       - name: Ids and a port no plugin this build carries has
         if: env.RUNS == 'true'
