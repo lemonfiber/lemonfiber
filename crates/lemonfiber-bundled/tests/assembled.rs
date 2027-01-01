@@ -340,6 +340,7 @@ fn every_facet_is_spoken_by_more_than_one_plugin() {
                     "audiobookshelf",
                     "bindery",
                     "calibre-web-automated",
+                    "komga",
                     "navidrome",
                     "nzbhydra2",
                     "trackarr",

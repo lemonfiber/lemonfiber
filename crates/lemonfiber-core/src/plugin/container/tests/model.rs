@@ -57,7 +57,7 @@ fn further_ports_are_published_on_the_tier_to_where_the_container_listens() {
     }));
     assert_eq!(
         strings(&entry, "ports"),
-        ["0.0.0.0:25600:8080", "0.0.0.0:8920:8920"]
+        ["0.0.0.0:25690:8080", "0.0.0.0:8920:8920"]
     );
 }
 
@@ -518,7 +518,7 @@ const SECRETS_ENTRY: &str = "services:\n  \
          env_file:\n    \
          - /home/op/.config/lemonfiber/env/kiosk.env\n    \
          ports:\n    \
-         - 0.0.0.0:25600:25600\n    \
+         - 0.0.0.0:25690:25690\n    \
          volumes:\n    \
          - ./data:/data\n    \
          - ./config/kiosk:/config\n    \

@@ -22,7 +22,7 @@ const HOUSEHOLD_ENTRY: &str = "services:\n  \
          environment:\n      \
          TZ: Europe/Amsterdam\n    \
          ports:\n    \
-         - 0.0.0.0:25600:25600\n    \
+         - 0.0.0.0:25690:25690\n    \
          volumes:\n    \
          - ./data:/data\n    \
          - ./config/kiosk:/config\n    \
@@ -54,7 +54,7 @@ fn placed() -> Placed {
         config_path: "/config".to_owned(),
         takes_data: true,
         reached: Some(Reached::Household {
-            port: 25600,
+            port: 25690,
             hostname: "comics".to_owned(),
             group: Some("Library".to_owned()),
         }),
@@ -152,7 +152,7 @@ name        = "Kiosk"
 image       = "ghcr.io/example/kiosk"
 digest      = "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
 tag         = "1.11.0"
-port        = 25600
+port        = 25690
 bind        = "lan"
 criticality = "enhancing"
 takes_data  = true
@@ -482,7 +482,7 @@ fn shapes() -> Vec<String> {
         document(placed()),
         document(Placed {
             reached: Some(Reached::Loopback {
-                port: 25600,
+                port: 25690,
                 group: None,
             }),
             ..placed()

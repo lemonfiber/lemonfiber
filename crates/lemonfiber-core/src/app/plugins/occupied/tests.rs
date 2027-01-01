@@ -76,7 +76,7 @@ fn a_port_the_stack_or_another_plugin_publishes_is_refused() {
         "{said:?}"
     );
 
-    let free = an_installed("tools", vec![reached("web", 25600, None)]);
+    let free = an_installed("tools", vec![reached("web", 25690, None)]);
     assert!(bound(&free, &stack, &[]).is_empty());
 }
 
@@ -96,7 +96,7 @@ fn every_port_a_plugin_publishes_is_held_to_what_is_already_published() {
     };
     let would = an_installed(
         "tools",
-        vec![further(reached("web", 25600, Some("tools")), 8920)],
+        vec![further(reached("web", 25690, Some("tools")), 8920)],
     );
     let stack = [Published {
         port: 8920,
@@ -111,11 +111,11 @@ fn every_port_a_plugin_publishes_is_held_to_what_is_already_published() {
         "{said:?}"
     );
 
-    let other = an_installed("other", vec![further(reached("dash", 9000, None), 25600)]);
+    let other = an_installed("other", vec![further(reached("dash", 9000, None), 25690)]);
     let said = bound(&would, &[], &[other]);
     assert_eq!(
         said,
-        ["service web: port 25600 is already published for other's dash"]
+        ["service web: port 25690 is already published for other's dash"]
     );
 }
 
@@ -123,7 +123,7 @@ fn every_port_a_plugin_publishes_is_held_to_what_is_already_published() {
 /// plugin's own service, an earlier version's, is not somebody else's.
 #[test]
 fn a_name_the_proxy_serves_for_another_service_is_refused_and_its_own_is_not() {
-    let would = an_installed("tools", vec![reached("web", 25600, Some("files"))]);
+    let would = an_installed("tools", vec![reached("web", 25690, Some("files"))]);
     let route = |host: &str| Route {
         name: "files.home.example".to_owned(),
         host: host.to_owned(),
@@ -155,7 +155,7 @@ fn every_clash_is_in_one_refusal() {
 fn the_shipped_stack_holds_the_proxy_s_ports() {
     let ctx = a_context().build();
     let taken = an_installed("tools", vec![reached("web", 443, None)]);
-    let free = an_installed("tools", vec![reached("web", 25600, None)]);
+    let free = an_installed("tools", vec![reached("web", 25690, None)]);
 
     let refused = unoccupied(&ctx, &taken, &[], &[]).err();
 

@@ -130,7 +130,7 @@ async fn what_a_service_writes_into_its_settings_as_it_stops_is_kept_around_the_
 #[tokio::test(start_paused = true)]
 async fn a_service_whose_line_goes_as_it_stops_is_started_again_and_the_old_key_kept() {
     let (mut ctx, before) = beside("seeded-stopped-lineless", Lifecycle::Running).await;
-    let lineless = "server:\n  port: 25600\n";
+    let lineless = "server:\n  port: 25690\n";
     let told = noting(&mut ctx, Some(lineless.to_owned()));
 
     let rotated = rotating(&ctx).await;

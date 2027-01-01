@@ -40,7 +40,7 @@ fn every_embedded_first_party_plugin_names_its_tree() {
 /// installed; what the plugin is trusted with goes by its digests.
 #[test]
 fn a_part_from_another_copy_keeps_its_place_and_is_not_first_party() {
-    let mut placed = crate::test_support::a_placed("kiosk", &[], Some(25600));
+    let mut placed = crate::test_support::a_placed("kiosk", &[], Some(25690));
     placed.replaces = Some("kiosk".to_owned());
     let mut behind = an_installed("kiosk", vec![placed.clone()]);
     behind.manifest = "cd34".to_owned();

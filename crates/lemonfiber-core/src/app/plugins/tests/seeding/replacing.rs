@@ -27,7 +27,7 @@ pub(super) fn starting_of(ctx: &Ctx) -> PathBuf {
 
 /// The upstream's settings once it has run, holding `key`.
 pub(super) fn settled(key: &str) -> String {
-    format!("server:\n  port: 25600\nkiosk:\n  api-key: {key}\n  remember: true\n")
+    format!("server:\n  port: 25690\nkiosk:\n  api-key: {key}\n  remember: true\n")
 }
 
 /// A context the seeded plugin is installed into, its upstream's settings rewritten as a
@@ -142,7 +142,7 @@ async fn a_replacement_a_file_naming_it_could_not_take_is_not_called_replaced() 
 #[tokio::test]
 async fn a_replacement_whose_line_the_service_took_away_is_refused_and_keeps_the_old_key() {
     let (ctx, before) = installed("seeded-unreplaced").await;
-    let _ = std::fs::write(starting_of(&ctx), "server:\n  port: 25600\n");
+    let _ = std::fs::write(starting_of(&ctx), "server:\n  port: 25690\n");
 
     let rotated = rotating(&ctx).await;
     assert!(
@@ -150,7 +150,7 @@ async fn a_replacement_whose_line_the_service_took_away_is_refused_and_keeps_the
         "{rotated:?}"
     );
     assert_eq!(minted(&ctx), Some(before));
-    assert_eq!(read(&starting_of(&ctx)), "server:\n  port: 25600\n");
+    assert_eq!(read(&starting_of(&ctx)), "server:\n  port: 25690\n");
 }
 
 #[tokio::test]

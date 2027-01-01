@@ -36,7 +36,7 @@ name        = "Kiosk"
 image       = "example.invalid/kiosk"
 digest      = "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
 tag         = "1.26.3"
-port        = 25600
+port        = 25690
 bind        = "lan"
 criticality = "enhancing"
 
@@ -58,13 +58,13 @@ at     = "doctor.remedy"
 id     = "kiosk:claim-it"
 for    = "kiosk:claimed"
 action = "Open Kiosk and create the administrator account"
-detail = "http://kiosk.local:25600"
+detail = "http://kiosk.local:25690"
 why    = "Until somebody does, the first caller on the household network becomes it."
 "#;
 
 /// Where the plugin's one service answers.
 fn answering() -> BTreeMap<String, String> {
-    BTreeMap::from([("kiosk".to_owned(), "http://kiosk:25600".to_owned())])
+    BTreeMap::from([("kiosk".to_owned(), "http://kiosk:25690".to_owned())])
 }
 
 /// The plugin's rows, against a transport the case may want to question afterwards.
@@ -253,7 +253,7 @@ async fn a_refuted_row_fails_and_carries_the_remedy_the_plugin_declared() {
         problem.map(|one| one.remedies.clone()),
         Some(vec![
             Remedy::new("Open Kiosk and create the administrator account")
-                .with_detail("http://kiosk.local:25600")
+                .with_detail("http://kiosk.local:25690")
         ])
     );
 }
@@ -297,7 +297,7 @@ async fn a_declared_failure_changes_nothing_about_the_live_service() {
 async fn a_remedy_that_reads_like_a_command_is_rendered_and_never_run() {
     let shaped = DECLARING.replace(
         r#"action = "Open Kiosk and create the administrator account""#,
-        r#"action = "curl -XPOST http://kiosk:25600/api/v1/claim""#,
+        r#"action = "curl -XPOST http://kiosk:25690/api/v1/claim""#,
     );
     let transport = Fake::always(refuting());
     let checks = checks_of(&shaped, &(Arc::clone(&transport) as Arc<dyn Http>));
@@ -307,11 +307,11 @@ async fn a_remedy_that_reads_like_a_command_is_rendered_and_never_run() {
     assert_eq!(asked.len(), 1, "only the check itself asks: {asked:?}");
     assert_eq!(
         asked.first().map(|one| one.url.as_str()),
-        Some("http://kiosk:25600/api/v1/claim")
+        Some("http://kiosk:25690/api/v1/claim")
     );
     assert_eq!(
         report.findings.first().map(actions),
-        Some(vec!["curl -XPOST http://kiosk:25600/api/v1/claim"]),
+        Some(vec!["curl -XPOST http://kiosk:25690/api/v1/claim"]),
         "the action is rendered exactly as it was written: {report:?}"
     );
 }

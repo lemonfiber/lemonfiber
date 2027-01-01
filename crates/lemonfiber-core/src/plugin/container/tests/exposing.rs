@@ -47,10 +47,10 @@ fn no_port_the_writer_publishes_reaches_the_port_a_service_speaks_its_contracts_
     }
     assert!(!door.contains("9000:8081"), "got: {door}");
 
-    let adapter = document(speaking(8080, None, 25600, Vec::new()));
+    let adapter = document(speaking(8080, None, 25690, Vec::new()));
     assert!(
         adapter.contains(&format!("{LOOPBACK}::8080")),
         "got: {adapter}"
     );
-    assert!(!adapter.contains("25600:8080"), "got: {adapter}");
+    assert!(!adapter.contains("25690:8080"), "got: {adapter}");
 }

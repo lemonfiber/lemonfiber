@@ -70,14 +70,14 @@ fn made(
 fn a_service_in_the_stack_is_called_on_this_machine_at_the_port_it_publishes() {
     let built = made(
         &call("POST", "kiosk", "/api/v1/login"),
-        Whither::Stack(25600),
+        Whither::Stack(25690),
         &values(),
     );
     assert_eq!(
         built.map(|one| (one.method, one.url, one.pinned.is_none())),
         Ok((
             Method::Post,
-            "http://127.0.0.1:25600/api/v1/login".to_owned(),
+            "http://127.0.0.1:25690/api/v1/login".to_owned(),
             true
         ))
     );

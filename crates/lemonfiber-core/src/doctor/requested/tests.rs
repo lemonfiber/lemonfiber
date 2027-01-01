@@ -32,7 +32,7 @@ name        = "Kiosk"
 image       = "example.invalid/kiosk"
 digest      = "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
 tag         = "1.26.3"
-port        = 25600
+port        = 25690
 bind        = "lan"
 criticality = "enhancing"
 
@@ -61,7 +61,7 @@ fn installed() -> Installed {
 
 /// Where the plugin's one service answers.
 fn answering() -> BTreeMap<String, String> {
-    BTreeMap::from([("kiosk".to_owned(), "http://kiosk:25600/".to_owned())])
+    BTreeMap::from([("kiosk".to_owned(), "http://kiosk:25690/".to_owned())])
 }
 
 /// The findings the plugin's request proofs come to, asked where `answering` says.
@@ -113,7 +113,7 @@ async fn a_request_proof_that_holds_passes_as_the_plugins_check() {
     let asked = http.request();
     assert_eq!(
         asked.as_ref().map(|one| one.url.as_str()),
-        Some("http://kiosk:25600/api/v1/claim")
+        Some("http://kiosk:25690/api/v1/claim")
     );
     assert!(
         asked.is_some_and(|one| one

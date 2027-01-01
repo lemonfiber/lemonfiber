@@ -40,7 +40,7 @@ fn placed(service: &str) -> Placed {
         config_path: "/app/data".to_owned(),
         takes_data: true,
         reached: Some(Reached::Household {
-            port: 25600,
+            port: 25690,
             hostname: "kiosk".to_owned(),
             group: None,
         }),

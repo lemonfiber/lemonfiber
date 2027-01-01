@@ -11,7 +11,7 @@ fn each_service_keeps_the_tier_its_own_declaration_names() {
     assert_eq!(
         placed(record.as_ref(), "kiosk").map(|one| one.reached),
         Some(Some(Reached::Household {
-            port: 25600,
+            port: 25690,
             hostname: "comics".to_owned(),
             group: Some("Library".to_owned()),
         }))
@@ -41,7 +41,7 @@ fn a_loopback_service_keeps_the_dashboard_group_and_the_tier_its_link_is_built_f
 #[test]
 fn what_a_household_service_is_reached_by_reads_the_same_either_way() {
     let one = placed(whole().as_ref(), "kiosk").and_then(|one| one.reached);
-    assert_eq!(one.as_ref().map(Reached::port), Some(25600));
+    assert_eq!(one.as_ref().map(Reached::port), Some(25690));
     assert_eq!(one.as_ref().map(Reached::hostname), Some(Some("comics")));
     assert_eq!(one.as_ref().map(Reached::group), Some(Some("Library")));
 }
@@ -54,7 +54,7 @@ fn a_service_the_manifest_names_no_label_for_answers_on_its_own_id() {
     assert_eq!(
         placed(record.as_ref(), "kiosk").map(|one| one.reached),
         Some(Some(Reached::Household {
-            port: 25600,
+            port: 25690,
             hostname: "kiosk".to_owned(),
             group: None,
         }))
@@ -69,7 +69,7 @@ fn a_loopback_service_carries_no_hostname_even_where_one_is_declared() {
     assert_eq!(
         placed(record.as_ref(), "kiosk").map(|one| one.reached),
         Some(Some(Reached::Loopback {
-            port: 25600,
+            port: 25690,
             group: Some("Library".to_owned()),
         }))
     );
@@ -82,7 +82,7 @@ fn a_proxied_service_carries_its_hostname() {
     assert_eq!(
         placed(record.as_ref(), "kiosk").map(|one| one.reached),
         Some(Some(Reached::Proxied {
-            port: 25600,
+            port: 25690,
             hostname: "comics".to_owned(),
             group: Some("Library".to_owned()),
         }))

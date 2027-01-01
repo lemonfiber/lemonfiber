@@ -60,7 +60,7 @@ fn a_part_installed_from_another_copy_is_written_as_from_the_one_pinned() {
 fn a_stack_service_whose_id_a_plugin_holds_is_not_written_beside_it() {
     let stranger = crate::test_support::an_installed(
         "comics",
-        vec![crate::test_support::a_placed("jellyfin", &[], Some(25600))],
+        vec![crate::test_support::a_placed("jellyfin", &[], Some(25690))],
     );
     let written = project(&carried(), &[stranger]);
 

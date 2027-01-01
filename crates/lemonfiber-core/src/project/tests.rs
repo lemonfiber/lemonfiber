@@ -624,7 +624,7 @@ fn a_plugin_the_bundle_installs_is_written_into_the_profile_its_entry_names() {
     let moved: Vec<Installed> = crate::test_support::media::moved().into_iter().collect();
     let stranger = an_installed(
         "comics",
-        vec![a_placed("comics", &["library.read"], Some(25600))],
+        vec![a_placed("comics", &["library.read"], Some(25690))],
     );
     let written = project(&carried(), &[moved.clone(), vec![stranger]].concat());
     let profile: Vec<String> = moved.iter().map(crate::plugin::profile_of).collect();

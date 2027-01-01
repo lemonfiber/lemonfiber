@@ -251,7 +251,7 @@ async fn an_update_keeps_the_addresses_the_operator_named() {
     assert_eq!(kept, Some(true));
     let old = told(
         PROVING,
-        r#"{ setting = "kiosk:hosts", default = "localhost:25600" }"#,
+        r#"{ setting = "kiosk:hosts", default = "localhost:25690" }"#,
     );
     let installed = installing(&ctx, &source("update-addressed", &old)).await;
     assert_eq!(counted(installed), Some(1));
@@ -266,7 +266,7 @@ async fn an_update_keeps_the_addresses_the_operator_named() {
     assert_eq!(done.map(|one| one.install.recorded), Some(true));
     let now = document(&ctx);
     assert!(
-        now.contains(&format!("HOSTS: localhost:25600,{named}\n")),
+        now.contains(&format!("HOSTS: localhost:25690,{named}\n")),
         "{now}"
     );
 }
@@ -650,14 +650,14 @@ async fn an_update_onto_a_port_another_plugin_holds_is_refused() {
     );
     let other = PROVING
         .replace("\"kiosk\"", "\"kavita\"")
-        .replace("25600", "25601");
+        .replace("25690", "25601");
     assert_eq!(
         counted(installing(&ctx, &source("update-occupied-other", &other)).await),
         Some(2)
     );
     let next = PROVING
         .replace("version     = \"1.2.0\"", "version     = \"1.3.0\"")
-        .replace("25600", "25601");
+        .replace("25690", "25601");
 
     let refused = updating(&ctx, &source("update-occupied-next", &next))
         .await

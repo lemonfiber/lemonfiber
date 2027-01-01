@@ -5,7 +5,7 @@ async fn an_upstream_the_gate_cannot_read_the_stack_for_is_not_started_again() {
     use crate::seed::run::owning::Restarts as _;
     let installed = crate::test_support::an_installed(
         "comics",
-        vec![crate::test_support::a_placed("kiosk", &[], Some(25600))],
+        vec![crate::test_support::a_placed("kiosk", &[], Some(25690))],
     );
     let Some(placed) = installed.services.first() else {
         unreachable!("the plugin places one service");

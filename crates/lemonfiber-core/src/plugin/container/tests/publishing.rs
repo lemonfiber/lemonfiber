@@ -7,17 +7,17 @@ use super::{HOUSEHOLD, LOOPBACK, document, list, placed};
 /// said: the only thing changed here is the tier.
 #[test]
 fn each_tier_is_published_on_the_interface_the_tier_decides() {
-    assert!(document(placed()).contains(&format!("{HOUSEHOLD}:25600:25600")));
+    assert!(document(placed()).contains(&format!("{HOUSEHOLD}:25690:25690")));
 
     let operator = document(Placed {
         reached: Some(Reached::Loopback {
-            port: 25600,
+            port: 25690,
             group: None,
         }),
         ..placed()
     });
     assert!(
-        operator.contains(&format!("{LOOPBACK}:25600:25600")),
+        operator.contains(&format!("{LOOPBACK}:25690:25690")),
         "got: {operator}"
     );
     assert!(!operator.contains(HOUSEHOLD), "got: {operator}");
@@ -29,7 +29,7 @@ fn each_tier_is_published_on_the_interface_the_tier_decides() {
 fn a_proxied_service_publishes_on_loopback_alone() {
     let mut proxied = Placed {
         reached: Some(Reached::Proxied {
-            port: 25600,
+            port: 25690,
             hostname: "comics".to_owned(),
             group: None,
         }),
@@ -43,7 +43,7 @@ fn a_proxied_service_publishes_on_loopback_alone() {
     let entry = document(proxied);
 
     assert!(
-        entry.contains(&format!("{LOOPBACK}:25600:25600")),
+        entry.contains(&format!("{LOOPBACK}:25690:25690")),
         "got: {entry}"
     );
     assert!(

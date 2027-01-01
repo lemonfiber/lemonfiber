@@ -238,9 +238,8 @@ async fn a_file_that_cannot_be_read_is_not_known() {
 #[tokio::test]
 async fn a_file_its_folder_no_longer_names_is_not_known() {
     let root = library("undo-unlisted");
-    let ctx = on_disk(&root).with_occupancy(Walking::leaving_out(
-        &root.join("data/media/books/Harbour/one.epub"),
-    ));
+    let book = std::fs::canonicalize(root.join("data/media/books/Harbour/one.epub"));
+    let ctx = on_disk(&root).with_occupancy(Walking::leaving_out(&book.unwrap_or_default()));
 
     assert_eq!(
         standing_at(&ctx, &["/data/media/books/Harbour/one.epub"]).await,
