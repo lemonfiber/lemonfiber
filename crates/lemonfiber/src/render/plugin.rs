@@ -19,6 +19,7 @@ use lemonfiber_core::plugin::{
     Asserted, Basis, Claimed, Claiming, Evidence, FailingAsDeclared, Provenance, Ran, Verdict,
     Vouched,
 };
+use lunarlight_problem::plural::s;
 
 use crate::authoring::published::{AskedAs, Points, Probe, Put, Vocabulary};
 
@@ -402,11 +403,7 @@ fn as_declared(declared: &[FailingAsDeclared]) -> String {
 
 /// A count and the thing counted, pluralised where it is not one.
 fn counted(number: usize, thing: &str) -> String {
-    if number == 1 {
-        format!("{number} {thing}")
-    } else {
-        format!("{number} {thing}s")
-    }
+    format!("{number} {thing}{}", s(number))
 }
 
 #[cfg(test)]

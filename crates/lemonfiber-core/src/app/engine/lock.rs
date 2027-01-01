@@ -64,8 +64,8 @@ use std::time::{Duration, UNIX_EPOCH};
 use crate::app::Ctx;
 use crate::error::codes::life::UNCLAIMABLE;
 use crate::error::{Problem, Remedy};
-use crate::plural::s;
 use crate::ports::FileSystem;
+use lunarlight_problem::plural::s;
 
 /// What the claim is called, beside the settings it belongs to.
 pub const LOCKFILE: &str = "lifecycle.lock";

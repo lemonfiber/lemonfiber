@@ -10,6 +10,7 @@
 //! claim about what somebody may watch; this is the list.
 
 use lemonfiber_core::model::{Held, HeldReport, Medium};
+use lunarlight_problem::plural::s;
 
 use super::Lines;
 
@@ -73,9 +74,9 @@ fn counted(report: &HeldReport) -> String {
         .count();
     // A series is its own plural, which is why only one of the two is chosen between.
     format!(
-        "  {} to watch — {films} {}, {series} series",
+        "  {} to watch — {films} film{}, {series} series",
         report.holdings.len(),
-        if films == 1 { "film" } else { "films" },
+        s(films),
     )
 }
 

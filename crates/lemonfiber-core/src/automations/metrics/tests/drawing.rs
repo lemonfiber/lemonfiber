@@ -550,6 +550,7 @@ async fn a_panel_drawing_a_number_a_string_or_a_range_draws_where_the_store_hold
             panel("\"said\""),
             panel("sonarr_queue_total[5m]"),
             panel("sonarr_gone[5m]"),
+            panel("up["),
         ],
     };
 
@@ -562,6 +563,9 @@ async fn a_panel_drawing_a_number_a_string_or_a_range_draws_where_the_store_hold
 
     assert_eq!(
         empty,
-        BTreeMap::from([("constant".to_owned(), vec!["sonarr_gone[5m]".to_owned()])])
+        BTreeMap::from([(
+            "constant".to_owned(),
+            vec!["sonarr_gone[5m]".to_owned(), "up[".to_owned()]
+        )])
     );
 }

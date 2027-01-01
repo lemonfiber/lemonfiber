@@ -16,9 +16,9 @@
 use crate::config::env::EnvFile;
 use crate::config::store::is_secret;
 use crate::config::{DATA_ROOT_KEY, store::REDACTED};
-use crate::plural::s;
 use crate::reconfigure::edits::{Standing, standing};
 use crate::reconfigure::{Edited, Findings, Review, relocating};
+use lunarlight_problem::plural::s;
 
 use super::Ctx;
 

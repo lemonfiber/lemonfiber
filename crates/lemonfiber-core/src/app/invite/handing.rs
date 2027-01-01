@@ -10,7 +10,7 @@
 //! the two says that it is unfinished.
 
 use lemonfiber_ports::sealing::{Bound, seal};
-use lemonfiber_sidecar::TokenHash;
+use lunarlight_token::Hash;
 
 use super::joining::Secret;
 use crate::app::Ctx;
@@ -133,7 +133,7 @@ pub(super) async fn finished(
     let offer = Offer {
         offered,
         lapses: offered.later(SECONDS_TO_CLAIM),
-        claim: Some(TokenHash::of(&drawn.secret)),
+        claim: Some(Hash::of(&drawn.secret).hex()),
         sealed: Some(sealed),
         code: drawn.code,
         unfinished: false,

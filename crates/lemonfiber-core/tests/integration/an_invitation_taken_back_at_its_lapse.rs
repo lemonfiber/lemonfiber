@@ -18,9 +18,9 @@ use lemonfiber_core::ports::service::{Lapsed, LeftBecause, Member, TakenBack};
 use lemonfiber_core::stack::Source;
 use lemonfiber_fixtures::http::Fake;
 use lemonfiber_fixtures::ports::{DAY, HOUR, moment};
-use lemonfiber_sidecar::TokenHash;
 use lemonfiber_testing::guards::{Decline, with_decline};
 use lemonfiber_testing::media;
+use lunarlight_token::Hash;
 
 /// The shipped stack, which runs the decline service, under a scratch directory of its
 /// own.
@@ -67,7 +67,7 @@ fn at(hours: i64) -> String {
 /// decline service answering what it did with it at the lapse, where it did anything.
 fn offered_and_lapsed(env: &Path, done: Option<TakenBack>) -> Arc<Decline> {
     let record = serde_json::json!({
-        "9": {"offered": at(-50), "lapses": at(-2), "claim": TokenHash::of("ana-token").as_str()}
+        "9": {"offered": at(-50), "lapses": at(-2), "claim": Hash::of("ana-token").hex()}
     });
     let _ = std::fs::write(
         env.with_file_name("invitations.json"),
@@ -75,7 +75,7 @@ fn offered_and_lapsed(env: &Path, done: Option<TakenBack>) -> Arc<Decline> {
     );
     let lapses = done
         .map(|outcome| Lapsed {
-            token: TokenHash::of("ana-token").as_str().to_owned(),
+            token: Hash::of("ana-token").hex(),
             account: "9".to_owned(),
             name: "ana".to_owned(),
             issued: 1,

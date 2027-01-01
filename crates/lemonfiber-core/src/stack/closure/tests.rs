@@ -1,8 +1,6 @@
 use lemonfiber_manifest::Manifest;
 
-use super::{
-    Diagnose, Dropped, Failure, Footprint, Plan, Protocol, distance, everything, nearest, resolve,
-};
+use super::{Diagnose, Dropped, Failure, Footprint, Plan, Protocol, everything, nearest, resolve};
 use crate::config::Protocols;
 use crate::error::{Severity, State};
 
@@ -377,17 +375,8 @@ fn the_nearer_of_two_candidates_wins_and_ties_are_settled_the_same_way_every_tim
         nearest("tl", &named(&["dl", "tv"])),
         nearest("tl", &named(&["tv", "dl"]))
     );
+    assert_eq!(nearest("TV", &known), Some("tv".to_owned()), "in any case");
     assert_eq!(nearest("xyzzy", &known), None, "nothing is near enough");
-}
-
-#[test]
-fn distance_counts_the_edits_between_two_names() {
-    assert_eq!(distance("tv", "tv"), 0);
-    assert_eq!(distance("tv", "tb"), 1, "one substitution");
-    assert_eq!(distance("movies", "moovies"), 1, "one insertion");
-    assert_eq!(distance("kitten", "sitting"), 3);
-    assert_eq!(distance("tv", ""), 2, "every character is an edit");
-    assert_eq!(distance("", "tv"), 2);
 }
 
 #[test]

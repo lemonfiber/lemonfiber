@@ -361,7 +361,7 @@ fn waited_too_long(
             "{} has {waiting} request{} waiting on you, the oldest for {longest} days — \
              {ends}",
             held.name,
-            crate::plural::s(waiting)
+            lunarlight_problem::plural::s(waiting)
         )
     })
 }

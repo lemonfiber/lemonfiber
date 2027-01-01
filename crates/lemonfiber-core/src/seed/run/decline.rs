@@ -15,7 +15,7 @@
 //! all risk.
 
 use lemonfiber_contract::capabilities::invite::decline as contract;
-use lemonfiber_sidecar::TokenHash;
+use lunarlight_token::Hash;
 
 use super::Ctx;
 use crate::app::invite::declining;
@@ -201,7 +201,7 @@ async fn repinned(
 pub(crate) fn named_by(filed: &[String], hash: &str) -> Option<String> {
     filed
         .iter()
-        .find(|one| TokenHash::of(one.trim()).as_str() == hash)
+        .find(|one| Hash::of(one.trim()).hex() == hash)
         .cloned()
 }
 

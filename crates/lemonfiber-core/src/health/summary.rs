@@ -231,7 +231,7 @@ impl Summary {
         format!(
             "{} — {worst}, and {others} other{}",
             self.standing.word(),
-            crate::plural::s(others)
+            lunarlight_problem::plural::s(others)
         )
     }
 }

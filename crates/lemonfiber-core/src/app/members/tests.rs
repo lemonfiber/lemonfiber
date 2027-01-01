@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use lemonfiber_fixtures::http::{Answer, Fake as Transport};
-use lemonfiber_sidecar::TokenHash;
+use lunarlight_token::Hash;
 
 use super::{Stands, household, judged, stands};
 use crate::accesses::{Chosen, TakenUp, Way};
@@ -121,7 +121,7 @@ fn invited(tag: &str, lapses_in: i64, decline: Decline) -> Ctx {
     let context = offered(tag, lapses_in);
     let mut offers = on_record(&context);
     if let Some(offer) = offers.get_mut("a7f3") {
-        offer.claim = Some(TokenHash::of("a-secret"));
+        offer.claim = Some(Hash::of("a-secret").hex());
     }
     crate::app::record::keep_beside(&context, crate::invitation::RECORD, &offers);
     with_decline(context, &Arc::new(decline))
@@ -130,7 +130,7 @@ fn invited(tag: &str, lapses_in: i64, decline: Decline) -> Ctx {
 /// A decline service with one claim made with `secret` on record.
 fn claimed_with(secret: &str, finished: bool) -> Decline {
     let made = ClaimMade {
-        token: TokenHash::of(secret).as_str().to_owned(),
+        token: Hash::of(secret).hex(),
         account: "a7f3".to_owned(),
         name: "ana".to_owned(),
         at: 1,
@@ -286,7 +286,7 @@ async fn an_account_the_media_server_does_not_hold_is_not_known() {
     let offers = serde_json::json!({"a7f3": {
         "offered": context.hours_ago(1),
         "lapses": context.hours_ago(-47),
-        "claim": TokenHash::of("a-secret").as_str(),
+        "claim": Hash::of("a-secret").hex(),
     }});
     let env = context.settings.env_file.clone().unwrap_or_default();
     let written = std::fs::write(

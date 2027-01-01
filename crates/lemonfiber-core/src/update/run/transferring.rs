@@ -4,7 +4,7 @@ use crate::app::Ctx;
 use crate::app::engine::{InFlightReport, Unfinished, Unread, in_flight};
 use crate::error::codes::update::STILL_TRANSFERRING;
 use crate::error::{Problem, Remedy, State};
-use crate::plural::s;
+use lunarlight_problem::plural::s;
 
 /// The update that waits for the downloads.
 pub(super) const WAIT: &str = "lemonfiber update stack --confirm --wait";

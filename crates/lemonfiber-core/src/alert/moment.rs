@@ -159,7 +159,7 @@ impl Alert {
             "{} — {}, and {others} other service{}",
             self.summary,
             self.moment.said(),
-            crate::plural::s(others)
+            lunarlight_problem::plural::s(others)
         )
     }
 }

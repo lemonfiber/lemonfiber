@@ -72,8 +72,7 @@ crates/
 │                              with a platform `cfg`. Depends on nothing of ours.
 │
 ├── lemonfiber-error/     lib — Problem and Code, the withholding a problem's
-│                              detail passes through, retry wording, plurals.
-│                              Depends on nothing of ours.
+│                              detail passes through. Depends on nothing of ours.
 │
 ├── lemonfiber-metrics/   lib — the metrics pipeline's own parts: an exporter's page
 │                              read in the Prometheus text format, and one target's

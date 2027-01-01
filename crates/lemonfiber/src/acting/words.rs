@@ -34,7 +34,7 @@ use super::quality::Change;
 use super::reading::Reading;
 use super::surface::{self, Open};
 use crate::ui::Asked;
-use lemonfiber_error::plural::s;
+use lunarlight_problem::plural::s;
 use shapes::{
     AGREEING, agreed, choosing, dimmed, elsewhere, named, read, setting, shortened, typing,
 };

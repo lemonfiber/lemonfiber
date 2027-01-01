@@ -17,10 +17,10 @@ use lemonfiber_manifest::Date;
 use crate::bytes::humanize;
 use crate::doctor::{Category, Finding, Verdict};
 use crate::error::{Problem, Remedy, State};
-use crate::plural;
 use crate::ports::service::{Standing, UsenetAccount};
 use crate::provider::trouble::Trouble;
 use crate::provider::{Allowance, Answer, Burn, Health, Reading, Renewal};
+use lunarlight_problem::plural;
 
 use super::{
     PROVIDER_CROWDED, PROVIDER_EMPTY, PROVIDER_ENDING, PROVIDER_LOW, PROVIDER_REFUSED,

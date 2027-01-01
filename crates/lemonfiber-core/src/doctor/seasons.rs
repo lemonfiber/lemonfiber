@@ -230,7 +230,7 @@ fn unseasoned_problem(series: &SeriesHeld) -> Problem {
             "{} holds {} episode{} and the media server answers no seasons for it",
             series.title,
             series.episodes,
-            crate::plural::s(series.episodes as usize)
+            lunarlight_problem::plural::s(series.episodes as usize)
         ),
         "Somebody choosing it sees the title and nothing to play under it",
         Remedy::new("Have the media server read the series afresh").with_detail(ASK_FOR_REPAIRS),

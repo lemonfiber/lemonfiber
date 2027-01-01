@@ -28,8 +28,8 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 
-use lemonfiber_error::retry;
 use lemonfiber_ports::http::{Fetched, Http, Method, Request, Response, Unreachable};
+use lunarlight_problem::Retry;
 
 /// A transport that retries what is safe to retry.
 pub struct Retrying<H> {
@@ -77,7 +77,7 @@ async fn sent<H: Http + ?Sized>(inner: &H, request: &Request) -> Result<Response
             Err(failure) => failure,
         };
         let Some((wait, again)) = (is_idempotent(request.method) && !failure.connected)
-            .then(|| retry::again(attempt))
+            .then(|| Retry::DEFAULT.again(attempt, None))
             .flatten()
             .and_then(|wait| {
                 left(request, started.elapsed().saturating_add(wait)).map(|again| (wait, again))

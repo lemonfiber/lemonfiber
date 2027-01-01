@@ -1,7 +1,7 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use lemonfiber_sidecar::TokenHash;
+use lunarlight_token::Hash;
 
 use super::{Page, invitations};
 use crate::invitation::{Offer, Offers};
@@ -38,7 +38,7 @@ fn offer(secret: Option<&str>) -> Offer {
     Offer {
         offered: crate::instant::Instant::from_seconds(1_791_021_600),
         lapses: crate::instant::Instant::from_seconds(1_791_194_400),
-        claim: secret.map(TokenHash::of),
+        claim: secret.map(|secret| Hash::of(secret).hex()),
         sealed: secret.map(|_| sealed()),
         code: false,
         unfinished: secret.is_none(),
@@ -75,7 +75,7 @@ fn the_invitations_hold_each_finished_offer_of_the_household() {
     assert_eq!(held.least, Some(12));
     let ana = held.invitations.iter().find(|one| one.account == "9");
     assert!(ana.is_some_and(|one| {
-        one.token == TokenHash::of("ana-token").as_str()
+        one.token == Hash::of("ana-token").hex()
             && !one.sealed.is_empty()
             && !one.code
             && (one.issued, one.lapses) == (1_791_021_600, 1_791_194_400)
@@ -121,12 +121,12 @@ fn an_account_is_declined_where_its_offers_token_was_refused() {
     .collect();
     let refusals = [
         Declined {
-            token: TokenHash::of("ana-token").as_str().to_owned(),
+            token: Hash::of("ana-token").hex(),
             account: "9".to_owned(),
             at: 1,
         },
         Declined {
-            token: TokenHash::of("an-older-token").as_str().to_owned(),
+            token: Hash::of("an-older-token").hex(),
             account: "10".to_owned(),
             at: 1,
         },
@@ -153,7 +153,7 @@ fn an_account_is_removed_at_its_lapse_only_for_the_offer_standing_now() {
     .into_iter()
     .collect();
     let lapse = |token: &str, account: &str, name: &str, outcome| Lapsed {
-        token: TokenHash::of(token).as_str().to_owned(),
+        token: Hash::of(token).hex(),
         account: account.to_owned(),
         name: name.to_owned(),
         issued: 1,
@@ -205,7 +205,7 @@ async fn what_the_service_will_not_answer_declines_and_removed_nobody() {
         .collect();
     let declining = || {
         Decline::default().declining(vec![crate::ports::service::Declined {
-            token: TokenHash::of("ana-token").as_str().to_owned(),
+            token: Hash::of("ana-token").hex(),
             account: "9".to_owned(),
             at: 1,
         }])

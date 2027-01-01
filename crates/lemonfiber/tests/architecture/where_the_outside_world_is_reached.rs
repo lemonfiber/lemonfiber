@@ -98,7 +98,7 @@ fn outside(path: &Path, segments: &[&str]) -> bool {
 /// allowed to hold it, and the scan must follow the files to keep saying so.
 #[test]
 fn talking_to_the_outside_world_only_happens_in_adapters() {
-    let confined: [(&str, &[&str]); 9] = [
+    let confined: [(&str, &[&str]); 10] = [
         ("tokio::process", &["lemonfiber-adapters/src/process.rs"]),
         (
             "std::process::Command",
@@ -140,7 +140,11 @@ fn talking_to_the_outside_world_only_happens_in_adapters() {
         // sharper reason than the rest: a second place that hashed one its own way
         // would be a second set of parameters, and the weaker of the two would be
         // invisible in everything it produced.
-        ("argon2", &["lemonfiber-core/src/admission.rs"]),
+        (
+            "lunarlight_crypto::password",
+            &["lemonfiber-core/src/admission.rs"],
+        ),
+        ("argon2", &[]),
     ];
 
     let read: Vec<(std::path::PathBuf, Named)> = parsed("crates/lemonfiber-core")

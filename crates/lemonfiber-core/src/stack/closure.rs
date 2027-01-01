@@ -17,6 +17,7 @@ use lemonfiber_manifest::Manifest;
 // cannot name is a field they cannot read. `docker::Criticality` is here for the same
 // reason, and the CLI carries the manifest crate as a build dependency only.
 pub use lemonfiber_manifest::Protocol;
+use lunarlight_named::Budget;
 use thiserror::Error;
 
 use crate::config::Supported;
@@ -440,56 +441,15 @@ pub enum Failure {
     },
 }
 
-/// The declared form a name was probably meant to be, where one is near enough.
+/// The declared form a name was probably meant to be, where one is near enough: one edit,
+/// and one more for every three characters of the name.
 ///
-/// Near enough is one edit, plus one for every three characters of the name: a
-/// slip of a finger is always caught, and a longer name tolerates the extra
-/// slips a longer name attracts. Beyond that, nothing is suggested — the forms
-/// this stack does declare are listed alongside, and an operator reading a list
-/// is better served than one sent confidently to the wrong form.
-///
-/// Ties go to the shorter name and then to the alphabetically earlier one, so
-/// the same typo against the same stack is always answered the same way — and
-/// answered the same way whatever order the stack happens to declare its forms
-/// in, which is not a thing a suggestion should turn on.
+/// Of two as near, the one the name is the start of, then the shorter, then the
+/// alphabetically earlier, whatever order the stack declares its forms in.
 fn nearest(name: &str, known: &[String]) -> Option<String> {
-    let tolerance = 1 + name.chars().count() / 3;
-    known
-        .iter()
-        .map(|form| (distance(name, form), form.chars().count(), form))
-        .filter(|(gap, ..)| *gap <= tolerance)
-        .min()
-        .map(|(.., form)| form.clone())
-}
-
-/// How many single-character edits turn one name into the other.
-///
-/// The usual table, kept as the one row it needs. Written over an iterator
-/// rather than by subscript because reading a row by index is denied here, and
-/// the two values a cell needs from the row above — the one before it and the
-/// one at it — are carried along instead.
-fn distance(one: &str, other: &str) -> usize {
-    let compared: Vec<char> = other.chars().collect();
-    let mut row: Vec<usize> = (1..=compared.len()).collect();
-
-    // The row's own first column, held apart: it belongs to the empty prefix of
-    // `other`, which the row of comparisons has no cell for.
-    let mut edge = 0;
-    for (index, left) in one.chars().enumerate() {
-        let mut diagonal = edge;
-        edge = index + 1;
-        let mut before = edge;
-        for (cell, right) in row.iter_mut().zip(compared.iter()) {
-            let substituted = diagonal + usize::from(left != *right);
-            diagonal = *cell;
-            *cell = substituted.min(*cell + 1).min(before + 1);
-            before = *cell;
-        }
-    }
-
-    // Nothing to compare against means every character of `one` is an edit, and
-    // that count is exactly what the first column has been counting.
-    row.last().copied().unwrap_or(edge)
+    let mut ordered: Vec<&str> = known.iter().map(String::as_str).collect();
+    ordered.sort_unstable_by_key(|form| (form.chars().count(), *form));
+    lunarlight_named::nearest(name, ordered, Budget::adding(1, 3)).map(str::to_owned)
 }
 
 impl Diagnose for Failure {

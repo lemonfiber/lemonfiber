@@ -171,10 +171,10 @@ pub(crate) struct Offer {
     /// When it runs out.
     #[serde(deserialize_with = "crate::instant::kept")]
     pub(crate) lapses: Instant,
-    /// The hash of the secret its links carry. The secret went out on the invitation and is
-    /// kept nowhere, so a copy of this record opens nothing.
+    /// The SHA-256 of the secret its links carry, in lowercase hexadecimal. The secret went
+    /// out on the invitation and is kept nowhere, so a copy of this record opens nothing.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub(crate) claim: Option<lemonfiber_sidecar::TokenHash>,
+    pub(crate) claim: Option<String>,
     /// The password the account holds until somebody chooses one, sealed under that secret.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) sealed: Option<String>,
