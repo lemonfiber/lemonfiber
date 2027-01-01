@@ -372,15 +372,15 @@ jobs:
         with:
           persist-credentials: false
           submodules: recursive
-      - name: The plugin whose adapter takes an invitation, moved to Emby 4.11.0.22 below
+      - name: The plugin at the earlier Emby, 4.11.0.22, which the step below moves it to
         if: env.RUNS == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: lemonfiber-plugins/emby
-          ref: c566f81c38f6b21fc98d0a4f30c3fcd15c39aa90
+          ref: 3741bb44863962623965851a8189d30a0607c9a4
           path: .undo/earlier
           persist-credentials: false
-      - name: The plugin at Emby 4.11.0.28, with a later adapter and the same version number
+      - name: The plugin at Emby 4.11.0.28, as it is published, with the same version number
         if: env.RUNS == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
