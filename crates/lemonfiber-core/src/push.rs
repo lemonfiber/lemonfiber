@@ -16,8 +16,8 @@
 //! is registered no answer carries it: an endpoint is named by the host it reaches and a
 //! fingerprint of the whole, which tells two phones woken through one distributor apart.
 
+mod request;
 pub mod run;
-mod sealing;
 pub(crate) mod telling;
 mod vapid;
 mod waking;

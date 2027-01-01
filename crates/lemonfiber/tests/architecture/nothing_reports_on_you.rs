@@ -252,6 +252,13 @@ const MINTING: &[(&str, &str)] = &[
          the next mint is handed another",
     ),
     (
+        "crates/lemonfiber-core/src/app/lent.rs",
+        "the key pair a stack signs its wakes with, and the key and the salt each wake is \
+         encrypted under. The pair is drawn once and its public half goes with every wake, to \
+         the distributor a phone of the household registered and nowhere else, as RFC 8292 \
+         has it; the others are drawn for one message and discarded with it",
+    ),
+    (
         "crates/lemonfiber-core/src/sign_in_codes.rs",
         "the handle a member's device finishes signing in by a code with. Drawn fresh for each \
          code, held in memory against the session that asked until the code is spent or lapses, \

@@ -16,7 +16,7 @@ use crate::what_a_key_admits::{HERE, NEXT_DOOR, code, presented, sent};
 
 /// A machine keeping its files beneath a directory named for `named`, and its own token.
 pub(crate) fn a_machine(named: &str) -> (axum::Router, String) {
-    housed(&format!("push-{named}"), Chance::exactly(None))
+    housed(&format!("push-{named}"), Chance::cycling())
 }
 
 /// A machine set up beneath directories named for `named`, drawing what it draws by
