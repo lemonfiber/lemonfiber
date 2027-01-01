@@ -362,9 +362,10 @@ pub enum Kind {
     },
     /// A plugin was updated: the version recorded was replaced with another.
     Updated {
-        /// The version replaced.
+        /// The version replaced, with what it ran where `current` carries the same number.
         previous: String,
-        /// The version it brought.
+        /// The version it brought, with what it runs where `previous` carries the same
+        /// number.
         current: String,
     },
     /// A curator dropped a stuck download from its client and blocklisted its release,

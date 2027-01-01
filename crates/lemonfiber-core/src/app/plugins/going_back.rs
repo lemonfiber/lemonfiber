@@ -56,10 +56,11 @@ fn comes_to(aside: &Aside) -> UndoneUpdate {
             accounts: returns && accounts,
         }
     };
+    let (to, from) = aside.versions();
     UndoneUpdate {
         plugin: aside.was.plugin.clone(),
-        from: aside.to.version.clone(),
-        to: aside.was.version.clone(),
+        from,
+        to,
         services: aside.was.services.iter().map(service).collect(),
     }
 }
@@ -129,7 +130,7 @@ async fn put_back(ctx: &Ctx, claim: &Claim, change: &Change) -> Result<Reversal,
         at: &judged.at,
     };
     let consent = super::Consent::default();
-    let (from, to) = (&judged.now.version, &judged.would.version);
+    let (from, to) = (&update.from, &update.to);
     let saying = format!(
         "putting {} back from {from} to {to}: {}",
         change.target,
@@ -188,8 +189,8 @@ fn reported(judged: &Judged, update: UndoneUpdate, rehearsed: bool) -> Reversal 
         reversed: vec![Undo {
             target: would.plugin.clone(),
             action: Action::Repin {
-                previous: would.version.clone(),
-                current: now.version.clone(),
+                previous: update.to.clone(),
+                current: update.from.clone(),
             },
         }],
         left: judged.account.went_back.left.clone(),

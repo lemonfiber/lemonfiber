@@ -11,7 +11,7 @@ use crate::app::putting_back::Noted;
 use crate::app::staying::Staying;
 use crate::error::Problem;
 use crate::instant::Instant;
-use crate::plugin::{Install, Installed, Register, Update};
+use crate::plugin::{Install, Installed, Register, Update, told_apart};
 use crate::seed::run::Followed;
 
 use super::super::aside::{Returning, Since};
@@ -144,7 +144,7 @@ async fn moved(
     if !proving::removed(ctx, was, stack).await {
         aside::dropped(ctx, &was.plugin);
         given_again(ctx, over).await;
-        return Err(Box::new(stuck(was)));
+        return Err(Box::new(stuck(was, would)));
     }
     let aside = &keeping(ctx, (was, would), held, (stack, over), stamp).await?;
     // From here the containers are off, so nothing may leave by `?`: an error now would
@@ -154,8 +154,8 @@ async fn moved(
     match crate::app::putting_back::everything(ctx, &at, &whose).await {
         Ok(went_back) => account.went_back = went_back,
         Err(why) => {
-            account.stopped = Some(untaken(was, *why));
-            let back = restored(ctx, (was, held.installed()), stack, stamp).await;
+            account.stopped = Some(untaken((was, would), *why));
+            let back = restored(ctx, (was, would, held.installed()), stack, stamp).await;
             given_again(ctx, over).await;
             if back.placed {
                 aside::dropped(ctx, &was.plugin);
@@ -375,7 +375,7 @@ async fn on(
     if !held {
         return Came::NotHeld;
     }
-    let runs = running::told(ctx, coming.would).await;
+    let runs = running::told(ctx, (coming.would, &coming.aside.was)).await;
     if let Some(why) = runs.other {
         return Came::Stopped(why);
     }
@@ -458,19 +458,19 @@ async fn keeping(
     match aside::kept(ctx, (was, would), (stack, &over.taken), stamp).await {
         Ok(aside) => Ok(aside),
         Err(why) => {
-            let restored = restored(ctx, (was, held.installed()), stack, stamp).await;
+            let restored = restored(ctx, (was, would, held.installed()), stack, stamp).await;
             given_again(ctx, over).await;
             Err(Box::new(aside::unkept(was, &restored, *why)))
         }
     }
 }
 
-/// What an update says where `was` could not be taken off for `why`.
-fn untaken(was: &Installed, why: Problem) -> String {
+/// What an update to `would` says where `was` could not be taken off for `why`.
+fn untaken((was, would): (&Installed, &Installed), why: Problem) -> String {
     format!(
         "{} {} could not be taken fully off: {}",
         was.plugin,
-        was.version,
+        told_apart(was, would).0,
         why.detail.unwrap_or(why.summary)
     )
 }

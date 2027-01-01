@@ -6,7 +6,7 @@ use std::path::Path;
 use crate::app::putting_back::Reversal;
 use crate::error::codes::update::{BACKUP_NOT_MADE, CAPTURE_LEFT_IT_DOWN, CUT_OFF};
 use crate::error::{Problem, Remedy};
-use crate::plugin::{Installed, Restored};
+use crate::plugin::{Installed, Restored, told_apart};
 
 /// `was`, which could not be kept for `why`, left installed: running again as `restored`
 /// says, or named as down.
@@ -15,7 +15,7 @@ pub(in crate::app::plugins) fn unkept(
     restored: &Restored,
     why: Problem,
 ) -> Problem {
-    let (plugin, version) = (&was.plugin, &was.version);
+    let (plugin, version) = (&was.plugin, &restored.version);
     if restored.running {
         return Problem::declared(
             BACKUP_NOT_MADE,
@@ -40,12 +40,11 @@ pub(in crate::app::plugins) fn unkept(
 
 /// The update of `was` to `to` was cut off, and `was` could not be put back for `why`.
 pub(super) fn cut_off(was: &Installed, to: &Installed, why: &str) -> Problem {
-    let plugin = &was.plugin;
+    let (plugin, (kept, brought)) = (&was.plugin, told_apart(was, to));
     Problem::new(
         CUT_OFF,
         format!(
-            "An update of {plugin} to {} was cut off, and {} could not be put back yet",
-            to.version, was.version
+            "An update of {plugin} to {brought} was cut off, and {kept} could not be put back yet"
         ),
         "Nothing was started. The version from before the update is kept with its data, and the \
          next command tries again.",
@@ -53,10 +52,9 @@ pub(super) fn cut_off(was: &Installed, to: &Installed, why: &str) -> Problem {
     )
     .or_try(
         Remedy::new(format!(
-            "Or take the plugin off the machine. {} with its data is then moved out of the way, \
+            "Or take the plugin off the machine. {kept} with its data is then moved out of the way, \
              not deleted, and what is in {plugin}'s directory now stays there: it may be older, \
-             and installing {plugin} again starts on it",
-            was.version
+             and installing {plugin} again starts on it"
         ))
         .with_detail(format!("lemonfiber plugin remove {plugin}")),
     )
@@ -67,7 +65,7 @@ pub(super) fn cut_off(was: &Installed, to: &Installed, why: &str) -> Problem {
 /// The update of `aside` was cut off, and the record at `record`, which says which of its
 /// versions is on, is gone or empty: what was kept stays at `kept`.
 pub(super) fn unrecorded(aside: &super::Aside, (record, kept): (&Path, &Path)) -> Problem {
-    let (plugin, was) = (&aside.was.plugin, &aside.was.version);
+    let (plugin, (was, _)) = (&aside.was.plugin, aside.versions());
     let (record, kept) = (record.display(), kept.display());
     Problem::new(
         CUT_OFF,
@@ -94,11 +92,12 @@ pub(super) fn unrecorded(aside: &super::Aside, (record, kept): (&Path, &Path)) -
 /// The update of `was` to `to` was cut off once the record named `to`, and what is left of it
 /// could not be done for `why`.
 pub(super) fn unfinished(was: &Installed, to: &Installed, why: Problem) -> Problem {
+    let (kept, brought) = told_apart(was, to);
     Problem::new(
         CUT_OFF,
         format!(
-            "An update of {} from {} to {} was cut off, and could not be finished yet",
-            was.plugin, was.version, to.version
+            "An update of {} from {kept} to {brought} was cut off, and could not be finished yet",
+            was.plugin
         ),
         "Nothing was started. The version the update brought is installed, and the next command \
          tries to finish it again.",
@@ -162,7 +161,7 @@ pub(super) fn unbegun(plugin: &str) -> String {
 
 /// What a backup made while `aside`'s update stands half-way says of it.
 pub(super) fn half_way(aside: &super::Aside) -> String {
-    let (plugin, was, to) = (&aside.was.plugin, &aside.was.version, &aside.to.version);
+    let (plugin, (was, to)) = (&aside.was.plugin, aside.versions());
     format!(
         "an update of {plugin} from {was} to {to} was cut off, and this backup holds its data as \
          it stands: lemonfiber up puts {was} back with its data from before the update, or says \

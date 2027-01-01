@@ -22,11 +22,11 @@ use crate::app::{Ctx, record};
 use crate::config::store::{self, Failure};
 use crate::error::Problem;
 use crate::instant::Instant;
-use crate::journal::{Change, Kind};
-use crate::plugin::{Installed, Placed, Register, Restored};
+use crate::plugin::{Installed, Placed, Register, Restored, told_apart};
 
 mod departing;
 mod expiring;
+mod journalling;
 mod mending;
 mod overtaken;
 mod refused;
@@ -37,6 +37,7 @@ mod withdrawing;
 
 pub(super) use departing::{forgotten, leaving};
 pub(crate) use expiring::swept;
+pub(super) use journalling::journalled;
 pub(crate) use mending::{Unmended, halfway, mended, mended_under, unmended};
 pub use overtaken::SetAside;
 pub(crate) use overtaken::{left_aside, overtaken, still_kept};
@@ -90,6 +91,13 @@ pub(crate) struct Aside {
     /// Each service what it keeps was copied of, with each of its trees that held a file;
     /// one not named held none, or was not there.
     pub(crate) state: BTreeMap<String, Vec<String>>,
+}
+
+impl Aside {
+    /// What the version kept and the one the update brought are called, told apart.
+    pub(super) fn versions(&self) -> (String, String) {
+        told_apart(&self.was, &self.to)
+    }
 }
 
 /// Say on the disk that an update of `plugin` begins, before anything of it stops, so the
@@ -319,33 +327,6 @@ fn copied(from: &Path, into: &Path) -> Result<(), Failure> {
     Ok(())
 }
 
-/// Write to the journal that the update of `aside` replaced one version with the other, where
-/// it does not say so yet: only once the record names the version that came on.
-///
-/// # Errors
-///
-/// Where the journal has nowhere to go or cannot be written.
-pub(super) fn journalled(ctx: &Ctx, aside: &Aside) -> Result<(), Box<Problem>> {
-    let change = Change {
-        at: aside.stamp,
-        operation: crate::plugin::owner(&aside.was.plugin),
-        target: aside.was.plugin.clone(),
-        kind: Kind::Updated {
-            previous: aside.was.version.clone(),
-            current: aside.to.version.clone(),
-        },
-    };
-    let paths = crate::app::targets::layout(ctx).ok_or_else(nowhere)?;
-    let journal = paths.journal();
-    if !crate::app::recover::journal_at(&journal)?
-        .changes()
-        .contains(&change)
-    {
-        crate::app::recover::journalled(&journal, std::slice::from_ref(&change))?;
-    }
-    Ok(())
-}
-
 /// The update of `aside` held: what it kept takes the place of the version kept before it,
 /// or goes at once where the operator keeps none. What cannot take that place stays where it
 /// is, for the next act to finish.
@@ -412,7 +393,7 @@ async fn on_again(
 ) -> (Reversal, Restored) {
     let was = &aside.was;
     if let Some(left) = unnamed(ctx, aside, names) {
-        return (left, missing(was));
+        return (left, missing(aside));
     }
     let mut back =
         super::unupdated(ctx, (&aside.to, was, &aside.claimed), stack, aside.stamp).await;
@@ -431,9 +412,10 @@ async fn on_again(
     let whole = !stands && unreturned.is_empty();
     back.left.extend(unreturned);
     let restored = if whole {
-        super::updating::restored(ctx, (was, names.installed()), stack, aside.stamp).await
+        super::updating::restored(ctx, (was, &aside.to, names.installed()), stack, aside.stamp)
+            .await
     } else {
-        missing(was)
+        missing(aside)
     };
     if whole || !holds_the_stacks(aside) {
         back.left
@@ -450,7 +432,7 @@ async fn on_again(
             because: format!(
                 "version {} was not put in place, or another image ran for it than its own, so \
                  nothing of it runs",
-                was.version
+                aside.versions().0
             ),
         });
     }
@@ -464,10 +446,10 @@ pub(super) fn holds_the_stacks(aside: &Aside) -> bool {
     kept.any(|one| aside.was.services.iter().all(|own| own.service != *one))
 }
 
-/// `was`, not on the machine again.
-fn missing(was: &Installed) -> Restored {
+/// The version `aside` kept, not on the machine again.
+fn missing(aside: &Aside) -> Restored {
     Restored {
-        version: was.version.clone(),
+        version: aside.versions().0,
         placed: false,
         running: false,
     }
@@ -487,7 +469,8 @@ fn unnamed(ctx: &Ctx, aside: &Aside, names: &Register) -> Option<Reversal> {
             because: format!(
                 "it stays at {}, which the record of what is installed names, since that could \
                  not be written: {}",
-                aside.to.version, why.meaning
+                aside.versions().1,
+                why.meaning
             ),
         }],
         ..Reversal::default()

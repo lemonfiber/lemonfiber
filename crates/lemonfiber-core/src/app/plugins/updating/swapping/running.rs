@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 use crate::app::Ctx;
 use crate::error::Remedy;
 use crate::model::Unsettled;
-use crate::plugin::{Installed, Placed};
+use crate::plugin::{Installed, Placed, told_apart};
 
 /// What is told of the images a version runs.
 pub(in crate::app::plugins::updating) struct Told {
@@ -21,9 +21,14 @@ fn pinned(placed: &Placed) -> String {
     format!("{}@{}", placed.image, placed.digest)
 }
 
-/// Whether each service of `would` runs the image it is pinned to: the project on the disk
-/// gives it that one, and its container runs the one the project gives it.
-pub(in crate::app::plugins::updating) async fn told(ctx: &Ctx, would: &Installed) -> Told {
+/// Whether each service of `would`, the version that is to be on and not `other`, runs the
+/// image it is pinned to: the project on the disk gives it that one, and its container runs
+/// the one the project gives it.
+pub(in crate::app::plugins::updating) async fn told(
+    ctx: &Ctx,
+    (would, other): (&Installed, &Installed),
+) -> Told {
+    let (version, _) = told_apart(would, other);
     let project = crate::app::project::held(ctx).unwrap_or_default();
     let given = |placed: &&Placed| {
         crate::project::document::image(&project, &placed.service)
@@ -33,25 +38,24 @@ pub(in crate::app::plugins::updating) async fn told(ctx: &Ctx, would: &Installed
     let all: Vec<String> = would.services.iter().map(services).collect();
     let runs = crate::app::project::images_of(ctx, &all).await;
     let not_given = would.services.iter().filter(given).map(services);
-    let other: BTreeSet<String> = not_given.chain(runs.other).collect();
-    let other: Vec<String> = other.into_iter().collect();
+    let others: BTreeSet<String> = not_given.chain(runs.other).collect();
+    let others: Vec<String> = others.into_iter().collect();
     Told {
-        untold: (!runs.untold.is_empty()).then(|| unchecked(ctx, would, &runs.untold)),
-        other: (!other.is_empty()).then(|| {
+        untold: (!runs.untold.is_empty()).then(|| unchecked(ctx, (would, &version), &runs.untold)),
+        other: (!others.is_empty()).then(|| {
             format!(
-                "{} does not run on the image {} {} has",
-                other.join(", "),
-                would.plugin,
-                would.version
+                "{} does not run on the image {} {version} has",
+                others.join(", "),
+                would.plugin
             )
         }),
     }
 }
 
-/// That nobody could tell which image each of `services` of `would` runs, with the command
-/// that shows it.
-fn unchecked(ctx: &Ctx, would: &Installed, services: &[String]) -> Unsettled {
-    let (plugin, version) = (&would.plugin, &would.version);
+/// That nobody could tell which image each of `services` of `would`, called `version`, runs,
+/// with the command that shows it.
+fn unchecked(ctx: &Ctx, (would, version): (&Installed, &str), services: &[String]) -> Unsettled {
+    let plugin = &would.plugin;
     let images: Vec<String> = would
         .services
         .iter()

@@ -5,7 +5,7 @@ use super::super::project::{Asked, fetched_ahead};
 use super::{planned, proving};
 use crate::app::Ctx;
 use crate::error::Problem;
-use crate::plugin::Installed;
+use crate::plugin::{Installed, told_apart};
 
 /// Fetch what an install of `would` starts on, but each of `held`, held back until the
 /// operator gives what it needs; what the engine's host was asked on the way.
@@ -34,7 +34,8 @@ pub(super) async fn replacing(
 ) -> Result<Asked, Box<Problem>> {
     let still = format!(
         "Nothing was stopped: {} still runs {}.",
-        was.plugin, was.version
+        was.plugin,
+        told_apart(was, would).0
     );
     fetched(ctx, would, held, &still).await
 }

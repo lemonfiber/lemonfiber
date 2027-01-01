@@ -191,10 +191,11 @@ async fn settled(ctx: &Ctx, claim: &Claim, aside: &Aside) -> Result<(), Box<Prob
         .ok_or(refused("this machine has no stack directory"))?;
     let running = ctx.seams.engine.list(&ctx.settings.project).await;
     running.map_err(|why| refused(&crate::settings::unread(&why)))?;
+    let (kept, brought) = aside.versions();
     ctx.narrator
         .say(&format!(
-            "an update of {} to {} was cut off: {} is put back on, with its data",
-            was.plugin, to.version, was.version
+            "an update of {} to {brought} was cut off: {kept} is put back on, with its data",
+            was.plugin
         ))
         .await;
     let _rested = quiet(ctx, claim, MENDING, [was, to]).await?;

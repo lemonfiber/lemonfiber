@@ -27,7 +27,8 @@ pub struct MoveOffered {
     /// service.
     pub service: String,
     /// The version installed, where the plugin is installed at another copy than the one
-    /// this build pins and is updated rather than moved in place.
+    /// this build pins and is updated rather than moved in place, with what it runs where the
+    /// two carry one number and an update read it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub from: Option<String>,
     /// The lemonfiber release the installed copy came with, where one pinned it.

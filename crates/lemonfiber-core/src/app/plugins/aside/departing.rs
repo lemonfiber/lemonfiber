@@ -64,7 +64,7 @@ fn said(plugin: &str, at: &Path, becomes: &str) -> Noted {
     let aside = record::kept::<Option<Aside>>(Some(&at.join(ABOUT)));
     let version = aside
         .as_ref()
-        .map_or("one version", |one| one.was.version.as_str());
+        .map_or_else(|| "one version".to_owned(), |one| one.versions().0);
     let accounts = if aside.as_ref().is_some_and(|one| holds_accounts(&one.was)) {
         " and hold people who have left the household since"
     } else {

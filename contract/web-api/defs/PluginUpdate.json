@@ -4,7 +4,7 @@
   "type": "object",
   "properties": {
     "from": {
-      "description": "The version the record named before this run.",
+      "description": "The version the record named before this run, with what it runs where `to` carries\nthe same number.",
       "type": "string"
     },
     "install": {
@@ -55,7 +55,7 @@
       ]
     },
     "to": {
-      "description": "The version this run installs, or would.",
+      "description": "The version this run installs, or would, with what it runs where `from` carries the\nsame number.",
       "type": "string"
     },
     "went_back": {

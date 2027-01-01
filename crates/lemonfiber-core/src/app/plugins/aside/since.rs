@@ -106,7 +106,7 @@ impl Unsaved {
     pub(super) async fn settled(self, ctx: &Ctx, aside: &Aside, unreturned: &[Left]) {
         let stands = |service: &String| unreturned.iter().any(|one| one.target == *service);
         let (standing, gone): (Vec<_>, Vec<_>) = self.services.into_iter().partition(stands);
-        let (why, since) = (self.why, format!("{} came on", aside.to.version));
+        let (why, since) = (self.why, format!("{} came on", aside.versions().1));
         if !gone.is_empty() {
             ctx.narrator
                 .say(&format!(
@@ -153,7 +153,7 @@ async fn kept(
             "what {} stored since {} came on is kept in {}, under state, where nothing puts it \
              back: delete that directory once you need nothing in it{}",
             aside.was.plugin,
-            aside.to.version,
+            aside.versions().1,
             into.display(),
             accounts(aside)
         )

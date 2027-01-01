@@ -172,7 +172,8 @@ pub struct Removal {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 #[schemars(rename = "PluginRestored")]
 pub struct Restored {
-    /// The version put back, which is the one the record still names.
+    /// The version put back, which is the one the record still names, with what it runs
+    /// where the version that did not hold carries the same number.
     pub version: String,
     /// Whether everything its record says it placed is on the machine again.
     pub placed: bool,
@@ -198,9 +199,11 @@ pub struct Restored {
 pub struct Update {
     /// The plugin this is about.
     pub plugin: String,
-    /// The version the record named before this run.
+    /// The version the record named before this run, with what it runs where `to` carries
+    /// the same number.
     pub from: String,
-    /// The version this run installs, or would.
+    /// The version this run installs, or would, with what it runs where `from` carries the
+    /// same number.
     pub to: String,
     /// Every service of the installed version that stops, named before any of them
     /// does.

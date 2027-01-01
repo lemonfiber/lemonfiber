@@ -25,7 +25,7 @@
       ]
     },
     "from": {
-      "description": "The version installed, where the plugin is installed at another copy than the one\nthis build pins and is updated rather than moved in place.",
+      "description": "The version installed, where the plugin is installed at another copy than the one\nthis build pins and is updated rather than moved in place, with what it runs where the\ntwo carry one number and an update read it.",
       "type": [
         "string",
         "null"

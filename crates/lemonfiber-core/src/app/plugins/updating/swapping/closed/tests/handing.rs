@@ -34,13 +34,17 @@ async fn a_version_put_on_is_given_the_administrators_credential_again() {
     assert!(recorded(&ctx, &another_password()));
     assert!(std::fs::remove_file(&at).is_ok());
     let stamp = Instant::from_seconds(1);
-    let _ = restored(&ctx, (&was, &[]), &stack, stamp).await;
+    let _ = restored(&ctx, (&was, &was, &[]), &stack, stamp).await;
     assert!(std::fs::read_to_string(&at).is_ok_and(|text| text.contains(&another_password())));
     assert!(!handed());
 
     let mut unread = ctx.clone();
     unread.stack = crate::test_support::nowhere();
-    assert!(!restored(&unread, (&was, &[]), &stack, stamp).await.placed);
+    assert!(
+        !restored(&unread, (&was, &was, &[]), &stack, stamp)
+            .await
+            .placed
+    );
 
     assert!(std::fs::remove_file(&at).is_ok());
     assert!(std::fs::create_dir_all(at.join("in-the-way")).is_ok());
@@ -52,6 +56,10 @@ async fn a_version_put_on_is_given_the_administrators_credential_again() {
     assert!(std::fs::remove_file(&secrets).is_ok());
     assert!(std::fs::create_dir(&secrets).is_ok());
     assert!(handed_again(&ctx, &manifest, &was).is_err());
-    assert!(!restored(&ctx, (&was, &[]), &stack, stamp).await.placed);
+    assert!(
+        !restored(&ctx, (&was, &was, &[]), &stack, stamp)
+            .await
+            .placed
+    );
     assert!(!at.exists());
 }

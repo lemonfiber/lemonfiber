@@ -31,7 +31,7 @@ pub struct Moved {
     /// The stack's own service it took, or would have taken, the place of.
     pub service: String,
     /// The version it was installed at, where it is updated to this build's copy rather than
-    /// moved in place.
+    /// moved in place, with what it runs where that copy carries the same number.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub from: Option<String>,
     /// Whether the plugin now runs in the service's place, at this build's copy.
@@ -118,8 +118,13 @@ async fn read_now(ctx: &Ctx, offered: MoveOffered) -> Read {
         .map_or_else(|_| Vec::new(), |installs| interrupting(&offered, installs));
     taking.retain(|one| !before.contains(&one.approval));
     let watched = installs.as_ref().ok().and_then(|one| one.watched.clone());
+    let update = installs.as_ref().ok().and_then(|one| one.update.as_ref());
+    let from = update.map(|one| one.from.clone());
     Read {
-        offered,
+        offered: MoveOffered {
+            from: from.or_else(|| offered.from.clone()),
+            ..offered
+        },
         agreement: installs.map(|installs| installs.agreement.unwrap_or_default()),
         taking,
         approvals,
@@ -227,7 +232,7 @@ impl Read {
 }
 
 /// `offered`, each with what its install takes, changes and lists to approve where `read` holds it.
-pub(super) fn stated(offered: Vec<MoveOffered>, read: &[Read]) -> Vec<MoveOffered> {
+pub(crate) fn stated(offered: Vec<MoveOffered>, read: &[Read]) -> Vec<MoveOffered> {
     offered
         .into_iter()
         .map(|one| {
@@ -236,6 +241,7 @@ pub(super) fn stated(offered: Vec<MoveOffered>, read: &[Read]) -> Vec<MoveOffere
                 .find(|reading| reading.offered.plugin == one.plugin)
             {
                 Some(reading) => MoveOffered {
+                    from: reading.offered.from.clone(),
                     taking: reading.taking.clone(),
                     approvals: reading.approvals.clone(),
                     changes: reading.changes.clone(),
