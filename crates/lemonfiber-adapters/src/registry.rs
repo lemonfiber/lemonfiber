@@ -63,8 +63,13 @@ const CONTENT_DIGEST: &str = "Docker-Content-Digest";
 /// The header a registry challenges a reader without a token in.
 const CHALLENGE: &str = "WWW-Authenticate";
 
-/// The host Docker Hub hands its tokens out from, which is not the host it serves from.
-const DOCKER_HUB_TOKENS: &str = "auth.docker.io";
+/// Each registry that hands its tokens out from another host than the one it serves from, and
+/// that host: Docker Hub, and the address LinuxServer.io's images are served at, which stands
+/// before GitHub's registry.
+const TOKENS_ELSEWHERE: [(&str, &str); 2] = [
+    (DEFAULT_REGISTRY_HOST, "auth.docker.io"),
+    ("lscr.io", "ghcr.io"),
+];
 
 /// Reads an OCI registry over whatever speaks HTTP.
 ///
@@ -326,7 +331,7 @@ async fn put(
 
 /// Where a bearer challenge from the registry at `host` says its token is handed out:
 /// its realm with the service and scope it names, where that realm is served over TLS
-/// from the registry's own host, or from Docker Hub's token host for Docker Hub.
+/// from the registry's own host, or from the host [`TOKENS_ELSEWHERE`] names for it.
 fn challenged(host: &str, challenge: &str) -> Option<String> {
     let named = challenge.strip_prefix("Bearer ")?;
     let field = |name: &str| {
@@ -337,8 +342,7 @@ fn challenged(host: &str, challenge: &str) -> Option<String> {
     };
     let realm = field("realm")?;
     let realm_host = realm.strip_prefix("https://")?.split('/').next()?;
-    let trusted =
-        realm_host == host || (host == DEFAULT_REGISTRY_HOST && realm_host == DOCKER_HUB_TOKENS);
+    let trusted = realm_host == host || TOKENS_ELSEWHERE.contains(&(host, realm_host));
     if !trusted {
         return None;
     }

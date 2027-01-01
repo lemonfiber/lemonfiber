@@ -426,6 +426,23 @@ fn docker_hub_hands_its_tokens_out_from_its_own_token_host() {
 }
 
 #[test]
+fn the_linuxserver_address_hands_its_tokens_out_from_githubs_registry_and_no_other_does() {
+    let named = r#"Bearer realm="https://ghcr.io/token",service="ghcr.io",scope="repository:linuxserver/sonarr:pull""#;
+    assert_eq!(
+        challenged("lscr.io", named),
+        Some(
+            "https://ghcr.io/token?service=ghcr.io&scope=repository:linuxserver/sonarr:pull"
+                .to_owned()
+        )
+    );
+    assert_eq!(challenged("registry.example", named), None);
+    assert_eq!(
+        challenged("lscr.io", r#"Bearer realm="https://auth.docker.io/token""#),
+        None
+    );
+}
+
+#[test]
 fn a_query_value_carries_only_what_it_may_as_written() {
     assert_eq!(escaped("repository:a/b:pull"), "repository:a/b:pull");
     assert_eq!(escaped("a b&c=d"), "a%20b%26c%3Dd");
