@@ -21,6 +21,7 @@ fn each_read_of_the_store_is_a_door_and_a_label_is_named_in_one_segment() {
         "/api/metrics/query/api/v1/label/a/b/values",
         "/api/metrics/query/api/v1/label/job",
         "/api/metrics/query/api/v1/query/",
+        "/api/metrics/query/api/v1/metadata",
         "/api/metrics",
     ] {
         assert!(!reads_the_store(path), "{path}");

@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 
 use lemonfiber_manifest::Date;
 use lemonfiber_metrics::day::{Day, Written};
-use lemonfiber_metrics::labels::Labels;
+use lunarlight_promql::Labels;
 
 use super::scraping::Declared;
 use crate::app::Ctx;

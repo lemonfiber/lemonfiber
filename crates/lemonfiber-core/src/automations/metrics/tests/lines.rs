@@ -1,6 +1,6 @@
 //! What tells the lines of a series apart.
 
-use lemonfiber_metrics::labels::Labels;
+use lunarlight_promql::Labels;
 
 use super::super::lines::Named;
 
@@ -12,12 +12,7 @@ fn lines(held: &[&[(&str, &str)]]) -> Vec<Labels> {
         ("instance", "gatus:8080"),
     ];
     held.iter()
-        .map(|own| {
-            own.iter()
-                .chain(&shared)
-                .map(|(label, value)| ((*label).to_owned(), (*value).to_owned()))
-                .collect()
-        })
+        .map(|own| Labels::new(own.iter().chain(&shared).copied()))
         .collect()
 }
 

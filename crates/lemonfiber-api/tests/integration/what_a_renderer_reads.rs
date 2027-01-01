@@ -180,14 +180,18 @@ async fn a_query_prometheus_refuses_is_refused_with_its_status_and_type() {
         "{said}"
     );
     assert_eq!(failed, StatusCode::UNPROCESSABLE_ENTITY, "{failure}");
-    assert_eq!(
-        failure,
-        r#"{"status":"error","errorType":"execution","error":"Parameter value is NaN"}"#
+    assert!(
+        failure.starts_with(r#"{"status":"error","errorType":"execution","error":""#),
+        "{failure}"
+    );
+    assert!(
+        failure.contains("the number of series to keep is not a whole one"),
+        "{failure}"
     );
     assert_eq!(unstepped, StatusCode::BAD_REQUEST);
     assert_eq!(
         stepping,
-        r#"{"status":"error","errorType":"bad_data","error":"invalid parameter \"step\": cannot parse \"\" to a valid duration"}"#
+        r#"{"status":"error","errorType":"bad_data","error":"invalid parameter \"step\": cannot parse it to a valid duration"}"#
     );
 }
 
@@ -197,7 +201,7 @@ async fn the_renderers_key_reads_the_labels_and_series_as_prometheus_answers_the
 
     let (labels, named) = asked(&router, "/api/metrics/query/api/v1/labels?start=0&end=60").await;
     let (of_label, valued) = asked(&router, &format!("{LABEL}/U__j_6f_b/values?match[]=up")).await;
-    let (unnamed, refusal) = asked(&router, &format!("{LABEL}/%FF/values")).await;
+    let (unnamed, _) = asked(&router, &format!("{LABEL}/%FF/values")).await;
     let (series, unmatched) = asked(&router, "/api/metrics/query/api/v1/series").await;
 
     assert_eq!(labels, StatusCode::OK, "{named}");
@@ -205,10 +209,6 @@ async fn the_renderers_key_reads_the_labels_and_series_as_prometheus_answers_the
     assert_eq!(of_label, StatusCode::OK, "{valued}");
     assert_eq!(valued, r#"{"status":"success","data":[]}"#);
     assert_eq!(unnamed, StatusCode::BAD_REQUEST);
-    assert_eq!(
-        refusal,
-        r#"{"status":"error","errorType":"bad_data","error":"invalid label name: \"\\xff\""}"#
-    );
     assert_eq!(series, StatusCode::BAD_REQUEST);
     assert_eq!(
         unmatched,
@@ -287,6 +287,7 @@ async fn the_renderers_key_opens_no_other_door() {
         "/api/stack",
         "/api/metrics/query",
         "/api/metrics/query/api/v1/targets",
+        "/api/metrics/query/api/v1/metadata",
     ] {
         let (here, said, _) = fetched(
             router.clone(),

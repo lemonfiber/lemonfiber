@@ -7,6 +7,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use lemonfiber_metrics::day::Day;
+use lunarlight_promql::is_stale;
 
 use crate::app::ctx::Wakes;
 use crate::app::hosting::waking::reason;
@@ -30,6 +31,7 @@ mod store;
 mod targets;
 #[cfg(test)]
 mod tests;
+mod ticking;
 
 use targets::{Target, Targets};
 
@@ -175,12 +177,11 @@ async fn proved(ctx: &Ctx) -> Result<(), Box<Problem>> {
     let report = report(ctx).await?;
     let generated = generated(ctx).await?;
     let empty = proving::empty_panels(
-        &reading::Kept {
-            store: Some(store.clone()),
-        },
+        &reading::engine(ctx),
         &generated,
         milliseconds(ctx.seams.clock.now()),
-    );
+    )
+    .await;
     let (_, _, fillers) = crate::seed::run::read_managed(ctx)?;
     let rendered = match renderer::asked(ctx, &fillers).await {
         None => proving::Rendered::Unsettled,
@@ -363,12 +364,11 @@ async fn report(ctx: &Ctx) -> Result<MetricsReport, Box<Problem>> {
     let emitted = store.as_deref().map(store::emitted).unwrap_or_default();
     let generated = dashboards::generated(&targets, &emitted);
     let empty = proving::empty_panels(
-        &reading::Kept {
-            store: store.clone(),
-        },
+        &reading::engine(ctx),
         &generated,
         milliseconds(ctx.seams.clock.now()),
-    );
+    )
+    .await;
     let drifted = dashboards_at(ctx)
         .zip(store.as_deref())
         .map(|(directory, store)| dashboards::standing(&directory, store, &generated).drifted)
@@ -463,12 +463,11 @@ fn standing(target: &Target, day: &Day, failed: Option<&String>) -> MetricsTarge
     let up = day
         .series()
         .find(|(labels, _)| **labels == own)
-        .and_then(|(_, points)| points.last())
-        .is_some_and(|point| point.value.to_bits() == 1.0_f64.to_bits());
+        .and_then(|(_, samples)| samples.last())
+        .is_some_and(|sample| sample.value.to_bits() == 1.0_f64.to_bits());
     let present = |name: &str| {
-        day.series().any(|(labels, points)| {
-            lemonfiber_metrics::labels::name(labels) == Some(name)
-                && points.last().is_some_and(|point| !point.is_stale())
+        day.series().any(|(labels, samples)| {
+            labels.metric() == name && samples.last().is_some_and(|sample| !is_stale(sample.value))
         })
     };
     MetricsTarget {

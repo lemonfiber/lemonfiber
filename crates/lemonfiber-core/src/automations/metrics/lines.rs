@@ -3,7 +3,8 @@
 
 use std::collections::BTreeSet;
 
-use lemonfiber_metrics::labels::{Labels, NAME, is_label_name};
+use lemonfiber_metrics::exposition::is_label_name;
+use lunarlight_promql::{Labels, NAME};
 use serde::{Deserialize, Serialize};
 
 use super::scraping::{INSTANCE, JOB};
@@ -79,7 +80,7 @@ fn names(lines: &[&Labels], labels: &[&str], apart: usize) -> bool {
 fn held(lines: &[&Labels], labels: &[&str]) -> bool {
     lines
         .iter()
-        .all(|line| labels.iter().any(|label| !value(line, label).is_empty()))
+        .all(|line| labels.iter().any(|label| !line.get(label).is_empty()))
 }
 
 /// The one of `sets` that names `lines` in the fewest characters, the first by its labels
@@ -95,8 +96,7 @@ fn shortest<'a>(
 fn differing<'a>(lines: &[&'a Labels]) -> Vec<&'a str> {
     let every: BTreeSet<&str> = lines
         .iter()
-        .flat_map(|line| line.keys())
-        .map(String::as_str)
+        .flat_map(|line| line.iter().map(|(label, _)| label))
         .filter(|label| !SHARED.contains(label) && is_label_name(label))
         .collect();
     every
@@ -112,7 +112,7 @@ fn distinct(lines: &[&Labels], labels: &[&str]) -> usize {
         .map(|line| {
             labels
                 .iter()
-                .map(|label| value(line, label))
+                .map(|label| line.get(label))
                 .collect::<Vec<_>>()
         })
         .collect::<BTreeSet<_>>()
@@ -123,17 +123,8 @@ fn distinct(lines: &[&Labels], labels: &[&str]) -> usize {
 fn written(lines: &[&Labels], labels: &[&str]) -> usize {
     lines
         .iter()
-        .flat_map(|line| {
-            labels
-                .iter()
-                .map(|label| value(line, label).chars().count())
-        })
+        .flat_map(|line| labels.iter().map(|label| line.get(label).chars().count()))
         .sum()
-}
-
-/// What `line` holds under `label`, a label it does not hold reading as an empty one.
-fn value<'a>(line: &'a Labels, label: &str) -> &'a str {
-    line.get(label).map_or("", String::as_str)
 }
 
 /// `labels` as they are kept.

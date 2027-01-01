@@ -33,9 +33,6 @@ path = "../crates/lemonfiber-api"
 [dependencies.lemonfiber-core]
 path = "../crates/lemonfiber-core"
 
-[dependencies.lemonfiber-metrics]
-path = "../crates/lemonfiber-metrics"
-
 [dependencies.lemonfiber-manifest]
 path = "../crates/lemonfiber-manifest"
 
@@ -120,14 +117,3 @@ path = "fuzz_targets/pass_confirm.rs"
 test = false
 doc = false
 bench = false
-
-[[bin]]
-name = "metrics_query"
-path = "fuzz_targets/metrics_query.rs"
-test = false
-doc = false
-bench = false
-
-# The workspace's patched promql-parser: vendor/promql-parser/README.md.
-[patch.crates-io]
-promql-parser = { path = "../vendor/promql-parser" }

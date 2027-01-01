@@ -4,11 +4,11 @@
 
 use std::collections::BTreeMap;
 
-use lemonfiber_metrics::query::{Answer, Query};
 use lemonfiber_ports::service::Dashboard;
+use lunarlight_promql::{Limits, Query, Value};
 use serde::{Deserialize, Serialize};
 
-use super::reading::Kept as Read;
+use super::reading::Answering;
 use crate::automations::kept::{Came, Proved};
 use crate::model::{MetricsTarget, TargetState};
 
@@ -44,34 +44,36 @@ impl Kept {
 
 /// Each panel of `dashboards` that draws nothing from the store at `now_ms`, by its
 /// dashboard's name.
-pub(super) fn empty_panels(
-    read: &Read,
+pub(super) async fn empty_panels(
+    engine: &Answering,
     dashboards: &[Dashboard],
     now_ms: i64,
 ) -> BTreeMap<String, Vec<String>> {
-    dashboards
-        .iter()
-        .map(|dashboard| {
-            let empty = dashboard
-                .panels
-                .iter()
-                .filter(|panel| !draws(read, &panel.query, now_ms))
-                .map(|panel| panel.title.clone())
-                .collect::<Vec<_>>();
-            (dashboard.name.clone(), empty)
-        })
-        .filter(|(_, empty)| !empty.is_empty())
-        .collect()
+    let mut empty: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for dashboard in dashboards {
+        for panel in &dashboard.panels {
+            if !draws(engine, &panel.query, now_ms).await {
+                empty
+                    .entry(dashboard.name.clone())
+                    .or_default()
+                    .push(panel.title.clone());
+            }
+        }
+    }
+    empty
 }
 
 /// Whether `query` draws something from the store at `now_ms`.
-fn draws(read: &Read, query: &str, now_ms: i64) -> bool {
-    Query::parse(query)
-        .and_then(|query| query.instant(read, now_ms))
-        .is_ok_and(|answer| match answer {
-            Answer::Vector(samples) => !samples.is_empty(),
-            Answer::Matrix(series) => !series.is_empty(),
-            Answer::Scalar(_) | Answer::Text { .. } => true,
+async fn draws(engine: &Answering, query: &str, now_ms: i64) -> bool {
+    let Ok(query) = Query::parse(query, Limits::new()) else {
+        return false;
+    };
+    Box::pin(engine.instant(&query, now_ms))
+        .await
+        .is_ok_and(|answer| match answer.value {
+            Value::Vector(samples) => !samples.is_empty(),
+            Value::Matrix(series) => !series.is_empty(),
+            _ => true,
         })
 }
 

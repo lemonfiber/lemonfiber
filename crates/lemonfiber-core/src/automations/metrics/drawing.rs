@@ -1,10 +1,10 @@
 //! One dashboard drawn for the web surface: each panel's query evaluated over the store from a
 //! range ago to now, at most [`MOST_POINTS`] points a series, on the core's one clock.
 
-use lemonfiber_metrics::query::{Answer, Query};
 use lemonfiber_ports::service::Panel;
+use lunarlight_promql::{Limits, Query, Series, Value};
 
-use super::reading::Kept;
+use super::reading::{Answering, engine};
 use crate::app::Ctx;
 use crate::error::Problem;
 use crate::error::codes::metrics::{NO_SUCH_DASHBOARD, NO_SUCH_RANGE};
@@ -63,24 +63,17 @@ pub(super) async fn drawn(
     let step = range.div_ceil(MOST_POINTS - 1);
     let end = u64::try_from(super::milliseconds(ctx.seams.clock.now()) / 1000).unwrap_or(0);
     let start = end.saturating_sub(range / step * step);
-    let read = Kept {
-        store: super::store::at(ctx),
-    };
-    let panels = dashboard.panels.clone();
-    let drawn = tokio::task::spawn_blocking(move || {
-        panels
-            .iter()
-            .map(|panel| panel_drawn(&read, panel, start, end, step))
-            .collect::<Vec<_>>()
-    })
-    .await
-    .unwrap_or_default();
+    let engine = engine(ctx);
+    let mut panels = Vec::with_capacity(dashboard.panels.len());
+    for panel in &dashboard.panels {
+        panels.push(panel_drawn(&engine, panel, start, end, step).await);
+    }
     Ok(MetricsDashboard {
         name: dashboard.name,
         title: dashboard.title,
         range,
         step,
-        panels: drawn,
+        panels,
     })
 }
 
@@ -97,41 +90,46 @@ fn unnamed(ctx: &Ctx, name: &str) -> String {
 }
 
 /// `panel` drawn from `start` to `end`, a point every `step`, all in whole seconds.
-pub(super) fn panel_drawn(
-    read: &Kept,
+pub(super) async fn panel_drawn(
+    engine: &Answering,
     panel: &Panel,
     start: u64,
     end: u64,
     step: u64,
 ) -> MetricsPanel {
     let millis = |seconds: u64| i64::try_from(seconds.saturating_mul(1000)).unwrap_or(i64::MAX);
-    let answered = Query::parse(&panel.query)
-        .and_then(|query| query.range(read, millis(start), millis(end), millis(step)));
-    let (series, why) = match answered {
-        Ok(Answer::Matrix(series)) => (
-            series
-                .into_iter()
-                .map(|stored| MetricsSeries {
-                    labels: stored.labels,
-                    points: stored
-                        .points
-                        .iter()
-                        .filter(|point| point.value.is_finite())
-                        .map(|point| MetricsPoint {
-                            at: u64::try_from(point.at_ms / 1000).unwrap_or(0),
-                            value: point.value,
-                        })
-                        .collect(),
-                })
-                .collect(),
-            None,
-        ),
-        other => (Vec::new(), other.err().map(|refused| refused.message)),
+    let answered = match Query::parse(&panel.query, Limits::new()) {
+        Ok(query) => Box::pin(engine.range(&query, millis(start), millis(end), millis(step))).await,
+        Err(refused) => Err(refused),
+    };
+    let (series, why) = match answered.map(|answer| answer.value) {
+        Ok(Value::Matrix(series)) => (series.iter().map(drawn_line).collect(), None),
+        other => (Vec::new(), other.err().map(|refused| refused.to_string())),
     };
     MetricsPanel {
         title: panel.title.clone(),
         query: panel.query.clone(),
         series,
         why,
+    }
+}
+
+/// `series` as a line of a panel, its samples that are finite numbers alone.
+fn drawn_line(series: &Series) -> MetricsSeries {
+    MetricsSeries {
+        labels: series
+            .labels
+            .iter()
+            .map(|(name, value)| (name.to_owned(), value.to_owned()))
+            .collect(),
+        points: series
+            .samples
+            .iter()
+            .filter(|sample| sample.value.is_finite())
+            .map(|sample| MetricsPoint {
+                at: u64::try_from(sample.at / 1000).unwrap_or(0),
+                value: sample.value,
+            })
+            .collect(),
     }
 }

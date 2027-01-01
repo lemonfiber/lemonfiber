@@ -8,15 +8,11 @@ yanked = "deny"
 multiple-versions = "deny"
 skip = [
   { crate = "base64@0.22", reason = "bollard is on the 0.22 line" },
-  { crate = "darling@0.23", reason = "wincode-derive, under lrpar under promql-parser, is on the 0.23 line" },
-  { crate = "darling_core@0.23", reason = "wincode-derive, under lrpar under promql-parser, is on the 0.23 line" },
-  { crate = "darling_macro@0.23", reason = "wincode-derive, under lrpar under promql-parser, is on the 0.23 line" },
   { crate = "getrandom@0.2", reason = "ring is on the 0.2 line" },
   { crate = "getrandom@0.3", reason = "ahash, under boon, the validator the contract's examples are held to in tests, is on the 0.3 line" },
   { crate = "hashbrown@0.16", reason = "kasuari, under ratatui, is on the 0.16 line" },
   { crate = "r-efi@5", reason = "getrandom 0.3, under boon, is on the 5 line" },
   { crate = "syn@2", reason = "several proc-macro crates are on the 2.x line" },
-  { crate = "unicode-width@0.1", reason = "lrpar, under promql-parser, is on the 0.1 line" },
   { crate = "windows-link@0.2", reason = "windows-sys 0.61, windows-core, parking_lot_core and jni are on the 0.2 line" },
   { crate = "windows-sys@0.52", reason = "ring is on the 0.52 line" },
   { crate = "windows-sys@0.59", reason = "rtoolbox, under rpassword, is on the 0.59 line" },
@@ -106,4 +102,4 @@ private = { ignore = true }
 [sources]
 unknown-registry = "deny"
 unknown-git = "deny"
-allow-git = ["https://github.com/lemonfiber/sdk-rust"]
+allow-git = ["https://github.com/lemonfiber/sdk-rust", "https://github.com/nightworksio/lunarlight"]

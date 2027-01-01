@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use lemonfiber_fixtures::scratch::Scratch;
 use lemonfiber_manifest::Date;
-use lemonfiber_metrics::labels::Labels;
+use lunarlight_promql::{Labels, NAME};
 
 use super::super::store::{self, Open};
 
@@ -14,11 +14,7 @@ fn on(day: &str) -> Date {
 }
 
 fn sample(value: f64) -> Vec<(Labels, f64, Option<i64>)> {
-    vec![(
-        Labels::from([("__name__".to_owned(), "m".to_owned())]),
-        value,
-        None,
-    )]
+    vec![(Labels::new([(NAME, "m")]), value, None)]
 }
 
 #[test]

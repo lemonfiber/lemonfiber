@@ -6,7 +6,7 @@ use std::sync::Arc;
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::scratch::Scratch;
 use lemonfiber_manifest::container::Metrics;
-use lemonfiber_metrics::labels::Labels;
+use lunarlight_promql::{Labels, NAME};
 
 use super::targets::{Declared, Target, Targets, derived};
 use super::{
@@ -25,6 +25,7 @@ mod lines;
 mod naming;
 mod provisioning;
 mod querying;
+mod reading;
 mod rendered;
 mod storing;
 mod unstarted;
@@ -251,20 +252,16 @@ async fn a_wake_scrapes_each_target_and_the_read_names_each_up_down_or_unmonitor
     let series: Vec<&Labels> = day.series().map(|(labels, _)| labels).collect();
     let queue = series
         .iter()
-        .find(|labels| labels.get("__name__").map(String::as_str) == Some("sonarr_queue_total"))
+        .find(|labels| labels.metric() == "sonarr_queue_total")
         .unwrap_or_else(|| unreachable!());
-    assert_eq!(queue.get("job").map(String::as_str), Some(SONARR));
-    assert_eq!(
-        queue.get("exported_job").map(String::as_str),
-        Some("theirs")
+    assert_eq!(queue.get("job"), SONARR);
+    assert_eq!(queue.get("exported_job"), "theirs");
+    assert_eq!(queue.get("instance"), "sonarr-exporter:9707");
+    assert!(
+        series
+            .iter()
+            .any(|labels| labels.metric() == "scrape_duration_seconds")
     );
-    assert_eq!(
-        queue.get("instance").map(String::as_str),
-        Some("sonarr-exporter:9707")
-    );
-    assert!(series.iter().any(
-        |labels| labels.get("__name__").map(String::as_str) == Some("scrape_duration_seconds")
-    ));
 }
 
 #[tokio::test]
@@ -409,7 +406,7 @@ fn a_target_is_up_where_its_last_scrape_answered_and_names_what_it_misses() {
     let one = target(SONARR, SONARR);
     let mut day = lemonfiber_metrics::day::Day::default();
     let up = scraping::own(&one, scraping::UP);
-    let queue = Labels::from([("__name__".to_owned(), "sonarr_queue_total".to_owned())]);
+    let queue = Labels::new([(NAME, "sonarr_queue_total")]);
     let _ = day.block(1_000, &[(up.clone(), 1.0, None), (queue, 3.0, None)]);
     let failed = "it failed".to_owned();
     let answered = standing(&one, &day, Some(&failed));

@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use std::time::Duration;
 
 use lemonfiber_metrics::exposition;
-use lemonfiber_metrics::labels::{self, Labels, NAME};
+use lunarlight_promql::{Labels, NAME};
 use serde::{Deserialize, Serialize};
 
 use super::lines::Named;
@@ -57,10 +57,10 @@ pub(super) struct Scraped {
 
 /// The labels of `target`'s own series `name`.
 pub(super) fn own(target: &Target, name: &str) -> Labels {
-    Labels::from([
-        (NAME.to_owned(), name.to_owned()),
-        (JOB.to_owned(), target.service.clone()),
-        (INSTANCE.to_owned(), target.instance()),
+    Labels::new([
+        (NAME, name),
+        (JOB, target.service.as_str()),
+        (INSTANCE, target.instance().as_str()),
     ])
 }
 
@@ -75,7 +75,7 @@ pub(super) async fn scraped(ctx: &Ctx, target: &Target, before: Option<&Declared
             let read: Vec<_> = page
                 .samples
                 .into_iter()
-                .map(|sample| (labelled(sample.labels, target), sample.value, sample.at_ms))
+                .map(|sample| (labelled(&sample.labels, target), sample.value, sample.at_ms))
                 .collect();
             let emitted = declared(target, &page.kinds, &read, before);
             (1.0, read, None, Some(emitted))
@@ -110,7 +110,7 @@ fn declared(
             let lines: Vec<&Labels> = read
                 .iter()
                 .map(|(labels, _, _)| labels)
-                .filter(|labels| labels::name(labels) == Some(series))
+                .filter(|labels| labels.metric() == series)
                 .collect();
             let named = before.and_then(|before| before.get(series)).map_or_else(
                 || Named::default().onto(&lines),
@@ -159,11 +159,18 @@ async fn read(ctx: &Ctx, target: &Target) -> Result<exposition::Page, String> {
 
 /// `labels` with `target`'s `job` and `instance`, any of the two the exporter set itself kept
 /// under `exported_`, as Prometheus keeps them where it does not honour an exporter's labels.
-fn labelled(mut labels: Labels, target: &Target) -> Labels {
-    for (name, value) in [(JOB, target.service.clone()), (INSTANCE, target.instance())] {
-        if let Some(set) = labels.insert(name.to_owned(), value) {
-            labels.insert(format!("{EXPORTED}{name}"), set);
-        }
-    }
-    labels
+fn labelled(labels: &Labels, target: &Target) -> Labels {
+    let instance = target.instance();
+    let set = labels.iter().map(|(name, value)| {
+        let kept = if [JOB, INSTANCE].contains(&name) {
+            format!("{EXPORTED}{name}")
+        } else {
+            name.to_owned()
+        };
+        (kept, value)
+    });
+    Labels::new(set.chain([
+        (JOB.to_owned(), target.service.as_str()),
+        (INSTANCE.to_owned(), instance.as_str()),
+    ]))
 }
