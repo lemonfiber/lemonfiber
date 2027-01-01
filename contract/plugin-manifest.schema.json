@@ -623,7 +623,7 @@
       "type": "object",
       "properties": {
         "accounts_at": {
-          "description": "The host outside the stack that holds the accounts it answers `identity.source@1` for,\na DNS name; left out where its plugin's own data holds them.",
+          "description": "The host outside the stack that holds the accounts it answers `identity.source@1` for,\na DNS name its `reaches` names too; left out where its plugin's own data holds them.",
           "type": ["string", "null"]
         },
         "accounts_in": {

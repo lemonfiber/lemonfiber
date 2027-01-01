@@ -13,6 +13,7 @@ use crate::error::{Diagnose as _, Problem, Remedy, State};
 use crate::instant::Instant;
 use crate::plugin::first_party::TRUSTED;
 use crate::plugin::{CaseVerdict, Install, Installed, Installs, Register};
+use crate::ports::asking::Nobody;
 
 mod taking_up;
 
@@ -144,7 +145,7 @@ pub(super) async fn install(
     if acting {
         // Every value a recipe asks the operator for is given, and nothing else is,
         // before anything is written.
-        let consent = &super::following::consented(ctx, &would.plugin, &read.manifest, consent)?;
+        let consent = &super::following::consented(&Nobody, &read.manifest, consent)?;
 
         // An install starts containers, so it owes the pre-flight every start does,
         // and owes it before anything is written: a machine that would resolve the
@@ -157,7 +158,7 @@ pub(super) async fn install(
         // fact there is nothing left to ask.
         let (standing, before) = verifying::looked(ctx).await?;
 
-        let asked = super::planned::asked(ctx, &would).await;
+        let asked = super::ahead::installing(ctx, &would, &waiting).await?;
         let networking = super::planned::networked(ctx, &stack_manifest, &would).await?;
         super::planned::fenced(ctx, &would, &asked)?;
         asked.let_go(ctx);

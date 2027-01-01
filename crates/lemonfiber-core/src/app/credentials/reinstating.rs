@@ -5,8 +5,8 @@ use lemonfiber_contract::capabilities::identity::source;
 use super::pending::forgotten;
 use crate::app::Ctx;
 use crate::app::targets::{MediaServer, recorded_secret, refused_now, replaced_secret, taken_now};
-use crate::config::MEDIA_SERVER_ADMIN_USER;
 use crate::config::store::{REDACTED, withheld_text};
+use crate::config::{MEDIA_SERVER_ADMIN_USER, PROVING_DEVICE};
 use crate::ports::service::{Failure, Signed};
 
 /// What setting the password in force on a media server again came to.
@@ -147,7 +147,7 @@ async fn proven(
     let others = client.sessions(&administrator.id).await.map(|sessions| {
         sessions
             .into_iter()
-            .filter(|one| one.device_id != crate::PRODUCT)
+            .filter(|one| ![crate::PRODUCT, PROVING_DEVICE].contains(&one.device_id.as_str()))
             .map(|one| format!("{} ({})", one.device, one.client))
             .collect::<Vec<String>>()
     });
@@ -178,6 +178,6 @@ fn still_open(name: &str, is_ended: bool, others: Option<&[String]>) -> Option<S
 /// another.
 async fn signed(client: &dyn source::Fills, password: &str) -> Result<Option<Signed>, Failure> {
     client
-        .whoever(MEDIA_SERVER_ADMIN_USER, password, crate::PRODUCT)
+        .whoever(MEDIA_SERVER_ADMIN_USER, password, PROVING_DEVICE)
         .await
 }

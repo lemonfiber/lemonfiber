@@ -59,6 +59,7 @@ fn a_restore_that_overwrote_nothing_is_not_reported_as_a_restore() {
                 scope: Scope::WholeStack,
                 from_version: "0.7.0".to_owned(),
                 relocated: None,
+                set_aside: Vec::new(),
             }),
         }))),
         success()
@@ -671,6 +672,7 @@ fn an_update_that_did_not_hold_exits_as_a_refusal() {
                     waiting: Vec::new(),
                     secured: None,
                 },
+                steps: Vec::new(),
                 reshipped: Vec::new(),
                 stopped: None,
                 restored: restored.then(|| lemonfiber_core::plugin::Restored {

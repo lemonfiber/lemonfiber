@@ -1,6 +1,6 @@
 //! A start that did not complete still says where what it addressed stands.
 //!
-//! From here rather than from a `#[cfg(test)]` module because both starts are `async`,
+//! From here rather than from a `#[cfg(test)]` module because a start is `async`,
 //! and an async path exercised only in-crate has its coverage counted from the copy
 //! that never ran.
 //!
@@ -11,9 +11,10 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use lemonfiber_core::app::{Command, Containers, Ctx, Outcome, dispatch, started};
+use lemonfiber_core::app::{Command, Ctx, Outcome, dispatch};
 use lemonfiber_core::config::{Protocols, Settings};
 use lemonfiber_core::docker::State;
+use lemonfiber_core::error::Problem;
 use lemonfiber_core::model::LifecycleReport;
 use lemonfiber_core::ports::Narrator;
 use lemonfiber_core::ports::docker::{Health, Lifecycle};
@@ -53,6 +54,14 @@ fn named(forms: &[&str]) -> Vec<String> {
     forms.iter().map(|form| (*form).to_owned()).collect()
 }
 
+/// What an up of `forms` came to.
+async fn up(ctx: &Ctx, forms: Vec<String>) -> Result<LifecycleReport, Box<Problem>> {
+    match dispatch(Command::Up { forms, offer: None }, ctx).await? {
+        Outcome::Lifecycle(report) => Ok(*report),
+        other => unreachable!("an up answers with its lifecycle report, not {other:?}"),
+    }
+}
+
 /// The ids of what a report read, and the state each was in.
 fn read(report: &LifecycleReport) -> Vec<(String, State)> {
     let mut read: Vec<(String, State)> = report
@@ -72,54 +81,36 @@ fn all(state: State) -> Vec<(String, State)> {
     all
 }
 
-/// The streamed start reads every service it addressed once and does not wait on any:
+/// A start that failed reads every service it addressed once and does not wait on any:
 /// services still starting after a failed start are reported as starting, at once, and
 /// nothing is said about a wait that never happened.
 #[tokio::test(start_paused = true)]
-async fn a_streamed_start_that_failed_says_where_each_service_stands_without_waiting() {
+async fn a_start_that_failed_says_where_each_service_stands_without_waiting() {
     let heard = Arc::new(Heard::default());
     let ctx = ctx(1, Lifecycle::Running, Health::Starting)
         .with_narrator(Arc::clone(&heard) as Arc<dyn Narrator>);
 
-    let report = started(
-        &ctx,
-        &named(&["library"]),
-        &[],
-        (Some(1), &Containers::default()),
-    )
-    .await;
+    let report = up(&ctx, named(&["library"])).await;
 
     assert_eq!(report.as_ref().map(read).ok(), Some(all(State::Starting)));
     assert!(
         report.is_ok_and(|report| report.status == Some(1) && report.condition.is_some()),
         "the failure is still the status, and the services come with a condition"
     );
-    assert_eq!(
-        heard.said(),
-        Vec::<String>::new(),
-        "and nothing was waited on"
+    let said = heard.said();
+    assert!(
+        !said.iter().any(|line| line.starts_with("Still starting")),
+        "and nothing was waited on: {said:?}"
     );
 }
 
-/// The waited-on start does the same, and a service the start left created is
-/// reported as failed rather than as something the operator turned off.
+/// A service a failed start left created is reported as failed rather than as something the operator turned off.
 #[tokio::test(start_paused = true)]
 async fn a_start_that_failed_reports_a_service_it_left_created_as_failed() {
     let ctx = ctx(1, Lifecycle::Created, Health::None);
 
-    let outcome = dispatch(
-        Command::Up {
-            forms: named(&["library"]),
-            offer: None,
-        },
-        &ctx,
-    )
-    .await;
+    let report = up(&ctx, named(&["library"])).await.ok();
 
-    let report = match outcome {
-        Ok(Outcome::Lifecycle(report)) => Some(*report),
-        _ => None,
-    };
     assert_eq!(report.as_ref().map(read), Some(all(State::Failed)));
     assert!(report.is_some_and(|report| report.status == Some(1)));
 }
@@ -129,13 +120,7 @@ async fn a_start_that_failed_reports_a_service_it_left_created_as_failed() {
 async fn a_start_that_succeeded_still_waits_for_what_settles() {
     let ctx = ctx(0, Lifecycle::Running, Health::Healthy);
 
-    let report = started(
-        &ctx,
-        &named(&["library"]),
-        &[],
-        (Some(0), &Containers::default()),
-    )
-    .await;
+    let report = up(&ctx, named(&["library"])).await;
 
     assert_eq!(report.as_ref().map(read).ok(), Some(all(State::Healthy)));
 }

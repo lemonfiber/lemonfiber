@@ -527,6 +527,53 @@ async fn an_entered_secret_and_its_undo_each_reach_the_file_that_reads_it() {
     assert!(holds("recipe-key"));
 }
 
+/// **A key a service is reached with, entered over the one held and undone, is the earlier one
+/// again wherever it is read**: in the secrets file of the service that reads it, which is
+/// started again on it where it runs.
+#[tokio::test]
+async fn a_service_key_entered_and_undone_is_the_earlier_one_for_what_reads_it() {
+    let machine = machine("entered-crossing", running(&["reader"]));
+    registered(&machine, crate::test_support::a_trusted_crossing_reader());
+    crate::test_support::recorded_as(&machine.env, CROSSING, "recorded-key");
+    let file = machine.env.with_file_name("env").join("reader.env");
+    let holds = |value: &str| {
+        std::fs::read_to_string(&file).is_ok_and(|text| text == format!("SONARR_KEY={value}\n"))
+    };
+
+    let entered = crate::app::configuring::set(
+        &machine.ctx,
+        crate::app::Setting::to(CROSSING, "entered-key"),
+    )
+    .await;
+    assert!(holds("entered-key"), "{entered:?}");
+    let last =
+        crate::app::recover::journal_at(&machine.env.with_file_name(crate::config::paths::JOURNAL))
+            .ok()
+            .and_then(|journal| journal.changes().last().map(|change| change.at))
+            .unwrap_or_default();
+    let before = machine.runner.seen().len();
+    let undone = crate::app::putting_back::undo(
+        &machine.ctx,
+        Some(last),
+        &crate::app::putting_back::Agreed::Unasked,
+    )
+    .await;
+
+    assert!(undone.is_ok(), "{undone:?}");
+    assert!(holds("recorded-key"));
+    assert!(
+        machine
+            .runner
+            .seen()
+            .iter()
+            .skip(before)
+            .any(|argv| argv.iter().any(|word| word == "up")
+                && argv.iter().any(|word| word == "reader")),
+        "{:?}",
+        machine.runner.seen()
+    );
+}
+
 /// A crossing key an undo puts back is written into every file that reads it, so no reader
 /// keeps the value the undone change gave it.
 #[tokio::test]

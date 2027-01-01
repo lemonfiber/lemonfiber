@@ -6,13 +6,14 @@ use super::{
     CODES_BY_ADDRESS, COPY_STALLED, DASHBOARD_SEARCH, DEFAULT_BROWSER_PUSH, DEFAULT_BY_ADDRESS,
     DEFAULT_DOMAIN, DEFAULT_GUIDE_HOURS, DEFAULT_MEMBER_HISTORY, DEFAULT_QUALITY_PRUNE,
     DEFAULT_SEARCH, DEVICE_KEY_APPS, DEVICE_KEY_AUTHENTICATORS, DOMAIN, GUIDE_HOURS, LOCALE,
-    MEMBER_HISTORY, METRICS_KEEP, PLAYBACK_KEEP, PUBLISHED_FROM, QUALITY_PRUNE, SUBTITLE_LANGUAGES,
-    SUBTITLE_PROVIDERS, SUBTITLE_SETTLE, UNLIMITED, USENET_CONNECTIONS, Unset,
+    MEMBER_HISTORY, METRICS_KEEP, PLAYBACK_KEEP, PLUGIN_UNDO, PLUGIN_UNDO_HISTORY, PUBLISHED_FROM,
+    QUALITY_PRUNE, SUBTITLE_LANGUAGES, SUBTITLE_PROVIDERS, SUBTITLE_SETTLE, UNLIMITED,
+    USENET_CONNECTIONS, Unset,
 };
 
 /// The core's own settings, each with what it holds where nothing is recorded and what
 /// it is for, as a phrase [`described`] makes a sentence of.
-pub(crate) const CORE: [(&str, Unset, &str); 25] = [
+pub(crate) const CORE: [(&str, Unset, &str); 26] = [
     (
         DEVICE_KEY_APPS,
         Unset::Nothing,
@@ -125,6 +126,13 @@ pub(crate) const CORE: [(&str, Unset, &str); 25] = [
         BACKUP_LIMIT,
         Unset::Text(UNLIMITED),
         "how fast a backup writes at most, in MiB a second, or off for no limit",
+    ),
+    (
+        PLUGIN_UNDO,
+        Unset::Text(PLUGIN_UNDO_HISTORY),
+        "how many days the version of a plugin an update replaced is kept, with its data, so the \
+         update can be undone: history for as long as the change record holds the update, or 0 \
+         for not at all",
     ),
     (
         COPY_STALLED.0,

@@ -14,7 +14,8 @@ mod emptied;
 pub(super) use emptied::naming;
 
 /// Put an install back as [`reversing`] does, forgetting first every record that
-/// lemonfiber holds one of its services.
+/// lemonfiber holds one of its services, and start again the stack's own services it was
+/// moving in place of.
 pub(super) async fn uninstalled(
     ctx: &Ctx,
     would: &Installed,
@@ -22,13 +23,17 @@ pub(super) async fn uninstalled(
     stamp: Instant,
 ) -> Reversal {
     crate::seed::run::owning::forgotten(ctx, would);
-    reversing(ctx, would, stack, stamp).await
+    let mut back = reversing(ctx, would, stack, stamp).await;
+    back.left
+        .extend(super::bringing_back::brought_back(ctx, would, None).await);
+    back
 }
 
 /// Take an update's new version `would` off as [`reversing`] does, putting back first what
 /// the baseline recorded of who holds its services and those of the version it replaced,
 /// `was`: lemonfiber holds again, under `was`'s install, each of `claimed` it held under it
-/// before the update, and holds none of the others.
+/// before the update, and holds none of the others. It starts nothing: what `was` keeps is
+/// not back yet.
 pub(super) async fn unupdated(
     ctx: &Ctx,
     (would, was, claimed): (&Installed, &Installed, &[String]),
@@ -56,8 +61,8 @@ pub(super) async fn unupdated(
 /// the record under it.
 ///
 /// What the reversal could not take away because something was put inside it, the run
-/// having made it for its own services, goes after the files with what it holds, before
-/// the stack's own services are brought back ([`emptied`]).
+/// having made it for its own services, goes after the files with what it holds
+/// ([`emptied`]).
 pub(super) async fn reversing(
     ctx: &Ctx,
     would: &Installed,
@@ -75,8 +80,6 @@ pub(super) async fn reversing(
     emptied::emptied(ctx, would, stack, stamp)
         .await
         .into(&mut back);
-    back.left
-        .extend(super::bringing_back::brought_back(ctx, would).await);
     back
 }
 
@@ -96,6 +99,11 @@ fn unreversed(would: &Installed, refused: crate::error::Problem) -> Reversal {
         left: wrote.then_some(standing).into_iter().collect(),
         ..Reversal::default()
     }
+}
+
+/// Whether `back` left a container of `plugin` that may still run.
+pub(super) fn stands(back: &Reversal, plugin: &str) -> bool {
+    back.left.contains(&still_running(plugin))
 }
 
 /// What the machine holds now, read off what the putting back actually did.

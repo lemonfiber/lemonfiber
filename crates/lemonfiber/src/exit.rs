@@ -237,6 +237,7 @@ pub(crate) fn settled(outcome: &Outcome) -> ExitCode {
         Outcome::PluginProvenance(_) | Outcome::PluginRecording(_) => plugin_proved(outcome),
         Outcome::Wiring(report) => wired(report),
         Outcome::Settings(report) => applied(report),
+        Outcome::Undo(report) => held(report.unsettled.is_empty()),
         Outcome::Substitution(report) => held(report.unran.is_empty() && report.unsettled.is_empty()),
         Outcome::Config(report) => configured(report),
         Outcome::Import(report) => carrying(report),
@@ -391,9 +392,6 @@ pub(crate) fn settled(outcome: &Outcome) -> ExitCode {
         | Outcome::Provenance(_)
         | Outcome::PluginCatalogue(_)
         | Outcome::Catalogue(_)
-        // Putting back what the last repair changed either happened or came back as
-        // a problem; there is no third answer for a code to distinguish.
-        | Outcome::Undo(_)
         // A capture that was written and a bundle that was described are each an
         // answer that arrived, and a run that could not produce one comes back as
         // a problem rather than as an outcome with a code on it.

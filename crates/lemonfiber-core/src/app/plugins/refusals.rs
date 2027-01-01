@@ -20,11 +20,12 @@ use crate::error::codes::plugin::{
     UNCONFORMING, UNDECLARED_FORM, UNFETCHED, UNPROVED, UNREADABLE, UNRECORDABLE,
     UNSIGNED_AS_NAMED, UNWRITABLE, VALUE_WITHHELD,
 };
+use crate::error::codes::update::{BACKUP_NOT_MADE, CAPTURE_LEFT_IT_DOWN};
 
-/// Every plugin code an install, an update, a removal, a proving or a revoked grant is
+/// Every code an install, an update, a removal, a proving or a revoked grant is
 /// refused with, apart
 /// from the record that cannot be read and the offer that moved.
-pub const REFUSALS: [Code; 49] = [
+pub const REFUSALS: [Code; 51] = [
     UNREADABLE,
     REFUSED,
     ALREADY,
@@ -74,6 +75,8 @@ pub const REFUSALS: [Code; 49] = [
     UNSIGNED_AS_NAMED,
     NAMED_KEY_UNREADABLE,
     KEY_FOR_UNDECLARED,
+    BACKUP_NOT_MADE,
+    CAPTURE_LEFT_IT_DOWN,
 ];
 
 #[cfg(test)]

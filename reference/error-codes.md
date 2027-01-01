@@ -371,7 +371,6 @@ that it is a fault of the stack.
 | `LIFE-10` | `RESTART_MOVED` | warning | 1 | 400 | 0.18.0 | Raised where a restart names an offer that is not the one a fresh look at the stack builds. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `LIFE-11` | `MOUNT_LINKED` | error | 1 | 409 | 0.18.0 | Raised when a start finds a service's mount source reached through a link. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `LIFE-12` | `OFFLINE_INSTALL_MOVED` | warning | 1 | 400 | 0.18.0 | Raised where an `up` or a `switch` names an offer that is not the install a fresh look at the stack offers. | A fault of the stack: not working right now, with whoever runs the house told. |
-| `LIFE-13` | `OFFLINE_INSTALL_UNANSWERED` | warning | 1 | 409 | 0.18.0 | Raised where a start would install a part this build carries and nobody said yes. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `LIFE-14` | `OFFLINE_INSTALL_UNHELD` | error | 1 | 409 | 0.18.0 | Raised where an install a start was agreed to did not hold. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `LIFE-15` | `OFFLINE_INSTALL_UNREAD` | warning | 1 | 409 | 0.18.0 | Raised where a start would install a part whose install could not be read. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `LIFE-16` | `PULL_THROTTLED` | error | 1 | 503 | 0.18.0 | Raised when a registry went on refusing an image for its rate limit after every run again of the start, fetch or run that pulls it. | A fault of the stack: not working right now, with whoever runs the house told. |
@@ -642,6 +641,7 @@ that it is a fault of the stack.
 | `REISSUE-8` | `STILL_ON` | error | 1 | 500 | 0.20.0 | Said where a device is lost, no new way in could be made and the account is on still. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `REISSUE-9` | `HELD_OUTSIDE` | error | 1 | 500 | 0.20.0 | Said where a service outside the stack holds the account named, and its password. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `REISSUE-10` | `SHARE_STAYS` | error | 1 | 500 | 0.20.0 | Said where a device is lost whose person signs in with an account held outside the stack. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `REISSUE-11` | `STILL_ADMINISTERS` | error | 1 | 500 | 0.20.0 | Said where somebody switched off administers the media server still. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `REMOVE` — taking somebody out of the household
 
@@ -680,6 +680,7 @@ that it is a fault of the stack.
 | `RESTORE-11` | `MOVED_ON` | warning | 1 | 400 | 0.9.0 | Raised when consent was given for a listing that no longer stands. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `RESTORE-12` | `NOT_OURS` | error | 1 | 500 | 0.14.0 | Raised when the archive holds trees lemonfiber does not manage. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `RESTORE-13` | `CLAIM_UNFORGOTTEN` | error | 1 | 500 | 0.20.0 | Raised when a restore could not forget who holds the parts whose state it puts back. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `RESTORE-14` | `SET_ASIDE_KEPT` | warning | 1 | 409 | 0.20.0 | Raised where what an update that was cut off kept, or what was stored since, is still where it was moved out of the way. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `SEED` — wiring the services together
 
@@ -844,6 +845,7 @@ that it is a fault of the stack.
 | `UPDATE-4` | `CAPTURE_LEFT_IT_DOWN` | error | 1 | 500 | 0.14.0 | Raised when the stack came down for a backup that was not made, and something of it would not start again. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `UPDATE-5` | `UPDATE_MOVED` | warning | 1 | 400 | 0.18.0 | Raised where an update names an offer that is not the one a fresh look at the releases builds. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `UPDATE-6` | `BACKUP_NOT_MADE` | error | 1 | 500 | 0.20.0 | Raised when the stack came down for a backup that was not made, and runs again. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `UPDATE-7` | `CUT_OFF` | error | 1 | 500 | 0.20.0 | Raised when an update of a plugin that was cut off could not be put back. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `VPN` — traffic leaving the tunnel
 
@@ -921,4 +923,4 @@ that it is a fault of the stack.
 
 ## Retired
 
-Published once, raised by nothing, and never given to another problem: `ASKING-11`, `CONFIG-7`, `QUOTA-3`, `SETUP-6`, `STACK-3`, `WISH-14`.
+Published once, raised by nothing, and never given to another problem: `ASKING-11`, `CONFIG-7`, `LIFE-13`, `QUOTA-3`, `SETUP-6`, `STACK-3`, `WISH-14`.

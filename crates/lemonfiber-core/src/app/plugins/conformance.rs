@@ -64,6 +64,45 @@ pub(crate) fn cleared(ctx: &Ctx, plugin: &str) -> Result<(), Box<Problem>> {
     super::super::record::keep(kept_at(ctx).as_deref(), &held)
 }
 
+/// What was held against one version of a plugin, lifted while another version of it answers
+/// in its place.
+#[derive(Debug)]
+pub(crate) struct Lifted {
+    plugin: String,
+    kept: Vec<Nonconforming>,
+    /// What the credential its adapter signs in with is recorded for, where its upstream had
+    /// not refused that one.
+    credential: Option<String>,
+}
+
+/// Lift every answer kept against `plugin`, so that the version coming on is asked, for an
+/// adapter that signs in with the credential recorded for `credential`. A record that cannot
+/// be read stays as it is.
+pub(crate) fn lifted(ctx: &Ctx, plugin: &str, credential: Option<String>) -> Lifted {
+    let mut kept = held(ctx).unwrap_or_default();
+    kept.retain(|one| one.plugin == plugin);
+    let _ = cleared(ctx, plugin);
+    Lifted {
+        plugin: plugin.to_owned(),
+        kept,
+        credential: credential.filter(|one| !super::super::targets::last_refused(ctx, one)),
+    }
+}
+
+/// Hold what was `lifted` against its plugin again, the version it was held against being on
+/// again, and nothing the version between them gave cause for. Best effort: what cannot be
+/// written is asked of it once more.
+pub(crate) fn laid_again(ctx: &Ctx, lifted: Lifted) {
+    if let Some(credential) = &lifted.credential {
+        super::super::targets::taken_now(ctx, credential);
+    }
+    if let Ok(mut held) = held(ctx) {
+        held.retain(|one| one.plugin != lifted.plugin);
+        held.extend(lifted.kept);
+        let _ = super::super::record::keep(kept_at(ctx).as_deref(), &held);
+    }
+}
+
 /// Who is told when `plugin`'s adapter answers `capability` outside its contract, and, for one
 /// that signs in with the credential recorded for `credential`, where its upstream refuses
 /// that one.

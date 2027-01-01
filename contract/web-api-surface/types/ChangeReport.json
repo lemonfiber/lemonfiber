@@ -59,6 +59,12 @@
         "string"
       ],
       "required": true
+    },
+    "update": {
+      "type": [
+        "anyOf(null,ref:UndoneUpdate)"
+      ],
+      "required": false
     }
   },
   "variants": []

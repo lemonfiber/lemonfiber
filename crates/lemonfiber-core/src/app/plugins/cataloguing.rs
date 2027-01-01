@@ -249,7 +249,7 @@ pub(super) fn unreadable(why: &str) -> Problem {
 }
 
 /// Said where the catalogue holds no plugin by the name given.
-fn not_catalogued(name: &str) -> Problem {
+pub(super) fn not_catalogued(name: &str) -> Problem {
     Problem::new(
         NOT_CATALOGUED,
         format!("The catalogue holds no plugin called {name}"),

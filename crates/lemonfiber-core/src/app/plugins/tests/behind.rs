@@ -7,7 +7,7 @@ use super::*;
 use crate::plugin::Installed;
 use crate::plugin::first_party::{EMBEDDED, FirstParty, TRUSTED, behind, holds};
 use crate::test_support::aged;
-use crate::update::run::moving::{reading, taken};
+use crate::update::run::moving::{reading, taken_alone};
 
 /// The plugin installed.
 const PART: &str = "jellyfin";
@@ -82,7 +82,7 @@ async fn a_plugin_from_an_earlier_release_is_trusted_and_an_update_brings_it_alo
         read.iter()
             .all(|one| one.standing == vec![RENDER.to_owned()])
     );
-    let moved = taken(&ctx, &read, &[]).await;
+    let moved = taken_alone(&ctx, &read, &[]).await;
 
     assert!(
         matches!(moved.as_slice(), [one] if one.taken && one.from.is_some()),
@@ -109,9 +109,9 @@ async fn an_approval_the_installed_copy_was_never_given_is_asked_for() {
         "{read:?}"
     );
 
-    let refused = taken(&ctx, &read, &[]).await;
+    let refused = taken_alone(&ctx, &read, &[]).await;
     let stayed = recorded(&ctx);
-    let given = taken(&ctx, &read, &[RENDER.to_owned()]).await;
+    let given = taken_alone(&ctx, &read, &[RENDER.to_owned()]).await;
 
     assert!(
         matches!(refused.as_slice(), [one] if one
@@ -137,7 +137,7 @@ async fn an_update_that_does_not_hold_leaves_the_plugin_at_its_copy() {
     let was = recorded(&ctx);
 
     let read = reading(&ctx, offered(&ctx).await).await;
-    let moved = taken(&ctx, &read, &[]).await;
+    let moved = taken_alone(&ctx, &read, &[]).await;
 
     assert!(
         matches!(moved.as_slice(), [one] if !one.taken && one
@@ -161,6 +161,14 @@ async fn a_version_a_service_moves_to_is_said_of_its_plugin_and_not_of_the_stack
     .await;
 
     let read = reading(&ctx, offered(&ctx).await).await;
+    let walked_back = |read: &[crate::update::run::moving::Read]| -> Vec<bool> {
+        let steps = read.iter().flat_map(|one| &one.changes);
+        steps.map(|step| !step.irreversible).collect()
+    };
+    assert_eq!(walked_back(&read), vec![true]);
+    crate::test_support::settings_recorded(&ctx, &[("LEMONFIBER_PLUGIN_UNDO_DAYS", "0")]);
+    let unkept = reading(&ctx, offered(&ctx).await).await;
+    assert_eq!(walked_back(&unkept), vec![false]);
     let steps: Vec<(String, String)> = read
         .iter()
         .flat_map(|one| &one.changes)

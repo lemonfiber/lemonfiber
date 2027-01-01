@@ -8,6 +8,7 @@ use lemonfiber_fixtures::support::{Keyed, Recording, refused as engine_refused, 
 
 use super::{Asked, plugins};
 use crate::app::Ctx;
+use crate::app::fixtures::{FakeArchive, archiving};
 use crate::config::paths::PLUGINS;
 use crate::journal::Change;
 use crate::plugin::Installs;
@@ -155,6 +156,7 @@ pub(super) fn ctx(name: &str) -> Ctx {
         })
         .holding(env_file)
         .build()
+        .with_archives(archiving(&Arc::new(FakeArchive::carrying())))
 }
 
 /// The same, with the runner and the transport a run that proves needs.
@@ -179,6 +181,7 @@ pub(super) fn proving(
         })
         .holding(env_file)
         .build()
+        .with_archives(archiving(&Arc::new(FakeArchive::carrying())))
         .with_http(http)
         .with_program(crate::test_support::fencing::alone())
         .with_patience(std::time::Duration::ZERO)
@@ -243,6 +246,18 @@ pub(super) fn record_of(ctx: &Ctx) -> PathBuf {
         .as_deref()
         .map(|env| env.with_file_name(PLUGINS))
         .unwrap_or_default()
+}
+
+/// Whether `password` is recorded for the administrator of `ctx`'s media server and handed to
+/// its adapter.
+pub(in crate::app) fn recorded(ctx: &Ctx, password: &str) -> bool {
+    use crate::app::targets::{hosted, record_secret};
+    let manifest = ctx.stack.manifest().ok();
+    let server = manifest.and_then(|manifest| hosted(ctx, &manifest));
+    server.is_some_and(|server| {
+        record_secret(ctx, &server.setting, password, crate::seed::OPERATION).is_ok()
+            && server.hand_upstream(ctx, password).is_ok()
+    })
 }
 
 /// Make a record impossible to rewrite while it stays readable, answering whether
@@ -575,6 +590,15 @@ fn entry_in(text: &str) -> String {
     let sliced = crate::project::document::sliced(text, &["komga"]);
     let held = sliced.contains("\n  komga:\n");
     if held { sliced } else { String::new() }
+}
+
+/// Put back the run stamped `run`, as somebody who was asked nothing of the files it deletes.
+async fn undo(
+    ctx: &Ctx,
+    run: Option<crate::instant::Instant>,
+) -> Result<crate::app::putting_back::Reversal, Box<crate::error::Problem>> {
+    let unasked = crate::app::putting_back::Agreed::Unasked;
+    crate::app::putting_back::undo(ctx, run, &unasked).await
 }
 
 mod awaiting;

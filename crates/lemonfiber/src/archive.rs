@@ -56,7 +56,8 @@ pub struct Tar;
 ///
 /// The part a capture and a support bundle keep identically, and so neither should own:
 /// refuse one already there, write to a temporary name beside the target, and rename over
-/// it only once it is whole. A stop part-way leaves the partial file under its staging
+/// it only once it is whole and flushed to the disk, so an archive a power cut leaves under
+/// its own name is a whole one. A stop part-way leaves the partial file under its staging
 /// suffix rather than a truncated archive a later listing — or a worried operator — would
 /// take for a good one.
 ///
@@ -87,15 +88,16 @@ fn atomically(
         let encoder = GzEncoder::new(file, LEVEL);
         let mut builder = tar::Builder::new(encoder);
         pack(&mut builder)?;
-        builder.into_inner()?.finish()?;
-        Ok::<(), std::io::Error>(())
+        builder.into_inner()?.finish()?.sync_all()
     })();
 
     if let Err(error) = result {
         let _ = fs::remove_file(&staging);
         return Err(fault(error));
     }
-    fs::rename(&staging, dest).map_err(fault)
+    fs::rename(&staging, dest).map_err(fault)?;
+    let _ = lemonfiber_platform::fs::sync_directory(dest.parent().unwrap_or(dest));
+    Ok(())
 }
 
 /// A directory and everything beneath it that is a directory or a file, in name order,

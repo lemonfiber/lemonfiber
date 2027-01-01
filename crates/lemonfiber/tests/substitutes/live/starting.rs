@@ -83,9 +83,9 @@ pub(super) fn started_with(
     started_by(ours, root, (forms, settings, true), protocol, substitutions)
 }
 
-/// As [`started_with`], by the lemonfiber `core` runs: where it is not `ours`, this build, its
-/// household tier stays on every interface, it is given no announce URL and the household's
-/// address is not asked, since a release may do none of these.
+/// As [`started_with`], by the lemonfiber `core` runs: where it is not `ours`, one built from
+/// this tree, its household tier stays on every interface, it is given no announce URL and the
+/// household's address is not asked, since a release may do none of these.
 ///
 /// # Panics
 ///

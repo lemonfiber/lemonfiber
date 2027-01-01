@@ -226,6 +226,18 @@ fn a_guard_moved_in_place_reads_as_moved_for_good() {
     );
 }
 
+/// An update of a plugin reads by the versions it moved between.
+#[test]
+fn an_update_of_a_plugin_reads_by_its_versions() {
+    assert_eq!(
+        did(&crate::journal::Kind::Updated {
+            previous: "1.2.0".to_owned(),
+            current: "1.3.0".to_owned(),
+        }),
+        "moved from 1.2.0 to 1.3.0"
+    );
+}
+
 /// A stuck download dropped reads by its kind and title, never its release.
 #[test]
 fn a_stuck_download_dropped_reads_as_its_title() {

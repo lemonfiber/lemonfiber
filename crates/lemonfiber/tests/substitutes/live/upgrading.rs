@@ -115,7 +115,7 @@ fn settled(container: &Value) -> bool {
 }
 
 /// Every document `ran` printed.
-fn documents(ran: &Ran) -> impl Iterator<Item = &Value> {
+pub(super) fn documents(ran: &Ran) -> impl Iterator<Item = &Value> {
     std::iter::once(&ran.said).chain(ran.said.as_array().into_iter().flatten())
 }
 

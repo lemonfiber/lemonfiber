@@ -8,7 +8,9 @@
 //! stack service had never run here had nothing in its place, so nothing is started for
 //! it, and the next start offers its install again.
 
-use crate::plugin::Installed;
+use futures_util::future::BoxFuture;
+
+use crate::plugin::{Installed, Placed};
 use crate::ports::docker::Lifecycle;
 
 use super::super::Ctx;
@@ -18,22 +20,31 @@ use super::moving_in::Ran;
 /// Start each stack service `would` was moving in place of that has run on this machine
 /// once the install's own changes have gone back, where the rest of the stack is running,
 /// as every start is made; what could not be started again, and each part that start
-/// left running since who holds it could not be checked, said.
-pub(super) async fn brought_back(ctx: &Ctx, would: &Installed) -> Vec<Left> {
-    let ran = Ran::here(ctx).await;
-    let replaced: Vec<String> = would
-        .services
-        .iter()
-        .filter_map(|placed| placed.replaces.clone())
-        .filter(|service| ran.has_run(service))
-        .collect();
-    if replaced.is_empty() || !stack_running(ctx, would).await {
-        return Vec::new();
-    }
-    said_left(
-        &replaced,
-        super::super::engine::started_alone(ctx, &replaced).await,
-    )
+/// left running since who holds it could not be checked, said. A service `was`, the version
+/// put back in the place of `would`, has of its own is left to it.
+pub(super) fn brought_back<'a>(
+    ctx: &'a Ctx,
+    would: &'a Installed,
+    was: Option<&'a Installed>,
+) -> BoxFuture<'a, Vec<Left>> {
+    Box::pin(async move {
+        let ran = Ran::here(ctx).await;
+        let returning: &[Placed] = was.map_or(&[], |was| was.services.as_slice());
+        let replaced: Vec<String> = would
+            .services
+            .iter()
+            .filter_map(|placed| placed.replaces.clone())
+            .filter(|service| returning.iter().all(|placed| placed.service != *service))
+            .filter(|service| ran.has_run(service))
+            .collect();
+        if replaced.is_empty() || !stack_running(ctx, &would.services, returning).await {
+            return Vec::new();
+        }
+        said_left(
+            &replaced,
+            super::super::engine::started_alone(ctx, &replaced).await,
+        )
+    })
 }
 
 /// Each of `replaced`, where `started` says it was not started again, with why, and each part
@@ -71,8 +82,8 @@ const NOT_STARTED: &str = "the stack's own service could not be started again af
                            install was put back, so it is not running until the stack is \
                            started";
 
-/// Whether any of the stack's services other than `would`'s is running.
-async fn stack_running(ctx: &Ctx, would: &Installed) -> bool {
+/// Whether any of the stack's services other than those `off` and `on` is running.
+async fn stack_running(ctx: &Ctx, off: &[Placed], on: &[Placed]) -> bool {
     ctx.seams
         .engine
         .list(&ctx.settings.project)
@@ -80,9 +91,9 @@ async fn stack_running(ctx: &Ctx, would: &Installed) -> bool {
         .is_ok_and(|containers| {
             containers.iter().any(|container| {
                 container.lifecycle == Lifecycle::Running
-                    && !would
-                        .services
+                    && !off
                         .iter()
+                        .chain(on)
                         .any(|placed| placed.service == container.service)
             })
         })

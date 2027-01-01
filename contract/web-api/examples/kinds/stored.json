@@ -451,6 +451,12 @@
         "why": "How far the copy running on this machine has got, and the lock it holds while it runs, so any process can say so whoever started it. It names what is copied and never what the files hold, and the reading goes when the copy ends."
       },
       {
+        "at": "/srv/lemonfiber/plugin-earlier",
+        "secret": true,
+        "what": "the version of each plugin its last update replaced",
+        "why": "What undoing that update puts back: its record, what it shipped, and a copy of the data of each service the update moved to another image, which holds whatever that service kept, credentials included. LEMONFIBER_PLUGIN_UNDO_DAYS says how long it is kept. Removing it leaves those updates with nothing to go back to."
+      },
+      {
         "at": "/srv/lemonfiber/support",
         "secret": false,
         "what": "the support bundles kept for a browser",

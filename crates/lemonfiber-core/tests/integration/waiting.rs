@@ -1,8 +1,8 @@
 //! A wait that says what it is waiting for.
 //!
-//! From here rather than from a `#[cfg(test)]` module for the reason the start
-//! beside it is: the whole path is `async`, and an async path exercised only
-//! in-crate has its coverage counted from the copy that never ran.
+//! From here rather than from a `#[cfg(test)]` module because the whole path is `async`,
+//! and an async path exercised only in-crate has its coverage counted from the copy that
+//! never ran.
 //!
 //! The budget is elapsed in virtual time. A real three-minute wait is not a test
 //! anybody would run, and a shortened one would prove the wait speaks at a length
@@ -11,15 +11,17 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use lemonfiber_core::app::{Command, Containers, Ctx, dispatch, started};
+use lemonfiber_core::app::{Command, Ctx, Outcome, dispatch};
 use lemonfiber_core::config::{Protocols, Settings};
+use lemonfiber_core::error::Problem;
+use lemonfiber_core::model::LifecycleReport;
 use lemonfiber_core::ports::Narrator;
 use lemonfiber_core::ports::docker::{Health, Lifecycle};
 use lemonfiber_fixtures::files::Files;
 use lemonfiber_fixtures::heard::Heard;
 use lemonfiber_fixtures::ports::Following;
 use lemonfiber_fixtures::stack::LIBRARY;
-use lemonfiber_fixtures::support::Reporting;
+use lemonfiber_fixtures::support::{Keyed, Reporting, spoke};
 
 /// The budget a start is given, which is what these waits elapse.
 const PATIENCE: Duration = Duration::from_secs(180);
@@ -27,6 +29,7 @@ const PATIENCE: Duration = Duration::from_secs(180);
 /// A context whose stack answers this way, waiting the budget a real start waits.
 fn ctx(health: Health) -> Ctx {
     lemonfiber_testing::a_context()
+        .runner(Keyed::answering(vec![("rm", Ok(spoke("")))], Ok(spoke(""))))
         .engine(Arc::new(Reporting::holding(
             &LIBRARY,
             Lifecycle::Running,
@@ -50,18 +53,22 @@ fn named(forms: &[&str]) -> Vec<String> {
     forms.iter().map(|form| (*form).to_owned()).collect()
 }
 
+/// What an up of `forms` came to.
+async fn up(ctx: &Ctx, forms: Vec<String>) -> Result<LifecycleReport, Box<Problem>> {
+    match dispatch(Command::Up { forms, offer: None }, ctx).await? {
+        Outcome::Lifecycle(report) => Ok(*report),
+        other => unreachable!("an up answers with its lifecycle report, not {other:?}"),
+    }
+}
+
 /// Start the `library` form and hand back everything the wait said.
 async fn starting(health: Health) -> (Vec<String>, bool) {
     let heard = Arc::new(Heard::default());
     let ctx = ctx(health).with_narrator(Arc::clone(&heard) as Arc<dyn Narrator>);
-    let outcome = started(
-        &ctx,
-        &named(&["library"]),
-        &[],
-        (Some(0), &Containers::default()),
-    )
-    .await;
-    (heard.said(), outcome.is_ok())
+    let outcome = up(&ctx, named(&["library"])).await;
+    let mut said = heard.said();
+    said.retain(|line| line.starts_with("Still starting"));
+    (said, outcome.is_ok())
 }
 
 /// The requirement: a wait long enough to read as a hang says what it is waiting
@@ -179,13 +186,7 @@ async fn a_rehearsal_waits_for_nothing_and_says_nothing_about_waiting() {
 async fn a_wait_nobody_is_listening_to_ends_the_same_way() {
     let ctx = ctx(Health::Starting);
 
-    let refused = started(
-        &ctx,
-        &named(&["library"]),
-        &[],
-        (Some(0), &Containers::default()),
-    )
-    .await;
+    let refused = up(&ctx, named(&["library"])).await;
 
     assert!(refused.is_err(), "the stack never settled");
 }

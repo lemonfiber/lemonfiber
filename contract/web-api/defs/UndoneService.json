@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What undoing an update of a plugin does with what one of its services keeps.",
+  "type": "object",
+  "properties": {
+    "accounts": {
+      "description": "Whether the household's accounts go back with its data: each password, limit and\naccount changed since the update.",
+      "type": "boolean"
+    },
+    "goes_back_to": {
+      "description": "The moment its data goes back to, just before the update. What it stored since is set\naside, and comes back where the undo is undone. Null where its data stays as it is.",
+      "anyOf": [
+        {
+          "$ref": "Instant.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "service": {
+      "description": "The service.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "service",
+    "accounts"
+  ]
+}

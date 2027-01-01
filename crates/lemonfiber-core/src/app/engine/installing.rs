@@ -16,8 +16,7 @@ use crate::app::plugins::Consent;
 use crate::app::plugins::moving_in::{Ran, uninstalled};
 use crate::doctor::Verdict;
 use crate::error::codes::life::{
-    OFFLINE_INSTALL_MOVED, OFFLINE_INSTALL_UNANSWERED, OFFLINE_INSTALL_UNHELD,
-    OFFLINE_INSTALL_UNREAD,
+    OFFLINE_INSTALL_MOVED, OFFLINE_INSTALL_UNHELD, OFFLINE_INSTALL_UNREAD,
 };
 use crate::error::{Problem, Remedy, State};
 use crate::model::LifecycleReport;
@@ -26,11 +25,7 @@ use crate::stack::closure::Plan;
 
 /// Every refusal a start answering what it offers to install may meet, beside the offer
 /// that moved.
-pub const REFUSALS: [crate::error::Code; 3] = [
-    OFFLINE_INSTALL_UNANSWERED,
-    OFFLINE_INSTALL_UNHELD,
-    OFFLINE_INSTALL_UNREAD,
-];
+pub const REFUSALS: [crate::error::Code; 2] = [OFFLINE_INSTALL_UNHELD, OFFLINE_INSTALL_UNREAD];
 
 /// An install of a part the bundle installs that a start offers, by the plugin and the
 /// offer its install reads as.
@@ -277,6 +272,7 @@ pub(crate) async fn pending(ctx: &Ctx, forms: &[String]) -> Option<Offline> {
 /// where an approval is missing or stray, where one refuses, and where one does not hold.
 pub(crate) async fn answer(
     ctx: &Ctx,
+    claim: &super::Claim,
     offline: Offline,
     answered: Option<&str>,
     approved: &[String],
@@ -304,7 +300,8 @@ pub(crate) async fn answer(
             approved: one.approvals.clone(),
             ..Consent::default()
         };
-        let installs = crate::app::plugins::from_this_build(ctx, &one.plugin, consent).await?;
+        let installs =
+            crate::app::plugins::from_this_build(ctx, claim, &one.plugin, consent).await?;
         match installs.install {
             Some(install) if install.recorded => {
                 brought.unsettled = installs.unsettled;
@@ -322,7 +319,7 @@ pub(crate) async fn answer(
             install => {
                 let why = install
                     .as_ref()
-                    .map(|install| held_back(&install.proofs, install.verified.as_ref()))
+                    .map(|install| shortfalls(&install.proofs, install.verified.as_ref()))
                     .unwrap_or_default();
                 let quoted = install.iter().flat_map(|install| quoted(&install.proofs));
                 return Err(Box::new(unheld(&one.plugin, &why).quoting(quoted)));
@@ -408,24 +405,6 @@ pub fn unstarted(action: &str, plan: Plan, offline: Offline) -> LifecycleReport 
     }
 }
 
-/// A start that would install a part and was given no yes to it.
-#[must_use]
-pub(crate) fn unanswered(offline: &Offline) -> Problem {
-    if offline.offer.is_none() {
-        return unread(offline);
-    }
-    Problem::new(
-        OFFLINE_INSTALL_UNANSWERED,
-        format!(
-            "Starting this installs {} from this build, and nobody agreed to it",
-            plugins(offline)
-        ),
-        "Nothing of the form was written or started.",
-        Remedy::new("Rehearse the start, and answer the install it offers"),
-    )
-    .in_state(State::Guided)
-}
-
 /// A start answering an offer that is not the one standing now.
 fn moved(answered: &str, standing: &str, offline: &Offline) -> Problem {
     Problem::new(
@@ -492,8 +471,9 @@ fn quoted(proofs: &[Proving]) -> impl Iterator<Item = String> + '_ {
 }
 
 /// Every proof among `proofs` that failed or could not be run, and every check `verified`
-/// says the install broke.
-fn held_back(proofs: &[Proving], verified: Option<&Verification>) -> Vec<String> {
+/// says was broken, what went wrong first: a sentence after `credentials.` and a colon reads
+/// as a setting, and loses its first word to what withholds one.
+pub(crate) fn shortfalls(proofs: &[Proving], verified: Option<&Verification>) -> Vec<String> {
     let proofs = proofs.iter().filter_map(|one| match &one.came_to {
         Some(ProofVerdict::Failed { faults }) => {
             Some(format!("{}: {}", one.proof, faults.join(", ")))
@@ -506,9 +486,9 @@ fn held_back(proofs: &[Proving], verified: Option<&Verification>) -> Vec<String>
         .flat_map(|verified| &verified.broke)
         .map(|broke| match &broke.now.verdict {
             Verdict::Fail(why) | Verdict::Warn(why) => {
-                format!("{}: {}", broke.now.check, why.summary)
+                format!("{} ({})", why.summary, broke.now.check)
             }
-            _ => format!("{}: {}", broke.now.check, broke.now.title),
+            _ => format!("{} ({})", broke.now.title, broke.now.check),
         });
     proofs.chain(checks).collect()
 }
@@ -523,11 +503,6 @@ pub(crate) fn plugins(offline: &Offline) -> String {
         .collect::<Vec<_>>()
         .join(", ")
 }
-
-mod waiting;
-#[cfg(test)]
-pub(crate) use waiting::left_out;
-pub(crate) use waiting::without_waiting;
 
 #[cfg(test)]
 mod tests;

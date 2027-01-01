@@ -212,7 +212,11 @@ fn a_part_chosen_a_reset_and_an_undo_reach_a_key_without_the_lines_they_quote() 
 
     assert_unquoted(&Outcome::Substitution(chosen), 3);
     assert_unquoted(&Outcome::Reset(reset), 2);
-    assert_unquoted(&Outcome::Undo(reversal()), 1);
+    let undone = Reversal {
+        unsettled: left().0,
+        ..reversal()
+    };
+    assert_unquoted(&Outcome::Undo(undone), 2);
 }
 
 /// An install with a proof and a reversal, each quoting a line.
@@ -255,6 +259,7 @@ fn a_plugins_answer_reaches_a_key_without_the_lines_it_quotes() {
             interrupts: Vec::new(),
             went_back: reversal(),
             install: an_install(),
+            steps: Vec::new(),
             reshipped: Vec::new(),
             stopped: None,
             restored: None,

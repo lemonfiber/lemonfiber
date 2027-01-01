@@ -325,6 +325,12 @@ pub enum Failure {
     },
 }
 
+impl From<Failure> for Box<Problem> {
+    fn from(why: Failure) -> Self {
+        Self::new(why.problem())
+    }
+}
+
 impl Diagnose for Failure {
     fn problem(&self) -> Problem {
         match self {

@@ -175,6 +175,24 @@ fn a_record_with_no_capture_still_says_where_to_go() {
     );
 }
 
+/// An update of a plugin whose earlier version is not kept names both versions, and what
+/// would take it back.
+#[test]
+fn an_update_of_a_plugin_is_refused_here_with_what_takes_it_back() {
+    let mut change = pinned("1.2.0", "1.3.0");
+    change.kind = Kind::Updated {
+        previous: "1.2.0".to_owned(),
+        current: "1.3.0".to_owned(),
+    };
+    let read = standing(&change, &[], &holding(&[]), &unread);
+    assert_eq!(read.reversal, Reversal::None);
+    assert!(read.refusal.is_some_and(|refusal| {
+        refusal.because.contains("1.2.0")
+            && refusal.because.contains("1.3.0")
+            && refusal.instead.is_some()
+    }));
+}
+
 #[test]
 fn a_setting_still_holding_what_the_change_left_goes_back_whole() {
     let change = set("reconfigure", "PUID", Some("1000"), "1001");

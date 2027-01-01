@@ -258,7 +258,7 @@ pub struct Service {
     #[serde(default)]
     pub accounts_in: Vec<String>,
     /// The host outside the stack that holds the accounts it answers `identity.source@1` for,
-    /// a DNS name; left out where its plugin's own data holds them.
+    /// a DNS name its `reaches` names too; left out where its plugin's own data holds them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub accounts_at: Option<String>,
     /// Where inside its container the pictures its page shows are served from.

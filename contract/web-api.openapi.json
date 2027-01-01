@@ -326,7 +326,7 @@
             "type": "object"
           },
           {
-            "description": "Pin a service back to the version it was standing on.\n\nThe one reversal nothing in this product carries out. Which version runs is\ndecided by the materialised stack and by what Compose was told to start, and\na reversal of settings and files reaches neither — so this is worked out,\nreported, and left for the operator rather than attempted.",
+            "description": "Put a service or a plugin back to the version it was standing on.\n\nA plugin's update goes back this way, with the data of each service it moved to\nanother image. A service of the stack itself does not: the newer version has\nopened its data, so this is worked out, reported, and left for the operator.",
             "properties": {
               "current": {
                 "description": "The version this run moved it to, which has to still be the one running\nfor putting the old one back to be putting anything back.",
@@ -3244,6 +3244,17 @@
           "target": {
             "description": "What it was made to.",
             "type": "string"
+          },
+          "update": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UndoneUpdate"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What undoing it does, where it is an update of a plugin whose earlier version is kept."
           }
         },
         "required": [
@@ -18006,6 +18017,13 @@
             ],
             "description": "Where the update did not hold, what putting the version it replaced back came\nto. Absent on a rehearsal and on an update that held."
           },
+          "steps": {
+            "description": "Each service whose data the new version may migrate, with whether the update can be\nundone, until when and what that sets aside, or what leads back instead.",
+            "items": {
+              "$ref": "#/components/schemas/UpdateChange"
+            },
+            "type": "array"
+          },
           "stopped": {
             "description": "What stopped the new version before its proofs could be asked, where something\ndid: a write that would not land, a container that would not start, or a record\nthat could not be written. A proof or a check that did not hold is in `install`.",
             "type": [
@@ -20620,11 +20638,37 @@
           "scope": {
             "$ref": "#/components/schemas/Scope",
             "description": "What was restored."
+          },
+          "set_aside": {
+            "description": "What each plugin update that was cut off before a restore of everything kept, moved out\nof the way.",
+            "items": {
+              "$ref": "#/components/schemas/RestoreSetAside"
+            },
+            "type": "array"
           }
         },
         "required": [
           "scope",
-          "from_version"
+          "from_version",
+          "set_aside"
+        ],
+        "type": "object"
+      },
+      "RestoreSetAside": {
+        "description": "What an update that was cut off kept, moved out of the way by a restore of everything.",
+        "properties": {
+          "at": {
+            "description": "The directory it is in now, which nothing reads and nothing takes away.",
+            "type": "string"
+          },
+          "plugin": {
+            "description": "The plugin whose update it was.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "plugin",
+          "at"
         ],
         "type": "object"
       },
@@ -28187,12 +28231,97 @@
               "$ref": "#/components/schemas/Undo"
             },
             "type": "array"
+          },
+          "unsettled": {
+            "description": "Each step that follows putting these changes back and did not come through.",
+            "items": {
+              "$ref": "#/components/schemas/Unsettled"
+            },
+            "type": "array"
+          },
+          "update": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UndoneUpdate"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What putting an update of a plugin back does with its versions and its data, where\nthat is what was put back."
+          },
+          "watched": {
+            "description": "What is said of each monitor the outside watcher lost to it, its history with it, or\nwould lose on a rehearsal, or why it kept one back. Absent where it lost none.",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
           "reversed",
           "left",
           "rehearsed"
+        ],
+        "type": "object"
+      },
+      "UndoneService": {
+        "description": "What undoing an update of a plugin does with what one of its services keeps.",
+        "properties": {
+          "accounts": {
+            "description": "Whether the household's accounts go back with its data: each password, limit and\naccount changed since the update.",
+            "type": "boolean"
+          },
+          "goes_back_to": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Instant"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The moment its data goes back to, just before the update. What it stored since is set\naside, and comes back where the undo is undone. Null where its data stays as it is."
+          },
+          "service": {
+            "description": "The service.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "service",
+          "accounts"
+        ],
+        "type": "object"
+      },
+      "UndoneUpdate": {
+        "description": "An update of a plugin that can be undone, or was: the versions it goes between, and what\nbecomes of the data of each service.",
+        "properties": {
+          "from": {
+            "description": "The version it goes back from.",
+            "type": "string"
+          },
+          "plugin": {
+            "description": "The plugin.",
+            "type": "string"
+          },
+          "services": {
+            "description": "Every service of the version it goes back to, in the order that version declares them.",
+            "items": {
+              "$ref": "#/components/schemas/UndoneService"
+            },
+            "type": "array"
+          },
+          "to": {
+            "description": "The version it goes back to.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "plugin",
+          "from",
+          "to",
+          "services"
         ],
         "type": "object"
       },

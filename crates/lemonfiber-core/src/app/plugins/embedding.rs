@@ -10,55 +10,92 @@ use std::path::{Path, PathBuf};
 use futures_util::future::BoxFuture;
 use lemonfiber_bundled::{PINNED, Pinned, Stage};
 
-use super::{Consent, Errand, Installs, Register, fetching};
+use super::{Consent, Errand, Installs, Register, fetching, holding};
 use crate::app::Ctx;
+use crate::app::engine::Claim;
 use crate::error::{Diagnose as _, Problem};
 
 /// One part's act within a larger one, its type kept from the larger one's.
-type Acting<'a> = BoxFuture<'a, Result<Installs, Box<Problem>>>;
+pub(crate) type Acting<'a> = BoxFuture<'a, Result<Installs, Box<Problem>>>;
 
 /// Install the plugin `plugin` the bundle installs from the tree this build carries,
-/// answering `consent`, with no guard moved beside it: without its offer, the reading
-/// that names it.
+/// answering `consent`, for an act that holds the stack, with no guard moved beside it:
+/// without its offer, the reading that names it.
 ///
 /// # Errors
 ///
 /// Every refusal an install makes.
-pub(crate) async fn from_this_build(
-    ctx: &Ctx,
-    plugin: &str,
+pub(crate) fn from_this_build<'a>(
+    ctx: &'a Ctx,
+    claim: &'a Claim,
+    plugin: &'a str,
     consent: Consent,
-) -> Result<Installs, Box<Problem>> {
-    let ctx = ctx.clone().in_parts();
-    let asked = super::Asked::Install {
-        source: crate::plugin::Source::Name(plugin.to_owned()),
-        signers: Vec::new(),
-        consent,
-    };
-    let acting: Acting<'_> = Box::pin(super::unguarded(&ctx, &asked));
-    acting.await
+) -> Acting<'a> {
+    let errand = Errand::Install { signers: &[] };
+    Box::pin(async move { over(ctx, Some(claim), plugin, errand, &consent).await })
 }
 
-/// Update the installed plugin `plugin` to the tree this build carries of it, answering
-/// `consent`, with no guard moved beside it: without its offer, the reading that names it.
+/// Update the installed plugin `plugin` to the tree this build carries of it, as
+/// [`from_this_build`] installs it.
 ///
 /// # Errors
 ///
 /// Every refusal an update makes.
-pub(crate) async fn updated_from_this_build(
-    ctx: &Ctx,
-    plugin: &str,
+pub(crate) fn updated_from_this_build<'a>(
+    ctx: &'a Ctx,
+    claim: &'a Claim,
+    plugin: &'a str,
     consent: Consent,
-) -> Result<Installs, Box<Problem>> {
-    let ctx = ctx.clone().in_parts();
-    let asked = super::Asked::Update {
-        plugin: plugin.to_owned(),
-        source: crate::plugin::Source::Name(plugin.to_owned()),
-        signers: Vec::new(),
-        consent,
+) -> Acting<'a> {
+    let errand = Errand::Update {
+        plugin,
+        signers: &[],
     };
-    let acting: Acting<'_> = Box::pin(super::unguarded(&ctx, &asked));
-    acting.await
+    Box::pin(async move { over(ctx, Some(claim), plugin, errand, &consent).await })
+}
+
+/// What installing `plugin` from the tree this build carries of it, or updating it to that
+/// where `updating`, reads as. Nothing is acted on.
+///
+/// # Errors
+///
+/// Every refusal the reading of an install or an update makes.
+pub(crate) fn read_from_this_build<'a>(
+    ctx: &'a Ctx,
+    plugin: &'a str,
+    updating: bool,
+) -> Acting<'a> {
+    let errand = if updating {
+        Errand::Update {
+            plugin,
+            signers: &[],
+        }
+    } else {
+        Errand::Install { signers: &[] }
+    };
+    Box::pin(async move { over(ctx, None, plugin, errand, &Consent::default()).await })
+}
+
+/// Carry `errand` out over the tree this build carries of `plugin`, under `claim` where it
+/// acts.
+///
+/// # Errors
+///
+/// Where this build carries none, where the record cannot be read, and every refusal the
+/// errand makes.
+async fn over(
+    ctx: &Ctx,
+    claim: Option<&Claim>,
+    plugin: &str,
+    errand: Errand<'_>,
+    consent: &Consent,
+) -> Result<Installs, Box<Problem>> {
+    let held = super::read(ctx)?;
+    let Some(pinned) = pinned(plugin) else {
+        return Err(Box::new(super::cataloguing::not_catalogued(plugin)));
+    };
+    let ctx = ctx.clone().in_parts();
+    embedded(&ctx, held, pinned, (errand, claim), consent).await
 }
 
 /// What installing the plugin `plugin` the bundle installs from the tree this build
@@ -99,7 +136,8 @@ fn installed_among<'a>(pins: &'a [Pinned], id: &str) -> Option<&'a Pinned> {
 }
 
 /// Carry an errand out over `pinned`'s tree, written where a fetch would have checked it
-/// out and removed again afterwards.
+/// out and removed again afterwards; under the claim beside it, where the act it is part of
+/// holds the stack.
 ///
 /// # Errors
 ///
@@ -109,7 +147,7 @@ pub(super) async fn embedded(
     ctx: &Ctx,
     held: Register,
     pinned: &Pinned,
-    errand: Errand<'_>,
+    (errand, claim): (Errand<'_>, Option<&Claim>),
     consent: &Consent,
 ) -> Result<Installs, Box<Problem>> {
     let Some(into) = fetching::checkout(ctx, pinned.revision) else {
@@ -130,7 +168,12 @@ pub(super) async fn embedded(
         vouched: None,
         pinned: Some(keys.as_slice()),
     };
-    let result = super::carried(ctx, held, &into, Some(&from), errand, consent).await;
+    let result = match claim {
+        Some(claim) => {
+            holding::under(ctx, claim, held, (&into, Some(&from)), errand, consent).await
+        }
+        None => holding::carried(ctx, held, &into, Some(&from), errand, consent).await,
+    };
     taken_away(&into, &outermost);
     result
 }

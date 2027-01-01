@@ -19,7 +19,7 @@ use std::sync::Arc;
 use common::stack::project;
 
 use crate::common;
-use lemonfiber_core::app::{Command, Containers, Ctx, Outcome, dispatch, started};
+use lemonfiber_core::app::{Command, Ctx, Outcome, dispatch};
 use lemonfiber_core::config::{Protocols, Settings};
 use lemonfiber_core::model::{FrontDoorReport, LifecycleReport};
 use lemonfiber_core::ports::docker::{Health, Lifecycle};
@@ -27,7 +27,7 @@ use lemonfiber_core::stack::Source;
 use lemonfiber_fixtures::files::Files;
 use lemonfiber_fixtures::ports::{Bound, Renamed};
 use lemonfiber_fixtures::pulled::Pulled;
-use lemonfiber_fixtures::support::Reporting;
+use lemonfiber_fixtures::support::{Keyed, Reporting, refused, spoke};
 use lemonfiber_ports::network::Site;
 
 /// A context over the stack this repository carries, asking the given seam what this
@@ -41,6 +41,10 @@ use lemonfiber_ports::network::Site;
 /// answer to mean anything.
 fn over(site: Arc<dyn Site>) -> Ctx {
     lemonfiber_testing::a_context()
+        .runner(Keyed::answering(
+            vec![("rm", Ok(spoke(""))), ("pull", Ok(spoke("")))],
+            Ok(refused("it was not started")),
+        ))
         .engine(Arc::new(Reporting::holding(
             &["seerr", "jellyfin"],
             Lifecycle::Running,
@@ -79,11 +83,16 @@ fn publisher() -> (String, u16) {
 
 /// What a start would run into, or the reason it could not be asked.
 ///
-/// The status says the command failed, so nothing is waited on: what is under test is
+/// The command fails, so nothing is waited on: what is under test is
 /// settled before anything is spawned, and waiting would only add a minute to it.
 async fn lifecycle(ctx: &Ctx) -> Result<LifecycleReport, String> {
-    match started(ctx, &[], &[], (Some(1), &Containers::default())).await {
-        Ok(report) => Ok(report),
+    let up = Command::Up {
+        forms: Vec::new(),
+        offer: None,
+    };
+    match dispatch(up, ctx).await {
+        Ok(Outcome::Lifecycle(report)) => Ok(*report),
+        Ok(other) => Err(format!("{other:?}")),
         Err(problem) => Err(problem.summary.clone()),
     }
 }

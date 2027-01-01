@@ -1,25 +1,17 @@
 //! The reads that arrive over time rather than all at once.
 //!
-//! Logs, a pull and a start produce their output as they go, so none is a value that
-//! comes back from a command — they stream, and a caller gets a receiver rather than a
-//! report. Kept apart from the engine work beside them because the shape of the answer
-//! is different: everything else there runs a thing and then says what happened.
-//!
-//! A start is the odd one, because it is both: Compose narrates while it works *and*
-//! there is a report at the end. So it is two calls rather than one — the stream, then
-//! the report — and both settle what they are about through the same [`super::readied`]
-//! the waited-on path uses, so a streamed start and a buffered one cannot disagree
-//! about which services a form holds.
+//! Logs and a pull produce their output as they go, so neither is a value that comes back
+//! from a command: they stream, and a caller gets a receiver rather than a report. Kept
+//! apart from the engine work beside them because the shape of the answer is different:
+//! everything else there runs a thing and then says what happened.
 
 mod hiding;
 
 use tokio::sync::mpsc::Receiver;
 
-use super::recreated::Containers;
-use super::{Ctx, compose, fell_short_into, readied, settled_into};
+use super::{Ctx, compose};
 use crate::app::ReadingLogs;
 use crate::error::{Diagnose, Problem};
-use crate::model::LifecycleReport;
 use crate::ports::docker::{LogLine, LogQuery};
 use crate::ports::process::{Failure, Output, Progress};
 use crate::stack::closure::resolve;
@@ -171,156 +163,6 @@ pub async fn pull_progress(
         .stream(&command)
         .await
         .map_err(|err| Box::new(err.problem()))
-}
-
-/// Start these forms, streaming what Compose says as it says it.
-///
-/// A start is minutes of silence otherwise. Compose narrates pulling an image,
-/// creating a network and starting each container, and a surface that swallowed all
-/// of it and printed a summary at the end would be hiding the only evidence there is
-/// that anything is happening — on the one command where the operator has most reason
-/// to wonder whether it has hung.
-///
-/// The images come down here too, where a start needs any: Compose pulls what is
-/// missing before it starts anything, and that is the part that takes the minutes.
-///
-/// A start of whole forms answers what it offers to install with `agreed` first, as the
-/// waited-on path does, and writes and starts nothing where it answers none.
-///
-/// Answers the stream with each service's container as it stood before the start ran,
-/// which [`started`] is handed to wait for every one created again.
-///
-/// # Errors
-///
-/// Returns the [`Problem`] a surface should render when the stack cannot be resolved,
-/// an install it offers is not answered, moved or does not hold, or the program cannot
-/// be spawned.
-pub async fn start_progress(
-    ctx: &Ctx,
-    forms: &[String],
-    services: &[String],
-    agreed: Option<&super::InstallsAgreed>,
-) -> Result<(Receiver<Progress>, Containers), Box<Problem>> {
-    let action = aimed(services);
-    let mut installed = super::installing::Brought::default();
-    if matches!(action, Action::Up)
-        && !ctx.dry_run
-        && let Some(offline) = Box::pin(super::installing::pending(ctx, forms)).await
-    {
-        Box::pin(readied(&ctx.clone().rehearsing(), forms, &action, false)).await?;
-        let (offer, approved) = super::installing::answering(agreed);
-        if offer.is_some() {
-            super::unheld::refused(ctx, forms, &action, &offline.coming).await?;
-        }
-        match Box::pin(super::installing::answer(ctx, offline, offer, approved)).await? {
-            super::installing::Answered::Unanswered(offline) => {
-                return Err(Box::new(super::installing::unanswered(&offline)));
-            }
-            super::installing::Answered::Installed(one) => installed = one,
-        }
-    }
-    if installed.services.is_empty() {
-        super::unheld::refused(ctx, forms, &action, &[]).await?;
-    }
-    let super::Readied {
-        manifest,
-        command,
-        report,
-        sweep,
-        copies,
-        renewal,
-        addressed,
-        ..
-    } = readied(ctx, forms, &action, false).await?;
-    // Refused where the data location is not there, after waiting for it. The
-    // waited-on path asks the same thing at the same point, for the reason the
-    // minting below is done on both: a start that went one way and not the other
-    // would leave the one an operator actually types unguarded.
-    super::grounded::grounded(ctx, &action).await?;
-    sweep.taken_away(ctx).await;
-    copies.made(ctx).await?;
-    crate::screening::door::made_before_start(ctx, &manifest);
-    crate::seed::run::encrypting::made_before_start(ctx, &manifest);
-    crate::certificate::declared::made_before_start(ctx, &manifest)?;
-    // Let go of what this start addresses, as the waited-on path does: a service that
-    // falls over on the way up fell over, whoever stopped it last.
-    super::before(ctx, &action, &addressed)?;
-    let held = renewal
-        .carried_out(ctx)
-        .await?
-        .installing(&installed.services)
-        .leaving(crate::seed::run::Followed {
-            unsettled: crate::seed::run::left(installed.unsettled, report.guards.iter()),
-            watched: crate::seed::run::lost(installed.watched, report.guards.iter()),
-        });
-    let progress = ctx
-        .seams
-        .runner
-        .stream(&command)
-        .await
-        .map_err(|err| Box::new(err.problem()))?;
-    Ok((progress, held))
-}
-
-/// What a start came to, once its command has run and its services have settled.
-///
-/// The other half of [`start_progress`]: the stream says what happened as it happened,
-/// and this says what it amounts to. Resolving a second time costs nothing — it reads
-/// the manifest and no further — and it keeps the report identical to the one the
-/// waited-on path builds rather than a second assembly of the same fields.
-///
-/// Waits for the services to become usable, because "started" that means "a process
-/// exists" is a claim the operator will disprove by opening a browser, and then for each
-/// whose container is another than `before` held to answer.
-///
-/// # Errors
-///
-/// Returns the [`Problem`] a surface should render when the stack cannot be resolved
-/// or the engine cannot be reached while waiting.
-pub async fn started(
-    ctx: &Ctx,
-    forms: &[String],
-    services: &[String],
-    (status, before): (Option<i32>, &Containers),
-) -> Result<LifecycleReport, Box<Problem>> {
-    let action = aimed(services);
-    let super::Readied {
-        manifest,
-        mut report,
-        addressed,
-        ..
-    } = readied(ctx, forms, &action, false).await?;
-    report.status = status;
-    let earlier = before.followed().clone();
-    report.unsettled = crate::seed::run::left(earlier.unsettled, report.guards.iter());
-    report.watched = crate::seed::run::lost(earlier.watched, report.guards.iter());
-    // The waited-on path writes the same record at the same point. A start that went
-    // one way and not the other would leave the next boot bringing back whatever the
-    // last start through the *other* path named, which is worse than nothing.
-    report.narrowed = super::super::autostart::narrowed(ctx, &action, forms, &report);
-    super::super::autostart::noted(ctx, &action, forms, &report);
-    super::super::scheduled::started(ctx, &action, &report);
-    if status == Some(0) {
-        settled_into(ctx, &manifest, &mut report, (&action, &addressed, before)).await?;
-    } else {
-        fell_short_into(ctx, &manifest, &mut report, &addressed).await;
-        report.first = super::first::started(ctx, before, &addressed).await;
-    }
-    report.outside_fence = super::super::project::outside::left_outside(ctx, &manifest).await;
-    Ok(report)
-}
-
-/// What a start is aimed at: the named services, or everything the plan holds.
-///
-/// Naming none is not a narrower request that happens to be empty — it is the whole
-/// plan, which is a different Compose invocation rather than the same one with no
-/// arguments.
-fn aimed(services: &[String]) -> Action {
-    if services.is_empty() {
-        Action::Up
-    } else {
-        Action::Start(services.to_vec())
-    }
 }
 
 /// What Compose writes while it pulls an image, in every line of a start that is about

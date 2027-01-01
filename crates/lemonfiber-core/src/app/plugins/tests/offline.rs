@@ -189,21 +189,6 @@ async fn a_part_that_has_run_here_is_offered_a_move_and_no_install() {
     assert!(no_offer(&real) && started(&serving), "{real:?}");
 }
 
-/// A streamed start answering no install it offers is refused before anything runs.
-#[tokio::test]
-async fn a_streamed_start_answering_nothing_is_refused() {
-    let serving = watching();
-    let ctx = fresh("offline-streamed", &serving);
-
-    let opened = crate::app::start_progress(&ctx, &library(), &[], None).await;
-
-    assert_eq!(
-        opened.err().map(|problem| problem.code),
-        Some(crate::error::codes::life::OFFLINE_INSTALL_UNANSWERED)
-    );
-    assert!(!started(&serving));
-}
-
 /// Whether the whole form was brought up: a start naming no service, as a start of
 /// forms is, rather than one naming a plugin's own.
 fn brought_the_form_up(serving: &Serving) -> bool {
@@ -344,39 +329,6 @@ async fn a_directory_there_before_a_failed_install_is_left_with_what_it_holds() 
     );
 }
 
-/// A streamed start answering the offer standing now installs the part from this build
-/// and then streams the start of the form.
-#[tokio::test]
-async fn a_streamed_start_answering_the_offer_installs_and_starts() {
-    let serving = watching();
-    let ctx = fresh("offline-streamed-answered", &serving);
-    let offer = up(&ctx, None).await.ok().and_then(yes);
-    assert!(offer.is_some());
-
-    let opened = crate::app::start_progress(&ctx, &library(), &[], offer.as_ref()).await;
-
-    assert!(opened.is_ok(), "{:?}", opened.err());
-    assert_eq!(counted(reading(&ctx).await), Some(1));
-    assert!(brought_the_form_up(&serving));
-}
-
-/// A streamed start of named services offers no install and answers none: it installs
-/// nothing and starts what it names.
-#[tokio::test]
-async fn a_streamed_start_of_named_services_installs_nothing() {
-    let serving = watching();
-    let ctx = fresh("offline-streamed-named", &serving);
-
-    let opened =
-        crate::app::start_progress(&ctx, &library(), &["navidrome".to_owned()], None).await;
-
-    assert!(opened.is_ok(), "{:?}", opened.err());
-    assert_eq!(counted(reading(&ctx).await), Some(0));
-    assert!(serving.ran().iter().any(|argv| {
-        argv.iter().any(|word| word == "up") && argv.iter().any(|word| word == "navidrome")
-    }));
-}
-
 /// Puts something in the way of every install's tree, so none can be read.
 fn unreadable(ctx: &Ctx) {
     let data = crate::app::targets::layout(ctx).map(|paths| paths.data_dir().to_path_buf());
@@ -422,9 +374,9 @@ async fn an_up_whose_install_could_not_be_read_offers_no_yes_and_says_why() {
     assert_eq!(counted(reading(&ctx).await), Some(0));
 }
 
-/// A switch and a streamed start hold an install that could not be read as an up does.
+/// A switch holds an install that could not be read as an up does.
 #[tokio::test]
-async fn a_switch_and_a_streamed_start_refuse_a_yes_no_offer_stands_for() {
+async fn a_switch_refuses_a_yes_no_offer_stands_for() {
     let serving = watching();
     let ctx = fresh("offline-no-yes-either", &serving);
     unreadable(&ctx);
@@ -436,12 +388,6 @@ async fn a_switch_and_a_streamed_start_refuse_a_yes_no_offer_stands_for() {
         .err();
     assert_eq!(
         refused.map(|problem| problem.code),
-        Some(crate::error::codes::life::OFFLINE_INSTALL_UNREAD)
-    );
-
-    let opened = crate::app::start_progress(&ctx, &library(), &[], None).await;
-    assert_eq!(
-        opened.err().map(|problem| problem.code),
         Some(crate::error::codes::life::OFFLINE_INSTALL_UNREAD)
     );
     assert!(!started(&serving));
@@ -519,9 +465,9 @@ async fn a_boot_starts_all_but_the_part_waiting() {
     let serving = watching();
     let ctx = fresh("offline-boot", &serving);
 
-    let waiting = crate::app::engine::without_waiting(&ctx, &library()).await;
+    let waiting = crate::app::engine::without_waiting(&ctx, &library(), &[]).await;
 
-    let Ok(Some((started, offline))) = waiting else {
+    let Ok(Some((started, Some(offline)))) = waiting else {
         unreachable!("a part waits for its install: {waiting:?}");
     };
     assert!(offline.installs.iter().all(|one| one.plugin == PART));
@@ -566,7 +512,7 @@ async fn a_boot_leaves_nothing_out_where_nothing_waits() {
     let ctx = fresh("offline-boot-none", &serving);
     ran(&stack_of(&ctx), PART);
 
-    let waiting = crate::app::engine::without_waiting(&ctx, &library()).await;
+    let waiting = crate::app::engine::without_waiting(&ctx, &library(), &[]).await;
 
     assert!(waiting.is_ok_and(|waiting| waiting.is_none()));
 }
@@ -635,11 +581,8 @@ async fn a_start_answering_the_offer_installs_nothing_on_an_engine_that_cannot_h
 
     let upped = up(&ctx, offer.clone()).await.err();
     let switched = switch(&ctx, offer.clone()).await.err();
-    let streamed = crate::app::start_progress(&ctx, &library(), &[], offer.as_ref())
-        .await
-        .err();
 
-    for refused in [upped, switched, streamed] {
+    for refused in [upped, switched] {
         assert_eq!(
             refused.as_ref().map(|problem| problem.code),
             Some(crate::error::codes::stack::FENCE_UNHELD),
@@ -739,7 +682,7 @@ async fn a_start_at_login_beside_a_waiting_install_brings_the_adapters_of_the_re
     let kept = crate::app::plugins::kept_at(&ctx);
     assert!(crate::app::record::keep(kept.as_deref(), &register).is_ok());
 
-    let waiting = crate::app::engine::without_waiting(&ctx, &library()).await;
+    let waiting = crate::app::engine::without_waiting(&ctx, &library(), &[]).await;
 
     let started = waiting
         .ok()

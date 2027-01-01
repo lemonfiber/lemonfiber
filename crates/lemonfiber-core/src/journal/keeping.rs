@@ -5,8 +5,10 @@
 //! changes, which is why it is stated wherever the record is read rather than left for an
 //! operator to discover by looking for a change that is no longer there.
 
-use super::Change;
-use crate::instant::Instant;
+use std::collections::BTreeSet;
+
+use super::{Change, Kind};
+use crate::instant::{DAY, Instant};
 
 /// How many runs of the record are kept.
 ///
@@ -38,26 +40,70 @@ pub fn runs(changes: &[Change]) -> usize {
     seen.len()
 }
 
+/// Which updates of a plugin the bound leaves alone, because they can still be undone.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Held {
+    /// How many days after an update the version it replaced is kept.
+    pub days: u32,
+    /// Every plugin installed, or nothing where that cannot be read, which lets none go.
+    pub installed: Option<BTreeSet<String>>,
+}
+
+impl Held {
+    /// The run of the last update of each plugin still installed whose days are not over at
+    /// the newest of `changes`.
+    fn runs<'a>(&self, changes: &'a [Change]) -> Vec<(&'a str, Instant)> {
+        let newest = changes.iter().map(|change| change.at).max();
+        let mut seen = BTreeSet::new();
+        changes
+            .iter()
+            .rev()
+            .filter(|change| matches!(change.kind, Kind::Updated { .. }))
+            .filter(|change| seen.insert(change.target.as_str()))
+            .filter(|change| {
+                let kept = u64::from(self.days).saturating_mul(DAY);
+                newest.is_some_and(|newest| newest.since(change.at) < kept)
+            })
+            .filter(|change| {
+                let installed = self.installed.as_ref();
+                installed.is_none_or(|installed| installed.contains(&change.target))
+            })
+            .map(run)
+            .collect()
+    }
+}
+
 /// The changes still on record once the bound is applied, oldest first.
 ///
-/// Walked from the newest end, so what survives is the most recent runs whole. A record
-/// already within the bound is returned untouched.
+/// Walked from the newest end, so what survives is the most recent runs whole, and with them
+/// the run of each update `held` names. A record already within the bound is returned
+/// untouched.
 #[must_use]
-pub fn kept(changes: &[Change]) -> &[Change] {
+pub fn kept<'a>(changes: &'a [Change], held: Option<&Held>) -> Vec<&'a Change> {
+    let cut = oldest(changes);
+    let held = held.map_or_else(Vec::new, |held| held.runs(changes));
+    changes
+        .iter()
+        .enumerate()
+        .filter(|(index, change)| *index >= cut || held.contains(&run(change)))
+        .map(|(_, change)| change)
+        .collect()
+}
+
+/// Where the oldest of the runs the bound keeps begins.
+fn oldest(changes: &[Change]) -> usize {
     let mut seen: Vec<(&str, Instant)> = Vec::new();
-    let mut cut = 0;
     for (index, change) in changes.iter().enumerate().rev() {
         let run = run(change);
         if seen.contains(&run) {
             continue;
         }
         if seen.len() == RUNS_KEPT {
-            cut = index + 1;
-            break;
+            return index + 1;
         }
         seen.push(run);
     }
-    changes.get(cut..).unwrap_or_default()
+    0
 }
 
 /// How far back the record goes, as an operator reads it.
@@ -74,8 +120,13 @@ pub fn horizon(changes: &[Change]) -> String {
              holds {held} of them, so nothing has been dropped"
         )
     } else {
+        let updates = if held > RUNS_KEPT {
+            ", and each older update of a plugin that can still be undone"
+        } else {
+            ""
+        };
         format!(
-            "the last {RUNS_KEPT} runs of lemonfiber's own changes; anything older has \
+            "the last {RUNS_KEPT} runs of lemonfiber's own changes{updates}; anything older has \
              been dropped"
         )
     }

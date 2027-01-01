@@ -130,9 +130,7 @@ pub(super) fn step(change: &Change) -> Lines {
         lines.put(format!("    Refused: {}", change.because));
         return lines;
     }
-    if change.irreversible {
-        lines.put(format!("    {}", change.because));
-    }
+    lines.put(format!("    {}", change.because));
     lines
 }
 

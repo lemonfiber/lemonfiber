@@ -396,7 +396,7 @@ async fn a_stack_that_came_back_is_not_started_twice_and_leaves_nothing_to_repor
 async fn a_confirmation_that_could_not_run_files_nothing_against_the_boot() {
     let ctx = a_context().over(nowhere()).build();
 
-    confirmed(&ctx, &super::nothing_started("")).await;
+    confirmed(&ctx, &super::nothing_started(""), None).await;
 
     assert_eq!(
         standing(&ctx),
@@ -731,6 +731,17 @@ async fn a_rehearsal_is_told_nothing_because_being_told_is_a_change() {
     reported(&ctx).await;
 
     assert!(heard.said().is_empty(), "marking one delivered is a write");
+}
+
+/// A start with nothing but what waits says what each waits for.
+#[test]
+fn a_start_whose_every_part_waits_names_each() {
+    let said = super::all_waits(None, &["komga".to_owned(), "komga-adapter".to_owned()]);
+
+    assert_eq!(
+        said,
+        "an update that was cut off holds back komga, komga-adapter"
+    );
 }
 
 /// A machine switched from one form to another comes back in the one it was switched to.

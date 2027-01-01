@@ -20,7 +20,7 @@ use crate::settings::restarting::Unrestarted;
 
 use super::Refused;
 use crate::app::Ctx;
-use crate::app::plugins::guarding::{rehearsed, taken};
+use crate::app::plugins::guarding::{rehearsed, taken_alone};
 use crate::error::Diagnose;
 use crate::error::codes::wire::{
     ALREADY_FILLS, CANNOT_FILL, CHOICE_UNWRITABLE, MEDIA_SHARED, NO_SUCH_FILLER, UNREASONABLE,
@@ -208,7 +208,7 @@ async fn substituting(
         .map_err(crate::app::plugins::diagnosed)?;
 
     let unran = carried_out(ctx, &stack, &substitution).await;
-    Ok(reading(true, unran, taken(ctx, &manifest).await))
+    Ok(reading(true, unran, taken_alone(ctx, &manifest).await))
 }
 
 /// Each running service that choosing as `chosen` does stops and starts again beside those

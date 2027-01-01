@@ -443,7 +443,7 @@ async fn a_refused_administrators_password_is_asked_about_again_only_where_someb
     }
     let page = ctx.clone().by_itself();
 
-    for (asking, asked_in_all) in [(&page, 1), (&page, 1), (&ctx, 2), (&page, 2)] {
+    for (asking, asked_in_all) in [(&page, 2), (&page, 2), (&ctx, 3), (&page, 3)] {
         for manifest in &manifests {
             let found = super::administrator(asking, manifest).run().await;
             assert!(
@@ -471,6 +471,6 @@ async fn a_refused_administrators_password_is_asked_about_again_only_where_someb
                 if matches!(one.verdict, crate::doctor::Verdict::Fail(_))),
             "{found:?}"
         );
-        assert_eq!(http.requests().len(), 2, "neither is asked about again");
+        assert_eq!(http.requests().len(), 3, "neither is asked about again");
     }
 }

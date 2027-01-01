@@ -9,8 +9,8 @@
 
 use crate::config::store::is_secret;
 use crate::journal::{Change, Kind, horizon};
-use crate::model::{ChangeReport, HistoryReport};
-use crate::rollback::{standing, together};
+use crate::model::{ChangeReport, HistoryReport, UndoneUpdate};
+use crate::rollback::{Standing, standing, together};
 
 use super::Ctx;
 
@@ -49,13 +49,19 @@ pub fn history(ctx: &Ctx) -> Result<HistoryReport, Box<crate::error::Problem>> {
         .enumerate()
         .map(|(at, change)| {
             let later = changes.get(at + 1..).unwrap_or_default();
-            told(
-                change,
-                super::recover::unseedable(ctx, changes, change)
-                    .unwrap_or_else(|| standing(change, later, &holds, &reads)),
-                together(changes, &change.operation, change.at).len(),
-                &withdrawn,
-            )
+            let update = super::plugins::going_back::undoable(ctx, changes, change);
+            let judged = super::recover::unseedable(ctx, changes, change)
+                .or_else(|| update.as_ref().map(kept_version))
+                .unwrap_or_else(|| standing(change, later, &holds, &reads));
+            ChangeReport {
+                update,
+                ..told(
+                    change,
+                    judged,
+                    together(changes, &change.operation, change.at).len(),
+                    &withdrawn,
+                )
+            }
         })
         .collect();
     read.reverse();
@@ -64,6 +70,12 @@ pub fn history(ctx: &Ctx) -> Result<HistoryReport, Box<crate::error::Problem>> {
         changes: read,
         horizon: horizon(changes),
     })
+}
+
+/// How far an update of a plugin whose earlier version is kept goes back: with the data each
+/// service had, and without what it stored since.
+fn kept_version(update: &UndoneUpdate) -> Standing {
+    Standing::partly(&update.said().join("; "), None)
 }
 
 /// One change, as an operator reads it.
@@ -79,7 +91,7 @@ pub fn history(ctx: &Ctx) -> Result<HistoryReport, Box<crate::error::Problem>> {
 /// `withdrawn` names each ask already taken back, whose undoing deletes nothing more.
 fn told(
     change: &Change,
-    standing: crate::rollback::Standing,
+    standing: Standing,
     alongside: usize,
     withdrawn: &[String],
 ) -> ChangeReport {
@@ -95,6 +107,7 @@ fn told(
         reversal: standing.reversal,
         because,
         instead,
+        update: None,
         alongside,
         deletes_files: matches!(&change.kind, Kind::Asked { whole: true, kept, .. }
             if !withdrawn.contains(kept)),
@@ -119,22 +132,26 @@ fn cleared(name: &str, default: Option<&crate::model::SettingDefault>) -> String
     }
 }
 
+/// A variable of the environment file written as `current` over `previous`, whose values are
+/// not said where it is a secret.
+fn written(key: &str, previous: Option<&str>, current: &str) -> String {
+    match previous {
+        None if is_secret(key) => format!("set {key}"),
+        Some(_) if is_secret(key) => format!("changed {key}, and it had a value before"),
+        None => format!("set {key} to {current}"),
+        Some(was) => format!("changed {key} from {was} to {current}"),
+    }
+}
+
 /// What a change did, in the operator's terms rather than the journal's.
 fn did(kind: &Kind) -> String {
     match kind {
         Kind::Created { resource, .. } => format!("added a {resource}"),
-        Kind::Set { key, previous, .. } if is_secret(key) => previous.as_ref().map_or_else(
-            || format!("set {key}"),
-            |_| format!("changed {key}, and it had a value before"),
-        ),
         Kind::Set {
             key,
             previous,
             current,
-        } => previous.as_ref().map_or_else(
-            || format!("set {key} to {current}"),
-            |was| format!("changed {key} from {was} to {current}"),
-        ),
+        } => written(key, previous.as_deref(), current),
         Kind::Made { path } => format!("made {path}"),
         Kind::Moved { from, to } => format!("moved {from} to {to}"),
         Kind::Renamed { from, to } => format!("moved the setting {from} to {to}"),
@@ -149,7 +166,8 @@ fn did(kind: &Kind) -> String {
         } => format!("wrote the new value of {plugin}'s secret {secret} into {path}"),
         Kind::Pinned {
             previous, current, ..
-        } => format!("moved from {previous} to {current}"),
+        }
+        | Kind::Updated { previous, current } => format!("moved from {previous} to {current}"),
         Kind::Configured { field, .. } => format!("set {field} on the service"),
         Kind::KeyMinted { name, scope } => format!("minted the key {name}, with the scope {scope}"),
         Kind::KeyCollected { name, scope } => {

@@ -651,6 +651,47 @@ async fn reading_the_household_takes_back_what_has_run_out() {
     assert!(ran.readied().is_empty() && ran.narrowed().is_empty());
 }
 
+/// Offers to `bo` and `cy`, each run out.
+fn offered_to_bo_and_cy(directory: &std::path::Path) {
+    let january = Instant::from_seconds(1_767_261_600);
+    let offer =
+        serde_json::json!({"offered": january, "lapses": january.later(2 * 86_400), "made": true});
+    let record = serde_json::json!({"7": offer, "5": offer});
+    let _ = std::fs::write(directory.join("invitations.json"), media::on_offer(&record));
+}
+
+/// An invitation that ran out is neither removed nor switched off where its account
+/// administers the media server now, and the reading names each who does without a password.
+#[tokio::test]
+async fn an_invitation_that_ran_out_is_left_where_its_account_administers_now() {
+    let mut household = household();
+    for member in &mut household {
+        member.access.administrator = ["1", "7", "5", "11"].contains(&member.id.as_str());
+    }
+    let dee = media::member("4", "dee", false);
+    let http = Fake::by_path_in_turn(media::household(&household, &dee, &recorded()));
+    let ran = running(
+        "read-leaves-administering",
+        Command::Household { member: None },
+        http,
+        offered_to_bo_and_cy,
+    )
+    .await;
+
+    assert!(ran.deleted().is_empty(), "{:?}", ran.deleted());
+    assert!(ran.suspended().is_empty(), "{:?}", ran.suspended());
+    let Ok(Outcome::Household(report)) = ran.said else {
+        unreachable!("the household was read");
+    };
+    let left: Vec<&str> = report
+        .noted
+        .iter()
+        .filter(|finding| finding.contains("administers the media server and has no password"))
+        .filter_map(|finding| finding.split(' ').next())
+        .collect();
+    assert_eq!(left, ["bo", "cy", "ed"], "{:?}", report.noted);
+}
+
 /// A rehearsed read takes nothing back.
 #[tokio::test]
 async fn a_rehearsed_read_takes_nothing_back() {

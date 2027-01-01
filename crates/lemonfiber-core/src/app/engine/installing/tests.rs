@@ -1,6 +1,6 @@
 use lemonfiber_bundled::PINNED;
 
-use super::{InstallOffered, Offline, answer, held_back, quoted, unheld, uninstalled};
+use super::{InstallOffered, Offline, answer, quoted, shortfalls, unheld, uninstalled};
 use crate::doctor::{Category, Finding, Verdict};
 use crate::error::{Problem, Remedy};
 use crate::plugin::{Changed, Proving, Verdict as ProofVerdict, Verification};
@@ -50,21 +50,23 @@ fn what_held_an_install_back_is_every_proof_that_did_not_hold_and_every_check_it
     );
     let verified = Verification {
         broke: vec![
-            broke("service.jellyfin", Verdict::Fail(failing)),
+            broke("credentials.jellyfin", Verdict::Fail(failing)),
             broke("service.door", Verdict::Pass { note: None }),
         ],
         unsettled: Vec::new(),
     };
 
     assert_eq!(
-        held_back(&proofs, Some(&verified)),
+        shortfalls(&proofs, Some(&verified)),
         [
             "abs.fails: status 502, app is missing",
             "abs.unrun: nothing answered",
-            "service.jellyfin: Jellyfin stopped answering",
-            "service.door: it answers",
+            "Jellyfin stopped answering (credentials.jellyfin)",
+            "it answers (service.door)",
         ]
     );
+    let said = shortfalls(&proofs, Some(&verified)).join("; ");
+    assert_eq!(crate::config::store::withheld_text(&said), said);
 }
 
 #[test]
@@ -89,7 +91,7 @@ fn an_install_that_did_not_hold_says_why_where_it_knows_and_nothing_where_it_doe
         unheld("audiobookshelf", &["abs.fails: status 502".to_owned()]).detail,
         Some("abs.fails: status 502".to_owned())
     );
-    assert!(held_back(&[proof("abs.passes", Some(ProofVerdict::Passed))], None).is_empty());
+    assert!(shortfalls(&[proof("abs.passes", Some(ProofVerdict::Passed))], None).is_empty());
 }
 
 /// The part the bundle installs as `plugin`.
@@ -136,12 +138,23 @@ fn guarding() -> Offline {
     }
 }
 
+/// What answering `offer` with each of `approved` comes to over that install, with the stack
+/// held.
+async fn answering(
+    ctx: &crate::app::Ctx,
+    offer: Option<&str>,
+    approved: &[String],
+) -> Result<super::Answered, Box<Problem>> {
+    let claim = crate::app::engine::claimed(ctx, "up").await?;
+    answer(ctx, &claim, guarding(), offer, approved).await
+}
+
 #[tokio::test]
 async fn a_start_answering_the_offer_without_a_shape_its_install_takes_is_refused_before_it_installs()
  {
     let ctx = crate::test_support::a_context().build();
 
-    let said = answer(&ctx, guarding(), Some("the-offer"), &[]).await;
+    let said = answering(&ctx, Some("the-offer"), &[]).await;
 
     let Err(problem) = said else {
         unreachable!("an install whose shape was not approved is refused")
@@ -164,7 +177,7 @@ async fn a_start_approving_a_shape_no_install_on_offer_takes_is_refused_before_i
         "render@jellyfin".to_owned(),
     ];
 
-    let said = answer(&ctx, guarding(), Some("the-offer"), &given).await;
+    let said = answering(&ctx, Some("the-offer"), &given).await;
 
     let Err(problem) = said else {
         unreachable!("an approval naming nothing on offer is refused")
@@ -182,7 +195,7 @@ async fn a_start_approving_a_shape_no_install_on_offer_takes_is_refused_before_i
 async fn a_start_answering_no_offer_leaves_the_installs_on_offer_whatever_it_approves() {
     let ctx = crate::test_support::a_context().build();
 
-    let said = answer(&ctx, guarding(), None, &[]).await;
+    let said = answering(&ctx, None, &[]).await;
 
     let Ok(super::Answered::Unanswered(offline)) = said else {
         unreachable!("a start answering no offer leaves the installs on offer")

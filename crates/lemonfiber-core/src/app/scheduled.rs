@@ -18,7 +18,7 @@ use super::Ctx;
 use super::engine::first::withheld;
 
 mod resting;
-pub(crate) use resting::{rested, still_going};
+pub(crate) use resting::{Rested, rested, still_going};
 
 /// Every code a run of a service on its schedule is refused with before it runs, and the one
 /// an operation that waited for such a run is refused with.

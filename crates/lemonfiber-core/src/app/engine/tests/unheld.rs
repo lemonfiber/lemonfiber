@@ -132,11 +132,6 @@ async fn a_start_that_would_leave_out_a_service_with_a_container_is_refused_and_
                 "{summary}"
             );
         }
-        let streamed = crate::app::start_progress(&machine.ctx, &form(), &[], None).await;
-        assert_eq!(
-            streamed.err().map(|problem| problem.code),
-            Some(FENCE_UNHELD)
-        );
         let login = Box::pin(crate::app::engine::booted(
             &machine.ctx,
             &form(),

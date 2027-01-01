@@ -142,4 +142,19 @@ codes! {
             written, then restore again.",
         household: fault,
     }
+    /// Raised where what an update that was cut off kept, or what was stored since, is still
+    /// where it was moved out of the way.
+    SET_ASIDE_KEPT = "RESTORE-14" {
+        severity: Warning,
+        status: 409,
+        since: "0.20.0",
+        meaning: "An update of a plugin, or the undo of one, had been cut off, and data of that \
+            plugin was moved out of the way, with the passwords in it: by a restore of \
+            everything, by the removal of the plugin, or when the version before was put back \
+            in place of one that had been in use. Nothing uses it, and lemonfiber does not \
+            delete it, because it may hold something you want to keep.",
+        remedy: "Look whether you still need what it holds, then delete the directory named \
+            beside it.",
+        household: fault,
+    }
 }

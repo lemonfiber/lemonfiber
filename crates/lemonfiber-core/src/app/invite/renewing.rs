@@ -14,7 +14,7 @@ use super::standing::Held;
 use crate::app::Ctx;
 use crate::error::Problem;
 use crate::invitation::SECONDS_TO_CLAIM;
-use crate::ports::service::{Allowed, Declining, LockStanding, Member};
+use crate::ports::service::{Allowed, Declining, LockStanding, LockedOut, Member};
 
 /// `member`'s account, holding what was `drawn` for it in place of any password it had, and
 /// allowed what is `allowed` where anything was chosen. The secret that opens it comes back.
@@ -71,16 +71,22 @@ pub(super) async fn lifted(
     declining: Option<&dyn Declining>,
     member: &Member,
 ) {
-    let locks = match declining {
-        Some(declining) => declining.locks().await.map(|held| held.locks),
-        None => return,
-    };
-    let aside = locks.unwrap_or_default().into_iter().find_map(|lock| {
-        (lock.account == member.id && lock.standing == LockStanding::Held)
-            .then_some(lock.aside)
-            .flatten()
-    });
+    let aside = locked(declining, member).await.and_then(|lock| lock.aside);
     if let Some(aside) = aside {
         let _ = server.unhold(&member.id, &aside).await;
     }
+}
+
+/// The lock wrong passwords put on `member`'s account that is not over, as the `declining`
+/// service has it: nothing where it has none, or cannot be asked. Until it has set anything
+/// aside, the lock itself keeps the account switched off; from then on the account is switched
+/// on, so one that is off again was switched off by somebody.
+pub(super) async fn locked(
+    declining: Option<&dyn Declining>,
+    member: &Member,
+) -> Option<LockedOut> {
+    let held = declining?.locks().await.ok()?;
+    held.locks
+        .into_iter()
+        .find(|lock| lock.account == member.id && lock.standing == LockStanding::Held)
 }

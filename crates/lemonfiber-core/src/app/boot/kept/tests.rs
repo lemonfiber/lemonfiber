@@ -212,11 +212,17 @@ fn a_tunnel_is_held_where_a_check_of_it_passed_and_not_checked_where_none_did() 
         reason: "no tunnel".to_owned(),
     });
     assert_eq!(
-        super::super::found(&[passed, skipped.clone()]),
+        super::super::tunnel::established(&[passed, skipped.clone()]),
         BootTunnel::Held
     );
-    assert_eq!(super::super::found(&[skipped]), BootTunnel::NotChecked);
-    assert_eq!(super::super::found(&[]), BootTunnel::NotChecked);
+    assert_eq!(
+        super::super::tunnel::established(&[skipped]),
+        BootTunnel::NotChecked
+    );
+    assert_eq!(
+        super::super::tunnel::established(&[]),
+        BootTunnel::NotChecked
+    );
 }
 
 /// What did not follow a start nobody asked for is kept with what the start came to, and the
@@ -273,7 +279,7 @@ async fn a_boot_after_which_a_service_did_not_stay_up_is_read_as_failed_naming_i
         because: None,
     }];
 
-    confirmed(&ctx, &report).await;
+    confirmed(&ctx, &report, None).await;
 
     let kept = read(&ctx).await.unwrap_or_default();
     assert_eq!(

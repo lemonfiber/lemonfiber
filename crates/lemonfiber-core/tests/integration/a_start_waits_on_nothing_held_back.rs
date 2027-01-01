@@ -12,7 +12,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use lemonfiber_core::app::{Command, Containers, Ctx, dispatch, started};
+use lemonfiber_core::app::{Command, Ctx, Outcome, dispatch};
 use lemonfiber_core::config::{Protocols, Settings};
 use lemonfiber_core::error::codes::stack::SERVICE_WAITING;
 use lemonfiber_core::model::Wanted;
@@ -22,7 +22,7 @@ use lemonfiber_core::stack::closure::resolve;
 use lemonfiber_fixtures::files::Files;
 use lemonfiber_fixtures::heard::Heard;
 use lemonfiber_fixtures::ports::Following;
-use lemonfiber_fixtures::support::Reporting;
+use lemonfiber_fixtures::support::{Keyed, Reporting, spoke};
 use lemonfiber_manifest::Manifest;
 
 /// The form running the download clients, among them the tunnel, which waits for the
@@ -52,6 +52,7 @@ fn holds() -> Vec<String> {
 /// given.
 fn ctx(running: &[&str]) -> Ctx {
     lemonfiber_testing::a_context()
+        .runner(Keyed::answering(vec![("rm", Ok(spoke("")))], Ok(spoke(""))))
         .engine(Arc::new(Reporting::holding(
             running,
             Lifecycle::Running,
@@ -83,17 +84,13 @@ async fn a_start_waits_on_no_service_held_back_and_names_each_with_what_it_waits
     let heard = Arc::new(Heard::default());
     let ctx = ctx(&running).with_narrator(Arc::clone(&heard) as Arc<dyn Narrator>);
 
-    let report = started(
-        &ctx,
-        &[FORM.to_owned()],
-        &[],
-        (Some(0), &Containers::default()),
-    )
-    .await;
-
-    let report = match report {
-        Ok(report) => report,
-        Err(refused) => unreachable!("the start settled on what it started: {refused:?}"),
+    let up = Command::Up {
+        forms: vec![FORM.to_owned()],
+        offer: None,
+    };
+    let report = match dispatch(up, &ctx).await {
+        Ok(Outcome::Lifecycle(report)) => report,
+        other => unreachable!("the start settled on what it started: {other:?}"),
     };
     let mut waiting: Vec<&str> = report
         .waiting
@@ -140,7 +137,11 @@ async fn a_start_waits_on_no_service_held_back_and_names_each_with_what_it_waits
         "a service held back is not among the services: {:?}",
         report.services
     );
-    assert_eq!(heard.said(), Vec::<String>::new(), "nothing was waited on");
+    let said = heard.said();
+    assert!(
+        !said.iter().any(|line| line.starts_with("Still starting")),
+        "nothing was waited on: {said:?}"
+    );
 }
 
 #[tokio::test(start_paused = true)]

@@ -1,8 +1,8 @@
 use crate::settings::own::{
     BACKUP_LIMIT, CLEANUP, CLEANUP_HELD, CLEANUP_ON, CODES_BY_ADDRESS, CODES_PER_PERIOD,
     CODES_PERIOD, CODES_WAITING, COPY_STALLED, DASHBOARD_SEARCH, DEFAULT_DOMAIN, DEFAULT_SEARCH,
-    DEVICE_KEY_APPS, DEVICE_KEY_AUTHENTICATORS, DOMAIN, GUIDE_HOURS, Unset, is_configs, is_core,
-    refusal,
+    DEVICE_KEY_APPS, DEVICE_KEY_AUTHENTICATORS, DOMAIN, GUIDE_HOURS, PLUGIN_UNDO, Unset,
+    is_configs, is_core, refusal,
 };
 
 fn fingerprint() -> String {
@@ -480,7 +480,7 @@ fn a_name_the_other_command_writes_is_answered_with_a_line_that_runs() {
 }
 
 #[test]
-fn the_backup_limit_and_the_stall_are_those_recorded_and_a_bad_one_is_refused() {
+fn the_backup_limit_the_stall_and_the_days_an_update_can_be_undone_are_those_recorded() {
     use crate::instant::MINUTE;
     let scratch = lemonfiber_fixtures::scratch::Scratch::new("copying-settings");
     let env = scratch.path().join(".env");
@@ -505,6 +505,15 @@ fn the_backup_limit_and_the_stall_are_those_recorded_and_a_bad_one_is_refused() 
 
     assert!(refusal(BACKUP_LIMIT, "fast").is_some());
     assert_eq!(refusal(BACKUP_LIMIT, "off"), None);
+    assert_eq!(crate::settings::plugin_undo_days(&ctx), None);
+    assert!(record(PLUGIN_UNDO, "30"));
+    assert_eq!(crate::settings::plugin_undo_days(&ctx), Some(30));
+    assert!(record(PLUGIN_UNDO, "history"));
+    assert_eq!(crate::settings::plugin_undo_days(&ctx), None);
+    assert!(refusal(PLUGIN_UNDO, "3651").is_some_and(|why| why.contains("0 to 3650 or history")));
+    assert_eq!(refusal(PLUGIN_UNDO, "0"), None);
+    assert_eq!(refusal(PLUGIN_UNDO, "history"), None);
+
     assert!(refusal(COPY_STALLED.0, "0").is_some());
     assert_eq!(refusal(COPY_STALLED.0, "1440"), None);
 }

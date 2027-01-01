@@ -81,6 +81,10 @@ pub struct Reversal {
     /// for their files at an address that no longer names them.
     #[serde(default)]
     pub noted: Vec<Noted>,
+    /// What putting an update of a plugin back does with its versions and its data, where
+    /// that is what was put back.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub update: Option<crate::model::UndoneUpdate>,
     /// Whether this run only said what it would put back.
     ///
     /// A flag rather than a second shape, because the two lists mean the same thing
@@ -103,6 +107,13 @@ pub struct Reversal {
     /// yes; left out where nothing would be, and where the run is no rehearsal.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub offer: Option<String>,
+    /// Each step that follows putting these changes back and did not come through.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unsettled: Vec<crate::model::Unsettled>,
+    /// What is said of each monitor the outside watcher lost to it, its history with it, or
+    /// would lose on a rehearsal, or why it kept one back. Absent where it lost none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub watched: Option<String>,
 }
 
 impl Reversal {
@@ -188,21 +199,31 @@ pub async fn undo(
 ) -> Result<Reversal, Box<Problem>> {
     match run {
         None => super::repair::reversing(ctx).await,
-        Some(at) => named(ctx, at, Containers::Standing, agreed).await,
+        Some(at) => match updated(ctx, at)? {
+            Some(change) => super::plugins::going_back::undone(ctx, &change).await,
+            None => named(ctx, at, Containers::Standing, agreed).await,
+        },
     }
 }
 
 /// [`undo`], as what a command came to.
-///
-/// # Errors
-///
-/// As [`undo`].
 pub(super) async fn undone(
     ctx: &Ctx,
     run: Option<Instant>,
     agreed: &Agreed,
 ) -> Result<super::Outcome, Box<Problem>> {
     undo(ctx, run, agreed).await.map(super::Outcome::Undo)
+}
+
+/// The update of a plugin the run stamped `at` made, where it made one.
+///
+/// # Errors
+///
+/// Where there is nowhere to look for the record, or it cannot be read.
+fn updated(ctx: &Ctx, at: Instant) -> Result<Option<Change>, Box<Problem>> {
+    let (paths, _) = laid_out(ctx)?;
+    let journal = super::recover::journal_at(&paths.journal())?;
+    Ok(super::plugins::going_back::updated(journal.changes(), at).cloned())
 }
 
 /// Put back the run stamped `at`, whose plugin's containers were taken off already.
@@ -232,12 +253,14 @@ async fn named(
     agreed: &Agreed,
 ) -> Result<Reversal, Box<Problem>> {
     let (paths, stack) = laid_out(ctx)?;
-    let journal = super::recover::journal_at(&paths.journal())
-        .map_err(|failure| Box::new(failure.problem()))?;
+    let journal = super::recover::journal_at(&paths.journal())?;
     let changes = journal.changes();
 
     let operation = moved_at(changes, at).map_or_else(|| operation_at(changes, at), Ok)?;
-    let run: Vec<&Change> = together(changes, &operation, at);
+    let mut run: Vec<&Change> = together(changes, &operation, at);
+    if containers == Containers::Off {
+        run.retain(|change| !matches!(change.kind, crate::journal::Kind::Updated { .. }));
+    }
     let leaving = crate::plugin::owned_by(&operation).filter(|_| run.iter().copied().any(made));
     carried_out(
         ctx,

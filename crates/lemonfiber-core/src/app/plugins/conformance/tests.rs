@@ -1,6 +1,6 @@
 use lemonfiber_fixtures::scratch::Scratch;
 
-use super::{against, cleared, fills, held, witness};
+use super::{against, cleared, fills, held, laid_again, lifted, witness};
 use crate::app::Ctx;
 use crate::app::plugins::tests::unrewritable;
 use crate::config::paths::NONCONFORMING;
@@ -63,6 +63,21 @@ fn clearing_a_plugin_takes_its_answers_and_leaves_the_others() {
 }
 
 #[test]
+fn what_is_lifted_of_a_plugin_is_laid_again_and_the_others_keep_theirs() {
+    let (ctx, _dir) = keeping("lifted");
+    witness(&ctx, "plex", "media.serve", None).nonconforming("playing", "why");
+    witness(&ctx, "emby", "identity.source", None).nonconforming("household", "why");
+
+    let one = lifted(&ctx, "plex", None);
+    assert!(fills(&ctx, "plex", "media.serve"));
+    assert!(!fills(&ctx, "emby", "identity.source"));
+
+    laid_again(&ctx, one);
+    assert!(!fills(&ctx, "plex", "media.serve"));
+    assert!(!fills(&ctx, "emby", "identity.source"));
+}
+
+#[test]
 fn a_record_that_cannot_be_read_fills_nothing_and_is_never_written_over() {
     let (ctx, dir) = keeping("unreadable");
     let _ = std::fs::write(dir.join(NONCONFORMING), "not a record");
@@ -71,6 +86,7 @@ fn a_record_that_cannot_be_read_fills_nothing_and_is_never_written_over() {
     assert!(!fills(&ctx, "plex", "media.serve"));
     witness(&ctx, "plex", "media.serve", None).nonconforming("playing", "why");
     assert!(cleared(&ctx, "plex").is_err());
+    laid_again(&ctx, lifted(&ctx, "plex", None));
     assert_eq!(
         std::fs::read_to_string(dir.join(NONCONFORMING))
             .ok()

@@ -12,19 +12,16 @@ use super::super::Ctx;
 use crate::model::Unran;
 use crate::ports::docker::{Container, Health, Lifecycle};
 use crate::ports::service::Failure;
-use crate::seed::run::Followed;
 use crate::wiring::Filler;
 
 /// The engine's id for every container of each service of the project, and what each was
-/// doing, as it stood before a start ran; whether the engine could not say; each service the
-/// command running the start installed before it; and what the steps after those installs
-/// came to.
+/// doing, as it stood before a start ran; whether the engine could not say; and each
+/// service the command running the start installed before it.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Containers(
     BTreeMap<String, Vec<(String, Lifecycle)>>,
     bool,
     BTreeSet<String>,
-    Followed,
 );
 
 impl Containers {
@@ -33,7 +30,7 @@ impl Containers {
     pub(crate) async fn read(ctx: &Ctx) -> Self {
         Self::listed(ctx)
             .await
-            .unwrap_or_else(|_| Self(BTreeMap::new(), true, BTreeSet::new(), Followed::default()))
+            .unwrap_or_else(|_| Self(BTreeMap::new(), true, BTreeSet::new()))
     }
 
     /// Whether the engine could not say what it held when these were read.
@@ -45,18 +42,6 @@ impl Containers {
     pub(crate) fn installing(mut self, installed: &[String]) -> Self {
         self.2.extend(installed.iter().cloned());
         self
-    }
-
-    /// These containers, `followed` named as what the steps after the installs before the start
-    /// came to.
-    pub(crate) fn leaving(mut self, followed: Followed) -> Self {
-        self.3 = followed;
-        self
-    }
-
-    /// What the steps after what the command running the start installed came to.
-    pub(crate) const fn followed(&self) -> &Followed {
-        &self.3
     }
 
     /// Whether the command running the start installed `service` before it.
@@ -86,7 +71,7 @@ impl Containers {
                 .or_default()
                 .push((container.id, container.lifecycle));
         }
-        Ok(Self(held, false, BTreeSet::new(), Followed::default()))
+        Ok(Self(held, false, BTreeSet::new()))
     }
 
     /// Whether a container of `service` was running when these were read.

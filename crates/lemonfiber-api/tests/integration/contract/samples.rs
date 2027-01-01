@@ -12,6 +12,7 @@ mod keys;
 mod notifying;
 mod offered;
 mod running;
+mod undone;
 mod watched;
 mod watching;
 
@@ -33,6 +34,7 @@ use invited::{an_administrator_reset, an_invitation};
 use keys::{
     a_device_key, a_key_claim, a_minted_key, every_device_key, every_key, metadata_imported,
 };
+use undone::an_undo;
 use watched::{a_subtitle_finder, a_watcher};
 use watching::{a_play, a_tune, the_channels, the_guide};
 
@@ -77,23 +79,7 @@ fn diagnosing() -> Vec<Outcome> {
             }],
             acted: true,
         }),
-        Outcome::Undo(lemonfiber_core::repair::run::Reversal {
-            reversed: vec![lemonfiber_core::journal::Undo {
-                target: "qbittorrent".to_owned(),
-                action: lemonfiber_core::journal::Action::Restore {
-                    key: "QBITTORRENT_PORT".to_owned(),
-                    value: Some("8080".to_owned()),
-                    wrote: "6881".to_owned(),
-                },
-            }],
-            left: Vec::new(),
-            noted: Vec::new(),
-            rehearsed: false,
-            ended: Vec::new(),
-            given: Vec::new(),
-            deletes: Vec::new(),
-            offer: None,
-        }),
+        Outcome::Undo(an_undo()),
         Outcome::Seed(lemonfiber_core::seed::Report::default()),
         Outcome::Reset(ResetReport::default()),
         Outcome::Wiring(what_is_wired()),
