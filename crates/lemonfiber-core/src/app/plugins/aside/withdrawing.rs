@@ -7,11 +7,11 @@
 
 use std::path::Path;
 
-use crate::app::{record, Ctx};
+use crate::app::{Ctx, record};
 use crate::config::store::{self, Failure};
 use crate::error::Problem;
 
-use super::{returning, Aside, ABOUT};
+use super::{ABOUT, Aside, returning};
 
 /// The mark of a version kept with which every removal since could be noted.
 const NOTED: &str = "noted";

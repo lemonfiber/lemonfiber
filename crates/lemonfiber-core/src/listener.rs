@@ -23,8 +23,8 @@ mod record;
 mod serving;
 
 pub use acting::Act;
-pub(crate) use acting::{during, outlasting, served, Served};
-pub(crate) use asked::{answers, pinned, reached, reached_inside, reaching, Inside};
+pub(crate) use acting::{Served, during, outlasting, served};
+pub(crate) use asked::{Inside, answers, pinned, reached, reached_inside, reaching};
 pub(crate) use drawing::Drawing;
 pub use holding::Keeping;
 pub use record::Holder;

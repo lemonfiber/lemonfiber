@@ -170,7 +170,8 @@ fn what_starts_again_with_the_plugin_is_named_as_stopping() {
 
     let targets: Vec<&str> = said.iter().map(|one| one.target.as_str()).collect();
     assert_eq!(targets, ["komga", "inside"]);
-    assert!(said
-        .last()
-        .is_some_and(|one| one.because.why().contains("stopped and started again")));
+    assert!(
+        said.last()
+            .is_some_and(|one| one.because.why().contains("stopped and started again"))
+    );
 }

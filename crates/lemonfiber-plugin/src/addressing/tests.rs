@@ -1,6 +1,6 @@
 //! A call's address, built one way, and its text read one way.
 
-use super::{address, carries, named, pieces, queried, unplain, Piece, Toward, Unaddressed};
+use super::{Piece, Toward, Unaddressed, address, carries, named, pieces, queried, unplain};
 
 #[test]
 fn a_plain_absolute_path_with_a_query_is_one() {

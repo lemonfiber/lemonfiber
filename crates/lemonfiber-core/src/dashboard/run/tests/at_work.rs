@@ -9,7 +9,7 @@ use crate::app::at_work::{ending, making, over};
 use crate::config::held::Hold;
 use crate::dashboard::Snapshot;
 use crate::docker::State;
-use crate::test_support::{spoke, Recording};
+use crate::test_support::{Recording, spoke};
 
 /// A machine whose library stands as `engine` says, its records in a directory of its own.
 fn machine(name: &str, engine: Reporting) -> Ctx {

@@ -3,7 +3,7 @@ use std::sync::{Arc, Mutex};
 use async_trait::async_trait;
 
 use super::Allowed;
-use crate::config::{Reaching, REACH_INDEXER_KEY, REACH_USENET_KEY};
+use crate::config::{REACH_INDEXER_KEY, REACH_USENET_KEY, Reaching};
 use crate::validate::{Credential, Validation, Validator};
 
 /// A validator that records what it was asked and says everything is fine, so a

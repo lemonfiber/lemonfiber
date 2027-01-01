@@ -6,7 +6,7 @@
 //! without the routing in the way. The dispatcher lives beside it and matches on
 //! every variant here, so nothing can be added without somewhere to send it.
 
-use super::{authoring, plugins, repair, setup::SetupAction, update, Waiting};
+use super::{Waiting, authoring, plugins, repair, setup::SetupAction, update};
 
 mod alerts;
 mod allowance;
@@ -46,7 +46,7 @@ pub use self::{
     alerts::AlertAction, allowance::Allowance, bandwidth::BandwidthAsked, credentials::Asking,
     diagnosing::Diagnosing, doorway::Doorway, downloading::Downloading, exporting::Exporting,
     exporting::Selecting, fetching::Fetching, filling::Filling, filling::Linking,
-    gathering::Gathering, halting::Halting, hosting::Hostable, hosting::Keeping, hosting::HOSTABLE,
+    gathering::Gathering, halting::Halting, hosting::HOSTABLE, hosting::Hostable, hosting::Keeping,
     letting_go::LettingGo, migrate::MigrateAction, quality::QualityAction,
     quality::SubtitlesAction, queueing::Queueing, reading_logs::ReadingLogs,
     reclaiming::Reclaiming, restarting::Restarting, restoring::Restoring, setting::Setting,

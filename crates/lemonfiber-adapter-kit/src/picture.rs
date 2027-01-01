@@ -56,9 +56,13 @@ fn branded(bytes: &[u8], brands: &[&[u8; 4]]) -> bool {
         .min(bytes.len());
     let named = |brand: &[u8]| brands.iter().any(|wanted| wanted.as_slice() == brand);
     bytes.get(8..12).is_some_and(named)
-        || bytes
-            .get(FTYP_HEADER..size)
-            .is_some_and(|compatible| compatible.chunks_exact(4).any(named))
+        || bytes.get(FTYP_HEADER..size).is_some_and(|compatible| {
+            compatible
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .any(|brand| named(brand))
+        })
 }
 
 /// The raster type `content_type` names, without its parameters and in lower case, where

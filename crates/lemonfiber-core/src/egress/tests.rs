@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use lemonfiber_manifest::container::egressed::{Egress, Host, Opens};
 
-use super::{hosts, is_open, of, said, Unegressed, OPEN};
+use super::{OPEN, Unegressed, hosts, is_open, of, said};
 use crate::ports::service::RouteOut;
 
 fn host(name: &str) -> Host {

@@ -9,14 +9,14 @@ use lemonfiber_contract::capabilities::identity::source;
 use lemonfiber_manifest::Manifest;
 
 use super::refusals::{
-    again, of_keys, share_stays, still_on, switched_off, Ended, Here, Unswitched, NOBODYS_KEYS,
-    SEVERAL_KEYS, WATCHING,
+    Ended, Here, NOBODYS_KEYS, SEVERAL_KEYS, Unswitched, WATCHING, again, of_keys, share_stays,
+    still_on, switched_off,
 };
 use super::{named, of_the_request_service};
-use crate::accesses::{on_record, OnRecord};
-use crate::app::invite::offering;
+use crate::accesses::{OnRecord, on_record};
 use crate::app::Ctx;
-use crate::error::{codes, Problem, Remedy};
+use crate::app::invite::offering;
+use crate::error::{Problem, Remedy, codes};
 use crate::ports::service::{Member, TakenOut};
 
 /// Whose device is lost.

@@ -15,6 +15,7 @@
 
 use std::sync::Arc;
 
+use crate::FileSystem;
 use crate::docker::{Engine, EngineVolumes, Images, Locations, Networks};
 use crate::filesystem::{Confined, Eraser, Volume};
 use crate::hosting::Host;
@@ -28,7 +29,6 @@ use crate::registry::Registry;
 use crate::resolve::Resolver;
 use crate::serving::Serving;
 use crate::time::Clock;
-use crate::FileSystem;
 
 /// The seams a run reaches the outside world through.
 #[derive(Clone)]

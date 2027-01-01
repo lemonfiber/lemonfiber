@@ -13,8 +13,8 @@ use std::time::Duration;
 use lemonfiber_contract::capabilities::stream::guard;
 
 use super::core::{Core, Ran};
-use super::{bridged, http, provider, services_in, waited_every, IDENTIFIES};
-use crate::{root, strings, BUNDLED, SERVES};
+use super::{IDENTIFIES, bridged, http, provider, services_in, waited_every};
+use crate::{BUNDLED, SERVES, root, strings};
 
 /// How long the media server may take to answer there.
 const ANSWERS_WITHIN: Duration = Duration::from_secs(3 * 60);

@@ -153,10 +153,12 @@ async fn the_default_dialer_is_the_one_that_trusts_the_bundled_roots() {
     // Nothing listening, so this proves only that the default is a working dialer
     // — which is the whole of what a Default impl owes anyone.
     let port = port_of(TcpListener::bind("127.0.0.1:0").await.ok().as_ref());
-    assert!(Dialer::default()
-        .converse(&at(port, false), &[])
-        .await
-        .is_err());
+    assert!(
+        Dialer::default()
+            .converse(&at(port, false), &[])
+            .await
+            .is_err()
+    );
 }
 
 #[tokio::test]

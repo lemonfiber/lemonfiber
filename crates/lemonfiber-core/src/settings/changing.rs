@@ -2,8 +2,8 @@ use std::collections::BTreeMap;
 
 use futures_util::future::OptionFuture;
 
-use crate::app::plugins::writing;
 use crate::app::Ctx;
+use crate::app::plugins::writing;
 use crate::config::paths::SETTINGS;
 use crate::device_keys::run::makers_changed;
 use crate::error::codes::setting::{ALREADY_HOLDS, OWNER_SET_UP, SETTINGS_MOVED};
@@ -18,7 +18,7 @@ use crate::seed::run::Followed;
 
 use super::readers::{self, Readers};
 use super::recorded::Recorded;
-use super::{fences, following, legacy, own, restarting, Resolved};
+use super::{Resolved, fences, following, legacy, own, restarting};
 
 pub(super) const REFUSING: writing::Refusing = writing::Refusing {
     moved: SETTINGS_MOVED,
@@ -262,10 +262,10 @@ fn moves(
 /// What `setting` falls back to under `readers`: the core's own default for one of its
 /// settings that has one, or else what the readers whose `needs` are met declare.
 fn fallback(setting: &str, readers: &Readers) -> SettingDefault {
-    if readers::whose(setting) == Owner::Core {
-        if let Some(value) = super::own::unset(setting).and_then(super::own::Unset::written) {
-            return SettingDefault::Core { value };
-        }
+    if readers::whose(setting) == Owner::Core
+        && let Some(value) = super::own::unset(setting).and_then(super::own::Unset::written)
+    {
+        return SettingDefault::Core { value };
     }
     let reading = readers
         .settings

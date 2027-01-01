@@ -5,9 +5,9 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 use super::{
-    bundled_at, downloading, fills, live, pinned_in, read, read_with, root, strings, Pinned,
-    APPLIED, ARM, ASKING, BUNDLE, CLAIMABLE, CURATES, FURTHER, GUARDS, NAMED, ORIGINS, SERVES,
-    SOURCES, TREE, WORKFLOW,
+    APPLIED, ARM, ASKING, BUNDLE, CLAIMABLE, CURATES, FURTHER, GUARDS, NAMED, ORIGINS, Pinned,
+    SERVES, SOURCES, TREE, WORKFLOW, bundled_at, downloading, fills, live, pinned_in, read,
+    read_with, root, strings,
 };
 
 /// Whether `revision` is a full commit, written as git writes it.

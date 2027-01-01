@@ -1,4 +1,4 @@
-use super::{wget, ECHO_WITHIN_SECONDS};
+use super::{ECHO_WITHIN_SECONDS, wget};
 
 /// An echo is asked with a bound of its own, so a tunnel dropping packets is
 /// answered within it rather than after the whole TCP timeout.

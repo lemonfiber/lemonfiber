@@ -1,4 +1,4 @@
-use super::{carrying, Told, WHY};
+use super::{Told, WHY, carrying};
 use crate::outbound::{PUSHBULLET, PUSHOVER};
 use crate::ports::http::Method;
 use crate::ports::service::Address;

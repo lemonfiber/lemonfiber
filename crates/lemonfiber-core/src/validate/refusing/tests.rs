@@ -1,4 +1,4 @@
-use super::{refused, REFUSALS};
+use super::{REFUSALS, refused};
 use crate::error::codes::cred::{GIVEN_REJECTED, GIVEN_UNANSWERED};
 use crate::validate::{Credential, Validation};
 

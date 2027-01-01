@@ -3,8 +3,8 @@
 
 use std::time::Duration;
 
-use base64::engine::general_purpose::STANDARD;
 use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
 use serde::Deserialize;
 use serde_json::json;
 
@@ -13,7 +13,7 @@ use crate::alert::{Notification, Outside};
 use crate::app::Ctx;
 use crate::endpoint::AUTHORIZATION;
 use crate::model::{BackendKind, DeliveryOutcome};
-use crate::ports::http::{Method, Request, JSON};
+use crate::ports::http::{JSON, Method, Request};
 
 /// How long one back-end is waited for on one message.
 pub const WAITED_FOR: Duration = Duration::from_secs(10);

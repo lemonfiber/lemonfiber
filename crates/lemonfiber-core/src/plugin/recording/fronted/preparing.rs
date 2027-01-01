@@ -8,13 +8,13 @@ use std::path::Path;
 use lemonfiber_contract::adapter::KEY_FILE;
 
 use super::super::asked::Service;
-use super::super::joined::{Copies, Sibling, JOINED};
+use super::super::joined::{Copies, JOINED, Sibling};
 use super::super::left;
-use super::super::minted::{environment, known, valued, Minting};
+use super::super::minted::{Minting, environment, known, valued};
 use super::super::served::{ENVIRONMENT, RECORDED};
-use super::super::stood_in::{StandIns, STAND_INS};
+use super::super::stood_in::{STAND_INS, StandIns};
 use super::serving::owned_by;
-use super::{refused, Faulted, Fronting, Placed, Recorder, Starting, Throwaway};
+use super::{Faulted, Fronting, Placed, Recorder, Starting, Throwaway, refused};
 use crate::ports::serving::Serve;
 
 /// What both containers and each joined sibling are given before any starts.

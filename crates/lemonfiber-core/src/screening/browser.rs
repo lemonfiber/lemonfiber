@@ -10,13 +10,13 @@
 //! is held good for longer, so a player goes on fetching the address it began with.
 
 use crate::app::{Ctx, PlayFrom};
+use crate::error::Problem;
 use crate::error::codes::play::{
     NOT_A_DEVICE, NOT_ON_THEIR_SHELF, NOT_THEIR_PASS, PASSLESS, UNDECLARED, UNPLACED,
 };
 use crate::error::household::Obstacle;
-use crate::error::Problem;
 use crate::model::PlayReport;
-use crate::pass::{Key, Renewals, Session, LIFETIME, NONCE_BYTES};
+use crate::pass::{Key, LIFETIME, NONCE_BYTES, Renewals, Session};
 use crate::ports::service::{Locations, Member};
 
 use super::door::{self, PLAY_BYTES};
@@ -42,10 +42,10 @@ pub(super) async fn played(
     if !an_item(id) {
         return Err(not_an_item());
     }
-    if let PlayFrom::Device(device) = &from {
-        if !a_device(device) {
-            return Err(refused(NOT_A_DEVICE, "That is not a device id"));
-        }
+    if let PlayFrom::Device(device) = &from
+        && !a_device(device)
+    {
+        return Err(refused(NOT_A_DEVICE, "That is not a device id"));
     }
     let server = server(ctx).await?;
     let member = member(server.identity.as_ref(), named).await?;
@@ -212,8 +212,7 @@ const KEYLESS: &str = "The pass service has no key yet, so no pass can be sealed
                        media server.";
 
 /// Said where no randomness could be drawn for a pass's nonce.
-pub(super) const UNSEALED: &str =
-    "No randomness could be drawn for the pass, so none was sealed and \
+pub(super) const UNSEALED: &str = "No randomness could be drawn for the pass, so none was sealed and \
                         nothing plays in a browser.";
 
 /// Said where the pass service could not be told a renewal.

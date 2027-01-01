@@ -7,8 +7,8 @@ use std::sync::Arc;
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::support::Reporting;
 
-use super::super::{closing, staying, Aside, Returning};
-use super::{answering_after, house, keeping_out, kept, with_a_door, DOOR};
+use super::super::{Aside, Returning, closing, staying};
+use super::{DOOR, answering_after, house, keeping_out, kept, with_a_door};
 use crate::app::staying::Staying;
 use crate::ports::service::Member;
 use crate::test_support::media;

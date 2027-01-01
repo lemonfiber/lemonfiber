@@ -4,9 +4,9 @@ use lemonfiber_contract::adapter::UPSTREAM_USERNAME;
 use lemonfiber_contract::capabilities::owner::claim;
 use lemonfiber_manifest::container::Minted;
 
+use crate::Violation;
 use crate::schema::{Manifest, Service};
 use crate::seeding::owned;
-use crate::Violation;
 
 /// Whether every minted secret is one of the plugin's own services', nothing captures it,
 /// and one minted as an account name is handed to an adapter as that and nothing else.

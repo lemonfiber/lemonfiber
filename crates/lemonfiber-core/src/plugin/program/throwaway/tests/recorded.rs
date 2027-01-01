@@ -2,8 +2,8 @@
 
 use lemonfiber_fixtures::scratch::Scratch;
 
-use super::super::{Starting, Throwaway, MOST_BYTES, MOST_FILES};
-use super::{of, put, SERVICE};
+use super::super::{MOST_BYTES, MOST_FILES, Starting, Throwaway};
+use super::{SERVICE, of, put};
 
 /// What `copy` holds at `relative`.
 fn held_at(copy: &Throwaway, relative: &str) -> Option<Vec<u8>> {

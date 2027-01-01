@@ -12,7 +12,7 @@ use tokio_stream::StreamExt as _;
 
 use lemonfiber_ports::docker::{ExecOutput, Failure};
 
-use super::{unreachable, Daemon};
+use super::{Daemon, unreachable};
 
 /// How long a command's output is read before it is taken as everything it said.
 ///

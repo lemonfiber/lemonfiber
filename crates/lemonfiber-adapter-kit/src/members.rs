@@ -11,9 +11,9 @@ use std::pin::Pin;
 use std::sync::Arc;
 
 use axum::extract::{RawQuery, State};
-use axum::http::{header, HeaderMap, StatusCode};
+use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::Response;
-use lemonfiber_ports::service::{spelled_as_a_space, Answered, Failure, Presentation, TOKEN};
+use lemonfiber_ports::service::{Answered, Failure, Presentation, TOKEN, spelled_as_a_space};
 
 use crate::Kit;
 

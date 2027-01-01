@@ -2,13 +2,13 @@
 //! lapsed streams closed, and the log viewer's export, rehearsed so the example writes
 //! nothing.
 
-use lemonfiber_core::app::{dispatch, Command, Exporting, Surfacing};
+use lemonfiber_core::app::{Command, Exporting, Surfacing, dispatch};
 use lemonfiber_core::config::paths::NOTIFY_EVENTS;
 use lemonfiber_core::notify::events::{Event, Happened, Telling};
 use lemonfiber_core::ports::digest::sha256;
 
-use crate::world::World;
 use crate::Seen;
+use crate::world::World;
 
 /// The service the event comes from.
 const SERVICE: &str = "sonarr";

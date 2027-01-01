@@ -9,7 +9,7 @@ use promql_parser::parser::VectorSelector;
 use super::super::binary::go_quote_bytes;
 use super::super::eval::selects;
 use super::super::selector;
-use super::{invalid, json_labels, json_string, kept, most, timestamp, Limited, Written};
+use super::{Limited, Written, invalid, json_labels, json_string, kept, most, timestamp};
 use crate::labels::Labels;
 use crate::query::{Refused, Source};
 

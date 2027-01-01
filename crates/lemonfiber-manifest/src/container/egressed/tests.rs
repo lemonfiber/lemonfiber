@@ -1,6 +1,6 @@
-use super::super::tests::{plain, wrong, NONE};
+use super::super::tests::{NONE, plain, wrong};
 use super::super::{Network, Reached};
-use super::{is_host, stands_for, Egress, Host, Opens};
+use super::{Egress, Host, Opens, is_host, stands_for};
 
 /// TMDB's API, which Seerr always reaches.
 const TMDB: &str = "api.themoviedb.org";
@@ -141,7 +141,10 @@ fn every_host_list_is_held_to_names_read_from_somewhere_each_named_once() {
         "service jellyfin.egress.hosts: reads image.tmdb.org from server/a.ts:07, which is not a path:line in the service's source",
         "service jellyfin.egress.opens[0].hosts: names api.radarr.video twice",
     ] {
-        assert!(said.iter().any(|line| line == expected), "{expected}\n{said:#?}");
+        assert!(
+            said.iter().any(|line| line == expected),
+            "{expected}\n{said:#?}"
+        );
     }
     assert_eq!(said.len(), 9, "{said:#?}");
 }
@@ -184,7 +187,10 @@ fn each_opens_names_a_feature_and_is_opened_by_exactly_one_condition_of_its_own(
             one("Plex", &["jellyfin:plex", "jellyfin:plex"], None),
             "service jellyfin.egress.opens[0].settings: names jellyfin:plex twice",
         ),
-        (one(" ", &["jellyfin:plex"], None), "service jellyfin.egress.opens[0]: names no feature"),
+        (
+            one(" ", &["jellyfin:plex"], None),
+            "service jellyfin.egress.opens[0]: names no feature",
+        ),
     ] {
         assert_eq!(broken(&declared), [expected]);
     }

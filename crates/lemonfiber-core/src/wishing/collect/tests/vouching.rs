@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use lemonfiber_fixtures::http::{Answer, Fake as Transport};
 
-use super::flows::{candidate, ctx, curator, the_house, ALBUM};
+use super::flows::{ALBUM, candidate, ctx, curator, the_house};
 use crate::app::{Ctx, Outcome, Wishing};
 use crate::model::{Askable, Became, Stands, TitleKind};
 use crate::ports::service::{Candidate, CandidateState};

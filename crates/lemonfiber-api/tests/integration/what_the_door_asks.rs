@@ -111,10 +111,12 @@ async fn somebody_made_to_wait_is_told_how_long_and_is_told_it_twice() {
     );
     // In the header a client reads and in the sentence a person reads, because both
     // of them are here: the page shows one and the client behind it waits on the other.
-    assert!(answer
-        .left
-        .as_ref()
-        .is_some_and(|left| left.parse::<u64>().is_ok()));
+    assert!(
+        answer
+            .left
+            .as_ref()
+            .is_some_and(|left| left.parse::<u64>().is_ok())
+    );
     assert_eq!(waited(&answer), answer.left, "{}", answer.body);
 }
 
@@ -163,22 +165,26 @@ async fn a_session_ends_when_it_expires_and_when_the_password_changes() {
         unreachable!("a cycling source mints a session")
     };
 
-    assert!(admitting
-        .sessions
-        .holds(Some(&opened.token), moment(), Some(&held))
-        .await
-        .is_some());
+    assert!(
+        admitting
+            .sessions
+            .holds(Some(&opened.token), moment(), Some(&held))
+            .await
+            .is_some()
+    );
     // A day later it is gone, because a window left open all week is not evidence
     // that whoever opened it is still there.
-    assert!(admitting
-        .sessions
-        .holds(
-            Some(&opened.token),
-            moment() + Duration::from_secs(24 * 60 * 60),
-            Some(&held)
-        )
-        .await
-        .is_none());
+    assert!(
+        admitting
+            .sessions
+            .holds(
+                Some(&opened.token),
+                moment() + Duration::from_secs(24 * 60 * 60),
+                Some(&held)
+            )
+            .await
+            .is_none()
+    );
 }
 
 #[tokio::test]
@@ -207,11 +213,13 @@ async fn opening_one_lets_go_of_the_ones_that_have_ended_and_keeps_the_rest() {
         unreachable!("both sources mint a session")
     };
     assert_ne!(first.token, second.token);
-    assert!(admitting
-        .sessions
-        .holds(Some(&first.token), moment(), Some(&held))
-        .await
-        .is_some());
+    assert!(
+        admitting
+            .sessions
+            .holds(Some(&first.token), moment(), Some(&held))
+            .await
+            .is_some()
+    );
 
     // A day on, both have ended, and opening a third is what lets go of them.
     let third = admitting
@@ -225,16 +233,20 @@ async fn opening_one_lets_go_of_the_ones_that_have_ended_and_keeps_the_rest() {
     let Some(third) = third else {
         unreachable!("a source that answers mints a session")
     };
-    assert!(admitting
-        .sessions
-        .holds(Some(&first.token), later, Some(&held))
-        .await
-        .is_none());
-    assert!(admitting
-        .sessions
-        .holds(Some(&third.token), later, Some(&held))
-        .await
-        .is_some());
+    assert!(
+        admitting
+            .sessions
+            .holds(Some(&first.token), later, Some(&held))
+            .await
+            .is_none()
+    );
+    assert!(
+        admitting
+            .sessions
+            .holds(Some(&third.token), later, Some(&held))
+            .await
+            .is_some()
+    );
 }
 
 #[tokio::test]
@@ -256,11 +268,13 @@ async fn a_password_change_ends_a_session_somebody_else_is_holding() {
     let another = a_credential(&chosen().to_uppercase());
     assert!(credential::keep(&at, &another).is_ok());
 
-    assert!(admitting
-        .sessions
-        .holds(Some(&opened.token), moment(), Some(&another))
-        .await
-        .is_none());
+    assert!(
+        admitting
+            .sessions
+            .holds(Some(&opened.token), moment(), Some(&another))
+            .await
+            .is_none()
+    );
 }
 
 #[tokio::test]
@@ -269,16 +283,20 @@ async fn a_secret_this_run_never_handed_out_is_no_session_and_nor_is_nothing() {
     let (_, _, admitting) = door(Some(path.path()), Chance::cycling());
     let held = a_credential(&chosen());
 
-    assert!(admitting
-        .sessions
-        .holds(None, moment(), Some(&held))
-        .await
-        .is_none());
-    assert!(admitting
-        .sessions
-        .holds(Some("not a session"), moment(), Some(&held))
-        .await
-        .is_none());
+    assert!(
+        admitting
+            .sessions
+            .holds(None, moment(), Some(&held))
+            .await
+            .is_none()
+    );
+    assert!(
+        admitting
+            .sessions
+            .holds(Some("not a session"), moment(), Some(&held))
+            .await
+            .is_none()
+    );
 }
 
 #[tokio::test]

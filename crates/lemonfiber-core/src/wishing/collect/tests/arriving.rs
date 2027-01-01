@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use lemonfiber_fixtures::http::{Answer, Fake as Transport};
 
-use super::flows::{asked, candidate, ctx, kept, ALBUM};
+use super::flows::{ALBUM, asked, candidate, ctx, kept};
 use crate::app::{Command, Ctx, Outcome};
 use crate::collected::store::Standing;
 use crate::household::State;

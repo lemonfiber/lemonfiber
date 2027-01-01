@@ -166,16 +166,22 @@ async fn a_guard_that_cannot_be_asked_up_is_said_why() {
         unasked(&ctx, &none).await.as_deref(),
         Some("no one service fills network.egress-guard")
     );
-    assert!(unasked(&ctx, &fillers(&[]))
-        .await
-        .is_some_and(|why| why.ends_with("speaks no contract for network.egress-guard")));
+    assert!(
+        unasked(&ctx, &fillers(&[]))
+            .await
+            .is_some_and(|why| why.ends_with("speaks no contract for network.egress-guard"))
+    );
 
     let (_unkeyed, ctx, fillers) = contracted_guard("forwarding-up-unkeyed", false);
-    assert!(unasked(&ctx, &fillers)
-        .await
-        .is_some_and(|why| why.contains("cannot be reached over its contract")));
+    assert!(
+        unasked(&ctx, &fillers)
+            .await
+            .is_some_and(|why| why.contains("cannot be reached over its contract"))
+    );
     let (_kept, ctx, fillers) = contracted_guard("forwarding-up-unanswered", true);
-    assert!(unasked(&ctx, &fillers)
-        .await
-        .is_some_and(|why| why.contains("gave no answer within its contract: ")));
+    assert!(
+        unasked(&ctx, &fillers)
+            .await
+            .is_some_and(|why| why.contains("gave no answer within its contract: "))
+    );
 }

@@ -1,6 +1,6 @@
 use lemonfiber_core::app::{Automating, Command, Diagnosing, Shelf, Whom};
 
-use super::{callable_by_a_key, may, Door, Permitted};
+use super::{Door, Permitted, callable_by_a_key, may};
 use crate::admission::Caller;
 use lemonfiber_core::app::Restarting;
 
@@ -723,8 +723,8 @@ fn a_member_reads_the_front_door_as_the_household_from_where_they_asked() {
 /// and to a key whose scope reaches reads, and refused to a member and to a key scoped to
 /// one; neither is an action a key may call.
 #[test]
-fn what_a_stop_would_interrupt_and_how_the_surface_is_served_are_read_by_the_operator_and_read_keys(
-) {
+fn what_a_stop_would_interrupt_and_how_the_surface_is_served_are_read_by_the_operator_and_read_keys()
+ {
     use lemonfiber_core::keys::Scope;
     for command in [
         Command::InFlight {

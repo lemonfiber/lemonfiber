@@ -6,9 +6,9 @@ use std::rc::Rc;
 
 use promql_parser::parser::{MatrixSelector, VectorSelector};
 
-use super::eval::{at_ms, millis, offset_ms, selects, Evaluator, LOOKBACK_MS};
-use super::value::Series;
 use super::Refused;
+use super::eval::{Evaluator, LOOKBACK_MS, at_ms, millis, offset_ms, selects};
+use super::value::Series;
 use crate::day::Point;
 
 /// The series `selector` selects, loaded on its first use in the run.

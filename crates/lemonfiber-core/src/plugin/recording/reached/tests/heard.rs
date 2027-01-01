@@ -1,5 +1,5 @@
 use super::super::heard;
-use super::{standing, SKYHOOK, TRUSTS};
+use super::{SKYHOOK, TRUSTS, standing};
 use crate::plugin::recording::tests::asking::sonarr;
 use crate::ports::serving::{Asked, Standing};
 

@@ -1,7 +1,7 @@
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
-use super::{over, Watch, BETWEEN, STEADY};
+use super::{BETWEEN, STEADY, Watch, over};
 use crate::app::engine::settling::LONGEST;
 use crate::app::engine::tests::sweeping::{machine_running, started};
 use crate::docker::{Criticality, Service, State};
@@ -9,7 +9,7 @@ use crate::model::{Down, Fell};
 use crate::ports::docker::{Health, Lifecycle};
 use crate::test_support::a_context;
 use lemonfiber_fixtures::networked::Networked;
-use lemonfiber_fixtures::support::{spoke, Question, Reporting, Scripted};
+use lemonfiber_fixtures::support::{Question, Reporting, Scripted, spoke};
 
 /// Where the watch stands after a fall and then each of `read`, a number of seconds apart.
 fn after(read: &[(u64, State)]) -> Watch {

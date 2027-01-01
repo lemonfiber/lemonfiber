@@ -10,9 +10,11 @@ const PUBLISHED: [(&str, &str, u16); 1] = [("komga-adapter", "127.0.0.1", 8080)]
 /// The speaking plugin installed, with an answer kept against it as outside a contract.
 async fn kept_against(name: &str, speaks: &str) -> Ctx {
     let ctx = adapting(name, &PUBLISHED, speaks);
-    assert!(installing(&ctx, &source(name, &speaking()))
-        .await
-        .is_ok_and(|done| done.install.is_some_and(|install| install.recorded)));
+    assert!(
+        installing(&ctx, &source(name, &speaking()))
+            .await
+            .is_ok_and(|done| done.install.is_some_and(|install| install.recorded))
+    );
     conformance::witness(&ctx, "komga", "media.serve", None)
         .nonconforming("holdings", "the answer did not read");
     ctx
@@ -37,9 +39,11 @@ async fn proving_a_plugin_again_says_what_it_would_ask_and_clear_and_asks_nothin
         .await,
     );
     let proof = reading.as_ref().and_then(|one| one.proof.clone());
-    assert!(proof
-        .as_ref()
-        .is_some_and(|proof| !proof.asked && !proof.cleared));
+    assert!(
+        proof
+            .as_ref()
+            .is_some_and(|proof| !proof.asked && !proof.cleared)
+    );
     assert_eq!(proof.as_ref().map(|proof| proof.kept.len()), Some(1));
     assert_eq!(
         proof.map(|proof| proof
@@ -88,13 +92,15 @@ async fn a_proof_that_does_not_hold_keeps_what_was_kept() {
     )
     .and_then(|one| one.proof);
 
-    assert!(proved.is_some_and(|proof| proof.asked
-        && !proof.cleared
-        && proof
-            .proofs
-            .first()
-            .map(|one| came_to(one.came_to.as_ref()))
-            == Some("failed".to_owned())));
+    assert!(proved.is_some_and(|proof| {
+        proof.asked
+            && !proof.cleared
+            && proof
+                .proofs
+                .first()
+                .map(|one| came_to(one.came_to.as_ref()))
+                == Some("failed".to_owned())
+    }));
     assert!(!conformance::fills(&ctx, "komga", "media.serve"));
     assert!(report(reading(&ctx).await).is_some_and(|listed| listed.nonconforming.len() == 1));
 }

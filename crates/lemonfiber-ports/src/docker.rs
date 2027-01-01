@@ -30,7 +30,7 @@ pub use held::{
     VolumeCopy, Wanted,
 };
 pub use locations::{Locations, Mount, Presence};
-pub use target::{chosen, Choice, Origin, Reach, Target, DEFAULT_CONTEXT};
+pub use target::{Choice, DEFAULT_CONTEXT, Origin, Reach, Target, chosen};
 
 /// What a container is doing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

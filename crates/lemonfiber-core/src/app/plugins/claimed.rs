@@ -27,7 +27,7 @@ use crate::ports::service::Owner;
 use crate::seed::{State, Wiring};
 
 use super::super::Ctx;
-use super::following::{following, Following};
+use super::following::{Following, following};
 use super::{Consent, Inputs};
 
 /// What the baseline field a claim recipe that held is recorded under begins with,

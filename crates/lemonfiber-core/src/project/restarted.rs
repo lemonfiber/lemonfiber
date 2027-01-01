@@ -8,7 +8,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::document::{layered, Restarted};
+use super::document::{Restarted, layered};
 
 /// Each service a restart of `named`, or of everything `profiles` start where it names none,
 /// reaches of the project `documents` layer, the first of them the project's own, that waits

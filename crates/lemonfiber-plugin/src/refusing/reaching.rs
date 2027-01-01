@@ -33,8 +33,8 @@
 //! the tests ask the published schema where a value can be captured and where a call
 //! can be made, and fail if either is reachable anywhere these do not look.
 
-use crate::schema::{Manifest, Step};
 use crate::Violation;
+use crate::schema::{Manifest, Step};
 
 use super::bundled;
 

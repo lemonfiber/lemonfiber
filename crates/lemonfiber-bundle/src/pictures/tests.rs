@@ -1,8 +1,8 @@
 use std::fmt::Write as _;
 use std::path::PathBuf;
 
-use super::{pictures, GENERIC, PICTURES};
-use crate::{hex, Refused};
+use super::{GENERIC, PICTURES, pictures};
+use crate::{Refused, hex};
 
 const LICENCE: &str = "licences/set.txt";
 
@@ -85,12 +85,14 @@ fn a_picture_that_is_not_its_digests_or_not_named_is_refused() {
         refused(&catalogue("changed", &named, &[("sonarr.png", "other")]))
             .contains("sonarr.png is not the picture its digest")
     );
-    assert!(refused(&catalogue(
-        "unnamed",
-        &named,
-        &[("sonarr.png", "sonarr"), ("radarr.png", "radarr")]
-    ))
-    .contains("radarr.png is held and icons.toml does not name it"));
+    assert!(
+        refused(&catalogue(
+            "unnamed",
+            &named,
+            &[("sonarr.png", "sonarr"), ("radarr.png", "radarr")]
+        ))
+        .contains("radarr.png is held and icons.toml does not name it")
+    );
 }
 
 #[test]

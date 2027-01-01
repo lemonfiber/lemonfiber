@@ -1,7 +1,7 @@
 //! The actions a key may call, as the contract publishes them.
 
-use lemonfiber_error::codes::{life, rate, update};
 use lemonfiber_error::Code;
+use lemonfiber_error::codes::{life, rate, update};
 
 /// One action a key may call, as the contract publishes it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -1,4 +1,4 @@
-use super::{asked_of, curator_gap, place, Gap};
+use super::{Gap, asked_of, curator_gap, place};
 use crate::ports::media::Kind;
 use crate::ports::service::{
     CuratorId, EpisodeNumbers, Failure, HouseholdRequest, MediaStatus, Medium, RequestStatus,

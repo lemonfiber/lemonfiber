@@ -1,7 +1,7 @@
 //! A capability whose contract this build speaks and that no bundled service declares yet.
 
 use super::super::awaited;
-use super::{against, says, CLAIMANT};
+use super::{CLAIMANT, against, says};
 use crate::Manifest;
 
 /// The claimant with its claim and contributions gone, providing the outside watcher's

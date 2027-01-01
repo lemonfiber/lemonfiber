@@ -21,11 +21,11 @@ pub use attempts::Attempts;
 pub(crate) use attempts::Door;
 pub use caller::{Arrived, Caller, Calling, Carried};
 pub use coded::{Coded, SignInCode};
-pub use household::{AtHand, Remembered, Stacked, KEPT_FOR};
-pub use refused::{not_the_password, REFUSALS};
+pub use household::{AtHand, KEPT_FOR, Remembered, Stacked};
+pub use refused::{REFUSALS, not_the_password};
 pub use sessions::{Admitted, Opened, Sessions, SignedOut};
-pub(crate) use signing_in::{operator_proven, proves_the_member, proves_the_operator};
 pub use signing_in::{Offered, PASSWORD};
+pub(crate) use signing_in::{operator_proven, proves_the_member, proves_the_operator};
 
 use super::{Ctx, Outcome};
 use crate::admission::Credential;

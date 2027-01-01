@@ -10,7 +10,7 @@
 //! which is what lets a form put the message beside the field somebody typed in
 //! rather than at the top of the page.
 
-use lemonfiber_api::actions::{named, Arguments, Refused};
+use lemonfiber_api::actions::{Arguments, Refused, named};
 use lemonfiber_core::app::{AskedWhere, Command, Inviting, Outcome, Reissuing};
 use lemonfiber_core::model::{Invitation, InvitationStanding, Linked};
 

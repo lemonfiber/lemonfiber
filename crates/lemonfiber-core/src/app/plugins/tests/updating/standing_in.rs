@@ -4,13 +4,13 @@
 use std::sync::Arc;
 
 use lemonfiber_fixtures::heard::Heard;
-use lemonfiber_fixtures::support::{refused as engine_refused, spoke, Keyed, Recording};
+use lemonfiber_fixtures::support::{Keyed, Recording, refused as engine_refused, spoke};
 
 use super::super::{answering, on};
-use super::keeping::{archived, database, held, kept, root, EARLIER};
+use super::keeping::{EARLIER, archived, database, held, kept, root};
 use super::undoing::{describing, last, moved, why};
-use crate::app::plugins::tests::undo;
 use crate::app::Ctx;
+use crate::app::plugins::tests::undo;
 use crate::archive::Fault;
 
 /// What the stack's own service stored since the update.
@@ -134,10 +134,12 @@ async fn an_undo_that_cannot_stop_the_stacks_own_service_changes_nothing() {
     );
     assert!(said.contains("still in use"), "{said}");
     assert!(!runner.ran("rm"));
-    assert!(heard
-        .said()
-        .iter()
-        .any(|line| line.contains("komga: it did not come up again")));
+    assert!(
+        heard
+            .said()
+            .iter()
+            .any(|line| line.contains("komga: it did not come up again"))
+    );
     assert_eq!(held(&ctx).as_deref(), Some(STACKS));
     assert_eq!(kept(&ctx), vec!["komga"]);
 }

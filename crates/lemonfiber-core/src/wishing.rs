@@ -29,19 +29,18 @@ use std::sync::Arc;
 
 use lemonfiber_contract::capabilities::request::intake;
 
-use crate::app::targets::{fillers_here, identity, request_service, requests_as_owner, IDENTITY};
+use crate::app::targets::{IDENTITY, fillers_here, identity, request_service, requests_as_owner};
 use crate::app::{Ctx, Outcome, Wishing};
 use crate::error::codes::wish::{
-    ALREADY_HERE, CANNOT_FETCH, NOBODY_ASKING, NOTHING_LEFT, NOT_ASKABLE, NOT_A_MEMBER,
-    NOT_A_PLACE, NOT_A_SEARCH, NOT_CHECKED, NOT_ITS_SEASON, NOT_SET_UP, NOT_WORKING, NO_PICTURE,
-    NO_ROOM,
+    ALREADY_HERE, CANNOT_FETCH, NO_PICTURE, NO_ROOM, NOBODY_ASKING, NOT_A_MEMBER, NOT_A_PLACE,
+    NOT_A_SEARCH, NOT_ASKABLE, NOT_CHECKED, NOT_ITS_SEASON, NOT_SET_UP, NOT_WORKING, NOTHING_LEFT,
 };
 use crate::error::{Code, Problem, Remedy, State};
 use crate::ports::docker::Lifecycle;
 use crate::ports::media::Kind;
 use crate::ports::service::{Detail, Member};
 use crate::wiring::Fillers;
-use fault::{not_working, Cause};
+use fault::{Cause, not_working};
 
 use crate::rating::Limits;
 use find::searched;

@@ -1,12 +1,12 @@
 use std::time::{Duration, UNIX_EPOCH};
 
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine as _;
-use serde_json::{json, Value};
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use serde_json::{Value, json};
 
-use super::{algorithm, dated, read, Model, Unfit, Unread, COMPROMISED, ROOT, SIGNER};
-use crate::device_keys::service::{entry, now, payload, Service, Serving as _};
+use super::{COMPROMISED, Model, ROOT, SIGNER, Unfit, Unread, algorithm, dated, read};
 use crate::device_keys::Backing;
+use crate::device_keys::service::{Service, Serving as _, entry, now, payload};
 use crate::instant::Instant;
 
 fn model(hints: &[&str], status: Option<&str>) -> Model {

@@ -331,10 +331,10 @@ impl Manifest {
             .filter(|member| !contained(&member.archive_path))
             .map(|member| member.archive_path.clone())
             .collect();
-        if let Scope::Service { name } = &self.scope {
-            if !lemonfiber_manifest::container::is_label(name) {
-                escaping.push(name.clone());
-            }
+        if let Scope::Service { name } = &self.scope
+            && !lemonfiber_manifest::container::is_label(name)
+        {
+            escaping.push(name.clone());
         }
         escaping
     }
@@ -357,11 +357,11 @@ mod planned;
 mod retention;
 pub mod run;
 
-pub use compatibility::{relocation, Compatibility, Relocation};
+pub use compatibility::{Compatibility, Relocation, relocation};
 pub use grounds::Grounds;
 use planned::area;
 pub(crate) use planned::part;
-pub use planned::{destinations, plan, restored_areas, Part, Plan, Ran};
+pub use planned::{Part, Plan, Ran, destinations, plan, restored_areas};
 pub use retention::Retention;
 
 #[cfg(test)]

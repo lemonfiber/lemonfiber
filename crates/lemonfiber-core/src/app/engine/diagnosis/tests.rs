@@ -3,7 +3,7 @@
 
 use lemonfiber_manifest::container::egressed::{Egress, Host, Opens};
 
-use super::{egressed, Stack};
+use super::{Stack, egressed};
 use crate::doctor::{Check, Verdict};
 use crate::test_support::{a_context, a_placed, an_installed};
 

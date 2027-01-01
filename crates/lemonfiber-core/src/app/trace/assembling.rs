@@ -93,14 +93,14 @@ pub(crate) fn assemble(
     }
     // The queue is the live state; add it only where it carries the item past what its
     // history already shows, so it is the current step rather than a repeat.
-    if let Some(stage) = queue_stage {
-        if max_history.is_none_or(|reached| stage > reached) {
-            stages.push(TraceStage {
-                stage,
-                service: service.to_owned(),
-                at: None,
-            });
-        }
+    if let Some(stage) = queue_stage
+        && max_history.is_none_or(|reached| stage > reached)
+    {
+        stages.push(TraceStage {
+            stage,
+            service: service.to_owned(),
+            at: None,
+        });
     }
     // The media server's confirmation is the final stage — a present fact, so untimed, and
     // always past what a curator's history and queue can show.

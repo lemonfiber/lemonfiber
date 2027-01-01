@@ -338,24 +338,22 @@ async fn stop_again(ctx: &Ctx, first: &mut FirstStart, unclaimed: Vec<Unclaimed>
         let parts: Vec<String> = unclaimed.iter().map(|one| one.service.clone()).collect();
         match stopped(ctx, &parts).await {
             Ok(addressed) => reached = addressed,
-            Err(why) => {
-                match halted_alone(ctx, &parts).await {
-                    Ok(alone) => reached = alone,
-                    Err(also) => {
-                        first
-                            .unstopped
-                            .extend(accompanying(ctx, &parts).into_iter().map(|service| {
-                                Unstopped {
-                                    service: service.clone(),
-                                    because: format!(
+            Err(why) => match halted_alone(ctx, &parts).await {
+                Ok(alone) => reached = alone,
+                Err(also) => {
+                    first
+                        .unstopped
+                        .extend(accompanying(ctx, &parts).into_iter().map(|service| {
+                        Unstopped {
+                            service: service.clone(),
+                            because: format!(
                                 "nothing it trusts holds it, and {why}; stopping its container \
                                  alone failed too: {also}"
                             ),
-                                }
-                            }));
-                    }
+                        }
+                    }));
                 }
-            }
+            },
         }
     }
     first.unclaimed.extend(unclaimed);

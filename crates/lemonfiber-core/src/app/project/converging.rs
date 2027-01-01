@@ -26,7 +26,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-use lemonfiber_ports::docker::{Container, Endpoint, Joining, Lifecycle, ENTRY_LABEL};
+use lemonfiber_ports::docker::{Container, ENTRY_LABEL, Endpoint, Joining, Lifecycle};
 
 use super::super::Ctx;
 use super::handing::{obeyed, recreated};
@@ -38,11 +38,11 @@ mod fetching;
 mod imaged;
 mod inside;
 mod severed;
-pub(crate) use again::{restarted_by, Act};
+pub(crate) use again::{Act, restarted_by};
 pub(super) use fetching::fetched;
 pub(crate) use fetching::fetched_ahead;
 pub(crate) use imaged::images_of;
-pub(super) use inside::{placed_inside, Placing};
+pub(super) use inside::{Placing, placed_inside};
 pub(crate) use inside::{running_with_insiders, with_running_insiders};
 pub(super) use severed::unasked;
 pub(crate) use severed::{created_anew, let_go, loose};

@@ -60,7 +60,7 @@
 //! held to naming none — which is also what makes the agreement beside it safe to
 //! carry.
 
-use lemonfiber_api::actions::{named, Arguments};
+use lemonfiber_api::actions::{Arguments, named};
 use lemonfiber_core::app::{Command, Outcome};
 use lemonfiber_core::bundle::run::LINES;
 
@@ -70,7 +70,7 @@ mod listed;
 use super::bundling;
 use super::chooser::{Chooser, Listed};
 use super::inviting;
-use super::reading::{moved, Reading};
+use super::reading::{Reading, moved};
 use super::service;
 use super::{Press, Stage, Wanted};
 
@@ -431,15 +431,15 @@ pub(super) fn agreeing(
     mut would: Option<Reading>,
     press: &Press,
 ) -> Wanted {
-    if let Some(reading) = would.as_mut() {
-        if moved(reading, press) {
-            *stage = Stage::Agreeing {
-                errand,
-                given,
-                would,
-            };
-            return Wanted::Nothing;
-        }
+    if let Some(reading) = would.as_mut()
+        && moved(reading, press)
+    {
+        *stage = Stage::Agreeing {
+            errand,
+            given,
+            would,
+        };
+        return Wanted::Nothing;
     }
     if !matches!(*press, Press::Typed('y' | 'Y')) {
         return Wanted::Nothing;

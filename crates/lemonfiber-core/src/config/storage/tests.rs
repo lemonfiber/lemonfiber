@@ -78,9 +78,11 @@ fn a_server_that_is_no_host_name_or_address_is_refused_naming_it() {
             "{written}"
         );
     }
-    assert!(Refused::Server("nas,soft".to_owned())
-        .said()
-        .contains("\"nas,soft\""));
+    assert!(
+        Refused::Server("nas,soft".to_owned())
+            .said()
+            .contains("\"nas,soft\"")
+    );
     let long = format!("nfs://{}/export", "a".repeat(64));
     assert!(matches!(Storage::read(&long), Err(Refused::Server(_))));
 }
@@ -103,7 +105,9 @@ fn an_export_that_would_change_the_mount_options_is_refused_naming_it() {
             "{written}"
         );
     }
-    assert!(Refused::Export("/a,soft".to_owned())
-        .said()
-        .contains("\"/a,soft\""));
+    assert!(
+        Refused::Export("/a,soft".to_owned())
+            .said()
+            .contains("\"/a,soft\"")
+    );
 }

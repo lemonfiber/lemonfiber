@@ -14,8 +14,8 @@ use crate::app::{CleanupAction, Ctx, Outcome};
 use crate::automations::fixtures::{answered, ready};
 use crate::automations::playback::SESSIONS;
 use crate::config::Settings;
-use crate::error::codes::cleanup::{HELD, NO_SUCH_PLAN, NO_WATCH_DATA, PLAN_CHANGED};
 use crate::error::Code;
+use crate::error::codes::cleanup::{HELD, NO_SUCH_PLAN, NO_WATCH_DATA, PLAN_CHANGED};
 use crate::instant::DAY;
 use crate::model::{Cleaned, CleanupReport, CleanupState};
 use crate::ports::service::{
@@ -376,9 +376,11 @@ async fn with_members_history_off_no_plan_is_drawn_and_the_proof_says_why() {
         proved.as_ref().map(|report| report.state),
         Some(CleanupState::Degraded)
     );
-    assert!(proved
-        .and_then(|report| report.proof.why)
-        .is_some_and(|why| why.contains("members' history is off")));
+    assert!(
+        proved
+            .and_then(|report| report.proof.why)
+            .is_some_and(|why| why.contains("members' history is off"))
+    );
 }
 
 #[tokio::test]
@@ -424,9 +426,11 @@ async fn a_media_server_that_does_not_answer_is_named_and_no_plan_is_drawn() {
         Some(NO_WATCH_DATA)
     );
     let proved = asked(&ctx, CleanupAction::Prove).await.ok();
-    assert!(proved
-        .and_then(|report| report.proof.why)
-        .is_some_and(|why| why.contains("media server")));
+    assert!(
+        proved
+            .and_then(|report| report.proof.why)
+            .is_some_and(|why| why.contains("media server"))
+    );
 }
 
 #[tokio::test]
@@ -435,9 +439,10 @@ async fn a_plan_drawn_because_space_is_short_is_said_ready_once_and_applies_noth
     let (_project, ctx) = stack("cleanup-pressed", Arc::clone(&http), 200);
 
     let told = told_ready(&ctx).await;
-    assert!(told
-        .as_ref()
-        .is_some_and(|alert| alert.summary.contains("a cleanup plan is ready")));
+    assert!(
+        told.as_ref()
+            .is_some_and(|alert| alert.summary.contains("a cleanup plan is ready"))
+    );
     assert!(told_ready(&ctx).await.is_none());
     let shown = asked(&ctx, CleanupAction::Show).await;
     assert_eq!(
@@ -448,10 +453,12 @@ async fn a_plan_drawn_because_space_is_short_is_said_ready_once_and_applies_noth
                 .and_then(|id| id.split_once('#').map(|(_, plan)| plan.to_owned()))
         ))
     );
-    assert!(crate::app::outbox::load(&ctx)
-        .history()
-        .iter()
-        .any(|alert| alert.check == "cleanup.ready"));
+    assert!(
+        crate::app::outbox::load(&ctx)
+            .history()
+            .iter()
+            .any(|alert| alert.check == "cleanup.ready")
+    );
     assert!(!http.asked_for(curators::curating(curators::FILM, "delete_files")));
 }
 
@@ -463,10 +470,12 @@ async fn space_running_short_with_nothing_to_clean_raises_nothing() {
         10,
     );
     assert!(told_ready(&ctx).await.is_none());
-    assert!(!crate::app::outbox::load(&ctx)
-        .history()
-        .iter()
-        .any(|alert| alert.check == "cleanup.ready"));
+    assert!(
+        !crate::app::outbox::load(&ctx)
+            .history()
+            .iter()
+            .any(|alert| alert.check == "cleanup.ready")
+    );
 }
 
 #[tokio::test]

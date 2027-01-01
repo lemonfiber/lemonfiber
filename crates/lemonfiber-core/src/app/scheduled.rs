@@ -9,16 +9,16 @@ use crate::error::{Code, Diagnose, Problem, Remedy, State};
 use crate::instant::{Instant, MINUTE};
 use crate::model::RunReport;
 use crate::ports::docker::Lifecycle;
-use crate::scheduled::fires::{fired, minute_of, zone, Fired};
-use crate::scheduled::kept::{self, Kept, ScheduledRun};
 use crate::scheduled::Scheduled;
+use crate::scheduled::fires::{Fired, fired, minute_of, zone};
+use crate::scheduled::kept::{self, Kept, ScheduledRun};
 use crate::stack::compose::Action;
 
-use super::engine::first::withheld;
 use super::Ctx;
+use super::engine::first::withheld;
 
 mod resting;
-pub(crate) use resting::{rested, still_going, Rested};
+pub(crate) use resting::{Rested, rested, still_going};
 
 /// Every code a run of a service on its schedule is refused with before it runs, and the one
 /// an operation that waited for such a run is refused with.

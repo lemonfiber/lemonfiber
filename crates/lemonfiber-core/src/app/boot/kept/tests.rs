@@ -1,12 +1,12 @@
 use crate::app::Ctx;
 use crate::config::{Protocols, Settings};
 use crate::model::{BootOutcome, BootReport, BootTunnel, Down, Fell};
-use crate::test_support::spoke;
 use crate::test_support::Holds as _;
+use crate::test_support::spoke;
 
 use super::super::tests::{
-    asked, asked_for_the_library, awake, ctx_answering, ctx_at, ctx_coming_back, never_there,
-    plugged_in, run, settings_at, Machine,
+    Machine, asked, asked_for_the_library, awake, ctx_answering, ctx_at, ctx_coming_back,
+    never_there, plugged_in, run, settings_at,
 };
 use super::super::{confirmed, kept_apart};
 use super::{booted, verified};
@@ -43,9 +43,11 @@ async fn a_stack_that_came_back_is_read_as_passed_against_the_restart_it_followe
         Some((Some(1_000), BootOutcome::Passed, BootTunnel::NotChecked)),
         "{report:?}"
     );
-    assert!(verified
-        .as_ref()
-        .is_some_and(|one| one.not_back.is_empty() && one.said.is_none()));
+    assert!(
+        verified
+            .as_ref()
+            .is_some_and(|one| one.not_back.is_empty() && one.said.is_none())
+    );
     assert_eq!(report.last_verified, verified);
     assert_eq!(
         (report.declined, report.failing_since, report.failed_boots),

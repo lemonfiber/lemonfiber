@@ -12,11 +12,11 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use lemonfiber_core::app::{dispatch, Command, Ctx, Hostable, Keeping, Outcome, HOSTABLE};
+use lemonfiber_core::app::{Command, Ctx, HOSTABLE, Hostable, Keeping, Outcome, dispatch};
 use lemonfiber_core::config::Settings;
 use lemonfiber_core::model::{Hosting, HostingReport};
-use lemonfiber_core::ports::hosting::{Manager, Standing};
 use lemonfiber_core::ports::Host;
+use lemonfiber_core::ports::hosting::{Manager, Standing};
 use lemonfiber_fixtures::hosting::Hosting as Fake;
 
 /// A machine that knows where it is, holding the given manager.
@@ -79,10 +79,12 @@ async fn every_long_running_command_is_on_the_reading_and_none_starts_hosted() {
         Some(Hosting::NotHosted),
         "the start a restart of this machine should make is one of them"
     );
-    assert!(report
-        .commands
-        .iter()
-        .all(|command| !command.standing.keeping()));
+    assert!(
+        report
+            .commands
+            .iter()
+            .all(|command| !command.standing.keeping())
+    );
 }
 
 /// Installing hands the manager the command as it would have been typed, and the
@@ -107,9 +109,11 @@ async fn installing_the_guard_hands_over_the_command_and_then_reads_it_back() {
             && one.output == Path::new("/records/watch.log")
     }));
     assert_eq!(standing(&report, "watch"), Some(Hosting::Hosted));
-    assert!(report
-        .changed
-        .is_some_and(|changed| changed.installed && changed.started && changed.touched.len() == 1));
+    assert!(
+        report.changed.is_some_and(|changed| changed.installed
+            && changed.started
+            && changed.touched.len() == 1)
+    );
 }
 
 /// The clock is the other one, and one mechanism covers both.
@@ -153,8 +157,10 @@ async fn a_manager_that_would_not_say_is_not_reported_as_running() {
         standing(&report, "expiring"),
         Some(Hosting::InstalledUnverified)
     );
-    assert!(standing(&report, "expiring")
-        .is_some_and(|standing| standing.installed() && !standing.keeping()));
+    assert!(
+        standing(&report, "expiring")
+            .is_some_and(|standing| standing.installed() && !standing.keeping())
+    );
 }
 
 /// Taking one back names what went, and the reading afterwards says nothing is left.
@@ -162,15 +168,17 @@ async fn a_manager_that_would_not_say_is_not_reported_as_running() {
 async fn taking_one_back_names_what_went_and_leaves_nothing_behind() {
     let manager = Fake::with(Manager::Launchd);
     let ctx = ctx(Arc::clone(&manager));
-    assert!(dispatch(
-        Command::Hosting(Keeping::Install {
-            what: Hostable::Expiring,
-            forms: Vec::new(),
-        }),
-        &ctx,
-    )
-    .await
-    .is_ok());
+    assert!(
+        dispatch(
+            Command::Hosting(Keeping::Install {
+                what: Hostable::Expiring,
+                forms: Vec::new(),
+            }),
+            &ctx,
+        )
+        .await
+        .is_ok()
+    );
 
     let report = reading(
         &ctx,
@@ -182,9 +190,11 @@ async fn taking_one_back_names_what_went_and_leaves_nothing_behind() {
 
     assert_eq!(manager.withdrawn(), vec!["expiring".to_owned()]);
     assert_eq!(standing(&report, "expiring"), Some(Hosting::NotHosted));
-    assert!(report
-        .changed
-        .is_some_and(|changed| !changed.installed && changed.touched.len() == 1));
+    assert!(
+        report
+            .changed
+            .is_some_and(|changed| !changed.installed && changed.touched.len() == 1)
+    );
 }
 
 /// A platform with no manager is told what to do instead, and nothing is claimed.
@@ -234,10 +244,11 @@ async fn a_context_nobody_told_hosts_nothing_and_refuses_to_pretend() {
 
     let read = reading(&bare(), Keeping::Read).await;
     assert_eq!(read.manager, Manager::Unsupported);
-    assert!(read
-        .commands
-        .iter()
-        .all(|command| command.standing == Hosting::Unsupported));
+    assert!(
+        read.commands
+            .iter()
+            .all(|command| command.standing == Hosting::Unsupported)
+    );
 
     for asked in [
         Keeping::Install {
@@ -248,9 +259,11 @@ async fn a_context_nobody_told_hosts_nothing_and_refuses_to_pretend() {
             what: Hostable::Expiring,
         },
     ] {
-        assert!(dispatch(Command::Hosting(asked), &bare())
-            .await
-            .is_err_and(|problem| problem.code.as_str() == "HOST-1"));
+        assert!(
+            dispatch(Command::Hosting(asked), &bare())
+                .await
+                .is_err_and(|problem| problem.code.as_str() == "HOST-1")
+        );
     }
 }
 

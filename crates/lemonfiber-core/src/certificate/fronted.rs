@@ -14,7 +14,7 @@ use rcgen::{
     Issuer, KeyPair, KeyUsagePurpose, NameConstraints,
 };
 
-use super::{der, pem, Unkept, CERTIFIED, PRIVATE_KEY};
+use super::{CERTIFIED, PRIVATE_KEY, Unkept, der, pem};
 use crate::ports::filesystem::{Confined, Readable};
 
 /// The hosts the certificate names, which the request service resolves to the gate.

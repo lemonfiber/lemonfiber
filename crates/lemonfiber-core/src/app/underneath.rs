@@ -9,8 +9,8 @@ use crate::config::display::without_credentials;
 use crate::config::store::Failure;
 use crate::error::{Diagnose as _, Problem};
 use crate::model::{NonInteractive, StackException, StackReport, StackSource};
-use crate::stack::compose::Action;
 use crate::stack::Source;
+use crate::stack::compose::Action;
 
 /// How any action is run without a question: by naming its command.
 const NAMED: &str = "lemonfiber <command>";

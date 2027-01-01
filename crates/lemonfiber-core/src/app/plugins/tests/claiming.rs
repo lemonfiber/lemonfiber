@@ -3,7 +3,7 @@
 //! approvals, once per install or update, and again at the next seed where one did not
 //! hold.
 
-use super::speaking::{about, claiming, coded, declares, speaking, UNKEYED, UPSTREAM};
+use super::speaking::{UNKEYED, UPSTREAM, about, claiming, coded, declares, speaking};
 use super::*;
 use crate::error::codes::plugin::{STEP_FAILED, UNCLAIMED_RECIPE};
 use crate::ports::docker::{Health, Lifecycle};
@@ -264,8 +264,8 @@ async fn a_claim_recipe_that_held_runs_again_once_its_plugin_is_updated() {
 }
 
 #[tokio::test]
-async fn a_claim_recipe_that_does_not_hold_leaves_the_record_and_the_claim_and_runs_at_the_next_seed(
-) {
+async fn a_claim_recipe_that_does_not_hold_leaves_the_record_and_the_claim_and_runs_at_the_next_seed()
+ {
     let http = answering_claims(&["", "ours"], "ours", 500);
     let mut ctx = claimed_over("claim-recipe-fails", &http);
 

@@ -1,7 +1,7 @@
 //! What a credential crossing to a plugin is for.
 
-use crate::schema::Manifest;
 use crate::Violation;
+use crate::schema::Manifest;
 
 /// Whether each secret naming `for` is of a service outside the plugin, names a capability
 /// one of its own services provides, and is the only such secret for that capability.

@@ -9,9 +9,9 @@
 use std::ops::RangeInclusive;
 use std::time::Duration;
 
+use super::STUCK_SEARCH_AGAIN_KEY;
 use super::env;
 use super::reading::{reads_as_on, unquoted};
-use super::STUCK_SEARCH_AGAIN_KEY;
 use crate::instant::{DAY, MINUTE};
 
 /// The setting naming how many consecutive passes flag an item for one reason before it is

@@ -1,11 +1,11 @@
 //! Which media server the service that takes invitations back is linked to.
 
 use super::stack;
-use crate::plugin::first_party::{FirstParty, TRUSTED};
 use crate::plugin::Installed;
+use crate::plugin::first_party::{FirstParty, TRUSTED};
 use crate::test_support::media;
-use crate::test_support::{a_contracted_media_server, first_party, MEDIA_ADAPTER, MEDIA_UPSTREAM};
-use crate::wiring::{settle_trusting, Chosen, Reaches};
+use crate::test_support::{MEDIA_ADAPTER, MEDIA_UPSTREAM, a_contracted_media_server, first_party};
+use crate::wiring::{Chosen, Reaches, settle_trusting};
 
 /// Every service the decline service is linked to by name among `installed`, with `chosen`.
 fn linked(installed: &[Installed], chosen: &Chosen, trusted: &[FirstParty]) -> Vec<String> {

@@ -173,9 +173,11 @@ fn a_directory_that_cannot_be_given_refuses_the_start_naming_it() {
         refused.as_ref().map(|problem| problem.code),
         Some(STACK_NOT_WRITTEN)
     );
-    assert!(refused
-        .as_ref()
-        .is_some_and(|problem| problem.summary.contains(&held.display().to_string())));
+    assert!(
+        refused
+            .as_ref()
+            .is_some_and(|problem| problem.summary.contains(&held.display().to_string()))
+    );
     assert_eq!(
         refused.and_then(|problem| problem.detail),
         Some("it cannot be handed over".to_owned())

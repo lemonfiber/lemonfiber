@@ -124,9 +124,10 @@ async fn the_moved_book_curator_is_told_where_the_aggregator_is_over_its_contrac
         "{wirings:?}"
     );
     let sent = http.requests();
-    assert!(sent.iter().all(|one| one
-        .url
-        .starts_with("http://127.0.0.1:8080/lemonfiber/indexer.pull/v1/")));
+    assert!(sent.iter().all(|one| {
+        one.url
+            .starts_with("http://127.0.0.1:8080/lemonfiber/indexer.pull/v1/")
+    }));
     assert_eq!(books::added(&sent), vec![the_indexer()]);
 }
 

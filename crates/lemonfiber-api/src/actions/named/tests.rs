@@ -2,7 +2,7 @@ use lemonfiber_core::app::Command;
 use lemonfiber_core::instant::Instant;
 use lemonfiber_core::update::run::Interrupting;
 
-use super::{carried, KEY_CALLABLE, OFFERED};
+use super::{KEY_CALLABLE, OFFERED, carried};
 use crate::actions::{Arguments, Handed, TAKES_AGREEMENT};
 use crate::entitled::callable_by_a_key;
 

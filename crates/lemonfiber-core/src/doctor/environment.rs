@@ -19,9 +19,9 @@ use async_trait::async_trait;
 use super::{Category, Check, Finding, Verdict};
 use crate::error::codes::env::{API_MISMATCH, COMPOSE_UNUSABLE, DAEMON_DOWN, DOCKER_ABSENT};
 use crate::error::{Problem, Remedy, State};
+use crate::ports::Runner;
 use crate::ports::docker::Target;
 use crate::ports::process::Failure;
-use crate::ports::Runner;
 
 /// The oldest Compose lemonfiber drives the stack with.
 ///

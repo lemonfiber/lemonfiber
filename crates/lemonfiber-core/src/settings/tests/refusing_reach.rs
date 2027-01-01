@@ -30,10 +30,11 @@ fn each_host_an_installed_plugin_reaches_outside_the_stack_is_a_setting_with_two
                 .ok()
                 .map(|register| readers(&manifest, register.installed(), &|_| None))
         });
-    assert!(read
-        .as_ref()
-        .is_some_and(|read| read.settings.contains_key(SWITCH)
-            && !read.settings.contains_key("plugin.comics.reach.sonarr")));
+    assert!(
+        read.as_ref()
+            .is_some_and(|read| read.settings.contains_key(SWITCH)
+                && !read.settings.contains_key("plugin.comics.reach.sonarr"))
+    );
     assert_eq!(
         read.and_then(|read| read.choices.get(SWITCH).cloned())
             .map(|choices| {

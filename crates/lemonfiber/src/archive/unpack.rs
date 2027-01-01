@@ -13,7 +13,7 @@ use lemonfiber_core::archive::{Fault, Found};
 
 use lemonfiber_core::copying::Meter;
 
-use super::{Metered, MANIFEST, STAGING};
+use super::{MANIFEST, Metered, STAGING};
 
 /// Remove a path whether it is a file, a directory, or a symlink — and treat its
 /// absence as already done.
@@ -109,7 +109,7 @@ pub(super) fn stage(
                         "the archive entry {} is a {other:?}, not a file or directory",
                         normalized.display()
                     ),
-                ))
+                ));
             }
         }
 

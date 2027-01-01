@@ -4,7 +4,7 @@ use crate::error::{Problem, Reason};
 use crate::journal::Change;
 
 use super::refused::cannot_succeed;
-use super::{judged, Noted, Reversal};
+use super::{Noted, Reversal, judged};
 use crate::app::Ctx;
 
 /// Each of `stopping` stopped, and `run` judged again now that none of them can write over

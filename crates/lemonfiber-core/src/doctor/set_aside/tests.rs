@@ -1,6 +1,6 @@
 use lemonfiber_fixtures::support::a_password;
 
-use super::{SetAsideCheck, CHECK};
+use super::{CHECK, SetAsideCheck};
 use crate::app::Ctx;
 use crate::doctor::{Category, Check, Verdict};
 use crate::error::codes::restore::SET_ASIDE_KEPT;

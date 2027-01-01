@@ -6,11 +6,11 @@ use std::path::Path;
 
 use lemonfiber_contract::conformance::filed;
 
-use super::super::settled::settled_as;
 use super::super::Recorder;
+use super::super::settled::settled_as;
 use super::preparing::Prepared;
 use super::speaking::contracts;
-use super::{enveloping, Faulted, Fronting};
+use super::{Faulted, Fronting, enveloping};
 use crate::fence::Pass;
 use crate::plugin::installed::Placed;
 use crate::plugin::program::{Operator, Throwaway};

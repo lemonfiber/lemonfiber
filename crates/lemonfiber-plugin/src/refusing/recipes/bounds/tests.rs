@@ -2,8 +2,8 @@
 //! place.
 
 use crate::refusing::refusals;
-use crate::schema::tests::WHOLE;
 use crate::schema::Manifest;
+use crate::schema::tests::WHOLE;
 
 /// What a manifest declaring only this recipe is refused for about its recipe.
 fn refused(recipe: &str) -> Vec<String> {

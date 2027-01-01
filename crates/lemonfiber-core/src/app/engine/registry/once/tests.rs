@@ -6,10 +6,10 @@ use lemonfiber_fixtures::proving::Proving;
 use tokio::time::Instant;
 
 use super::super::{FETCHING, WAITS};
-use super::{one_off, Fetching, GivenUp};
+use super::{Fetching, GivenUp, one_off};
+use crate::error::Problem;
 use crate::error::codes::life::PULL_THROTTLED;
 use crate::error::codes::stack::FENCE_UNHELD;
-use crate::error::Problem;
 use crate::ports::program::{Joined, Ran, Run, Unran};
 
 /// An image pinned by its digest and named by its tag too, as the bundle pins the fence's.
@@ -109,7 +109,9 @@ async fn an_image_whose_download_was_cut_off_is_fetched_on_the_second_try() {
         assert_eq!(started.elapsed(), FETCHING[0]);
         assert_eq!(
             act.heard.said(),
-            ["lemonfiber could not fetch an image pinned by its digest, so it waits 10 s and tries again (2 of 4)"]
+            [
+                "lemonfiber could not fetch an image pinned by its digest, so it waits 10 s and tries again (2 of 4)"
+            ]
         );
         assert_eq!(act.beneath(), None);
     }
@@ -196,7 +198,9 @@ async fn a_registry_refusing_every_try_for_its_rate_limit_is_said_beneath_the_re
     let refused = |times: &str| {
         Some((
             PULL_THROTTLED,
-            format!("A registry refused an image for its rate limit {times}, so nothing more was started"),
+            format!(
+                "A registry refused an image for its rate limit {times}, so nothing more was started"
+            ),
         ))
     };
 

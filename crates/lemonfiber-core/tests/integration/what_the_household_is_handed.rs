@@ -23,12 +23,12 @@
 //! because what counts as the admin tier is the stack's own answer and a fixture
 //! that stated it would be this test agreeing with itself.
 
-use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU32, Ordering};
 
 use crate::common::stack::{frozen_day, stack};
 use lemonfiber_contract::capabilities::{media::serve, stream::guard};
-use lemonfiber_core::app::{dispatch, Command, Outcome};
+use lemonfiber_core::app::{Command, Outcome, dispatch};
 use lemonfiber_core::config::Settings;
 use lemonfiber_core::model::FrontDoorReport;
 use lemonfiber_fixtures::ports::Renamed;
@@ -210,10 +210,12 @@ async fn only_what_faces_the_household_is_handed_over() {
     );
 
     // And the reason a service is not the door is still prose, never a link.
-    assert!(report
-        .beside
-        .iter()
-        .all(|beside| !beside.because.contains("http")));
+    assert!(
+        report
+            .beside
+            .iter()
+            .all(|beside| !beside.because.contains("http"))
+    );
 }
 
 #[tokio::test]

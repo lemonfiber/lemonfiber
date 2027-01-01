@@ -6,8 +6,8 @@ use std::collections::BTreeSet;
 use lemonfiber_bundled::PINNED;
 use lemonfiber_manifest::Manifest;
 
-use crate::app::plugins::moving_in::{uninstalled, Ran};
 use crate::app::Ctx;
+use crate::app::plugins::moving_in::{Ran, uninstalled};
 use crate::plugin::Installed;
 
 /// `released` parted into each a running form holds and each none does. A form runs where

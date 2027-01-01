@@ -1,11 +1,11 @@
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine as _;
-use ring::signature::{UnparsedPublicKey, ECDSA_P256_SHA256_FIXED};
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use ring::signature::{ECDSA_P256_SHA256_FIXED, UnparsedPublicKey};
 
-use super::{authorisation, public, LASTS, SUBJECT};
+use super::{LASTS, SUBJECT, authorisation, public};
 use crate::app::Ctx;
-use crate::config::store::Failure;
 use crate::config::Settings;
+use crate::config::store::Failure;
 
 fn machine(name: &str) -> Ctx {
     let dir_scratch = lemonfiber_fixtures::scratch::Scratch::named(name);

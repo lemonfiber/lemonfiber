@@ -1,10 +1,10 @@
 //! A proof or a claim probe that runs the image's own program, held to the bounds a run
 //! is given, and every expectation held to the kind of asking it judges.
 
-use crate::claiming::carries;
-use crate::schema::{Expect, Manifest, Proof, Run, LONGEST_ARG, MOST_ARGS, RUN_TIMEOUT};
-use crate::vocabulary::Constraint;
 use crate::Violation;
+use crate::claiming::carries;
+use crate::schema::{Expect, LONGEST_ARG, MOST_ARGS, Manifest, Proof, RUN_TIMEOUT, Run};
+use crate::vocabulary::Constraint;
 
 /// Every proof's asking, every expectation's keys, and whether any proof says more than
 /// how its asking ended.
@@ -71,16 +71,16 @@ pub(crate) fn bounded(at: &str, run: &Run, found: &mut Vec<Violation>) {
             });
         }
     }
-    if let Some(seconds) = run.timeout_s {
-        if !(RUN_TIMEOUT.min..=RUN_TIMEOUT.max).contains(&seconds) {
-            found.push(Violation {
-                location: format!("{at}.run.timeout_s"),
-                message: format!(
-                    "is {seconds} seconds, and a run is given from {} to {}",
-                    RUN_TIMEOUT.min, RUN_TIMEOUT.max
-                ),
-            });
-        }
+    if let Some(seconds) = run.timeout_s
+        && !(RUN_TIMEOUT.min..=RUN_TIMEOUT.max).contains(&seconds)
+    {
+        found.push(Violation {
+            location: format!("{at}.run.timeout_s"),
+            message: format!(
+                "is {seconds} seconds, and a run is given from {} to {}",
+                RUN_TIMEOUT.min, RUN_TIMEOUT.max
+            ),
+        });
     }
 }
 

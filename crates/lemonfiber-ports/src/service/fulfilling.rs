@@ -141,7 +141,7 @@ pub trait Fulfilling: Send + Sync {
     ///
     /// Returns [`Failure`] when the curator is unreachable or refuses.
     async fn catalogued(&self, kind: Kind, reference: i64)
-        -> Result<Option<CuratedTitle>, Failure>;
+    -> Result<Option<CuratedTitle>, Failure>;
 
     /// Every title of `kind` it holds.
     ///
@@ -156,7 +156,7 @@ pub trait Fulfilling: Send + Sync {
     ///
     /// Returns [`Failure`] when the curator is unreachable or refuses.
     async fn held_title(&self, kind: Kind, id: &CuratorId)
-        -> Result<Option<CuratedTitle>, Failure>;
+    -> Result<Option<CuratedTitle>, Failure>;
 
     /// Take `request` for a title of `kind`: add it where it holds none, monitoring the
     /// seasons asked and no other; monitor it, those seasons and every unmonitored episode

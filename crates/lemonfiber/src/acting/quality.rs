@@ -46,13 +46,13 @@
 
 mod chosen;
 
-use lemonfiber_api::actions::{named, TAKES_AGREEMENT};
+use lemonfiber_api::actions::{TAKES_AGREEMENT, named};
 use lemonfiber_core::app::{Command, Outcome};
 use lemonfiber_core::model::Disposition;
 use lemonfiber_core::ports::media::Kind;
 
 use super::chooser::{Chooser, Listed};
-use super::reading::{moved, Reading};
+use super::reading::{Reading, moved};
 use super::{Press, Stage, Wanted};
 
 pub(crate) use chosen::{Chosen, Grade, Scope};
@@ -359,15 +359,15 @@ pub(super) fn settling(
     mut account: Option<Reading>,
     press: &Press,
 ) -> Wanted {
-    if let Some(reading) = account.as_mut() {
-        if moved(reading, press) {
-            *stage = Stage::Settling {
-                change,
-                chosen,
-                account,
-            };
-            return Wanted::Nothing;
-        }
+    if let Some(reading) = account.as_mut()
+        && moved(reading, press)
+    {
+        *stage = Stage::Settling {
+            change,
+            chosen,
+            account,
+        };
+        return Wanted::Nothing;
     }
     if !matches!(*press, Press::Typed('y' | 'Y')) {
         return Wanted::Nothing;

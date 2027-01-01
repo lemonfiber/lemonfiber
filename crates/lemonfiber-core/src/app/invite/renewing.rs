@@ -6,7 +6,7 @@
 
 use lemonfiber_contract::capabilities::identity::source;
 
-use super::declining::{handed_over, not_handed_over, Page};
+use super::declining::{Page, handed_over, not_handed_over};
 use super::handing::{self, Drawn};
 use super::joining::Secret;
 use super::offering;

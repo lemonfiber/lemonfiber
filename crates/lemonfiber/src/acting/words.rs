@@ -23,6 +23,7 @@ pub(super) use footing::{footer, staying_for};
 
 use ratatui::text::Line;
 
+use super::Stage;
 use super::chooser::Listed;
 use super::errand::Errand;
 use super::inviting;
@@ -32,15 +33,14 @@ use super::offer::{Offer, Taken};
 use super::quality::Change;
 use super::reading::Reading;
 use super::surface::{self, Open};
-use super::Stage;
 use crate::ui::Asked;
 use lemonfiber_error::plural::s;
 use shapes::{
-    agreed, choosing, dimmed, elsewhere, named, read, setting, shortened, typing, AGREEING,
+    AGREEING, agreed, choosing, dimmed, elsewhere, named, read, setting, shortened, typing,
 };
 use titles::{
-    asked, changing, keeping, narrowing, righting, sending, titled, ASK, CAME, DOOR, KEEPS_GOING,
-    MORE, PUT_RIGHT, QUALITY, WEB,
+    ASK, CAME, DOOR, KEEPS_GOING, MORE, PUT_RIGHT, QUALITY, WEB, asked, changing, keeping,
+    narrowing, righting, sending, titled,
 };
 
 /// What the box says while the core is working out what a change would cost.

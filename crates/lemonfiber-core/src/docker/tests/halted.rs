@@ -1,6 +1,6 @@
 use super::{container, manifest};
 use crate::config::Protocols;
-use crate::docker::{read, survey, undeclared, Halted, State};
+use crate::docker::{Halted, State, read, survey, undeclared};
 use crate::ports::docker::{Health, Lifecycle};
 
 /// A service lemonfiber stopped reads as stopped whatever code it left with. A tunnel that

@@ -15,7 +15,7 @@ use bollard::models::{
 
 use super::{PROJECT_LABEL, SERVICE_LABEL};
 use lemonfiber_ports::docker::{
-    Container, Health, Lifecycle, Mounted, Published, Stats, ENTRY_LABEL,
+    Container, ENTRY_LABEL, Health, Lifecycle, Mounted, Published, Stats,
 };
 
 /// What the engine calls a container's state, in the port's vocabulary.

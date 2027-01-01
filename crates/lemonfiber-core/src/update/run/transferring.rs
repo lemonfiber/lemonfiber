@@ -1,7 +1,7 @@
 //! What an update would interrupt, and the refusal of one not told what to do about it.
 
-use crate::app::engine::{in_flight, InFlightReport, Unfinished, Unread};
 use crate::app::Ctx;
+use crate::app::engine::{InFlightReport, Unfinished, Unread, in_flight};
 use crate::error::codes::update::STILL_TRANSFERRING;
 use crate::error::{Problem, Remedy, State};
 use crate::plural::s;

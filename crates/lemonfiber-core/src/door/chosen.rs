@@ -22,7 +22,7 @@
 
 use serde::Serialize;
 
-use super::{begins_at, Candidate, Facing};
+use super::{Candidate, Facing, begins_at};
 
 /// What is said where nothing this stack declares or a plugin brings goes by the name
 /// that was given.

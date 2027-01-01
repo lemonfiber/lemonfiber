@@ -87,10 +87,9 @@ pub fn kept(assembled: &str, held: &[Held]) -> Result<String, Vec<String>> {
             for row in &mut wiring {
                 if let Some(Value::String(filler)) =
                     row.as_table_mut().and_then(|row| row.get_mut("filled_by"))
+                    && *filler == named
                 {
-                    if *filler == named {
-                        id.clone_into(filler);
-                    }
+                    id.clone_into(filler);
                 }
             }
         }

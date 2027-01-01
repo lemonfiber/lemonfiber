@@ -25,7 +25,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::refused::{banned, belongs, family, resolved, COLLECTING, RUNNING};
+use crate::refused::{COLLECTING, RUNNING, banned, belongs, family, resolved};
 use crate::source_tree::{crates_that_ship, in_a_crate_that_ships, shipped};
 
 /// Whether lemonfiber itself sends a request to a host it names.

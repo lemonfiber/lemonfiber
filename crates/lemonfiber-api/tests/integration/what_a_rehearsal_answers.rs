@@ -13,9 +13,9 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use axum::body::to_bytes;
-use axum::http::{header, StatusCode};
 use axum::Extension;
+use axum::body::to_bytes;
+use axum::http::{StatusCode, header};
 use lemonfiber_api::actions;
 use lemonfiber_api::admission::Caller;
 use lemonfiber_api::events::live::Live;
@@ -154,9 +154,9 @@ async fn an_action_whose_command_cannot_be_rehearsed_is_refused_with_its_reason(
 
 #[test]
 fn the_reads_every_request_makes_rehearse_as_the_reads_they_are() {
+    use lemonfiber_core::app::Command;
     use lemonfiber_core::app::admitting::{Asked, Carried};
     use lemonfiber_core::app::rehearsal::Rehearsal;
-    use lemonfiber_core::app::Command;
 
     let caller = Command::Admission(Asked::Caller(Carried {
         offered: None,

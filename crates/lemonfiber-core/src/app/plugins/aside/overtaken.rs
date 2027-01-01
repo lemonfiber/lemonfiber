@@ -6,7 +6,7 @@ use serde::Serialize;
 
 use super::mending::{begun, plugin_of};
 use super::refused::unmoved;
-use super::{left_for, LEFT};
+use super::{LEFT, left_for};
 use crate::app::Ctx;
 use crate::error::Problem;
 

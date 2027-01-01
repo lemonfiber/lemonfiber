@@ -4,14 +4,14 @@ use std::path::{Path, PathBuf};
 
 use lemonfiber_manifest::container::Value;
 
-use crate::app::{record, Ctx};
+use crate::app::{Ctx, record};
 use crate::error::Problem;
 use crate::instant::Instant;
 use crate::plugin::seeding::shipped_by;
 use crate::plugin::{Installed, Secret};
 use crate::ports::filesystem::{Beneath, Fault, Readable};
 
-use super::{Aside, ABOUT, COMING, LEFT, SHIPPED};
+use super::{ABOUT, Aside, COMING, LEFT, SHIPPED};
 
 /// A version kept, and where it is.
 pub(in crate::app::plugins) struct Returning<'a> {

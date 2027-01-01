@@ -4,7 +4,7 @@ use chacha20poly1305::{Key, XChaCha20Poly1305, XNonce};
 use lemonfiber_fixtures::ports::Chance;
 use lemonfiber_fixtures::ports::STAMPED;
 
-use super::{beside, is_sealed, scrubbed, unhex, Change, Kind, Seal, MARKER, NONCE_BYTES};
+use super::{Change, Kind, MARKER, NONCE_BYTES, Seal, beside, is_sealed, scrubbed, unhex};
 use crate::credential::fingerprint;
 use crate::settings::{Secrets, UNMATCHED};
 

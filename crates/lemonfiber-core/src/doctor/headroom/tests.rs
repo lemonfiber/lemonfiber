@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use super::{HeadroomCheck, HEADROOM_LOW};
+use super::{HEADROOM_LOW, HeadroomCheck};
 use crate::doctor::{Category, Check, Verdict};
 use crate::ports::filesystem::{FsKind, StorageFacts};
 use crate::quality::Preset;

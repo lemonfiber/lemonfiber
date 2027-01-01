@@ -7,11 +7,11 @@ use std::collections::{BTreeMap, BTreeSet};
 use lemonfiber_manifest::container::Network;
 use serde_norway::Value as Yaml;
 
-use super::super::{generated, Project, Reading, UNFENCED};
+use super::super::{Project, Reading, UNFENCED, generated};
 use super::{carried, entry, environment, ports, sequence, text};
-use crate::fence::{expected, Answered, Unfenced};
+use crate::fence::{Answered, Unfenced, expected};
 use crate::plugin::Installed;
-use crate::test_support::fencing::{settled, HOST, IMAGE as FENCE};
+use crate::test_support::fencing::{HOST, IMAGE as FENCE, settled};
 use crate::test_support::{a_placed, an_installed};
 use crate::topology::Placed;
 use crate::wiring::Chosen;
@@ -134,8 +134,8 @@ fn sealed_tracker() -> Installed {
 }
 
 #[test]
-fn a_service_held_inside_the_stack_that_joins_siblings_has_its_fence_on_their_network_passing_their_names(
-) {
+fn a_service_held_inside_the_stack_that_joins_siblings_has_its_fence_on_their_network_passing_their_names()
+ {
     let installed = [sealed_tracker()];
     let networks = expected(&written(&installed, &BTreeMap::new()).topology);
     assert!(networks.contains_key("joins__tracklog"), "{networks:?}");
@@ -178,13 +178,17 @@ fn a_service_held_inside_the_stack_that_joins_siblings_has_its_fence_on_their_ne
 fn a_service_held_inside_the_stack_whose_networks_were_not_answered_is_held_back() {
     let project = written(&[held_inside("dashy")], &BTreeMap::new());
 
-    assert!(project
-        .unfenced
-        .contains(&("dashy".to_owned(), Unfenced::Unread)));
-    assert!(project
-        .unfenced
-        .iter()
-        .all(|(_, why)| *why == Unfenced::Unread));
+    assert!(
+        project
+            .unfenced
+            .contains(&("dashy".to_owned(), Unfenced::Unread))
+    );
+    assert!(
+        project
+            .unfenced
+            .iter()
+            .all(|(_, why)| *why == Unfenced::Unread)
+    );
     let dashy = entry(&project, "dashy");
     assert_eq!(
         sequence(&dashy, "profiles"),

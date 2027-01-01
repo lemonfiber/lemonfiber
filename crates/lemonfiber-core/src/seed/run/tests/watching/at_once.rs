@@ -256,8 +256,10 @@ async fn a_monitor_that_looks_like_lemonfiber_s_without_its_tag_is_named_and_lef
         ),
         "{said:?}"
     );
-    assert!(wirings
-        .iter()
-        .all(|wiring| wiring.severity == crate::seed::Severity::Informational));
+    assert!(
+        wirings
+            .iter()
+            .all(|wiring| wiring.severity == crate::seed::Severity::Informational)
+    );
     assert!(retired(&http).is_empty());
 }

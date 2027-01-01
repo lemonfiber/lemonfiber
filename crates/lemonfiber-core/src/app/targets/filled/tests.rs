@@ -11,7 +11,7 @@ use crate::plugin::Installed;
 use crate::ports::docker::{Health, Lifecycle};
 use crate::ports::media::TitleKind;
 use crate::test_support::media as moved_in;
-use crate::test_support::{a_context, a_placed, an_installed, Reporting};
+use crate::test_support::{Reporting, a_context, a_placed, an_installed};
 use crate::wiring::{Chosen, Fillers};
 
 const ADAPTER: &str = "plex-adapter";
@@ -145,10 +145,8 @@ fn moved(tag: &str, keyed: bool) -> Ctx {
         .with_http(Fake::always(Answer::reply(200, "[]")));
     ctx.settings.env_file = Some(dir.join(".env"));
     moved_in::moved_in(&ctx);
-    if !keyed {
-        if let Some(key) = moved_in::key_at(&ctx) {
-            let _ = std::fs::remove_file(key);
-        }
+    if !keyed && let Some(key) = moved_in::key_at(&ctx) {
+        let _ = std::fs::remove_file(key);
     }
     ctx
 }

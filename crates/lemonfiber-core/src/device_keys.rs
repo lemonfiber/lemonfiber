@@ -36,26 +36,26 @@ pub mod proof;
 mod public;
 pub mod run;
 
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine as _;
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use serde::{Deserialize, Serialize};
 
+use crate::error::Code;
 use crate::error::codes::device::{
     ATTESTATION_REVOKED, ATTESTATION_UNVERIFIED, BROWSER_ATTESTATION_UNVERIFIED,
     CHALLENGE_NOT_STANDING, COUNT_DID_NOT_RISE, DEVICE_NAME_TAKEN, IN_SOFTWARE, METADATA_DATED,
-    METADATA_OLDER, METADATA_UNVERIFIED, MODEL_COMPROMISED, MODEL_UNLISTED, NOT_A_DEVICE_NAME,
-    NOT_ES256, NOT_METADATA, NOT_P256, NOT_REGISTERED, NOT_THE_CONSOLE, NO_ATTACHMENT,
-    NO_ATTESTATION, NO_BROWSER_ATTESTATION, NO_CHALLENGE, NO_METADATA, PUBLIC_HALF_TAKEN,
+    METADATA_OLDER, METADATA_UNVERIFIED, MODEL_COMPROMISED, MODEL_UNLISTED, NO_ATTACHMENT,
+    NO_ATTESTATION, NO_BROWSER_ATTESTATION, NO_CHALLENGE, NO_METADATA, NOT_A_DEVICE_NAME,
+    NOT_ES256, NOT_METADATA, NOT_P256, NOT_REGISTERED, NOT_THE_CONSOLE, PUBLIC_HALF_TAKEN,
     SIGNATURE_WRONG, SYNCED_PASSKEY, UNTRUSTED_APP, UNTRUSTED_MODEL, USER_NOT_VERIFIED,
 };
-use crate::error::Code;
 
 pub use attestation::webauthn::Console;
 pub use attestation::{Attestation, Attested, Unattested};
 pub use challenge::{Challenges, Issued};
 pub use identity::AppIdentity;
 pub use listing::{Challenged, Held, Imported, Listed, Listing, Registered};
-pub use public::{PublicKey, CURVE};
+pub use public::{CURVE, PublicKey};
 
 /// Every refusal registering, listing, revoking or proving with a device key answers
 /// with, which a client names by its code.

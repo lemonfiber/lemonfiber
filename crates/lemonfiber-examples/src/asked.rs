@@ -10,10 +10,10 @@ use lemonfiber_core::copying::{Meter as _, Starting, What};
 use lemonfiber_fixtures::ports::{Stopped, Waited};
 use serde_json::json;
 
-use crate::house::{house, HELD, MEMBER};
-use crate::surface::Surface;
-use crate::world::{World, AT, DIGEST};
 use crate::Seen;
+use crate::house::{HELD, MEMBER, house};
+use crate::surface::Surface;
+use crate::world::{AT, DIGEST, World};
 
 /// The reads a stack answers on its own, each as it is asked.
 const STACK: &[&str] = &[

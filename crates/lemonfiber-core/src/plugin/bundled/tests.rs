@@ -103,10 +103,12 @@ fn recordings_that_answer_as_claimed_demonstrate_it() {
 
     assert!(report.holds(), "{report:?}");
     assert_eq!(report.judged.len(), 2);
-    assert!(report
-        .judged
-        .iter()
-        .all(|one| one.verdict == Verdict::Passed));
+    assert!(
+        report
+            .judged
+            .iter()
+            .all(|one| one.verdict == Verdict::Passed)
+    );
 }
 
 /// A recording that contradicts its probe refutes the claim, naming how.
@@ -180,10 +182,12 @@ fn a_claim_the_contract_will_not_bind_is_refused() {
     gone(&root);
 
     assert!(!report.holds());
-    assert!(report
-        .refused
-        .iter()
-        .any(|refused| refused.message.contains("binds no probe catalogue")));
+    assert!(
+        report
+            .refused
+            .iter()
+            .any(|refused| refused.message.contains("binds no probe catalogue"))
+    );
 }
 
 /// A capability an assembled service provides with no claim is named as unclaimed and
@@ -282,9 +286,11 @@ fn a_probe_the_recording_answers_is_said_as_demonstrated() {
     let lines = said(&judged(&manifest, &root));
     gone(&root);
 
-    assert!(lines
-        .iter()
-        .any(|line| *line == format!("demonstrated: {ASSEMBLED} media.serve probe guarded")));
+    assert!(
+        lines
+            .iter()
+            .any(|line| *line == format!("demonstrated: {ASSEMBLED} media.serve probe guarded"))
+    );
     assert_eq!(
         lines.last().map(String::as_str),
         Some("0 refused, 0 refuted, 0 unproven, 2 demonstrated")

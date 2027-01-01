@@ -1,4 +1,4 @@
-use super::{carried, normal, taken, Snapshot};
+use super::{Snapshot, carried, normal, taken};
 
 /// Where and when a test snapshot was taken.
 const TAKEN: &str =
@@ -31,6 +31,8 @@ fn a_serial_is_looked_up_lower_case_with_its_leading_zeros_dropped() {
     assert_eq!(normal("00AB12"), "ab12");
     assert_eq!(normal("0017380573025504143"), "17380573025504143");
     let shard = r#"{"entries": {"00C0FFEE": {"status": "REVOKED"}}}"#;
-    assert!(Snapshot::read(TAKEN, &[shard])
-        .is_some_and(|snapshot| snapshot.entries.contains_key("c0ffee")));
+    assert!(
+        Snapshot::read(TAKEN, &[shard])
+            .is_some_and(|snapshot| snapshot.entries.contains_key("c0ffee"))
+    );
 }

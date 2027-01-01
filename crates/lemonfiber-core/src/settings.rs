@@ -27,14 +27,14 @@ mod view;
 pub(crate) mod waiting;
 
 pub(crate) use files::{text, written};
-pub(crate) use resolved::{holding, Resolved, OPERATOR_KEYS};
+pub(crate) use resolved::{OPERATOR_KEYS, Resolved, holding};
 pub(crate) use restarting::{
     beside, fallen, paused, restarted_where_running, resumed, running, starting, unknowing, unread,
     unrisen, unseen,
 };
 pub(crate) use secrets::keyed::UNMATCHED;
 pub(crate) use secrets::{
-    dropped, filed, kept, keyed_at, lapsing, refused, taken, waking_key, Keeping, Secrets, Source,
+    Keeping, Secrets, Source, dropped, filed, kept, keyed_at, lapsing, refused, taken, waking_key,
 };
 pub(crate) use store::Settings;
 pub(crate) use view::Stores;

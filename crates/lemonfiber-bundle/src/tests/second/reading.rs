@@ -2,11 +2,11 @@ use std::collections::BTreeMap;
 #[cfg(unix)]
 use std::path::Path;
 
-use super::{bundle, catalogue, files, names, refused, unread, PART, TABLES};
+use super::{PART, TABLES, bundle, catalogue, files, names, refused, unread};
 use crate::copies::Copy;
+use crate::{Bundle, COPIES, rules};
 #[cfg(unix)]
-use crate::{copies, Refused, FILE};
-use crate::{rules, Bundle, COPIES};
+use crate::{FILE, Refused, copies};
 
 #[cfg(unix)]
 #[test]
@@ -255,7 +255,9 @@ fn paths_that_differ_only_in_case_are_refused() {
     };
     let said = copy(&["config/sabnzbd/SABnzbd.ini", "Plugin.toml"]);
     for words in [
-        &["sabnzbd/config/sabnzbd/SABnzbd.ini and sabnzbd/config/sabnzbd/sabnzbd.ini differ only in case"][..],
+        &[
+            "sabnzbd/config/sabnzbd/SABnzbd.ini and sabnzbd/config/sabnzbd/sabnzbd.ini differ only in case",
+        ][..],
         &["sabnzbd/plugin.toml and sabnzbd/Plugin.toml differ only in case"],
     ] {
         assert!(names(&said, words), "{words:?} in {said:?}");

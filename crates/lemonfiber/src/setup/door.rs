@@ -15,7 +15,7 @@
 
 use lemonfiber_core::app::standing::{Unready, Unserved};
 use lemonfiber_core::app::surfacing::Answer;
-use lemonfiber_core::app::{dispatch, Command, Ctx, Outcome, Surfacing};
+use lemonfiber_core::app::{Command, Ctx, Outcome, Surfacing, dispatch};
 use lemonfiber_core::error::Problem;
 use lemonfiber_core::model::FrontDoorReport;
 

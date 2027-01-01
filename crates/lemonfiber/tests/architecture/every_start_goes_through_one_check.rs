@@ -238,11 +238,11 @@ impl<'ast> Visit<'ast> for Functions {
     }
 
     fn visit_expr_call(&mut self, call: &'ast syn::ExprCall) {
-        if let syn::Expr::Path(called) = call.func.as_ref() {
-            if let Some(last) = called.path.segments.last() {
-                let name = last.ident.to_string();
-                self.here().calls.insert(name);
-            }
+        if let syn::Expr::Path(called) = call.func.as_ref()
+            && let Some(last) = called.path.segments.last()
+        {
+            let name = last.ident.to_string();
+            self.here().calls.insert(name);
         }
         syn::visit::visit_expr_call(self, call);
     }
@@ -355,7 +355,9 @@ fn a_container_is_started_by_its_id_in_one_place_and_that_one_makes_the_check() 
         .collect();
 
     assert_eq!(saying, listed);
-    assert!(every
-        .get(&owned(at))
-        .is_some_and(|function| function.calls.contains(check)));
+    assert!(
+        every
+            .get(&owned(at))
+            .is_some_and(|function| function.calls.contains(check))
+    );
 }

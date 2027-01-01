@@ -9,13 +9,13 @@ use lemonfiber_core::config::Protocols;
 use lemonfiber_core::error::Problem;
 use lemonfiber_core::ports::service::IndexerProtocol;
 use lemonfiber_core::prerequisites::PrerequisiteMap;
-use lemonfiber_core::validate::{refused, Credential, Validation};
+use lemonfiber_core::validate::{Credential, Validation, refused};
 use lemonfiber_core::wizard::{Library, Step};
 
 use lemonfiber_core::platform::Environment;
 use lemonfiber_core::wizard::Wizard;
 
-use super::{parse_ids, Flags, RawSetup, SetupFlags};
+use super::{Flags, RawSetup, SetupFlags, parse_ids};
 
 /// A fresh wizard, as a first run on a Mac begins one.
 fn wizard() -> Wizard {
@@ -192,23 +192,29 @@ fn a_choice_the_command_line_does_not_offer_names_what_it_expected() {
         protocols: Some("carrier pigeon".to_owned()),
         ..raw()
     });
-    assert!(protocols
-        .err()
-        .is_some_and(|message| message.contains("both, usenet, torrent or none")));
+    assert!(
+        protocols
+            .err()
+            .is_some_and(|message| message.contains("both, usenet, torrent or none"))
+    );
     let library = SetupFlags::parse(RawSetup {
         library: Some("plex".to_owned()),
         ..raw()
     });
-    assert!(library
-        .err()
-        .is_some_and(|message| message.contains("docker, native or none")));
+    assert!(
+        library
+            .err()
+            .is_some_and(|message| message.contains("docker, native or none"))
+    );
     let indexer = SetupFlags::parse(RawSetup {
         indexer_protocol: Some("newznab".to_owned()),
         ..raw()
     });
-    assert!(indexer
-        .err()
-        .is_some_and(|message| message.contains("usenet or torrent, not `newznab`")));
+    assert!(
+        indexer
+            .err()
+            .is_some_and(|message| message.contains("usenet or torrent, not `newznab`"))
+    );
 }
 
 #[test]
@@ -231,9 +237,11 @@ fn a_container_user_that_is_not_a_pair_names_what_was_expected() {
         service_user: Some("me".to_owned()),
         ..raw()
     });
-    assert!(flags
-        .err()
-        .is_some_and(|message| message.contains("must be UID:GID")));
+    assert!(
+        flags
+            .err()
+            .is_some_and(|message| message.contains("must be UID:GID"))
+    );
 }
 
 #[test]
@@ -446,10 +454,12 @@ fn the_house_s_locale_is_the_flag_s_or_the_proposal_and_its_zone_the_proposal() 
     let house = flagged.house(&proposed);
     assert_eq!(house.locale.as_str(), "nl-NL");
     assert_eq!(house.zone, proposed.zone);
-    assert!(SetupFlags::parse(RawSetup {
-        locale: Some("nl_NL".to_owned()),
-        ..workable()
-    })
-    .err()
-    .is_some_and(|why| why.starts_with("--locale: LEMONFIBER_LOCALE is the house's language")));
+    assert!(
+        SetupFlags::parse(RawSetup {
+            locale: Some("nl_NL".to_owned()),
+            ..workable()
+        })
+        .err()
+        .is_some_and(|why| why.starts_with("--locale: LEMONFIBER_LOCALE is the house's language"))
+    );
 }

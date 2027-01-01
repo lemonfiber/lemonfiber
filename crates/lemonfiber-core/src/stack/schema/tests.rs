@@ -1,4 +1,4 @@
-use super::{root, service, with_claims, ROOT_PATH, SERVICE_PATH};
+use super::{ROOT_PATH, SERVICE_PATH, root, service, with_claims};
 
 /// What is committed at a path, read from the workspace root.
 fn committed(path: &str) -> String {

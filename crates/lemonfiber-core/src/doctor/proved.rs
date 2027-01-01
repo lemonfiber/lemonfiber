@@ -13,7 +13,7 @@ use super::{Category, Check, Finding, Reported, Verdict};
 use crate::error::codes::plugin::PROOF_RUN_FAILED;
 use crate::error::{Problem, Remedy, State};
 use crate::plugin::program::{
-    limit, performed, starting_digest, verdict, Asking, Operator, Starting,
+    Asking, Operator, Starting, limit, performed, starting_digest, verdict,
 };
 use crate::plugin::{Installed, Placed, RunProof};
 use crate::ports::program::Program;

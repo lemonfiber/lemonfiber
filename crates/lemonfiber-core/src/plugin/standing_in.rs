@@ -5,7 +5,7 @@ use std::path::Path;
 
 use crate::ports::filesystem::{Beneath, Confined};
 use lemonfiber_manifest::container::egressed::{stands_for, wildcard_suffix};
-use lemonfiber_plugin::standing_in::{beneath, read, StoodFor};
+use lemonfiber_plugin::standing_in::{StoodFor, beneath, read};
 use lemonfiber_plugin::{Manifest, Violation};
 
 /// One host a service reaches, and what stands in for it.

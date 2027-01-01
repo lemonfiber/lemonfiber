@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use super::{about_path, ready_path, Served};
+use super::{Served, about_path, ready_path};
 use crate::capabilities::media::serve;
 use lemonfiber_fixtures::upstream::Upstream;
 

@@ -1,7 +1,7 @@
 //! A step's address, built when the manifest is read the way the call builds it.
 
-use crate::schema::tests::WHOLE;
 use crate::schema::Manifest;
+use crate::schema::tests::WHOLE;
 
 /// What refusing this manifest says.
 fn said(written: &str) -> Vec<String> {

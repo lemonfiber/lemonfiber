@@ -147,11 +147,7 @@ impl Narrator for Unheard {
 
 /// The singular or the plural, because "1 indexers" reads as a bug in the product.
 fn plural(count: usize, one: &'static str, many: &'static str) -> &'static str {
-    if count == 1 {
-        one
-    } else {
-        many
-    }
+    if count == 1 { one } else { many }
 }
 
 #[cfg(test)]

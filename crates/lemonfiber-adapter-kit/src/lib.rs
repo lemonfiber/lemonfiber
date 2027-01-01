@@ -33,13 +33,13 @@ use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::sync::Arc;
 
+use axum::Router;
 use axum::body::{Body, Bytes};
 use axum::extract::{Path as Segments, State};
-use axum::http::{header, HeaderMap, HeaderValue, StatusCode};
+use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::Response;
 use axum::routing::{get, post};
-use axum::Router;
-use lemonfiber_contract::adapter::{about_path, ready_path, Statement, KEY_FILE, UPSTREAM_FILE};
+use lemonfiber_contract::adapter::{KEY_FILE, Statement, UPSTREAM_FILE, about_path, ready_path};
 use lemonfiber_contract::wire::{Answer, JSON, PROBLEM};
 use lemonfiber_contract::{Refusal, Served};
 use tokio::net::TcpListener;

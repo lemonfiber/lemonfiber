@@ -1,9 +1,9 @@
 //! What choosing one media server over another stops, and what it is refused for, for every
 //! pair of the media servers a stack may hold.
 
-use super::{service, written, Chosen};
+use super::{Chosen, service, written};
 use crate::plugin::{Installed, Reached};
-use crate::wiring::{replaced, substitute, Refused};
+use crate::wiring::{Refused, replaced, substitute};
 
 const SERVE: &str = lemonfiber_contract::capabilities::media::serve::CAPABILITY;
 

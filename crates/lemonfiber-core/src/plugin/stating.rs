@@ -20,13 +20,13 @@
 
 use std::path::Path;
 
-use lemonfiber_plugin::seeding::{placeholders, Form};
+use lemonfiber_plugin::seeding::{Form, placeholders};
 use lemonfiber_plugin::{Manifest, Shape};
 use serde::Serialize;
 
 use super::claimed::Verdict;
 use super::installed::Installed;
-use super::placing::{configuration, Lands, Write};
+use super::placing::{Lands, Write, configuration};
 use super::seeding::Shipped;
 
 /// What an install puts at one path.

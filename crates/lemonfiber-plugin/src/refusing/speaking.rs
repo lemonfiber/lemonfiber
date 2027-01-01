@@ -4,8 +4,8 @@ use std::collections::BTreeSet;
 
 use lemonfiber_manifest::container::exposed;
 
-use crate::schema::Service;
 use crate::Violation;
+use crate::schema::Service;
 
 /// Whether every contract the service speaks is one this build speaks, named once, of a
 /// capability it provides, whether the service says where it answers and is reached no

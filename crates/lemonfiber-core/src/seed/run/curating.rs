@@ -7,13 +7,13 @@ use std::collections::BTreeMap;
 use lemonfiber_contract::capabilities::library::curate;
 
 use super::clients::Held;
-use super::connecting::{pairings, Connection};
+use super::connecting::{Connection, pairings};
 use super::{
-    category_for, escalate_broken_roots, skipped, wanted_roots, Ctx, Path, DATA_ROOT,
-    SCHEMA_VERSION_FIELD,
+    Ctx, DATA_ROOT, Path, SCHEMA_VERSION_FIELD, category_for, escalate_broken_roots, skipped,
+    wanted_roots,
 };
-use crate::app::targets::{spoken, Spoken};
-use crate::ports::service::{Client as _, DownloadClient, RootFolder, COMPLETED_FROM};
+use crate::app::targets::{Spoken, spoken};
+use crate::ports::service::{COMPLETED_FROM, Client as _, DownloadClient, RootFolder};
 use crate::wiring::{Filler, Fillers};
 
 /// A service that files media, as the core asks it: the service itself, and the service

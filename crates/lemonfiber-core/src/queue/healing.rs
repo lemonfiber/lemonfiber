@@ -34,19 +34,19 @@ pub fn classify(
             return Some((
                 Wedge::Failed,
                 "its client reports an error it will not recover from".to_owned(),
-            ))
+            ));
         }
         Some(TransferState::Metadata) => {
             return Some((
                 Wedge::StuckOnMetadata,
                 "the torrent has not resolved what it is".to_owned(),
-            ))
+            ));
         }
         Some(TransferState::Stalled) => {
             return Some((
                 Wedge::Stalled,
                 "it is connected with nothing moving and no source to move it".to_owned(),
-            ))
+            ));
         }
         Some(TransferState::Downloading | TransferState::Queued | TransferState::Paused) | None => {
         }

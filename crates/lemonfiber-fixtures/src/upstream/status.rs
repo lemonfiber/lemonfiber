@@ -1,11 +1,11 @@
 //! The upstream as a status watcher.
 
 use async_trait::async_trait;
+use lemonfiber_ports::Instant;
 use lemonfiber_ports::service::{
     Beat, Covers, Failure, Instead, Monitor, MonitorKind, MonitorState, Monitoring, Provision,
     Provisioned, Reach, Settling, ToldMonitor,
 };
-use lemonfiber_ports::Instant;
 
 use super::Upstream;
 

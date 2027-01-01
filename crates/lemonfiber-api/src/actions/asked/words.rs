@@ -48,11 +48,7 @@ pub enum Coded {
 
 impl From<bool> for Coded {
     fn from(asked: bool) -> Self {
-        if asked {
-            Self::Too
-        } else {
-            Self::LinkAlone
-        }
+        if asked { Self::Too } else { Self::LinkAlone }
     }
 }
 
@@ -77,11 +73,7 @@ pub enum Device {
 
 impl From<bool> for Device {
     fn from(asked: bool) -> Self {
-        if asked {
-            Self::Lost
-        } else {
-            Self::Kept
-        }
+        if asked { Self::Lost } else { Self::Kept }
     }
 }
 
@@ -106,11 +98,7 @@ pub enum Timing {
 
 impl From<bool> for Timing {
     fn from(asked: bool) -> Self {
-        if asked {
-            Self::AtOnce
-        } else {
-            Self::WhenDue
-        }
+        if asked { Self::AtOnce } else { Self::WhenDue }
     }
 }
 
@@ -143,11 +131,7 @@ pub enum Disturbing {
 
 impl From<bool> for Disturbing {
     fn from(asked: bool) -> Self {
-        if asked {
-            Self::Included
-        } else {
-            Self::Left
-        }
+        if asked { Self::Included } else { Self::Left }
     }
 }
 

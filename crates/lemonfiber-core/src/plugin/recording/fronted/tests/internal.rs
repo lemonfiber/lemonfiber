@@ -3,7 +3,7 @@ use std::sync::Arc;
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::serving::Serves;
 
-use super::{adapter, failed_at, filing, json_at, posted, read_through, source, FRONTED};
+use super::{FRONTED, adapter, failed_at, filing, json_at, posted, read_through, source};
 use crate::ports::http::{Http as _, Response};
 
 fn serving_media() -> String {

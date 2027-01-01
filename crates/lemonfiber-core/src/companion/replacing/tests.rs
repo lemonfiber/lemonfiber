@@ -6,15 +6,15 @@ use lemonfiber_fixtures::ports::Chance;
 use lemonfiber_fixtures::scratch::Scratch;
 use lemonfiber_fixtures::typing::Typing;
 
-use super::{offered, replacing, Replacement};
+use super::{Replacement, offered, replacing};
 use crate::admission::Credential;
 use crate::app::Ctx;
 use crate::certificate;
 use crate::companion::comparable;
 use crate::companion::tests::{machine, served_from};
+use crate::error::Code;
 use crate::error::codes::admit::NOT_THE_PASSWORD;
 use crate::error::codes::pair::{CERTIFICATE_MOVED, NOWHERE};
-use crate::error::Code;
 use crate::journal::Kind;
 
 /// A machine pairing from `at`, keeping its configuration beside it with the operator's

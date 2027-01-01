@@ -119,13 +119,15 @@ fn stored(ctx: &Ctx, name: &str, value: &str) {
         from: crate::settings::Source::Operator,
         at: 1,
     }];
-    assert!(crate::settings::kept(
-        &crate::settings::secrets_at(ctx).unwrap_or_default(),
-        &keeping,
-        &lemonfiber_fixtures::ports::Chance::cycling(),
-        &|_| Ok(())
-    )
-    .is_ok());
+    assert!(
+        crate::settings::kept(
+            &crate::settings::secrets_at(ctx).unwrap_or_default(),
+            &keeping,
+            &lemonfiber_fixtures::ports::Chance::cycling(),
+            &|_| Ok(())
+        )
+        .is_ok()
+    );
 }
 
 /// A line that says what the store holds goes; one that says something else stays, and the
@@ -282,10 +284,12 @@ async fn what_cannot_be_noted_or_read_is_still_said() {
 
     assert!(std::fs::remove_file(env(&ctx)).is_ok());
     assert!(std::fs::create_dir_all(env(&ctx)).is_ok());
-    assert!(said(&ctx)
-        .await
-        .iter()
-        .any(|line| line.contains("could not be moved to lemonfiber's secret store")));
+    assert!(
+        said(&ctx)
+            .await
+            .iter()
+            .any(|line| line.contains("could not be moved to lemonfiber's secret store"))
+    );
 }
 
 #[test]

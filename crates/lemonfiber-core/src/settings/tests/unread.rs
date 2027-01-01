@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use lemonfiber_fixtures::support::Reporting;
 
-use super::changing::{asked, change, code, machine, recorded, running, Machine};
+use super::changing::{Machine, asked, change, code, machine, recorded, running};
 
 const MODE: &str = "comics:mode";
 

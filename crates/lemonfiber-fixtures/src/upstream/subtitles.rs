@@ -1,13 +1,13 @@
 //! The upstream as a subtitle finder, and a finder watching nothing.
 
 use async_trait::async_trait;
+use lemonfiber_ports::Instant;
 use lemonfiber_ports::media::Kind;
 use lemonfiber_ports::service::{
     ChosenProviders, Failure, Finding, MissingSubtitles, SubtitleFlag, SubtitleFlagged,
     SubtitleLanguages, SubtitlePlacement, SubtitleProvider, SubtitleProviderState, SubtitledItem,
     Subtitles, SubtitlesFetched, UnfoundSubtitle, Watched, Watching,
 };
-use lemonfiber_ports::Instant;
 
 use super::Upstream;
 

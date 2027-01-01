@@ -12,7 +12,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::{digest, minted_as, shaped_as, Purpose};
+use super::{Purpose, digest, minted_as, shaped_as};
 use crate::instant::Instant;
 use crate::ports::random::Random;
 

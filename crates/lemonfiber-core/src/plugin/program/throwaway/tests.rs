@@ -2,7 +2,7 @@ use std::path::Path;
 
 use lemonfiber_fixtures::scratch::Scratch;
 
-use super::{digest, keep, swept, unlinked, Starting, Throwaway, MOST_BYTES, MOST_FILES};
+use super::{MOST_BYTES, MOST_FILES, Starting, Throwaway, digest, keep, swept, unlinked};
 
 const SERVICE: &str = "recyclarr";
 
@@ -144,24 +144,28 @@ fn a_file_is_read_through_no_link_at_its_name_and_only_from_beneath_its_director
         ),
         Ok(b"x".to_vec())
     );
-    assert!(super::read(
-        &inside.join("named.yml"),
-        &inside,
-        "named.yml",
-        8,
-        &super::STARTING
-    )
-    .is_err());
+    assert!(
+        super::read(
+            &inside.join("named.yml"),
+            &inside,
+            "named.yml",
+            8,
+            &super::STARTING
+        )
+        .is_err()
+    );
     let elsewhere = Scratch::new("throwaway-read-elsewhere");
     let elsewhere = std::fs::canonicalize(elsewhere.path()).unwrap_or_default();
-    assert!(super::read(
-        &inside.join("recyclarr.yml"),
-        &elsewhere,
-        "recyclarr.yml",
-        8,
-        &super::STARTING
-    )
-    .is_err());
+    assert!(
+        super::read(
+            &inside.join("recyclarr.yml"),
+            &elsewhere,
+            "recyclarr.yml",
+            8,
+            &super::STARTING
+        )
+        .is_err()
+    );
 }
 
 #[cfg(unix)]
@@ -191,8 +195,10 @@ fn starting_files_past_the_bounds_are_refused() {
         put(&many, &format!("config/recyclarr/{index}.yml"), b"x");
     }
     let refused = Throwaway::of(of(&many), &lemonfiber_fixtures::ports::Chance::cycling());
-    assert!(refused
-        .is_err_and(|why| why.contains("service recyclarr") && why.contains("pass 64 files")));
+    assert!(
+        refused
+            .is_err_and(|why| why.contains("service recyclarr") && why.contains("pass 64 files"))
+    );
 
     let exactly = Scratch::new("throwaway-exactly");
     for index in 0..MOST_FILES {
@@ -272,14 +278,16 @@ fn a_copy_that_cannot_be_made_where_it_goes_is_refused_naming_where() {
             .is_err_and(|why| why.contains("could not be made at")),
         "{refused:?}"
     );
-    assert!(keep(
-        Starting {
-            root: &source,
-            service: SERVICE,
-        },
-        &temp.join("file")
-    )
-    .is_err_and(|why| why.contains("could not be made at")));
+    assert!(
+        keep(
+            Starting {
+                root: &source,
+                service: SERVICE,
+            },
+            &temp.join("file")
+        )
+        .is_err_and(|why| why.contains("could not be made at"))
+    );
 }
 
 #[cfg(unix)]
@@ -290,14 +298,16 @@ fn starting_files_that_are_a_link_are_never_kept() {
     let _ = std::fs::create_dir_all(source.join("config"));
     let _ = std::os::unix::fs::symlink(elsewhere.path(), source.join("config/recyclarr"));
     let into = Scratch::new("throwaway-keep-into");
-    assert!(keep(
-        Starting {
-            root: &source,
-            service: SERVICE,
-        },
-        &into
-    )
-    .is_err_and(|why| why.contains("is a link")));
+    assert!(
+        keep(
+            Starting {
+                root: &source,
+                service: SERVICE,
+            },
+            &into
+        )
+        .is_err_and(|why| why.contains("is a link"))
+    );
 }
 
 #[cfg(unix)]
@@ -348,9 +358,10 @@ fn a_file_made_readable_is_open_to_the_service_and_one_not_there_is_refused() {
             Some(0o644)
         );
     }
-    assert!(copy
-        .readable("absent.pem")
-        .is_err_and(|why| why.contains("absent.pem")));
+    assert!(
+        copy.readable("absent.pem")
+            .is_err_and(|why| why.contains("absent.pem"))
+    );
 }
 
 #[test]
@@ -408,13 +419,15 @@ fn what_ran_with_the_copy_left_in_it_is_read_back_from_a_file_beneath_it_alone()
     );
     assert!(copy.wrote(Path::new("big")).is_err());
     let unnameable = "n".repeat(300);
-    assert!(copy
-        .wrote(Path::new(&unnameable))
-        .is_err_and(|why| why.contains("could not be read")));
+    assert!(
+        copy.wrote(Path::new(&unnameable))
+            .is_err_and(|why| why.contains("could not be read"))
+    );
     let _ = std::fs::create_dir_all(copy.path().join("adir"));
-    assert!(copy
-        .wrote(Path::new("adir"))
-        .is_err_and(|why| why.contains("is a link or a device")));
+    assert!(
+        copy.wrote(Path::new("adir"))
+            .is_err_and(|why| why.contains("is a link or a device"))
+    );
 }
 
 #[cfg(unix)]
@@ -430,12 +443,14 @@ fn what_ran_with_the_copy_is_never_read_back_through_a_link_it_made() {
     };
     let _ = symlink(elsewhere.join("host.xml"), copy.path().join("named.xml"));
     let _ = symlink(elsewhere.path(), copy.path().join("dir"));
-    assert!(copy
-        .wrote(Path::new("named.xml"))
-        .is_err_and(|why| why.contains("is a link or a device")));
-    assert!(copy
-        .wrote(Path::new("dir/host.xml"))
-        .is_err_and(|why| why.contains("is a link or a device")));
+    assert!(
+        copy.wrote(Path::new("named.xml"))
+            .is_err_and(|why| why.contains("is a link or a device"))
+    );
+    assert!(
+        copy.wrote(Path::new("dir/host.xml"))
+            .is_err_and(|why| why.contains("is a link or a device"))
+    );
 }
 
 #[cfg(unix)]
@@ -474,9 +489,10 @@ fn a_file_held_beside_the_starting_files_is_its_owners_alone_and_replaces_a_link
         (made.uid(), made.gid())
     });
     assert_eq!(copy.owner(), owner);
-    assert!(copy
-        .hold("absent/lemonfiber.key", "k3y")
-        .is_err_and(|why| why.contains("could not be made at")));
+    assert!(
+        copy.hold("absent/lemonfiber.key", "k3y")
+            .is_err_and(|why| why.contains("could not be made at"))
+    );
 }
 
 #[test]
@@ -560,9 +576,11 @@ fn a_copy_naming_a_secret_is_refused_where_the_machine_supplies_no_random_bytes(
         of(&source),
         &lemonfiber_fixtures::ports::Chance::exactly(None),
     );
-    assert!(refused
-        .as_ref()
-        .is_err_and(|why| why.contains("whose secret nothing holds")));
+    assert!(
+        refused
+            .as_ref()
+            .is_err_and(|why| why.contains("whose secret nothing holds"))
+    );
 }
 
 #[test]

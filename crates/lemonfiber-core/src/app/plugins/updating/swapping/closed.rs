@@ -14,17 +14,17 @@ use lemonfiber_contract::capabilities::{identity::source, proxy::front, stream::
 use lemonfiber_manifest::Manifest;
 
 use super::super::super::aside::{self, Aside, Returning};
-use super::super::super::conformance::{lifted, Lifted};
+use super::super::super::conformance::{Lifted, lifted};
 use super::super::super::going_back::cannot;
 use super::super::super::proving;
-use crate::app::engine::{came_up_within, Containers};
-use crate::app::putting_back::Noted;
-use crate::app::staying::roles::{unshut, Roles, Standing};
-use crate::app::staying::{
-    came_back_reset, came_open, came_shut, holds_accounts, household, left_bare, left_on,
-    own_refused, own_shut_out, role_taken, switched_off, unlocked, Out, Staying,
-};
 use crate::app::Ctx;
+use crate::app::engine::{Containers, came_up_within};
+use crate::app::putting_back::Noted;
+use crate::app::staying::roles::{Roles, Standing, unshut};
+use crate::app::staying::{
+    Out, Staying, came_back_reset, came_open, came_shut, holds_accounts, household, left_bare,
+    left_on, own_refused, own_shut_out, role_taken, switched_off, unlocked,
+};
 use crate::error::Problem;
 use crate::model::Unsettled;
 use crate::plugin::Installed;

@@ -12,8 +12,8 @@ use lemonfiber_contract::capabilities::request::intake;
 use lemonfiber_core::ports::http::Request;
 use lemonfiber_fixtures::http::Answer;
 
+use super::adapted::{Adapted, asked_at};
 pub use super::adapted::{answered, refusing, taken, unavailable};
-use super::adapted::{asked_at, Adapted};
 
 /// Seerr's plugin and the adapter in front of it.
 pub const REQUESTS: Adapted = Adapted {

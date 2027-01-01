@@ -63,7 +63,7 @@ use super::Contract;
 mod committed;
 mod declared;
 
-pub use declared::{Declared, DECLARED};
+pub use declared::{DECLARED, Declared};
 
 /// Whether the surface holds the contract to its shape under an unchanged wire version.
 ///

@@ -31,7 +31,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::migration::version::{among_versions, Standing};
+use crate::migration::version::{Standing, among_versions};
 
 /// Where the generated record is kept, relative to the workspace root: a directory
 /// holding, per release, `<version>.json` and its index, `<version>.requirements.json`

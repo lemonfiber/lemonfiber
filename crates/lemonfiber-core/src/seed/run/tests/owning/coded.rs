@@ -454,7 +454,7 @@ async fn as_installed(
     installed: &crate::plugin::Installed,
     part: &Part,
 ) -> Result<Result<crate::ports::service::Owner, String>, String> {
-    use super::super::super::owning::{claimed_as_installed, Installing};
+    use super::super::super::owning::{Installing, claimed_as_installed};
     let Some(placed) = installed.services.first() else {
         return Err("no service".to_owned());
     };
@@ -649,12 +649,10 @@ async fn a_part_claimed_before_found_open_or_somebody_elses_is_kept_off_again() 
         let http = Fake::by_path(vec![(OWNER, owner), (CLAIM, holding("ours"))]);
         let ctx = coded_ctx(&project, http.clone(), FIRST, Typing::answering(TYPED));
         let mut baseline = recorded();
-        assert!(!super::super::super::owning::kept_off(
-            &coded_beside(&project),
-            &[coded()],
-            &baseline
-        )
-        .contains(SERVICE));
+        assert!(
+            !super::super::super::owning::kept_off(&coded_beside(&project), &[coded()], &baseline)
+                .contains(SERVICE)
+        );
 
         assert!(
             kept_off_after(&ctx, &project, &mut baseline).await,

@@ -17,7 +17,7 @@ use crate::ports::asking::Nobody;
 
 mod taking_up;
 
-use taking_up::{took_up, TookUp};
+use taking_up::{TookUp, took_up};
 
 use super::super::Ctx;
 use super::fetching::Fetched;
@@ -449,10 +449,10 @@ pub(super) async fn accepted(
         tree,
     } = crate::plugin::read_digested(path)
         .map_err(|unreadable| Box::new(unreadable_source(&unreadable)))?;
-    if let Some(vouched) = from.and_then(|fetched| fetched.vouched) {
-        if !vouched.entry.reviewed(&digest) {
-            return Err(Box::new(super::cataloguing::not_as_reviewed(vouched.entry)));
-        }
+    if let Some(vouched) = from.and_then(|fetched| fetched.vouched)
+        && !vouched.entry.reviewed(&digest)
+    {
+        return Err(Box::new(super::cataloguing::not_as_reviewed(vouched.entry)));
     }
     let mut refusals = lemonfiber_plugin::refusals(&manifest, BUNDLED_CHECKS);
     refusals.extend(lemonfiber_plugin::uninstallable(&manifest));

@@ -178,10 +178,12 @@ mod links {
     fn a_pipe_swapped_in_where_the_state_is_now_is_refused_at_once_with_nothing_moved() {
         let (dir, from, to, _) = moved("piped");
         let _ = std::fs::remove_dir_all(&to);
-        assert!(std::process::Command::new("mkfifo")
-            .arg(&to)
-            .status()
-            .is_ok_and(|status| status.success()));
+        assert!(
+            std::process::Command::new("mkfifo")
+                .arg(&to)
+                .status()
+                .is_ok_and(|status| status.success())
+        );
         let (said, heard) = std::sync::mpsc::channel();
         let undos = [back(&from, &to)];
         let env = dir.join(".env");

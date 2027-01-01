@@ -3,10 +3,10 @@ use std::sync::Arc;
 
 use lemonfiber_fixtures::http::{Answer, Fake};
 
-use super::{held, rotate, UNPRINTED};
-use crate::app::gating::PORT;
+use super::{UNPRINTED, held, rotate};
 use crate::app::Ctx;
-use crate::config::{store, Settings};
+use crate::app::gating::PORT;
+use crate::config::{Settings, store};
 use crate::credential::{Held, Reach, Settled, State};
 use crate::ports::digest::sha256;
 use crate::ports::service::{Endpoint, MediaServerLink, RegisteredTarget};
@@ -15,7 +15,7 @@ use crate::test_support::a_context;
 use crate::test_support::curators::TELEVISION;
 use crate::test_support::guards::Gate;
 use crate::test_support::requests::{
-    answered, intake, refusing, taken, told, unavailable, REQUESTS,
+    REQUESTS, answered, intake, refusing, taken, told, unavailable,
 };
 
 /// The key lemonfiber minted for the curator, which the gate presents on its route.
@@ -367,9 +367,11 @@ async fn each_route_has_a_line_read_from_the_request_service() {
     );
     let media_server = named(&lines, MEDIA_SERVER_LINE);
     assert_eq!(media_server.state, State::Invalid);
-    assert!(media_server
-        .advisory
-        .is_some_and(|said| said.starts_with("the gate does not accept the token")));
+    assert!(
+        media_server
+            .advisory
+            .is_some_and(|said| said.starts_with("the gate does not accept the token"))
+    );
 }
 
 #[tokio::test]
@@ -396,9 +398,10 @@ async fn a_token_not_handed_over_or_unread_says_so() {
     for name in [CURATOR_LINE, MEDIA_SERVER_LINE] {
         let line = named(&lines, name);
         assert_eq!(line.state, State::Absent, "{name}");
-        assert!(line
-            .advisory
-            .is_some_and(|said| said.ends_with("Run lemonfiber seed.")));
+        assert!(
+            line.advisory
+                .is_some_and(|said| said.ends_with("Run lemonfiber seed."))
+        );
     }
 
     let silent = Fake::by_path(vec![(intake(""), unavailable())]);
@@ -412,25 +415,33 @@ async fn a_token_not_handed_over_or_unread_says_so() {
 async fn without_the_gate_its_routes_a_request_service_or_a_stack_directory_there_are_no_lines() {
     let http = taking("held", "linked");
     let (ctx, at, _) = scene("tokens-none", true, accepting(&[], &[]), http.clone(), true);
-    assert!(held(&ctx, &stack(false), &fillers(false, Some(&at)))
-        .await
-        .is_empty());
-    assert!(held(&ctx, &stack(true), &fillers(true, None))
-        .await
-        .is_empty());
+    assert!(
+        held(&ctx, &stack(false), &fillers(false, Some(&at)))
+            .await
+            .is_empty()
+    );
+    assert!(
+        held(&ctx, &stack(true), &fillers(true, None))
+            .await
+            .is_empty()
+    );
 
     let (ctx, at, _) = scene("tokens-unrouted", false, accepting(&[], &[]), http, true);
-    assert!(held(&ctx, &stack(true), &fillers(true, Some(&at)))
-        .await
-        .is_empty());
+    assert!(
+        held(&ctx, &stack(true), &fillers(true, Some(&at)))
+            .await
+            .is_empty()
+    );
     let unrequested = unrequested();
-    assert!(held(
-        &ctx,
-        &unrequested,
-        &fillers_beside(unrequested.clone(), &[], Some(&at))
-    )
-    .await
-    .is_empty());
+    assert!(
+        held(
+            &ctx,
+            &unrequested,
+            &fillers_beside(unrequested.clone(), &[], Some(&at))
+        )
+        .await
+        .is_empty()
+    );
 }
 
 /// The stack with the gate and nothing filling `request.intake`.

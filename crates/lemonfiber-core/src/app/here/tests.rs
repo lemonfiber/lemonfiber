@@ -1,13 +1,13 @@
 use std::sync::Arc;
 
-use super::{here, Here};
-use crate::app::engine::halted;
+use super::{Here, here};
 use crate::app::Ctx;
+use crate::app::engine::halted;
 use crate::autostart::run::{load, save};
 use crate::config::{Protocols, Settings};
 use crate::ports::docker::{Health, Lifecycle};
 use crate::stack::compose::Action;
-use crate::test_support::{a_context, Reporting};
+use crate::test_support::{Reporting, a_context};
 
 /// A machine whose engine is `engine` and whose last start named `forms`, or that never
 /// started any.

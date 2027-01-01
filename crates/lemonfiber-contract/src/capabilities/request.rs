@@ -22,7 +22,7 @@ use lemonfiber_ports::service::{
 };
 
 use super::{
-    curator_address, CERTIFICATE_PIN, CURATOR, CURATOR_PORT, FOLDER, NAMED, PROFILE, TOKEN_HASH,
+    CERTIFICATE_PIN, CURATOR, CURATOR_PORT, FOLDER, NAMED, PROFILE, TOKEN_HASH, curator_address,
 };
 use crate::conformance::Placeholder;
 

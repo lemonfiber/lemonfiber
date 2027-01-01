@@ -8,11 +8,11 @@ use std::sync::Arc;
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::support::Reporting;
 
-use super::{asked_at, claiming, stopped_the_part, ADAPTER, CLAIM, OWNER, READY};
-use crate::app::engine::first::started;
+use super::{ADAPTER, CLAIM, OWNER, READY, asked_at, claiming, stopped_the_part};
 use crate::app::engine::Containers;
+use crate::app::engine::first::started;
 use crate::ports::docker::{Health, Lifecycle};
-use crate::seed::run::owning::{claimed_at_start, FIELD};
+use crate::seed::run::owning::{FIELD, claimed_at_start};
 
 #[tokio::test(start_paused = true)]
 async fn a_part_a_start_found_lemonfibers_is_left_running_by_a_later_start_that_cannot_ask() {

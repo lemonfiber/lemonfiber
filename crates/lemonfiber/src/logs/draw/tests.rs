@@ -2,9 +2,9 @@ use super::{colour, draw, widest};
 use crate::logs::{Press, Viewer};
 use lemonfiber_core::logs::Level;
 use lemonfiber_core::ports::docker::{LogLine, Stream};
+use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use ratatui::style::{Color, Modifier, Style};
-use ratatui::Terminal;
 
 /// One line as the engine hands it over.
 fn line(service: &str, said: &str) -> LogLine {

@@ -4,7 +4,7 @@ use std::path::Path;
 use std::path::PathBuf;
 
 use super::{digest, of};
-use crate::{Refused, MANIFEST};
+use crate::{MANIFEST, Refused};
 
 const MANIFEST_TEXT: &str = "[plugin]\nid = \"door\"\n\n[[service]]\nid = \"door\"\n\n[[proof]]\nfixture = \"recordings/door/answers.json\"\n";
 
@@ -153,7 +153,10 @@ fn a_path_the_manifest_names_outside_the_repository_is_refused_and_never_read() 
     assert!(std::fs::write(&outside, "{}").is_ok());
     let escaping = format!(
         "[plugin]\nid = \"door\"\n\n[[service]]\nid = \"../door\"\n\n[[proof]]\nfixture = \"../{}\"\n\n[[claim]]\nfixture = \"/etc/hosts\"\n\n[[check]]\nfixture = \"recordings/./door.json\"\n",
-        outside.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default()
+        outside
+            .file_name()
+            .map(|name| name.to_string_lossy().into_owned())
+            .unwrap_or_default()
     );
     let said = match of(&root, &escaping) {
         Err(Refused::Rules(said)) => said,

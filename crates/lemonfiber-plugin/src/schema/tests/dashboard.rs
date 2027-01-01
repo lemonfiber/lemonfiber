@@ -1,4 +1,4 @@
-use super::{parse, whole, WHOLE};
+use super::{WHOLE, parse, whole};
 
 #[test]
 fn a_wiring_naming_no_dashboard_line_or_icon_leaves_the_plugins_description_and_no_icon() {

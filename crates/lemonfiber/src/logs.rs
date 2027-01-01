@@ -20,19 +20,19 @@
 //! only truth and the scrollback is told, in one place, every time it changes.
 
 use lemonfiber_core::docker::State;
-use lemonfiber_core::logs::viewer::{Filter, Scrollback};
 use lemonfiber_core::logs::Level;
+use lemonfiber_core::logs::viewer::{Filter, Scrollback};
 use lemonfiber_core::ports::docker::LogLine;
 use lemonfiber_error::plural::s;
 use lemonfiber_words::text::plain;
 
-use notices::{noticed, remark, SELF};
+use notices::{SELF, noticed, remark};
 
 pub(crate) mod draw;
 mod keys;
 mod notices;
 
-pub(crate) use keys::{wanted, Asked, Press};
+pub(crate) use keys::{Asked, Press, wanted};
 
 /// How many lines the screen holds before the oldest give way.
 ///

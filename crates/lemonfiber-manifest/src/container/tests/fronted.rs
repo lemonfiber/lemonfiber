@@ -23,9 +23,11 @@ fn an_adapter_runs_inside_the_guard_it_fronts_and_holds_nothing_more() {
     adapter.reached.speaks = true;
     assert_eq!(wrong(&adapter), Vec::<String>::new());
     adapter.network = Some(&both);
-    assert!(wrong(&adapter)
-        .iter()
-        .any(|said| said.contains("network: says both fronted and via")));
+    assert!(
+        wrong(&adapter)
+            .iter()
+            .any(|said| said.contains("network: says both fronted and via"))
+    );
     adapter.network = Some(&fronted);
     adapter.fronts = None;
     adapter.reached.speaks = false;

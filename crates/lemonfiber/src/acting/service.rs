@@ -45,8 +45,8 @@ use lemonfiber_core::docker::Service;
 
 use super::chooser::Chooser;
 use super::errand::{self, Errand, Given};
-use super::offer::{choices, or_refused, over, Choice, Fills, Offer, Over, Taken};
-use super::{interrupting, Press, Stage, Wanted};
+use super::offer::{Choice, Fills, Offer, Over, Taken, choices, or_refused, over};
+use super::{Press, Stage, Wanted, interrupting};
 
 /// What the row naming no service is called on an action's list, and what taking it
 /// comes to.

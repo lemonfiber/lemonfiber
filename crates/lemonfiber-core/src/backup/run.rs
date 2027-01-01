@@ -24,7 +24,7 @@ use crate::instant::Instant;
 
 use crate::app::engine::{self, Claim};
 use crate::app::scheduled::rested;
-use crate::app::{quiesced, Ctx};
+use crate::app::{Ctx, quiesced};
 use crate::error::codes::backup::STILL_RUNNING;
 
 /// What a capture is called where it holds the stack, and where it is refused.

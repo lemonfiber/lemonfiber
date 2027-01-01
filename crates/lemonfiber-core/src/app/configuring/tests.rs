@@ -1,17 +1,17 @@
 use std::sync::Arc;
 
-use super::{get, set, Setting};
+use super::{Setting, get, set};
 use crate::app::{Ctx, Waiting};
 use crate::config::{
-    store, EXPLANATIONS_KEY, FRONT_DOOR_KEY, INDEXER_APIKEY_KEY, INDEXER_URL_KEY,
-    PROVIDER_PORT_KEY, PROVIDER_TLS_KEY, VPN_PORT_FORWARDING_KEY,
+    EXPLANATIONS_KEY, FRONT_DOOR_KEY, INDEXER_APIKEY_KEY, INDEXER_URL_KEY, PROVIDER_PORT_KEY,
+    PROVIDER_TLS_KEY, VPN_PORT_FORWARDING_KEY, store,
 };
 use crate::error::Diagnose;
 use crate::instant::Instant;
 use crate::model::ConfigReport;
 use crate::reconfigure::{Review, Stance};
-use crate::test_support::a_context;
 use crate::test_support::Holds as _;
+use crate::test_support::a_context;
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::scratch::Scratch;
 

@@ -1,7 +1,7 @@
 //! What installing asks of an adapter in front of an upstream built on another's image.
 
 use super::proving::verdicts;
-use super::speaking::{adapting, speaking, UPSTREAM};
+use super::speaking::{UPSTREAM, adapting, speaking};
 use super::*;
 
 #[tokio::test]

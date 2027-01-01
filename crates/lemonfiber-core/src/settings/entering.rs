@@ -1,24 +1,24 @@
 //! The value of a secret only the operator holds, entered for a service waiting for it:
 //! only what is missing is taken, so this replaces nothing.
 
-use lemonfiber_manifest::container::NAMESPACED;
 use lemonfiber_manifest::Manifest;
+use lemonfiber_manifest::container::NAMESPACED;
 
 use crate::app::plugins::writing;
 use crate::app::{Ctx, Entered};
 use crate::config::paths::SECRETS;
 use crate::error::codes::setting::{
-    NOT_ENTERED, NOT_WAITED_FOR, NO_SUCH_SECRET, SECRET_HELD, UNWRITABLE_SECRET,
+    NO_SUCH_SECRET, NOT_ENTERED, NOT_WAITED_FOR, SECRET_HELD, UNWRITABLE_SECRET,
 };
 use crate::error::{Diagnose, Problem, Remedy};
 use crate::journal::{Change, Kind};
 use crate::model::{Reader, SecretEntered, SecretFrom, SettingsReport, Wanted};
-use crate::plugin::{Holding, Installed, GIVING};
+use crate::plugin::{GIVING, Holding, Installed};
 
-use super::changing::{released, REFUSING};
+use super::changing::{REFUSING, released};
 use super::readers;
 use super::recorded::Recorded;
-use super::{listing, restarting, Keeping, Resolved, Source};
+use super::{Keeping, Resolved, Source, listing, restarting};
 
 /// What holds a declared secret's value, where the operator does not.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

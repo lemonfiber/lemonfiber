@@ -39,7 +39,7 @@ pub use self::substitute::Substitution;
 
 use std::time::{Duration, Instant};
 
-use self::core::{strings_under, Core};
+use self::core::{Core, strings_under};
 use self::site::{Carried, Release, Site};
 use self::starting::{household_answered, started, started_by, started_with, substituted};
 

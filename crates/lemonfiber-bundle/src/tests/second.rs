@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
-use crate::{hex, read, tree_digest, Refused, Stage, COPIES, FILE};
+use crate::{COPIES, FILE, Refused, Stage, hex, read, tree_digest};
 
 const REVISION: &str = "0123456789abcdef0123456789abcdef01234567";
 
@@ -470,7 +470,9 @@ fn schema_2_requires_the_tree_stage_profile_and_last_release() {
 #[test]
 fn a_choice_of_filler_names_an_ask_its_asker_makes_and_a_filler_providing_it() {
     let choice = |by: &str, asks: &str, filler: &str| {
-        format!("{TABLES}\n[[wiring]]\nby = \"{by}\"\nasks = \"{asks}\"\nfilled_by = \"{filler}\"\nwhy = \"The stack's choice\"\n")
+        format!(
+            "{TABLES}\n[[wiring]]\nby = \"{by}\"\nasks = \"{asks}\"\nfilled_by = \"{filler}\"\nwhy = \"The stack's choice\"\n"
+        )
     };
     let said = broken(
         "unasked",
@@ -670,7 +672,9 @@ fn a_choice_reads_an_ask_its_named_service_makes_and_a_filler_speaking_it() {
             "capability = \"indexer.search\"",
             "capability = \"indexer.search\"\nservice = \"sabnzbd\"",
         );
-    let choice = format!("{TABLES}\n[[wiring]]\nby = \"sabnzbd\"\nasks = \"indexer.search\"\nfilled_by = \"sabnzbd\"\nwhy = \"The stack's choice\"\n");
+    let choice = format!(
+        "{TABLES}\n[[wiring]]\nby = \"sabnzbd\"\nasks = \"indexer.search\"\nfilled_by = \"sabnzbd\"\nwhy = \"The stack's choice\"\n"
+    );
     assert!(reads(
         "speaking",
         &speaking,
@@ -722,7 +726,9 @@ fn a_choice_for_lemonfiber_is_of_what_it_asks_one_filler_of_and_one_that_provide
 
 #[test]
 fn a_choice_needs_an_ask_made_once_by_a_known_asker() {
-    let choice = format!("{TABLES}\n[[wiring]]\nby = \"sabnzbd\"\nasks = \"indexer.search\"\nfilled_by = \"sabnzbd\"\nwhy = \"The stack's choice\"\n");
+    let choice = format!(
+        "{TABLES}\n[[wiring]]\nby = \"sabnzbd\"\nasks = \"indexer.search\"\nfilled_by = \"sabnzbd\"\nwhy = \"The stack's choice\"\n"
+    );
     let unnamed = PART.replace(
         "[[ask]]",
         "[[service]]\nid = \"sabnzbd-sidecar\"\nreaches = \"Nowhere\"\nasks_for = \"Nothing\"\n\n[[ask]]",

@@ -32,7 +32,7 @@ mod readying;
 mod restarting;
 mod waiting;
 
-pub(in crate::app::plugins) use addressed::{addressing, as_it_lies, Addressed};
+pub(in crate::app::plugins) use addressed::{Addressed, addressing, as_it_lies};
 pub(super) use asking::answering;
 pub(crate) use bringing::{up, up_from};
 pub(super) use healthy::passed;
@@ -51,12 +51,12 @@ use crate::error::{Problem, Remedy, State};
 use crate::instant::Instant;
 use crate::plugin::{Evidence, Installed, Proving, Verdict};
 use crate::stack::closure::Plan;
-use crate::stack::compose::{build, Action};
+use crate::stack::compose::{Action, build};
 pub(in crate::app::plugins) use restarting::Restarted;
 pub(crate) use waiting::waiting;
 
-use super::super::putting_back::Reversal;
 use super::super::Ctx;
+use super::super::putting_back::Reversal;
 use super::UNPROVED;
 
 /// How often a service that has not answered yet is asked again.
@@ -306,10 +306,10 @@ pub(super) async fn conforming(
             (Err(why), _) if ctx.seams.clock.now() >= deadline => {
                 return Err(Verdict::Unproven {
                     why: crate::app::engine::stands(ctx, &placed.service, &why).await,
-                })
+                });
             }
             (_, Err(why)) if ctx.seams.clock.now() >= deadline => {
-                return Err(Verdict::Unproven { why })
+                return Err(Verdict::Unproven { why });
             }
             _ => tokio::time::sleep(POLL).await,
         }
@@ -366,7 +366,7 @@ async fn claiming(
     (installed, placed): (&Installed, &crate::plugin::Placed),
     restarts: &dyn crate::seed::run::owning::Restarts,
 ) -> Verdict {
-    use crate::seed::run::owning::{claimed_as_installed, unclaimed, Installing};
+    use crate::seed::run::owning::{Installing, claimed_as_installed, unclaimed};
     if !placed.answers(claim::CAPABILITY, claim::MAJOR) {
         return Verdict::Passed;
     }

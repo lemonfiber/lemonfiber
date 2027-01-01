@@ -1,4 +1,4 @@
-use super::{consequence, crosses_owner, refusal, Mode, FRONTED_CHANGE, OWNER_COST};
+use super::{FRONTED_CHANGE, Mode, OWNER_COST, consequence, crosses_owner, refusal};
 
 #[test]
 fn the_mode_is_managed_where_nothing_is_recorded_and_one_of_three_otherwise() {
@@ -7,8 +7,11 @@ fn the_mode_is_managed_where_nothing_is_recorded_and_one_of_three_otherwise() {
     assert_eq!(Mode::held(Some(" fronted ")), Some(Mode::Fronted));
     assert_eq!(Mode::held(Some("shared")), None);
     assert_eq!(refusal("managed"), None);
-    assert!(refusal("shared")
-        .is_some_and(|said| said.contains("managed, owner, fronted, and shared is none of them")));
+    assert!(
+        refusal("shared").is_some_and(
+            |said| said.contains("managed, owner, fronted, and shared is none of them")
+        )
+    );
 }
 
 #[test]

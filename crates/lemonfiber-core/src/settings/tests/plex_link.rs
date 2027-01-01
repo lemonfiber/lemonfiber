@@ -1,8 +1,8 @@
 use lemonfiber_fixtures::http::{Answer, Fake};
 
-use super::changing::{agreed, asked, change, code, machine, recorded, running, Machine};
+use super::changing::{Machine, agreed, asked, change, code, machine, recorded, running};
 use crate::plex_link::{FRONTED_CHANGE, OWNER_COST, SETTING};
-use crate::test_support::{contracted, CONTRACTED_KEY, CONTRACTED_PORT};
+use crate::test_support::{CONTRACTED_KEY, CONTRACTED_PORT, contracted};
 
 const ASKER: &str = "asker";
 const INITIALIZED: &str = "/lemonfiber/request.intake/v1/initialized";
@@ -22,17 +22,21 @@ fn beside_a_request_service(name: &str, initialized: &str) -> (Machine, std::syn
     let key = crate::plugin::key_file(&project, ASKER);
     let _ = std::fs::create_dir_all(key.parent().unwrap_or(&project));
     let _ = std::fs::write(&key, CONTRACTED_KEY);
-    assert!(crate::config::store::set(
-        &machine.env,
-        crate::wiring::FILLS_KEY,
-        "request.intake=asker"
-    )
-    .is_ok());
+    assert!(
+        crate::config::store::set(
+            &machine.env,
+            crate::wiring::FILLS_KEY,
+            "request.intake=asker"
+        )
+        .is_ok()
+    );
     let mut register = crate::app::plugins::read(&machine.ctx)
         .unwrap_or_else(|_| crate::plugin::Register::empty());
-    assert!(register
-        .record(contracted(ASKER, ASKER, "request.intake"))
-        .is_ok());
+    assert!(
+        register
+            .record(contracted(ASKER, ASKER, "request.intake"))
+            .is_ok()
+    );
     let kept = crate::app::targets::beside_env(&machine.ctx, crate::config::paths::PLUGINS);
     assert!(crate::app::record::keep(kept.as_deref(), &register).is_ok());
     let http = Fake::by_path(vec![(INITIALIZED, Answer::reply(200, initialized))]);
@@ -44,8 +48,10 @@ fn beside_a_request_service(name: &str, initialized: &str) -> (Machine, std::syn
 fn the_plex_link_mode_is_a_core_setting_taking_one_of_its_three_words() {
     assert!(crate::settings::own::is_core(SETTING));
     assert_eq!(crate::settings::own::refusal(SETTING, "fronted"), None);
-    assert!(crate::settings::own::refusal(SETTING, "shared")
-        .is_some_and(|said| said.starts_with(SETTING)));
+    assert!(
+        crate::settings::own::refusal(SETTING, "shared")
+            .is_some_and(|said| said.starts_with(SETTING))
+    );
 }
 
 #[tokio::test]
@@ -74,10 +80,11 @@ async fn entering_owner_for_a_request_service_already_set_up_is_refused_and_reco
 
     assert_eq!(code(&refused), Some("SETTING-9"), "{refused:?}");
     assert_eq!(recorded(&machine, SETTING), None);
-    assert!(http
-        .requests()
-        .iter()
-        .any(|one| one.url.ends_with(INITIALIZED)));
+    assert!(
+        http.requests()
+            .iter()
+            .any(|one| one.url.ends_with(INITIALIZED))
+    );
 }
 
 #[tokio::test]

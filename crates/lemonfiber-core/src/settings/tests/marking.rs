@@ -8,8 +8,8 @@ use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::support::Reporting;
 use lemonfiber_ports::process::Output;
 
-use super::changing::{asking, change, Machine};
-use super::owing::{owing, unstoppable, SECRET};
+use super::changing::{Machine, asking, change};
+use super::owing::{SECRET, owing, unstoppable};
 use crate::app::Entered;
 use crate::plugin::{Mark, MarkedProof, Stands, Verdict};
 use crate::ports::docker::{Health, Lifecycle};
@@ -91,8 +91,8 @@ async fn a_mark_a_proof_left_on_a_service_is_said_unkept_where_the_record_cannot
 }
 
 #[tokio::test]
-async fn a_service_left_running_is_marked_with_why_and_as_stopped_again_once_a_stop_finds_it_stopped(
-) {
+async fn a_service_left_running_is_marked_with_why_and_as_stopped_again_once_a_stop_finds_it_stopped()
+ {
     let (mut machine, _) = unstoppable(
         "marked-running",
         Ok(Output {

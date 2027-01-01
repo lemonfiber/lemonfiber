@@ -12,10 +12,10 @@
 //! adapter says it ends, before the server's own policy left anything out, or where the
 //! last programme it answered ends, whichever is later.
 
-use crate::app::targets::Media;
 use crate::app::Ctx;
+use crate::app::targets::Media;
 use crate::error::Problem;
-use crate::instant::{Instant, HOUR};
+use crate::instant::{HOUR, Instant};
 use crate::model::{GuideReport, Guided};
 use crate::ports::service::{Airing, Channel, Failure, Listing, Member};
 use crate::rating::Limits;

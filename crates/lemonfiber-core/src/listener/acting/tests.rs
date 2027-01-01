@@ -7,11 +7,11 @@ use std::time::Duration;
 use lemonfiber_fixtures::heard::Heard;
 use lemonfiber_fixtures::hosting::Hosting;
 
-use super::super::drawing::{prepared, Drawing};
+use super::super::drawing::{Drawing, prepared};
 use super::super::record::Holder;
 use super::super::tests::{desktop, keep, kept};
-use super::super::{opening, Keeping, Nowhere};
-use super::{during, ended, outlasting, served, Hostable, HOSTED, WITHIN};
+use super::super::{Keeping, Nowhere, opening};
+use super::{HOSTED, Hostable, WITHIN, during, ended, outlasting, served};
 use crate::ports::hosting::{Manager, Standing};
 
 /// With no other run, the act serves it itself, and closes it as it lets go however it ends.
@@ -102,9 +102,11 @@ async fn an_act_is_told_why_nothing_serves_it() {
     assert!(served(&unable).await.is_err_and(|why| why.contains(HOSTED)));
 
     ports.taken_by_another(kept(&ctx).port.unwrap_or_default());
-    assert!(served(&ctx)
-        .await
-        .is_err_and(|why| why.contains("another program")));
+    assert!(
+        served(&ctx)
+            .await
+            .is_err_and(|why| why.contains("another program"))
+    );
     assert!(ports.ours().is_empty());
 }
 

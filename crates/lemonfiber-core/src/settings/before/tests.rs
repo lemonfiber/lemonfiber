@@ -1,4 +1,4 @@
-use super::{merged, Before};
+use super::{Before, merged};
 
 /// `held`, before an install writing `wrote`.
 fn before(wrote: &[&str], held: &str) -> Before {

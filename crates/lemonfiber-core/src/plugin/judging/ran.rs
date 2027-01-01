@@ -1,7 +1,7 @@
 //! Whether a run of the image's own program came to what its proof declared.
 
-use lemonfiber_plugin::vocabulary::Constraint;
 use lemonfiber_plugin::Expect;
+use lemonfiber_plugin::vocabulary::Constraint;
 
 use super::super::recorded::RunResult;
 use super::Fault;
@@ -13,30 +13,30 @@ const QUOTED: usize = 40;
 #[must_use]
 pub fn ran(expect: &Expect, result: &RunResult) -> Vec<Fault> {
     let mut faults = unanswerable(expect, true);
-    if let Some(wanted) = expect.exit {
-        if result.exit != wanted {
-            faults.push(Fault::whole(
-                Constraint::Exit,
-                result.exit.to_string(),
-                format!("it exited {} where it declares {wanted}", result.exit),
-            ));
-        }
+    if let Some(wanted) = expect.exit
+        && result.exit != wanted
+    {
+        faults.push(Fault::whole(
+            Constraint::Exit,
+            result.exit.to_string(),
+            format!("it exited {} where it declares {wanted}", result.exit),
+        ));
     }
-    if let Some(wanted) = &expect.stdout_starts_with {
-        if !result.stdout_starts_with.starts_with(wanted.as_str()) {
-            let front: String = crate::text::plain(&result.stdout_starts_with)
-                .chars()
-                .take(QUOTED)
-                .collect();
-            faults.push(Fault::whole(
-                Constraint::StdoutStartsWith,
-                format!("{front:?}"),
-                format!(
-                    "its output begins {front:?}, and it declares {:?}",
-                    crate::text::plain(wanted)
-                ),
-            ));
-        }
+    if let Some(wanted) = &expect.stdout_starts_with
+        && !result.stdout_starts_with.starts_with(wanted.as_str())
+    {
+        let front: String = crate::text::plain(&result.stdout_starts_with)
+            .chars()
+            .take(QUOTED)
+            .collect();
+        faults.push(Fault::whole(
+            Constraint::StdoutStartsWith,
+            format!("{front:?}"),
+            format!(
+                "its output begins {front:?}, and it declares {:?}",
+                crate::text::plain(wanted)
+            ),
+        ));
     }
     faults
 }

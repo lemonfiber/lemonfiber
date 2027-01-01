@@ -8,7 +8,7 @@ use serde::Serialize;
 
 use super::signing::only;
 use super::substituting::name;
-use super::{filled, settle, substitute, Chosen, Contest, Reaches, Settled, Wired};
+use super::{Chosen, Contest, Reaches, Settled, Wired, filled, settle, substitute};
 use crate::origin::Origin;
 use crate::plugin::Installed;
 

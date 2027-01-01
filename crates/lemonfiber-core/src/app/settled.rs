@@ -3,15 +3,15 @@
 
 use futures_util::future::OptionFuture;
 
-use crate::app::targets::layout;
 use crate::app::Ctx;
+use crate::app::targets::layout;
+use crate::config::Protocols;
 use crate::config::env::EnvFile;
 use crate::config::store;
-use crate::config::Protocols;
 use crate::error::{Diagnose as _, Problem};
 use crate::model::{ServiceUser, SettledReport, UserFrom};
 use crate::plugin::adapting::as_adapter;
-use crate::project::entry::{operated_ids, OperatedIds};
+use crate::project::entry::{OperatedIds, operated_ids};
 
 /// What setup settled, and whether this stack is set up.
 ///

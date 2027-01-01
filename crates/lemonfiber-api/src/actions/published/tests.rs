@@ -1,6 +1,6 @@
 //! Every action as the contract lists it.
 
-use super::{every, CONSENT};
+use super::{CONSENT, every};
 use crate::actions::asked::TAKEN;
 use crate::actions::named::OFFERED;
 
@@ -81,9 +81,11 @@ fn the_consent_an_action_asks_for_is_the_yes_its_arguments_carry() {
 #[test]
 fn a_rehearsal_is_what_the_core_says_of_the_action() {
     let actions = every(|action| action == "update");
-    assert!(actions
-        .iter()
-        .all(|one| one.rehearsal == (one.action == "update")));
+    assert!(
+        actions
+            .iter()
+            .all(|one| one.rehearsal == (one.action == "update"))
+    );
 }
 
 /// Every argument says what leaving it out reads as, in its own type, because the

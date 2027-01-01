@@ -3,13 +3,13 @@
 
 use std::sync::Arc;
 
-use lemonfiber_fixtures::support::{spoke, Recording};
+use lemonfiber_fixtures::support::{Recording, spoke};
 
-use super::super::{installing, next, on, plugins, proving, record_of, source, updating, PROVING};
+use super::super::{PROVING, installing, next, on, plugins, proving, record_of, source, updating};
 use super::{claiming, installed_with, reciped, with_recipe};
-use crate::app::engine::{claimed, released, LOCKFILE};
-use crate::app::plugins::Consent;
 use crate::app::Ctx;
+use crate::app::engine::{LOCKFILE, claimed, released};
+use crate::app::plugins::Consent;
 use crate::error::codes::plugin::PLUGIN_OFFER_MOVED;
 use crate::ports::asking::Asking as _;
 use crate::test_support::Typing;

@@ -10,8 +10,8 @@ use crate::plugin::Installed;
 use crate::settings::before::Returned;
 
 use super::{Left, Noted, Reversal};
-use crate::app::plugins::{containers_off, still_running};
 use crate::app::Ctx;
+use crate::app::plugins::{containers_off, still_running};
 
 /// What becomes of the plugin a reversal leaves without its secrets.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

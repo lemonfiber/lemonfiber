@@ -5,7 +5,7 @@ use std::collections::HashMap;
 
 use promql_parser::parser::{Expr, VectorSelector};
 
-use super::eval::{at_ms, millis, offset_ms, LOOKBACK_MS};
+use super::eval::{LOOKBACK_MS, at_ms, millis, offset_ms};
 
 /// The subqueries a selector sits inside: their offsets and ranges added up, and the
 /// instant the innermost pinned one is pinned to.

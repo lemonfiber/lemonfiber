@@ -239,9 +239,11 @@ fn every_outcome_said_as_a_reading_says_it_is_no_rehearsal() {
 fn the_json_fallback_is_a_value_rather_than_an_unreachable_branch() {
     // Nothing can actually fail to serialise; the fallback exists so the line is
     // one a test can reach, and this is that test.
-    assert!(machine_readable(&Outcome::Version(a_version()))
-        .text()
-        .contains(r#""kind":"version""#));
+    assert!(
+        machine_readable(&Outcome::Version(a_version()))
+            .text()
+            .contains(r#""kind":"version""#)
+    );
     assert!(!super::super::UNRENDERABLE.is_empty());
 }
 

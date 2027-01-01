@@ -1,9 +1,9 @@
 //! What the web API composes its routes and its answers from, read as it reads it.
 
-use lemonfiber_core::app::{dispatch, Command, Surfacing};
+use lemonfiber_core::app::{Command, Surfacing, dispatch};
 
-use crate::world::World;
 use crate::Seen;
+use crate::world::World;
 
 /// What the web API composes its routes and its answers from, kept.
 pub(crate) async fn every(seen: &mut Seen) -> Option<()> {

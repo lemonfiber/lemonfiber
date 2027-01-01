@@ -4,7 +4,7 @@
 
 use lemonfiber_ports::service::{Entry, Group, PageWidget, Panels, Showing};
 
-use super::{curator_address, CURATOR, NAMED};
+use super::{CURATOR, NAMED, curator_address};
 
 /// Where the conformance cases' search box sends a search.
 const SEARCH: &str = "http://conformance-search/?q=";

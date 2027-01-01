@@ -506,11 +506,13 @@ async fn a_member_key_is_unconfirmed_while_the_household_cannot_be_asked() {
     .await;
     assert_eq!(code(&refused), "ADMIT-7", "{}", refused.body);
     // A key the household could not be asked about was no guess, so it is not counted.
-    assert!(admitting
-        .attempts
-        .waiting(NEXT_DOOR, moment())
-        .await
-        .is_none());
+    assert!(
+        admitting
+            .attempts
+            .waiting(NEXT_DOOR, moment())
+            .await
+            .is_none()
+    );
 }
 
 #[tokio::test]
@@ -588,11 +590,13 @@ async fn a_revoked_key_presented_again_and_again_earns_no_wait() {
         .await;
         assert_eq!(code(&refused), "ADMIT-4");
     }
-    assert!(admitting
-        .attempts
-        .waiting(NEXT_DOOR, moment())
-        .await
-        .is_none());
+    assert!(
+        admitting
+            .attempts
+            .waiting(NEXT_DOOR, moment())
+            .await
+            .is_none()
+    );
 }
 
 #[tokio::test]
@@ -612,11 +616,13 @@ async fn a_member_key_whose_account_has_left_earns_no_wait() {
         .await;
         assert_eq!(code(&refused), "ADMIT-4");
     }
-    assert!(admitting
-        .attempts
-        .waiting(NEXT_DOOR, moment())
-        .await
-        .is_none());
+    assert!(
+        admitting
+            .attempts
+            .waiting(NEXT_DOOR, moment())
+            .await
+            .is_none()
+    );
 }
 
 #[tokio::test]

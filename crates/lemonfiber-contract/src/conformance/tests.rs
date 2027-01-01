@@ -4,7 +4,7 @@ use lemonfiber_ports::service::{Failure, SINCE};
 use serde_json::Value;
 
 use super::{
-    answers, cases, declared_at, live, posted_at, Expect, Placeholder, REFUSES_WITHOUT_THE_KEY,
+    Expect, Placeholder, REFUSES_WITHOUT_THE_KEY, answers, cases, declared_at, live, posted_at,
 };
 use crate::Contracted;
 
@@ -14,12 +14,14 @@ fn a_capability_opens_with_an_unkeyed_case_and_has_one_per_operation() {
     let listed = cases(&serve);
 
     assert_eq!(listed.len(), serve.operations.len() + 1);
-    assert!(listed
-        .first()
-        .is_some_and(|first| first.case == "refuses-without-the-key"
-            && !first.keyed
-            && first.live
-            && first.expect == Expect::Status(&[401])));
+    assert!(
+        listed
+            .first()
+            .is_some_and(|first| first.case == "refuses-without-the-key"
+                && !first.keyed
+                && first.live
+                && first.expect == Expect::Status(&[401]))
+    );
     assert!(listed.iter().skip(1).all(|case| case.keyed
         && !case.live
         && case.expect == Expect::Conforms
@@ -37,9 +39,11 @@ fn a_case_asking_what_an_operation_must_refuse_is_held_to_the_refusal() {
         && case.keyed
         && !case.live
         && case.expect == Expect::Status(&[400])));
-    assert!(listed
-        .iter()
-        .any(|case| case.case == "answers-answers" && case.expect == Expect::Conforms));
+    assert!(
+        listed
+            .iter()
+            .any(|case| case.case == "answers-answers" && case.expect == Expect::Conforms)
+    );
 }
 
 #[test]
@@ -208,9 +212,11 @@ fn a_curator_is_asked_the_cases_of_each_kind_it_files_and_no_other() {
     assert!(films.contains(&"records-answers-movies".to_owned()));
     assert!(films.contains(&"register_root_folder-answers-movies".to_owned()));
     assert!(films.contains(&"download_clients-answers".to_owned()));
-    assert!(!films
-        .iter()
-        .any(|case| case.ends_with("-tv") || case.ends_with("-music")));
+    assert!(
+        !films
+            .iter()
+            .any(|case| case.ends_with("-tv") || case.ends_with("-music"))
+    );
 
     let music = named(&["music"]);
     assert!(
@@ -272,8 +278,8 @@ fn a_kind_bound_case_posts_its_own_kind() {
 }
 
 #[test]
-fn a_curator_of_music_or_books_is_asked_the_pipeline_reads_and_the_queue_at_the_minor_that_widened_them(
-) {
+fn a_curator_of_music_or_books_is_asked_the_pipeline_reads_and_the_queue_at_the_minor_that_widened_them()
+ {
     let curate = crate::capabilities::library::capability();
     let since = |case: &str| {
         cases(&curate)
@@ -326,8 +332,8 @@ fn a_curator_of_music_or_books_is_asked_the_pipeline_reads_and_the_queue_at_the_
 }
 
 #[test]
-fn a_curator_is_asked_to_upgrade_and_what_it_holds_below_its_cutoff_for_music_at_minor_four_and_never_for_books(
-) {
+fn a_curator_is_asked_to_upgrade_and_what_it_holds_below_its_cutoff_for_music_at_minor_four_and_never_for_books()
+ {
     let curate = crate::capabilities::library::capability();
     let since = |case: &str| {
         cases(&curate)
@@ -440,14 +446,16 @@ fn a_listening_server_is_asked_whether_it_holds_audiobooks_and_podcasts_and_no_o
 #[test]
 fn a_curator_is_asked_no_case_for_comics_audiobooks_or_podcasts() {
     let curate = crate::capabilities::library::capability();
-    assert!(cases(&curate)
-        .iter()
-        .all(|one| !matches!(one.media_type, Some("comics" | "audiobooks" | "podcasts"))));
+    assert!(
+        cases(&curate)
+            .iter()
+            .all(|one| !matches!(one.media_type, Some("comics" | "audiobooks" | "podcasts")))
+    );
 }
 
 #[test]
-fn a_curator_is_asked_its_files_and_to_delete_none_of_a_title_it_does_not_hold_for_each_kind_of_video_at_minor_nine(
-) {
+fn a_curator_is_asked_its_files_and_to_delete_none_of_a_title_it_does_not_hold_for_each_kind_of_video_at_minor_nine()
+ {
     let curate = crate::capabilities::library::capability();
     let asked: Vec<_> = cases(&curate)
         .into_iter()

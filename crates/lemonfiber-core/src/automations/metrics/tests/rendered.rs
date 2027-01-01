@@ -10,8 +10,8 @@ use lemonfiber_fixtures::scratch::Scratch;
 use lemonfiber_ports::service::{Dashboard, Handed};
 
 use super::super::renderer::{self, Keyed, QUERY};
-use super::super::{dashboards, store, woken, MetricsAction};
-use super::{exporter, machine_of, shown, PAGE, SONARR};
+use super::super::{MetricsAction, dashboards, store, woken};
+use super::{PAGE, SONARR, exporter, machine_of, shown};
 use crate::app::Ctx;
 use crate::model::{AutomationKind, ProofState};
 use crate::test_support::adapted::{answered, asked_at, refused};
@@ -90,11 +90,9 @@ async fn the_proof_asks_the_renderer_what_it_holds_and_the_read_names_what_drift
         vec![SONARR.to_owned(), dashboards::STACK.to_owned()]
     );
     assert_eq!(proved.proof.state, ProofState::Unproven);
-    assert!(
-        proved.proof.why.as_deref().is_some_and(
-            |why| why.contains("the renderer's stack dashboard is not the one generated")
-        )
-    );
+    assert!(proved.proof.why.as_deref().is_some_and(|why| {
+        why.contains("the renderer's stack dashboard is not the one generated")
+    }));
     let listed = crate::automations::listed(&ctx).await.map(|report| {
         report
             .automations
@@ -118,11 +116,13 @@ async fn a_renderer_refusing_to_say_what_it_holds_leaves_the_pipeline_unproven_a
         .unwrap_or_else(|| unreachable!());
 
     assert_eq!(proved.proof.state, ProofState::Unproven);
-    assert!(proved
-        .proof
-        .why
-        .as_deref()
-        .is_some_and(|why| why.contains("the renderer could not be asked")));
+    assert!(
+        proved
+            .proof
+            .why
+            .as_deref()
+            .is_some_and(|why| why.contains("the renderer could not be asked"))
+    );
     assert_eq!(
         proved.renderer.map(|renderer| renderer.drifted),
         Some(Vec::new())
@@ -145,10 +145,11 @@ async fn a_renderer_holding_no_key_is_named_but_not_asked() {
         proved.renderer.map(|renderer| renderer.service),
         Some(RENDERER.to_owned())
     );
-    assert!(http
-        .requests()
-        .iter()
-        .all(|request| !request.url.ends_with(DASHBOARDS)));
+    assert!(
+        http.requests()
+            .iter()
+            .all(|request| !request.url.ends_with(DASHBOARDS))
+    );
 }
 
 #[tokio::test]

@@ -63,7 +63,7 @@ pub fn asked(arguments: impl IntoIterator<Item = String>, upstream: &str) -> Res
                 return Err(format!(
                     "{flag} is not a flag this takes; it takes --listen, --upstream and \
                      --configuration, after an optional health"
-                ))
+                ));
             }
         }
     }

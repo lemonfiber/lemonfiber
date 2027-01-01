@@ -1,8 +1,8 @@
 mod reaching;
 
-use super::choosing::{chosen, Asked, Held, Played, Unplaced, Weighed};
+use super::choosing::{Asked, Held, Played, Unplaced, Weighed, chosen};
 use super::store::Kept;
-use crate::instant::{Instant, DAY};
+use crate::instant::{DAY, Instant};
 use crate::model::{CleanupEvidence, CleanupPlan, CleanupRule};
 use crate::ports::media::Kind;
 use crate::ports::service::{CuratedFile, CuratorId, EpisodeNumbers};
@@ -134,13 +134,15 @@ fn a_film_played_and_left_idle_past_the_window_is_a_candidate_with_its_evidence(
 
 #[test]
 fn a_film_played_within_the_window_or_never_played_is_no_candidate() {
-    assert!(weigh(
-        &[played(Kind::Movies, FILM, None, 179)],
-        &[],
-        &[],
-        &[film()]
-    )
-    .is_empty());
+    assert!(
+        weigh(
+            &[played(Kind::Movies, FILM, None, 179)],
+            &[],
+            &[],
+            &[film()]
+        )
+        .is_empty()
+    );
     assert!(weigh(&[], &[], &[], &[film()]).is_empty());
 }
 

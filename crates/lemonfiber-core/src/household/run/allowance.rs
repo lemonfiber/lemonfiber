@@ -291,17 +291,17 @@ pub(super) fn worth_saying(
 ) -> Vec<String> {
     let mut said = Vec::new();
     for held in members {
-        if let Some(asking) = &held.asking {
-            if asking.standing.worth_saying() {
-                let sentence = asking
-                    .sentence()
-                    .map_or_else(String::new, |sentence| format!(" — {sentence}"));
-                said.push(format!(
-                    "{} {}{sentence}",
-                    held.name,
-                    asking.standing.phrase()
-                ));
-            }
+        if let Some(asking) = &held.asking
+            && asking.standing.worth_saying()
+        {
+            let sentence = asking
+                .sentence()
+                .map_or_else(String::new, |sentence| format!(" — {sentence}"));
+            said.push(format!(
+                "{} {}{sentence}",
+                held.name,
+                asking.standing.phrase()
+            ));
         }
         said.extend(waited_too_long(held, expiring, hosted));
     }

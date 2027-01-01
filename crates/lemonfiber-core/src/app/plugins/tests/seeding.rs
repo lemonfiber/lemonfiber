@@ -93,9 +93,10 @@ async fn the_upstream_key_is_minted_written_into_its_starting_file_and_handed_to
 
     let key = minted(&ctx).unwrap_or_default();
     assert_eq!(key.len(), 32, "{key:?}");
-    assert!(key
-        .chars()
-        .all(|digit| digit.is_ascii_hexdigit() && !digit.is_ascii_uppercase()));
+    assert!(
+        key.chars()
+            .all(|digit| digit.is_ascii_hexdigit() && !digit.is_ascii_uppercase())
+    );
 
     let stack = stack_of(&ctx);
     let starting = stack.join("config/komga/application.yml");
@@ -141,9 +142,11 @@ async fn a_plugin_whose_adapter_is_handed_a_minted_key_is_removed_with_the_key()
     assert!(removed.is_ok(), "{removed:?}");
     assert_eq!(removal(removed).map(|one| one.removed), Some(true));
     assert_eq!(minted(&ctx), None);
-    assert!(!stack_of(&ctx)
-        .join("config/komga-adapter/upstream.json")
-        .exists());
+    assert!(
+        !stack_of(&ctx)
+            .join("config/komga-adapter/upstream.json")
+            .exists()
+    );
     assert_eq!(counted(reading(&ctx).await), Some(0));
 }
 
@@ -165,9 +168,11 @@ async fn an_install_put_back_by_its_stamp_forgets_the_key_and_hands_the_adapter_
 
     assert!(undone.is_ok(), "{undone:?}");
     assert_eq!(minted(&ctx), None);
-    assert!(!stack_of(&ctx)
-        .join("config/komga-adapter/upstream.json")
-        .exists());
+    assert!(
+        !stack_of(&ctx)
+            .join("config/komga-adapter/upstream.json")
+            .exists()
+    );
 }
 
 #[tokio::test]
@@ -211,8 +216,8 @@ async fn a_rehearsal_states_the_seeded_files_and_mints_nothing() {
 }
 
 #[tokio::test]
-async fn a_starting_file_naming_a_secret_the_plugin_does_not_hold_is_refused_before_anything_is_written(
-) {
+async fn a_starting_file_naming_a_secret_the_plugin_does_not_hold_is_refused_before_anything_is_written()
+ {
     let ctx = seeding("seeded-refused");
     let at = shipped("seeded-refused");
     let _ = std::fs::write(
@@ -309,9 +314,11 @@ async fn starting_files_that_cannot_be_read_again_once_accepted_plan_nothing() {
         problem.as_ref().map(|problem| problem.code.to_string()),
         Some(crate::error::codes::plugin::UNREADABLE.to_string())
     );
-    assert!(problem
-        .and_then(|problem| problem.detail)
-        .is_some_and(|said| said.contains("no starting file may be either")));
+    assert!(
+        problem
+            .and_then(|problem| problem.detail)
+            .is_some_and(|said| said.contains("no starting file may be either"))
+    );
 }
 
 #[tokio::test]
@@ -525,22 +532,26 @@ fn nothing_is_minted_where_the_secret_store_cannot_be_written() {
     let mut storeless = seeding("seeded-storeless");
     storeless.settings.env_file = None;
 
-    assert!(super::super::minting::minted(
-        &unfiled,
-        &crate::plugin::Installed::of(&manifest),
-        &manifest,
-        Instant::from_seconds(1),
-        &[],
-    )
-    .is_err());
-    assert!(super::super::minting::minted(
-        &storeless,
-        &crate::plugin::Installed::of(&manifest),
-        &manifest,
-        Instant::from_seconds(1),
-        &[],
-    )
-    .is_err());
+    assert!(
+        super::super::minting::minted(
+            &unfiled,
+            &crate::plugin::Installed::of(&manifest),
+            &manifest,
+            Instant::from_seconds(1),
+            &[],
+        )
+        .is_err()
+    );
+    assert!(
+        super::super::minting::minted(
+            &storeless,
+            &crate::plugin::Installed::of(&manifest),
+            &manifest,
+            Instant::from_seconds(1),
+            &[],
+        )
+        .is_err()
+    );
 }
 
 mod carrying;

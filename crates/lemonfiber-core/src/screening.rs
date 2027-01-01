@@ -22,21 +22,21 @@ mod signing;
 mod tuned;
 mod tuning;
 
-use crate::app::targets::{media, Media};
+use crate::app::targets::{Media, media};
 use crate::app::{Ctx, Outcome, Viewing, Whom};
 use crate::error::codes::play::{
-    CANNOT_APPROVE, CODE_NOT_APPROVED, NOBODY_NAMED, NOTHING_TO_PLAY_FROM, NOT_AN_ITEM,
-    NOT_A_DEVICE, NOT_A_LANGUAGE, NOT_IN_THE_HOUSEHOLD, NOT_ON_THEIR_SHELF, NOT_THEIR_PASS,
-    NOT_THEIR_STREAM, NO_LIVE_TV, NO_SUCH_PICTURE, SERVER_SILENT, SIGNS_NO_DEVICE_IN,
-    TOO_MANY_APPROVALS, UNFLAGGED,
+    CANNOT_APPROVE, CODE_NOT_APPROVED, NO_LIVE_TV, NO_SUCH_PICTURE, NOBODY_NAMED, NOT_A_DEVICE,
+    NOT_A_LANGUAGE, NOT_AN_ITEM, NOT_IN_THE_HOUSEHOLD, NOT_ON_THEIR_SHELF, NOT_THEIR_PASS,
+    NOT_THEIR_STREAM, NOTHING_TO_PLAY_FROM, SERVER_SILENT, SIGNS_NO_DEVICE_IN, TOO_MANY_APPROVALS,
+    UNFLAGGED,
 };
 use crate::error::{Code, Diagnose as _, Problem};
 use crate::model::{GrantReport, Octets, PartWayReport, TitleReport, WatchedReport};
-use crate::ports::service::{Household, HowFar, Image, Member, Picture, PICTURE_MOST};
+use crate::ports::service::{Household, HowFar, Image, Member, PICTURE_MOST, Picture};
 
 pub(crate) use approving::Approvals;
 use door::{placed, progressed};
-pub(crate) use lacking::{lacking, Lacking};
+pub(crate) use lacking::{Lacking, lacking};
 use refusing::{failed, nobody, not_an_item, refused, unanswered};
 use signing::{signed_in, signed_in_as};
 

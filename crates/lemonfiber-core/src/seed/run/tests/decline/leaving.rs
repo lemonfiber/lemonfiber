@@ -1,7 +1,7 @@
 //! The media server a household moved away from holds no key of the decline service's any more.
 
 use super::*;
-use crate::test_support::{first_party, CONTRACTED_PORT, MEDIA_ADAPTER};
+use crate::test_support::{CONTRACTED_PORT, MEDIA_ADAPTER, first_party};
 
 /// The loopback port the adapter of the media server the household moved to is published on.
 const ELSEWHERE: u16 = 9090;

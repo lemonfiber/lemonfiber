@@ -1,9 +1,9 @@
-use super::{Household, PlayingCheck, CHECK};
+use super::{CHECK, Household, PlayingCheck};
 use crate::doctor::{Category, Check as _, Verdict};
 use crate::error::codes::play::{NO_BROWSER_ROUTE, PASSLESS};
 use crate::ports::service::{Access, Member};
-use crate::screening::door::Unrouted;
 use crate::screening::Lacking;
+use crate::screening::door::Unrouted;
 
 const EVERY: [Lacking; 6] = [
     Lacking::Route(Unrouted::Unread),

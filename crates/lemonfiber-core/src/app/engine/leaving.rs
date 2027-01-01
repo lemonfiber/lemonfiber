@@ -1,6 +1,6 @@
 //! What a start nobody is there to answer leaves out, so the rest of its forms start.
 
-use super::installing::{offered, Offline};
+use super::installing::{Offline, offered};
 use crate::app::Ctx;
 use crate::error::Problem;
 

@@ -1,7 +1,7 @@
 //! What is installed, and what the stack wires to what, read.
 
-use lemonfiber_core::app::plugins::Asked as Installing;
 use lemonfiber_core::app::Linking;
+use lemonfiber_core::app::plugins::Asked as Installing;
 
 use super::reading::*;
 

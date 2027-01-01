@@ -3,7 +3,7 @@
 
 use super::stopping::{beside, environment_alone, leaving_once_written, noted, noting};
 use super::*;
-use crate::app::putting_back::{undo, Reversal};
+use crate::app::putting_back::{Reversal, undo};
 use crate::instant::Instant;
 use crate::ports::docker::Lifecycle;
 use lemonfiber_fixtures::support::Reporting;

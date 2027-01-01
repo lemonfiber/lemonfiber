@@ -137,7 +137,9 @@ fn fronting(upstream: &str, adapter: &str) -> Vec<String> {
 #[test]
 fn a_service_is_told_the_address_of_its_own_stand_in_or_of_one_its_upstream_reaches() {
     assert_eq!(
-        telling("stand_in_env = { MIRROR_URL = \"mirror.komga.org\", _MIRROR = \"mirror.komga.org\" }\n"),
+        telling(
+            "stand_in_env = { MIRROR_URL = \"mirror.komga.org\", _MIRROR = \"mirror.komga.org\" }\n"
+        ),
         Vec::<String>::new()
     );
     assert_eq!(

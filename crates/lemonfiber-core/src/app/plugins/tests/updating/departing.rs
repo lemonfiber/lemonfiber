@@ -5,16 +5,16 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use lemonfiber_fixtures::heard::Heard;
-use lemonfiber_fixtures::support::{spoke, Recording};
+use lemonfiber_fixtures::support::{Recording, spoke};
 
 use super::super::{removal, removing};
 use super::keeping::{
-    archived, cut_off, database, held, kept, machine, root, updated, EARLIER, NEWER,
+    EARLIER, NEWER, archived, cut_off, database, held, kept, machine, root, updated,
 };
 use super::undoing::{holding_accounts, last, moved, why};
+use crate::app::Ctx;
 use crate::app::plugins::aside::{self, Aside};
 use crate::app::plugins::tests::undo;
-use crate::app::Ctx;
 use crate::archive::Fault;
 
 /// What the household stored on the version that is on now.
@@ -203,10 +203,12 @@ async fn what_cannot_be_kept_of_it_is_said_and_nothing_else_is_left() {
     }
     assert!(aside::mended(&ctx).await.is_ok());
     assert_eq!(kept(&ctx), Vec::<String>::new());
-    assert!(!heard
-        .said()
-        .iter()
-        .any(|line| line.contains("stored since")));
+    assert!(
+        !heard
+            .said()
+            .iter()
+            .any(|line| line.contains("stored since"))
+    );
 }
 
 /// Where the older data cannot be put back either, what was stored since stands and is not said

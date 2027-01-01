@@ -1,8 +1,8 @@
 use std::cell::RefCell;
 
-use lemonfiber_core::app::{offline, Command, Ctx, InstallOffered, InstallsAgreed};
+use lemonfiber_core::app::{Command, Ctx, InstallOffered, InstallsAgreed, offline};
 
-use super::{agreed, answered, approving, asking_to_approve, is_yes, Agreed, ASK_TO_INSTALL};
+use super::{ASK_TO_INSTALL, Agreed, agreed, answered, approving, asking_to_approve, is_yes};
 
 /// Only an explicit yes installs; a no, a stray return and any other word start nothing.
 #[test]

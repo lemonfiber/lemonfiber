@@ -27,11 +27,11 @@ mod reading;
 use assembling::assemble;
 use explaining::{not_matched, searchable, searched, unexplained, untraced_through};
 use reading::{
-    account_explainable, asking, beside, library_presence, providers, troubles, Fragments, Reads,
+    Fragments, Reads, account_explainable, asking, beside, library_presence, providers, troubles,
 };
 
-use super::targets::{every_curator, filling_serve, filling_serve_named, open_curators};
 use super::Ctx;
+use super::targets::{every_curator, filling_serve, filling_serve_named, open_curators};
 use crate::error::{Diagnose, Problem};
 use crate::model::{StuckEntry, StuckReport, TraceReport};
 

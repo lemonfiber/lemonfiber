@@ -1,4 +1,4 @@
-use super::{ran, ReleasesCheck, NONE};
+use super::{NONE, ReleasesCheck, ran};
 use crate::doctor::credentials::Target;
 use crate::doctor::narrowing::Narrowing;
 use crate::doctor::{Disruptive, Verdict};

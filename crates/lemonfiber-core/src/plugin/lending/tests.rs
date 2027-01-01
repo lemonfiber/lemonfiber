@@ -6,7 +6,7 @@ use lemonfiber_fixtures::serving::Serves;
 use lemonfiber_ports::program::Unran;
 use lemonfiber_ports::serving::Standing;
 
-use super::{lent, Borrowing};
+use super::{Borrowing, lent};
 use crate::config::Settings;
 use crate::test_support::context::a_context;
 use crate::test_support::curators::TELEVISION;
@@ -101,9 +101,11 @@ async fn a_lent_adapter_is_pointed_at_their_service_with_their_key_alone_and_tak
         runs_as.map(|(uid, gid)| format!("{uid}:{gid}")),
         "a lent adapter runs as whoever its key is written for"
     );
-    assert!(ready.requests().iter().any(|request| request
-        .headers
-        .contains(&("Authorization".to_owned(), format!("Bearer {key}")))));
+    assert!(ready.requests().iter().any(|request| {
+        request
+            .headers
+            .contains(&("Authorization".to_owned(), format!("Bearer {key}")))
+    }));
     assert_eq!(lent.adapter.service(), TELEVISION.adapter);
     assert!(serves.removed().is_empty());
 

@@ -1,4 +1,4 @@
-use super::{conflicting_ports, every_container, OUTSIDE};
+use super::{OUTSIDE, conflicting_ports, every_container};
 use crate::app::Ctx;
 use crate::ports::docker::{Health, Image, Lifecycle};
 use crate::test_support::a_context;
@@ -98,9 +98,11 @@ async fn a_port_held_against_a_service_this_start_leaves_out_is_not_a_conflict()
         .filter(|id| id != &service)
         .collect();
 
-    assert!(conflicting_ports(&ctx, &manifest(), &others)
-        .await
-        .is_empty());
+    assert!(
+        conflicting_ports(&ctx, &manifest(), &others)
+            .await
+            .is_empty()
+    );
 }
 
 /// Our own project is what these ports are meant to be, so a second start of this
@@ -110,9 +112,11 @@ async fn a_port_this_stack_already_holds_is_not_a_conflict_with_itself() {
     let (service, port) = publisher();
     let ctx = beside(crate::PRODUCT, port);
 
-    assert!(conflicting_ports(&ctx, &manifest(), &[service])
-        .await
-        .is_empty());
+    assert!(
+        conflicting_ports(&ctx, &manifest(), &[service])
+            .await
+            .is_empty()
+    );
 }
 
 /// An engine that will not say what it holds leaves the start unchecked rather
@@ -124,9 +128,11 @@ async fn an_engine_that_will_not_list_its_images_reports_nothing() {
         .build()
         .with_images(Pulled::unreachable("no daemon here"));
 
-    assert!(conflicting_ports(&ctx, &manifest(), &[service])
-        .await
-        .is_empty());
+    assert!(
+        conflicting_ports(&ctx, &manifest(), &[service])
+            .await
+            .is_empty()
+    );
 }
 
 /// A plan wanting no port is settled without asking the engine anything.
@@ -147,9 +153,11 @@ async fn a_plan_that_publishes_nothing_is_answered_without_asking_the_engine() {
     // An engine that would answer with a clash, and a plan that gives it nothing
     // to clash with: the answer is empty because of the plan, not the engine.
     let ctx = beside("somebody-elses", port);
-    assert!(conflicting_ports(&ctx, &manifest(), &unpublished)
-        .await
-        .is_empty());
+    assert!(
+        conflicting_ports(&ctx, &manifest(), &unpublished)
+            .await
+            .is_empty()
+    );
 }
 
 /// The gap this closes: a program the operator installed themselves is invisible
@@ -182,9 +190,11 @@ async fn a_port_our_own_containers_publish_is_not_taken_for_a_stranger() {
     let (service, port) = publisher();
     let ctx = beside(crate::PRODUCT, port).with_site(Bound::holding(&[port]));
 
-    assert!(conflicting_ports(&ctx, &manifest(), &[service])
-        .await
-        .is_empty());
+    assert!(
+        conflicting_ports(&ctx, &manifest(), &[service])
+            .await
+            .is_empty()
+    );
 }
 
 /// A port another project holds is visible to both questions, and the operator is
@@ -233,9 +243,11 @@ async fn an_engine_that_will_not_say_what_a_project_holds_reports_nothing() {
             &["somebody-elses"],
         )]));
 
-    assert!(conflicting_ports(&ctx, &manifest(), &[service])
-        .await
-        .is_empty());
+    assert!(
+        conflicting_ports(&ctx, &manifest(), &[service])
+            .await
+            .is_empty()
+    );
 }
 
 /// Two ports a stranger holds are reported lowest first, whatever order the stack

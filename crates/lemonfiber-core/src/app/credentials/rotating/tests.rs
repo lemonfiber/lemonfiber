@@ -1,6 +1,6 @@
 use super::{elsewhere, reached};
 use crate::config;
-use crate::credential::{Reach, Rotation, Settled, CATALOGUE};
+use crate::credential::{CATALOGUE, Reach, Rotation, Settled};
 
 /// Where a rehearsed rotation says the value lives and what would still be owed
 /// after it — or nothing where the rotation was not a rehearsal at all.
@@ -204,12 +204,14 @@ async fn the_stacks_administrator_password_is_not_rotated_against_a_plugins_serv
     // The plugin's server holds a password lemonfiber recorded for it, so a rotation that
     // took it for the stack's would have something to sign in with.
     let env = crate::test_support::env_without_password("rotate-plugin-server");
-    assert!(crate::config::store::set(
-        &env,
-        "PLUGIN_EMBY__SERVER_EMBY_ADMIN_PASSWORD",
-        &format!("{}{}", "7777ffff", "8888aaaa9999"),
-    )
-    .is_ok());
+    assert!(
+        crate::config::store::set(
+            &env,
+            "PLUGIN_EMBY__SERVER_EMBY_ADMIN_PASSWORD",
+            &format!("{}{}", "7777ffff", "8888aaaa9999"),
+        )
+        .is_ok()
+    );
     let ctx = crate::test_support::a_context()
         .settings(config::Settings {
             env_file: Some(env.to_path_buf()),
@@ -300,7 +302,7 @@ async fn rotated_answering(
     writable: bool,
     answer: lemonfiber_fixtures::http::Answer,
 ) -> OverItsContract {
-    use crate::test_support::{a_contracted_media_server, contracted_context, MEDIA_ADAPTER};
+    use crate::test_support::{MEDIA_ADAPTER, a_contracted_media_server, contracted_context};
     use lemonfiber_fixtures::http::Fake;
 
     let env = crate::test_support::env_without_password(name);

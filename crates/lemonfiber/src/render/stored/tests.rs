@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use lemonfiber_core::config::paths::Paths;
-use lemonfiber_core::stored::{stored, Job, Left, Removal, Service, Stored};
+use lemonfiber_core::stored::{Job, Left, Removal, Service, Stored, stored};
 use lemonfiber_core::uninstall::Backups;
 
 use super::kept;

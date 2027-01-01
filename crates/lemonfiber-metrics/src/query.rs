@@ -285,7 +285,9 @@ impl Query {
             } else {
                 "string"
             };
-            return Err(Refused::query(format!("invalid expression type \"{named}\" for range query, must be Scalar or instant Vector")));
+            return Err(Refused::query(format!(
+                "invalid expression type \"{named}\" for range query, must be Scalar or instant Vector"
+            )));
         }
         let mut series = matrix(self.evaluated(source, start_ms, end_ms, step_ms)?);
         series.sort_by(|a, b| a.labels.cmp(&b.labels));

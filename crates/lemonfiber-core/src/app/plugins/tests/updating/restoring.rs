@@ -9,11 +9,11 @@ use lemonfiber_fixtures::support::Reporting;
 
 use super::super::{journalled, record_of};
 use super::cut_off::{stuck, untold};
-use super::keeping::{archived, database, held, kept, machine, root, updated, EARLIER};
-use crate::app::fixtures::{archiving, FakeArchive};
+use super::keeping::{EARLIER, archived, database, held, kept, machine, root, updated};
+use crate::app::fixtures::{FakeArchive, archiving};
 use crate::app::plugins::aside;
 use crate::app::restore::{Consent, Kept, Restoration};
-use crate::app::{dispatch, Command, Ctx, Outcome, Restoring};
+use crate::app::{Command, Ctx, Outcome, Restoring, dispatch};
 use crate::archive::Fault;
 use crate::error::Problem;
 use crate::journal::Kind;

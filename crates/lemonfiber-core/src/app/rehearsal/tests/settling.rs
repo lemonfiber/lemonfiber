@@ -1,9 +1,9 @@
 //! Which commands are carried out without what `dispatch` settles about a stack first.
 
 use super::every_verdict;
+use crate::app::Command;
 use crate::app::command::Surfacing;
 use crate::app::rehearsal::unsettled;
-use crate::app::Command;
 
 /// Only what needs no stack, and what the web surface asks for itself, is carried out
 /// without what `dispatch` settles about a stack first.

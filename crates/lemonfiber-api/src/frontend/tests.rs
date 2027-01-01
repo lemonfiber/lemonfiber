@@ -1,10 +1,10 @@
 use std::path::{Path, PathBuf};
 
 use axum::http::StatusCode;
-use lemonfiber_core::frontend::{Source, LARGEST_MIB};
+use lemonfiber_core::frontend::{LARGEST_MIB, Source};
 use lemonfiber_core::screening::Origin;
 
-use super::{page, playing_from, POLICY};
+use super::{POLICY, page, playing_from};
 
 /// A file the app's tree keeps for itself is never answered with, however the path
 /// asking for it is spelled: a dot-led name is no file of the app, and an escaped dot

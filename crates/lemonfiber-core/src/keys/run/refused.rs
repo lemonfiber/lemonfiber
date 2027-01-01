@@ -1,14 +1,14 @@
 //! Every refusal asking the keys for something can meet, each in its own words.
 
+use crate::PRODUCT;
 use crate::error::codes::key::{
-    BAD_NAME, CLAIM_NOT_OPEN, MEMBERS_MAY_NOT_MINT, NAME_TAKEN, NOT_A_PURPOSE, NOT_A_SCOPE,
-    NOT_FOR_YOURSELF, NO_SECRET, NO_SUCH_KEY, NO_SUCH_MEMBER, UNASKED, UNLINKABLE, UNREADABLE,
+    BAD_NAME, CLAIM_NOT_OPEN, MEMBERS_MAY_NOT_MINT, NAME_TAKEN, NO_SECRET, NO_SUCH_KEY,
+    NO_SUCH_MEMBER, NOT_A_PURPOSE, NOT_A_SCOPE, NOT_FOR_YOURSELF, UNASKED, UNLINKABLE, UNREADABLE,
 };
 use crate::error::{Diagnose, Problem, Remedy};
-use crate::PRODUCT;
 
 use super::super::scope::SCOPES;
-use super::super::{Purpose, Record, Unkept, LONGEST_NAME};
+use super::super::{LONGEST_NAME, Purpose, Record, Unkept};
 
 /// There is nowhere on this machine keys are kept.
 pub(super) fn nowhere() -> Problem {

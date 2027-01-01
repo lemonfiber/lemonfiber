@@ -31,7 +31,7 @@ pub mod run;
 mod stall;
 mod threshold;
 
-pub use assess::{assess, category, Stuck, LOOPING, REPEATED};
+pub use assess::{LOOPING, REPEATED, Stuck, assess, category};
 pub use item::{Fetching, Importing, Item};
 pub use stall::Stall;
 pub use threshold::Thresholds;

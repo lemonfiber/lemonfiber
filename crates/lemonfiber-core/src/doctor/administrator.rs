@@ -23,12 +23,12 @@ use async_trait::async_trait;
 use lemonfiber_contract::capabilities::identity::source;
 
 use super::{Category, Check, Finding, Mend, Verdict};
-use crate::app::targets::{last_refused, recorded_secret, MediaServer};
 use crate::app::Ctx;
+use crate::app::targets::{MediaServer, last_refused, recorded_secret};
 use crate::error::codes::cred::ADMINISTRATOR_REFUSED;
 use crate::error::{Problem, Remedy, State};
 use crate::ports::service::Failure;
-use crate::repair::{Attempt, Repair, ASK_FOR_REPAIRS};
+use crate::repair::{ASK_FOR_REPAIRS, Attempt, Repair};
 
 /// The media server's administrator, as lemonfiber holds the password of it.
 pub(crate) struct Administrator {
@@ -100,13 +100,15 @@ async fn found(administrator: Option<&Administrator>) -> Vec<Finding> {
     let Some(administrator) = administrator else {
         return Vec::new();
     };
-    vec![Finding::in_category(
-        Category::Credentials,
-        &administrator.reported_as(),
-        &format!("{} administrator's password", administrator.name),
-        verdict(administrator).await,
-    )
-    .about(&administrator.id)]
+    vec![
+        Finding::in_category(
+            Category::Credentials,
+            &administrator.reported_as(),
+            &format!("{} administrator's password", administrator.name),
+            verdict(administrator).await,
+        )
+        .about(&administrator.id),
+    ]
 }
 
 #[async_trait]

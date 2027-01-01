@@ -25,18 +25,18 @@ use std::convert::Infallible;
 use std::sync::Arc;
 use std::time::Duration;
 
+use axum::Router;
 use axum::body::Body;
 use axum::extract::State;
 use axum::http::{HeaderMap, Response, StatusCode};
-use axum::Router;
 use lemonfiber_core::model::kind::Kind;
 
-use lemonfiber_core::app::{dispatch, Command, Ctx, Polled, Surfacing};
+use lemonfiber_core::app::{Command, Ctx, Polled, Surfacing, dispatch};
 
 use crate::admission::Knocking;
 use crate::guard::{Arrived, Binding, Token};
 use crate::routing::{Rehearsable, Serves};
-use crate::serve::{admitted, carrying, STREAM};
+use crate::serve::{STREAM, admitted, carrying};
 
 use self::live::{Gathering, Listening, Live};
 use self::theirs::Theirs;

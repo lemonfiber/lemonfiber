@@ -6,8 +6,8 @@
 
 use super::common::stack::project;
 use super::{
-    both_stacks, carrying, importing, importing_over, lent, of_sort, over, somebody_elses, stacks,
-    taskmaster, two_stacks, THEIR_KEY,
+    THEIR_KEY, both_stacks, carrying, importing, importing_over, lent, of_sort, over,
+    somebody_elses, stacks, taskmaster, two_stacks,
 };
 use lemonfiber_core::ports::docker::{Health, Lifecycle};
 use lemonfiber_core::ports::service::Carried;
@@ -18,7 +18,7 @@ use lemonfiber_fixtures::pulled::Pulled;
 use lemonfiber_fixtures::serving::Serves;
 use lemonfiber_fixtures::support::{Reporting, SeedFs};
 use lemonfiber_ports::serving::Standing;
-use lemonfiber_testing::curators::{curating, refusing, taken, told, unavailable, TELEVISION};
+use lemonfiber_testing::curators::{TELEVISION, curating, refusing, taken, told, unavailable};
 use std::path::Path;
 use std::sync::Arc;
 

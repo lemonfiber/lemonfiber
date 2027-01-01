@@ -9,9 +9,9 @@ use serde::Serialize;
 
 use super::settling::claimants;
 use super::substituting::{asks_for, name};
-use super::{filled, Chosen, Wired};
-use crate::plugin::first_party::TRUSTED;
+use super::{Chosen, Wired, filled};
 use crate::plugin::Installed;
+use crate::plugin::first_party::TRUSTED;
 
 /// A capability the service chosen fills as well, in the same act.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]

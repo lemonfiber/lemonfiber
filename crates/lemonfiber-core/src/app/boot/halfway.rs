@@ -3,8 +3,8 @@
 
 use std::time::Duration;
 
-use crate::app::plugins::aside::{unmended, Unmended};
 use crate::app::Ctx;
+use crate::app::plugins::aside::{Unmended, unmended};
 use crate::error::Problem;
 
 /// Put back an update of a plugin that was cut off, trying again while there is budget left:
@@ -46,6 +46,5 @@ pub(super) fn said(left: &[Unmended]) -> Option<String> {
 }
 
 /// What a plugin left half-way costs while it is.
-pub(super) const COSTS: &str =
-    "the rest of the stack is back, and what the plugin gives it stays away until its update is \
+pub(super) const COSTS: &str = "the rest of the stack is back, and what the plugin gives it stays away until its update is \
      put back";

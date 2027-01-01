@@ -10,7 +10,7 @@
 
 use std::collections::BTreeSet;
 
-use lemonfiber_bundled::{Pinned, PINNED};
+use lemonfiber_bundled::{PINNED, Pinned};
 use lemonfiber_manifest::Criticality;
 
 use super::Installed;

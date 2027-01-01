@@ -13,39 +13,51 @@ fn signed(id: &str) -> Signed {
 #[tokio::test]
 async fn a_known_account_stands_until_it_is_withdrawn_or_moves_on() {
     let household = Recognising::knowing("a7f3");
-    assert!(household
-        .whoever("ana", "pw", "device")
-        .await
-        .is_ok_and(|who| who.is_some_and(|who| who.id == "a7f3")));
-    assert!(household
-        .standing(&signed("a7f3"))
-        .await
-        .is_ok_and(|stands| stands));
-    assert!(household
-        .household()
-        .await
-        .is_ok_and(|members| members.len() == 1));
+    assert!(
+        household
+            .whoever("ana", "pw", "device")
+            .await
+            .is_ok_and(|who| who.is_some_and(|who| who.id == "a7f3"))
+    );
+    assert!(
+        household
+            .standing(&signed("a7f3"))
+            .await
+            .is_ok_and(|stands| stands)
+    );
+    assert!(
+        household
+            .household()
+            .await
+            .is_ok_and(|members| members.len() == 1)
+    );
 
     household.change_password();
-    assert!(household
-        .standing(&signed("a7f3"))
-        .await
-        .is_ok_and(|stands| !stands));
+    assert!(
+        household
+            .standing(&signed("a7f3"))
+            .await
+            .is_ok_and(|stands| !stands)
+    );
     household.withdraw();
-    assert!(household
-        .household()
-        .await
-        .is_ok_and(|members| members.is_empty()));
+    assert!(
+        household
+            .household()
+            .await
+            .is_ok_and(|members| members.is_empty())
+    );
 }
 
 /// A household knowing nobody recognises nobody, and one gone dark answers nothing.
 #[tokio::test]
 async fn nobody_is_recognised_and_a_dark_household_answers_nothing() {
     let nobody = Recognising::knowing_nobody();
-    assert!(nobody
-        .whoever("ana", "pw", "device")
-        .await
-        .is_ok_and(|who| who.is_none()));
+    assert!(
+        nobody
+            .whoever("ana", "pw", "device")
+            .await
+            .is_ok_and(|who| who.is_none())
+    );
 
     let dark = Recognising::unreachable();
     assert!(dark.whoever("ana", "pw", "device").await.is_err());
@@ -65,21 +77,27 @@ async fn every_other_question_is_refused() {
     let aside = HoldAside::default();
 
     assert!(household.invite("ana", None).await.is_err());
-    assert!(household
-        .reset("a7f3", &crate::passwords::a_password(), false)
-        .await
-        .is_err());
+    assert!(
+        household
+            .reset("a7f3", &crate::passwords::a_password(), false)
+            .await
+            .is_err()
+    );
     assert!(household.unhold("a7f3", &aside).await.is_err());
     assert!(household.lock_after("a7f3", 5).await.is_err());
     assert!(Household::withdraw(&*household, "a7f3").await.is_err());
-    assert!(household
-        .passwords_changed(crate::ports::moment(0))
-        .await
-        .is_err());
-    assert!(household
-        .when_invited(crate::ports::moment(0))
-        .await
-        .is_err());
+    assert!(
+        household
+            .passwords_changed(crate::ports::moment(0))
+            .await
+            .is_err()
+    );
+    assert!(
+        household
+            .when_invited(crate::ports::moment(0))
+            .await
+            .is_err()
+    );
     assert!(household.libraries().await.is_err());
     assert!(household.ratings().await.is_err());
     assert!(household.country().await.is_err());

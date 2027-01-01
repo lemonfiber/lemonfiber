@@ -6,9 +6,9 @@ use lemonfiber_fixtures::proving::Proving;
 use lemonfiber_fixtures::serving::Serves;
 use lemonfiber_fixtures::support::FixedRandom;
 
-use super::{answering, engine, recorded, source, written, FRONTED, PROVED, WATCH};
+use super::{FRONTED, PROVED, WATCH, answering, engine, recorded, source, written};
 use crate::plugin::recording::written::ANSWERED_AGAIN;
-use crate::plugin::recording::{record, Recorded, Recorder, Retaking, Took};
+use crate::plugin::recording::{Recorded, Recorder, Retaking, Took, record};
 use crate::ports::http::Http;
 
 const BUILT: &str = "plugin-jellyfin:pull-request";
@@ -100,9 +100,10 @@ async fn a_check_without_an_image_starts_the_adapter_from_its_pin() {
     let read = checked(&at, &serving, &answering(), None).await;
 
     assert!(read.holds);
-    assert!(serving.asked().get(1).is_some_and(|one| one
-        .image
-        .starts_with("ghcr.io/lemonfiber/jellyfin-adapter@sha256:")));
+    assert!(serving.asked().get(1).is_some_and(|one| {
+        one.image
+            .starts_with("ghcr.io/lemonfiber/jellyfin-adapter@sha256:")
+    }));
 }
 
 #[tokio::test]
@@ -139,11 +140,11 @@ async fn a_check_names_what_differs_what_is_missing_and_what_no_case_asks_and_wr
     expected.push(Took::Unasked);
     let mut said = outcomes(&read);
     for took in &mut said {
-        if let Took::Unreproduced { why } = took {
-            if let Some((parting, again)) = why.split_once(&format!("; {ANSWERED_AGAIN} ")) {
-                assert!(again.ends_with(": \"null\""), "{again}");
-                *why = parting.to_owned();
-            }
+        if let Took::Unreproduced { why } = took
+            && let Some((parting, again)) = why.split_once(&format!("; {ANSWERED_AGAIN} "))
+        {
+            assert!(again.ends_with(": \"null\""), "{again}");
+            *why = parting.to_owned();
         }
     }
     assert_eq!(said, expected);

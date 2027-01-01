@@ -5,7 +5,7 @@
 use std::path::Path;
 
 use lemonfiber_contract::documents::DIRECTORY;
-use lemonfiber_contract::released::{Released, RELEASED};
+use lemonfiber_contract::released::{RELEASED, Released};
 
 fn main() {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))

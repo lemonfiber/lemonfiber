@@ -7,7 +7,7 @@ use std::path::{Component, Path};
 
 use crate::copies::{found, linked, summed};
 use crate::parts::declared;
-use crate::{hex, Refused, DIGEST_PREFIX, MANIFEST};
+use crate::{DIGEST_PREFIX, MANIFEST, Refused, hex};
 
 /// Where a service's starting files sit in a plugin's tree.
 pub(crate) const CONFIG: &str = "config";

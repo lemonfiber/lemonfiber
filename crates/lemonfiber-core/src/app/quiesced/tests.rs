@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use lemonfiber_fixtures::support::Reporting;
 
-use super::{of, required, Stack};
+use super::{Stack, of, required};
 use crate::app::Ctx;
 use crate::error::Code;
 use crate::ports::docker::{Engine, Health, Lifecycle};

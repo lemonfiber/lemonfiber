@@ -16,7 +16,7 @@ use std::path::{Path, PathBuf};
 use crate::app::Ctx;
 use crate::config::REACH_UPDATES_KEY;
 use crate::outbound::RELEASE_LIST;
-use crate::self_update::{asking, changed, newest, schema, Noticed, Silence};
+use crate::self_update::{Noticed, Silence, asking, changed, newest, schema};
 
 use crate::config::paths::UPDATES as RECORD;
 

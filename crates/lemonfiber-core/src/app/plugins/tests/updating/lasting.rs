@@ -6,12 +6,12 @@ use std::sync::Arc;
 use lemonfiber_fixtures::heard::Heard;
 
 use super::super::{journalled, on};
-use super::keeping::{held, kept, EARLIER};
+use super::keeping::{EARLIER, held, kept};
 use super::undoing::{last, moved};
+use crate::app::Ctx;
 use crate::app::plugins::aside;
 use crate::app::plugins::tests::undo;
-use crate::app::Ctx;
-use crate::instant::{Instant, DAY};
+use crate::instant::{DAY, Instant};
 use crate::journal::{Change, Kind, RUNS_KEPT};
 
 /// `many` runs of another act on `ctx`'s record, the first at `from`.

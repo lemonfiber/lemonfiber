@@ -1,10 +1,10 @@
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use axum::http::StatusCode;
 
-use super::{page, passed_on, routed, written, Counts, Reading, FRESH, MOST, PATH, SORT, WITHIN};
+use super::{Counts, FRESH, MOST, PATH, Reading, SORT, WITHIN, page, passed_on, routed, written};
 use crate::tests::{asked, kit};
 
 /// A page of an upstream naming what nobody asked it for.

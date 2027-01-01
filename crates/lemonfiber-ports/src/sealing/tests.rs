@@ -1,6 +1,6 @@
 use ring::aead::NONCE_LEN;
 
-use super::{open, seal, Bound};
+use super::{Bound, open, seal};
 use passwords::{a_password, another_password};
 
 #[path = "../../../lemonfiber-fixtures/src/passwords.rs"]

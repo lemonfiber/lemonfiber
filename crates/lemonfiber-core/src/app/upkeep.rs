@@ -13,11 +13,11 @@ use serde::Serialize;
 use crate::bandwidth::Sharing;
 use crate::model::UpdateReport;
 
+use super::Ctx;
 use super::command::BandwidthAsked;
 use super::ctx::Wakes;
 use super::hosting::waking::reason;
 use super::watcher::covering::UPKEEP;
-use super::Ctx;
 
 /// How long the wake sleeps between looks: the beat its heartbeat expects.
 pub(crate) const WAKING: Duration = Duration::from_secs(UPKEEP.every_s);

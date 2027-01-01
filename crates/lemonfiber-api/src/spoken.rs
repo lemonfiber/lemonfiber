@@ -14,8 +14,8 @@ use axum::http::StatusCode;
 use axum::response::Response;
 use lemonfiber_core::app::Outcome;
 use lemonfiber_core::household::Told;
-use lemonfiber_core::model::kind::ERROR;
 use lemonfiber_core::model::Envelope;
+use lemonfiber_core::model::kind::ERROR;
 use lemonfiber_error::household;
 use lemonfiber_error::{Code, Problem};
 

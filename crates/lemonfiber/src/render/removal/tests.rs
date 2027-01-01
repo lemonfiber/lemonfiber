@@ -54,12 +54,16 @@ fn the_watch_history_is_said_in_the_stacks_words() {
 /// Requests stop existing rather than moving somewhere, and the number is exact.
 #[test]
 fn the_requests_are_counted_and_said_to_stop_existing() {
-    assert!(removal(&asked(2))
-        .text()
-        .contains("The 2 things they asked for, which stop existing"));
-    assert!(removal(&asked(1))
-        .text()
-        .contains("The one thing they asked for, which stops existing"));
+    assert!(
+        removal(&asked(2))
+            .text()
+            .contains("The 2 things they asked for, which stop existing")
+    );
+    assert!(
+        removal(&asked(1))
+            .text()
+            .contains("The one thing they asked for, which stops existing")
+    );
     assert!(removal(&asked(0)).text().contains("Nothing they asked for"));
 }
 

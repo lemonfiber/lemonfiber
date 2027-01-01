@@ -8,12 +8,12 @@ use lemonfiber_fixtures::support::Reporting;
 
 use super::super::stack_of;
 use super::undoing::{last, moved};
+use crate::app::Ctx;
 use crate::app::plugins::tests::undo;
 use crate::app::watcher::fixtures::PLUGIN;
-use crate::app::Ctx;
 use crate::ports::docker::{Health, Lifecycle};
 use crate::ports::service::Covers;
-use crate::test_support::{contracted, contracted_engine, CONTRACTED_KEY};
+use crate::test_support::{CONTRACTED_KEY, contracted, contracted_engine};
 
 /// The service the household reads on that only the newer version brings.
 const SHELF: &str = "shelf";

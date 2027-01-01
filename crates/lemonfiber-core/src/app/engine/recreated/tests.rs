@@ -3,7 +3,7 @@ use std::sync::Arc;
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::support::Reporting;
 
-use super::{answered, came_up_within, Containers};
+use super::{Containers, answered, came_up_within};
 use crate::app::Ctx;
 use crate::model::Unran;
 use crate::ports::docker::{Health, Lifecycle};

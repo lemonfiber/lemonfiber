@@ -7,10 +7,10 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use super::{aside, fetching, following, installing, read, removing, updating, Consent, Errand};
-use crate::app::engine::{self, Claim};
-use crate::app::scheduled::{rested, Rested};
+use super::{Consent, Errand, aside, fetching, following, installing, read, removing, updating};
 use crate::app::Ctx;
+use crate::app::engine::{self, Claim};
+use crate::app::scheduled::{Rested, rested};
 use crate::error::Problem;
 use crate::plugin::{Installed, Installs, Register};
 use crate::ports::narration::Silent;

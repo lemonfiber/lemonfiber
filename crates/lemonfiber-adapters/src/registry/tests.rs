@@ -6,7 +6,7 @@ use lemonfiber_ports::http::{Http, Response};
 use lemonfiber_ports::registry::{Image, Registry, Tagged};
 
 use super::served::tests::{answered, named, serving};
-use super::{addressed, beside, challenged, escaped, Oci};
+use super::{Oci, addressed, beside, challenged, escaped};
 
 /// The fake, as the port takes a transport.
 fn reaching(fake: Arc<Fake>) -> Arc<dyn Http> {

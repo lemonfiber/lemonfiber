@@ -23,7 +23,9 @@ pub enum Unreadable {
     Damaged(String),
 
     /// The record names one plugin twice.
-    #[error("the record of installed plugins holds {0} twice, so what is installed under that name cannot be said")]
+    #[error(
+        "the record of installed plugins holds {0} twice, so what is installed under that name cannot be said"
+    )]
     Twice(String),
 }
 

@@ -1,7 +1,7 @@
 use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 
-use super::{moving, Refusal};
+use super::{Refusal, moving};
 use crate::scratch::Scratch;
 
 /// A project directory whose configuration tree holds a service's state, and a
@@ -75,8 +75,10 @@ fn a_link_swapped_in_above_the_state_after_it_was_checked_reaches_nothing_outsid
         "what was checked is what moved"
     );
     assert!(elsewhere.join("cache").join("theirs").is_file());
-    assert!(std::fs::read_to_string(elsewhere.join("operator.env"))
-        .is_ok_and(|text| text == "SECRET=kept"));
+    assert!(
+        std::fs::read_to_string(elsewhere.join("operator.env"))
+            .is_ok_and(|text| text == "SECRET=kept")
+    );
 }
 
 #[test]

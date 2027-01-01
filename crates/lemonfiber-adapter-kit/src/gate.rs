@@ -5,12 +5,12 @@ use std::io::Read as _;
 use std::path::Path;
 
 use axum::http::HeaderMap;
-use lemonfiber_contract::adapter::{KEY_LIMIT, REQUEST_KEY_FILE};
-use lemonfiber_contract::capabilities::library::{curate, REQUESTED};
-use lemonfiber_contract::wire::Kind;
 use lemonfiber_contract::Refusal;
+use lemonfiber_contract::adapter::{KEY_LIMIT, REQUEST_KEY_FILE};
+use lemonfiber_contract::capabilities::library::{REQUESTED, curate};
+use lemonfiber_contract::wire::Kind;
 
-use super::{offered, same_secret, Kit};
+use super::{Kit, offered, same_secret};
 
 /// The most the request gate's keys may hold, in bytes: room for a key being rotated in
 /// beside the one it replaces, and then some.
@@ -38,11 +38,7 @@ pub(crate) fn caller(kit: &Kit, headers: &HeaderMap) -> Caller {
             .iter()
             .any(|key| same_secret(key, offered))
     });
-    if gated {
-        Caller::Gate
-    } else {
-        Caller::Nobody
-    }
+    if gated { Caller::Gate } else { Caller::Nobody }
 }
 
 /// Whether the request gate may ask `operation` of `capability` at `major`, as the path

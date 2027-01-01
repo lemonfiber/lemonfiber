@@ -27,8 +27,8 @@
 //! Every part but the moment is base64url without padding, and the moment is in seconds
 //! since the Unix epoch.
 
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine as _;
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use ring::{aead, hmac};
 use serde::{Deserialize, Serialize};
 

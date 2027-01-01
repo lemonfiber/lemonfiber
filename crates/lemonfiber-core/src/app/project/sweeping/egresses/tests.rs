@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use super::{stale, Beside};
+use super::{Beside, stale};
 use crate::ports::docker::{Container, Health, Lifecycle};
 use crate::topology::{Placed, Topology};
 

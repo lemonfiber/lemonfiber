@@ -1,4 +1,4 @@
-use super::{changes, state, Applied, Change, Earlier, Ending, Reversal, State};
+use super::{Applied, Change, Earlier, Ending, Reversal, State, changes, state};
 use crate::migration::tests::{image, ours};
 use crate::migration::version::Jump;
 

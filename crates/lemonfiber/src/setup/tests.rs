@@ -4,16 +4,16 @@ use std::sync::Arc;
 
 use lemonfiber_core::config::{Protocols, Settings};
 
-use super::{aside, concluded, document, SetupOutcome};
+use super::{SetupOutcome, aside, concluded, document};
 
 use lemonfiber_core::ports::docker::{Engine, Health, Lifecycle};
 use lemonfiber_core::ports::process::{Output, Runner};
 use lemonfiber_core::stack::Source;
-use lemonfiber_fixtures::support::{spoke, Keyed, Question, Reporting};
+use lemonfiber_fixtures::support::{Keyed, Question, Reporting, spoke};
 
 use super::{
-    already_set_up, bare_run, confirm_setup, default_data_location, greeting, setting_up, Bare,
-    Ctx, Environment, PathBuf, Paths, SetupFlags, Surface,
+    Bare, Ctx, Environment, PathBuf, Paths, SetupFlags, Surface, already_set_up, bare_run,
+    confirm_setup, default_data_location, greeting, setting_up,
 };
 
 /// A surface that answers from a script and says whether anyone is there.
@@ -311,9 +311,10 @@ fn a_run_nobody_is_watching_is_told_where_to_go_next() {
     // Two ways on rather than a refusal: this is guidance, not a misuse. The help
     // itself is printed under these.
     let said = already_set_up();
-    assert!(said
-        .first()
-        .is_some_and(|line| line.contains("already set up")));
+    assert!(
+        said.first()
+            .is_some_and(|line| line.contains("already set up"))
+    );
     assert!(said.iter().any(|line| line.contains("config set")));
     assert!(said.iter().any(|line| line.contains(" up`")));
 }

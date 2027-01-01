@@ -11,7 +11,7 @@ use lemonfiber_contract::capabilities::library::curate;
 use lemonfiber_contract::capabilities::media::serve;
 
 use super::Ctx;
-use crate::app::targets::{spoken, Spoken};
+use crate::app::targets::{Spoken, spoken};
 use crate::notify::events::Told;
 use crate::ports::filesystem::Readable;
 use crate::ports::service::{Failure, Heard, Hearing, Recounting};

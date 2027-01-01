@@ -165,11 +165,12 @@ async fn a_key_is_minted_and_handed_to_the_service() {
     assert_eq!(state, Some(State::Wired));
     assert_eq!(decline.key().as_deref(), Some("fresh"));
     assert!(revoked.is_empty(), "{revoked:?}");
-    assert!(http
-        .requests()
-        .iter()
-        .any(|asked| asked.url.ends_with(media::serve("filed_as"))
-            && asked.body.as_deref() == Some(format!(r#"{{"app":"{APP}"}}"#).as_str())));
+    assert!(
+        http.requests()
+            .iter()
+            .any(|asked| asked.url.ends_with(media::serve("filed_as"))
+                && asked.body.as_deref() == Some(format!(r#"{{"app":"{APP}"}}"#).as_str()))
+    );
 }
 
 /// A key the service holds and the media server lists is left as it is.

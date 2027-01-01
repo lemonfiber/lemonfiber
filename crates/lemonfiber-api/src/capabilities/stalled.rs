@@ -8,7 +8,7 @@ use lemonfiber_error::codes::stack::SERVICE_MARKED;
 use lemonfiber_error::household::Obstacle;
 use serde::Serialize;
 
-use super::{served_at, Standing};
+use super::{Standing, served_at};
 
 /// One of a household member's own acts not working right now, and what they are told.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]

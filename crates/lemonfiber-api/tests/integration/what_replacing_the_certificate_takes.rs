@@ -6,7 +6,7 @@ use lemonfiber_core::companion::served::{self, Served};
 use lemonfiber_fixtures::support::FixedRandom;
 
 use crate::door::*;
-use crate::what_a_key_admits::{code, sent, HERE, NEXT_DOOR};
+use crate::what_a_key_admits::{HERE, NEXT_DOOR, code, sent};
 
 /// Where replacing the certificate is asked for.
 const REPLACING: &str = "/api/actions/companion-certificate";

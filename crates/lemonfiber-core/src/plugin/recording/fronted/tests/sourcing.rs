@@ -7,11 +7,11 @@ use std::sync::Arc;
 
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::scratch::Scratch;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use super::checking::checked;
-use super::listed::{listing, UPSTREAM};
-use super::{engine, failed_at, json_at, recorded, source, FRONTED, PROVED};
+use super::listed::{UPSTREAM, listing};
+use super::{FRONTED, PROVED, engine, failed_at, json_at, recorded, source};
 use crate::plugin::recording::{Recorded, Took};
 
 const TORZNAB: &str = "conformance/indexer.source@1/torznab-answers.json";

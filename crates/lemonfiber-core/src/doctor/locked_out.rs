@@ -10,7 +10,7 @@ use std::sync::{Arc, OnceLock};
 use async_trait::async_trait;
 
 use super::{Category, Check, Finding, Mend, Reported, Verdict};
-use crate::household::locked::{asked, closed, Against, Asked, Stands};
+use crate::household::locked::{Against, Asked, Stands, asked, closed};
 use crate::instant::Instant;
 use crate::origin::Origin;
 use crate::ports::service::{Declining, Household, LockedOut, LockedOuts, Member};

@@ -1,8 +1,8 @@
 use lemonfiber_manifest::container::Checked;
 use serde_norway::Value as Yaml;
 
-use super::super::profiled::started_together;
 use super::super::WAITING;
+use super::super::profiled::started_together;
 use super::{carried, entry, ports, project, sequence, text};
 use crate::plugin::Installed;
 use crate::test_support::{a_placed, an_installed};
@@ -136,9 +136,11 @@ fn a_sibling_told_up_by_a_command_is_checked_by_the_engine_and_waited_on_by_what
             "nothing tells the cache up but its container"
         );
     }
-    assert!(entry(&project, "tracklog-redis")
-        .get("healthcheck")
-        .is_none());
+    assert!(
+        entry(&project, "tracklog-redis")
+            .get("healthcheck")
+            .is_none()
+    );
 }
 
 #[test]

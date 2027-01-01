@@ -1,6 +1,6 @@
 use super::{
-    allowing, limited, named, over, unrated, ALLOW_UNRATED, ASKS_LIBRARIES, HELD_BACK,
-    HOLD_UNRATED, LET_THROUGH, NO_LIMIT,
+    ALLOW_UNRATED, ASKS_LIBRARIES, HELD_BACK, HOLD_UNRATED, LET_THROUGH, NO_LIMIT, allowing,
+    limited, named, over, unrated,
 };
 use crate::acting::errand::{self, Errand};
 use crate::acting::{Press, Stage};

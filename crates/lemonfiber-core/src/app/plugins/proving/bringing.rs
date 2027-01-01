@@ -3,7 +3,7 @@
 use std::path::Path;
 
 use super::readying::{pulled, readied};
-use super::{invocation, Addressed};
+use super::{Addressed, invocation};
 use crate::app::Ctx;
 use crate::plugin::Installed;
 use crate::stack::compose::Action;

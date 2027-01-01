@@ -3,7 +3,7 @@
 
 use super::eval::constant;
 use super::functions::whole_seconds;
-use super::value::{nameless, Sample};
+use super::value::{Sample, nameless};
 
 /// A UTC date and time, broken into the parts the date functions answer.
 pub(crate) struct Civil {

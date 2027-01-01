@@ -1,6 +1,6 @@
 use lemonfiber_fixtures::scratch::Scratch;
 
-use super::{shared_elsewhere, shared_still, Hold};
+use super::{Hold, shared_elsewhere, shared_still};
 
 /// Two readers that look at the same moment do not take each other for a command, and a command
 /// is seen however often it is looked for.

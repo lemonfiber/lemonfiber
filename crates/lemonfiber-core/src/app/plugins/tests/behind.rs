@@ -2,10 +2,10 @@
 //! release that shipped it left it, and brought along by an update of the stack.
 
 use super::embedding::unmoved;
-use super::fetching::{from_git, Serving};
+use super::fetching::{Serving, from_git};
 use super::*;
-use crate::plugin::first_party::{behind, holds, FirstParty, EMBEDDED, TRUSTED};
 use crate::plugin::Installed;
+use crate::plugin::first_party::{EMBEDDED, FirstParty, TRUSTED, behind, holds};
 use crate::test_support::aged;
 use crate::update::run::moving::{reading, taken_alone};
 
@@ -54,9 +54,10 @@ async fn offered(ctx: &Ctx) -> Vec<crate::app::plugins::MoveOffered> {
 async fn a_plugin_from_an_earlier_release_is_trusted_and_an_update_brings_it_along() {
     let ctx = machine("behind-updated", |_| ()).await;
     let was = recorded(&ctx);
-    assert!(was
-        .as_ref()
-        .is_some_and(|one| holds(TRUSTED, one) && !holds(EMBEDDED, one)));
+    assert!(
+        was.as_ref()
+            .is_some_and(|one| holds(TRUSTED, one) && !holds(EMBEDDED, one))
+    );
     let release = was
         .as_ref()
         .and_then(behind)
@@ -77,9 +78,10 @@ async fn a_plugin_from_an_earlier_release_is_trusted_and_an_update_brings_it_alo
             .all(|one| one.approvals.is_empty() && one.taking.is_empty()),
         "{read:?}"
     );
-    assert!(read
-        .iter()
-        .all(|one| one.standing == vec![RENDER.to_owned()]));
+    assert!(
+        read.iter()
+            .all(|one| one.standing == vec![RENDER.to_owned()])
+    );
     let moved = taken_alone(&ctx, &read, &[]).await;
 
     assert!(

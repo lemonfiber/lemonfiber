@@ -102,7 +102,9 @@ fn the_licence_of_every_picture_is_carried_beside_the_index_naming_it() {
             "{licence}"
         );
     }
-    assert!(lemonfiber_bundled::PICTURES
-        .iter()
-        .any(|(name, _)| *name == "generic.png"));
+    assert!(
+        lemonfiber_bundled::PICTURES
+            .iter()
+            .any(|(name, _)| *name == "generic.png")
+    );
 }

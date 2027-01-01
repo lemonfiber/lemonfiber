@@ -4,8 +4,8 @@ use lemonfiber_plugin::{Manifest, Shape};
 
 use super::super::installed::{Installed, Placed, Reached};
 use super::{LOOPBACK, PROFILE};
-use crate::project::entry::{Tier, HOUSEHOLD, LIBRARY};
 use crate::project::Reading;
+use crate::project::entry::{HOUSEHOLD, LIBRARY, Tier};
 
 /// The digest the fixtures pin, written once so the entry and the manifest below
 /// cannot pin different things while claiming to describe one install.

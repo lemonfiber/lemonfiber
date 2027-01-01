@@ -1,8 +1,8 @@
 use super::looks_like_an_address;
 use crate::addressing::named as substitutions;
 use crate::refusing::refusals;
-use crate::schema::tests::WHOLE;
 use crate::schema::Manifest;
+use crate::schema::tests::WHOLE;
 
 /// The identities lemonfiber's own registers hold, which the whole fixture avoids.
 const OCCUPIED: &[&str] = &["storage.hardlinks"];
@@ -218,7 +218,10 @@ fn a_recipe_whose_words_instruct_a_terminal_is_refused() {
         ),
     ] {
         let said = without(before, after);
-        assert!(names(&said, &["recipe adopt-existing-library"]), "got: {said:?}");
+        assert!(
+            names(&said, &["recipe adopt-existing-library"]),
+            "got: {said:?}"
+        );
     }
 }
 

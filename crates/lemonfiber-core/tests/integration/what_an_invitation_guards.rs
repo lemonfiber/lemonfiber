@@ -14,7 +14,7 @@
 use std::sync::Arc;
 
 use crate::common::household::recorded_admin;
-use lemonfiber_core::app::{dispatch, Allowance, Command, Ctx, Inviting, Outcome, Reissuing};
+use lemonfiber_core::app::{Allowance, Command, Ctx, Inviting, Outcome, Reissuing, dispatch};
 use lemonfiber_core::config::Settings;
 use lemonfiber_core::error::Problem;
 use lemonfiber_core::instant::Instant;
@@ -22,7 +22,7 @@ use lemonfiber_core::model::{InvitationStanding, MemberStanding};
 use lemonfiber_core::ports::http::{Http as _, Request};
 use lemonfiber_core::ports::service::{Invited, Member};
 use lemonfiber_fixtures::http::{Answer, Fake};
-use lemonfiber_fixtures::ports::{moment, stamp, DAY, HOUR};
+use lemonfiber_fixtures::ports::{DAY, HOUR, moment, stamp};
 use lemonfiber_testing::media;
 
 /// The household.

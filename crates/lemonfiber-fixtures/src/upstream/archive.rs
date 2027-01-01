@@ -3,7 +3,7 @@
 use async_trait::async_trait;
 use lemonfiber_ports::service::{Applied, Curated, Extracting, Extraction, Failure};
 
-use super::{json, Upstream};
+use super::{Upstream, json};
 
 #[async_trait]
 impl Extracting for Upstream {

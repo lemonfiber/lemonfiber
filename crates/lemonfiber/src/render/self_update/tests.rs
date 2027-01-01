@@ -1,5 +1,5 @@
 use lemonfiber_core::model::UpdateReport;
-use lemonfiber_core::self_update::{carries, configuration, Installed, Standing, AFTERWARDS};
+use lemonfiber_core::self_update::{AFTERWARDS, Installed, Standing, carries, configuration};
 
 use super::standing;
 

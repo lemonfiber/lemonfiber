@@ -9,7 +9,7 @@
 use std::path::{Path, PathBuf};
 
 use super::super::Ctx;
-use crate::materialised::{checksum, Materialised};
+use crate::materialised::{Materialised, checksum};
 
 /// The stack's own Compose file, beneath the project directory.
 const COMPOSE_FILE: &str = "compose.yml";

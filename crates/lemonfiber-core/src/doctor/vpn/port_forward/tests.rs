@@ -1,4 +1,4 @@
-use super::{knowledge, no_port, Grant, Knowledge};
+use super::{Grant, Knowledge, knowledge, no_port};
 use crate::doctor::Verdict;
 
 #[test]

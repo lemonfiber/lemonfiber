@@ -1,14 +1,14 @@
 //! What the operator reads of each account that is locked, and of what would open it.
 
-use super::{reported_as, Wrong, CHECK};
+use super::{CHECK, Wrong, reported_as};
 use crate::commands::reissue;
 use crate::doctor::Verdict;
 use crate::error::codes::lockout::{GUESSED_AT, LEFT_CLOSED, LOCKED, STAYS_CLOSED, UNLOOKED};
 use crate::error::{Problem, Remedy};
-use crate::household::locked::{named, same_account, Closed, Stands};
+use crate::household::locked::{Closed, Stands, named, same_account};
 use crate::instant::Instant;
 use crate::patience::RESTART;
-use crate::ports::service::{LockStanding, LockUntold, LockedOut, LockedOuts, ASK_FOR_REPAIRS};
+use crate::ports::service::{ASK_FOR_REPAIRS, LockStanding, LockUntold, LockedOut, LockedOuts};
 use crate::repair::Repair;
 
 /// How many locks within a day are more than somebody mistyping.

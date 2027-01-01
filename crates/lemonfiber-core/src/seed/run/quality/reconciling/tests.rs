@@ -7,7 +7,7 @@ use crate::app::Ctx;
 use crate::model::{QualitySync, ScoreStanding, SyncApplied, SyncState};
 use crate::ports::media::Kind as MediaKind;
 use crate::quality::{Preset, Selection};
-use crate::test_support::syncing::{curator, CATALOGUE};
+use crate::test_support::syncing::{CATALOGUE, curator};
 
 mod first;
 
@@ -96,11 +96,13 @@ fn pruning(ctx: &Ctx) {
         .as_deref()
         .map(|env| env.with_file_name(crate::config::paths::SETTINGS))
         .unwrap_or_default();
-    assert!(crate::settings::store::recorded(
-        &settings,
-        &[(crate::settings::own::QUALITY_PRUNE, Some("on"))].into()
-    )
-    .is_ok());
+    assert!(
+        crate::settings::store::recorded(
+            &settings,
+            &[(crate::settings::own::QUALITY_PRUNE, Some("on"))].into()
+        )
+        .is_ok()
+    );
 }
 
 #[tokio::test]
@@ -153,10 +155,12 @@ async fn pruning_removes_each_format_the_preset_does_not_name_by_its_id() {
     let synced = reconcile(&ctx).await;
 
     assert!(!synced.is_empty());
-    assert!(synced
-        .iter()
-        .all(|one| one.diff.formats_removed == vec!["Mine".to_owned()]
-            && one.applied == Some(SyncApplied::Written)));
+    assert!(
+        synced
+            .iter()
+            .all(|one| one.diff.formats_removed == vec!["Mine".to_owned()]
+                && one.applied == Some(SyncApplied::Written))
+    );
     let removals: Vec<String> = http
         .requests()
         .iter()
@@ -178,9 +182,11 @@ async fn a_curator_already_holding_the_preset_is_left_unwritten() {
     let synced = reconcile(&ctx).await;
 
     assert!(!synced.is_empty());
-    assert!(synced
-        .iter()
-        .all(|one| one.state == SyncState::InSync && one.applied == Some(SyncApplied::Unchanged)));
+    assert!(
+        synced.iter().all(
+            |one| one.state == SyncState::InSync && one.applied == Some(SyncApplied::Unchanged)
+        )
+    );
     assert_eq!(asked(&http, "/apply"), 0);
     assert!(journalled(&ctx, crate::quality::OPERATION).is_empty());
 }
@@ -330,9 +336,11 @@ async fn an_unreadable_catalogue_writes_nothing() {
     let synced = reconcile(&ctx).await;
 
     assert!(!synced.is_empty());
-    assert!(synced
-        .iter()
-        .all(|one| one.state == SyncState::SourceUnavailable && one.applied.is_none()));
+    assert!(
+        synced
+            .iter()
+            .all(|one| one.state == SyncState::SourceUnavailable && one.applied.is_none())
+    );
     assert_eq!(asked(&http, "/apply"), 0);
 }
 
@@ -409,9 +417,11 @@ async fn a_secret_store_that_cannot_be_read_asks_and_writes_nothing() {
     let synced = reconcile(&ctx).await;
 
     assert!(!synced.is_empty());
-    assert!(synced
-        .iter()
-        .all(|one| one.state == SyncState::Unconfigured && one.applied.is_none()));
+    assert!(
+        synced
+            .iter()
+            .all(|one| one.state == SyncState::Unconfigured && one.applied.is_none())
+    );
     assert!(!http.asked_for("/intended"));
     assert_eq!(asked(&http, "/apply"), 0);
 }
@@ -753,8 +763,10 @@ async fn a_release_that_cannot_be_explained_says_why() {
         );
     }
     let nobody = explained(&unasked, None, MediaKind::Movies, "Film.2024".to_owned()).await;
-    assert!(nobody
-        .why
-        .as_deref()
-        .is_some_and(|said| said.contains("no curator files movies")));
+    assert!(
+        nobody
+            .why
+            .as_deref()
+            .is_some_and(|said| said.contains("no curator files movies"))
+    );
 }

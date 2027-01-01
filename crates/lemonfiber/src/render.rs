@@ -76,10 +76,10 @@ mod wishing;
 
 pub(crate) use wiring::typed;
 
+use lemonfiber_core::PRODUCT;
 use lemonfiber_core::app::Outcome;
 use lemonfiber_core::model::{FormsReport, VersionReport, WizardReport};
 use lemonfiber_core::wizard::Phase;
-use lemonfiber_core::PRODUCT;
 use quality::media_held;
 
 /// What stands in for an answer that could not be turned into JSON.

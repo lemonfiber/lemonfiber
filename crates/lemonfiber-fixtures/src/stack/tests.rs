@@ -41,12 +41,14 @@ fn the_carried_stack_leaves_out_each_secret_and_only_the_variables_naming_one() 
     assert!(!expected.is_empty());
     let stack = carried();
     assert_eq!(gluetun_env(&stack), expected);
-    assert!(stack
-        .get("service")
-        .and_then(toml::Value::as_array)
-        .into_iter()
-        .flatten()
-        .all(|service| service.get("secret").is_none()));
+    assert!(
+        stack
+            .get("service")
+            .and_then(toml::Value::as_array)
+            .into_iter()
+            .flatten()
+            .all(|service| service.get("secret").is_none())
+    );
 }
 
 #[test]
@@ -58,10 +60,12 @@ fn a_service_taken_out_takes_its_file_its_entry_and_its_links() {
     assert!(!into.join("services/decline.toml").exists());
     let text = lemonfiber_manifest::read(&into).unwrap_or_default();
     let manifest = lemonfiber_manifest::Manifest::from_toml(&text).ok();
-    assert!(manifest
-        .iter()
-        .flat_map(|one| &one.services)
-        .all(|service| service.id != "decline"));
+    assert!(
+        manifest
+            .iter()
+            .flat_map(|one| &one.services)
+            .all(|service| service.id != "decline")
+    );
     assert!(manifest.is_some_and(|one| one.wirings.iter().all(|wiring| wiring.by != "decline")));
     let _ = std::fs::remove_dir_all(&into);
 }

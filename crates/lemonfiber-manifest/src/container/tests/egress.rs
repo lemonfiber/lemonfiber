@@ -57,7 +57,9 @@ fn an_egress_service_holds_nothing_and_never_carries_itself() {
         ..bare.clone()
     };
     empty.network = Some(&itself);
-    assert!(carried(&empty)
-        .iter()
-        .any(|said| said.contains("names the service itself")));
+    assert!(
+        carried(&empty)
+            .iter()
+            .any(|said| said.contains("names the service itself"))
+    );
 }

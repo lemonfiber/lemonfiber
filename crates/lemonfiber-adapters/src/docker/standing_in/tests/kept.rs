@@ -3,7 +3,7 @@ use std::sync::Arc;
 use lemonfiber_ports::serving::{Answering as _, Asked};
 use tokio::net::TcpListener;
 
-use super::super::{answering, keep, valued, Answered, Kept, KEPT};
+use super::super::{Answered, KEPT, Kept, answering, keep, valued};
 use super::{asked_in_the_clear, two_hosts};
 
 fn heard(host: Option<&str>, path: &str, query: &str, status: Option<u16>) -> Asked {

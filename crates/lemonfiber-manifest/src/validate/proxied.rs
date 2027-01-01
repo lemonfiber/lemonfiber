@@ -3,8 +3,8 @@
 //! profile of the service providing `proxy.front` leaves the household no way in.
 
 use super::Violation;
-use crate::container::PROXY_FRONT;
 use crate::Manifest;
+use crate::container::PROXY_FRONT;
 
 /// Every form whose closure holds a service declaring egress on the household tier and
 /// not the profile of the service providing `proxy.front`.

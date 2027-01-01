@@ -9,8 +9,8 @@ use std::collections::BTreeSet;
 
 use super::estimating::Running;
 use crate::app::Ctx;
-use crate::error::codes::stack::FENCE_UNHELD;
 use crate::error::Problem;
+use crate::error::codes::stack::FENCE_UNHELD;
 use crate::fence::asking::Unshown;
 use crate::plugin::Installed;
 use crate::stack::compose::Action;
@@ -72,15 +72,15 @@ fn needing(
 ) -> Result<Vec<String>, Box<Problem>> {
     let (manifest, plan) = super::resolved(ctx, forms)?;
     let installed = super::estimating::beside(ctx, coming);
-    if let Action::Start(named) = action {
-        if !named.is_empty() {
-            let fenced = crate::app::project::guarded(ctx, &manifest, &installed).fenced;
-            return Ok(named
-                .iter()
-                .filter(|one| fenced.contains(one))
-                .cloned()
-                .collect());
-        }
+    if let Action::Start(named) = action
+        && !named.is_empty()
+    {
+        let fenced = crate::app::project::guarded(ctx, &manifest, &installed).fenced;
+        return Ok(named
+            .iter()
+            .filter(|one| fenced.contains(one))
+            .cloned()
+            .collect());
     }
     let waiting: BTreeSet<String> = crate::settings::run::waiting(ctx, &manifest, &installed)
         .into_iter()

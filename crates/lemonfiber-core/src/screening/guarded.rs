@@ -3,7 +3,7 @@
 //! adapter, the one proxy the guard trusts and where it asks about a live-stream pass. An
 //! envelope that does not pass its check is never applied.
 
-use crate::ports::service::{joined, Addressee, Failure, Guarded, Guarding, Undeclarable};
+use crate::ports::service::{Addressee, Failure, Guarded, Guarding, Undeclarable, joined};
 
 /// Why the guard was not told what it enforces.
 #[derive(Debug, thiserror::Error)]

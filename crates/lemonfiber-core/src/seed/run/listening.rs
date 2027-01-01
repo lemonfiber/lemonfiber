@@ -2,7 +2,7 @@
 //! it, and what the pass says where nothing serves it once it has ended.
 
 use crate::app::Ctx;
-use crate::listener::{outlasting, readied, Drawing, Served};
+use crate::listener::{Drawing, Served, outlasting, readied};
 use crate::seed::{State, Wiring};
 
 /// What the report calls this connection.

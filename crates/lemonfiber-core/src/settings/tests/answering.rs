@@ -3,7 +3,7 @@
 
 use lemonfiber_fixtures::ports::Renamed;
 
-use super::changing::{agreed, asked, change, code, holding, recorded, running, Machine};
+use super::changing::{Machine, agreed, asked, change, code, holding, recorded, running};
 use crate::app::{Command, Outcome, Settling};
 use crate::config::paths::SETTINGS;
 use crate::model::SettingRead;
@@ -86,9 +86,11 @@ async fn it_is_told_again_where_the_households_address_or_domain_changes() {
         Some("localhost:25600,192.0.2.7:25600")
     );
 
-    assert!(agreed(&machine.ctx, "domain", Some("home.arpa"))
-        .await
-        .is_ok());
+    assert!(
+        agreed(&machine.ctx, "domain", Some("home.arpa"))
+            .await
+            .is_ok()
+    );
 
     assert_eq!(
         told(&machine).as_deref(),
@@ -110,9 +112,11 @@ async fn what_the_operator_names_stands_beside_what_the_household_is_handed() {
     let guarded = crate::project::Guarded::default();
     let _ = crate::app::project::host_asked(&machine.ctx, &[], &installed, &guarded).await;
 
-    assert!(agreed(&machine.ctx, HOSTS, Some("home.example.org"))
-        .await
-        .is_ok());
+    assert!(
+        agreed(&machine.ctx, HOSTS, Some("home.example.org"))
+            .await
+            .is_ok()
+    );
 
     assert_eq!(
         told(&machine).as_deref(),
@@ -127,9 +131,11 @@ async fn an_entry_that_is_no_address_is_refused_and_changes_nothing() {
     let refused = asked(&machine.ctx, HOSTS, Some("home,http://b"), None).await;
 
     assert_eq!(code(&refused), Some("SETTING-4"));
-    assert!(refused
-        .err()
-        .is_some_and(|problem| problem.meaning.contains("http://b is not a host name")));
+    assert!(
+        refused
+            .err()
+            .is_some_and(|problem| problem.meaning.contains("http://b is not a host name"))
+    );
     assert_eq!(recorded(&machine, HOSTS), None);
 }
 
@@ -142,9 +148,10 @@ async fn any_address_is_the_operators_to_choose_and_what_it_opens_is_said() {
     let said = moved
         .and_then(|change| change.settings.into_iter().next())
         .and_then(|one| one.consequence);
-    assert!(said
-        .as_deref()
-        .is_some_and(|said| said.contains("answers at any address")));
+    assert!(
+        said.as_deref()
+            .is_some_and(|said| said.contains("answers at any address"))
+    );
     assert_eq!(told(&machine).as_deref(), Some("*"));
     assert_eq!(listed(&machine, HOSTS).await.and_then(|one| one.note), said);
 }
@@ -156,18 +163,22 @@ async fn an_entry_recorded_before_that_is_no_address_is_left_out_and_named() {
     let changing = std::collections::BTreeMap::from([(HOSTS, Some("home,http://b"))]);
     assert!(crate::settings::store::recorded(&store, &changing).is_ok());
 
-    assert!(agreed(&machine.ctx, "lan-host", Some("192.0.2.7"))
-        .await
-        .is_ok());
+    assert!(
+        agreed(&machine.ctx, "lan-host", Some("192.0.2.7"))
+            .await
+            .is_ok()
+    );
 
     assert_eq!(
         told(&machine).as_deref(),
         Some("localhost:25600,192.0.2.7:25600,home")
     );
-    assert!(listed(&machine, HOSTS)
-        .await
-        .and_then(|one| one.note)
-        .is_some_and(|note| note.starts_with("The service is not told http://b,")));
+    assert!(
+        listed(&machine, HOSTS)
+            .await
+            .and_then(|one| one.note)
+            .is_some_and(|note| note.starts_with("The service is not told http://b,"))
+    );
     let manifest = machine.ctx.stack.checked_manifest(machine.ctx.today());
     let installed = crate::app::plugins::read(&machine.ctx)
         .map(|register| register.installed().to_vec())
@@ -203,12 +214,16 @@ async fn a_service_reached_by_its_name_alone_is_told_that_name_and_this_machine(
     let proxied = PLUGIN.replace(r#"= "lan""#, r#"= "proxied""#);
     let machine = holding("answering-proxied", running(&["komga"]), &proxied);
 
-    assert!(agreed(&machine.ctx, "lan-host", Some("192.0.2.7"))
-        .await
-        .is_ok());
-    assert!(agreed(&machine.ctx, "domain", Some("home.arpa"))
-        .await
-        .is_ok());
+    assert!(
+        agreed(&machine.ctx, "lan-host", Some("192.0.2.7"))
+            .await
+            .is_ok()
+    );
+    assert!(
+        agreed(&machine.ctx, "domain", Some("home.arpa"))
+            .await
+            .is_ok()
+    );
 
     assert_eq!(
         told(&machine).as_deref(),
@@ -224,9 +239,11 @@ async fn a_service_the_proxy_publishes_is_told_the_port_it_publishes_for_it() {
     );
     let machine = holding("answering-carried", running(&["komga"]), &carried);
 
-    assert!(agreed(&machine.ctx, "lan-host", Some("192.0.2.7"))
-        .await
-        .is_ok());
+    assert!(
+        agreed(&machine.ctx, "lan-host", Some("192.0.2.7"))
+            .await
+            .is_ok()
+    );
 
     assert_eq!(
         told(&machine).as_deref(),

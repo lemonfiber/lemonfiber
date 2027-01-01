@@ -9,7 +9,7 @@ use crate::model::{CarryingReport, UnsupportedReport};
 use crate::ports::docker::Image;
 
 use super::version::{self, Standing};
-use super::{image, Ours};
+use super::{Ours, image};
 
 /// What no migration carries across, in any mode.
 ///

@@ -53,24 +53,28 @@ async fn what_an_item_leaves_out_is_neither_packed_nor_measured() {
 
     let plan = backup::plan(&Grounds::carried(&paths), &Scope::WholeStack, &[]);
     let manifest = Manifest::describe(&plan, "0.3.0", STAMPED, "/srv/media");
-    assert!(tar
-        .write(&dest, &manifest, &items, unmetered())
-        .await
-        .is_ok());
+    assert!(
+        tar.write(&dest, &manifest, &items, unmetered())
+            .await
+            .is_ok()
+    );
     let back = scratch("left-out-back");
     let restored = install(&back);
-    assert!(tar
-        .extract(
+    assert!(
+        tar.extract(
             &dest,
             &backup::destinations(&Grounds::carried(&restored)),
             unmetered()
         )
         .await
-        .is_ok());
-    assert!(restored
-        .service_config()
-        .join("jellyfin/data/library.db")
-        .exists());
+        .is_ok()
+    );
+    assert!(
+        restored
+            .service_config()
+            .join("jellyfin/data/library.db")
+            .exists()
+    );
     assert!(!restored.service_config().join("jellyfin/cache").exists());
 }
 
@@ -89,10 +93,11 @@ async fn an_item_whose_source_is_not_there_fails_the_capture_and_leaves_no_archi
     }];
 
     let tar = Tar;
-    assert!(tar
-        .write(&dest, &manifest, &items, unmetered())
-        .await
-        .is_err());
+    assert!(
+        tar.write(&dest, &manifest, &items, unmetered())
+            .await
+            .is_err()
+    );
     assert!(!dest.exists());
 }
 
@@ -114,10 +119,11 @@ async fn a_link_in_a_captured_directory_is_left_out() {
     }];
     let plan = backup::plan(&Grounds::carried(&paths), &Scope::WholeStack, &[]);
     let manifest = Manifest::describe(&plan, "0.3.0", STAMPED, "/srv/media");
-    assert!(Tar
-        .write(&dest, &manifest, &items, unmetered())
-        .await
-        .is_ok());
+    assert!(
+        Tar.write(&dest, &manifest, &items, unmetered())
+            .await
+            .is_ok()
+    );
 
     let names: Vec<String> = File::open(&dest)
         .ok()

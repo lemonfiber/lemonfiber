@@ -1,14 +1,14 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use super::{held, landing, Destination, ARCHIVE, BUNDLE_NOT_HELD, NOWHERE_HELD};
-use crate::app::fixtures::{scratch, FakeArchive};
+use super::{ARCHIVE, BUNDLE_NOT_HELD, Destination, NOWHERE_HELD, held, landing};
 use crate::app::Ctx;
+use crate::app::fixtures::{FakeArchive, scratch};
 use crate::archive::Archiving;
 use crate::config::paths::Paths;
 use crate::model::Octets;
-use crate::test_support::a_context;
 use crate::test_support::Holds as _;
+use crate::test_support::a_context;
 
 /// A run keeping its own files under `dir`, which is a real directory.
 fn keeping_at(dir: &Path) -> Ctx {

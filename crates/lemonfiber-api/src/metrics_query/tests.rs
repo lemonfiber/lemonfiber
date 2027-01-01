@@ -1,6 +1,6 @@
 //! Which paths are the doors a renderer reads the metrics store at.
 
-use super::{reads_the_store, INSTANT, LABELS, QUERY, RANGE, SERIES};
+use super::{INSTANT, LABELS, QUERY, RANGE, SERIES, reads_the_store};
 
 #[test]
 fn each_read_of_the_store_is_a_door_and_a_label_is_named_in_one_segment() {

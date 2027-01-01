@@ -1,13 +1,13 @@
 //! A member's search for music or books, answered from the curator of each by its own
 //! lookup, under the household's policy.
 
-use super::ask::{nothing_left, said, ON_ITS_WAY};
-use super::{capitalised, not_working, reached, refused, searched, Cause};
+use super::ask::{ON_ITS_WAY, nothing_left, said};
+use super::{Cause, capitalised, not_working, reached, refused, searched};
 use crate::app::Ctx;
 use crate::collected::store::{Ask, Asking, Standing};
 use crate::collected::{Collector, Medium, Unit};
-use crate::error::codes::wish::{ALREADY_HERE, CANNOT_FETCH, NOT_A_PLACE};
 use crate::error::Problem;
+use crate::error::codes::wish::{ALREADY_HERE, CANNOT_FETCH, NOT_A_PLACE};
 use crate::model::{Askable, AskableReport, AskedReport, Became, LeftAfter, Stands, TitleKind};
 use crate::ports::service::{Candidate, CandidateState, Left};
 
@@ -127,7 +127,7 @@ pub(super) async fn asked(
         CandidateState::Here => return Err(refused(ALREADY_HERE, "It's already in the house.")),
         CandidateState::Asked => return Ok(report(Became::OnItsWay, 0, None)),
         CandidateState::PartlyHere | CandidateState::MayAsk if waiting => {
-            return Ok(report(Became::OnItsWay, 0, None))
+            return Ok(report(Became::OnItsWay, 0, None));
         }
         CandidateState::PartlyHere | CandidateState::MayAsk => {}
     }

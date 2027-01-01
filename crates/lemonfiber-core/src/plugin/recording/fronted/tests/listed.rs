@@ -2,7 +2,7 @@ use lemonfiber_fixtures::http::{Answer, Fake};
 use serde_json::json;
 
 use super::checking::checked;
-use super::{answering, engine, failed_at, posted, recorded, source, FRONTED};
+use super::{FRONTED, answering, engine, failed_at, posted, recorded, source};
 
 /// The digest `FRONTED` pins its upstream by.
 pub(super) const UPSTREAM: &str =

@@ -8,10 +8,10 @@
 
 use futures_util::future::BoxFuture;
 
+use crate::app::Ctx;
 use crate::app::engine::{self, Claim};
 use crate::app::putting_back::{Noted, Reversal};
 use crate::app::staying::holds_accounts;
-use crate::app::Ctx;
 use crate::error::Problem;
 use crate::instant::Instant;
 use crate::journal::{Action, Change, Kind, Undo};
@@ -19,12 +19,12 @@ use crate::model::{UndoneService, UndoneUpdate};
 use crate::plugin::Placed;
 
 use super::aside::{Aside, Returning};
-use super::updating::{swapped, Swapped, Swapping};
+use super::updating::{Swapped, Swapping, swapped};
 
 mod judging;
 mod refused;
 
-use judging::{judged, Judged};
+use judging::{Judged, judged};
 pub(super) use refused::cannot;
 
 /// The change on `changes` that says a plugin was updated at `at`: nothing where the run of

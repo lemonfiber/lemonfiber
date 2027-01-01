@@ -1,4 +1,4 @@
-use super::{against, standing, Standing, Verification};
+use super::{Standing, Verification, against, standing};
 use crate::doctor::{Category, Finding, Verdict};
 use crate::error::{Code, Problem, Remedy};
 

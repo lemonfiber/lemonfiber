@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use super::{
-    is_secret, read, set, shown, unset, Diagnose, Failure, REDACTED, RUNNING, WRITTEN_BY_KEY,
+    Diagnose, Failure, REDACTED, RUNNING, WRITTEN_BY_KEY, is_secret, read, set, shown, unset,
 };
 use crate::config::env::EnvFile;
 

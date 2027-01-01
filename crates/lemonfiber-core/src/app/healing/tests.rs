@@ -9,16 +9,16 @@ use crate::app::Ctx;
 use crate::instant::Instant;
 use crate::journal::{Action, Change, Kind, Undo};
 use crate::model::{Act, ActOutcome, ActTaken, Healed, HealingSwitch, QueueHealth, Wedge};
+use crate::ports::Narrator;
 use crate::ports::media::TitleKind as Media;
 use crate::ports::service::{
     ClientProbe, CuratedTitle, CuratorId, Download, DownloadState, Downloading, Filed, Grabbed,
     TransferState,
 };
-use crate::ports::Narrator;
 use crate::test_support::a_context;
-use crate::test_support::adapted::{refused, Adapted};
+use crate::test_support::adapted::{Adapted, refused};
 use crate::test_support::curators::{
-    self, answered, curated, curating, refusing, told, FILM, TELEVISION,
+    self, FILM, TELEVISION, answered, curated, curating, refusing, told,
 };
 use crate::test_support::{torrent, usenet};
 
@@ -363,8 +363,8 @@ fn held(id: Option<&str>, category: &str) -> Download {
 }
 
 #[tokio::test]
-async fn a_client_filing_outside_the_curators_folder_holds_it_back_and_its_orphans_and_unnamed_downloads_are_said(
-) {
+async fn a_client_filing_outside_the_curators_folder_holds_it_back_and_its_orphans_and_unnamed_downloads_are_said()
+ {
     let tv = Media::Tv.media_type();
     let probes = (
         curating(TELEVISION, "test_download_clients"),
@@ -570,8 +570,8 @@ async fn a_regrab_is_put_back_beside_the_reversals_its_curator_and_the_host_carr
 }
 
 #[tokio::test]
-async fn a_curator_that_does_not_answer_is_named_the_list_may_be_short_and_an_entry_with_no_queue_id_is_left_alone(
-) {
+async fn a_curator_that_does_not_answer_is_named_the_list_may_be_short_and_an_entry_with_no_queue_id_is_left_alone()
+ {
     let unqueued: Vec<Downloading> = wedged()
         .into_iter()
         .map(|entry| Downloading {
@@ -645,8 +645,8 @@ async fn a_curator_that_does_not_answer_is_named_the_list_may_be_short_and_an_en
 }
 
 #[tokio::test]
-async fn a_client_naming_every_download_and_filing_where_the_curator_does_is_trusted_and_one_that_does_not_answer_is_named(
-) {
+async fn a_client_naming_every_download_and_filing_where_the_curator_does_is_trusted_and_one_that_does_not_answer_is_named()
+ {
     let tv = Media::Tv.media_type();
     let http = Fake::by_path(vec![
         torrent::transfers(&[held(Some("NAMED"), tv)]),

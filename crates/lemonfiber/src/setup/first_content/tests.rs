@@ -4,7 +4,7 @@ use std::process::ExitCode;
 use lemonfiber_core::docker::Condition;
 
 use super::{offer, offered, walked, yes};
-use crate::setup::tests::{working_ctx, Scripted};
+use crate::setup::tests::{Scripted, working_ctx};
 
 /// The code setup would have exited with, had there been no offer.
 fn already_settled() -> ExitCode {

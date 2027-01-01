@@ -31,10 +31,12 @@ async fn a_decline_service_answers_the_claims_and_locks_a_test_gives_it() {
 #[tokio::test]
 async fn a_decline_service_refuses_what_a_test_has_it_refuse_and_opens_nothing_unasked() {
     let refusing = Decline::default().refusing(&["claim", "claims", "locks"]);
-    assert!(refusing
-        .claim("secret", &crate::passwords::a_password())
-        .await
-        .is_err());
+    assert!(
+        refusing
+            .claim("secret", &crate::passwords::a_password())
+            .await
+            .is_err()
+    );
     assert!(refusing.claims().await.is_err());
     assert!(refusing.locks().await.is_err());
 

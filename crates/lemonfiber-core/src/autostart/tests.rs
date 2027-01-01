@@ -1,4 +1,4 @@
-use super::{Held, Returning, Wanted, DECLINE_CONSEQUENCE};
+use super::{DECLINE_CONSEQUENCE, Held, Returning, Wanted};
 
 #[test]
 fn declining_is_stated_as_what_it_costs_rather_than_what_it_is() {

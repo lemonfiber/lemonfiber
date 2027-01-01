@@ -2,7 +2,7 @@
 //! nothing removed.
 
 use crate::door::*;
-use crate::what_a_key_admits::{code, keeping_keys, presented, sent, HERE};
+use crate::what_a_key_admits::{HERE, code, keeping_keys, presented, sent};
 use crate::what_a_push_endpoint_is::{a_machine, read, registering};
 
 /// The rehearsal flag an answer carries.

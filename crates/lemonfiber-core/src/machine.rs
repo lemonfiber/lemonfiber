@@ -16,8 +16,8 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 
-use crate::ports::machine::{Power, Running, Started, Supply};
 use crate::ports::Runner;
+use crate::ports::machine::{Power, Running, Started, Supply};
 
 mod sleeping;
 
@@ -142,10 +142,10 @@ fn listing(said: &str, pid: &str, succeeded: bool) -> Option<bool> {
 
 /// When this machine started, from whichever platform answers.
 async fn started(asking: &Asking) -> Option<u64> {
-    if let Some(said) = asking.said(&BOOT_SYSCTL).await {
-        if let Some(moment) = sysctl_moment(&said) {
-            return Some(moment);
-        }
+    if let Some(said) = asking.said(&BOOT_SYSCTL).await
+        && let Some(moment) = sysctl_moment(&said)
+    {
+        return Some(moment);
     }
     proc_moment(&asking.said(&BOOT_PROC).await?)
 }
@@ -169,10 +169,10 @@ fn ticked(said: &str) -> Option<u64> {
 
 /// Where the power comes from, from whichever platform answers.
 async fn supply(asking: &Asking) -> Option<Power> {
-    if let Some(said) = asking.said(&POWER_PMSET).await {
-        if let Some(power) = drawing(&said) {
-            return Some(power);
-        }
+    if let Some(said) = asking.said(&POWER_PMSET).await
+        && let Some(power) = drawing(&said)
+    {
+        return Some(power);
     }
     for argv in POWER_ONLINE {
         if let Some(power) = asking.said(&argv).await.as_deref().and_then(online) {

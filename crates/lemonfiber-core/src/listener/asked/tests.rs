@@ -2,11 +2,11 @@
 
 use lemonfiber_fixtures::proving::Proving;
 
-use super::super::acting::served;
-use super::super::drawing::{prepared, Drawing};
-use super::super::tests::{desktop, keep, kept};
 use super::super::HOSTED;
-use super::{answers, pinned, reached, reached_inside, reaching, Inside};
+use super::super::acting::served;
+use super::super::drawing::{Drawing, prepared};
+use super::super::tests::{desktop, keep, kept};
+use super::{Inside, answers, pinned, reached, reached_inside, reaching};
 use crate::fence::asking::Engine;
 use crate::ports::program::Joined;
 
@@ -34,18 +34,22 @@ async fn it_answers_while_a_run_serves_it_and_names_the_command_where_none_does(
     keep(&ctx, &mut |kept| {
         kept.refused = Some("the reason".to_owned());
     });
-    assert!(answers(&ctx)
-        .await
-        .is_err_and(|why| why.contains("the reason")));
+    assert!(
+        answers(&ctx)
+            .await
+            .is_err_and(|why| why.contains("the reason"))
+    );
 }
 
 #[tokio::test]
 async fn with_nowhere_to_keep_a_certificate_there_is_none_to_pin() {
     let ctx = crate::test_support::a_context().build();
     assert!(pinned(&ctx).is_err_and(|why| why.contains("configuration directory")));
-    assert!(answers(&ctx)
-        .await
-        .is_err_and(|why| why.contains("configuration directory")));
+    assert!(
+        answers(&ctx)
+            .await
+            .is_err_and(|why| why.contains("configuration directory"))
+    );
 }
 
 /// Half a certificate is said to be unreadable, and never made again over what is there.
@@ -58,9 +62,11 @@ async fn a_certificate_that_cannot_be_read_is_said_to_be_unreadable() {
     let _ = std::fs::create_dir_all(certificate.parent().unwrap_or(&directory));
     assert!(std::fs::write(&certificate, "half").is_ok());
 
-    assert!(answers(&ctx)
-        .await
-        .is_err_and(|why| why.contains("cannot be read")));
+    assert!(
+        answers(&ctx)
+            .await
+            .is_err_and(|why| why.contains("cannot be read"))
+    );
     assert!(pinned(&ctx).is_err_and(|why| why.contains("cannot be read")));
     assert_eq!(
         std::fs::read_to_string(&certificate).ok().as_deref(),
@@ -85,9 +91,11 @@ async fn asking_and_rehearsing_make_no_certificate() {
     let rehearsed = pinned(&ctx.clone().rehearsing());
     assert!(rehearsed.is_ok_and(|pin| pin.len() == 64));
     let directory = ctx.settings.companion.clone().unwrap_or_default();
-    assert!(!directory
-        .join(crate::certificate::own().certificate)
-        .exists());
+    assert!(
+        !directory
+            .join(crate::certificate::own().certificate)
+            .exists()
+    );
 
     assert!(pinned(&ctx).is_ok());
     assert_eq!(pinned(&ctx.clone().rehearsing()), pinned(&ctx));

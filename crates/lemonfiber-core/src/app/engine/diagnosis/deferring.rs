@@ -9,8 +9,8 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use crate::app::targets::{committed_bytes, curator_targets, host_fillers};
 use crate::app::Ctx;
+use crate::app::targets::{committed_bytes, curator_targets, host_fillers};
 use crate::doctor::administrator::{Administrator, AdministratorCheck, OnRecord};
 use crate::doctor::astray::{AstrayCheck, Named};
 use crate::doctor::credentials::CredentialsCheck;
@@ -24,10 +24,10 @@ use crate::doctor::providers::ProvidersCheck;
 use crate::doctor::releases::ReleasesCheck;
 use crate::doctor::seasons::SeasonsCheck;
 use crate::doctor::storage::StorageCheck;
-use crate::doctor::vpn::{budget_for, Up, VpnCheck};
+use crate::doctor::vpn::{Up, VpnCheck, budget_for};
 use crate::doctor::way_in::{WayIn, WayInCheck};
 use crate::doctor::wiring::WiringCheck;
-use crate::doctor::{Category, Check, CHECK_BUDGET, FILESYSTEM_BUDGET};
+use crate::doctor::{CHECK_BUDGET, Category, Check, FILESYSTEM_BUDGET};
 use crate::ports::service::{Indexers, Ownership};
 
 use super::Stack;

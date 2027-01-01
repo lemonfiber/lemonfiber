@@ -87,7 +87,7 @@ impl TryFrom<Written> for Recording {
                     "a recording carries request and response, or run and result, and \
                             never both"
                         .to_owned(),
-                )
+                );
             }
         };
         Ok(Self {

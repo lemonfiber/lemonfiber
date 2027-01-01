@@ -126,10 +126,12 @@ async fn an_update_that_will_not_start_says_what_the_old_version_came_back_as() 
 
     let failed = update(updating(&ctx, &source("update-unstarted-next", &next())).await);
 
-    assert!(failed
-        .as_ref()
-        .and_then(|one| one.stopped.as_deref())
-        .is_some_and(|why| why.contains("refused to start")));
+    assert!(
+        failed
+            .as_ref()
+            .and_then(|one| one.stopped.as_deref())
+            .is_some_and(|why| why.contains("refused to start"))
+    );
     assert_eq!(
         failed
             .and_then(|one| one.restored)
@@ -163,12 +165,14 @@ async fn an_update_whose_old_version_will_not_come_fully_off_puts_it_back() {
 
     let _ = std::fs::set_permissions(&config, std::fs::Permissions::from_mode(0o700));
     assert!(locked.is_ok());
-    assert!(failed.as_ref().is_some_and(|one| !one.install.recorded
-        && one.install.reversed.is_none()
-        && one
-            .stopped
-            .as_deref()
-            .is_some_and(|why| why.contains("could not be taken fully off"))));
+    assert!(failed.as_ref().is_some_and(|one| {
+        !one.install.recorded
+            && one.install.reversed.is_none()
+            && one
+                .stopped
+                .as_deref()
+                .is_some_and(|why| why.contains("could not be taken fully off"))
+    }));
     assert_eq!(
         failed
             .and_then(|one| one.restored)
@@ -378,9 +382,11 @@ async fn an_update_with_no_engine_to_start_it_says_so() {
 
     let failed = update(updating(&ctx, &source("update-no-engine-next", &next())).await);
 
-    assert!(failed
-        .and_then(|one| one.stopped)
-        .is_some_and(|why| why.contains("docker was not found")));
+    assert!(
+        failed
+            .and_then(|one| one.stopped)
+            .is_some_and(|why| why.contains("docker was not found"))
+    );
 }
 
 #[tokio::test]
@@ -426,12 +432,14 @@ async fn an_update_that_breaks_the_stack_puts_the_old_version_back() {
 
     let failed = update(updating(&ctx, &source("update-collateral-next", &next())).await);
 
-    assert!(failed.as_ref().is_some_and(|one| one.stopped.is_none()
-        && one
-            .install
-            .verified
-            .as_ref()
-            .is_some_and(|checked| !checked.held())));
+    assert!(failed.as_ref().is_some_and(|one| {
+        one.stopped.is_none()
+            && one
+                .install
+                .verified
+                .as_ref()
+                .is_some_and(|checked| !checked.held())
+    }));
     assert!(failed.is_some_and(|one| one.restored.is_some()));
     assert_eq!(on(&ctx).await.as_deref(), Some("1.2.0"));
 }
@@ -457,10 +465,11 @@ async fn an_update_whose_record_cannot_be_written_puts_the_old_version_back() {
 
     let _ = std::fs::remove_dir_all(staging_of(&register));
     assert!(locked);
-    assert!(failed.as_ref().is_some_and(|one| one
-        .stopped
-        .as_deref()
-        .is_some_and(|why| why.contains("record of what is installed could not be written"))));
+    assert!(failed.as_ref().is_some_and(|one| {
+        one.stopped
+            .as_deref()
+            .is_some_and(|why| why.contains("record of what is installed could not be written"))
+    }));
     assert!(failed.is_some_and(|one| one.restored.is_some()));
     assert_eq!(on(&ctx).await.as_deref(), Some("1.2.0"));
 }
@@ -481,11 +490,13 @@ async fn an_update_whose_ended_grant_cannot_be_journalled_puts_the_old_version_b
     let mut register =
         crate::app::plugins::read(&ctx).unwrap_or_else(|_| crate::plugin::Register::empty());
     assert!(register.regrant("komga", &crate::test_support::a_grant(), true));
-    assert!(std::fs::write(
-        record_of(&ctx),
-        serde_json::to_string(&register).unwrap_or_default()
-    )
-    .is_ok());
+    assert!(
+        std::fs::write(
+            record_of(&ctx),
+            serde_json::to_string(&register).unwrap_or_default()
+        )
+        .is_ok()
+    );
     let journal = crate::app::targets::layout(&ctx)
         .map(|paths| paths.journal())
         .unwrap_or_default();
@@ -499,9 +510,11 @@ async fn an_update_whose_ended_grant_cannot_be_journalled_puts_the_old_version_b
     let failed = update(updating(&ctx, &source("update-unjournalled-next", &next())).await);
 
     let _ = std::fs::remove_dir_all(staging_of(&journal));
-    assert!(failed
-        .as_ref()
-        .is_some_and(|one| one.stopped.is_some() && !one.install.recorded));
+    assert!(
+        failed
+            .as_ref()
+            .is_some_and(|one| one.stopped.is_some() && !one.install.recorded)
+    );
     assert!(failed.is_some_and(|one| one.restored.is_some()));
     assert_eq!(on(&ctx).await.as_deref(), Some("1.2.0"));
 }
@@ -654,10 +667,12 @@ async fn an_update_onto_a_port_another_plugin_holds_is_refused() {
         refused.as_ref().map(|one| one.code.to_string()).as_deref(),
         Some("PLUGIN-28")
     );
-    assert!(refused
-        .as_ref()
-        .and_then(|one| one.detail.as_deref())
-        .is_some_and(|detail| detail.contains("kavita")));
+    assert!(
+        refused
+            .as_ref()
+            .and_then(|one| one.detail.as_deref())
+            .is_some_and(|detail| detail.contains("kavita"))
+    );
 }
 
 /// An update to a version naming an in-process adapter is refused as the install would
@@ -751,10 +766,11 @@ async fn an_update_over_a_linked_directory_starts_neither_version() {
 
     let done = update(updating(&ctx, &source("update-linked-next", &next())).await);
 
-    assert!(done
-        .as_ref()
-        .and_then(|one| one.restored.as_ref())
-        .is_some_and(|restored| !restored.running));
+    assert!(
+        done.as_ref()
+            .and_then(|one| one.restored.as_ref())
+            .is_some_and(|restored| !restored.running)
+    );
     assert!(
         !runner
             .seen()

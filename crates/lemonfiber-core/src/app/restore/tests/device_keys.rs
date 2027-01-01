@@ -2,10 +2,10 @@
 
 use std::sync::Arc;
 
-use super::super::{run, Consent};
+use super::super::{Consent, run};
 use super::{holding_a_device_key, kept, pixel_stands};
-use crate::app::fixtures::{FakeArchive, CURRENT};
 use crate::app::Ctx;
+use crate::app::fixtures::{CURRENT, FakeArchive};
 use crate::archive::Fault;
 use crate::backup::SCHEMA;
 use crate::error::codes::restore::{NOT_REPOINTED, NOT_RESTORED};

@@ -1,6 +1,6 @@
 //! The icon a stack service's dashboard entry names.
 
-use super::{today, validate, Manifest, SHIPPED};
+use super::{Manifest, SHIPPED, today, validate};
 
 #[test]
 fn a_dashboard_icon_that_is_no_pictures_name_is_refused_naming_the_field() {

@@ -5,14 +5,14 @@ use std::sync::{Arc, Mutex};
 
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::pulled::Pulled;
-use lemonfiber_fixtures::support::{spoke, Recording, Reporting};
+use lemonfiber_fixtures::support::{Recording, Reporting, spoke};
 
-use super::super::{document, on, project_of, PINNED, REPINNED};
-use super::keeping::{held, kept, EARLIER, NEWER};
-use super::undoing::{behind_a_door, holding_accounts, image, last, moved, RUNS};
+use super::super::{PINNED, REPINNED, document, on, project_of};
+use super::keeping::{EARLIER, NEWER, held, kept};
+use super::undoing::{RUNS, behind_a_door, holding_accounts, image, last, moved};
+use crate::app::Ctx;
 use crate::app::plugins::tests::undo;
 use crate::app::project::images_of;
-use crate::app::Ctx;
 use crate::ports::docker::{Health, Lifecycle};
 use crate::test_support::media;
 

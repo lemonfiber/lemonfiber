@@ -1,4 +1,4 @@
-use super::{answering, engine, failed_at, read_on, recorded, source, Proving, FRONTED};
+use super::{FRONTED, Proving, answering, engine, failed_at, read_on, recorded, source};
 
 #[tokio::test]
 async fn a_refusal_once_both_answer_fails_the_service_at_its_health() {

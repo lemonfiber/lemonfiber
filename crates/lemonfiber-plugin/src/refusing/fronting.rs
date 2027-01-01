@@ -1,8 +1,8 @@
 //! Which of a plugin's services may name the API it answers the stack's other services in,
 //! and the conformance cases an adapter is asked that reach a host outside the stack.
 
-use crate::schema::Service;
 use crate::Violation;
+use crate::schema::Service;
 
 /// Whether a service naming its native API names one word, and is the upstream another
 /// service of the same plugin fronts.

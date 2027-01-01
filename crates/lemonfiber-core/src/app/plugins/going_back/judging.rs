@@ -7,14 +7,14 @@ use lemonfiber_manifest::Manifest;
 
 use super::super::aside::{self, Aside, Returning};
 use super::refused::{cannot, from_source, replaced_since, withdrawn_since};
+use crate::app::Ctx;
 use crate::app::putting_back::Noted;
 use crate::app::staying::{elsewhere, held_elsewhere};
-use crate::app::Ctx;
 use crate::config::REACH_REGISTRY_KEY;
 use crate::error::Problem;
 use crate::journal::{Change, Kind};
 use crate::plugin::{Grant, Installed, Register, Update};
-use crate::wiring::{asks_for, Wired};
+use crate::wiring::{Wired, asks_for};
 
 /// Everything undoing an update is made with.
 pub(super) struct Judged {

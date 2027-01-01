@@ -50,9 +50,11 @@ async fn a_name_nothing_reads_is_refused() {
 #[tokio::test]
 async fn a_zone_the_database_does_not_name_is_refused() {
     let ctx = ctx_in(Path::new("/home/op/.config/lemonfiber"), Path::new("/data"));
-    assert!(refusal(&ctx, &EnvFile::default(), "TZ", "Mars/Olympus")
-        .await
-        .is_some_and(|why| why.starts_with("TZ is the zone the stack runs in")));
+    assert!(
+        refusal(&ctx, &EnvFile::default(), "TZ", "Mars/Olympus")
+            .await
+            .is_some_and(|why| why.starts_with("TZ is the zone the stack runs in"))
+    );
 }
 
 /// The embedded stack declares the names something it runs reads, and none of the keys
@@ -150,12 +152,16 @@ async fn what_reaches_the_host_is_checked_by_name() {
     let ctx = ctx_in(Path::new("/home/op/.config/lemonfiber"), Path::new("/data"));
     let held = EnvFile::default();
 
-    assert!(refusal(&ctx, &held, crate::config::DATA_ROOT_KEY, "/")
-        .await
-        .is_some());
-    assert!(refusal(&ctx, &held, crate::config::PGID_KEY, "0")
-        .await
-        .is_some());
+    assert!(
+        refusal(&ctx, &held, crate::config::DATA_ROOT_KEY, "/")
+            .await
+            .is_some()
+    );
+    assert!(
+        refusal(&ctx, &held, crate::config::PGID_KEY, "0")
+            .await
+            .is_some()
+    );
     assert_eq!(
         refusal(&ctx, &held, crate::config::DATA_ROOT_KEY, "/srv/media").await,
         None
@@ -203,12 +209,16 @@ async fn an_indexer_protocol_the_stack_does_not_download_over_is_refused() {
     let torrents = EnvFile::parse("LEMONFIBER_TORRENT=on\n");
     let both = EnvFile::parse("LEMONFIBER_TORRENT=on\nLEMONFIBER_USENET=on\n");
 
-    assert!(refusal(&ctx, &both, "INDEXER_PROTOCOL", "newznab")
-        .await
-        .is_some_and(|why| why.contains("torrent or usenet")));
-    assert!(refusal(&ctx, &torrents, "INDEXER_PROTOCOL", "usenet")
-        .await
-        .is_some_and(|why| why.contains("downloads over torrent alone")));
+    assert!(
+        refusal(&ctx, &both, "INDEXER_PROTOCOL", "newznab")
+            .await
+            .is_some_and(|why| why.contains("torrent or usenet"))
+    );
+    assert!(
+        refusal(&ctx, &torrents, "INDEXER_PROTOCOL", "usenet")
+            .await
+            .is_some_and(|why| why.contains("downloads over torrent alone"))
+    );
     for (held, value) in [
         (&torrents, "torrent"),
         (&both, "usenet"),

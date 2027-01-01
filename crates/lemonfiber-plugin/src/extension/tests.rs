@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use super::{categories, published, EXTENSION_POINTS_VERSION, POINTS};
+use super::{EXTENSION_POINTS_VERSION, POINTS, categories, published};
 
 #[test]
 fn it_publishes_the_two_points_a_plugin_may_contribute_at() {

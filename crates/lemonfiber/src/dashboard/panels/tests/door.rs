@@ -1,4 +1,4 @@
-use super::{any_panel_down, front_door, said, UNDRAWN, WIDE};
+use super::{UNDRAWN, WIDE, any_panel_down, front_door, said};
 use lemonfiber_core::dashboard::Panel;
 use lemonfiber_core::door::{Address, Chosen, Facing, Refusal};
 use lemonfiber_core::model::{FrontDoorReport, Standing};

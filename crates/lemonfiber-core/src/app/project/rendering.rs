@@ -4,13 +4,13 @@
 //! other mount, every capability dropped and a read-only root filesystem, and removed once
 //! it ends. Asked again every time, so the group written is the one the host holds now.
 
-use lemonfiber_manifest::container::{Shape, RENDER_DEVICE};
 use lemonfiber_manifest::Service;
+use lemonfiber_manifest::container::{RENDER_DEVICE, Shape};
 
 use super::super::Ctx;
 use super::fencing::{engine, kept};
-use crate::fence::asking::answered;
 use crate::fence::RENDER_HELD;
+use crate::fence::asking::answered;
 use crate::plugin::Installed;
 use crate::ports::program::{Bound, Joined};
 

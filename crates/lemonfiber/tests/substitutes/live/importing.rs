@@ -3,10 +3,10 @@
 //! provider, and the release read back downloaded, traced to the import and held in the
 //! curator's library.
 
-use super::core::{strings_under, Core};
+use super::core::{Core, strings_under};
 use super::site::Carried;
 use super::{
-    album, http, library, news, published, step, waited, Asked, Downloads, GRAB_WITHIN, IMPORTED,
+    Asked, Downloads, GRAB_WITHIN, IMPORTED, album, http, library, news, published, step, waited,
 };
 
 /// The Usenet client an arm that imports downloads through, and where its port is

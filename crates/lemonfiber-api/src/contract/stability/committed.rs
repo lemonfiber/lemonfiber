@@ -5,8 +5,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::{Deserialize, Serialize};
 
 use super::Surface;
-use crate::contract::layout::{rendered, Files};
 use crate::contract::INDEX;
+use crate::contract::layout::{Files, rendered};
 
 /// Where the types are, inside the surface's directory.
 const TYPES: &str = "types/";

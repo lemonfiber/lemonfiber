@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use lemonfiber_fixtures::networked::Networked;
 use lemonfiber_fixtures::proving::Proving;
-use lemonfiber_fixtures::support::{spoke, Recording};
+use lemonfiber_fixtures::support::{Recording, spoke};
 use lemonfiber_manifest::container::RENDER_DEVICE;
 
 use super::sweeping::{machine_running, running};

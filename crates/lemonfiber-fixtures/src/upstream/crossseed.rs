@@ -1,13 +1,13 @@
 //! The upstream as a cross-seed tool.
 
 use async_trait::async_trait;
+use lemonfiber_ports::Instant;
 use lemonfiber_ports::service::{
     CredentialTaken, CrossSeedAsked, CrossSeedClient, CrossSeedCredentials, CrossSeedIndexer,
     CrossSeedIndexers, CrossSeedLink, CrossSeedMatch, CrossSeedPass, CrossSeedPaths,
     CrossSeedProved, CrossSeedStarted, CrossSeeding, Failure, Handed, IndexerAnswered,
     IndexerCredential, Inoded, MatchDecision, MatchedItem,
 };
-use lemonfiber_ports::Instant;
 
 use super::Upstream;
 

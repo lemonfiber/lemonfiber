@@ -1,5 +1,5 @@
 use super::{curator_targets, target_named};
-use crate::test_support::curators::{asking, TELEVISION};
+use crate::test_support::curators::{TELEVISION, asking};
 
 /// One service, read back through the manifest parser rather than built as a
 /// struct, so what this test calls a declaration is what the stack's own file

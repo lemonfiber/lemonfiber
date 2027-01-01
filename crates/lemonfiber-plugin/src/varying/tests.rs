@@ -1,6 +1,6 @@
 use serde_json::json;
 
-use super::{held, place, shape, SHAPE_MOST};
+use super::{SHAPE_MOST, held, place, shape};
 
 #[test]
 fn a_shape_matches_a_whole_string_and_nothing_else() {

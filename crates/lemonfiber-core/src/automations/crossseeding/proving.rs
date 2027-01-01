@@ -4,7 +4,7 @@
 
 use lemonfiber_contract::capabilities::torrent::crossseed;
 
-use super::{kept, Came, Kept, Proved};
+use super::{Came, Kept, Proved, kept};
 use crate::app::Ctx;
 use crate::ports::service::{CredentialTaken, CrossSeeding as _};
 use crate::wiring::Filler;
@@ -47,7 +47,7 @@ async fn proved(tool: &crossseed::Adapter) -> (Came, bool) {
                     why: "it does not answer ready".to_owned(),
                 },
                 false,
-            )
+            );
         }
         Ok(true) => {}
     }

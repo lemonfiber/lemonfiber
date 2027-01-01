@@ -21,13 +21,13 @@ use serde::Serialize;
 
 use crate::archive::{Archiving, Fault, Reader};
 use crate::backup::run::spared;
-use crate::backup::{self, Compatibility, Grounds, Manifest, Relocation, Scope, SCHEMA};
+use crate::backup::{self, Compatibility, Grounds, Manifest, Relocation, SCHEMA, Scope};
 use crate::config::{self, store};
 use crate::copying::{Meter, Starting, What};
 use crate::error::{Diagnose as _, Problem};
 
 use super::plugins::aside::{mended_under, overtaken, still_kept};
-use super::{engine, quiesced, Ctx};
+use super::{Ctx, engine, quiesced};
 
 pub use super::plugins::aside::SetAside;
 
@@ -331,11 +331,11 @@ pub async fn inspect(
         Compatibility::Compatible => false,
         Compatibility::Downgrade { .. } => true,
         Compatibility::TooNew { archive, current } => {
-            return Err(Box::new(too_new(&archive, &current)))
+            return Err(Box::new(too_new(&archive, &current)));
         }
         Compatibility::Incompatible { detail } => return Err(Box::new(incompatible(&detail))),
         Compatibility::NotOurs { project, paths } => {
-            return Err(Box::new(not_ours(&project, &paths)))
+            return Err(Box::new(not_ours(&project, &paths)));
         }
     };
 
@@ -479,10 +479,10 @@ async fn restored(
     )
     .await?;
 
-    if let Some(relocation) = &preview.relocation {
-        if !accept_relocation {
-            return Err(Box::new(needs_repoint(relocation)).into());
-        }
+    if let Some(relocation) = &preview.relocation
+        && !accept_relocation
+    {
+        return Err(Box::new(needs_repoint(relocation)).into());
     }
 
     naming::known(ctx, &preview.manifest.scope)?;

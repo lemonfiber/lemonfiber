@@ -11,14 +11,14 @@ use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use crate::app::hosting::waking::{reason, Waking};
+use crate::app::hosting::waking::{Waking, reason};
 use crate::app::watcher::covering::Job;
 use crate::config::paths::{SECRETS, SETTINGS};
 use crate::config::store::Failure;
 use crate::config::{Settings, Surroundings};
 use crate::error::{Diagnose as _, Problem};
 
-use super::{live, Ctx};
+use super::{Ctx, live};
 
 /// Where a run reads its settings again from, with each file of them it has found there.
 pub struct Around {

@@ -14,13 +14,13 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
-use lemonfiber_core::app::{dispatch, Command, Ctx, Outcome, Removing, Waiting};
+use lemonfiber_core::app::{Command, Ctx, Outcome, Removing, Waiting, dispatch};
 use lemonfiber_core::archive::{
     Archive, Archiving, Fault as ArchiveFault, Found, Reader, Space, Vault,
 };
 use lemonfiber_core::backup::{Existing, Item, Manifest as BackupManifest};
-use lemonfiber_core::config::paths::Paths;
 use lemonfiber_core::config::Settings;
+use lemonfiber_core::config::paths::Paths;
 use lemonfiber_core::ports::docker::{Health, Lifecycle};
 use lemonfiber_core::ports::filesystem::{Eraser, FsKind, StorageFacts};
 use lemonfiber_core::ports::{Narrator, Runner};
@@ -29,7 +29,7 @@ use lemonfiber_fixtures::erasing::Erasing;
 use lemonfiber_fixtures::heard::Heard;
 use lemonfiber_fixtures::pulled::Pulled;
 use lemonfiber_fixtures::scratch::Scratch;
-use lemonfiber_fixtures::support::{spoke, Recording, Reporting, Scripted, SeedFs};
+use lemonfiber_fixtures::support::{Recording, Reporting, Scripted, SeedFs, spoke};
 use lemonfiber_fixtures::walking::Walking;
 
 /// The image this stack pins the curator at, read from the carried stack so a case
@@ -324,6 +324,9 @@ async fn the_removal_that_reaches_the_library_is_refused_without_its_own_answer(
 
     let refused = dispatch(Command::Uninstall(asked), &ctx(&heard)).await;
 
-    assert!(refused
-        .is_err_and(|problem| problem.code == lemonfiber_core::error::codes::gone::NEEDS_AGREEING));
+    assert!(
+        refused.is_err_and(
+            |problem| problem.code == lemonfiber_core::error::codes::gone::NEEDS_AGREEING
+        )
+    );
 }

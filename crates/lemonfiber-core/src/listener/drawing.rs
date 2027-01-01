@@ -5,8 +5,8 @@ use std::collections::BTreeSet;
 use std::net::SocketAddr;
 use std::time::Duration;
 
-use super::record::{self, Record};
 use super::Untaken;
+use super::record::{self, Record};
 use crate::app::Ctx;
 use crate::fence::asking::{Gateway, Unshown};
 use crate::ports::random::Random;

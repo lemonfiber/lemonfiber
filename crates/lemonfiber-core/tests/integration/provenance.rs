@@ -16,7 +16,7 @@ use std::path::Path;
 use common::stack::project;
 
 use crate::common;
-use lemonfiber_core::app::{dispatch, Command, Ctx, Outcome};
+use lemonfiber_core::app::{Command, Ctx, Outcome, dispatch};
 use lemonfiber_core::model::ProvenanceReport;
 use lemonfiber_core::stack::Source;
 

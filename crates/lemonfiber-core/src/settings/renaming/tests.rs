@@ -15,11 +15,7 @@ fn machine(name: &str, dry_run: bool) -> Ctx {
         })
         .holding(env)
         .build();
-    if dry_run {
-        ctx.rehearsing()
-    } else {
-        ctx
-    }
+    if dry_run { ctx.rehearsing() } else { ctx }
 }
 
 fn written(ctx: &Ctx, key: &str) -> Option<String> {
@@ -217,11 +213,13 @@ fn a_grant_naming_a_credential_by_its_earlier_name_is_rewritten_and_journalled()
     let mut register = crate::plugin::Register::empty();
     assert!(register.record(reader).is_ok());
     let env = ctx.settings.env_file.clone().unwrap_or_default();
-    assert!(std::fs::write(
-        env.with_file_name(crate::config::paths::PLUGINS),
-        register.to_json().unwrap_or_default()
-    )
-    .is_ok());
+    assert!(
+        std::fs::write(
+            env.with_file_name(crate::config::paths::PLUGINS),
+            register.to_json().unwrap_or_default()
+        )
+        .is_ok()
+    );
 
     assert!(super::renamed(&ctx).is_ok());
 
@@ -277,11 +275,13 @@ fn a_grant_the_journal_will_not_take_is_not_rewritten() {
     }];
     let mut register = crate::plugin::Register::empty();
     assert!(register.record(reader).is_ok());
-    assert!(std::fs::write(
-        env.with_file_name(crate::config::paths::PLUGINS),
-        register.to_json().unwrap_or_default()
-    )
-    .is_ok());
+    assert!(
+        std::fs::write(
+            env.with_file_name(crate::config::paths::PLUGINS),
+            register.to_json().unwrap_or_default()
+        )
+        .is_ok()
+    );
     let blocked = crate::test_support::blocking_the_journal(&ctx);
 
     let renamed = super::renamed(&ctx);
@@ -342,9 +342,11 @@ fn a_record_of_plugins_holding_no_earlier_name_or_unreadable_is_left_as_it_is() 
         let env = ctx.settings.env_file.clone().unwrap_or_default();
         let at = env.with_file_name(crate::config::paths::PLUGINS);
         let mut register = crate::plugin::Register::empty();
-        assert!(register
-            .record(crate::test_support::a_crossing_reader())
-            .is_ok());
+        assert!(
+            register
+                .record(crate::test_support::a_crossing_reader())
+                .is_ok()
+        );
         let text = written.map_or_else(|| register.to_json().unwrap_or_default(), str::to_owned);
         assert!(std::fs::write(&at, &text).is_ok());
 

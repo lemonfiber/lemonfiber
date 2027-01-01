@@ -8,16 +8,16 @@ use std::ops::ControlFlow;
 use super::Ctx;
 use crate::error::{Diagnose, Problem};
 use crate::model::LifecycleReport;
-use crate::stack::closure::{everything, resolve, Plan};
+use crate::stack::closure::{Plan, everything, resolve};
 use crate::stack::compose::Action;
-use beside::{beside_readied, Beside};
+use beside::{Beside, beside_readied};
 pub(crate) use composing::Renewal;
-use composing::{compose, Composed};
+use composing::{Composed, compose};
 
 mod accompanied;
 mod admitting;
 pub(crate) use admitting::admitted;
-pub(crate) use gate::{holds, Chooser};
+pub(crate) use gate::{Chooser, holds};
 mod before_start;
 mod beside;
 mod composing;
@@ -63,25 +63,25 @@ mod unmet;
 mod waiting;
 
 pub use diagnosis::diagnose;
-pub(crate) use diagnosis::{assembled, assembling, examined, locked_out, Stack};
+pub(crate) use diagnosis::{Stack, assembled, assembling, examined, locked_out};
 pub(crate) use erasing::erased;
 pub(crate) use fenced::held_back;
 pub(crate) use holding::{belonging, declaring, held_among, held_now, returning};
-pub(crate) use inflight::{coming_down, drained, Clients, Ways, GO_AHEAD};
+pub use inflight::{Because, InFlightReport, Unfinished, Unread, Waiting, in_flight};
+pub(crate) use inflight::{Clients, GO_AHEAD, Ways, coming_down, drained};
 pub(crate) use inflight::{halt, said_interrupting, teardown};
-pub use inflight::{in_flight, Because, InFlightReport, Unfinished, Unread, Waiting};
 pub use installing::{
-    offline, unstarted, InstallOffered, InstallsAgreed, Offline, REFUSALS as INSTALL_REFUSALS,
+    InstallOffered, InstallsAgreed, Offline, REFUSALS as INSTALL_REFUSALS, offline, unstarted,
 };
 pub(crate) use installing::{plugins as plugins_of, shortfalls};
 pub(crate) use invoking::{invocation, invocation_proving, started_alone};
 #[cfg(test)]
 pub(crate) use leaving::left_out;
 pub(crate) use leaving::without_waiting;
-pub use lock::{claimed, released, Claim, LOCKFILE};
+pub use lock::{Claim, LOCKFILE, claimed, released};
 pub(crate) use recreated::Containers;
 pub(crate) use recreated::{came_up_within, every_filler};
-pub use streaming::{logs, pull_progress, LogsReport};
+pub use streaming::{LogsReport, logs, pull_progress};
 pub(crate) use streaming::{narrated, read as read_logs};
 // Reached only by the tests that drive the decision directly rather than through a
 // whole run — which is the right level for it, since which checks name a service is a

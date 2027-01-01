@@ -7,9 +7,9 @@ use lemonfiber_manifest::Manifest;
 
 use super::settling::claimants;
 use super::signing::only;
-use super::{filled, settle, Chosen, Reaches, Settled, Whose};
-use crate::plugin::first_party::TRUSTED;
+use super::{Chosen, Reaches, Settled, Whose, filled, settle};
 use crate::plugin::Installed;
+use crate::plugin::first_party::TRUSTED;
 
 /// Every service the operator's choices in `chosen` take out of its form: each one a
 /// choice or a decline passed over that fills nothing anything asks for, with the

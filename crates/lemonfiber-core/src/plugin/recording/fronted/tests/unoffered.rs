@@ -3,7 +3,7 @@ use std::sync::Arc;
 use lemonfiber_fixtures::http::{Answer, Fake};
 use serde_json::json;
 
-use super::{bearer, engine, failed_at, filing, json_at, posted, recorded, source, FRONTED};
+use super::{FRONTED, bearer, engine, failed_at, filing, json_at, posted, recorded, source};
 use crate::ports::http::PROBLEM;
 
 fn serving_alone() -> String {

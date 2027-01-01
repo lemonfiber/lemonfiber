@@ -22,8 +22,8 @@ use lemonfiber_core::quality::Preset;
 use lemonfiber_core::repair::run::Consent;
 use lemonfiber_ports::media::offered;
 
-use super::asked::Only;
 use super::Refused;
+use super::asked::Only;
 
 /// What a diagnosis was narrowed to, or why the name it was given narrows to
 /// nothing.
@@ -149,7 +149,7 @@ pub(super) fn spacing(offer: Option<String>, only: Option<Only>) -> Result<Comma
             return Err(Refused::Unrecognised {
                 argument: "only".to_owned(),
                 offered: "a list of at least one of the categories the offer holds".to_owned(),
-            })
+            });
         }
     };
     if offer.is_none() && !only.is_empty() {

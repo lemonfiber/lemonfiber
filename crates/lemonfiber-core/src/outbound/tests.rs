@@ -1,4 +1,4 @@
-use super::{leaving, Noted, Reach, EVERY};
+use super::{EVERY, Noted, Reach, leaving};
 use crate::config::{Reaching, Settings};
 
 fn a_stack() -> Vec<lemonfiber_manifest::Service> {

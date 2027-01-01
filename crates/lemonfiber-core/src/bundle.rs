@@ -37,9 +37,9 @@ mod prose;
 pub mod run;
 mod scan;
 
-pub use allowed::{settings, shown, Marks, SALT_BYTES};
+pub use allowed::{Marks, SALT_BYTES, settings, shown};
 pub use prose::prose;
-pub use scan::{residual, Residual};
+pub use scan::{Residual, residual};
 
 /// Whether media filenames are shown as they are.
 ///
@@ -76,11 +76,7 @@ pub enum Filenames {
 
 impl From<bool> for Filenames {
     fn from(shown: bool) -> Self {
-        if shown {
-            Self::Shown
-        } else {
-            Self::Replaced
-        }
+        if shown { Self::Shown } else { Self::Replaced }
     }
 }
 

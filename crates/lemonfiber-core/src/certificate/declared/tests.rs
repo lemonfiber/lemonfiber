@@ -147,14 +147,18 @@ fn installed(name: &str, declared: Certificate) -> (crate::app::Ctx, std::path::
     let mut placed = crate::test_support::a_placed("komga", &[], None);
     placed.fields.certificate = Some(declared);
     let mut register = crate::plugin::Register::empty();
-    assert!(register
-        .record(crate::test_support::an_installed("komga", vec![placed]))
-        .is_ok());
-    assert!(std::fs::write(
-        env.with_file_name(crate::config::paths::PLUGINS),
-        register.to_json().unwrap_or_default()
-    )
-    .is_ok());
+    assert!(
+        register
+            .record(crate::test_support::an_installed("komga", vec![placed]))
+            .is_ok()
+    );
+    assert!(
+        std::fs::write(
+            env.with_file_name(crate::config::paths::PLUGINS),
+            register.to_json().unwrap_or_default()
+        )
+        .is_ok()
+    );
     let mut ctx = crate::test_support::a_context()
         .over(crate::test_support::embedded())
         .build();

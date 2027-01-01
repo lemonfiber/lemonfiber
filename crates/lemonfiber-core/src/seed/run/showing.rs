@@ -6,8 +6,8 @@ use std::collections::BTreeSet;
 use lemonfiber_contract::capabilities::dashboard::show;
 use lemonfiber_ports::service::Panels;
 
-use super::restarting::{restart, would};
 use super::Ctx;
+use super::restarting::{restart, would};
 use crate::app::project::picturing::{self, Given};
 use crate::app::showing;
 use crate::error::Problem;

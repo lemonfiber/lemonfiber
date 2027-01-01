@@ -20,12 +20,12 @@ use std::path::PathBuf;
 
 use crate::app::{Ctx, QualityAction};
 use crate::audio::Format;
-use crate::config::{store, MEDIA_SERVER_MODE_KEY};
+use crate::config::{MEDIA_SERVER_MODE_KEY, store};
 use crate::error::{Diagnose, Problem};
 use crate::model::{Disposition, MusicChoice, PresetChoice, QualityOffered, QualityReport};
 use crate::ports::media::MUSIC;
 use crate::quality::{Preset, Selection};
-use crate::transcoding::{warn_before_confirming, Playback, Warning};
+use crate::transcoding::{Playback, Warning, warn_before_confirming};
 use crate::wizard::Library;
 
 /// The scope a global choice is reported under, as opposed to a media type's name.

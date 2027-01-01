@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use super::{Claimed, Shown, Unreadable, Verdict, BUNDLED_CHECKS};
+use super::{BUNDLED_CHECKS, Claimed, Shown, Unreadable, Verdict};
 
 /// A plugin's source, as one lands on a reviewer's disk.
 const MANIFEST: &str = r#"
@@ -130,10 +130,11 @@ fn what_a_plugin_may_not_ship_as_a_picture_is_refused_before_it_is_installed() {
     let read = claimed(&at).ok();
 
     assert_eq!(read.as_ref().map(|read| read.installable), Some(false));
-    assert!(read.is_some_and(|read| read
-        .refusals
-        .iter()
-        .any(|refused| refused.location == "pictures/logo.svg")));
+    assert!(read.is_some_and(|read| {
+        read.refusals
+            .iter()
+            .any(|refused| refused.location == "pictures/logo.svg")
+    }));
 }
 
 /// A stand-in is read by a recording alone, so the author's check is what holds the file
@@ -260,11 +261,11 @@ fn a_recording_of_another_call_is_unproven_and_names_both_calls() {
 #[test]
 fn a_recording_from_another_image_is_refused_naming_both() {
     let elsewhere = recording(
-            "example.invalid/kavita@sha256:0000000000000000000000000000000000000000000000000000000000000000",
-            "GET",
-            "/api/series",
-            r#"{"status": 401}"#,
-        );
+        "example.invalid/kavita@sha256:0000000000000000000000000000000000000000000000000000000000000000",
+        "GET",
+        "/api/series",
+        r#"{"status": 401}"#,
+    );
     let at = source(
         "elsewhere",
         MANIFEST,

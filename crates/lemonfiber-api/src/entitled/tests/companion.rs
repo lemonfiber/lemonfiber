@@ -2,8 +2,8 @@
 
 use lemonfiber_core::app::Command;
 
-use super::super::{may, Door, Permitted};
-use super::{key, member, ASKING};
+use super::super::{Door, Permitted, may};
+use super::{ASKING, key, member};
 use crate::admission::Caller;
 
 /// Replacing the certificate phones pin is the operator's, from a session or the machine:

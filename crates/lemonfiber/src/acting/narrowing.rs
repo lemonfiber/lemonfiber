@@ -33,7 +33,7 @@ use lemonfiber_core::app::Command;
 use super::chooser::{Chooser, Listed};
 use super::disturbing::{self, Widening};
 use super::question::Question;
-use super::reading::{complaint, lines_of, unexpected, Reading};
+use super::reading::{Reading, complaint, lines_of, unexpected};
 use super::{Press, Stage, Wanted};
 
 /// One of the things a listing offered, and what asking about it comes to.

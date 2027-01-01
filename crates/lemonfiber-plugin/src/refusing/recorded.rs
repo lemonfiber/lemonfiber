@@ -3,9 +3,9 @@
 use std::path::{Component, Path};
 
 use super::held::CONFIGURED;
+use crate::Violation;
 use crate::schema::Service;
 use crate::standing_in::beneath;
-use crate::Violation;
 
 /// Each directory of a plugin's source a bundle carries whole, with what becomes of a file
 /// in it.

@@ -8,17 +8,17 @@
 
 use std::sync::Arc;
 
+use lemonfiber_contract::Contracted;
 use lemonfiber_contract::capabilities::identity::source;
 use lemonfiber_contract::capabilities::media::serve;
-use lemonfiber_contract::Contracted;
 use lemonfiber_manifest::Manifest;
 
-use crate::app::plugins::conformance;
 use crate::app::Ctx;
+use crate::app::plugins::conformance;
 use crate::ports::media::TitleKind;
 use crate::wiring::{Filler, Fillers};
 
-use super::media::{fillers_here, MediaServer, IDENTITY};
+use super::media::{IDENTITY, MediaServer, fillers_here};
 
 /// The media server's two capabilities, each as the service filling it answers.
 #[derive(Clone)]

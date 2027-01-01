@@ -1,14 +1,14 @@
 use super::proving::{judged, proved};
 use super::{
-    asked_about, beyond, putting_right, reversing, Beyond, Confirm as _, Consent, Present,
-    NOWHERE_TO_LOOK,
+    Beyond, Confirm as _, Consent, NOWHERE_TO_LOOK, Present, asked_about, beyond, putting_right,
+    reversing,
 };
 use crate::app::conditions::wrong;
 use crate::app::fixtures::ctx_at;
 use crate::condition::{Conditions, Fault};
 use crate::doctor::{Category, Finding, Verdict};
 use crate::error::{Problem, Remedy, Severity};
-use crate::repair::{Attempt, Outcome, Repair, Writing, ATTEMPTS};
+use crate::repair::{ATTEMPTS, Attempt, Outcome, Repair, Writing};
 
 fn problem() -> Problem {
     Problem::new(
@@ -45,9 +45,11 @@ fn what_a_run_found_is_remembered_before_anything_is_offered() {
 
     let conditions = super::remembered(&ctx, &found);
 
-    assert!(conditions
-        .get("vpn.port-forward-client")
-        .is_some_and(crate::condition::Condition::is_raised));
+    assert!(
+        conditions
+            .get("vpn.port-forward-client")
+            .is_some_and(crate::condition::Condition::is_raised)
+    );
     // A check that has never been wrong gets no entry at all. The store remembers
     // faults, and inventing a cleared condition for something that never failed would
     // fill it with things that never happened — which is also why a repair asks it
@@ -55,9 +57,11 @@ fn what_a_run_found_is_remembered_before_anything_is_offered() {
     assert!(conditions.get("vpn.egress").is_none());
 
     // And it survives to the next run, which is the whole point of a store.
-    assert!(crate::app::conditions::load(&ctx)
-        .get("vpn.port-forward-client")
-        .is_some());
+    assert!(
+        crate::app::conditions::load(&ctx)
+            .get("vpn.port-forward-client")
+            .is_some()
+    );
 }
 
 /// A rehearsal reads the store and does not add to it.
@@ -74,16 +78,20 @@ fn a_rehearsed_repair_reads_the_store_and_writes_nothing_to_it() {
     let conditions = super::remembered(&ctx, &found);
 
     // The report a rehearsal gives is built from the reading, so the reading happens.
-    assert!(conditions
-        .get("vpn.port-forward-client")
-        .is_some_and(crate::condition::Condition::is_raised));
+    assert!(
+        conditions
+            .get("vpn.port-forward-client")
+            .is_some_and(crate::condition::Condition::is_raised)
+    );
     // Against the real file, not against what the function said it did.
     let kept_dir = crate::app::fixtures::scratch("repair-rehearsed");
     let kept = kept_dir.join("conditions.json");
     assert!(!kept.exists(), "a rehearsal wrote {}", kept.display());
-    assert!(crate::app::conditions::load(&ctx)
-        .get("vpn.port-forward-client")
-        .is_none());
+    assert!(
+        crate::app::conditions::load(&ctx)
+            .get("vpn.port-forward-client")
+            .is_none()
+    );
 }
 
 /// A pass says nothing is wrong and a skip says there was nothing to look at. An
@@ -94,21 +102,25 @@ fn only_a_finding_that_says_something_is_wrong_is_remembered_as_a_fault() {
     assert!(wrong(&finding("a", Verdict::Warn(problem()))).is_some());
     assert!(wrong(&finding("a", Verdict::Fail(problem()))).is_some());
     assert!(wrong(&finding("a", Verdict::Pass { note: None })).is_none());
-    assert!(wrong(&finding(
-        "a",
-        Verdict::Skipped {
-            reason: "nothing to look at".to_owned()
-        }
-    ))
-    .is_none());
-    assert!(wrong(&finding(
-        "a",
-        Verdict::Unverified {
-            reason: "could not be established".to_owned(),
-            remedy: Remedy::new("try again"),
-        }
-    ))
-    .is_none());
+    assert!(
+        wrong(&finding(
+            "a",
+            Verdict::Skipped {
+                reason: "nothing to look at".to_owned()
+            }
+        ))
+        .is_none()
+    );
+    assert!(
+        wrong(&finding(
+            "a",
+            Verdict::Unverified {
+                reason: "could not be established".to_owned(),
+                remedy: Remedy::new("try again"),
+            }
+        ))
+        .is_none()
+    );
 }
 
 /// All three answers the proof can give, and what each makes of an attempt that ran.
@@ -208,11 +220,13 @@ fn only_a_standing_fault_with_a_repair_is_reported_as_beyond_one() {
         None,
         crate::instant::Instant::from_seconds(2000),
     );
-    assert!(named(beyond(
-        &conditions.all(),
-        &[repair("vpn.port-forward-client")]
-    ))
-    .is_empty());
+    assert!(
+        named(beyond(
+            &conditions.all(),
+            &[repair("vpn.port-forward-client")]
+        ))
+        .is_empty()
+    );
 }
 
 /// A run given no consent offers what it found and puts none of it right, which

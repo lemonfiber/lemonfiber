@@ -3,8 +3,8 @@ use std::net::SocketAddr;
 use lemonfiber_core::platform::HostOs;
 
 use super::super::fixtures::{bound, exited, missing};
-use super::super::reach::{address, held, Offered};
-use super::{announcement, opener, opening, reverted, Browser};
+use super::super::reach::{Offered, address, held};
+use super::{Browser, announcement, opener, opening, reverted};
 
 /// Everything a starting surface says, as one block of text.
 fn said(browser: Browser) -> String {

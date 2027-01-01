@@ -1,7 +1,7 @@
 use lemonfiber_fixtures::registered::{ELSEWHERE, REVISION};
-use lemonfiber_sidecar::pass::{Key, LivePath, Paths, Renewals, KEY_BYTES, LIFETIME};
+use lemonfiber_sidecar::pass::{KEY_BYTES, Key, LIFETIME, LivePath, Paths, Renewals};
 
-use super::{Confirmed, InQuery, ItemPath, Session, Watching, NONCE_BYTES};
+use super::{Confirmed, InQuery, ItemPath, NONCE_BYTES, Session, Watching};
 
 /// The moment these passes are issued at.
 const NOW: u64 = 1_800_000_000;
@@ -477,8 +477,8 @@ fn sealed_live(stream: &str) -> String {
 }
 
 #[test]
-fn a_browsers_live_pass_is_confirmed_with_its_session_on_a_transcoding_route_naming_its_stream_alone(
-) {
+fn a_browsers_live_pass_is_confirmed_with_its_session_on_a_transcoding_route_naming_its_stream_alone()
+ {
     let pass = sealed_live(TRANSCODED);
     let confirmed = |forwarded: &str, now: u64, renewals: &Renewals| {
         everything().confirms(&key(), forwarded, now, renewals)

@@ -4,9 +4,9 @@
 //! lemonfiber also writes, so this is where the three-way reconcile actually bites.
 
 use super::{
-    intent, observe_client, observe_or_skip, record_outcome, same_endpoint, unreached, wire_one,
     Baseline, Change, Client, DownloadClient, Intent, Journal, Kind, Naming, Observed,
-    RegisteredClient, State, Wiring,
+    RegisteredClient, State, Wiring, intent, observe_client, observe_or_skip, record_outcome,
+    same_endpoint, unreached, wire_one,
 };
 
 use crate::instant::Instant;
@@ -149,10 +149,9 @@ async fn wire_one_client(
             kind: Kind::Created { resource, id },
             ..
         }) = journal.changes().get(before)
+            && resource == CLIENT
         {
-            if resource == CLIENT {
-                super::kept(baselines.records, service, id, want, at);
-            }
+            super::kept(baselines.records, service, id, want, at);
         }
         state
     };

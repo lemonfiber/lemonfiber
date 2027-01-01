@@ -1,6 +1,6 @@
-use super::{kept, settled, CameTo, Keeping, Settled};
+use super::{CameTo, Keeping, Settled, kept, settled};
 use crate::collected::store::Standing;
-use crate::household::run::as_owner::{read, HeldBack};
+use crate::household::run::as_owner::{HeldBack, read};
 use crate::instant::Instant;
 use crate::ports::media::Kind;
 use crate::ports::service::{HouseholdRequest, Member, RequestStatus};
@@ -176,13 +176,15 @@ fn settling_an_ask_the_file_no_longer_holds_changes_nothing() {
     assert!(kept(&elsewhere, keeping(&member, &[9], &[4], 1)).is_ok());
     let gone = read(&elsewhere).unwrap_or_default().beside.remove(0);
 
-    assert!(settled(
-        &file,
-        &gone,
-        &Settled::Fulfilled,
-        Instant::from_seconds(2 * DAY)
-    )
-    .is_ok());
+    assert!(
+        settled(
+            &file,
+            &gone,
+            &Settled::Fulfilled,
+            Instant::from_seconds(2 * DAY)
+        )
+        .is_ok()
+    );
 
     let kept = read(&file).unwrap_or_default();
     assert_eq!(
@@ -202,13 +204,15 @@ fn an_ask_fulfilled_beside_two_requests_counts_once() {
     assert!(kept(&file, keeping(&member, &[7, 8], &[2], 1)).is_ok());
     let ask = read(&file).unwrap_or_default().beside.remove(0);
 
-    assert!(settled(
-        &file,
-        &ask,
-        &Settled::Fulfilled,
-        Instant::from_seconds(2 * DAY)
-    )
-    .is_ok());
+    assert!(
+        settled(
+            &file,
+            &ask,
+            &Settled::Fulfilled,
+            Instant::from_seconds(2 * DAY)
+        )
+        .is_ok()
+    );
 
     assert_eq!(
         read(&file)

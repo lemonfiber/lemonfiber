@@ -7,7 +7,7 @@ use lemonfiber_core::app::putting_back::EVERYTHING;
 use lemonfiber_core::journal::Action;
 use lemonfiber_core::model::UndoneUpdate;
 use lemonfiber_core::repair::run::{Report, Reversal};
-use lemonfiber_core::repair::{Outcome, ASK_FOR_REPAIRS, IRREVERSIBLE};
+use lemonfiber_core::repair::{ASK_FOR_REPAIRS, IRREVERSIBLE, Outcome};
 
 use super::Lines;
 

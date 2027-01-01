@@ -7,15 +7,15 @@ use lemonfiber_error::codes::serve::NOT_SERVING;
 use lemonfiber_testing::torrent;
 
 use crate::door::{
-    chosen, housed, keeping, keeping_at, offered_from, offering, session, surface, Chance,
-    Recognising, Scratch,
+    Chance, Recognising, Scratch, chosen, housed, keeping, keeping_at, offered_from, offering,
+    session, surface,
 };
 use crate::reading::{
-    answered, asked, holding, refused, running, stack, written, Command, Ctx, Refusal, Settings,
-    StatusCode,
+    Command, Ctx, Refusal, Settings, StatusCode, answered, asked, holding, refused, running, stack,
+    written,
 };
-use crate::what_a_key_admits::{code, keeping_keys, presented, HERE};
-use crate::what_a_member_may_ask_for::{as_a_member, MEMBER};
+use crate::what_a_key_admits::{HERE, code, keeping_keys, presented};
+use crate::what_a_member_may_ask_for::{MEMBER, as_a_member};
 
 /// The two reads, as a client asks them.
 const READS: [&str; 2] = ["/api/in-flight", "/api/served"];

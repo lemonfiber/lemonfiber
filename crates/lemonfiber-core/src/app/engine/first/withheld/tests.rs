@@ -326,13 +326,15 @@ fn signing_in(name: &str, held: &[(&str, &str)], installed: bool) -> crate::app:
             at: 1,
         })
         .collect();
-    assert!(crate::settings::kept(
-        &env.with_file_name(crate::config::paths::SECRETS),
-        &keeping,
-        &lemonfiber_fixtures::ports::Chance::cycling(),
-        &|_| Ok(()),
-    )
-    .is_ok());
+    assert!(
+        crate::settings::kept(
+            &env.with_file_name(crate::config::paths::SECRETS),
+            &keeping,
+            &lemonfiber_fixtures::ports::Chance::cycling(),
+            &|_| Ok(()),
+        )
+        .is_ok()
+    );
     let mut ctx = crate::test_support::a_context().build();
     ctx.settings.env_file = Some(env.to_path_buf());
     let mut placed = crate::test_support::a_placed("aggregating-adapter", &[], None);
@@ -344,12 +346,14 @@ fn signing_in(name: &str, held: &[(&str, &str)], installed: bool) -> crate::app:
     .into();
     let mut register = crate::plugin::Register::empty();
     if installed {
-        assert!(register
-            .record(crate::test_support::an_installed(
-                "aggregating",
-                vec![placed]
-            ))
-            .is_ok());
+        assert!(
+            register
+                .record(crate::test_support::an_installed(
+                    "aggregating",
+                    vec![placed]
+                ))
+                .is_ok()
+        );
     }
     let kept = crate::app::plugins::kept_at(&ctx).unwrap_or_default();
     assert!(std::fs::write(kept, register.to_json().unwrap_or_default()).is_ok());

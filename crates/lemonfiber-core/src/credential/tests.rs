@@ -1,4 +1,4 @@
-use super::{Held, Inventory, Origin, Revealed, State, REVEALED, SHOULDER};
+use super::{Held, Inventory, Origin, REVEALED, Revealed, SHOULDER, State};
 
 /// A credential entry with the state and advisory a test is about.
 fn held(state: State, advisory: Option<&str>) -> Held {

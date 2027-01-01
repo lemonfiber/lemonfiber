@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 
-use super::{MovesCheck, Offers, CHECK};
+use super::{CHECK, MovesCheck, Offers};
 use crate::app::plugins::MoveOffered;
 use crate::doctor::{Category, Check, Verdict};
 use crate::error::codes::plugin::MOVE_OFFERED;
@@ -121,9 +121,11 @@ async fn a_plugin_that_is_behind_is_named_with_its_release_and_never_fails() {
         );
         assert_eq!(problem.summary.contains("Moving jellyfin"), moving);
         assert_eq!(problem.meaning.contains("stack's own service"), moving);
-        assert!(problem
-            .detail
-            .as_ref()
-            .is_some_and(|detail| detail.contains("it handed out its key")));
+        assert!(
+            problem
+                .detail
+                .as_ref()
+                .is_some_and(|detail| detail.contains("it handed out its key"))
+        );
     }
 }

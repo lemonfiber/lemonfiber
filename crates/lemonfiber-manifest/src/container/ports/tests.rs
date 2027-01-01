@@ -1,4 +1,4 @@
-use super::{exposed, exposes, inside, reached, Reach};
+use super::{Reach, exposed, exposes, inside, reached};
 use crate::container::Publish;
 
 fn further(port: u16, listens: Option<u16>) -> Publish {

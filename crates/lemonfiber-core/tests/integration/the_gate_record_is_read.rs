@@ -10,7 +10,7 @@ use lemonfiber_core::ports::service::{GateEntry, GateOutcome};
 use lemonfiber_core::stack::Source;
 use lemonfiber_fixtures::support::Reporting;
 use lemonfiber_ports::docker::{Health, Lifecycle};
-use lemonfiber_testing::guards::{with_gate, Gate};
+use lemonfiber_testing::guards::{Gate, with_gate};
 
 #[tokio::test]
 async fn a_refusal_is_reported_once_through_the_whole_diagnosis() {

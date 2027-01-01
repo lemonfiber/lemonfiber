@@ -6,10 +6,10 @@
 use lemonfiber_contract::capabilities::library::curate;
 
 use super::playback::SESSIONS;
-use super::{kept, Came, Proved};
+use super::{Came, Proved, kept};
 use crate::app::{Ctx, Outcome};
-use crate::error::codes::cleanup::{HELD, NO_SUCH_PLAN, NO_WATCH_DATA, PLAN_CHANGED};
 use crate::error::Problem;
+use crate::error::codes::cleanup::{HELD, NO_SUCH_PLAN, NO_WATCH_DATA, PLAN_CHANGED};
 use crate::model::{CleanupPlan, CleanupReport, CleanupState, CleanupTitle, ProofState};
 use crate::wiring::Fillers;
 

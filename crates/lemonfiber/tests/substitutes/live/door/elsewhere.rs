@@ -4,10 +4,10 @@
 use std::io::Write as _;
 use std::process::{Command, Stdio};
 
-use super::super::applied::{hostname_of, tls_port, DOMAIN};
+use super::super::applied::{DOMAIN, hostname_of, tls_port};
 use super::super::core::Core;
-use super::super::{invited, published, step, MEMBER};
-use super::{presenting, Behind};
+use super::super::{MEMBER, invited, published, step};
+use super::{Behind, presenting};
 
 /// The request service, and where it takes an account of the media server.
 const REQUESTS: (&str, &str) = ("seerr", "/api/v1/auth/jellyfin");

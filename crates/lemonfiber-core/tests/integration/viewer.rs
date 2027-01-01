@@ -6,8 +6,8 @@
 //! integration one gets two coverage mappings, which invents missed lines that no
 //! annotated report can localise.
 
-use lemonfiber_core::logs::viewer::{Filter, Scrollback};
 use lemonfiber_core::logs::Level;
+use lemonfiber_core::logs::viewer::{Filter, Scrollback};
 use lemonfiber_core::ports::docker::{LogLine, Stream};
 
 /// One line as the engine hands it over.

@@ -4,12 +4,12 @@ use std::sync::Arc;
 
 use lemonfiber_fixtures::http::{Answer, Fake};
 
-use super::{asked, Adding, Asked, Offering, Setting};
+use super::{Adding, Asked, Offering, Setting, asked};
 use crate::app::{Ctx, Outcome};
 use crate::config::Settings;
 use crate::error::codes::notify::{
-    BACKEND_INCOMPLETE, BACKEND_NAME_TAKEN, HOSTED_UNACKNOWLEDGED, NOT_A_BACKEND_ADDRESS,
-    NOT_A_BACKEND_NAME, NOT_A_RETRY_SCHEDULE, NO_SUCH_BACKEND,
+    BACKEND_INCOMPLETE, BACKEND_NAME_TAKEN, HOSTED_UNACKNOWLEDGED, NO_SUCH_BACKEND,
+    NOT_A_BACKEND_ADDRESS, NOT_A_BACKEND_NAME, NOT_A_RETRY_SCHEDULE,
 };
 use crate::error::{Code, Problem};
 use crate::model::{BackendKind, BackendProof, NotifyReport, NotifyState};
@@ -348,11 +348,11 @@ async fn an_ntfy_back_end_is_proven_once_its_test_is_seen_in_the_topic() {
     ));
     assert_eq!(report.state, NotifyState::Ready);
     let sent = http.requests();
-    assert!(sent.iter().any(|one| one
-        .headers
-        .iter()
-        .any(|(name, value)| name.eq_ignore_ascii_case("authorization")
-            && value == &format!("Bearer {TOKEN}"))));
+    assert!(sent.iter().any(|one| {
+        one.headers.iter().any(|(name, value)| {
+            name.eq_ignore_ascii_case("authorization") && value == &format!("Bearer {TOKEN}")
+        })
+    }));
 }
 
 #[tokio::test]

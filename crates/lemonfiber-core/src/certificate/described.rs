@@ -7,12 +7,12 @@
 
 use std::net::IpAddr;
 
-use ring::signature::{UnparsedPublicKey, ED25519};
+use ring::signature::{ED25519, UnparsedPublicKey};
 use x509_parser::asn1_rs::ToDer as _;
 use x509_parser::oid_registry::{
-    Oid, OID_DOMAIN_COMPONENT, OID_SIG_ED25519, OID_USERID, OID_X509_COMMON_NAME,
-    OID_X509_COUNTRY_NAME, OID_X509_LOCALITY_NAME, OID_X509_ORGANIZATIONAL_UNIT,
-    OID_X509_ORGANIZATION_NAME, OID_X509_STATE_OR_PROVINCE_NAME, OID_X509_STREET_ADDRESS,
+    OID_DOMAIN_COMPONENT, OID_SIG_ED25519, OID_USERID, OID_X509_COMMON_NAME, OID_X509_COUNTRY_NAME,
+    OID_X509_LOCALITY_NAME, OID_X509_ORGANIZATION_NAME, OID_X509_ORGANIZATIONAL_UNIT,
+    OID_X509_STATE_OR_PROVINCE_NAME, OID_X509_STREET_ADDRESS, Oid,
 };
 use x509_parser::prelude::{
     ASN1Time, AttributeTypeAndValue, FromDer as _, GeneralName, X509Certificate, X509Name,
@@ -20,7 +20,7 @@ use x509_parser::prelude::{
 
 use super::signature::signed_by;
 use crate::instant::Instant;
-use crate::text::shown::{bounded, hidden, shown, Bounded};
+use crate::text::shown::{Bounded, bounded, hidden, shown};
 
 /// The attribute types RFC 4514 writes by a short name, and those names.
 const SHORT_NAMES: [(Oid<'static>, &str); 9] = [

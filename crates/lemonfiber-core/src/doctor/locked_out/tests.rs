@@ -1,16 +1,16 @@
 use std::collections::BTreeMap;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use async_trait::async_trait;
 use lemonfiber_fixtures::gating::Decline;
 use lemonfiber_fixtures::household::Recognising;
 use lemonfiber_fixtures::upstream::Upstream;
 
-use super::{Locked, LockedOutCheck, Service, CHECK};
+use super::{CHECK, Locked, LockedOutCheck, Service};
 use crate::doctor::{Category, Check, Finding, Mend, Verdict};
-use crate::error::codes::lockout::{GUESSED_AT, LEFT_CLOSED, LOCKED, STAYS_CLOSED, UNLOOKED};
 use crate::error::Code;
+use crate::error::codes::lockout::{GUESSED_AT, LEFT_CLOSED, LOCKED, STAYS_CLOSED, UNLOOKED};
 use crate::instant::Instant;
 use crate::ports::service::{
     Declining, HoldAside, Household, LockStanding, LockUntold, LockedOut, LockedOuts, UnreadLock,
@@ -156,9 +156,11 @@ async fn a_stack_with_nothing_to_look_for_locks_is_skipped() {
     for (check, service) in [(&none, None), (&not_needed, Some("decline"))] {
         let found = check.run().await;
         assert_eq!(found.len(), 1);
-        assert!(found
-            .iter()
-            .all(|one| one.check == CHECK && matches!(one.verdict, Verdict::Skipped { .. })));
+        assert!(
+            found
+                .iter()
+                .all(|one| one.check == CHECK && matches!(one.verdict, Verdict::Skipped { .. }))
+        );
         assert_eq!(
             found.first().and_then(|one| one.service.as_deref()),
             service

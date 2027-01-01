@@ -115,12 +115,16 @@ fn a_revoke_says_what_it_did_or_would_do() {
         purposes: String::new(),
         rehearsed,
     };
-    assert!(listing(&report(false))
-        .text()
-        .contains("Revoked the key ha."));
-    assert!(listing(&report(true))
-        .text()
-        .contains("Revoking would refuse the key ha"));
+    assert!(
+        listing(&report(false))
+            .text()
+            .contains("Revoked the key ha.")
+    );
+    assert!(
+        listing(&report(true))
+            .text()
+            .contains("Revoking would refuse the key ha")
+    );
 }
 
 #[test]
@@ -349,9 +353,11 @@ fn the_key_a_browser_subscribes_with_and_what_a_wake_said_are_printed() {
     });
 
     assert!(super::waking(&key).text().contains("BEl62iUY"));
-    assert!(super::waking(&wake)
-        .text()
-        .contains("lemonfiber: Sonarr stopped answering"));
+    assert!(
+        super::waking(&wake)
+            .text()
+            .contains("lemonfiber: Sonarr stopped answering")
+    );
     let registered = Outcome::PushEndpoint(lemonfiber_core::push::Registered {
         name: "pixel".to_owned(),
         host: "push.example".to_owned(),

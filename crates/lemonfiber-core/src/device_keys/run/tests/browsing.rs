@@ -1,26 +1,26 @@
-use base64::engine::general_purpose::STANDARD;
 use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
 
 use super::{a_machine, config, journaled, kept, password, phone, told};
 use crate::app::Ctx;
 use crate::device_keys::attestation::webauthn::Unmade;
-use crate::device_keys::authenticator::{trusted, SETTING};
-use crate::device_keys::browser::{console, Registration, MODEL};
+use crate::device_keys::authenticator::{SETTING, trusted};
+use crate::device_keys::browser::{MODEL, Registration, console};
 use crate::device_keys::metadata::Unread;
 use crate::device_keys::run::browsing::{unmade, unread};
 use crate::device_keys::run::importing::{held, import_under, kept as metadata_kept, metadata_at};
 use crate::device_keys::run::{
-    list, makers_changed, register, registering, restored, revoke, swept, Registering,
+    Registering, list, makers_changed, register, registering, restored, revoke, swept,
 };
-use crate::device_keys::service::{entry, payload, Service, Serving as _};
-use crate::device_keys::{encoded, Attestation, Backing};
+use crate::device_keys::service::{Service, Serving as _, entry, payload};
+use crate::device_keys::{Attestation, Backing, encoded};
+use crate::error::Diagnose as _;
 use crate::error::codes::device::{
     BROWSER_ATTESTATION_UNVERIFIED, CHALLENGE_NOT_STANDING, COUNT_DID_NOT_RISE, METADATA_DATED,
-    METADATA_OLDER, METADATA_UNVERIFIED, MODEL_COMPROMISED, MODEL_UNLISTED, NOT_ES256,
-    NOT_METADATA, NOT_P256, NOT_THE_CONSOLE, NO_ATTACHMENT, NO_BROWSER_ATTESTATION, NO_METADATA,
+    METADATA_OLDER, METADATA_UNVERIFIED, MODEL_COMPROMISED, MODEL_UNLISTED, NO_ATTACHMENT,
+    NO_BROWSER_ATTESTATION, NO_METADATA, NOT_ES256, NOT_METADATA, NOT_P256, NOT_THE_CONSOLE,
     SYNCED_PASSKEY, UNTRUSTED_MODEL, USER_NOT_VERIFIED,
 };
-use crate::error::Diagnose as _;
 use crate::journal::Kind;
 use crate::test_support::a_context;
 
@@ -209,9 +209,11 @@ async fn a_registration_meeting_settings_or_metadata_that_do_not_read_is_refused
 async fn an_import_is_kept_journaled_and_told_and_an_older_file_is_refused() {
     let (ctx, service, registration) = ready("import").await;
     assert!(journaled(&ctx).contains(&Kind::DeviceKeyMetadataImported { serial: 3 }));
-    assert!(told(&ctx)
-        .iter()
-        .any(|said| said == "Authenticator metadata numbered 3 was imported"));
+    assert!(
+        told(&ctx)
+            .iter()
+            .any(|said| said == "Authenticator metadata numbered 3 was imported")
+    );
     let older = import_under(
         &ctx,
         &file(&service, &registration, 2, "FIDO_CERTIFIED"),
@@ -236,9 +238,11 @@ async fn an_import_saying_a_model_is_compromised_revokes_what_it_made_and_a_rehe
     let (ctx, service, registration) = ready("compromised").await;
     let console = console();
     let attestation = sent(&registration);
-    assert!(register(&ctx, "yubikey", browser(&attestation, &console))
-        .await
-        .is_ok());
+    assert!(
+        register(&ctx, "yubikey", browser(&attestation, &console))
+            .await
+            .is_ok()
+    );
     let compromised = file(&service, &registration, 4, "REVOKED");
     let mut rehearsing = ctx.clone();
     rehearsing.dry_run = true;
@@ -256,9 +260,11 @@ async fn an_import_saying_a_model_is_compromised_revokes_what_it_made_and_a_rehe
         Ok(vec!["yubikey".to_owned()])
     );
     assert!(kept(&ctx).active("yubikey").is_none());
-    assert!(told(&ctx)
-        .iter()
-        .any(|said| said == "The device key named yubikey was revoked"));
+    assert!(
+        told(&ctx)
+            .iter()
+            .any(|said| said == "The device key named yubikey was revoked")
+    );
 }
 
 #[tokio::test]
@@ -266,32 +272,40 @@ async fn a_model_added_to_the_trusted_list_is_told_and_one_taken_off_has_its_key
     let (ctx, _, registration) = ready("model-removed").await;
     let console = console();
     let attestation = sent(&registration);
-    assert!(register(&ctx, "yubikey", browser(&attestation, &console))
-        .await
-        .is_ok());
+    assert!(
+        register(&ctx, "yubikey", browser(&attestation, &console))
+            .await
+            .is_ok()
+    );
     let other = "0bb43545-fd2c-4185-87dd-feb0b2916ace";
     let both = format!("{MODEL},{other}");
     trusting(&ctx, &[MODEL, other]);
-    assert!(makers_changed(&ctx, SETTING, Some(MODEL), Some(&both))
-        .await
-        .is_ok());
+    assert!(
+        makers_changed(&ctx, SETTING, Some(MODEL), Some(&both))
+            .await
+            .is_ok()
+    );
     assert!(told(&ctx).iter().any(
         |said| said == &format!("The authenticator model {other} may now register device keys")
     ));
     assert!(kept(&ctx).active("yubikey").is_some());
     trusting(&ctx, &[other]);
-    assert!(makers_changed(&ctx, SETTING, Some(&both), Some(other))
-        .await
-        .is_ok());
+    assert!(
+        makers_changed(&ctx, SETTING, Some(&both), Some(other))
+            .await
+            .is_ok()
+    );
     assert!(told(&ctx).iter().any(|said| said
         == &format!("The authenticator model {MODEL} may no longer register device keys")));
     assert!(kept(&ctx).active("yubikey").is_none());
-    assert!(crate::app::outbox::load(&ctx)
-        .history()
-        .iter()
-        .any(|alert| alert
-            .meaning
-            .contains("The authenticator model that made it")));
+    assert!(
+        crate::app::outbox::load(&ctx)
+            .history()
+            .iter()
+            .any(|alert| alert
+                .meaning
+                .contains("The authenticator model that made it"))
+    );
 }
 
 #[tokio::test]
@@ -299,9 +313,11 @@ async fn a_count_that_did_not_rise_is_refused_told_as_a_copy_and_kept_as_it_was(
     let (ctx, _, registration) = ready("copied").await;
     let console = console();
     let attestation = sent(&registration);
-    assert!(register(&ctx, "yubikey", browser(&attestation, &console))
-        .await
-        .is_ok());
+    assert!(
+        register(&ctx, "yubikey", browser(&attestation, &console))
+            .await
+            .is_ok()
+    );
     let count = |ctx: &Ctx| {
         kept(ctx)
             .active("yubikey")
@@ -309,13 +325,17 @@ async fn a_count_that_did_not_rise_is_refused_told_as_a_copy_and_kept_as_it_was(
     };
     let stale = crate::device_keys::run::used(&ctx, "yubikey", Some(7)).await;
     assert_eq!(code(stale), Some(COUNT_DID_NOT_RISE));
-    assert!(told(&ctx)
-        .iter()
-        .any(|said| said == "A mint carried a count the device key named yubikey had passed"));
+    assert!(
+        told(&ctx)
+            .iter()
+            .any(|said| said == "A mint carried a count the device key named yubikey had passed")
+    );
     assert_eq!(count(&ctx), Some(7));
-    assert!(crate::device_keys::run::used(&ctx, "yubikey", Some(8))
-        .await
-        .is_ok());
+    assert!(
+        crate::device_keys::run::used(&ctx, "yubikey", Some(8))
+            .await
+            .is_ok()
+    );
     assert_eq!(count(&ctx), Some(8));
 }
 

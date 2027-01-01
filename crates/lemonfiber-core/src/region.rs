@@ -77,17 +77,16 @@ fn regions(text: &str) -> Vec<Found> {
                 at
             };
             open = Some((owner.to_owned(), start, at + line.len()));
-        } else if let Some(owner) = bare.strip_prefix(CLOSES) {
-            if let Some((opened, start, body)) = open.take() {
-                if opened == owner {
-                    found.push(Found {
-                        owner: opened,
-                        start,
-                        end: at + line.len(),
-                        body: text[body..at].to_owned(),
-                    });
-                }
-            }
+        } else if let Some(owner) = bare.strip_prefix(CLOSES)
+            && let Some((opened, start, body)) = open.take()
+            && opened == owner
+        {
+            found.push(Found {
+                owner: opened,
+                start,
+                end: at + line.len(),
+                body: text[body..at].to_owned(),
+            });
         }
         at += line.len();
     }

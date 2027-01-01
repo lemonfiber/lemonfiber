@@ -5,7 +5,7 @@
 use lemonfiber_fixtures::http::Answer;
 
 use super::*;
-use crate::config::{Reaching, REACH_CATALOGUE_KEY};
+use crate::config::{REACH_CATALOGUE_KEY, Reaching};
 use crate::error::codes::plugin::{
     CATALOGUE_UNREACHABLE, CATALOGUE_UNREADABLE, SIGNATURE_UNVERIFIED,
 };
@@ -330,9 +330,11 @@ async fn an_index_older_than_the_newest_verified_is_failed() {
         Some(&signing),
     );
     let newest = crate::app::targets::beside_env(&ctx, crate::config::paths::CATALOGUE);
-    assert!(newest
-        .as_ref()
-        .is_some_and(|at| std::fs::write(at, "{\"serial\": 5}").is_ok()));
+    assert!(
+        newest
+            .as_ref()
+            .is_some_and(|at| std::fs::write(at, "{\"serial\": 5}").is_ok())
+    );
 
     let report = offered(&ctx).await;
 

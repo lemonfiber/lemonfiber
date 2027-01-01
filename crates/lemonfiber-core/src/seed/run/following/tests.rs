@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use super::{left, lost, moved_aloud, or_aloud, outstanding, HELD_TO_WHAT_IS_INSTALLED};
+use super::{HELD_TO_WHAT_IS_INSTALLED, left, lost, moved_aloud, or_aloud, outstanding};
 use crate::error::Remedy;
 use crate::model::Unsettled;
 use crate::seed::State;
@@ -154,9 +154,11 @@ async fn what_the_watcher_lost_before_a_refusal_is_said_aloud() {
     };
 
     assert!(or_aloud(&ctx, Ok(()), Some("its history")).await.is_ok());
-    assert!(or_aloud(&ctx, Err::<(), _>(Box::new(refusal())), None)
-        .await
-        .is_err());
+    assert!(
+        or_aloud(&ctx, Err::<(), _>(Box::new(refusal())), None)
+            .await
+            .is_err()
+    );
     assert!(heard.said().is_empty(), "{:?}", heard.said());
 
     let refused = or_aloud(&ctx, Err::<(), _>(Box::new(refusal())), Some("its history")).await;

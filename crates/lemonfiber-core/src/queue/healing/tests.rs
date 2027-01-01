@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use super::{classify, in_grace_until, orphaned, strike, Struck};
+use super::{Struck, classify, in_grace_until, orphaned, strike};
 use crate::model::Wedge;
 use crate::ports::service::{CuratorId, Download, DownloadState, Downloading, TransferState};
 

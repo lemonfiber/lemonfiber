@@ -1,8 +1,8 @@
 use lemonfiber_fixtures::scratch::Scratch;
 
 use super::{against, cleared, fills, held, laid_again, lifted, witness};
-use crate::app::plugins::tests::unrewritable;
 use crate::app::Ctx;
+use crate::app::plugins::tests::unrewritable;
 use crate::config::paths::NONCONFORMING;
 use crate::instant::Instant;
 use crate::test_support::a_context;
@@ -38,9 +38,10 @@ fn an_answer_outside_the_contract_keeps_the_plugin_from_filling_that_capability_
             ("holdings", "the answer is not text")
         ]
     );
-    assert!(kept
-        .iter()
-        .all(|one| one.plugin == "plex" && one.at > Instant::EPOCH));
+    assert!(
+        kept.iter()
+            .all(|one| one.plugin == "plex" && one.at > Instant::EPOCH)
+    );
     assert!(!fills(&ctx, "plex", "media.serve"));
     assert!(fills(&ctx, "plex", "identity.source"));
     assert!(fills(&ctx, "jellyfin", "media.serve"));

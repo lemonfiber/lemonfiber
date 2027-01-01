@@ -1,7 +1,7 @@
 use super::{Consent, Review, Stance};
 use crate::config::{
-    store::REDACTED, DATA_ROOT_KEY, FRONT_DOOR_KEY, PROVIDER_HOST_KEY, PROVIDER_PASS_KEY,
-    PROVIDER_USER_KEY,
+    DATA_ROOT_KEY, FRONT_DOOR_KEY, PROVIDER_HOST_KEY, PROVIDER_PASS_KEY, PROVIDER_USER_KEY,
+    store::REDACTED,
 };
 use crate::reconfigure::Cost;
 
@@ -109,7 +109,9 @@ fn a_proposal_carries_what_proving_the_replacement_came_to() {
         observed: "answered a search".to_owned(),
     };
     let review = Review::proposed(FRONT_DOOR_KEY, None, "jellyfin", &UNSAID).proven(proof);
-    assert!(review
-        .proof
-        .is_some_and(|came| matches!(came, crate::validate::Validation::Valid { .. })));
+    assert!(
+        review
+            .proof
+            .is_some_and(|came| matches!(came, crate::validate::Validation::Valid { .. }))
+    );
 }

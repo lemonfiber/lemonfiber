@@ -1,7 +1,7 @@
 //! The shipped stack's asks with every part the bundle installs moved into its plugin.
 
 use super::stack;
-use crate::wiring::{filled, settle, Chosen, Reaches, Settled};
+use crate::wiring::{Chosen, Reaches, Settled, filled, settle};
 
 /// The stack's asks settled with every part the bundle installs moved into its plugin.
 fn moved() -> Vec<crate::wiring::Wired> {

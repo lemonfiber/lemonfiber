@@ -2,8 +2,8 @@ use std::collections::BTreeSet;
 use std::path::PathBuf;
 
 use super::{
-    reckon, Category, Counting, Measured, Occupant, Seeded, Stalled, Standing, Survey, Tally,
-    Volume,
+    Category, Counting, Measured, Occupant, Seeded, Stalled, Standing, Survey, Tally, Volume,
+    reckon,
 };
 use crate::instant::Instant;
 use crate::ports::filesystem::{FsKind, Identity, StorageFacts};
@@ -173,10 +173,12 @@ fn nothing_is_offered_for_what_the_operator_asked_to_be_left_alone() {
         reckoned.offering(&measured).is_empty(),
         "the instruction is followed rather than weighed"
     );
-    assert!(reckoned
-        .candidates
-        .iter()
-        .any(|candidate| candidate.standing == Standing::LeftAlone));
+    assert!(
+        reckoned
+            .candidates
+            .iter()
+            .any(|candidate| candidate.standing == Standing::LeftAlone)
+    );
     assert!(
         line(&reckoned.reclaimable, "left alone at your request").is_some(),
         "and the room it takes is still accounted for"
@@ -463,11 +465,13 @@ fn each_low_disk_is_named_once_and_the_fullest_first() {
         super::low(volumes).iter().map(|one| one.role).collect()
     };
 
-    assert!(named(vec![
-        at(Role::Data, "/films", 500),
-        at(Role::Services, "/", 500)
-    ])
-    .is_empty());
+    assert!(
+        named(vec![
+            at(Role::Data, "/films", 500),
+            at(Role::Services, "/", 500)
+        ])
+        .is_empty()
+    );
     assert_eq!(
         named(vec![
             at(Role::Data, "/films", 9),

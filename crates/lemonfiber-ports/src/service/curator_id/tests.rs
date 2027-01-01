@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use super::{CuratorId, TEXT_IDS};
 
@@ -17,8 +17,8 @@ fn an_id_answered_as_text_is_written_back_as_that_text() -> Result<(), serde_jso
 }
 
 #[test]
-fn an_id_a_lower_minor_answered_as_an_integer_is_asked_back_as_that_integer(
-) -> Result<(), serde_json::Error> {
+fn an_id_a_lower_minor_answered_as_an_integer_is_asked_back_as_that_integer()
+-> Result<(), serde_json::Error> {
     let id: CuratorId = serde_json::from_value(json!(42))?;
     assert_eq!(id.as_str(), "42");
     assert_eq!(serde_json::to_value(&id)?, json!(42));

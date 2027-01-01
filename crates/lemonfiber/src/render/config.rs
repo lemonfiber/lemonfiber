@@ -5,7 +5,7 @@ use lemonfiber_core::model::{ConfigReport, SettingReport};
 use lemonfiber_core::origin::Origin;
 use lemonfiber_core::reconfigure::{Review, Stance};
 
-use super::{reconfigure, Lines};
+use super::{Lines, reconfigure};
 
 /// What the operator has configured, and what a change to it would do.
 pub(super) fn settings(report: &ConfigReport) -> Lines {
@@ -94,10 +94,10 @@ fn unsettled(settings: &[SettingReport]) -> Lines {
             Origin::Overridden { replaced, .. } => replaced.from.why(),
             _ => None,
         });
-        if let Some(why) = why {
-            if !said.contains(&why) {
-                said.push(why);
-            }
+        if let Some(why) = why
+            && !said.contains(&why)
+        {
+            said.push(why);
         }
     }
     if said.is_empty() {

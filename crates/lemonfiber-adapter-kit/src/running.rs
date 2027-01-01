@@ -10,10 +10,10 @@ use std::time::Duration;
 
 use futures_util::future::OptionFuture;
 use lemonfiber_contract::adapter::about_path;
-use tokio::signal::unix::{signal, Signal, SignalKind};
+use tokio::signal::unix::{Signal, SignalKind, signal};
 
-use crate::settings::{asked, Asked, Settings};
-use crate::{bound, key_in, serving, web, Kit};
+use crate::settings::{Asked, Settings, asked};
+use crate::{Kit, bound, key_in, serving, web};
 
 /// How long the health check waits for the adapter to say what it is.
 const HEALTH_WITHIN: Duration = Duration::from_secs(3);

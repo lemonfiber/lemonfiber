@@ -8,11 +8,11 @@
 use std::path::{Path, PathBuf};
 
 use futures_util::future::BoxFuture;
-use lemonfiber_bundled::{Pinned, Stage, PINNED};
+use lemonfiber_bundled::{PINNED, Pinned, Stage};
 
-use super::{fetching, holding, Consent, Errand, Installs, Register};
-use crate::app::engine::Claim;
+use super::{Consent, Errand, Installs, Register, fetching, holding};
 use crate::app::Ctx;
+use crate::app::engine::Claim;
 use crate::error::{Diagnose as _, Problem};
 
 /// One part's act within a larger one, its type kept from the larger one's.

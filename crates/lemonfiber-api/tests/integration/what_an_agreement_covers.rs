@@ -13,12 +13,12 @@
 //! Driven from outside the crate, because what a caller can reach is the thing worth
 //! holding still.
 
-use lemonfiber_api::actions::{named, Arguments, Handed, Refused, TAKES_AGREEMENT};
+use lemonfiber_api::actions::{Arguments, Handed, Refused, TAKES_AGREEMENT, named};
 use lemonfiber_core::app::restore::{self, Kept};
 use lemonfiber_core::app::support::Destination;
 use lemonfiber_core::app::{Command, Gathering, LettingGo, QualityAction, Restoring};
-use lemonfiber_core::bundle::run::{Wanted, LINES};
 use lemonfiber_core::bundle::Filenames;
+use lemonfiber_core::bundle::run::{LINES, Wanted};
 use lemonfiber_core::quality::Preset;
 use lemonfiber_core::repair::run::Consent;
 
@@ -133,7 +133,7 @@ fn a_reset_an_upgrade_and_a_restore_carry_the_agreement_into_the_command() {
 #[test]
 fn a_migration_carries_the_agreement_into_the_command_and_is_the_account_without_it() {
     use lemonfiber_core::app::MigrateAction;
-    use lemonfiber_core::migration::mode::{Mode, EVERY};
+    use lemonfiber_core::migration::mode::{EVERY, Mode};
 
     let confirmable: Vec<Mode> = EVERY
         .into_iter()

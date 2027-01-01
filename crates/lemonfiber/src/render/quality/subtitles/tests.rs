@@ -87,9 +87,11 @@ fn each_state_and_proof_is_said_in_words() {
     ] {
         let mut report = unset(SubtitlesState::Ready);
         report.proof.state = state;
-        assert!(subtitles(&report)
-            .text()
-            .contains(&format!("proof: {words}, against")));
+        assert!(
+            subtitles(&report)
+                .text()
+                .contains(&format!("proof: {words}, against"))
+        );
     }
 }
 

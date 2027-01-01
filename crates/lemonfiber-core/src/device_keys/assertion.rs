@@ -4,9 +4,9 @@
 //! The challenge the browser is handed is the SHA-256 of the text a phone signs for the
 //! same mint, so an assertion made for one mint proves no other.
 
-use super::attestation::webauthn::{at, client, Console};
+use super::attestation::webauthn::{Console, at, client};
 use super::proof::Mint;
-use super::{decoded, encoded, PublicKey};
+use super::{PublicKey, decoded, encoded};
 
 /// The client data type an assertion is made under.
 const GOT: &str = "webauthn.get";

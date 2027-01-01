@@ -1,5 +1,5 @@
-use lemonfiber_core::app::archives::Listing;
 use lemonfiber_core::app::Outcome;
+use lemonfiber_core::app::archives::Listing;
 use lemonfiber_core::copying::{Copied, Copying, Running, State, What};
 use lemonfiber_core::instant::Instant;
 
@@ -61,11 +61,13 @@ fn the_copy_running_is_said_through_the_copies_and_nothing_else_is() {
         copied(&Outcome::Copying(Copying::default())).text(),
         copying(&Copying::default()).text()
     );
-    assert!(copied(&Outcome::Archives(Listing {
-        archives: Vec::new()
-    }))
-    .text()
-    .is_empty());
+    assert!(
+        copied(&Outcome::Archives(Listing {
+            archives: Vec::new()
+        }))
+        .text()
+        .is_empty()
+    );
 }
 
 #[test]

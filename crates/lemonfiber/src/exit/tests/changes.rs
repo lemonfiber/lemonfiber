@@ -25,7 +25,7 @@ fn a_restore_that_overwrote_nothing_is_not_reported_as_a_restore() {
     // The listing is what a run that has not been confirmed produces, and a
     // script told it succeeded would believe the archive had been put back.
     use lemonfiber_core::app::restore::{Preview, Report as Restored, Restoration};
-    use lemonfiber_core::backup::{Manifest, Scope, SCHEMA};
+    use lemonfiber_core::backup::{Manifest, SCHEMA, Scope};
 
     let would = Preview {
         manifest: Manifest {
@@ -69,8 +69,8 @@ fn a_restore_that_overwrote_nothing_is_not_reported_as_a_restore() {
 #[test]
 fn a_capture_and_a_bundle_succeed_by_having_arrived() {
     use lemonfiber_core::app::support::Bundle;
-    use lemonfiber_core::backup::run::Report as Capture;
     use lemonfiber_core::backup::Scope;
+    use lemonfiber_core::backup::run::Report as Capture;
     use lemonfiber_core::bundle::Contents;
 
     assert_eq!(

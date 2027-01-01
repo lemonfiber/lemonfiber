@@ -1,8 +1,8 @@
 use lemonfiber_contract::capabilities::proxy::front;
 
 use super::{
-    answered, answering, held, joined, on_port, proxied, reserved, spelled_as, taking, Answered,
-    Held,
+    Answered, Held, answered, answering, held, joined, on_port, proxied, reserved, spelled_as,
+    taking,
 };
 
 fn holder(id: &str) -> Option<&'static str> {
@@ -192,9 +192,11 @@ fn a_stack_service_no_pin_declares_is_held_by_the_stack_and_a_parts_by_its_plugi
     let stack = super::bundled::services();
     let unpinned = reserved(&[], stack);
     assert_eq!(unpinned.len(), stack.len());
-    assert!(unpinned
-        .iter()
-        .all(|one| one.plugin.is_none() && one.holder() == "the stack"));
+    assert!(
+        unpinned
+            .iter()
+            .all(|one| one.plugin.is_none() && one.holder() == "the stack")
+    );
     let pinned = Held {
         plugin: Some("jellyfin".to_owned()),
         ..unpinned

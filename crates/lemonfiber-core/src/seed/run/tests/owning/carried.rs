@@ -2,7 +2,7 @@
 //! and of the new one.
 
 use super::*;
-use crate::seed::run::owning::{carried, ours, FIELD, UNDER};
+use crate::seed::run::owning::{FIELD, UNDER, carried, ours};
 
 /// When the version replaced was installed.
 const WAS: Option<Instant> = Some(Instant::from_seconds(100));

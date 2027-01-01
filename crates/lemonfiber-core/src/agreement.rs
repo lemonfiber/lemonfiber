@@ -24,11 +24,11 @@
 //! publishes the list among the refusals it answers with, each at the status its code
 //! is declared with, so a code added here reaches a client as a regenerated diff.
 
+use crate::error::Code;
 use crate::error::codes::{
     cred, gone, life, migrate, pair, plugin, rate, remove, repair, restore, setting, space, stack,
     undo, update, wire,
 };
-use crate::error::Code;
 
 /// Every code an answer is refused with for naming an offer or a listing that has
 /// since moved.

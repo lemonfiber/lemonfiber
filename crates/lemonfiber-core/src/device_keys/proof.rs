@@ -4,7 +4,7 @@
 //! mint proves no other: a different name, scope, purpose or kind is a different text,
 //! and a challenge is good for one request.
 
-use super::{decoded, PublicKey};
+use super::{PublicKey, decoded};
 
 /// The first line of every text a device key signs, naming its form.
 pub const FORM: &str = "lemonfiber-mint/1";

@@ -14,8 +14,8 @@
 
 use lemonfiber_manifest::Service;
 
-use super::connecting::{pairings, Cleared, Connection};
 use super::Ctx;
+use super::connecting::{Cleared, Connection, pairings};
 use crate::ports::media::Kind;
 use crate::ports::service::{
     Client as _, Endpoint, FulfilmentTarget, QualityProfile, RegisteredFolder, RegisteredTarget,

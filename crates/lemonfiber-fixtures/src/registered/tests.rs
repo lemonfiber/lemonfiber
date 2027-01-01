@@ -1,6 +1,6 @@
 use lemonfiber_ports::registry::{Built, Image, Registry as _, Tagged};
 
-use super::{Registered, REVISION};
+use super::{REVISION, Registered};
 
 const REPOSITORY: &str = "ghcr.io/lemonfiber/lemonfiber";
 const DIGEST: &str = "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945";

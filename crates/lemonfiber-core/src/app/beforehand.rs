@@ -3,7 +3,7 @@
 use crate::error::Problem;
 
 use super::rehearsal::Rehearsal;
-use super::{boot, credentials, plugins, Command, Ctx};
+use super::{Command, Ctx, boot, credentials, plugins};
 
 /// Say what a failed restart left, put back an update of a plugin that was cut off, and
 /// settle which of two credentials a service takes, before `command`.

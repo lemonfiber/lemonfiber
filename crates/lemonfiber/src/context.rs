@@ -14,6 +14,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use lemonfiber_adapters::{Launchd, Systemd, TaskScheduler, Unhosted};
+use lemonfiber_core::PRODUCT;
 use lemonfiber_core::acknowledged::Acknowledged;
 use lemonfiber_core::app::Ctx;
 use lemonfiber_core::archive::Archiving;
@@ -24,7 +25,6 @@ use lemonfiber_core::platform::HOST_OS;
 use lemonfiber_core::ports::hosting::Manager;
 use lemonfiber_core::ports::{Host, Narrator, Runner};
 use lemonfiber_core::stack::Source;
-use lemonfiber_core::PRODUCT;
 
 use lemonfiber::carried::STACK;
 use lemonfiber::cli::Cli;

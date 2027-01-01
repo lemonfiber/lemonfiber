@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::config::Healing;
 use crate::model::{Act, Wedged};
 use crate::ports::service::{Download, Downloading};
-use crate::queue::healing::{classify, in_grace_until, orphaned, strike, Struck};
+use crate::queue::healing::{Struck, classify, in_grace_until, orphaned, strike};
 
 use super::gathering::Gathered;
 

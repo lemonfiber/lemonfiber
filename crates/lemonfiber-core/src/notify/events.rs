@@ -10,8 +10,8 @@ use serde::{Deserialize, Serialize};
 use crate::alert::{Named, Outside};
 use crate::app::Ctx;
 use crate::config::paths::NOTIFY_EVENTS;
-use crate::error::codes::notify::EVENTS_REFUSED;
 use crate::error::Severity;
+use crate::error::codes::notify::EVENTS_REFUSED;
 use crate::error::{Problem, Remedy, State};
 use crate::ports::digest::sha256;
 
@@ -25,8 +25,8 @@ pub(crate) struct Keyed {
 
 pub use crate::ports::service::{Event, Happened};
 
-pub(crate) use reached::{address, served, Told};
 pub use reached::{HOST, PATH};
+pub(crate) use reached::{Told, address, served};
 
 /// Each contract whose `events` operation has a filler tell the core what happened, as its
 /// capability and major.

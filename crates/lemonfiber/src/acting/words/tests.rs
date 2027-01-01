@@ -1,13 +1,13 @@
-use super::{footer, pane, staying_for, surface, Asked, Offer, Open, Stage};
+use super::{Asked, Offer, Open, Stage, footer, pane, staying_for, surface};
+use crate::acting::Press;
 use crate::acting::chooser::Chooser;
-use crate::acting::disturbing::{under, Widening, DIAGNOSIS};
+use crate::acting::disturbing::{DIAGNOSIS, Widening, under};
 use crate::acting::errand::{self, Errand, Given};
 use crate::acting::mending::{self, Mending};
 use crate::acting::narrowing::Subject;
 use crate::acting::offer::{Choice, Taken};
 use crate::acting::question::{Narrows, Needed, Question, Wants};
 use crate::acting::reading::Reading;
-use crate::acting::Press;
 use lemonfiber_core::app::Command;
 use ratatui::text::Line;
 

@@ -26,13 +26,15 @@ fn keep(secrets: &std::path::Path, value: &str) {
         from: crate::settings::Source::Recipe,
         at: 1,
     }];
-    assert!(crate::settings::kept(
-        secrets,
-        &keeping,
-        &lemonfiber_fixtures::ports::Chance::cycling(),
-        &|_| Ok(())
-    )
-    .is_ok());
+    assert!(
+        crate::settings::kept(
+            secrets,
+            &keeping,
+            &lemonfiber_fixtures::ports::Chance::cycling(),
+            &|_| Ok(())
+        )
+        .is_ok()
+    );
 }
 
 #[test]
@@ -104,11 +106,13 @@ fn a_setting_recorded_by_a_change_is_cleared_when_it_goes_back() {
     let dir = scratch("resettle");
     let env = dir.join(".env");
     assert!(std::fs::create_dir_all(&dir).is_ok());
-    assert!(std::fs::write(
-        dir.join("settings.json"),
-        r#"{"schema":1,"written_by":"","values":{"komga:mode":"fast"}}"#
-    )
-    .is_ok());
+    assert!(
+        std::fs::write(
+            dir.join("settings.json"),
+            r#"{"schema":1,"written_by":"","values":{"komga:mode":"fast"}}"#
+        )
+        .is_ok()
+    );
     let resettle = Undo {
         target: "komga:mode".to_owned(),
         action: Action::Resettle {
@@ -128,11 +132,13 @@ fn a_setting_chosen_since_is_left_and_named() {
     let dir = scratch("resettle-theirs");
     let env = dir.join(".env");
     assert!(std::fs::create_dir_all(&dir).is_ok());
-    assert!(std::fs::write(
-        dir.join("settings.json"),
-        r#"{"schema":1,"written_by":"","values":{"komga:mode":"theirs"}}"#
-    )
-    .is_ok());
+    assert!(
+        std::fs::write(
+            dir.join("settings.json"),
+            r#"{"schema":1,"written_by":"","values":{"komga:mode":"theirs"}}"#
+        )
+        .is_ok()
+    );
     let resettle = Undo {
         target: "komga:mode".to_owned(),
         action: Action::Resettle {

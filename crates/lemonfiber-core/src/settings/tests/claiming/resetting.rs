@@ -5,8 +5,8 @@
 
 use lemonfiber_fixtures::http::{Answer, Fake};
 
-use super::{answering, asked_at, claiming_from, stopped_the_part, Machine, CLAIM, OWNER, READY};
-use crate::app::{dispatch, Command, Outcome};
+use super::{CLAIM, Machine, OWNER, READY, answering, asked_at, claiming_from, stopped_the_part};
+use crate::app::{Command, Outcome, dispatch};
 use crate::error::codes::stack::RESET_MOVED;
 use crate::seed::State;
 

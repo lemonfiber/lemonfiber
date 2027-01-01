@@ -2,7 +2,7 @@
 //! the guards.
 
 use super::*;
-use crate::plugin::first_party::{holds, EMBEDDED};
+use crate::plugin::first_party::{EMBEDDED, holds};
 use crate::test_support::aged;
 
 /// A machine with both guards installed, each at a copy an earlier release shipped.

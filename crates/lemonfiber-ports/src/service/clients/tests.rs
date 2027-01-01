@@ -44,14 +44,18 @@ fn an_empty_queue_is_a_working_stack_with_nothing_to_do() {
     // is a `Failure`. Rendering the two alike is how an operator comes to
     // believe a service is idle when it is unreachable.
     assert!(Queue::default().is_empty());
-    assert!(!Queue {
-        total: 1,
-        items: Vec::new()
-    }
-    .is_empty());
-    assert!(!Queue {
-        total: 0,
-        items: vec![item("a", "ok")]
-    }
-    .is_empty());
+    assert!(
+        !Queue {
+            total: 1,
+            items: Vec::new()
+        }
+        .is_empty()
+    );
+    assert!(
+        !Queue {
+            total: 0,
+            items: vec![item("a", "ok")]
+        }
+        .is_empty()
+    );
 }

@@ -7,13 +7,13 @@ use lemonfiber_contract::capabilities::{invite::decline, request::gate};
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::proving::Proving;
 
-use crate::app::plugins::Asked;
 use crate::app::Ctx;
+use crate::app::plugins::Asked;
 use crate::instant::Instant;
 use crate::journal::{Change, Kind};
 use crate::ports::docker::{Health, Lifecycle};
 use crate::test_support::adapted::Adapted;
-use crate::test_support::{a_context, a_password, a_plugin_act, env_at, guards, Reporting};
+use crate::test_support::{Reporting, a_context, a_password, a_plugin_act, env_at, guards};
 use crate::update::run::Moved;
 
 /// The request gate, the stack's own service and the plugin moving into its place.
@@ -560,9 +560,10 @@ fn a_move_that_cannot_be_journalled_is_refused() {
     homeless.settings.env_file = None;
 
     for at in [&homeless, &ctx] {
-        assert!(gate
-            .as_ref()
-            .is_some_and(|gate| super::journalled(at, &stack, gate).is_err()));
+        assert!(
+            gate.as_ref()
+                .is_some_and(|gate| super::journalled(at, &stack, gate).is_err())
+        );
     }
     let other = crate::test_support::an_installed("komga", Vec::new());
     assert!(super::journalled(&homeless, &stack, &other).is_ok());

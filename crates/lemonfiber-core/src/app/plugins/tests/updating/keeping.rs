@@ -5,15 +5,15 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use lemonfiber_fixtures::support::{refused as engine_refused, spoke, Keyed, Recording, Reporting};
+use lemonfiber_fixtures::support::{Keyed, Recording, Reporting, refused as engine_refused, spoke};
 
 use super::super::{
-    answering, counted, document, installing, journalled, next, on, project_of, proving, refusal,
-    refused, removing, report, source, stack_of, update, updating, PROVING, REPINNED,
+    PROVING, REPINNED, answering, counted, document, installing, journalled, next, on, project_of,
+    proving, refusal, refused, removing, report, source, stack_of, update, updating,
 };
-use crate::app::fixtures::{archiving, FakeArchive};
-use crate::app::plugins::aside::{self, Aside};
 use crate::app::Ctx;
+use crate::app::fixtures::{FakeArchive, archiving};
+use crate::app::plugins::aside::{self, Aside};
 use crate::archive::Fault;
 use crate::journal::Kind;
 use crate::ports::docker::{Health, Lifecycle};
@@ -155,9 +155,10 @@ async fn an_update_that_holds_keeps_the_version_it_replaced_with_its_data() {
         .iter()
         .find(|change| matches!(change.kind, Kind::Updated { .. }));
     assert_eq!(moved.map(|one| one.at), aside.map(|one| one.stamp));
-    assert!(runs
-        .iter()
-        .any(|change| moved.is_some_and(|one| one.at > change.at)));
+    assert!(
+        runs.iter()
+            .any(|change| moved.is_some_and(|one| one.at > change.at))
+    );
 }
 
 #[cfg(unix)]

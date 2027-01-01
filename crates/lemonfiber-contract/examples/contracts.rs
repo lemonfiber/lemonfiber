@@ -6,7 +6,7 @@
 
 use std::path::Path;
 
-use lemonfiber_contract::documents::{files, DIRECTORY};
+use lemonfiber_contract::documents::{DIRECTORY, files};
 use lemonfiber_contract::released::RELEASED;
 
 fn main() {

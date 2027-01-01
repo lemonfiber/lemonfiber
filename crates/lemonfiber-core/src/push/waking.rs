@@ -5,11 +5,11 @@ use std::collections::BTreeSet;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine as _;
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 
-use super::run::{said_as, waiting_at, GONE, HELD_FOR, MOST_OWED, WAITED_FOR};
-use super::{sealing, vapid, Kept, Record, Said, Saying};
+use super::run::{GONE, HELD_FOR, MOST_OWED, WAITED_FOR, said_as, waiting_at};
+use super::{Kept, Record, Said, Saying, sealing, vapid};
 use crate::alert::{Alert, Named, Outside};
 use crate::app::Ctx;
 use crate::model::DeliveryOutcome;

@@ -1,7 +1,7 @@
-use super::{catalogue, files, names, pin, refused, PART, REVISION, TABLES};
+use super::{PART, REVISION, TABLES, catalogue, files, names, pin, refused};
 use std::fmt::Write as _;
 
-use crate::{hex, read, tree_digest, Stage};
+use crate::{Stage, hex, read, tree_digest};
 
 /// The `[[offered]]` pin of [`PART`] with its files, its fields replaced by `fields` and
 /// each of `dropped` left out.

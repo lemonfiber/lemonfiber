@@ -22,22 +22,22 @@ use lemonfiber_manifest::container::{Container, Reached};
 use serde::Deserialize;
 
 use crate::conforming::nonconforming;
-use crate::{is_compatible, Failure, SUPPORTED_SCHEMA_VERSIONS};
+use crate::{Failure, SUPPORTED_SCHEMA_VERSIONS, is_compatible};
 
 pub use asking::Ask;
 pub use built::BuiltOn;
 pub use criticality::Criticality;
 pub use evidence::{
-    Claim, ClaimProbe, Contribution, Declaration, Declared, Expect, Expected, ExpectedKind, Proof,
-    Request, Run, LONGEST_ARG, MOST_ARGS, NAMED_HEADERS, RUN_TIMEOUT,
+    Claim, ClaimProbe, Contribution, Declaration, Declared, Expect, Expected, ExpectedKind,
+    LONGEST_ARG, MOST_ARGS, NAMED_HEADERS, Proof, RUN_TIMEOUT, Request, Run,
 };
 pub use health::{Health, HealthKind};
 pub use lemonfiber_manifest::container::{Secret, Shape};
 pub use lemonfiber_manifest::schedule::Schedule;
 pub use reach::Reach;
 pub use recipe::{
-    Capture, Condition, Input, On, Origin, Pair, Recipe, Retry, Step, StepCall, ALL_WAITING,
-    CALL_DEADLINE, HEADER, LARGEST_ANSWER, LONGEST_WAIT, MOST_RETRIES, RUN,
+    ALL_WAITING, CALL_DEADLINE, Capture, Condition, HEADER, Input, LARGEST_ANSWER, LONGEST_WAIT,
+    MOST_RETRIES, On, Origin, Pair, RUN, Recipe, Retry, Step, StepCall,
 };
 
 /// A whole plugin manifest.

@@ -6,9 +6,9 @@ use lemonfiber_fixtures::scratch::Scratch;
 use super::{Settings, Surroundings};
 use crate::config::paths::Paths;
 use crate::config::{
-    Resending, EXPLANATIONS_KEY, IDEMPOTENCY_KEYS_KEY, IDEMPOTENCY_MINUTES_KEY, PROJECT_KEY,
+    EXPLANATIONS_KEY, IDEMPOTENCY_KEYS_KEY, IDEMPOTENCY_MINUTES_KEY, PROJECT_KEY, Resending,
 };
-use crate::platform::{engine_is_desktop, Environment, HOST_OS};
+use crate::platform::{Environment, HOST_OS, engine_is_desktop};
 use crate::ports::docker::Target;
 use crate::test_support::a_context;
 

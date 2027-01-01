@@ -2,9 +2,9 @@ use std::fs::{File, OpenOptions};
 use std::path::PathBuf;
 
 use super::{
-    changed, directory, numbered, owned, owner_only, plain_files, private_directory, same_file,
-    set_mode, set_mode_at, sync_directory, unfollowed_unwaiting, volume, write_owner_only,
-    OWNER_DIRECTORY, OWNER_FILE, PERMISSION_BITS, SHARED_FILE,
+    OWNER_DIRECTORY, OWNER_FILE, PERMISSION_BITS, SHARED_FILE, changed, directory, numbered, owned,
+    owner_only, plain_files, private_directory, same_file, set_mode, set_mode_at, sync_directory,
+    unfollowed_unwaiting, volume, write_owner_only,
 };
 use crate::scratch::Scratch;
 
@@ -155,12 +155,16 @@ fn a_link_is_made_to_a_directory_and_an_open_through_one_is_refused() {
 
     assert!(link.join("held").is_file());
     assert!(std::fs::symlink_metadata(&link).is_ok_and(|found| found.is_symlink()));
-    assert!(unfollowed_unwaiting(OpenOptions::new().read(true))
-        .open(&file_link)
-        .is_err());
-    assert!(super::unfollowed(OpenOptions::new().read(true))
-        .open(&file_link)
-        .is_err());
+    assert!(
+        unfollowed_unwaiting(OpenOptions::new().read(true))
+            .open(&file_link)
+            .is_err()
+    );
+    assert!(
+        super::unfollowed(OpenOptions::new().read(true))
+            .open(&file_link)
+            .is_err()
+    );
 }
 
 #[cfg(unix)]

@@ -2,8 +2,8 @@
 //! says of a refusal once it had.
 
 use std::fs;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use lemonfiber_core::archive::{Fault, Reader, Ready};
 use lemonfiber_core::backup::{self, Grounds, Scope};

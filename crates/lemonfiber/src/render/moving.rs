@@ -1,7 +1,7 @@
 //! A move in place on offer, named wherever a run would start or update the stack.
 
-use lemonfiber_core::app::plugins::MoveOffered;
 use lemonfiber_core::app::InstallOffered;
+use lemonfiber_core::app::plugins::MoveOffered;
 use lemonfiber_core::model::LifecycleReport;
 use lemonfiber_core::update::run::Moved;
 use lemonfiber_words::text::plain;

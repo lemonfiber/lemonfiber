@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use lemonfiber_core::app::{dispatch, Command, Outcome};
+use lemonfiber_core::app::{Command, Outcome, dispatch};
 use lemonfiber_core::config::Settings;
 use lemonfiber_core::ports::digest::sha256;
 use lemonfiber_core::ports::service::{Endpoint, Gated, MediaServerLink, RegisteredTarget, Target};
@@ -11,7 +11,7 @@ use lemonfiber_core::stack::Source;
 use lemonfiber_fixtures::http::Fake;
 use lemonfiber_fixtures::support::FixedRandom;
 use lemonfiber_testing::curators::TELEVISION;
-use lemonfiber_testing::guards::{with_gate, Gate, GATE};
+use lemonfiber_testing::guards::{GATE, Gate, with_gate};
 use lemonfiber_testing::media;
 use lemonfiber_testing::requests::{self, REQUESTS};
 

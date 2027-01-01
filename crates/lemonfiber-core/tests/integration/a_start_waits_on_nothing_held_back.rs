@@ -12,17 +12,17 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use lemonfiber_core::app::{dispatch, Command, Ctx, Outcome};
+use lemonfiber_core::app::{Command, Ctx, Outcome, dispatch};
 use lemonfiber_core::config::{Protocols, Settings};
 use lemonfiber_core::error::codes::stack::SERVICE_WAITING;
 use lemonfiber_core::model::Wanted;
-use lemonfiber_core::ports::docker::{Health, Lifecycle};
 use lemonfiber_core::ports::Narrator;
+use lemonfiber_core::ports::docker::{Health, Lifecycle};
 use lemonfiber_core::stack::closure::resolve;
 use lemonfiber_fixtures::files::Files;
 use lemonfiber_fixtures::heard::Heard;
 use lemonfiber_fixtures::ports::Following;
-use lemonfiber_fixtures::support::{spoke, Keyed, Reporting};
+use lemonfiber_fixtures::support::{Keyed, Reporting, spoke};
 use lemonfiber_manifest::Manifest;
 
 /// The form running the download clients, among them the tunnel, which waits for the

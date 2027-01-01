@@ -3,10 +3,10 @@
 
 use async_trait::async_trait;
 
-use super::storage::{writable, MAPPED_AWAY};
+use super::storage::{MAPPED_AWAY, writable};
 use super::{Category, Check, Finding, Reported, Verdict};
-use crate::app::project::Stranded;
 use crate::app::Ctx;
+use crate::app::project::Stranded;
 use crate::error::codes::storage::FILES_OUT_OF_REACH;
 use crate::error::{Problem, Remedy};
 

@@ -6,9 +6,9 @@
 use std::sync::Mutex;
 
 use lemonfiber_core::ports::service::{Credential, Protocol};
-use lemonfiber_core::seed::{wire_media_server_admin, wire_request_identity, Carried, Left, State};
+use lemonfiber_core::seed::{Carried, Left, State, wire_media_server_admin, wire_request_identity};
 use lemonfiber_fixtures::identity::{
-    Configure, Create, Init, MediaSetup, RequestSetup, Startup, NO_OWNER,
+    Configure, Create, Init, MediaSetup, NO_OWNER, RequestSetup, Startup,
 };
 
 /// Run the identity driver, returning the resulting state and the password it

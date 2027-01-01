@@ -105,7 +105,9 @@ pub(crate) fn not_reached(
     let detail = format!("{said} — after {}", waited(elapsed));
     Validation::Unreachable {
         detail: if network {
-            format!("{detail}. Nothing on this machine can reach anything, so this says nothing about the credential itself: every one will fail the same way until the network is back")
+            format!(
+                "{detail}. Nothing on this machine can reach anything, so this says nothing about the credential itself: every one will fail the same way until the network is back"
+            )
         } else {
             detail
         },

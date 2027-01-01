@@ -1,7 +1,7 @@
 //! The keys a phone gives when it asks to be woken.
 
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine as _;
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 
 /// The P-256 base point, uncompressed.
 const BASE_POINT: [u8; 65] = [

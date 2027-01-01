@@ -1,8 +1,8 @@
 use std::time::Duration;
 
-use axum::http::{header, StatusCode};
-use axum::routing::get;
 use axum::Router;
+use axum::http::{StatusCode, header};
+use axum::routing::get;
 
 use super::fake::{tls, tls12};
 use super::{client, is_pin, presented, presents, sha256};
@@ -50,11 +50,13 @@ async fn a_service_presenting_a_pinned_certificate_is_reached_and_any_other_is_r
     let other = client(&["0".repeat(64)], None);
     assert!(other.is_some());
     if let Some(other) = other {
-        assert!(other
-            .get(served.base.as_url().clone())
-            .send()
-            .await
-            .is_err());
+        assert!(
+            other
+                .get(served.base.as_url().clone())
+                .send()
+                .await
+                .is_err()
+        );
     }
     assert!(client(&[], Some(WITHIN)).is_none());
 }

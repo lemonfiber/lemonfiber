@@ -1,6 +1,6 @@
 use base64::Engine as _;
 
-use super::{Place, PAGES_AT_MOST, SHOWN_AT_MOST};
+use super::{PAGES_AT_MOST, Place, SHOWN_AT_MOST};
 
 /// The code a place is refused with, or nothing where it reads.
 fn refused(after: &str) -> Option<String> {

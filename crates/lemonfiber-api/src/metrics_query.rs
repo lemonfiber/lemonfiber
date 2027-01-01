@@ -9,12 +9,12 @@
 //! **Asked either way Prometheus is.** A renderer asks with its parameters in the address, or
 //! posts them as a form where Prometheus takes one; `Told` reads both the same way.
 
-use axum::extract::{FromRequest, Request, State};
-use axum::http::{header, HeaderMap, Method, StatusCode, Uri};
-use axum::response::{IntoResponse, Response};
 use axum::Extension;
+use axum::extract::{FromRequest, Request, State};
+use axum::http::{HeaderMap, Method, StatusCode, Uri, header};
+use axum::response::{IntoResponse, Response};
 use lemonfiber_core::app::admitting::Arrived;
-use lemonfiber_core::app::{dispatch, Command, Ctx, Outcome, Surfacing};
+use lemonfiber_core::app::{Command, Ctx, Outcome, Surfacing, dispatch};
 use lemonfiber_core::metrics_query::{Asked, Asking, Parameters};
 
 use crate::notify_events::BEARER;

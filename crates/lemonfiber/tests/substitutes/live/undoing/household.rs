@@ -6,11 +6,11 @@
 use std::path::Path;
 
 use super::super::core::Core;
-use super::super::door::{settled, Behind};
+use super::super::door::{Behind, settled};
 use super::super::invited::link;
 use super::super::starting::started_with;
-use super::super::{applied, bridged, step, waited, Substitution, IDENTIFIES, MEMBER};
-use super::{held_to, running, updated, NOTHING_FETCHED, RUNS_WITHIN};
+use super::super::{IDENTIFIES, MEMBER, Substitution, applied, bridged, step, waited};
+use super::{NOTHING_FETCHED, RUNS_WITHIN, held_to, running, updated};
 use crate::SERVES;
 
 /// The variable naming the checkout of the plugin at the earlier release.

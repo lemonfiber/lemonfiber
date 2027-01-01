@@ -18,7 +18,7 @@ use futures_util::future::BoxFuture;
 use serde::{Deserialize, Serialize};
 
 use crate::app::putting_back::{Left, Reversal};
-use crate::app::{record, Ctx};
+use crate::app::{Ctx, record};
 use crate::config::store::{self, Failure};
 use crate::error::Problem;
 use crate::instant::Instant;
@@ -37,14 +37,14 @@ mod withdrawing;
 
 pub(super) use departing::{forgotten, leaving};
 pub(crate) use expiring::swept;
-pub(crate) use mending::{halfway, mended, mended_under, unmended, Unmended};
+pub(crate) use mending::{Unmended, halfway, mended, mended_under, unmended};
 pub use overtaken::SetAside;
 pub(crate) use overtaken::{left_aside, overtaken, still_kept};
 pub(super) use refused::unkept;
 pub(super) use returning::{
-    captured_since, earlier, given_back, one_change_away, only_held_in_data, readable, Returning,
+    Returning, captured_since, earlier, given_back, one_change_away, only_held_in_data, readable,
 };
-pub(super) use since::{came_on, taken_back, Since};
+pub(super) use since::{Since, came_on, taken_back};
 pub(super) use withdrawing::is_noted;
 pub(crate) use withdrawing::{stays, withdrawn};
 

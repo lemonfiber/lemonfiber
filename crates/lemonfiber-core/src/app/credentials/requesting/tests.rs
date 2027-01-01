@@ -4,13 +4,13 @@ use lemonfiber_contract::adapter::REQUEST_KEY_FILE;
 use lemonfiber_fixtures::http::{Answer, Fake};
 
 use super::super::tokening::tests::{
-    accepting, fillers, minted, routes, scene, scene_beside, serving, stack, taking, CURATOR_KEY,
+    CURATOR_KEY, accepting, fillers, minted, routes, scene, scene_beside, serving, stack, taking,
 };
-use super::{held, is_request_key, retired, rotate, SETTING};
+use super::{SETTING, held, is_request_key, retired, rotate};
 use crate::credential::{Held, Reach, Settled, State};
 use crate::test_support::curators::TELEVISION;
 use crate::test_support::guards::Gate;
-use crate::test_support::requests::{refusing, taken, REQUESTS};
+use crate::test_support::requests::{REQUESTS, refusing, taken};
 
 /// What is written where the gate's keys are on the curator's adapter, in the stack at
 /// `at`.
@@ -97,9 +97,10 @@ async fn a_key_the_gate_does_not_present_is_absent_and_says_what_writes_one() {
     let line = listed(&ctx, &at).await;
 
     assert_eq!(line.as_ref().map(|one| &one.state), Some(&State::Absent));
-    assert!(line
-        .and_then(|one| one.advisory)
-        .is_some_and(|said| said.contains("Run lemonfiber seed")));
+    assert!(
+        line.and_then(|one| one.advisory)
+            .is_some_and(|said| said.contains("Run lemonfiber seed"))
+    );
 }
 
 #[cfg(unix)]
@@ -130,16 +131,20 @@ async fn a_stack_without_the_gate_or_a_curator_it_routes_to_lists_nothing() {
         true,
     );
 
-    assert!(held(&ctx, &stack(false), &fillers(false, Some(&at)))
+    assert!(
+        held(&ctx, &stack(false), &fillers(false, Some(&at)))
+            .await
+            .is_empty()
+    );
+    assert!(
+        held(
+            &ctx,
+            &stack(true),
+            &crate::wiring::Fillers::holding(Vec::new())
+        )
         .await
-        .is_empty());
-    assert!(held(
-        &ctx,
-        &stack(true),
-        &crate::wiring::Fillers::holding(Vec::new())
-    )
-    .await
-    .is_empty());
+        .is_empty()
+    );
 }
 
 #[tokio::test]

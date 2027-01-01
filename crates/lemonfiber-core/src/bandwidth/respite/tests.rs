@@ -1,4 +1,4 @@
-use super::{Respite, Standing, LONGEST};
+use super::{LONGEST, Respite, Standing};
 
 /// A moment every case here reads against.
 const NOW: u64 = 1_790_812_800;

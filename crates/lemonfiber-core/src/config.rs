@@ -36,11 +36,11 @@ pub use keys::*;
 // recorded value comes to is this module's business, and moving the reading of one
 // would otherwise be a change at every call site that asks.
 pub use reading::{
-    data_root_from_env, data_root_refused, events_address_from_env, exposed_from_env,
+    PortForward, data_root_from_env, data_root_refused, events_address_from_env, exposed_from_env,
     front_door_from_env, household_domain_from_env, household_host_from_env, indexer_from_env,
     indexer_protocol_from_env, ip_echo_from_env, nfs_from_env, port_forward_from_env,
     project_from_env, provider_host_from_env, provider_login_from_env, quiet_from_env,
-    service_user_from_env, unmanaged_from_env, vpn_declined_from_env, PortForward,
+    service_user_from_env, unmanaged_from_env, vpn_declined_from_env,
 };
 pub(crate) use reading::{reads_as_off, reads_as_on};
 
@@ -56,15 +56,15 @@ pub use healing::{
     Healing, QUEUE_EVERY_MINUTES_KEY, QUEUE_GRACE_MINUTES_KEY, QUEUE_SLOW_DAYS_KEY,
     QUEUE_STRIKES_KEY,
 };
-pub use polling::{events_poll_from_env, EVENTS_POLL_KEY};
-pub use resending::{Resending, IDEMPOTENCY_KEYS_KEY, IDEMPOTENCY_MINUTES_KEY};
+pub use polling::{EVENTS_POLL_KEY, events_poll_from_env};
+pub use resending::{IDEMPOTENCY_KEYS_KEY, IDEMPOTENCY_MINUTES_KEY, Resending};
 pub use starting::Surroundings;
 
 pub use reaching::{
-    offline, Reaching, OFFLINE_KEY, REACH_APPRISE_KEY, REACH_CATALOGUE_KEY, REACH_GOTIFY_KEY,
-    REACH_GUIDES_KEY, REACH_HOUSEHOLD_KEY, REACH_INDEXER_KEY, REACH_NTFY_KEY,
-    REACH_PLUGIN_SOURCE_KEY, REACH_POSTERS_KEY, REACH_REGISTRY_KEY, REACH_UPDATES_KEY,
-    REACH_USENET_KEY, REACH_WAKING_KEY, REACH_WEBHOOK_KEY, SWITCHES,
+    OFFLINE_KEY, REACH_APPRISE_KEY, REACH_CATALOGUE_KEY, REACH_GOTIFY_KEY, REACH_GUIDES_KEY,
+    REACH_HOUSEHOLD_KEY, REACH_INDEXER_KEY, REACH_NTFY_KEY, REACH_PLUGIN_SOURCE_KEY,
+    REACH_POSTERS_KEY, REACH_REGISTRY_KEY, REACH_UPDATES_KEY, REACH_USENET_KEY, REACH_WAKING_KEY,
+    REACH_WEBHOOK_KEY, Reaching, SWITCHES, offline,
 };
 
 /// Which download protocols the operator actually has accounts for.

@@ -6,7 +6,7 @@ use lemonfiber_fixtures::scratch::Scratch;
 use super::{filling, reached};
 use crate::app::Ctx;
 use crate::ports::docker::{Health, Lifecycle};
-use crate::test_support::{a_context, a_placed, Reporting};
+use crate::test_support::{Reporting, a_context, a_placed};
 
 const ADAPTER: &str = "plex-adapter";
 
@@ -65,9 +65,11 @@ async fn an_adapter_is_asked_on_loopback_at_its_published_port_under_its_key() {
         request.as_ref().map(|request| request.url.as_str()),
         Some("http://127.0.0.1:8080/lemonfiber/adapter/v1/about")
     );
-    assert!(request.is_some_and(|request| request
-        .headers
-        .contains(&("Authorization".to_owned(), "Bearer the-key".to_owned()))));
+    assert!(request.is_some_and(|request| {
+        request
+            .headers
+            .contains(&("Authorization".to_owned(), "Bearer the-key".to_owned()))
+    }));
 }
 
 /// A machine whose engine runs the adapter publishing nothing beside `<adapter>-fence`
@@ -263,9 +265,11 @@ async fn the_service_filling_a_capability_is_asked_beside_its_configuration() {
         Err(why) => unreachable!("{why}"),
     };
     assert!(about.is_some());
-    assert!(fake.request().is_some_and(|request| request
-        .headers
-        .contains(&("Authorization".to_owned(), "Bearer the-key".to_owned()))));
+    assert!(fake.request().is_some_and(|request| {
+        request
+            .headers
+            .contains(&("Authorization".to_owned(), "Bearer the-key".to_owned()))
+    }));
 
     let unwritten = filling(&ctx, &filler(None)).await;
     assert!(
@@ -336,9 +340,10 @@ async fn an_adapter_inside_the_guard_it_fronts_is_asked_where_that_guard_publish
         Err(why) => unreachable!("{why}"),
     };
     assert!(about.is_some());
-    assert!(fake
-        .request()
-        .is_some_and(|request| request.url.starts_with("http://127.0.0.1:18998/")));
+    assert!(
+        fake.request()
+            .is_some_and(|request| request.url.starts_with("http://127.0.0.1:18998/"))
+    );
 }
 
 /// What only an update brings names the plugin to update, never the service of it that is asked.

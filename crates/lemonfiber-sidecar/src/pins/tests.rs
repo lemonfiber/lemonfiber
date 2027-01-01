@@ -1,4 +1,4 @@
-use super::{Pins, FILE};
+use super::{FILE, Pins};
 
 fn pin(digit: char) -> String {
     digit.to_string().repeat(64)

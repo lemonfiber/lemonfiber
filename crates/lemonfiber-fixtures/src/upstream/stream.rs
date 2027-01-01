@@ -3,8 +3,8 @@
 use async_trait::async_trait;
 use lemonfiber_ports::service::{Failure, Guarded, Guarding, Presented, Tried};
 
-use super::media::declared;
 use super::Upstream;
+use super::media::declared;
 
 /// The envelope a guard is applied, around the media server's declaration.
 #[must_use]

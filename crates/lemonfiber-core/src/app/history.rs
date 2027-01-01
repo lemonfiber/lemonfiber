@@ -8,9 +8,9 @@
 //! Reading only. Nothing here puts a change back.
 
 use crate::config::store::is_secret;
-use crate::journal::{horizon, Change, Kind};
+use crate::journal::{Change, Kind, horizon};
 use crate::model::{ChangeReport, HistoryReport, UndoneUpdate};
-use crate::rollback::{standing, together, Standing};
+use crate::rollback::{Standing, standing, together};
 
 use super::Ctx;
 

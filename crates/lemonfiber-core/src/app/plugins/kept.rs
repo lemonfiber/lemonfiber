@@ -9,8 +9,8 @@ use lemonfiber_bundle::MANIFEST;
 use lemonfiber_manifest::container::PICTURES;
 
 use crate::config::paths::STARTING_KEPT;
-use crate::plugin::program::{keep, Starting};
-use crate::plugin::{first_party, picture, Installed, Violation};
+use crate::plugin::program::{Starting, keep};
+use crate::plugin::{Installed, Violation, first_party, picture};
 
 use super::super::Ctx;
 

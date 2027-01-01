@@ -35,10 +35,10 @@
 //! touches anybody watching from the library, because that traffic does not go out
 //! over the line at all.
 
-use crate::error::codes::rate::{
-    LIMIT_UNREADABLE, NOTHING_MEASURED, NOTHING_TO_LIMIT, NOTHING_TO_PAUSE, NO_ZONE,
-};
 use crate::error::Code;
+use crate::error::codes::rate::{
+    LIMIT_UNREADABLE, NO_ZONE, NOTHING_MEASURED, NOTHING_TO_LIMIT, NOTHING_TO_PAUSE,
+};
 use serde::{Deserialize, Serialize};
 
 pub mod cap;
@@ -50,7 +50,7 @@ pub mod respite;
 pub mod rhythm;
 pub(crate) mod run;
 
-pub use cap::{Cap, Metered, Reached, WhenExceeded, CRAWL};
+pub use cap::{CRAWL, Cap, Metered, Reached, WhenExceeded};
 pub use capacity::Capacity;
 pub use holding::{Answer, Held, Holding, Pulling, Verdict};
 pub use limit::{Limit, Resolved};
@@ -70,8 +70,7 @@ pub use rhythm::{Period, Rhythm, Wall};
 /// *letting a download go* takes away, which is a ratio already earned, and this is
 /// what a limit does to the ratio still being earned. Saying either in the other's
 /// place would be telling somebody they were about to lose something they were not.
-pub(crate) const SLOWED_SEEDING: &str =
-    "A limit on the upload slows what you give back. On a private tracker the ratio \
+pub(crate) const SLOWED_SEEDING: &str = "A limit on the upload slows what you give back. On a private tracker the ratio \
      you are earning is what your account is kept on, so a limit that runs for weeks \
      can cost standing you cannot buy back. Throttling is offered rather than \
      stopping for exactly this reason: a slow seed still counts and a stopped one \

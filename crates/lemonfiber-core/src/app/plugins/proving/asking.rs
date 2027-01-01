@@ -1,7 +1,7 @@
 //! A request proof asked of a service at the port the engine publishes it on.
 
-use crate::plugin::judging::{judge, live, method};
 use crate::plugin::Verdict;
+use crate::plugin::judging::{judge, live, method};
 use crate::ports::http::Request;
 
 use super::super::super::Ctx;
@@ -50,7 +50,7 @@ pub(crate) async fn answering(
             Err(unreachable) if ctx.seams.clock.now() >= deadline => {
                 return Verdict::Unproven {
                     why: format!("{} did not answer: {}", unreachable.url, unreachable.reason),
-                }
+                };
             }
             Err(_) => tokio::time::sleep(POLL).await,
         }

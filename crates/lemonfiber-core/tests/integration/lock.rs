@@ -19,13 +19,13 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use lemonfiber_core::app::{claimed, dispatch, released, Command, Ctx};
+use lemonfiber_core::app::{Command, Ctx, claimed, dispatch, released};
 use lemonfiber_core::config::Settings;
 use lemonfiber_core::error::codes::life::UNCLAIMABLE;
+use lemonfiber_core::ports::Narrator;
 use lemonfiber_core::ports::filesystem::FileSystem;
 use lemonfiber_core::ports::machine::Running;
 use lemonfiber_core::ports::time::Clock;
-use lemonfiber_core::ports::Narrator;
 use lemonfiber_fixtures::heard::Heard;
 use lemonfiber_fixtures::machine::Living;
 use lemonfiber_fixtures::ports::Stopped;
@@ -569,9 +569,11 @@ async fn a_holder_nobody_can_vouch_for_is_waited_on() {
         .await;
     let heard = Arc::new(Heard::default());
     let unanswered = Living::saying(&[None]);
-    assert!(claimed(&ctx_asking(&files, &heard, &unanswered), "down")
-        .await
-        .is_err());
+    assert!(
+        claimed(&ctx_asking(&files, &heard, &unanswered), "down")
+            .await
+            .is_err()
+    );
 
     files
         .write(

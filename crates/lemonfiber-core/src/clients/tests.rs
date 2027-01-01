@@ -1,10 +1,10 @@
 use super::{
-    guidance, Straining, Support, A_LIGHTER_PRESET, DEVICES, NOTHING_IS_INSTALLED, ONLY_AT_HOME,
-    PLAYBACK_WILL_STRUGGLE, TROUBLE,
+    A_LIGHTER_PRESET, DEVICES, NOTHING_IS_INSTALLED, ONLY_AT_HOME, PLAYBACK_WILL_STRUGGLE,
+    Straining, Support, TROUBLE, guidance,
 };
 use crate::platform::Environment;
 use crate::quality::Preset;
-use crate::transcoding::{warn_before_confirming, Playback};
+use crate::transcoding::{Playback, warn_before_confirming};
 use crate::wizard::Library;
 
 /// Every cause says how to tell it from the others under its symptom.

@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use super::{broken, Choice, Reading};
+use super::{Choice, Reading, broken};
 use crate::container::values::{Constant, Secret, Value};
 
 /// An environment read from TOML.
@@ -69,9 +69,11 @@ needs = { "gluetun:vpn-type" = ["openvpn"] }
             vec!["private internet access".to_owned()]
         ]
     );
-    assert!(provider.one_of.iter().flatten().any(|choice| choice
-        .needs()
-        .is_some_and(|needs| needs.contains_key("gluetun:vpn-type"))));
+    assert!(provider.one_of.iter().flatten().any(|choice| {
+        choice
+            .needs()
+            .is_some_and(|needs| needs.contains_key("gluetun:vpn-type"))
+    }));
     assert!(matches!(
         provider.one_of.as_deref().and_then(<[Choice]>::first),
         Some(Choice::Always(_))
@@ -274,10 +276,12 @@ VPN_SERVICE_PROVIDER = { setting = "gluetun:provider", default = "mullvad", one_
         unreachable!("the provider is a setting");
     };
     let airvpn = provider.one_of.iter().flatten().nth(1);
-    assert!(airvpn.is_some_and(|choice| choice
-        .needs()
-        .is_some_and(|needs| needs.contains_key("gluetun:vpn-type"))
-        && choice.description() == Some("WireGuard only.")));
+    assert!(airvpn.is_some_and(|choice| {
+        choice
+            .needs()
+            .is_some_and(|needs| needs.contains_key("gluetun:vpn-type"))
+            && choice.description() == Some("WireGuard only.")
+    }));
 }
 
 #[test]

@@ -39,23 +39,22 @@ use findings::{
     unreachable_engine,
 };
 pub use forwarding::{Answer, Forwarding};
-use leak::{labelled, Reach};
+use leak::{Reach, labelled};
 use pair::torrent_client;
-pub(crate) use pair::{resolve_pair, Pair};
+pub(crate) use pair::{Pair, resolve_pair};
 pub use port_forward::Grant;
 use probe::{addresses, exit_country, find, public_address};
 
 pub use crate::error::codes::vpn::CLIENT_ISOLATED;
 pub use crate::error::codes::vpn::KILLSWITCH_LEAKS;
-pub(crate) use reading::{read_vpn, Told, VpnReading};
-pub use up::{Guard, Up, CHECK as TUNNEL_UP};
+pub(crate) use reading::{Told, VpnReading, read_vpn};
+pub use up::{CHECK as TUNNEL_UP, Guard, Up};
 
 /// Why the port-forward check does not apply when the switch is off.
 const NOT_ENABLED: &str = "port forwarding is not enabled, so there is no forwarded port to verify";
 
 /// Why no check of a tunnel applies where the operator chose torrents without a VPN.
-pub(crate) const NOT_CONFIGURED: &str =
-    "no VPN is configured: torrents run without one, as chosen at \
+pub(crate) const NOT_CONFIGURED: &str = "no VPN is configured: torrents run without one, as chosen at \
      setup, so every peer sees this connection's own address";
 
 /// The VPN leak check: compare the client's egress against the tunnel's.

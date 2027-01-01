@@ -3,11 +3,11 @@
 use std::process::ExitCode;
 use std::sync::Arc;
 
-use lemonfiber_core::companion::served::{last, Served};
+use lemonfiber_core::companion::served::{Served, last};
 use lemonfiber_core::config::Settings;
 use lemonfiber_fixtures::ports::Idle;
 
-use super::{a_directory, enough, running, started, Asked};
+use super::{Asked, a_directory, enough, running, started};
 
 /// A port nothing holds at the moment of asking, named so a run can be asked for it.
 async fn a_free_port() -> Option<u16> {

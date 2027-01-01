@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use super::{unreachable, Dialer};
+use super::{Dialer, unreachable};
 use lemonfiber_ports::nntp::{Endpoint, Nntp};
 
 /// The behaviour of this adapter is proven from the core's `tests/integration/nntp.rs`,
@@ -20,10 +20,12 @@ async fn a_dialer_reports_a_provider_it_cannot_reach() {
     };
     assert!(Dialer::new().converse(&nowhere, &[]).await.is_err());
     assert!(Dialer::default().converse(&nowhere, &[]).await.is_err());
-    assert!(Dialer::with_budget(Duration::from_millis(50))
-        .converse(&nowhere, &[])
-        .await
-        .is_err());
+    assert!(
+        Dialer::with_budget(Duration::from_millis(50))
+            .converse(&nowhere, &[])
+            .await
+            .is_err()
+    );
 }
 
 #[tokio::test]

@@ -6,12 +6,16 @@ use lemonfiber_core::model::{
 
 #[test]
 fn a_preset_choice_warns_only_where_this_machine_would_transcode() {
-    assert!(preset_choice(&preset(true))
-        .text()
-        .contains("transcode this in software"));
-    assert!(!preset_choice(&preset(false))
-        .text()
-        .contains("transcode this in software"));
+    assert!(
+        preset_choice(&preset(true))
+            .text()
+            .contains("transcode this in software")
+    );
+    assert!(
+        !preset_choice(&preset(false))
+            .text()
+            .contains("transcode this in software")
+    );
 }
 
 #[test]

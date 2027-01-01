@@ -19,7 +19,7 @@ use std::sync::Arc;
 use common::stack::project;
 
 use crate::common;
-use lemonfiber_core::app::{dispatch, Command, Ctx, Outcome};
+use lemonfiber_core::app::{Command, Ctx, Outcome, dispatch};
 use lemonfiber_core::config::{Protocols, Settings};
 use lemonfiber_core::model::{FrontDoorReport, LifecycleReport};
 use lemonfiber_core::ports::docker::{Health, Lifecycle};
@@ -27,7 +27,7 @@ use lemonfiber_core::stack::Source;
 use lemonfiber_fixtures::files::Files;
 use lemonfiber_fixtures::ports::{Bound, Renamed};
 use lemonfiber_fixtures::pulled::Pulled;
-use lemonfiber_fixtures::support::{refused, spoke, Keyed, Reporting};
+use lemonfiber_fixtures::support::{Keyed, Reporting, refused, spoke};
 use lemonfiber_ports::network::Site;
 
 /// A context over the stack this repository carries, asking the given seam what this

@@ -5,7 +5,7 @@ use lemonfiber_fixtures::http::Fake as Transport;
 use super::*;
 use crate::model::StuckReport;
 use crate::ports::service::ReleaseProbe;
-use crate::test_support::curators::{told, MUSIC};
+use crate::test_support::curators::{MUSIC, told};
 
 /// The id the music curator names the album by, as `DroppedNeedle` names one.
 const ALBUM: &str = "5f0c3b8e-7a51-4d1e-9a52-0c3f1b2d6e7a";

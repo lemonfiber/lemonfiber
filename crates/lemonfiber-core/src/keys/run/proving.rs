@@ -4,9 +4,9 @@
 
 use std::net::IpAddr;
 
-use crate::app::admitting::{proves_the_member, proves_the_operator, Door, PASSWORD};
 use crate::app::Ctx;
-use crate::device_keys::assertion::{asserted, Assertion, Unasserted};
+use crate::app::admitting::{Door, PASSWORD, proves_the_member, proves_the_operator};
+use crate::device_keys::assertion::{Assertion, Unasserted, asserted};
 use crate::device_keys::attestation::webauthn::Console;
 use crate::device_keys::proof::Mint;
 use crate::device_keys::run::{

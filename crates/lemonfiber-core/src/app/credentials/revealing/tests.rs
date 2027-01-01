@@ -1,7 +1,7 @@
 use super::reveal;
 use crate::app::targets::record_secret;
 use crate::config::Settings;
-use crate::credential::{Held, Origin, State, REVEALED, SHOULDER};
+use crate::credential::{Held, Origin, REVEALED, SHOULDER, State};
 use crate::test_support::a_context;
 
 /// Reached through no filler: the lines these tests name are none a filler holds.
@@ -128,13 +128,15 @@ async fn a_plugins_secret_the_store_holds_is_printed_and_one_it_does_not_is_not(
         from: crate::settings::Source::Recipe,
         at: 1,
     }];
-    assert!(crate::settings::kept(
-        &at,
-        &keeping,
-        &lemonfiber_fixtures::ports::Chance::cycling(),
-        &|_| Ok(())
-    )
-    .is_ok());
+    assert!(
+        crate::settings::kept(
+            &at,
+            &keeping,
+            &lemonfiber_fixtures::ports::Chance::cycling(),
+            &|_| Ok(())
+        )
+        .is_ok()
+    );
     let plugin = |setting: &str, state: State| Held {
         name: "comics token".to_owned(),
         setting: setting.to_owned(),

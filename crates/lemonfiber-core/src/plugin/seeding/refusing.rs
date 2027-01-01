@@ -7,7 +7,7 @@ use std::path::Path;
 use lemonfiber_plugin::seeding::MOST_PLACEHOLDERS;
 use lemonfiber_plugin::{Manifest, Violation};
 
-use super::{shipped, Shipped};
+use super::{Shipped, shipped};
 use crate::plugin::stating::placeholding;
 
 /// Everything refused of the starting files the source at `root` ships for the services of

@@ -13,8 +13,8 @@ use futures_util::future::BoxFuture;
 use crate::plugin::{Installed, Placed};
 use crate::ports::docker::Lifecycle;
 
-use super::super::putting_back::Left;
 use super::super::Ctx;
+use super::super::putting_back::Left;
 use super::moving_in::Ran;
 
 /// Start each stack service `would` was moving in place of that has run on this machine

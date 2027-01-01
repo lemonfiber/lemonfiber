@@ -3,17 +3,17 @@
 //! The code comes first, because the operator is holding the phone: everything under it
 //! is what to check and what to know, and none of it has to be read to pair.
 
+use lemonfiber_core::PRODUCT;
+use lemonfiber_core::app::Outcome;
 use lemonfiber_core::app::standing::StackStanding;
 use lemonfiber_core::app::surfacing::Answer;
-use lemonfiber_core::app::Outcome;
 use lemonfiber_core::companion::served::ServedReport;
-use lemonfiber_core::companion::{Pairing, Replacement, LASTS};
+use lemonfiber_core::companion::{LASTS, Pairing, Replacement};
 use lemonfiber_core::notify::events::Heard;
 use lemonfiber_core::screening::Untuned;
-use lemonfiber_core::PRODUCT;
 use lemonfiber_error::plural::s;
 
-use super::{qr, Lines};
+use super::{Lines, qr};
 
 /// What an operator is shown to pair a phone, or the certificate a phone pins.
 pub(super) fn paired(outcome: &Outcome) -> Lines {
@@ -157,11 +157,7 @@ pub(super) fn served(report: &ServedReport) -> Lines {
 
 /// What follows a text that was cut, being too long to show: an ellipsis, or nothing.
 const fn cut(was: bool) -> &'static str {
-    if was {
-        "…"
-    } else {
-        ""
-    }
+    if was { "…" } else { "" }
 }
 
 /// What follows a list of names some of which were left out: how many, or nothing.
@@ -239,11 +235,7 @@ fn untuned(report: Untuned) -> Lines {
 
 /// Yes or no, as a line says it.
 const fn said(holds: bool) -> &'static str {
-    if holds {
-        "yes"
-    } else {
-        "no"
-    }
+    if holds { "yes" } else { "no" }
 }
 
 #[cfg(test)]

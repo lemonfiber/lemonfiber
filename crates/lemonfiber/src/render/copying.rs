@@ -4,8 +4,8 @@ use lemonfiber_core::app::Outcome;
 use lemonfiber_core::copying::{Copying, State, What};
 use lemonfiber_words::bytes::{a_second, humanize};
 
-use super::archive::{copied_name, restoration};
 use super::Lines;
+use super::archive::{copied_name, restoration};
 
 /// What a restore put back or would, or the copy running now.
 pub(super) fn copied(outcome: &Outcome) -> Lines {

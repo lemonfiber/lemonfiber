@@ -1,4 +1,4 @@
-use crate::refusing::tests::{names, said, without, INSTALLABLE};
+use crate::refusing::tests::{INSTALLABLE, names, said, without};
 use crate::schema::Expect;
 use crate::vocabulary::Constraint;
 

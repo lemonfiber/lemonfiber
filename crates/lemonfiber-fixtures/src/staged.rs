@@ -13,7 +13,7 @@ use lemonfiber_ports::docker::{
     Stats,
 };
 use lemonfiber_ports::process::{Failure as RunFailure, Output, Runner};
-use tokio::sync::mpsc::{channel, Receiver};
+use tokio::sync::mpsc::{Receiver, channel};
 
 use crate::support::spoke;
 

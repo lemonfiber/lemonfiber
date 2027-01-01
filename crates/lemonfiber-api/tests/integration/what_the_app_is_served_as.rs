@@ -14,11 +14,11 @@ use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 
 use axum::body::to_bytes;
-use axum::http::{header, StatusCode};
+use axum::http::{StatusCode, header};
 use lemonfiber_api::frontend::{
     absent, content_type, missing, page, page_playing, playing_from, routes, served, unanswered,
 };
-use lemonfiber_core::frontend::{Asset, Source, LARGEST_FLAG, LARGEST_MIB};
+use lemonfiber_core::frontend::{Asset, LARGEST_FLAG, LARGEST_MIB, Source};
 use lemonfiber_core::screening::Origin;
 
 /// The app a build would embed, read from disk instead.
@@ -359,9 +359,11 @@ async fn a_file_larger_than_the_operator_allows_is_refused_naming_the_setting() 
     let app = Source::on_disk(dir.path().to_path_buf(), 1);
     let response = page(Some(app), "/large.js");
     assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
-    assert!(response
-        .headers()
-        .contains_key(header::CONTENT_SECURITY_POLICY));
+    assert!(
+        response
+            .headers()
+            .contains_key(header::CONTENT_SECURITY_POLICY)
+    );
     let body = to_bytes(response.into_body(), usize::MAX)
         .await
         .unwrap_or_default();

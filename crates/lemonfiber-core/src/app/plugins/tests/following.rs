@@ -224,8 +224,7 @@ async fn a_secret_nothing_holds_yet_leaves_its_file_there_and_empty() {
     let manifest = PROVING.replace(
         "config_path = \"/app/data\"\n",
         "config_path = \"/app/data\"\n\n[service.env]\nKOMGA_KEY = { secret = \"key\" }\n",
-    )
-        + "\n[[secret]]\nid  = \"key\"\nof  = \"komga\"\nwhy = \"Signs the library in\"\n";
+    ) + "\n[[secret]]\nid  = \"key\"\nof  = \"komga\"\nwhy = \"Signs the library in\"\n";
     let plugin = source("emptyfile", &manifest);
     let source = crate::plugin::Source::Path(plugin.to_path_buf());
     let reading = plugins(
@@ -251,16 +250,20 @@ async fn a_secret_nothing_holds_yet_leaves_its_file_there_and_empty() {
 async fn removing_a_plugin_forgets_what_the_stores_hold_for_it() {
     let runner = Arc::new(Recording::answering(Ok(spoke(""))));
     let ctx = proving("forgotten", runner, claiming(200, r#"{"token":"t0k3n"}"#));
-    assert!(installed_naming_the_secret(&ctx, "forgotten")
-        .await
-        .is_some());
+    assert!(
+        installed_naming_the_secret(&ctx, "forgotten")
+            .await
+            .is_some()
+    );
     let env = ctx.settings.env_file.clone().unwrap_or_default();
     let settings = env.with_file_name("settings.json");
-    assert!(std::fs::write(
-        &settings,
-        r#"{"schema":1,"written_by":"","values":{"komga:mode":"fast","other:mode":"slow"}}"#
-    )
-    .is_ok());
+    assert!(
+        std::fs::write(
+            &settings,
+            r#"{"schema":1,"written_by":"","values":{"komga:mode":"fast","other:mode":"slow"}}"#
+        )
+        .is_ok()
+    );
     assert!(secrets_file(&ctx).exists());
     assert!(report(removing(&ctx, "komga").await).is_some());
     assert!(!secrets_file(&ctx).exists());
@@ -298,9 +301,11 @@ async fn a_missing_or_unasked_value_is_refused_before_anything_is_written() {
         missing.as_ref().map(|one| one.code.to_string()),
         Some("PLUGIN-34".to_owned())
     );
-    assert!(missing
-        .and_then(|one| one.detail)
-        .is_some_and(|detail| detail.contains("missing claim")));
+    assert!(
+        missing
+            .and_then(|one| one.detail)
+            .is_some_and(|detail| detail.contains("missing claim"))
+    );
 
     let typing = Typing::answering("1234");
     let asking =
@@ -413,16 +418,19 @@ fn the_step_that_ended_a_run_names_its_code() {
         .problem("komga", "put back".to_owned());
         assert_eq!(problem.code.to_string(), code, "{came:?}");
         assert_eq!(problem.meaning, "put back");
-        assert!(problem.detail.as_deref().is_some_and(|detail| detail
-            .contains("already landed and not put back from here: adopt claim to sonarr")));
+        assert!(problem.detail.as_deref().is_some_and(|detail| {
+            detail.contains("already landed and not put back from here: adopt claim to sonarr")
+        }));
         assert_eq!(problem.steps.len(), 5);
     }
     let nowhere =
         super::super::following::Unfollowed::Failed(vec![ran(vec![step(Came::Unexpected, false)])])
             .problem("komga", String::new());
-    assert!(nowhere
-        .detail
-        .is_some_and(|detail| detail.contains("nothing had landed anywhere")));
+    assert!(
+        nowhere
+            .detail
+            .is_some_and(|detail| detail.contains("nothing had landed anywhere"))
+    );
 }
 
 /// Recipes that held and whose captures could not be kept end with the record's code,
@@ -707,11 +715,13 @@ async fn an_install_asks_nothing_of_a_host_the_operator_refused() {
     let env = ctx.settings.env_file.clone().unwrap_or_default();
     let refusing =
         std::collections::BTreeMap::from([("plugin.komga.reach.metadata.example", Some("off"))]);
-    assert!(crate::settings::store::recorded(
-        &env.with_file_name(crate::config::paths::SETTINGS),
-        &refusing
-    )
-    .is_ok());
+    assert!(
+        crate::settings::store::recorded(
+            &env.with_file_name(crate::config::paths::SETTINGS),
+            &refusing
+        )
+        .is_ok()
+    );
     let manifest = format!("{}{DESCRIBING}", reciped());
     let plugin = source("refused-reach", &manifest);
     let source = crate::plugin::Source::Path(plugin.to_path_buf());

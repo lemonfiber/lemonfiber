@@ -6,14 +6,14 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+use super::Recorder;
 use super::addressed::Addressed;
 use super::fenced::Fences;
-use super::minted::{environment, Minting};
+use super::minted::{Minting, environment};
 use super::scrubbed::Scrub;
-use super::served::{healthy, LOG_LINES};
+use super::served::{LOG_LINES, healthy};
 use super::settled::{inside, library, mountable, settled_as};
 use super::stood_in::StandIns;
-use super::Recorder;
 use crate::plugin::container::LOOPBACK;
 use crate::plugin::installed::Placed;
 use crate::plugin::program::{Operator, Starting, Throwaway};

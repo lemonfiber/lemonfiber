@@ -7,9 +7,9 @@ mod losing;
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::Watched;
-use crate::app::watcher::covering::{wanted, Wanted};
-use crate::app::watcher::kept::{self, Kept, Made};
 use crate::app::Ctx;
+use crate::app::watcher::covering::{Wanted, wanted};
+use crate::app::watcher::kept::{self, Kept, Made};
 use crate::ports::service::{
     Covers, Failure, Monitor, Monitoring, Provision, Provisioned, Settling, ToldMonitor,
 };
@@ -37,7 +37,7 @@ async fn watched(ctx: &Ctx, stack: &Watched, fillers: &Fillers) -> Option<Vec<Wi
         Err(problem) => {
             return Some(vec![settled(State::Skipped {
                 reason: problem.summary,
-            })])
+            })]);
         }
     };
     let stack = here.narrowing(stack.clone());
@@ -224,7 +224,7 @@ async fn told(
     let retire: Vec<String> = gone.iter().cloned().collect();
     let answered = match watcher.provision_all(&provisions, &retire).await {
         Err(Failure::Unsupported { .. }) => {
-            return Ok(one_at_a_time(watcher, &provisions, &retire).await)
+            return Ok(one_at_a_time(watcher, &provisions, &retire).await);
         }
         answered => answered?,
     };

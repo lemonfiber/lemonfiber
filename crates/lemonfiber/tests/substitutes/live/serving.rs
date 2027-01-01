@@ -16,10 +16,10 @@ use lemonfiber_core::ports::service::Library as _;
 use lemonfiber_error::codes::config::PART_UNCLAIMED;
 use lemonfiber_error::codes::wire::MEDIA_UNSERVED;
 
-use super::core::{strings_under, Core};
+use super::core::{Core, strings_under};
 use super::{
-    fixture, providing, started, step, undone, waited_every, Substitution, IDENTIFIES, LOOKING,
-    MEMBER,
+    IDENTIFIES, LOOKING, MEMBER, Substitution, fixture, providing, started, step, undone,
+    waited_every,
 };
 use crate::SERVES;
 

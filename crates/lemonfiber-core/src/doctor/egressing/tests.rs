@@ -1,6 +1,6 @@
 use lemonfiber_manifest::container::egressed::{Egress, Host, Opens};
 
-use super::{Declared, EgressCheck, CHECK};
+use super::{CHECK, Declared, EgressCheck};
 use crate::doctor::{Check, Verdict};
 
 fn host(name: &str) -> Host {

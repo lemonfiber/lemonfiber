@@ -3,8 +3,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::app::project;
 use crate::app::Ctx;
+use crate::app::project;
 use crate::backup::Ran;
 use crate::project::document;
 use crate::project::entry::CONFIGURATION_TREE;

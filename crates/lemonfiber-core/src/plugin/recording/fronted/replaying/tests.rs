@@ -1,6 +1,6 @@
 use lemonfiber_contract::capabilities::{identity, media};
 
-use super::{restarting_last, RESTARTING};
+use super::{RESTARTING, restarting_last};
 
 fn spoken() -> Vec<(String, lemonfiber_contract::Capability)> {
     vec![
@@ -69,8 +69,10 @@ fn every_other_case_keeps_its_order() {
 
 #[test]
 fn restart_is_an_operation_media_serve_declares() {
-    assert!(media::capability()
-        .operations
-        .iter()
-        .any(|operation| operation.name == RESTARTING));
+    assert!(
+        media::capability()
+            .operations
+            .iter()
+            .any(|operation| operation.name == RESTARTING)
+    );
 }

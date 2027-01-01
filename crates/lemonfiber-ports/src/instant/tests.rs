@@ -1,6 +1,6 @@
 use super::{
-    kept, kept_option, read, until_adapters_answer_integers, written, Duration, Instant,
-    SystemTime, DAY, UNIX_EPOCH,
+    DAY, Duration, Instant, SystemTime, UNIX_EPOCH, kept, kept_option, read,
+    until_adapters_answer_integers, written,
 };
 
 /// A moment with every field in it, so a formatter that dropped one would show.

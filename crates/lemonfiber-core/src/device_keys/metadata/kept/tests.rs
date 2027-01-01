@@ -1,5 +1,5 @@
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine as _;
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use serde_json::json;
 
 use super::Kept;
@@ -43,9 +43,11 @@ fn the_file_kept_reads_as_the_metadata_it_was_imported_as() {
     };
     let metadata = kept.metadata();
     assert_eq!(metadata.as_ref().map(|metadata| metadata.serial), Some(7));
-    assert!(metadata.is_some_and(|metadata| metadata
-        .models
-        .contains_key("ee882879-721c-4913-9775-3dfcce97072a")));
+    assert!(metadata.is_some_and(|metadata| {
+        metadata
+            .models
+            .contains_key("ee882879-721c-4913-9775-3dfcce97072a")
+    }));
 }
 
 #[test]

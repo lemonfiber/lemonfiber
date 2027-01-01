@@ -1,4 +1,4 @@
-use super::{Answer, Held, Holding, Pulling, Verdict, TOLERANCE};
+use super::{Answer, Held, Holding, Pulling, TOLERANCE, Verdict};
 use crate::bandwidth::rhythm::Period;
 
 /// A megabyte a second, which every case here is measured against.
@@ -116,9 +116,11 @@ fn a_client_that_has_been_stopped_is_always_worth_saying_however_well_it_holds()
         pulling: Some(Pulling::Stopped),
     };
     assert!(stopped.worth_saying());
-    assert!(stopped
-        .pulling
-        .is_some_and(|held| held.means().contains("nothing new")));
+    assert!(
+        stopped
+            .pulling
+            .is_some_and(|held| held.means().contains("nothing new"))
+    );
 
     let going = Holding {
         pulling: Some(Pulling::Fetching),

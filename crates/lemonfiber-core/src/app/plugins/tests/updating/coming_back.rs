@@ -4,10 +4,10 @@
 use std::sync::{Arc, Mutex};
 
 use lemonfiber_fixtures::http::{Answer, Fake};
-use lemonfiber_fixtures::support::{spoke, Recording, Reporting};
+use lemonfiber_fixtures::support::{Recording, Reporting, spoke};
 
-use super::super::{stack_of, PINNED, REPINNED};
-use super::keeping::{held, kept, NEWER};
+use super::super::{PINNED, REPINNED, stack_of};
+use super::keeping::{NEWER, held, kept};
 use super::undoing::{holding_accounts, last, moved, older_while_closed};
 use crate::app::plugins::conformance::{against, witness};
 use crate::app::plugins::tests::undo;

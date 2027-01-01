@@ -1,10 +1,10 @@
 use std::os::unix::ffi::OsStrExt as _;
-use std::os::unix::fs::{symlink, PermissionsExt as _};
+use std::os::unix::fs::{PermissionsExt as _, symlink};
 use std::path::PathBuf;
 
 use lemonfiber_fixtures::scratch::Scratch;
 
-use super::{listed, Listing, Shared, SharedName, Unshared, LARGEST};
+use super::{LARGEST, Listing, Shared, SharedName, Unshared, listed};
 
 /// A directory of its own, and one beside it the upstream would like written, both
 /// removed when dropped.

@@ -5,7 +5,7 @@
 use lemonfiber_fixtures::http::Answer;
 
 use super::*;
-use crate::certificate::internal::{self, Internal, Replacing, NEXT};
+use crate::certificate::internal::{self, Internal, NEXT, Replacing};
 use crate::credential::Settled;
 use crate::seed::run::replacing::{self, Stack};
 
@@ -273,8 +273,8 @@ async fn a_media_server_that_does_not_start_again_keeps_both_handed() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn a_media_server_presenting_the_new_one_once_it_restarts_is_started_again_and_withdraws_the_old(
-) {
+async fn a_media_server_presenting_the_new_one_once_it_restarts_is_started_again_and_withdraws_the_old()
+ {
     let http = answering_in_turn(vec![now(), on_restart()], true);
     let (ctx, at, _, gate) = machine("rotating-presented-on-restart", http.clone());
 
@@ -426,22 +426,22 @@ async fn the_certificate_is_listed_by_the_sha256_in_force_and_says_how_it_stands
 
     let _ = internal::staged(&lemonfiber_adapters::Disk, &config(&at), "jellyfin");
     let rotating = line(&ctx, &at);
-    assert!(
-        rotating.is_some_and(|held| held.state == crate::credential::State::Rotating
+    assert!(rotating.is_some_and(|held| {
+        held.state == crate::credential::State::Rotating
             && held
                 .advisory
-                .is_some_and(|said| said.contains("the request gate is handed")))
-    );
+                .is_some_and(|said| said.contains("the request gate is handed"))
+    }));
 
     let _ = std::fs::write(config(&at).join(NEXT), "not a certificate");
     let invalid = line(&ctx, &at);
-    assert!(
-        invalid.is_some_and(|held| held.state == crate::credential::State::Invalid
+    assert!(invalid.is_some_and(|held| {
+        held.state == crate::credential::State::Invalid
             && held.fingerprint.is_none()
             && held
                 .advisory
-                .is_some_and(|said| said.contains("nothing is replaced")))
-    );
+                .is_some_and(|said| said.contains("nothing is replaced"))
+    }));
 }
 
 #[tokio::test(start_paused = true)]
@@ -454,18 +454,21 @@ async fn a_replacement_is_read_first_and_carried_out_on_the_offer_it_named() {
         unreachable!("a reading is answered");
     };
     assert!(read.rehearsed(), "{read:?}");
-    assert!(read
-        .settled
-        .detail()
-        .is_some_and(|said| said.contains("may restart")));
+    assert!(
+        read.settled
+            .detail()
+            .is_some_and(|said| said.contains("may restart"))
+    );
     let Some(offer) = read.offer.clone() else {
         unreachable!("the reading names an offer");
     };
     let mut rehearsing = ctx.clone();
     rehearsing.dry_run = true;
-    assert!(rotated(&rehearsing, &at, Some(&offer))
-        .await
-        .is_ok_and(|rehearsed| rehearsed.rehearsed()));
+    assert!(
+        rotated(&rehearsing, &at, Some(&offer))
+            .await
+            .is_ok_and(|rehearsed| rehearsed.rehearsed())
+    );
     assert_eq!(kept(&at).next, None, "nothing is made by a reading");
 
     let moved = rotated(&ctx, &at, Some("0-0-0")).await;
@@ -569,14 +572,16 @@ async fn a_stack_without_a_media_server_has_no_certificate_to_replace() {
         &one.settled,
         Settled::Unproven { detail } if detail.contains("no media server")
     )));
-    assert!(crate::app::credentials::certifying::held(
-        &ctx,
-        Stack {
-            services: &services,
-            fillers: &nothing,
-        },
-    )
-    .is_none());
+    assert!(
+        crate::app::credentials::certifying::held(
+            &ctx,
+            Stack {
+                services: &services,
+                fillers: &nothing,
+            },
+        )
+        .is_none()
+    );
 }
 
 mod stopping;

@@ -259,13 +259,15 @@ async fn released(machine: &super::changing::Machine) -> Option<crate::model::Se
         from: crate::settings::Source::Operator,
         at: 1,
     }];
-    assert!(crate::settings::kept(
-        &at,
-        &keeping,
-        &lemonfiber_fixtures::ports::Chance::cycling(),
-        &|_| Ok(())
-    )
-    .is_ok());
+    assert!(
+        crate::settings::kept(
+            &at,
+            &keeping,
+            &lemonfiber_fixtures::ports::Chance::cycling(),
+            &|_| Ok(())
+        )
+        .is_ok()
+    );
     let given = [("guard:account", Some("me"))];
     let offer = super::changing::change(super::changing::asking(&machine.ctx, &given, None).await)
         .map(|one| one.agreement)
@@ -358,9 +360,11 @@ async fn a_part_on_offer_to_install_is_never_started_by_a_release_with_its_form_
     if let Some(project) = machine.document.parent() {
         let _ = std::fs::remove_dir_all(crate::plugin::configuration(project, "caddy"));
     }
-    assert!(!crate::app::plugins::moving_in::Ran::here(&machine.ctx)
-        .await
-        .has_run("caddy"));
+    assert!(
+        !crate::app::plugins::moving_in::Ran::here(&machine.ctx)
+            .await
+            .has_run("caddy")
+    );
 
     let parted = super::super::forming::parted(
         &machine.ctx,
@@ -386,13 +390,15 @@ async fn a_secret_whose_needs_stop_being_met_keeps_the_value_already_held() {
         from: crate::settings::Source::Operator,
         at: 1,
     }];
-    assert!(crate::settings::kept(
-        &at,
-        &keeping,
-        &lemonfiber_fixtures::ports::Chance::cycling(),
-        &|_| Ok(())
-    )
-    .is_ok());
+    assert!(
+        crate::settings::kept(
+            &at,
+            &keeping,
+            &lemonfiber_fixtures::ports::Chance::cycling(),
+            &|_| Ok(())
+        )
+        .is_ok()
+    );
     let held = || {
         crate::settings::Secrets::at(&at)
             .ok()

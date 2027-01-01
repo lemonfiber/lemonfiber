@@ -1,6 +1,6 @@
 use lemonfiber_fixtures::scratch::Scratch;
 
-use super::{begun, making, unrecorded, Held, RECORD};
+use super::{Held, RECORD, begun, making, unrecorded};
 use crate::app::Ctx;
 use crate::config::Settings;
 use crate::invitation::{Offer, Offers, Spent};
@@ -125,9 +125,11 @@ fn an_account_being_made_is_on_record_before_it_exists() {
 
     let offers = read();
     assert!(offers.making.is_empty());
-    assert!(offers
-        .get("4")
-        .is_some_and(|one| one.unfinished && one.claim.is_none() && one.sealed.is_none()));
+    assert!(
+        offers
+            .get("4")
+            .is_some_and(|one| one.unfinished && one.claim.is_none() && one.sealed.is_none())
+    );
 
     assert!(making(&ctx, "ed", true).is_ok() && making(&ctx, "Ed", false).is_ok());
     assert!(read().making.is_empty());

@@ -11,12 +11,12 @@ use std::collections::BTreeMap;
 use lemonfiber_contract::capabilities::library::curate;
 use lemonfiber_contract::capabilities::quality::sync;
 
-use super::{holding, keyed, syncer, Ctx, Holding};
+use super::{Ctx, Holding, holding, keyed, syncer};
 use crate::instant::Instant;
 use crate::model::{Proof, ProofState, QualitySync, SyncDiff, SyncState};
 use crate::ports::service::{Catalogued, CustomFormats, Failure, Intended, Scored, Syncing};
-use crate::quality::sync::{diff, differences, state, Kept};
 use crate::quality::Selection;
+use crate::quality::sync::{Kept, diff, differences, state};
 use crate::wiring::{Filler, Fillers};
 
 /// What a proof against one curator names it as.
@@ -204,14 +204,14 @@ pub(super) async fn read_one(
     let intended = match catalogued {
         Ok(Catalogued::Read { intended }) => intended,
         Ok(Catalogued::Unreadable { why }) => {
-            return Err((SyncState::SourceUnavailable, unreadable(&why, secrets)))
+            return Err((SyncState::SourceUnavailable, unreadable(&why, secrets)));
         }
         Err(Failure::Unsupported { .. }) => {
             return Err((
                 SyncState::Unconfigured,
                 "the quality sync's adapter does not say what the catalogue gives a preset"
                     .to_owned(),
-            ))
+            ));
         }
         Err(failure) => {
             return Err((
@@ -220,7 +220,7 @@ pub(super) async fn read_one(
                     "the quality sync did not answer: {}",
                     super::masked::said(&failure.to_string(), secrets)
                 ),
-            ))
+            ));
         }
     };
     let (held, curate) = read_curator(ctx, fillers, curator, secrets).await?;

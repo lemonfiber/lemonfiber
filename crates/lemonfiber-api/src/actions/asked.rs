@@ -27,7 +27,7 @@ pub use takers::{
     TAKES_SOURCE, TAKES_STREAM, TAKES_TERM, TAKES_TIER, TAKES_TITLE, TAKES_TRACKER, TAKES_UNSEEN,
     TAKES_VALUE, TAKES_VALUES, TAKES_WAITING, TAKES_WISH, TAKES_WITH_CODE,
 };
-pub(crate) use unwanted::{unwanted, TAKEN};
+pub(crate) use unwanted::{TAKEN, unwanted};
 pub use words::{Coded, Device, Disturbing, Running, Timing};
 
 use std::collections::BTreeMap;

@@ -56,9 +56,11 @@ async fn fronted_mints_a_gate_token_signs_the_owner_in_with_it_and_admits_it_alo
 
     assert_eq!(state, State::AlreadyWired);
     assert_eq!(gate.tokens(SERVER), Some(vec![sha256(&token)]));
-    assert!(asked_with(&http, "establish")
-        .iter()
-        .all(|body| body.to_string().contains(&token)));
+    assert!(
+        asked_with(&http, "establish")
+            .iter()
+            .all(|body| body.to_string().contains(&token))
+    );
 }
 
 #[tokio::test]

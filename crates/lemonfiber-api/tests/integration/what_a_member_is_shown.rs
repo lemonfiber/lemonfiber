@@ -5,7 +5,7 @@
 
 use crate::door;
 use crate::what_a_key_admits::sent;
-use crate::what_a_member_may_ask_for::{as_a_member, signed_in, MEMBER, WHO};
+use crate::what_a_member_may_ask_for::{MEMBER, WHO, as_a_member, signed_in};
 use door::*;
 use lemonfiber_core::ports::service::{Holds, Image, Item, ItemDetail, Medium};
 

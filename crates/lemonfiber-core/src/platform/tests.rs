@@ -1,4 +1,4 @@
-use super::{engine_is_desktop, engine_is_orbstack, Environment, HostOs};
+use super::{Environment, HostOs, engine_is_desktop, engine_is_orbstack};
 
 /// Docker Desktop on Linux is told apart by the context it installs and the socket it
 /// listens on, and anything else Linux is pointed at is Docker Engine.

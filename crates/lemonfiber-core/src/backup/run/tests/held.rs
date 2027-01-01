@@ -10,20 +10,20 @@ use lemonfiber_fixtures::remembering::Remembering;
 use lemonfiber_fixtures::scratch::Scratch;
 use lemonfiber_fixtures::support::Reporting;
 
-use crate::app::engine::{claimed, released, LOCKFILE};
-use crate::app::fixtures::{keeping, FakeArchive};
-use crate::app::restore::{self, Consent, Kept};
 use crate::app::Ctx;
-use crate::backup::run::{backup, existing};
+use crate::app::engine::{LOCKFILE, claimed, released};
+use crate::app::fixtures::{FakeArchive, keeping};
+use crate::app::restore::{self, Consent, Kept};
 use crate::backup::SCHEMA;
+use crate::backup::run::{backup, existing};
 use crate::config::Settings;
+use crate::error::Code;
 use crate::error::codes::backup::STILL_RUNNING;
 use crate::error::codes::life::ALREADY_WORKING;
-use crate::error::Code;
+use crate::ports::Narrator;
 use crate::ports::docker::{Health, Lifecycle};
 use crate::ports::filesystem::FileSystem;
 use crate::ports::machine::Running;
-use crate::ports::Narrator;
 
 /// The settings file of the machine this test drives.
 fn settings() -> PathBuf {

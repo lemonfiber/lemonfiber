@@ -4,7 +4,7 @@ use lemonfiber_fixtures::http::{Answer, Fake};
 
 use super::super::testing::{found, items, stack, television_at};
 use super::{
-    answered, answered_with, NO_PROFILE, NO_PROVIDER, NO_PROVIDER_SAID, PROFILE_CHANGED, UNREACHED,
+    NO_PROFILE, NO_PROVIDER, NO_PROVIDER_SAID, PROFILE_CHANGED, UNREACHED, answered, answered_with,
 };
 use crate::app::{Ctx, Outcome, SubtitlesAction};
 use crate::instant::Instant;
@@ -14,10 +14,10 @@ use crate::ports::service::{
     CuratorId, MissingSubtitles, SubtitlePlacement, SubtitleProvider, SubtitleProviderState,
     SubtitledItem, SubtitlesFetched, UnfoundSubtitle,
 };
-use crate::seed::run::subtitles::proving::{NOTHING_TO_FETCH, NOT_RUN};
+use crate::seed::run::subtitles::proving::{NOT_RUN, NOTHING_TO_FETCH};
 use crate::test_support::adapted::{answered as answer, asked_at, refusing, running, taken};
-use crate::test_support::curators::{curating, TELEVISION};
-use crate::test_support::subtitles::{operation, unsupported, unwatched, watching_at, MOVED};
+use crate::test_support::curators::{TELEVISION, curating};
+use crate::test_support::subtitles::{MOVED, operation, unsupported, unwatched, watching_at};
 
 fn item() -> SubtitledItem {
     SubtitledItem {
@@ -166,11 +166,13 @@ async fn a_curator_the_finder_does_not_watch_leaves_it_unconfigured() {
     let report = asked(&ctx, &finder.faked(), SubtitlesAction::Show).await;
 
     assert_eq!(report.state, SubtitlesState::Unconfigured);
-    assert!(report
-        .proof
-        .why
-        .as_deref()
-        .is_some_and(|why| why.ends_with("is not watched")));
+    assert!(
+        report
+            .proof
+            .why
+            .as_deref()
+            .is_some_and(|why| why.ends_with("is not watched"))
+    );
 }
 
 #[tokio::test]

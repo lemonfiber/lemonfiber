@@ -23,13 +23,13 @@ use crate::error::{Diagnose, Problem, Remedy, State};
 use crate::model::{Changed, HostedCommand, Hosting, HostingReport};
 use crate::ports::hosting::{Cadence, Held, Hosted, Manager, Standing};
 
-use super::command::{Hostable, Keeping, HOSTABLE};
 use super::Ctx;
+use super::command::{HOSTABLE, Hostable, Keeping};
 
 pub(crate) mod jobs;
 pub(crate) mod judging;
 pub(crate) mod waking;
-use crate::error::codes::host::{NOTHING_NAMED_TO_GUARD, NOWHERE_TO_WRITE, NO_PROGRAM};
+use crate::error::codes::host::{NO_PROGRAM, NOTHING_NAMED_TO_GUARD, NOWHERE_TO_WRITE};
 
 /// What a systemd user session does not do, said before it is relied on.
 const UNTIL_LOGOUT: &str = "A user service runs while you are logged in. Surviving a logout \

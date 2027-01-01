@@ -5,8 +5,8 @@ use serde::Serialize;
 
 use super::{Admitted, Calling, SignInCode, SignedOut};
 use crate::device_keys::Challenged;
-use crate::model::kind::{self, Kind};
 use crate::model::Envelope;
+use crate::model::kind::{self, Kind};
 
 /// What a sign-in, a caller's check or a device key's challenge answers.
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -145,11 +145,13 @@ fn an_overlay_mounting_the_data_location_again_is_read_with_the_project() {
     let env = ctx.settings.env_file.clone().unwrap_or_default();
     assert!(crate::config::store::set(&env, "DATA_ROOT", "/srv/media").is_ok());
     let overlay = crate::overlay::at(&env);
-    assert!(std::fs::write(
-        &overlay,
-        "services:\n  sonarr:\n    volumes:\n    - ${DATA_ROOT}/downloads:/downloads\n"
-    )
-    .is_ok());
+    assert!(
+        std::fs::write(
+            &overlay,
+            "services:\n  sonarr:\n    volumes:\n    - ${DATA_ROOT}/downloads:/downloads\n"
+        )
+        .is_ok()
+    );
     ctx.settings.overlays = vec![overlay];
     let project = "services:\n  sonarr:\n    volumes:\n    - /srv/media:/data\n";
     assert!(super::super::kept(&ctx, project).is_ok());

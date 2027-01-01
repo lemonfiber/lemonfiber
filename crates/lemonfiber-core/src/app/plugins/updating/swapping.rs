@@ -5,10 +5,10 @@ use std::path::Path;
 
 use futures_util::future::BoxFuture;
 
+use crate::app::Ctx;
 use crate::app::project::Asked;
 use crate::app::putting_back::Noted;
 use crate::app::staying::Staying;
-use crate::app::Ctx;
 use crate::error::Problem;
 use crate::instant::Instant;
 use crate::plugin::{Install, Installed, Register, Update};
@@ -27,7 +27,7 @@ mod giving_up;
 pub(super) mod running;
 use closed::KeptOut;
 pub(in crate::app::plugins) use closed::{closing, opened, staying, unlaid};
-use giving_up::{given_again, given_up, GivenUp};
+use giving_up::{GivenUp, given_again, given_up};
 
 /// What a swap of one version for another is made with.
 pub(in crate::app::plugins) struct Swapping<'a> {
@@ -324,10 +324,10 @@ async fn on(
     {
         return Came::from(why);
     }
-    if let Some(returning) = coming.returning {
-        if let Err(why) = aside::given_back(ctx, returning, coming.stack).await {
-            return Came::Stopped(why);
-        }
+    if let Some(returning) = coming.returning
+        && let Err(why) = aside::given_back(ctx, returning, coming.stack).await
+    {
+        return Came::Stopped(why);
     }
     let put = written(ctx, coming, &asked);
     asked.let_go(ctx);

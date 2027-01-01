@@ -14,8 +14,8 @@ use std::sync::Arc;
 use async_trait::async_trait;
 
 use super::{Category, Check, Finding, Verdict};
-use crate::config::env::EnvFile;
 use crate::config::OVERLAY_KEY;
+use crate::config::env::EnvFile;
 use crate::error::codes::config::{COMPOSE_RETIRED, OVERLAY_RETIRED, OVERLAY_UNVETTED};
 use crate::error::{Problem, Remedy};
 use crate::model::Unvetted;

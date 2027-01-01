@@ -19,13 +19,13 @@ use crate::error::{Problem, Remedy};
 use crate::settings::restarting::Unrestarted;
 
 use super::Refused;
-use crate::app::plugins::guarding::{rehearsed, taken_alone};
 use crate::app::Ctx;
+use crate::app::plugins::guarding::{rehearsed, taken_alone};
+use crate::error::Diagnose;
 use crate::error::codes::wire::{
     ALREADY_FILLS, CANNOT_FILL, CHOICE_UNWRITABLE, MEDIA_SHARED, NO_SUCH_FILLER, UNREASONABLE,
     VPN_DECLINED, WIRING_MOVED,
 };
-use crate::error::Diagnose;
 use crate::model::{SubstitutionReport, WiringReport};
 
 /// Read what reaches what, or change one of those links.

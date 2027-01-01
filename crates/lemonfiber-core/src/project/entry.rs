@@ -26,13 +26,13 @@ mod running_as;
 mod sharing;
 mod valued;
 
-pub(crate) use keeping::{service_config_dir, services_config_dir, CONFIGURATION_TREE, MOUNT_TREE};
+pub(crate) use keeping::{CONFIGURATION_TREE, MOUNT_TREE, service_config_dir, services_config_dir};
 pub use mounting::Library;
 pub(crate) use mounting::{configuration, mounts, tmpfs};
-pub(crate) use publishing::ports;
 pub use publishing::Tier;
+pub(crate) use publishing::ports;
 pub(super) use publishing::{stack_published, stack_publishes};
-pub(crate) use running_as::{operated_ids, OperatedIds};
+pub(crate) use running_as::{OperatedIds, operated_ids};
 use sharing::host_named;
 use valued::valued;
 pub(crate) use valued::{met, set};

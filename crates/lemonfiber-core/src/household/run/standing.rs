@@ -16,7 +16,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::accesses::judging::{Judged, Stand};
 use crate::app::Ctx;
 use crate::invitation::{
-    closed, lapsed_unseen, offered, run_out, Offers, Seen, Spent, HOURS_TO_CLAIM, RECORD,
+    HOURS_TO_CLAIM, Offers, RECORD, Seen, Spent, closed, lapsed_unseen, offered, run_out,
 };
 use crate::model::MemberStanding;
 use crate::ports::service::{Access, Member};

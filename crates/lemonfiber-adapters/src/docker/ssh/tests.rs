@@ -4,7 +4,7 @@ use std::time::Duration;
 use lemonfiber_fixtures::scratch::Scratch;
 use lemonfiber_ports::docker::{Destination, Failure, Origin, Target};
 
-use super::{argv, connected, missing, PROGRAM};
+use super::{PROGRAM, argv, connected, missing};
 use crate::docker::failed;
 
 const READ_REQUEST: &str = r#"while IFS= read -r line; do

@@ -9,7 +9,7 @@ mod hiding;
 
 use tokio::sync::mpsc::Receiver;
 
-use super::{compose, Ctx};
+use super::{Ctx, compose};
 use crate::app::ReadingLogs;
 use crate::error::{Diagnose, Problem};
 use crate::ports::docker::{LogLine, LogQuery};
@@ -200,11 +200,11 @@ pub(crate) async fn narrated(
         stderr: String::new(),
     };
     while let Some(event) = progress.recv().await {
-        if let Progress::Line(line) = &event {
-            if super::registry::decides(line) || !pulls(line) {
-                output.stderr.push_str(line);
-                output.stderr.push('\n');
-            }
+        if let Progress::Line(line) = &event
+            && (super::registry::decides(line) || !pulls(line))
+        {
+            output.stderr.push_str(line);
+            output.stderr.push('\n');
         }
         match event {
             Progress::Line(line) if !starting || pulls(&line) => {

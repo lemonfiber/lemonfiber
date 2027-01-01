@@ -2,9 +2,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use lemonfiber_fixtures::heard::Heard;
-use lemonfiber_fixtures::support::{refused, spoke, Sequenced};
+use lemonfiber_fixtures::support::{Sequenced, refused, spoke};
 
-use super::{cut_off, decides, pinned, ran, throttled, FETCHING, LONGEST, WAITS};
+use super::{FETCHING, LONGEST, WAITS, cut_off, decides, pinned, ran, throttled};
 use crate::error::codes::life::PULL_THROTTLED;
 use crate::ports::process::{Output, Runner};
 
@@ -122,7 +122,9 @@ fn an_image_pinned_by_its_digest_is_recognised_where_a_request_for_its_manifest_
         " Image lscr.io/linuxserver/radarr@sha256:77dff080a4596fc5d13ed3af0753aa34747d7b600b8d7b831b6f5bb9e1cbeb9b Pulling \n{UNREACHED_DAEMON}"
     )));
     assert!(
-        pinned("Unable to find image 'nginx@sha256:0d17b565c37bcbd895e9d92315a05c1c3c9a29f762b011a10c54a66cd53c9b31' locally\nfailed to do request: Get \"https://registry-1.docker.io/v2/library/nginx/manifests/sha256:0d17b565c37bcbd895e9d92315a05c1c3c9a29f762b011a10c54a66cd53c9b31\": net/http: TLS handshake timeout"),
+        pinned(
+            "Unable to find image 'nginx@sha256:0d17b565c37bcbd895e9d92315a05c1c3c9a29f762b011a10c54a66cd53c9b31' locally\nfailed to do request: Get \"https://registry-1.docker.io/v2/library/nginx/manifests/sha256:0d17b565c37bcbd895e9d92315a05c1c3c9a29f762b011a10c54a66cd53c9b31\": net/http: TLS handshake timeout"
+        ),
         "an image of the default registry is named as an image builder names it"
     );
 }
@@ -194,8 +196,11 @@ fn a_layer_not_copied_for_any_other_reason_is_not_recognised() {
         "write /var/lib/containerd/ingest/data: no space left on device".to_owned(),
         "stream error: stream ID 5; PROTOCOL_ERROR".to_owned(),
         format!("httpReadSeeker: failed open: content at {LAYER} not found: not found"),
-        format!("httpReadSeeker: failed open: unexpected status from GET request to {LAYER}: 403 Forbidden"),
-        "httpReadSeeker: failed open: failed to authorize: failed to fetch anonymous token".to_owned(),
+        format!(
+            "httpReadSeeker: failed open: unexpected status from GET request to {LAYER}: 403 Forbidden"
+        ),
+        "httpReadSeeker: failed open: failed to authorize: failed to fetch anonymous token"
+            .to_owned(),
         String::new(),
     ] {
         assert!(!cut_off(&CUT_OFF.replace(RESET, &why)), "{why}");
@@ -218,9 +223,11 @@ fn a_line_decides_a_run_again_where_it_names_the_rate_limit_an_image_or_a_failed
     assert!(decides(UNRESOLVED));
     assert!(decides(UNREACHED_DAEMON));
     for recorded in [REFERRED, FAILING, CUT_OFF] {
-        assert!(recorded
-            .lines()
-            .all(|line| decides(line) != line.contains("Downloading")));
+        assert!(
+            recorded
+                .lines()
+                .all(|line| decides(line) != line.contains("Downloading"))
+        );
     }
     assert!(!decides(UNRESOLVED_TAG));
     assert!(
@@ -311,7 +318,9 @@ async fn a_registry_still_refusing_after_every_try_is_refused_as_its_own_code() 
     let unrun = ran(heard.as_ref(), &|| runner.run(&[])).await.err();
     assert_eq!(
         unrun.as_ref().map(ToString::to_string).as_deref(),
-        Some("A registry refused an image for its rate limit 4 times, so nothing more was started (LIFE-16)"),
+        Some(
+            "A registry refused an image for its rate limit 4 times, so nothing more was started (LIFE-16)"
+        ),
         "said as an update says why it stopped"
     );
     let refusal = unrun.map(|unrun| unrun.problem());

@@ -3,7 +3,7 @@ use std::sync::Arc;
 use lemonfiber_fixtures::http::{Answer, Fake};
 
 use super::super::testing::{stack, television_at};
-use super::{flag_subtitle, Referenced, Unflagged};
+use super::{Referenced, Unflagged, flag_subtitle};
 use crate::app::Ctx;
 use crate::model::SubtitleFlagging;
 use crate::ports::media::Kind;
@@ -12,7 +12,7 @@ use crate::ports::service::{
     SubtitledItem,
 };
 use crate::test_support::adapted::{answered, asked_at, refusing};
-use crate::test_support::curators::{curating, TELEVISION};
+use crate::test_support::curators::{TELEVISION, curating};
 use crate::test_support::subtitles::{operation, unsupported, watching_at};
 
 const SERIES: i64 = 81_189;

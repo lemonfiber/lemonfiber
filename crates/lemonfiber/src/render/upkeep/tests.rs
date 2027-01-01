@@ -1,5 +1,5 @@
 use lemonfiber_core::app::upkeep::UpkeepReport;
-use lemonfiber_core::bandwidth::{weigh, Measured};
+use lemonfiber_core::bandwidth::{Measured, weigh};
 use lemonfiber_core::model::UpdateReport;
 
 use super::upkept;

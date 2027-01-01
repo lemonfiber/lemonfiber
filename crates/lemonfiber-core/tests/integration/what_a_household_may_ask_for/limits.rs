@@ -1,7 +1,7 @@
 //! The household's limits, chosen through the dispatcher.
 
 use super::common::household::answering;
-use lemonfiber_core::app::{dispatch, Chosen, Command};
+use lemonfiber_core::app::{Chosen, Command, dispatch};
 use lemonfiber_core::asking::Policy;
 
 /// A choice that names a policy needing a limit, with none anywhere, is refused

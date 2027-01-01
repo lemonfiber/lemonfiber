@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use lemonfiber_contract::capabilities::FOLDER;
 
 use crate::plugin::installed::Placed;
-use crate::plugin::program::{contained, Contained, Operator, Throwaway};
+use crate::plugin::program::{Contained, Operator, Throwaway, contained};
 use crate::ports::serving::{Bound, Serve};
 
 /// Where the library a service takes lands inside its container.

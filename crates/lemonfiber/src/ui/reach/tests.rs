@@ -1,6 +1,6 @@
 use std::net::SocketAddr;
 
-use super::{address, held, permitted, unauthenticated, unavailable, wanted, Offered, Reach};
+use super::{Offered, Reach, address, held, permitted, unauthenticated, unavailable, wanted};
 
 /// Every reading of the policy, written out.
 ///
@@ -36,29 +36,39 @@ fn each_tier_names_an_address_on_both_families() {
 /// network's names only ones that are not.
 #[test]
 fn the_addresses_a_tier_names_are_the_ones_that_tier_means() {
-    assert!(wanted(Offered::Machine, None)
-        .iter()
-        .all(|address| address.ip().is_loopback()));
-    assert!(wanted(Offered::Refused, None)
-        .iter()
-        .all(|address| address.ip().is_loopback()));
-    assert!(wanted(Offered::Network, None)
-        .iter()
-        .all(|address| address.ip().is_unspecified()));
+    assert!(
+        wanted(Offered::Machine, None)
+            .iter()
+            .all(|address| address.ip().is_loopback())
+    );
+    assert!(
+        wanted(Offered::Refused, None)
+            .iter()
+            .all(|address| address.ip().is_loopback())
+    );
+    assert!(
+        wanted(Offered::Network, None)
+            .iter()
+            .all(|address| address.ip().is_unspecified())
+    );
 }
 
 #[test]
 fn naming_no_port_asks_for_whichever_one_is_free() {
-    assert!(wanted(Offered::Machine, None)
-        .iter()
-        .all(|address| address.port() == 0));
+    assert!(
+        wanted(Offered::Machine, None)
+            .iter()
+            .all(|address| address.port() == 0)
+    );
 }
 
 #[test]
 fn naming_a_port_asks_for_that_one_on_every_family() {
-    assert!(wanted(Offered::Machine, Some(7171))
-        .iter()
-        .all(|address| address.port() == 7171));
+    assert!(
+        wanted(Offered::Machine, Some(7171))
+            .iter()
+            .all(|address| address.port() == 7171)
+    );
 }
 
 #[tokio::test]

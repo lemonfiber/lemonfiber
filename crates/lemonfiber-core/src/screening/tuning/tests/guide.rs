@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use lemonfiber_fixtures::http::{Answer, Fake as Transport};
-use lemonfiber_fixtures::ports::{moment, HOUR};
+use lemonfiber_fixtures::ports::{HOUR, moment};
 
 use super::{code, ctx_over, evening, server, was_asked};
 use crate::app::Ctx;
@@ -103,8 +103,8 @@ fn titles(report: &GuideReport) -> Vec<(String, Vec<String>)> {
 }
 
 #[tokio::test]
-async fn the_guide_holds_the_channels_the_member_may_watch_now_each_programme_outside_their_limits_a_gap(
-) {
+async fn the_guide_holds_the_channels_the_member_may_watch_now_each_programme_outside_their_limits_a_gap()
+ {
     let (_, ctx) = guiding(&guided_evening(), "gaps");
     let Ok(report) = guide(&ctx, "Ada").await else {
         unreachable!("the evening's guide is answered");
@@ -224,15 +224,17 @@ async fn the_guide_is_asked_across_the_hours_recorded_and_twelve_where_none_or_n
 async fn a_member_who_may_watch_no_channel_is_answered_none_and_the_guide_is_not_asked() {
     let transport = server(&[], Vec::new());
     let ctx = ctx_over(Arc::clone(&transport), "guide-none");
-    assert!(guide(&ctx, "Ada")
-        .await
-        .is_ok_and(|report| report.channels.is_empty()));
+    assert!(
+        guide(&ctx, "Ada")
+            .await
+            .is_ok_and(|report| report.channels.is_empty())
+    );
     assert!(!was_asked(&transport, "guide"));
 }
 
 #[tokio::test]
-async fn a_server_with_no_guide_lists_its_channels_with_none_and_one_that_cannot_answer_is_unanswered(
-) {
+async fn a_server_with_no_guide_lists_its_channels_with_none_and_one_that_cannot_answer_is_unanswered()
+ {
     let (_, ctx) = answering(
         media::refused(lemonfiber_contract::wire::Kind::Unsupported),
         "unsupported",

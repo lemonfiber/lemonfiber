@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use super::{tally, Counting};
+use super::{Counting, tally};
 use crate::ports::filesystem::Identity;
 use crate::ports::occupancy::Occupant;
 

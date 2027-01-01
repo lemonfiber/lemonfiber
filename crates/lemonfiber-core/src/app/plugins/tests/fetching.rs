@@ -108,10 +108,12 @@ async fn a_whole_commit_is_fetched_without_asking() {
     .and_then(|one| one.installed.first().cloned());
 
     assert_eq!(installed.map(|one| one.revision), Some(HEAD.to_owned()));
-    assert!(!serving
-        .asked()
-        .iter()
-        .any(|one| one.first().map(String::as_str) == Some("ls-remote")));
+    assert!(
+        !serving
+            .asked()
+            .iter()
+            .any(|one| one.first().map(String::as_str) == Some("ls-remote"))
+    );
 }
 
 /// A revision the source does not hold is refused before anything is fetched.
@@ -124,10 +126,12 @@ async fn a_revision_the_source_does_not_hold_is_refused() {
         refusal(from_git(&ctx, "https://example.org/plugin-komga@nowhere").await),
         "PLUGIN-17"
     );
-    assert!(!serving
-        .asked()
-        .iter()
-        .any(|one| one.contains(&"fetch".to_owned())));
+    assert!(
+        !serving
+            .asked()
+            .iter()
+            .any(|one| one.contains(&"fetch".to_owned()))
+    );
 }
 
 /// A source that will not answer is refused, and says what git said.
@@ -142,9 +146,11 @@ async fn a_source_that_will_not_answer_is_refused_with_what_git_said() {
         refused.as_ref().map(|one| one.code.to_string()),
         Some("PLUGIN-16".to_owned())
     );
-    assert!(refused
-        .as_ref()
-        .is_some_and(|one| format!("{one:?}").contains("repository not found")));
+    assert!(
+        refused
+            .as_ref()
+            .is_some_and(|one| format!("{one:?}").contains("repository not found"))
+    );
     assert_eq!(counted(reading(&ctx).await), Some(0));
 }
 
@@ -264,10 +270,11 @@ async fn a_git_source_is_asked_whether_it_still_answers_when_plugins_are_listed(
             why: "fatal: repository not found".to_owned()
         }]
     );
-    assert!(gone
-        .asked()
-        .iter()
-        .any(|one| one.first().map(String::as_str) == Some("ls-remote")));
+    assert!(
+        gone.asked()
+            .iter()
+            .any(|one| one.first().map(String::as_str) == Some("ls-remote"))
+    );
 }
 
 /// With fetching from a git source switched off, nothing is asked and the listing
@@ -393,10 +400,12 @@ async fn a_checkout_that_cannot_be_made_is_refused_before_anything_is_fetched() 
         refusal(from_git(&ctx, "https://example.org/plugin-komga").await),
         "PLUGIN-16"
     );
-    assert!(!serving
-        .asked()
-        .iter()
-        .any(|one| one.contains(&"fetch".to_owned())));
+    assert!(
+        !serving
+            .asked()
+            .iter()
+            .any(|one| one.contains(&"fetch".to_owned()))
+    );
 }
 
 /// A machine not set up has no data directory to check anything out in.
@@ -449,7 +458,9 @@ async fn sources_are_asked_a_few_at_a_time_and_answered_in_order() {
         said.iter()
             .map(|one| one.plugin.as_str())
             .collect::<Vec<_>>(),
-        ["plugin-0", "plugin-1", "plugin-2", "plugin-3", "plugin-4", "plugin-5"]
+        [
+            "plugin-0", "plugin-1", "plugin-2", "plugin-3", "plugin-4", "plugin-5"
+        ]
     );
     assert!(matches!(
         said.get(4).map(|one| &one.standing),

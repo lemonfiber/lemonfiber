@@ -4,7 +4,7 @@
 
 use std::path::Path;
 
-use super::{curators, load_baseline, reading, wanted_clients, Loaded};
+use super::{Loaded, curators, load_baseline, reading, wanted_clients};
 use crate::app::Ctx;
 
 /// The request service to ask about the household's telling, and what lemonfiber

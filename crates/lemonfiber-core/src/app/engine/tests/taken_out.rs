@@ -9,8 +9,8 @@ use crate::error::codes::life::NEVER_SETTLED;
 use crate::model::LifecycleReport;
 use crate::ports::docker::{Health, Lifecycle};
 use crate::stack::compose::Action;
-use crate::test_support::{a_context, spoke, Reporting, Scripted};
-use lemonfiber_fixtures::support::{refused, Keyed};
+use crate::test_support::{Reporting, Scripted, a_context, spoke};
+use lemonfiber_fixtures::support::{Keyed, refused};
 
 /// A machine whose indexer manager was chosen over another, holding everything the `search`
 /// form runs healthy and each part taken out of it stopped.

@@ -3,8 +3,8 @@
 
 use lemonfiber_manifest::container::earlier::{self, Earlier};
 
-use crate::schema::Manifest;
 use crate::Violation;
+use crate::schema::Manifest;
 
 use super::bundled;
 

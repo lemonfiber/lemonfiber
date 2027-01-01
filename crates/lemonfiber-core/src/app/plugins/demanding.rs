@@ -14,8 +14,8 @@ use crate::error::{Problem, Remedy, State};
 use crate::plugin::{Demand, Installed, Installs, Recipe, Register};
 
 use super::super::Ctx;
-use super::following::{following, gathering, Following};
-use super::{absent, kept, offering, writing, Consent};
+use super::following::{Following, following, gathering};
+use super::{Consent, absent, kept, offering, writing};
 
 /// What nothing having been run is said as.
 const NOTHING_RAN: &str = "Nothing was run and nothing was written.";

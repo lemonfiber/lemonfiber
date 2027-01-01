@@ -4,7 +4,7 @@ use lemonfiber_fixtures::proving::Proving;
 use lemonfiber_fixtures::support::Reporting;
 use lemonfiber_manifest::container::Network;
 
-use super::{answering, read, Asked};
+use super::{Asked, answering, read};
 use crate::app::Ctx;
 use crate::plugin::{Placed, Verdict};
 use crate::ports::docker::{Health, Lifecycle};

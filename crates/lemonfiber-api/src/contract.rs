@@ -51,26 +51,26 @@ pub mod stability;
 
 use std::collections::BTreeMap;
 
-use schemars::{schema_for, Schema};
+use schemars::{Schema, schema_for};
 use serde::Serialize;
 use serde_json::Value;
 
 use lemonfiber_core::alert::Alert;
 use lemonfiber_core::app::Outcome;
 use lemonfiber_core::model::{
+    API_VERSION, Envelope, SetupReport,
     kind::{
-        Kind, ALERT, CAPABILITIES, ENDED, ERROR, JOB, LOG, NEWS, PULL, REPLAY, SETUP, START, STEP,
+        ALERT, CAPABILITIES, ENDED, ERROR, JOB, Kind, LOG, NEWS, PULL, REPLAY, SETUP, START, STEP,
     },
-    Envelope, SetupReport, API_VERSION,
 };
 use lemonfiber_error::codes::declared;
 use lemonfiber_error::{Code, Problem};
 
 use crate::actions::published::Action;
-use crate::actions::{self, named, Arguments, KEY_CALLABLE};
+use crate::actions::{self, Arguments, KEY_CALLABLE, named};
 use crate::capabilities::Capabilities;
 use crate::events::backlog::Replay;
-use crate::events::wire::{Audience, EventKind, Nature, BEAT};
+use crate::events::wire::{Audience, BEAT, EventKind, Nature};
 use crate::jobs::ended::Ended;
 use crate::jobs::started::Started;
 
@@ -83,7 +83,7 @@ use lemonfiber_core::news::Newest;
 use lemonfiber_core::walkthrough::Line;
 
 pub use path::{CONTRACT_DIR, INDEX};
-pub use stability::{Surface, SURFACE_DIR};
+pub use stability::{SURFACE_DIR, Surface};
 
 /// Every wire shape a surface may receive, keyed by its `kind`.
 ///

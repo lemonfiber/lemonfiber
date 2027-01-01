@@ -137,14 +137,14 @@ pub fn judge(expect: &Expect, answer: &Answer) -> Vec<String> {
 #[must_use]
 pub fn faults(expect: &Expect, answer: &Answer) -> Vec<Fault> {
     let mut faults = ran::unanswerable(expect, false);
-    if let Some(wanted) = expect.status {
-        if answer.status != wanted {
-            faults.push(Fault::whole(
-                Constraint::Status,
-                answer.status.to_string(),
-                format!("answered {} where it declares {wanted}", answer.status),
-            ));
-        }
+    if let Some(wanted) = expect.status
+        && answer.status != wanted
+    {
+        faults.push(Fault::whole(
+            Constraint::Status,
+            answer.status.to_string(),
+            format!("answered {} where it declares {wanted}", answer.status),
+        ));
     }
     exact(expect, answer, &mut faults);
     keys(expect, answer, &mut faults);
@@ -246,14 +246,14 @@ fn shape(expect: &Expect, answer: &Answer, faults: &mut Vec<Fault>) {
             Some(_) => {}
         }
     }
-    if expect.json_is_absent == Some(true) {
-        if let Some(document) = &answer.json {
-            faults.push(Fault::whole(
-                Constraint::JsonIsAbsent,
-                kind_of(document).to_owned(),
-                "the body parsed as a document, and it declares that it does not".to_owned(),
-            ));
-        }
+    if expect.json_is_absent == Some(true)
+        && let Some(document) = &answer.json
+    {
+        faults.push(Fault::whole(
+            Constraint::JsonIsAbsent,
+            kind_of(document).to_owned(),
+            "the body parsed as a document, and it declares that it does not".to_owned(),
+        ));
     }
 }
 

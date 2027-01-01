@@ -3,10 +3,10 @@ use std::sync::Arc;
 
 use lemonfiber_sidecar::TokenHash;
 
-use super::{invitations, Page};
+use super::{Page, invitations};
 use crate::invitation::{Offer, Offers};
 use crate::ports::service::Member;
-use crate::test_support::guards::{Decline, Serving, DECLINE};
+use crate::test_support::guards::{DECLINE, Decline, Serving};
 
 fn member(id: &str, name: &str, claimed: bool) -> Member {
     Member {
@@ -243,9 +243,11 @@ async fn without_a_stack_on_disk_nobody_is_declined() {
         ))
         .build();
     assert!(super::declined(&unwritten, &offers).await.is_empty());
-    assert!(super::removed_at_lapse(&unwritten, &offers)
-        .await
-        .is_empty());
+    assert!(
+        super::removed_at_lapse(&unwritten, &offers)
+            .await
+            .is_empty()
+    );
 }
 
 /// The plugin that fills the decline service in the tests that ask it.
@@ -254,7 +256,7 @@ const THEIRS: &str = "their-decline";
 /// The decline service filled by [`THEIRS`] alone, speaking its contract where `speaks`,
 /// written at `project` and trusted as first-party.
 fn filled_by_theirs(project: &Path, speaks: bool) -> crate::wiring::Fillers {
-    use crate::test_support::{a_placed, an_installed, contracted, CONTRACTED_PORT};
+    use crate::test_support::{CONTRACTED_PORT, a_placed, an_installed, contracted};
     let installed = if speaks {
         contracted(THEIRS, THEIRS, super::decline::CAPABILITY)
     } else {
@@ -325,9 +327,11 @@ async fn a_decline_service_that_cannot_be_reached_over_its_contract_is_not_asked
     let http = Fake::always(Answer::reply(200, "null"));
     let ctx = reaching_theirs(&project, false, http.clone());
 
-    assert!(super::asked(&ctx, &filled_by_theirs(&project, true))
-        .await
-        .is_none());
+    assert!(
+        super::asked(&ctx, &filled_by_theirs(&project, true))
+            .await
+            .is_none()
+    );
     assert!(http.request().is_none());
 }
 
@@ -355,9 +359,11 @@ async fn a_plugin_speaking_no_contract_is_not_asked_even_standing_in() {
         &crate::test_support::first_party(THEIRS),
     );
 
-    assert!(stood_in
-        .service(THEIRS)
-        .is_some_and(crate::wiring::Filler::stands_in));
+    assert!(
+        stood_in
+            .service(THEIRS)
+            .is_some_and(crate::wiring::Filler::stands_in)
+    );
     for fillers in [unspoken, stood_in] {
         assert!(super::asked(&ctx, &fillers).await.is_none());
     }

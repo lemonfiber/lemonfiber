@@ -27,8 +27,8 @@ use lemonfiber_core::doctor::Overall;
 use lemonfiber_core::model::{
     Disposition, HandoffState, MetricsState, MusicReport, Triggered, WiringReport,
 };
-use lemonfiber_error::codes::{leaves, Leaves};
 use lemonfiber_error::Problem;
+use lemonfiber_error::codes::{Leaves, leaves};
 
 /// A general failure. Codes are meaningful so a script can branch on *why*
 /// something failed rather than merely on whether it did.

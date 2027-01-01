@@ -1,4 +1,4 @@
-use super::{generate, render, SECRET_BYTES};
+use super::{SECRET_BYTES, generate, render};
 use lemonfiber_fixtures::ports::Chance;
 
 #[test]

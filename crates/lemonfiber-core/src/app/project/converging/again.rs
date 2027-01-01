@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 
 use lemonfiber_ports::docker::Container;
 
-use super::{missing, moved, overlays, reached, unhanded, up, wanted, with_insiders, Wanted};
+use super::{Wanted, missing, moved, overlays, reached, unhanded, up, wanted, with_insiders};
 use crate::app::Ctx;
 
 /// What an act on a plugin does with the services of the project.

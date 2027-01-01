@@ -1,8 +1,8 @@
 use base64::Engine as _;
 use serde_json::Value;
 
-use super::super::tests::{claimed, BASE64, ISSUER};
-use super::super::{certified_by, Identity};
+use super::super::tests::{BASE64, ISSUER, claimed};
+use super::super::{Identity, certified_by};
 use super::{hashed, unhexed};
 use crate::plugin::Provenance;
 use lemonfiber_ports::registry::{Certified, Image, Offered};

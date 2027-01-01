@@ -4,15 +4,15 @@ use lemonfiber_contract::capabilities::request::intake;
 use lemonfiber_contract::wire;
 use lemonfiber_fixtures::http::{Answer, Fake};
 
-use super::{seed_arrivals, through_the_gate, UNASKED};
+use super::{UNASKED, seed_arrivals, through_the_gate};
 use crate::app::Ctx;
 use crate::plugin::Installed;
 use crate::ports::media::Kind;
 use crate::ports::service::{Arrivals, Endpoint, LeftOff, RegisteredTarget};
 use crate::seed::{State, Wiring};
+use crate::test_support::CONTRACTED_REQUESTS;
 use crate::test_support::egress::{fillers, ran, recorded};
 use crate::test_support::media::refused;
-use crate::test_support::CONTRACTED_REQUESTS;
 
 /// Where the request service's adapter is asked `operation`.
 fn path(operation: &str) -> &'static str {
@@ -239,10 +239,12 @@ async fn an_adapter_that_does_not_follow_arrivals_is_one_settled_line_saying_so(
     );
     assert!(state.is_settled());
     assert_eq!(handed(&http).len(), 1);
-    assert!(intake()
-        .services
-        .iter()
-        .all(|one| one.speaks == ["request.intake@1"]));
+    assert!(
+        intake()
+            .services
+            .iter()
+            .all(|one| one.speaks == ["request.intake@1"])
+    );
 }
 
 #[tokio::test(start_paused = true)]

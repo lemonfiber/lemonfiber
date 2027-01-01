@@ -2,8 +2,8 @@
 //! a page of the server's playback reporting taken where the backfill has not reached the
 //! newest play, and whatever is older than the days kept let go.
 
-use std::collections::btree_map::Entry;
 use std::collections::BTreeMap;
+use std::collections::btree_map::Entry;
 use std::time::Duration;
 
 use lemonfiber_contract::capabilities::media::serve;
@@ -12,7 +12,7 @@ use lemonfiber_manifest::Date;
 use super::record::{self, Day, Play, Recorder};
 use crate::app::Ctx;
 use crate::error::Problem;
-use crate::instant::{Instant, DAY};
+use crate::instant::{DAY, Instant};
 use crate::model::PlaybackReporting;
 use crate::ports::service::{Played, Streaming};
 

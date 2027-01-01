@@ -374,11 +374,11 @@ pub(crate) fn told(
         }
         for (name, value) in lines {
             let mark = secrets.keyed(value);
-            if let Some(kept) = secrets.held.get_mut(*name) {
-                if mark.is_none() || kept.told != mark {
-                    kept.told = mark;
-                    untold.push((*name).to_owned());
-                }
+            if let Some(kept) = secrets.held.get_mut(*name)
+                && (mark.is_none() || kept.told != mark)
+            {
+                kept.told = mark;
+                untold.push((*name).to_owned());
             }
         }
         Ok(())

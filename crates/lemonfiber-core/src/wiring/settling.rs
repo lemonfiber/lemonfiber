@@ -17,7 +17,7 @@ use std::collections::BTreeMap;
 use lemonfiber_manifest::{Manifest, Wiring};
 
 use crate::filling::{
-    fills, Claimant, Filling, Shown, ASKED_BY_THE_CORE, ASKED_OF_EACH_BY_THE_CORE,
+    ASKED_BY_THE_CORE, ASKED_OF_EACH_BY_THE_CORE, Claimant, Filling, Shown, fills,
 };
 use crate::origin::Origin;
 use crate::plugin::first_party::FirstParty;

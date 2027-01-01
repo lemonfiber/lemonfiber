@@ -6,23 +6,23 @@
 pub(crate) use std::fs;
 pub(crate) use std::net::IpAddr;
 pub(crate) use std::path::{Path, PathBuf};
-pub(crate) use std::sync::atomic::{AtomicBool, Ordering};
 pub(crate) use std::sync::Arc;
+pub(crate) use std::sync::atomic::{AtomicBool, Ordering};
 pub(crate) use std::time::{Duration, SystemTime};
 
-pub(crate) use axum::body::{to_bytes, Body};
+pub(crate) use axum::body::{Body, to_bytes};
 pub(crate) use axum::extract::FromRequestParts as _;
-pub(crate) use axum::http::{header, HeaderMap, HeaderValue, Request, StatusCode};
+pub(crate) use axum::http::{HeaderMap, HeaderValue, Request, StatusCode, header};
 pub(crate) use lemonfiber_api::admission::{Caller, Knocking, RETRY_AFTER, SESSION};
-pub(crate) use lemonfiber_api::events::live::Live;
 pub(crate) use lemonfiber_api::events::Streaming;
-pub(crate) use lemonfiber_api::guard::{Binding, Token, TOKEN_HEADER};
+pub(crate) use lemonfiber_api::events::live::Live;
+pub(crate) use lemonfiber_api::guard::{Binding, TOKEN_HEADER, Token};
 pub(crate) use lemonfiber_api::jobs::Jobs;
-pub(crate) use lemonfiber_api::router::{routes, Serving};
+pub(crate) use lemonfiber_api::router::{Serving, routes};
 pub(crate) use lemonfiber_core::admission::{self as credential, Credential};
+pub(crate) use lemonfiber_core::app::Ctx;
 pub(crate) use lemonfiber_core::app::admitting::{Admitting, AtHand, Opened, Stacked};
 pub(crate) use lemonfiber_core::app::members::Stands;
-pub(crate) use lemonfiber_core::app::Ctx;
 pub(crate) use lemonfiber_core::config::Settings;
 pub(crate) use lemonfiber_core::ports::service::{Household, Member, Signed};
 pub(crate) use lemonfiber_fixtures::household::Recognising;
@@ -30,7 +30,7 @@ pub(crate) use lemonfiber_fixtures::http::Fake;
 pub(crate) use lemonfiber_fixtures::ports::{Chance, Idle, Stopped};
 pub(crate) use lemonfiber_fixtures::scratch::Scratch;
 pub(crate) use lemonfiber_fixtures::support::a_password;
-pub(crate) use lemonfiber_testing::{media, Holds as _};
+pub(crate) use lemonfiber_testing::{Holds as _, media};
 use tower::ServiceExt as _;
 
 /// The second the stopped clock reads.

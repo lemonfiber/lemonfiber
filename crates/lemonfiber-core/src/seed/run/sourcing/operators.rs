@@ -12,14 +12,14 @@
 
 use lemonfiber_contract::capabilities::indexer::search;
 
-use super::{adding, handed, Ctx, Handing};
+use super::{Ctx, Handing, adding, handed};
 use crate::baseline::Baseline;
-use crate::config::{store, INDEXER_PROTOCOL_KEY, INDEXER_URL_KEY};
+use crate::config::{INDEXER_PROTOCOL_KEY, INDEXER_URL_KEY, store};
 use crate::credential::Propagation;
 use crate::ports::service::{IndexerProtocol, TorznabApi};
 use crate::seed::{State, Wiring};
 use crate::unmanaged::UNWRITTEN;
-use crate::wiring::{Filler, Fillers, Withheld, INDEXER_KEY};
+use crate::wiring::{Filler, Fillers, INDEXER_KEY, Withheld};
 
 /// What the operator's indexer is said to be where its name is another's too.
 pub(super) const YOURS: &str = "your own indexer";
@@ -99,7 +99,7 @@ pub(in crate::seed::run) async fn seeded(
                 State::Unmatched {
                     reason: reason.clone(),
                 },
-            ))
+            ));
         }
     };
     Some(handed_on(ctx, fillers, (indexer, baseline), given, registered).await)

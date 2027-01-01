@@ -12,18 +12,18 @@ use std::fmt::Write as _;
 
 use base64::Engine as _;
 use ring::signature::{
-    UnparsedPublicKey, VerificationAlgorithm, ECDSA_P256_SHA256_ASN1, ECDSA_P384_SHA384_ASN1,
-    ED25519,
+    ECDSA_P256_SHA256_ASN1, ECDSA_P384_SHA384_ASN1, ED25519, UnparsedPublicKey,
+    VerificationAlgorithm,
 };
 use serde::Deserialize;
-use x509_parser::oid_registry::{Oid, OID_EC_P256, OID_NIST_EC_P384, OID_SIG_ED25519};
+use x509_parser::oid_registry::{OID_EC_P256, OID_NIST_EC_P384, OID_SIG_ED25519, Oid};
 use x509_parser::prelude::{FromDer, X509Certificate};
 use x509_parser::x509::SubjectPublicKeyInfo;
 
 use identified::named;
 use logged::logged;
 
-pub use answering::{attested_by, certified_by, Identity};
+pub use answering::{Identity, attested_by, certified_by};
 
 mod answering;
 mod identified;

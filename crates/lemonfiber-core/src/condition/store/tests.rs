@@ -63,9 +63,11 @@ fn attempts_count_repairs_that_left_the_fault_standing() {
 fn a_check_that_finds_something_wrong_raises_it() {
     let conditions = stalled();
     assert_eq!(conditions.raised().len(), 1);
-    assert!(conditions
-        .get("queue.stalled")
-        .is_some_and(super::Condition::is_raised));
+    assert!(
+        conditions
+            .get("queue.stalled")
+            .is_some_and(super::Condition::is_raised)
+    );
 }
 
 #[test]
@@ -137,9 +139,11 @@ fn what_is_wrong_is_listed_worst_first_and_stably_within_a_severity() {
 fn a_declined_fix_is_remembered_against_its_condition() {
     let mut conditions = stalled();
     conditions.decline("queue.stalled");
-    assert!(conditions
-        .get("queue.stalled")
-        .is_some_and(|condition| condition.declined));
+    assert!(
+        conditions
+            .get("queue.stalled")
+            .is_some_and(|condition| condition.declined)
+    );
     // Declining something the store has never heard of is not a failure; there
     // is simply nothing to record it against.
     conditions.decline("nothing.here");
@@ -188,12 +192,16 @@ fn a_copy_lays_only_what_it_changed_over_the_store_as_it_stands() {
     );
     let written = copy.over(meanwhile);
 
-    assert!(written
-        .get("queue.stalled")
-        .is_some_and(|condition| condition.cleared == Some(Instant::from_seconds(2000))));
-    assert!(written
-        .get("storage.space")
-        .is_some_and(|condition| condition.since == Instant::from_seconds(1500)));
+    assert!(
+        written
+            .get("queue.stalled")
+            .is_some_and(|condition| condition.cleared == Some(Instant::from_seconds(2000)))
+    );
+    assert!(
+        written
+            .get("storage.space")
+            .is_some_and(|condition| condition.since == Instant::from_seconds(1500))
+    );
 }
 
 #[test]

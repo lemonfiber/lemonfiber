@@ -1,5 +1,5 @@
-use crate::app::targets::downloads::committed_of;
 use crate::app::Ctx;
+use crate::app::targets::downloads::committed_of;
 use crate::ports::service::Download;
 use crate::test_support::{a_context, env_without_password, given_secret, usenet};
 
@@ -43,9 +43,11 @@ fn shipped(moved: bool) -> crate::wiring::Fillers {
 /// The stack's own indexer speaks no contract, so it is no indexer anything here asks.
 #[tokio::test]
 async fn an_indexer_speaking_no_contract_is_not_asked() {
-    assert!(super::indexer_aggregator(&ctx(), &shipped(false))
-        .await
-        .is_none());
+    assert!(
+        super::indexer_aggregator(&ctx(), &shipped(false))
+            .await
+            .is_none()
+    );
 }
 
 /// A download with only its bytes-still-to-write set — the one field the

@@ -1,10 +1,10 @@
 use std::sync::Arc;
 
-use super::{kept, line, said, Record, RECORD};
+use super::{RECORD, Record, kept, line, said};
 use crate::app::Ctx;
 use crate::config::Settings;
 use crate::seed::{Report, State, Wiring};
-use crate::test_support::{a_context, Holds as _};
+use crate::test_support::{Holds as _, a_context};
 use lemonfiber_fixtures::heard::Heard;
 use lemonfiber_fixtures::scratch::Scratch;
 

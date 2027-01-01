@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Serialize;
 
-use super::entry::{literal, Entry, CONFIGURATION_TREE, INSIDE, LIBRARY_VOLUME, MOUNT_TREE};
+use super::entry::{CONFIGURATION_TREE, Entry, INSIDE, LIBRARY_VOLUME, MOUNT_TREE, literal};
 use crate::config::storage::Export;
 use crate::topology::{Network, Topology};
 

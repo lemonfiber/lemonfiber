@@ -1,8 +1,8 @@
 //! Where a service is told to send what happened, and the certificate it pins there.
 
-use super::{address, Told, HOST, PATH};
+use super::{HOST, PATH, Told, address};
 use crate::app::Ctx;
-use crate::companion::served::{record, Served};
+use crate::companion::served::{Served, record};
 use crate::config::Settings;
 use crate::platform::Environment;
 
@@ -60,15 +60,17 @@ fn a_service_is_told_the_listeners_port_by_its_host_name_and_pins_its_certificat
 fn a_service_is_never_told_the_web_surfaces_own_port() {
     let ctx = machine("web-surface", Environment::MacOs, None);
     if let Some(dir) = ctx.settings.companion.as_deref() {
-        assert!(record(
-            dir,
-            Served {
-                port: PORT,
-                encrypted: true,
-                network: true,
-            },
-        )
-        .is_ok());
+        assert!(
+            record(
+                dir,
+                Served {
+                    port: PORT,
+                    encrypted: true,
+                    network: true,
+                },
+            )
+            .is_ok()
+        );
     }
 
     assert!(address(&ctx).is_err_and(|why| why.contains("lemonfiber hosting install metrics")));

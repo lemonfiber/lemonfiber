@@ -1,5 +1,5 @@
 use super::{
-    env::EnvFile, offline, Reaching, OFFLINE_KEY, REACH_GUIDES_KEY, REACH_USENET_KEY, SWITCHES,
+    OFFLINE_KEY, REACH_GUIDES_KEY, REACH_USENET_KEY, Reaching, SWITCHES, env::EnvFile, offline,
 };
 
 #[test]

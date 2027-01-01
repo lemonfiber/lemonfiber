@@ -4,12 +4,12 @@
 use async_trait::async_trait;
 use std::time::Duration;
 
-use super::{Category, Check, Finding, Reported, Verdict, FILESYSTEM_BUDGET};
+use super::{Category, Check, FILESYSTEM_BUDGET, Finding, Reported, Verdict};
 use crate::app::Ctx;
 use crate::error::codes::serve::CORE_UNREACHED;
 use crate::error::{Problem, Remedy};
 use crate::fence::asking::Engine;
-use crate::listener::{answers, opening, reached_inside, Inside};
+use crate::listener::{Inside, answers, opening, reached_inside};
 use crate::ports::docker::{Container, Lifecycle};
 
 /// The name this check and anything answering it share.

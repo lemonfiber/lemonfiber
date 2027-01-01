@@ -344,8 +344,8 @@ impl std::fmt::Debug for Image {
 
 /// Bytes as standard base64 text.
 mod base64_bytes {
-    use base64::engine::general_purpose::STANDARD;
     use base64::Engine as _;
+    use base64::engine::general_purpose::STANDARD;
     use serde::{Deserialize as _, Deserializer, Serializer};
 
     pub(super) fn serialize<S: Serializer>(bytes: &[u8], serializer: S) -> Result<S::Ok, S::Error> {

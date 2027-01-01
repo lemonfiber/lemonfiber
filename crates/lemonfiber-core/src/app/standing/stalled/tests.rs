@@ -1,4 +1,4 @@
-use super::{stalled, Act};
+use super::{Act, stalled};
 use crate::plugin::{Mark, Stands};
 use crate::test_support::{a_placed, an_installed};
 

@@ -4,7 +4,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::entry::{ports, Entry, Unit, Values};
+use super::entry::{Entry, Unit, Values, ports};
 use crate::topology::{Placed, Topology};
 
 /// What each service holding a network namespace answers for those running in it, by its id.

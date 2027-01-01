@@ -11,17 +11,17 @@
 //! fix got in.
 
 use common::tunnel;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use crate::common;
 use async_trait::async_trait;
-use lemonfiber_core::app::{dispatch, Command, Ctx};
+use lemonfiber_core::app::{Command, Ctx, dispatch};
 use lemonfiber_core::config::{Protocols, Settings};
 use lemonfiber_core::doctor::{Category, Check, Finding, Mend, Verdict};
 use lemonfiber_core::error::{Code, Problem, Remedy};
 use lemonfiber_core::instant::Instant;
-use lemonfiber_core::repair::run::{mend, mending, Confirm, Consent, Report};
+use lemonfiber_core::repair::run::{Confirm, Consent, Report, mend, mending};
 use lemonfiber_core::repair::{Attempt, Outcome, Repair, Stance, Writing};
 
 /// A context whose records land in a scratch directory of this test's own.
@@ -357,11 +357,12 @@ async fn a_repair_that_keeps_failing_stops_being_offered_and_says_where_to_go() 
         past.beyond.first().map(|beyond| beyond.check.as_str()),
         Some(CHECK)
     );
-    assert!(past
-        .beyond
-        .first()
-        .and_then(|beyond| beyond.remedy.detail.as_deref())
-        .is_some_and(|detail| detail.contains("lemonfiber support")));
+    assert!(
+        past.beyond
+            .first()
+            .and_then(|beyond| beyond.remedy.detail.as_deref())
+            .is_some_and(|detail| detail.contains("lemonfiber support"))
+    );
 }
 
 /// The whole errand over the real checks: nothing here can be mended, so nothing is

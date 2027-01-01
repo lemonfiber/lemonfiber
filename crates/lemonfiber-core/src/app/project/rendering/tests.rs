@@ -2,15 +2,14 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use lemonfiber_fixtures::proving::Proving;
-use lemonfiber_manifest::container::{Shape, RENDER_DEVICE};
+use lemonfiber_manifest::container::{RENDER_DEVICE, Shape};
 
 use crate::app::Ctx;
 use crate::fence::RENDER_HELD;
 use crate::ports::program::{Bound, Joined, Program};
 use crate::test_support::Holds as _;
 
-const IMAGE: &str =
-    "ghcr.io/lemonfiber/fence:0.18.0@sha256:9e1d000000000000000000000000000000000000000000000000000000000000";
+const IMAGE: &str = "ghcr.io/lemonfiber/fence:0.18.0@sha256:9e1d000000000000000000000000000000000000000000000000000000000000";
 
 /// A machine running the stack this build carries with a plugin's service installed
 /// beside it, taking `render` where `renders`, its engine running the fence as `program`
@@ -27,9 +26,11 @@ fn machine(name: &str, renders: bool, program: &Arc<Proving>) -> (Ctx, PathBuf) 
     let mut service = crate::test_support::a_placed("viewer", &[], None);
     service.shape = renders.then_some(Shape::Render);
     let mut register = crate::plugin::Register::empty();
-    assert!(register
-        .record(crate::test_support::an_installed("viewer", vec![service]))
-        .is_ok());
+    assert!(
+        register
+            .record(crate::test_support::an_installed("viewer", vec![service]))
+            .is_ok()
+    );
     assert!(
         crate::app::record::keep(crate::app::plugins::kept_at(&ctx).as_deref(), &register).is_ok()
     );

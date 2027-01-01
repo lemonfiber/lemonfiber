@@ -1,4 +1,4 @@
-use super::{observed, Egress};
+use super::{Egress, observed};
 use crate::docker::{Service, State};
 use crate::error::Severity;
 use lemonfiber_manifest::Criticality;

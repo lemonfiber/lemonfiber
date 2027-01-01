@@ -6,7 +6,7 @@ use std::sync::Arc;
 use lemonfiber_fixtures::support::{Recording, Reporting};
 use lemonfiber_plugin::Manifest;
 
-use super::super::changing::{changed, Asked, REFUSING};
+use super::super::changing::{Asked, REFUSING, changed};
 use crate::app::Ctx;
 use crate::config::paths::SETTINGS;
 use crate::error::Problem;
@@ -98,11 +98,13 @@ pub(super) fn holding(name: &str, engine: Reporting, plugin: &str) -> Machine {
     let comics = installed(plugin);
     let mut register = Register::empty();
     assert!(register.record(comics.clone()).is_ok());
-    assert!(std::fs::write(
-        env.with_file_name(crate::config::paths::PLUGINS),
-        serde_json::to_string(&register).unwrap_or_default()
-    )
-    .is_ok());
+    assert!(
+        std::fs::write(
+            env.with_file_name(crate::config::paths::PLUGINS),
+            serde_json::to_string(&register).unwrap_or_default()
+        )
+        .is_ok()
+    );
     let runner = Arc::new(Recording::answering(Ok(Output {
         status: Some(0),
         stdout: String::new(),
@@ -329,18 +331,22 @@ async fn an_offer_answered_after_the_setting_moved_is_refused_naming_what_moved(
     let offer = change(asked(&machine.ctx, MODE, Some("fast"), None).await)
         .map(|one| one.agreement)
         .unwrap_or_default();
-    assert!(crate::settings::store::recorded(
-        &machine.env.with_file_name(SETTINGS),
-        &[(MODE, Some("medium"))].into()
-    )
-    .is_ok());
+    assert!(
+        crate::settings::store::recorded(
+            &machine.env.with_file_name(SETTINGS),
+            &[(MODE, Some("medium"))].into()
+        )
+        .is_ok()
+    );
 
     let refused = asked(&machine.ctx, MODE, Some("fast"), Some(&offer)).await;
 
     assert_eq!(code(&refused), Some("SETTING-5"));
-    assert!(refused
-        .err()
-        .is_some_and(|problem| problem.meaning.contains("what it holds now")));
+    assert!(
+        refused
+            .err()
+            .is_some_and(|problem| problem.meaning.contains("what it holds now"))
+    );
     assert_eq!(recorded(&machine, MODE).as_deref(), Some("medium"));
     assert!(journal(&machine.ctx).is_empty());
 }
@@ -387,12 +393,12 @@ async fn a_document_edited_while_the_change_is_made_refuses_naming_it() {
     let written = crate::app::plugins::writing::overwritten(&machine.ctx, &overwrites, REFUSING);
 
     assert_eq!(overwrites.len(), 1);
-    assert!(
-        written.is_err_and(|problem| problem.code.as_str() == "SETTING-5"
+    assert!(written.is_err_and(|problem| {
+        problem.code.as_str() == "SETTING-5"
             && problem
                 .summary
-                .contains(&machine.document.display().to_string()))
-    );
+                .contains(&machine.document.display().to_string())
+    }));
     assert_eq!(
         std::fs::read_to_string(&machine.document).ok().as_deref(),
         Some("edited by hand\n")
@@ -431,9 +437,11 @@ async fn a_value_at_its_default_reads_as_recorded_and_clearing_takes_it_away() {
         };
     let (value, readers) = listed.unwrap_or_default();
     assert_eq!(value, None);
-    assert!(readers
-        .iter()
-        .all(|reader| reader.default.as_deref() == Some("slow")));
+    assert!(
+        readers
+            .iter()
+            .all(|reader| reader.default.as_deref() == Some("slow"))
+    );
     assert_eq!(readers.len(), 2);
 
     let at_default = agreed(&machine.ctx, MODE, Some("slow")).await;
@@ -471,13 +479,15 @@ async fn a_secret_is_listed_without_its_value_and_never_written_here() {
         from: crate::settings::Source::Recipe,
         at: 1,
     }];
-    assert!(crate::settings::kept(
-        &at,
-        &keeping,
-        &lemonfiber_fixtures::ports::Chance::cycling(),
-        &|_| Ok(())
-    )
-    .is_ok());
+    assert!(
+        crate::settings::kept(
+            &at,
+            &keeping,
+            &lemonfiber_fixtures::ports::Chance::cycling(),
+            &|_| Ok(())
+        )
+        .is_ok()
+    );
 
     for name in [
         "comics:token",
@@ -486,15 +496,17 @@ async fn a_secret_is_listed_without_its_value_and_never_written_here() {
     ] {
         let refused = asked(&machine.ctx, name, Some("x"), None).await;
         assert_eq!(code(&refused), Some("SETTING-2"), "{name}");
-        assert!(refused
-            .err()
-            .is_some_and(|problem| problem.summary.contains(':')
-                && problem
-                    .remedies
-                    .iter()
-                    .any(|remedy| remedy.detail.as_deref().is_some_and(
-                        |detail| detail.starts_with("lemonfiber credentials --rotate")
-                    ))));
+        assert!(
+            refused
+                .err()
+                .is_some_and(|problem| problem.summary.contains(':')
+                    && problem
+                        .remedies
+                        .iter()
+                        .any(|remedy| remedy.detail.as_deref().is_some_and(
+                            |detail| detail.starts_with("lemonfiber credentials --rotate")
+                        )))
+        );
     }
     let listed = crate::settings::run::settings(&machine.ctx, &crate::app::Settling::Read).await;
     let text = format!("{listed:?}");
@@ -515,13 +527,15 @@ async fn a_secret_is_listed_without_its_value_and_never_written_here() {
         from: crate::settings::Source::Operator,
         at: 2,
     }];
-    assert!(crate::settings::kept(
-        &at,
-        &entered,
-        &lemonfiber_fixtures::ports::Chance::cycling(),
-        &|_| Ok(())
-    )
-    .is_ok());
+    assert!(
+        crate::settings::kept(
+            &at,
+            &entered,
+            &lemonfiber_fixtures::ports::Chance::cycling(),
+            &|_| Ok(())
+        )
+        .is_ok()
+    );
     let again = crate::settings::run::settings(&machine.ctx, &crate::app::Settling::Read).await;
     assert!(matches!(again, Ok(crate::app::Outcome::Settings(report))
         if report.secrets.iter().any(|one| one.name == "comics:token"
@@ -532,13 +546,15 @@ async fn a_secret_is_listed_without_its_value_and_never_written_here() {
         from: crate::settings::Source::Minted,
         at: 3,
     }];
-    assert!(crate::settings::kept(
-        &at,
-        &minted,
-        &lemonfiber_fixtures::ports::Chance::cycling(),
-        &|_| Ok(())
-    )
-    .is_ok());
+    assert!(
+        crate::settings::kept(
+            &at,
+            &minted,
+            &lemonfiber_fixtures::ports::Chance::cycling(),
+            &|_| Ok(())
+        )
+        .is_ok()
+    );
     let made = crate::settings::run::settings(&machine.ctx, &crate::app::Settling::Read).await;
     assert!(matches!(made, Ok(crate::app::Outcome::Settings(report))
         if report.secrets.iter().any(|one| one.name == "comics:token"
@@ -590,11 +606,13 @@ async fn a_change_over_a_document_whose_mount_source_is_a_link_is_refused_naming
     }
     register.forget("comics");
     assert!(register.record(comics).is_ok());
-    assert!(std::fs::write(
-        machine.env.with_file_name(crate::config::paths::PLUGINS),
-        serde_json::to_string(&register).unwrap_or_default()
-    )
-    .is_ok());
+    assert!(
+        std::fs::write(
+            machine.env.with_file_name(crate::config::paths::PLUGINS),
+            serde_json::to_string(&register).unwrap_or_default()
+        )
+        .is_ok()
+    );
     let stack = machine
         .document
         .parent()
@@ -624,16 +642,18 @@ async fn a_name_nothing_reads_or_another_command_takes_is_refused_naming_it() {
     ] {
         let refused = asked(&machine.ctx, name, Some("x"), None).await;
         assert_eq!(code(&refused), Some(wanted), "{name}");
-        assert!(refused
-            .err()
-            .is_some_and(|problem| problem.summary.contains(name)));
+        assert!(
+            refused
+                .err()
+                .is_some_and(|problem| problem.summary.contains(name))
+        );
     }
     let countries = asked(&machine.ctx, "VPN_COUNTRIES", Some("x"), None).await;
-    assert!(countries.err().is_some_and(|problem| problem
-        .remedies
-        .iter()
-        .any(|remedy| remedy.detail.as_deref()
-            == Some("lemonfiber settings set gluetun:countries=<value>"))));
+    assert!(countries.err().is_some_and(|problem| {
+        problem.remedies.iter().any(|remedy| {
+            remedy.detail.as_deref() == Some("lemonfiber settings set gluetun:countries=<value>")
+        })
+    }));
 }
 
 #[tokio::test]

@@ -8,7 +8,7 @@ use super::super::Ctx;
 use crate::error::codes::stack::CONTAINER_NOT_RENEWED;
 use crate::error::{Problem, Remedy};
 use crate::stack::closure::Plan;
-use crate::stack::compose::{build, Action};
+use crate::stack::compose::{Action, build};
 
 /// Take away the containers of `services`, a fence and what runs inside it, and start them
 /// again from the project as written.

@@ -26,11 +26,11 @@ pub(crate) mod woken;
 use serde::{Deserialize, Serialize};
 
 use crate::alert::Outside;
+use crate::error::Code;
 use crate::error::codes::push::{
-    BROWSER_PUSH_OFF, NOT_A_PUSH_NAME, NO_WAKE_TO_READ, PUSH_KEYS_UNREADABLE, PUSH_NAME_TAKEN,
+    BROWSER_PUSH_OFF, NO_WAKE_TO_READ, NOT_A_PUSH_NAME, PUSH_KEYS_UNREADABLE, PUSH_NAME_TAKEN,
     PUSH_NOT_HTTPS, PUSH_NOT_REGISTERED,
 };
-use crate::error::Code;
 
 pub(crate) use crate::config::paths::PUSH_ENDPOINTS as FILE;
 

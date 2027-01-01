@@ -4,11 +4,11 @@
 pub(crate) mod fires;
 pub mod kept;
 
-use lemonfiber_manifest::schedule::{Cron, Schedule};
 use lemonfiber_manifest::Manifest;
+use lemonfiber_manifest::schedule::{Cron, Schedule};
 
-use crate::app::outcome::unquoted;
 use crate::app::Ctx;
+use crate::app::outcome::unquoted;
 
 use crate::condition::Fault;
 use crate::error::codes::host::SCHEDULED_RUN_FAILED;

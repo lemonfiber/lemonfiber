@@ -124,9 +124,10 @@ async fn a_torrent_clients_account_is_held_against_the_client_it_was_minted_for(
         username: MINTED_TORRENT_USER.to_owned(),
         password: MINTED_TORRENT_PASSWORD.to_owned(),
     };
-    assert!(held
-        .of(&holder(Some(TORRENT), TORRENT))
-        .is_some_and(|held| *held == minted));
+    assert!(
+        held.of(&holder(Some(TORRENT), TORRENT))
+            .is_some_and(|held| *held == minted)
+    );
     assert!(held.of(&holder(None, TORRENT)).is_none());
 }
 

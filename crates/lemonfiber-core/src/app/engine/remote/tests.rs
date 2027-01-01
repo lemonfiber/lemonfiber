@@ -1,4 +1,4 @@
-use super::{control, refusal, unmeasured, unreadable, CANNOT_BE_THERE};
+use super::{CANNOT_BE_THERE, control, refusal, unmeasured, unreadable};
 use std::path::Path;
 
 /// The refusal is the useful part, and it is useful only if it names both.
@@ -13,10 +13,12 @@ fn the_refusal_names_the_host_and_the_path_it_could_not_find() {
         "the operator is told the stack is as they left it: {}",
         problem.meaning
     );
-    assert!(problem
-        .remedies
-        .first()
-        .is_some_and(|remedy| remedy.action.contains("nas.local")));
+    assert!(
+        problem
+            .remedies
+            .first()
+            .is_some_and(|remedy| remedy.action.contains("nas.local"))
+    );
 }
 
 /// The control question goes to the same machine, under the same location.

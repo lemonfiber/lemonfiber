@@ -2,7 +2,7 @@
 
 use crate::app::remove::becomes;
 use crate::commands::{reissue, remove};
-use crate::error::{codes, Problem, Remedy};
+use crate::error::{Problem, Remedy, codes};
 use crate::instant::Instant;
 use crate::ports::service::{Member, TakenOut};
 
@@ -188,11 +188,7 @@ pub(super) enum Here {
 impl Here {
     /// Whether they were `ended`.
     pub(super) const fn of(ended: bool) -> Self {
-        if ended {
-            Self::Ended
-        } else {
-            Self::Open
-        }
+        if ended { Self::Ended } else { Self::Open }
     }
 
     /// What the operator is told of `name`'s.

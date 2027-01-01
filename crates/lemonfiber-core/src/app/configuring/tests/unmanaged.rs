@@ -1,4 +1,4 @@
-use super::{ctx_holding, env_at, get, set, Setting};
+use super::{Setting, ctx_holding, env_at, get, set};
 use crate::app::{Ctx, Waiting};
 use crate::model::UnmanagedReport;
 use crate::stack::Source;

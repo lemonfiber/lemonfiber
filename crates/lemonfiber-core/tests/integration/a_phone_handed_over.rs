@@ -17,7 +17,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use crate::common::household::{recorded_admin, stack_without};
-use lemonfiber_core::app::{dispatch, Command, Ctx, Outcome};
+use lemonfiber_core::app::{Command, Ctx, Outcome, dispatch};
 use lemonfiber_core::config::Settings;
 use lemonfiber_core::instant::Instant;
 use lemonfiber_core::model::{HandedSession, Handoff, HandoffRemedy, HandoffState};
@@ -252,9 +252,11 @@ async fn a_code_not_yet_used_is_pending() {
     assert_eq!(second.remedy, Some(HandoffRemedy::AskAgain));
     assert!(!names_a_command(&second), "{second:?}");
     assert_eq!(second.issued, first.issued, "the issue was dated again");
-    assert!(second
-        .reason
-        .is_some_and(|reason| reason.contains("home network")));
+    assert!(
+        second
+            .reason
+            .is_some_and(|reason| reason.contains("home network"))
+    );
 }
 
 /// A device of theirs signed in is proved by the media server's own list of the devices
@@ -382,10 +384,12 @@ async fn quick_connect_is_not_described_where_it_is_off() {
     gone(&env);
 
     assert!(!handoff.quick_connect);
-    assert!(!handoff
-        .steps
-        .iter()
-        .any(|step| step.contains("Quick Connect")));
+    assert!(
+        !handoff
+            .steps
+            .iter()
+            .any(|step| step.contains("Quick Connect"))
+    );
     assert!(!handoff.steps.is_empty());
 }
 
@@ -404,14 +408,18 @@ async fn an_unclaimed_account_is_told_it_has_no_password_yet() {
     let claimed = answered(&handing(&env, "Ana", answering(&[]), false).await);
     gone(&env);
 
-    assert!(unclaimed
-        .steps
-        .iter()
-        .any(|step| step.contains("password left empty")));
-    assert!(claimed
-        .steps
-        .iter()
-        .any(|step| step.contains("their own password")));
+    assert!(
+        unclaimed
+            .steps
+            .iter()
+            .any(|step| step.contains("password left empty"))
+    );
+    assert!(
+        claimed
+            .steps
+            .iter()
+            .any(|step| step.contains("their own password"))
+    );
 }
 
 /// Nobody by that name: not provisioned, the invitation named, and no account made.
@@ -423,10 +431,12 @@ async fn nobody_with_an_account_is_unprovisioned_and_none_is_made() {
     gone(&env);
 
     assert_eq!(handoff.state, HandoffState::Unprovisioned);
-    assert!(handoff
-        .reason
-        .as_ref()
-        .is_some_and(|reason| reason.contains("Invite them first")));
+    assert!(
+        handoff
+            .reason
+            .as_ref()
+            .is_some_and(|reason| reason.contains("Invite them first"))
+    );
     assert_eq!(handoff.remedy, Some(HandoffRemedy::Invite));
     assert!(!names_a_command(&handoff), "{handoff:?}");
     assert!(!wrote(&ran.sent), "an account was made on the way");
@@ -480,10 +490,12 @@ async fn a_silent_media_server_fails_as_the_server() {
     gone(&env);
 
     assert_eq!(handoff.state, HandoffState::Failed);
-    assert!(handoff
-        .reason
-        .as_ref()
-        .is_some_and(|reason| reason.contains("not anybody's device or app")));
+    assert!(
+        handoff
+            .reason
+            .as_ref()
+            .is_some_and(|reason| reason.contains("not anybody's device or app"))
+    );
     assert_eq!(handoff.remedy, Some(HandoffRemedy::StartServer));
     assert!(!names_a_command(&handoff), "{handoff:?}");
 }
@@ -502,10 +514,12 @@ async fn sessions_that_cannot_be_read_fail_without_blaming_the_device() {
     gone(&env);
 
     assert_eq!(handoff.state, HandoffState::Failed);
-    assert!(handoff
-        .reason
-        .as_ref()
-        .is_some_and(|reason| reason.contains("Nothing on their device is at fault")));
+    assert!(
+        handoff
+            .reason
+            .as_ref()
+            .is_some_and(|reason| reason.contains("Nothing on their device is at fault"))
+    );
     assert_eq!(handoff.remedy, Some(HandoffRemedy::AskAgain));
     assert!(!names_a_command(&handoff), "{handoff:?}");
     assert!(
@@ -525,10 +539,12 @@ async fn no_address_is_a_reachability_problem() {
 
     assert_eq!(handoff.state, HandoffState::Failed);
     assert!(handoff.address.is_none());
-    assert!(handoff
-        .reason
-        .as_ref()
-        .is_some_and(|reason| reason.contains("reaching the server rather than of any app")));
+    assert!(
+        handoff
+            .reason
+            .as_ref()
+            .is_some_and(|reason| reason.contains("reaching the server rather than of any app"))
+    );
     assert_eq!(handoff.remedy, Some(HandoffRemedy::RecordAddress));
     assert!(!names_a_command(&handoff), "{handoff:?}");
     assert!(handoff.clients.is_empty());

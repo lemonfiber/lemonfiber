@@ -19,9 +19,9 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use async_trait::async_trait;
+use flate2::Compression;
 use flate2::read::GzDecoder;
 use flate2::write::GzEncoder;
-use flate2::Compression;
 use lemonfiber_core::archive::{Archive, Fault, Found, Reader, Ready, Space};
 use lemonfiber_core::backup::{Existing, Item, Manifest};
 use lemonfiber_core::copying::Meter;
@@ -412,11 +412,7 @@ fn committed(plan: &[(&str, &Path, PathBuf)]) -> Result<(), Fault> {
 
 /// `fault`, marked committed where something had been moved when it was raised.
 fn marked(fault: Fault, began: bool) -> Fault {
-    if began {
-        fault.once_committed()
-    } else {
-        fault
-    }
+    if began { fault.once_committed() } else { fault }
 }
 
 #[async_trait]

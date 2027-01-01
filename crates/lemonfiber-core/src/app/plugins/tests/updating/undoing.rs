@@ -5,17 +5,17 @@ use std::sync::Arc;
 
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::pulled::Pulled;
-use lemonfiber_fixtures::support::{refused as engine_refused, spoke, Keyed, Recording, Reporting};
+use lemonfiber_fixtures::support::{Keyed, Recording, Reporting, refused as engine_refused, spoke};
 
 use super::super::{
-    answering, document, installing, journalled, next, on, project_of, removing, source, updating,
-    PINNED, PROVING, REPINNED,
+    PINNED, PROVING, REPINNED, answering, document, installing, journalled, next, on, project_of,
+    removing, source, updating,
 };
-use super::keeping::{held, kept, machine, made, root, updated, EARLIER, NEWER};
+use super::keeping::{EARLIER, NEWER, held, kept, machine, made, root, updated};
 use crate::app::plugins::aside;
 use crate::app::plugins::tests::undo;
 use crate::app::putting_back::Reversal;
-use crate::app::{dispatch, Command, Ctx};
+use crate::app::{Command, Ctx, dispatch};
 use crate::error::Problem;
 use crate::instant::Instant;
 use crate::journal::{Action, Kind};
@@ -295,9 +295,11 @@ async fn an_update_with_no_earlier_version_kept_cannot_be_undone() {
     let ctx = moved("undone-unkept").await;
     let first = last(&ctx);
     let third = next().replace("1.3.0", "1.4.0");
-    assert!(updating(&ctx, &source("undone-unkept-third", &third))
-        .await
-        .is_ok());
+    assert!(
+        updating(&ctx, &source("undone-unkept-third", &third))
+            .await
+            .is_ok()
+    );
     let said = why(undo(&ctx, first).await.err());
     assert!(said.contains("a later update of it stands"), "{said}");
 
@@ -312,9 +314,11 @@ async fn an_update_with_no_earlier_version_kept_cannot_be_undone() {
     let at = last(&ctx);
     assert!(removing(&ctx, "komga").await.is_ok());
     assert!(why(undo(&ctx, at).await.err()).contains("is not installed any more"));
-    assert!(installing(&ctx, &source("undone-unkept-again", PROVING))
-        .await
-        .is_ok());
+    assert!(
+        installing(&ctx, &source("undone-unkept-again", PROVING))
+            .await
+            .is_ok()
+    );
     assert!(undo(&ctx, at).await.is_err());
 }
 
@@ -555,10 +559,12 @@ async fn an_undo_cut_off_with_the_door_stopped_starts_it_again() {
     assert!(std::fs::write(&about, shut).is_ok());
     ctx.seams.runner = Keyed::answering(vec![("up", Ok(engine_refused("no")))], Ok(spoke("")));
     assert!(aside::mended(&ctx).await.is_ok());
-    assert!(heard
-        .said()
-        .iter()
-        .any(|line| line.contains("door: it did not come up again")));
+    assert!(
+        heard
+            .said()
+            .iter()
+            .any(|line| line.contains("door: it did not come up again"))
+    );
 }
 
 /// A machine that restarted while an undo held the door stopped lets the household in again at

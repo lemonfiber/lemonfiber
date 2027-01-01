@@ -1,11 +1,11 @@
 use lemonfiber_fixtures::passwords::{a_password, another_password};
 
-use super::{UnfiledCheck, CHECK};
+use super::{CHECK, UnfiledCheck};
 use crate::app::Ctx;
 use crate::config::paths::{JOURNAL, SECRETS};
 use crate::config::store;
-use crate::doctor::open_accounts::tests::{machine, said};
 use crate::doctor::Check as _;
+use crate::doctor::open_accounts::tests::{machine, said};
 
 /// A machine whose settings file holds two credentials and a setting.
 fn holding(tag: &str) -> Ctx {
@@ -145,7 +145,9 @@ async fn a_line_that_differs_and_one_that_cannot_be_moved_are_both_named() {
     let _ = std::fs::remove_dir_all(&blocked);
     let names: Vec<&str> = every.iter().map(|(check, _)| check.as_str()).collect();
     assert_eq!(names, ["credentials.unfiled.USENET_PASS", CHECK]);
-    assert!(every
-        .iter()
-        .any(|(_, words)| words.contains("SONARR_API_KEY (none is in force)")));
+    assert!(
+        every
+            .iter()
+            .any(|(_, words)| words.contains("SONARR_API_KEY (none is in force)"))
+    );
 }

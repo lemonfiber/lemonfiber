@@ -31,23 +31,23 @@ mod words;
 pub use apis::Apis;
 pub use certified::{Certificate, MOST_NAMES};
 pub use checked::{Checked, Checking, INTERVAL_S, RETRIES, RUN_S, START_S};
-pub use described::{draws_nothing, undescribed, LONGEST_DESCRIPTION};
-pub use metered::{is_series_name, Metrics};
+pub use described::{LONGEST_DESCRIPTION, draws_nothing, undescribed};
+pub use metered::{Metrics, is_series_name};
 pub use named::{is_icon, is_label, is_picture, no_picture};
 use paths::target;
-pub use paths::{holds_pictures, is_plain, is_source, is_target, lies_inside, shares_a_source};
 pub use paths::{PICTURES, PICTURES_OWED};
-pub use ports::{doubled, exposed, exposes, inside, published, reached, Reach};
+pub use paths::{holds_pictures, is_plain, is_source, is_target, lies_inside, shares_a_source};
+pub use ports::{Reach, doubled, exposed, exposes, inside, published, reached};
 pub use record::Fields;
 pub use shape::Shape;
 pub use started::{LONGEST_ARG, MOST_ARGS};
 pub use user::{IdVariables, UserMode, UserModeName, UserModeWritten};
-use values::{narrowed, unshown};
 pub use values::{
-    CarriedFrom, Constant, Format, Minted, MintedAs, RecordedWith, Secret, SecretOf, Setting,
-    UrlOf, Value, MINTED_STAND_IN, RECORDED_MINTED,
+    CarriedFrom, Constant, Format, MINTED_STAND_IN, Minted, MintedAs, RECORDED_MINTED,
+    RecordedWith, Secret, SecretOf, Setting, UrlOf, Value,
 };
-pub use words::{is_api_name, is_variable, UNVARIABLE};
+use values::{narrowed, unshown};
+pub use words::{UNVARIABLE, is_api_name, is_variable};
 
 /// Where a service's configuration directory lands when it names nowhere.
 pub const CONFIGURATION: &str = "/config";

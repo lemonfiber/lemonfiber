@@ -6,7 +6,7 @@ use lemonfiber_core::app::password::PasswordReport;
 use lemonfiber_core::app::standing::StackStanding;
 use lemonfiber_core::app::surfacing::Answer as Surfaced;
 use lemonfiber_core::app::{
-    dispatch, Command, InFlightReport, LogsReport, Outcome, Surfacing, Unfinished,
+    Command, InFlightReport, LogsReport, Outcome, Surfacing, Unfinished, dispatch,
 };
 use lemonfiber_core::certificate::described::Described;
 use lemonfiber_core::companion::served::ServedReport;

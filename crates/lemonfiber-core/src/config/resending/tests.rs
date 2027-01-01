@@ -1,8 +1,8 @@
 use std::time::Duration;
 
 use super::{
-    refusal, Resending, DEFAULT_KEYS, DEFAULT_MINUTES, IDEMPOTENCY_KEYS_KEY,
-    IDEMPOTENCY_MINUTES_KEY, KEYS, MINUTES,
+    DEFAULT_KEYS, DEFAULT_MINUTES, IDEMPOTENCY_KEYS_KEY, IDEMPOTENCY_MINUTES_KEY, KEYS, MINUTES,
+    Resending, refusal,
 };
 use crate::config::env::EnvFile;
 

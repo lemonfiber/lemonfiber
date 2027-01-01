@@ -8,9 +8,9 @@ use super::super::settled::settled;
 use super::super::tests::asking::SERVED;
 use super::healthy;
 #[cfg(unix)]
-use crate::plugin::program::tests::placed;
-#[cfg(unix)]
 use crate::plugin::program::Throwaway;
+#[cfg(unix)]
+use crate::plugin::program::tests::placed;
 use crate::ports::serving::{Served, Standing};
 
 fn served(port: Option<u16>) -> Served {
@@ -59,10 +59,11 @@ async fn an_http_health_passes_on_an_answer_that_is_not_an_error_at_its_path() {
         health_of(Some(&ping), Standing::Running, &http, Some(9)).await,
         Ok(())
     );
-    assert!(http
-        .requests()
-        .first()
-        .is_some_and(|asked| asked.url == "http://127.0.0.1:9/ping"));
+    assert!(
+        http.requests()
+            .first()
+            .is_some_and(|asked| asked.url == "http://127.0.0.1:9/ping")
+    );
     let refusing = Fake::by_path(vec![("/ping", Answer::reply(403, ""))]);
     assert_eq!(
         health_of(Some(&ping), Standing::Running, &refusing, Some(9)).await,
@@ -88,10 +89,11 @@ async fn a_health_path_that_is_not_a_route_is_asked_at_the_root() {
         health_of(Some(&elsewhere), Standing::Running, &http, Some(9)).await,
         Ok(())
     );
-    assert!(http
-        .requests()
-        .iter()
-        .all(|asked| asked.url == "http://127.0.0.1:9/"));
+    assert!(
+        http.requests()
+            .iter()
+            .all(|asked| asked.url == "http://127.0.0.1:9/")
+    );
 }
 
 #[tokio::test]

@@ -4,7 +4,7 @@
 //! pure functions over what it is handed. What is left here is handing it the core's
 //! own vocabulary: where the engine was found.
 
-pub use lemonfiber_platform::host::{Environment, HostOs, HOST_OS};
+pub use lemonfiber_platform::host::{Environment, HOST_OS, HostOs};
 
 use crate::ports::docker::{Reach, Target};
 

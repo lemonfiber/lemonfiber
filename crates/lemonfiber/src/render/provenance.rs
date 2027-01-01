@@ -34,8 +34,7 @@ const HEADING: &str = "Where each service in this stack comes from:";
 /// Worth a sentence rather than left for somebody to discover, because it is the
 /// difference between a list of strings the stack wrote down and a list nothing else
 /// would have let it run with.
-const CHECKED: &str =
-    "Every one of these is an OSI-approved licence, and lemonfiber refuses to read a \
+const CHECKED: &str = "Every one of these is an OSI-approved licence, and lemonfiber refuses to read a \
      stack declaring anything else — so this is what is enforced rather than what is \
      claimed.";
 

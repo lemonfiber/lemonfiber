@@ -1,5 +1,5 @@
-use crate::refusing::tests::{names, with, INSTALLABLE};
 use crate::Manifest;
+use crate::refusing::tests::{INSTALLABLE, names, with};
 
 /// What an install or an update refuses of `text` beyond what reading it does.
 pub(crate) fn uninstallable(text: &str) -> Vec<String> {

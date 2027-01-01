@@ -162,13 +162,11 @@ pub const DEVICES: &[Device] = &[
 ];
 
 /// True of every device. Rendered once per report, never per device.
-pub(crate) const ONLY_AT_HOME: &str =
-    "All of this works on your home network and nowhere else. Away from the house, none of \
+pub(crate) const ONLY_AT_HOME: &str = "All of this works on your home network and nowhere else. Away from the house, none of \
      these apps will find the server — that is how it is meant to be for now, not a fault.";
 
 /// What lemonfiber will not do, said where somebody might expect otherwise.
-pub(crate) const NOTHING_IS_INSTALLED: &str =
-    "lemonfiber does not install anything on your device and cannot. What is here is where to \
+pub(crate) const NOTHING_IS_INSTALLED: &str = "lemonfiber does not install anything on your device and cannot. What is here is where to \
      look and what to choose; the installing is yours.";
 
 /// What a preset this machine can only transcode on the processor does to playback,
@@ -177,8 +175,7 @@ pub(crate) const NOTHING_IS_INSTALLED: &str =
 /// Names the transcode, because the trouble it causes looks exactly like a bad app:
 /// a household told only that a television is poorly served will change the app,
 /// then the television, and arrive at the preset last if at all.
-pub const PLAYBACK_WILL_STRUGGLE: &str =
-    "This preset asks for more than most devices can play as it arrives, and no hardware \
+pub const PLAYBACK_WILL_STRUGGLE: &str = "This preset asks for more than most devices can play as it arrives, and no hardware \
      encoder is reachable from where the media server runs — so anything a device cannot \
      play directly is transcoded by the processor alone. Where a video stutters, takes a \
      long time to start, or stops partway through, that transcode is the likely cause \
@@ -186,8 +183,7 @@ pub const PLAYBACK_WILL_STRUGGLE: &str =
 
 /// The two things that stop it, for an operator who would rather playback were
 /// smooth than deep.
-pub const A_LIGHTER_PRESET: &str =
-    "A lighter preset leaves most devices nothing to transcode: lemonfiber quality set \
+pub const A_LIGHTER_PRESET: &str = "A lighter preset leaves most devices nothing to transcode: lemonfiber quality set \
      balanced decides what arrives next and changes nothing already on disk. Running \
      the media server natively, where it can reach the encoder, is the other answer.";
 

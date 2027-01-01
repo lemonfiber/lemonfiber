@@ -1,4 +1,4 @@
-use super::{declared, named, routed, routed_to, services, STACK};
+use super::{STACK, declared, named, routed, routed_to, services};
 
 /// The register found the stack, rather than finding nothing and passing.
 ///

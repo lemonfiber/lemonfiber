@@ -5,9 +5,9 @@ use std::path::{Path, PathBuf};
 
 use crate::app::putting_back::Noted;
 use crate::app::staying::holds_accounts;
-use crate::app::{record, Ctx};
+use crate::app::{Ctx, record};
 
-use super::{coming, left_for, root, unlaid, Aside, ABOUT};
+use super::{ABOUT, Aside, coming, left_for, root, unlaid};
 
 /// Take away the version kept of `plugin`, which is removed, and move what an act on it that
 /// was cut off kept out of the way: what is said of that, where one was.

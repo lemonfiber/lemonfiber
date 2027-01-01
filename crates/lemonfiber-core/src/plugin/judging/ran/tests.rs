@@ -1,5 +1,5 @@
-use lemonfiber_plugin::vocabulary::Constraint;
 use lemonfiber_plugin::Expect;
+use lemonfiber_plugin::vocabulary::Constraint;
 
 use super::super::super::recorded::{Answer, RunResult};
 use super::super::faults;

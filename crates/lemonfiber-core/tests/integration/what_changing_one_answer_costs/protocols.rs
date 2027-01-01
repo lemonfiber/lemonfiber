@@ -1,9 +1,9 @@
 //! Adding or dropping a download protocol while something is coming down.
 
 use super::{
-    changing, env_at, held, over, reaching, refusal, stance, Said, AGREED, TORRENT, UNSAID, USENET,
+    AGREED, Said, TORRENT, UNSAID, USENET, changing, env_at, held, over, reaching, refusal, stance,
 };
-use lemonfiber_core::app::{dispatch, Command, Ctx, Setting, Waiting};
+use lemonfiber_core::app::{Command, Ctx, Setting, Waiting, dispatch};
 use lemonfiber_core::config::Protocols;
 use lemonfiber_core::ports::docker::{Health, Lifecycle};
 use lemonfiber_core::reconfigure::Stance;

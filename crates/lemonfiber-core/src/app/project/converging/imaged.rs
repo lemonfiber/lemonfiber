@@ -5,7 +5,7 @@ use std::time::Duration;
 use futures_util::future::OptionFuture;
 use lemonfiber_ports::docker::Container;
 
-use super::{written, Wanted};
+use super::{Wanted, written};
 use crate::app::Ctx;
 
 /// What is told of the images some services run.

@@ -2,12 +2,12 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use lemonfiber_fixtures::ports::Chance;
-use lemonfiber_fixtures::registered::{Registered, ELSEWHERE, REVISION};
+use lemonfiber_fixtures::registered::{ELSEWHERE, REVISION, Registered};
 use lemonfiber_ports::registry::{Image, Tagged};
 
 use crate::app::Ctx;
-use crate::config::{Reaching, REACH_REGISTRY_KEY};
-use crate::pass::{File, Key, Paths, PINNED, SERVICE};
+use crate::config::{REACH_REGISTRY_KEY, Reaching};
+use crate::pass::{File, Key, PINNED, Paths, SERVICE};
 use crate::stack::RUNNING;
 use crate::test_support::Holds as _;
 
@@ -44,9 +44,11 @@ fn machine_with(
     let mut register = crate::plugin::Register::empty();
     for id in also {
         let service = crate::test_support::a_placed(id, &[], None);
-        assert!(register
-            .record(crate::test_support::an_installed("other", vec![service]))
-            .is_ok());
+        assert!(
+            register
+                .record(crate::test_support::an_installed("other", vec![service]))
+                .is_ok()
+        );
     }
     assert!(
         crate::app::record::keep(crate::app::plugins::kept_at(&ctx).as_deref(), &register).is_ok()
@@ -394,9 +396,10 @@ async fn a_renewal_is_kept_for_the_pass_service_and_a_lapsed_or_leavers_one_forg
     super::unrenewed(&ctx, "b8e4");
     let kept = renewals();
     assert_eq!(kept.len(), 1, "{kept:?}");
-    assert!(kept
-        .values()
-        .all(|renewed| renewed.member == "a7f3" && renewed.lapses == now + 600));
+    assert!(
+        kept.values()
+            .all(|renewed| renewed.member == "a7f3" && renewed.lapses == now + 600)
+    );
 }
 
 /// With no project there is no key and nowhere to keep a renewal.

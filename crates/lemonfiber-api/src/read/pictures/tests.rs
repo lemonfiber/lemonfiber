@@ -1,5 +1,5 @@
 use axum::body::to_bytes;
-use axum::http::{header, StatusCode};
+use axum::http::{StatusCode, header};
 use axum::response::Response;
 use lemonfiber_core::app::{Command, Viewing, Whom, Wishing};
 use lemonfiber_core::keys::Scope;
@@ -7,7 +7,7 @@ use lemonfiber_core::model::Octets;
 
 use super::{searcher, shown, titled};
 use crate::admission::{Caller, Keyed};
-use crate::entitled::{may, Door, Permitted};
+use crate::entitled::{Door, Permitted, may};
 use crate::refusal::Refusal;
 
 /// A title on the shelf, by an id shaped like the media server's.

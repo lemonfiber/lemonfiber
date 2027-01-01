@@ -3,7 +3,7 @@
 
 use lemonfiber_fixtures::pulled::Pulled;
 
-use super::super::speaking::{released_at, UPSTREAM};
+use super::super::speaking::{UPSTREAM, released_at};
 use super::replacing::{installed, rotating, settled, starting_of};
 use super::*;
 use crate::app::plugins::tests::undo;
@@ -99,13 +99,13 @@ async fn a_key_only_the_old_data_holds_refuses_the_undo_naming_it() {
 
     let refused = undo(&ctx, at).await.err();
 
-    assert!(
-        refused.is_some_and(|one| one.meaning.contains("komga:upstream-key")
+    assert!(refused.is_some_and(|one| {
+        one.meaning.contains("komga:upstream-key")
             && one
                 .remedies
                 .iter()
-                .any(|way| way.action.contains("Undo that replacement first")))
-    );
+                .any(|way| way.action.contains("Undo that replacement first"))
+    }));
 }
 
 /// Where the key was replaced twice since, only the newest replacement can be undone, so the

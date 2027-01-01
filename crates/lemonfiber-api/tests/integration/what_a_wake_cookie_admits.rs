@@ -13,7 +13,7 @@ use lemonfiber_api::router::served;
 use tower::ServiceExt as _;
 
 use crate::door::*;
-use crate::what_a_key_admits::{code, HERE, NEXT_DOOR};
+use crate::what_a_key_admits::{HERE, NEXT_DOOR, code};
 use crate::what_a_push_endpoint_is::housed;
 
 /// Where a wake nobody sent is read.

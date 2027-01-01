@@ -1,9 +1,9 @@
 //! What a reversal that cannot go ahead says: nowhere to look for the record, no run
 //! by the stamp named, more than one, and a change that cannot be put back.
 
-use super::deleting::{listed, Deleting, EVERYTHING};
+use super::deleting::{Deleting, EVERYTHING, listed};
 use crate::error::codes::undo::{
-    CANNOT_SUCCEED, DELETES_FILES, DELETION_MOVED, MORE_THAN_ONE_RUN, NOWHERE_TO_LOOK, NO_SUCH_RUN,
+    CANNOT_SUCCEED, DELETES_FILES, DELETION_MOVED, MORE_THAN_ONE_RUN, NO_SUCH_RUN, NOWHERE_TO_LOOK,
 };
 use crate::error::{Problem, Remedy, State};
 

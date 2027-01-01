@@ -36,11 +36,11 @@ use crate::instant::Instant;
 use crate::model::HouseholdReport;
 use crate::ports::service::HouseholdRequest;
 
-use super::asking::passing_on::{carried, Said};
+use super::asking::passing_on::{Said, carried};
 use super::command::Arranged;
-use super::hosting::waking::{reason, Waking};
+use super::hosting::waking::{Waking, reason};
 use super::targets::HouseholdAccess;
-use super::{arrangement, household, Ctx};
+use super::{Ctx, arrangement, household};
 
 /// How often the clock wakes to look.
 ///

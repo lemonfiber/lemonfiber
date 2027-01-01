@@ -4,10 +4,10 @@ use std::path::Path;
 
 use lemonfiber_plugin::{Manifest, Run};
 
-use super::written::{before, written, Varying};
-use super::{placed, Recorder, Retaking, Taken, Took};
-use crate::plugin::program::{performed_from, pinned, recorded, Asking, Came, Operator, Starting};
-use crate::plugin::recorded::{authored, Of, Recording, RunAsked, RunResult};
+use super::written::{Varying, before, written};
+use super::{Recorder, Retaking, Taken, Took, placed};
+use crate::plugin::program::{Asking, Came, Operator, Starting, performed_from, pinned, recorded};
+use crate::plugin::recorded::{Of, Recording, RunAsked, RunResult, authored};
 
 /// One run a manifest names a recording for.
 #[derive(Debug, Clone, PartialEq, Eq)]

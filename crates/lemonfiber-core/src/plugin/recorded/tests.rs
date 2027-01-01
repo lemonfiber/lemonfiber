@@ -1,4 +1,4 @@
-use super::{records, Of, Recording};
+use super::{Of, Recording, records};
 
 /// A recording of an unauthenticated read.
 const WHOLE: &str = r#"{

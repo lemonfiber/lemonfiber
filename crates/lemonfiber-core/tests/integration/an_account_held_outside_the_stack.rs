@@ -11,7 +11,7 @@ use lemonfiber_core::ports::service::{Member, TakenOut};
 use lemonfiber_fixtures::http::Answer;
 use lemonfiber_testing::{media, requests};
 
-use crate::common::losing::{lost_by_record, Home};
+use crate::common::losing::{Home, lost_by_record};
 
 /// The host that holds the accounts.
 const HOST: &str = "accounts.example";
@@ -102,9 +102,11 @@ async fn an_invitation_is_a_share_with_no_link_and_no_password() {
     assert!(made.entry.link.is_none() && made.entry.code.is_none());
     let asked = media::asked(&home.http.requests(), "invite");
     assert_eq!(asked.len(), 1);
-    assert!(asked
-        .iter()
-        .all(|one| one.get("password").is_none_or(serde_json::Value::is_null)));
+    assert!(
+        asked
+            .iter()
+            .all(|one| one.get("password").is_none_or(serde_json::Value::is_null))
+    );
     assert_eq!(home.asked("claimable"), ["9"]);
     assert!(home.offered() && !asked_for_a_page(&home));
 }

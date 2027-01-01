@@ -1,5 +1,5 @@
 use super::super::super::installed::{Placed, Reached};
-use super::{document, list, placed, HOUSEHOLD, LOOPBACK};
+use super::{HOUSEHOLD, LOOPBACK, document, list, placed};
 
 /// An operator surface is published where the stack publishes its own.
 ///

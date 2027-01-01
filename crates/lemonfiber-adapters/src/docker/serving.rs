@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::SystemTime;
 
+use bollard::Docker;
 use bollard::container::LogOutput;
 use bollard::models::{
     ContainerCreateBody, ContainerInspectResponse, DeviceMapping, EndpointSettings,
@@ -14,14 +15,13 @@ use bollard::models::{
 use bollard::query_parameters::{
     ListNetworksOptionsBuilder, LogsOptionsBuilder, RemoveContainerOptionsBuilder,
 };
-use bollard::Docker;
 use tokio_stream::StreamExt as _;
 
-use lemonfiber_ports::program::{Unran, LEFT_BEHIND};
-use lemonfiber_ports::serving::{Network, Serve, Served, Standing, SCRATCH};
+use lemonfiber_ports::program::{LEFT_BEHIND, Unran};
+use lemonfiber_ports::serving::{Network, SCRATCH, Serve, Served, Standing};
 
-use super::program::{launched, refused, uncreated, PROOF_LABEL};
 use super::Daemon;
+use super::program::{PROOF_LABEL, launched, refused, uncreated};
 pub(super) use checking::checked;
 use checking::health_check;
 

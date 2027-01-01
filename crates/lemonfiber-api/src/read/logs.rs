@@ -6,12 +6,12 @@ use axum::http::StatusCode;
 use axum::response::Response;
 use lemonfiber_core::app::{Ctx, ReadingLogs};
 use lemonfiber_core::logs::Line;
-use lemonfiber_core::model::kind::{Kind, JOB, LOG};
 use lemonfiber_core::model::Envelope;
+use lemonfiber_core::model::kind::{JOB, Kind, LOG};
 use lemonfiber_core::ports::docker::LogQuery;
 
 use crate::admission::Caller;
-use crate::read::table::{told, Asked, FOLLOW, FORM, LOGS, SERVICE, TAIL};
+use crate::read::table::{Asked, FOLLOW, FORM, LOGS, SERVICE, TAIL, told};
 use crate::refusal::Refusal;
 use crate::router::Serving;
 use crate::routing::Serves;

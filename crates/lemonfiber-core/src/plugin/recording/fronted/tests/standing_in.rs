@@ -4,8 +4,8 @@ use lemonfiber_fixtures::serving::Serves;
 
 use super::rehearsing::rehearsing;
 use super::{
-    adapter, answering, engine, failed_at, fetching, json_at, recorded, source, FRONTED, WATCH,
-    WATCHING,
+    FRONTED, WATCH, WATCHING, adapter, answering, engine, failed_at, fetching, json_at, recorded,
+    source,
 };
 
 const DECLARED: &str = r#"

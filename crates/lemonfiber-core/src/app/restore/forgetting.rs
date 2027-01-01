@@ -6,7 +6,7 @@ use std::sync::{Arc, OnceLock};
 use crate::archive::{Fault, Ready};
 use crate::backup::Scope;
 use crate::error::{Diagnose as _, Problem};
-use crate::seed::run::owning::{resting, unrestoring, Replaced, Unforgotten};
+use crate::seed::run::owning::{Replaced, Unforgotten, resting, unrestoring};
 
 use super::super::Ctx;
 use super::refusals::{unforgotten, unread, unrestored};

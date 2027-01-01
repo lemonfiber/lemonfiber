@@ -14,7 +14,7 @@
 //! removing anybody, and the removal reads it again when it runs and refuses where
 //! anything moved, so a yes agrees to the cost that was read.
 
-use crate::app::{engine, Ctx};
+use crate::app::{Ctx, engine};
 use crate::error::codes::remove::REMOVAL_MOVED;
 use crate::model::{HouseholdRemoval, Revoked};
 use crate::ports::service::{Member, TakenOut};

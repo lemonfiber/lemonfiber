@@ -8,8 +8,8 @@ use serde::Serialize;
 
 use super::settling::claimants;
 use super::{
-    carrying, curating, filled, replaced, serving, settle, signing, unfilled, Along, Chosen,
-    LeftBehind, Reaches, Unfilled, Wired,
+    Along, Chosen, LeftBehind, Reaches, Unfilled, Wired, carrying, curating, filled, replaced,
+    serving, settle, signing, unfilled,
 };
 use crate::plugin::Installed;
 

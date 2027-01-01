@@ -12,7 +12,7 @@
 
 use crate::bandwidth::limit::UPLOAD_SHARE;
 use crate::bandwidth::{
-    Cap, Capacity, Declared, Limit, Respite, Rhythm, WhenExceeded, LIMIT_UNREADABLE,
+    Cap, Capacity, Declared, LIMIT_UNREADABLE, Limit, Respite, Rhythm, WhenExceeded,
 };
 use crate::error::{Problem, Remedy};
 
@@ -74,7 +74,7 @@ pub(super) fn revised(now: u64, held: Declared, asked: &Asked) -> Result<Declare
                     "what to do at the cap",
                     text,
                     "pause, throttle or continue, and only where a cap is declared",
-                )))
+                )));
             }
         }
     }

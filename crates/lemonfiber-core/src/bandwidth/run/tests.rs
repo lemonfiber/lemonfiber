@@ -1,13 +1,13 @@
-use lemonfiber_contract::capabilities::download::{torrent, usenet};
 use lemonfiber_contract::Contracted;
+use lemonfiber_contract::capabilities::download::{torrent, usenet};
 use lemonfiber_fixtures::http::{Answer as Replies, Fake};
 
-use super::{bandwidth, counting, fetch, possible, settled, wanted, zone, Asked, Fetch};
+use super::{Asked, Fetch, bandwidth, counting, fetch, possible, settled, wanted, zone};
 use crate::app::targets::Downloading;
 use crate::bandwidth::capacity::Source;
 use crate::bandwidth::{
-    Answer, Cap, Capacity, Declared, Held, Holding, Limit, Pulling, Reached, Respite, Restraint,
-    Rhythm, WhenExceeded, LIMIT_UNREADABLE, NOTHING_MEASURED, NOTHING_TO_LIMIT, NO_ZONE,
+    Answer, Cap, Capacity, Declared, Held, Holding, LIMIT_UNREADABLE, Limit, NO_ZONE,
+    NOTHING_MEASURED, NOTHING_TO_LIMIT, Pulling, Reached, Respite, Restraint, Rhythm, WhenExceeded,
 };
 use crate::config::Settings;
 use crate::ports::service::{Moved, Pulling as Answered, Rates, Throttled};
@@ -284,8 +284,10 @@ fn a_share_of_a_line_nothing_measured_is_refused_before_anything_is_written() {
         down: Some(Limit::Share(50)),
         ..Declared::default()
     };
-    assert!(possible(&declared, &a_client(), None)
-        .is_err_and(|problem| problem.code == NOTHING_MEASURED));
+    assert!(
+        possible(&declared, &a_client(), None)
+            .is_err_and(|problem| problem.code == NOTHING_MEASURED)
+    );
     assert!(possible(&declared, &[], None).is_err_and(|problem| problem.code == NOTHING_TO_LIMIT));
 }
 
@@ -317,12 +319,14 @@ fn what_this_run_saw_the_line_do_is_folded_into_what_is_known_about_it() {
         Held::of(None, None, Some(2 * 1024 * 1024), true),
     );
     let settled = settled(Declared::default(), &[unrestrained], NOW, true, None, false);
-    assert!(settled
-        .capacity
-        .is_some_and(|line| line.down == 20 * 1024 * 1024
-            && line.up == 2 * 1024 * 1024
-            && line.through_tunnel
-            && line.taken == NOW));
+    assert!(
+        settled
+            .capacity
+            .is_some_and(|line| line.down == 20 * 1024 * 1024
+                && line.up == 2 * 1024 * 1024
+                && line.through_tunnel
+                && line.taken == NOW)
+    );
 }
 
 #[test]
@@ -347,17 +351,21 @@ fn a_respite_that_ran_out_is_cleared_by_the_run_that_reports_it() {
         respite: Some(Respite { until: NOW - 1 }),
         ..Declared::default()
     };
-    assert!(settled(declared, &[], NOW, false, None, false)
-        .respite
-        .is_none());
+    assert!(
+        settled(declared, &[], NOW, false, None, false)
+            .respite
+            .is_none()
+    );
 
     let running = Declared {
         respite: Some(Respite { until: NOW + 1 }),
         ..Declared::default()
     };
-    assert!(settled(running, &[], NOW, false, None, false)
-        .respite
-        .is_some());
+    assert!(
+        settled(running, &[], NOW, false, None, false)
+            .respite
+            .is_some()
+    );
 }
 
 #[tokio::test]
@@ -468,11 +476,13 @@ fn the_zone_the_stack_names_is_the_one_the_clients_keep() {
 #[test]
 fn a_request_that_asks_for_nothing_is_a_reading_rather_than_a_change() {
     assert!(!Asked::default().anything());
-    assert!(Asked {
-        down: Some("50%".to_owned()),
-        ..Asked::default()
-    }
-    .anything());
+    assert!(
+        Asked {
+            down: Some("50%".to_owned()),
+            ..Asked::default()
+        }
+        .anything()
+    );
 }
 
 #[tokio::test]
@@ -495,12 +505,14 @@ async fn a_run_that_asks_for_nothing_reads_the_line_and_writes_no_limit() {
 async fn a_run_that_declares_a_limit_puts_it_to_the_client_and_reads_it_back() {
     let ctx = a_stack("declaring", Some("Europe/Amsterdam"));
     // The line first, so a share has a figure to be a share of.
-    assert!(bandwidth(
-        &ctx,
-        &asking(|asked| asked.line = Some("60MiB/6MiB".to_owned()))
-    )
-    .await
-    .is_ok());
+    assert!(
+        bandwidth(
+            &ctx,
+            &asking(|asked| asked.line = Some("60MiB/6MiB".to_owned()))
+        )
+        .await
+        .is_ok()
+    );
 
     let shared = bandwidth(&ctx, &asking(|asked| asked.down = Some("50%".to_owned()))).await;
     assert!(
@@ -573,10 +585,12 @@ async fn a_client_that_will_not_answer_is_a_line_of_its_own_rather_than_an_absen
     // stack is.
     let ctx = stacked("silent", None, Fake::silent());
     let shared = bandwidth(&ctx, &Asked::default()).await;
-    assert!(shared.is_ok_and(|shared| shared
-        .clients
-        .iter()
-        .all(|client| matches!(client.answer, Answer::Silent { .. }))));
+    assert!(shared.is_ok_and(|shared| {
+        shared
+            .clients
+            .iter()
+            .all(|client| matches!(client.answer, Answer::Silent { .. }))
+    }));
 }
 
 #[tokio::test]
@@ -625,15 +639,17 @@ async fn a_spent_cap_is_acted_on_by_a_run_that_asked_for_nothing() {
     // line is the one that carries it out — rather than reporting the month as
     // over and handing the clients the declared limits anyway.
     let ctx = a_stack("spent", None);
-    assert!(bandwidth(
-        &ctx,
-        &asking(|asked| {
-            asked.cap = Some("100".to_owned());
-            asked.exceeded = Some("pause".to_owned());
-        })
-    )
-    .await
-    .is_ok());
+    assert!(
+        bandwidth(
+            &ctx,
+            &asking(|asked| {
+                asked.cap = Some("100".to_owned());
+                asked.exceeded = Some("pause".to_owned());
+            })
+        )
+        .await
+        .is_ok()
+    );
 
     let shared = bandwidth(&ctx, &Asked::default()).await;
     assert!(
@@ -654,22 +670,26 @@ async fn a_spent_cap_is_acted_on_by_a_run_that_asked_for_nothing() {
 async fn what_lemonfiber_stopped_is_what_it_lets_fetch_again() {
     let transport = a_transport();
     let ctx = stacked("cap-lifted", None, transport.clone());
-    assert!(bandwidth(
-        &ctx,
-        &asking(|asked| {
-            asked.cap = Some("100".to_owned());
-            asked.exceeded = Some("pause".to_owned());
-        })
-    )
-    .await
-    .is_ok());
+    assert!(
+        bandwidth(
+            &ctx,
+            &asking(|asked| {
+                asked.cap = Some("100".to_owned());
+                asked.exceeded = Some("pause".to_owned());
+            })
+        )
+        .await
+        .is_ok()
+    );
     assert!(transport.asked_for(crate::test_support::torrent::operation("stop")));
 
     // The allowance is raised, so the month is no longer over and what was
     // stopped for that reason is let go again.
     let shared = bandwidth(&ctx, &asking(|asked| asked.cap = Some("1TiB".to_owned()))).await;
-    assert!(shared
-        .is_ok_and(|shared| shared.reached == Some(Reached::Within) && shared.acting.is_none()));
+    assert!(
+        shared
+            .is_ok_and(|shared| shared.reached == Some(Reached::Within) && shared.acting.is_none())
+    );
     assert!(transport.asked_for(crate::test_support::torrent::operation("resume")));
 }
 
@@ -680,7 +700,9 @@ async fn a_stack_with_no_cap_is_never_asked_whether_it_is_fetching() {
     let transport = a_transport();
     let ctx = stacked("uncapped", None, transport.clone());
     let shared = bandwidth(&ctx, &asking(|asked| asked.down = Some("2MiB".to_owned()))).await;
-    assert!(shared.is_ok_and(|shared| shared.clients.iter().all(|client| client.pulling.is_none())));
+    assert!(
+        shared.is_ok_and(|shared| shared.clients.iter().all(|client| client.pulling.is_none()))
+    );
     assert!(!transport.asked_for(crate::test_support::torrent::operation("stop")));
     assert!(!transport.asked_for(crate::test_support::torrent::operation("pulling")));
 }

@@ -5,22 +5,22 @@
 //! waited on: a fifteen-second beat has to be proved, and a test that waits a
 //! quarter of a minute for it is a test somebody eventually deletes.
 
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use async_trait::async_trait;
 use axum::body::Body;
 use axum::extract::State;
-use axum::http::{header, HeaderMap, HeaderName, HeaderValue, Response, StatusCode};
+use axum::http::{HeaderMap, HeaderName, HeaderValue, Response, StatusCode, header};
 use futures_util::StreamExt;
 use lemonfiber_api::events::dashboard::Dashboard;
 use lemonfiber_api::events::live::{Gathers, Live, TICK};
 use lemonfiber_api::events::saying::Saying;
 use lemonfiber_api::events::stepping::Stepping;
-use lemonfiber_api::events::wire::{Event, EventKind, Rendered, BEAT, BEAT_SAID};
-use lemonfiber_api::events::{routes, stream, Streaming, LAST_EVENT_ID, PATH};
-use lemonfiber_api::guard::{Token, TOKEN_HEADER};
+use lemonfiber_api::events::wire::{BEAT, BEAT_SAID, Event, EventKind, Rendered};
+use lemonfiber_api::events::{LAST_EVENT_ID, PATH, Streaming, routes, stream};
+use lemonfiber_api::guard::{TOKEN_HEADER, Token};
 use lemonfiber_core::app::Ctx;
 use lemonfiber_core::ports::{Clock as _, Narrator as _};
 use lemonfiber_core::walkthrough::{Line, Narrator as _};

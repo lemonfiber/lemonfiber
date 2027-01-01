@@ -19,8 +19,8 @@ use lemonfiber_core::ports::service::{
 use lemonfiber_fixtures::http::Answer;
 use lemonfiber_fixtures::support::Reporting;
 
+use super::adapted::{Adapted, PORT, asked_at, path_of};
 pub use super::adapted::{answered, refusing, taken, unavailable};
-use super::adapted::{asked_at, path_of, Adapted, PORT};
 
 /// The plugin the book curator moved into.
 pub const PLUGIN: &str = "bindery";

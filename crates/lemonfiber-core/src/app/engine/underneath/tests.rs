@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use super::{elsewhere, mounted, unreached, unseen, SOCKET};
+use super::{SOCKET, elsewhere, mounted, unreached, unseen};
 use crate::config::Settings;
 use crate::ports::docker::Failure;
 use crate::stack::Source;
@@ -26,11 +26,13 @@ fn the_paths_asked_about_are_the_stacks_directory_and_the_data_root() {
         mounted(Source::External(Path::new("/srv/own")), &settings),
         vec![PathBuf::from("/srv/own"), PathBuf::from("/srv/media")]
     );
-    assert!(mounted(
-        Source::Embedded(&crate::stack::BUNDLED),
-        &Settings::default()
-    )
-    .is_empty());
+    assert!(
+        mounted(
+            Source::Embedded(&crate::stack::BUNDLED),
+            &Settings::default()
+        )
+        .is_empty()
+    );
 }
 
 /// A path the machine keeps elsewhere is refused naming both, and the remedy mounts
@@ -70,10 +72,12 @@ fn a_path_only_inside_the_container_says_the_machine_has_nothing_there() {
         problem.meaning.contains("Nothing was started"),
         "{problem:?}"
     );
-    assert!(problem
-        .remedies
-        .first()
-        .is_some_and(|remedy| remedy.action.contains(seen)));
+    assert!(
+        problem
+            .remedies
+            .first()
+            .is_some_and(|remedy| remedy.action.contains(seen))
+    );
 }
 
 /// No Docker from inside says where the socket belongs, and keeps the engine's own
@@ -89,10 +93,12 @@ fn no_engine_names_the_socket_and_keeps_the_engines_words() {
         problem.meaning.contains("Nothing was started"),
         "{problem:?}"
     );
-    assert!(problem.remedies.first().is_some_and(|remedy| remedy
-        .detail
-        .as_deref()
-        .is_some_and(|detail| detail.contains(SOCKET))));
+    assert!(problem.remedies.first().is_some_and(|remedy| {
+        remedy
+            .detail
+            .as_deref()
+            .is_some_and(|detail| detail.contains(SOCKET))
+    }));
     assert!(problem.cause.is_some());
 }
 

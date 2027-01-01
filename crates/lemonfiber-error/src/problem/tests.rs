@@ -1,4 +1,4 @@
-use super::{folded, Came, Code, Diagnose, Problem, Remedy, Repeated, Severity, State, Stepped};
+use super::{Came, Code, Diagnose, Problem, Remedy, Repeated, Severity, State, Stepped, folded};
 
 const TEST: Code = Code::new("TEST-1");
 

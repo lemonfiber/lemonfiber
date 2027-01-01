@@ -171,9 +171,11 @@ async fn the_administrator_password_is_replaced_once_the_media_server_takes_it()
         administrator_rotated("admin-landed", administered(media::taken()), false).await;
 
     assert!(said.starts_with("Some(Replaced"), "{said}");
-    assert!(recorded
-        .as_ref()
-        .is_some_and(|now| *now != the_administrator_password()));
+    assert!(
+        recorded
+            .as_ref()
+            .is_some_and(|now| *now != the_administrator_password())
+    );
     let changed = media::asked(&http.requests(), "replace_admin_password");
     assert_eq!(
         changed

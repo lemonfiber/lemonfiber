@@ -1,12 +1,12 @@
 use std::sync::Arc;
 
 use lemonfiber_fixtures::http::{Answer, Fake};
-use lemonfiber_fixtures::providing::{held_at, Provided};
+use lemonfiber_fixtures::providing::{Provided, held_at};
 
-use super::{provided, remember, seed_provider, Asked, HOST, LEFT, LOGIN, PORT};
+use super::{Asked, HOST, LEFT, LOGIN, PORT, provided, remember, seed_provider};
 use crate::app::Ctx;
 use crate::baseline::Baseline;
-use crate::config::{store, Settings};
+use crate::config::{Settings, store};
 use crate::ports::service::{Failure, ProviderAt, ProviderLogin};
 use crate::seed::State;
 use crate::test_support::{a_context, env_without_password, held_secret, json, usenet};
@@ -337,9 +337,11 @@ fn holding_the_login(ctx: &Ctx) {
 async fn no_login_sets_nothing_and_a_client_nothing_can_ask_is_skipped() {
     let ctx = a_stack("seeded");
     let fillers = shipped(&ctx, crate::plugin::first_party::EMBEDDED);
-    assert!(seed_provider(&ctx, &fillers, &mut Baseline::new())
-        .await
-        .is_empty());
+    assert!(
+        seed_provider(&ctx, &fillers, &mut Baseline::new())
+            .await
+            .is_empty()
+    );
 
     holding_the_login(&ctx);
     usenet::unkeyed(&ctx);

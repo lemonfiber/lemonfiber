@@ -18,7 +18,7 @@ use axum::response::Response;
 use lemonfiber_core::app::{Command, Ctx};
 use tokio::sync::Mutex;
 
-use super::{rendered, Reply};
+use super::{Reply, rendered};
 use crate::spoken::Audience;
 
 /// How long a member's household read is handed back before it is read again.

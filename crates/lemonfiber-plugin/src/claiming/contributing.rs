@@ -11,9 +11,9 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use crate::Violation;
 use crate::extension::{self, Occupied};
 use crate::schema::{Contribution, Manifest};
-use crate::Violation;
 
 use super::{listed, namespaced_with};
 

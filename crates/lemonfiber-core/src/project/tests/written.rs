@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 
 use serde_norway::Value as Yaml;
 
-use super::super::{generated, Project, Reading};
+use super::super::{Project, Reading, generated};
 use super::{carried, entry, environment, project};
 use crate::plugin::Installed;
 use crate::wiring::Chosen;
@@ -105,12 +105,16 @@ fn only_a_declared_memory_ceiling_is_written_as_a_limit_and_an_estimate_never_is
         .map(|service| (service, entry(&project, &service.id)))
         .filter(|(_, written)| !written.is_null())
         .collect();
-    assert!(written
-        .iter()
-        .any(|(service, _)| { service.memory_mib.is_some() && service.mem_limit_mib.is_none() }));
-    assert!(written
-        .iter()
-        .any(|(service, _)| service.mem_limit_mib.is_some()));
+    assert!(
+        written.iter().any(|(service, _)| {
+            service.memory_mib.is_some() && service.mem_limit_mib.is_none()
+        })
+    );
+    assert!(
+        written
+            .iter()
+            .any(|(service, _)| service.mem_limit_mib.is_some())
+    );
     for (service, written) in written {
         assert_eq!(
             written

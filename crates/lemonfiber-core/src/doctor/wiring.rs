@@ -24,7 +24,7 @@ use crate::baseline::Record;
 use crate::error::codes::wiring::DRIFTED;
 use crate::error::{Problem, Remedy};
 use crate::ports::service::{Client, DownloadClient, RegisteredClient};
-use crate::seed::{observe_client, same_endpoint, Observed};
+use crate::seed::{Observed, observe_client, same_endpoint};
 
 mod mender;
 

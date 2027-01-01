@@ -1,12 +1,12 @@
 //! Installing a plugin the bundle installs: read from the tree this build carries, with
 //! nothing fetched, and recorded at the revision the bundle pins.
 
-use super::fetching::{from_git, served, Serving};
+use super::fetching::{Serving, from_git, served};
 use super::*;
 use crate::ports::docker::{Health, Lifecycle};
-use crate::test_support::adapted::{Adapted, PORT};
 use crate::test_support::Holds as _;
 use crate::test_support::Reporting;
+use crate::test_support::adapted::{Adapted, PORT};
 
 /// The plugin the bundle installs.
 const BUNDLED: &str = "jellyfin";
@@ -43,10 +43,12 @@ async fn a_plugin_the_bundle_installs_is_read_from_this_build_at_its_pin() {
         pinned().map(|one| (one.origin, one.revision, one.first_party.tree))
     );
     assert!(serving.checkouts().is_empty(), "nothing was checked out");
-    assert!(!serving
-        .asked()
-        .iter()
-        .any(|one| one.contains(&"fetch".to_owned())));
+    assert!(
+        !serving
+            .asked()
+            .iter()
+            .any(|one| one.contains(&"fetch".to_owned()))
+    );
     let checkouts =
         crate::app::targets::layout(&ctx).map(|paths| paths.data_dir().join("checkouts"));
     assert!(
@@ -454,13 +456,15 @@ fn names_held(ctx: &Ctx) -> Vec<(String, Option<String>)> {
 async fn moving_a_part_in_place_renames_and_migrates_nothing() {
     let serving = Arc::new(Serving::listing("", MANIFEST));
     let ctx = unmoved("embedded-names", &serving);
-    assert!(crate::app::targets::record_secret(
-        &ctx,
-        crate::config::IDENTITY_SOURCE_ADMIN_PASSWORD_KEY,
-        "the-admins-password",
-        crate::seed::OPERATION,
-    )
-    .is_ok());
+    assert!(
+        crate::app::targets::record_secret(
+            &ctx,
+            crate::config::IDENTITY_SOURCE_ADMIN_PASSWORD_KEY,
+            "the-admins-password",
+            crate::seed::OPERATION,
+        )
+        .is_ok()
+    );
     let credential = |ctx: &Ctx| {
         crate::app::targets::recorded_credential(ctx, BUNDLED, crate::config::ADMIN_PASSWORD_SUFFIX)
     };

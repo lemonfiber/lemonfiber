@@ -18,10 +18,10 @@ use std::path::{Path, PathBuf};
 use lemonfiber_plugin::{Claim, ClaimProbe, Manifest, Service};
 
 use crate::doctor::BUNDLED_CHECKS;
-use crate::filling::{fills, Claimant, Filling, Shown};
-use crate::plugin::{capabilities, Ungenerated};
+use crate::filling::{Claimant, Filling, Shown, fills};
+use crate::plugin::{Ungenerated, capabilities};
 use crate::ports::filesystem::Confined;
-pub(in crate::plugin) use asserting::{pinned_to, Asks, ASKS_NO_ONE_THING};
+pub(in crate::plugin) use asserting::{ASKS_NO_ONE_THING, Asks, pinned_to};
 pub use asserting::{Asserted, Assertion};
 
 use lemonfiber_bundle::MANIFEST;

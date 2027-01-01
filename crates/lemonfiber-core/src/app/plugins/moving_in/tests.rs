@@ -1,7 +1,7 @@
-use lemonfiber_bundled::{Stage, PINNED};
+use lemonfiber_bundled::{PINNED, Stage};
 use lemonfiber_manifest::Service;
 
-use super::{offered, on_offer, MoveOffered, Offering, Ran};
+use super::{MoveOffered, Offering, Ran, offered, on_offer};
 use crate::config::paths::PLUGINS;
 use crate::doctor::moving::Offers;
 use crate::test_support::an_installed;
@@ -104,9 +104,11 @@ fn a_part_the_bundle_assembles_is_never_offered_a_move() {
         .map(|one| one.first_party.plugin)
         .collect();
 
-    assert!(offered(PINNED, &carried(), &[], &all_ran())
-        .iter()
-        .all(|one| !assembled.contains(&one.plugin.as_str())));
+    assert!(
+        offered(PINNED, &carried(), &[], &all_ran())
+            .iter()
+            .all(|one| !assembled.contains(&one.plugin.as_str()))
+    );
 }
 
 /// A plugin the bundle offers is no part of the stack: nothing installs it, a start's

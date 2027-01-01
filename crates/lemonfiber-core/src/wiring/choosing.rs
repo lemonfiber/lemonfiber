@@ -7,8 +7,8 @@ use lemonfiber_manifest::{Manifest, Wiring};
 
 use super::settling::claimants;
 use super::{Chosen, Whose};
-use crate::plugin::first_party::FirstParty;
 use crate::plugin::Installed;
+use crate::plugin::first_party::FirstParty;
 
 /// The claimant among `names` a choice settles on, with whose choice it is: the operator's,
 /// `operators`, where it names one of them, and the stack's, `stacks`, otherwise. A choice

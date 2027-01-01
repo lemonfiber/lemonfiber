@@ -1,8 +1,8 @@
 use std::time::Duration;
 
 use super::{
-    eta, Hardlink, Panel, Protocol, Queue, Reach, Reading, Snapshot, Storage, Telemetry, Transfer,
-    Vpn,
+    Hardlink, Panel, Protocol, Queue, Reach, Reading, Snapshot, Storage, Telemetry, Transfer, Vpn,
+    eta,
 };
 use crate::docker::{Service, State};
 use crate::health::Summary;

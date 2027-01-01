@@ -6,7 +6,7 @@
 use std::path::PathBuf;
 
 use crate::door::*;
-use crate::what_a_key_admits::{code, presented, sent, HERE, NEXT_DOOR};
+use crate::what_a_key_admits::{HERE, NEXT_DOOR, code, presented, sent};
 use lemonfiber_fixtures::http::Answer as Reply;
 
 /// A machine with a password kept and nothing minted, served by its own token.
@@ -197,12 +197,14 @@ async fn holding(
         unreachable!("a stack built here keeps its configuration somewhere")
     };
     if allowed {
-        assert!(lemonfiber_core::config::store::set(
-            &env,
-            lemonfiber_core::config::MEMBER_KEYS_KEY,
-            "on"
-        )
-        .is_ok());
+        assert!(
+            lemonfiber_core::config::store::set(
+                &env,
+                lemonfiber_core::config::MEMBER_KEYS_KEY,
+                "on"
+            )
+            .is_ok()
+        );
     }
     ctx.settings.stack_dir = env.parent().map(|dir| dir.join("stack"));
     let admitting = Arc::new(Admitting::over(Arc::new(Stacked)));

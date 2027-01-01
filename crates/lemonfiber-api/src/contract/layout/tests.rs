@@ -1,4 +1,4 @@
-use super::{differing, read, rendered, replace, Files};
+use super::{Files, differing, read, rendered, replace};
 
 /// A directory of its own under the system's temporary one, empty.
 fn scratch(name: &str) -> std::path::PathBuf {

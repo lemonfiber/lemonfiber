@@ -1,6 +1,6 @@
 use lemonfiber_bundled::PINNED;
 
-use super::{answer, quoted, shortfalls, unheld, uninstalled, InstallOffered, Offline};
+use super::{InstallOffered, Offline, answer, quoted, shortfalls, unheld, uninstalled};
 use crate::doctor::{Category, Finding, Verdict};
 use crate::error::{Problem, Remedy};
 use crate::plugin::{Changed, Proving, Verdict as ProofVerdict, Verification};
@@ -150,8 +150,8 @@ async fn answering(
 }
 
 #[tokio::test]
-async fn a_start_answering_the_offer_without_a_shape_its_install_takes_is_refused_before_it_installs(
-) {
+async fn a_start_answering_the_offer_without_a_shape_its_install_takes_is_refused_before_it_installs()
+ {
     let ctx = crate::test_support::a_context().build();
 
     let said = answering(&ctx, Some("the-offer"), &[]).await;

@@ -1,4 +1,4 @@
-use super::{locked, locks, owe, read, tail, write, Kept, ScheduledRun, LINES};
+use super::{Kept, LINES, ScheduledRun, locked, locks, owe, read, tail, write};
 use crate::instant::Instant;
 use lemonfiber_fixtures::scratch::Scratch;
 
@@ -66,13 +66,17 @@ fn a_run_holding_the_lock_keeps_a_second_from_taking_it() {
     let first =
         locked(&directory, "configarr").unwrap_or_else(|why| unreachable!("opened: {why:?}"));
     assert!(first.is_some());
-    assert!(locked(&directory, "configarr")
-        .unwrap_or_else(|why| unreachable!("opened: {why:?}"))
-        .is_none());
+    assert!(
+        locked(&directory, "configarr")
+            .unwrap_or_else(|why| unreachable!("opened: {why:?}"))
+            .is_none()
+    );
     drop(first);
-    assert!(locked(&directory, "configarr")
-        .unwrap_or_else(|why| unreachable!("opened: {why:?}"))
-        .is_some());
+    assert!(
+        locked(&directory, "configarr")
+            .unwrap_or_else(|why| unreachable!("opened: {why:?}"))
+            .is_some()
+    );
 }
 
 #[test]

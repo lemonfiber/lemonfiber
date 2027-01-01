@@ -2,7 +2,7 @@
 //! of the next command by asking the service which of the two it takes.
 
 use super::{ctx, env_at, recorded, the_recorded_password};
-use lemonfiber_core::app::{dispatch, Command};
+use lemonfiber_core::app::{Command, dispatch};
 use lemonfiber_core::config::IDENTITY_SOURCE_ADMIN_PASSWORD_KEY;
 use lemonfiber_core::ports::service::Signed;
 use lemonfiber_fixtures::files::Files;

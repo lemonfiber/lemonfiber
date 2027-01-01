@@ -1,9 +1,9 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use lemonfiber_fixtures::support::{refused, spoke, Recording, Scripted};
+use lemonfiber_fixtures::support::{Recording, Scripted, refused, spoke};
 
-use super::{asked, counted, not_awake, paired, spans, MOST};
+use super::{MOST, asked, counted, not_awake, paired, spans};
 
 /// 2026-12-28T00:00:00Z.
 const MIDNIGHT: u64 = 1_798_416_000;

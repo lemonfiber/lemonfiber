@@ -3,13 +3,13 @@ use std::sync::Arc;
 
 use lemonfiber_fixtures::support::Reporting;
 
-use super::{backup, capture, existing as capture_existing, Report, Taking, STILL_RUNNING};
-use crate::app::fixtures::{archiving, keeping, paths, unkept, FakeArchive};
+use super::{Report, STILL_RUNNING, Taking, backup, capture, existing as capture_existing};
 use crate::app::Ctx;
+use crate::app::fixtures::{FakeArchive, archiving, keeping, paths, unkept};
 use crate::archive::{Fault, Space};
 use crate::backup::{Existing, Grounds, Retention, Scope};
 use crate::error::codes::backup::{
-    NOTHING_TO_KEEP, NOT_MEASURED, NOT_READ, NOT_WRITTEN, NOWHERE_TO_KEEP, NO_ROOM,
+    NO_ROOM, NOT_MEASURED, NOT_READ, NOT_WRITTEN, NOTHING_TO_KEEP, NOWHERE_TO_KEEP,
 };
 use crate::instant::Instant;
 use crate::ports::docker::{Health, Lifecycle};
@@ -766,14 +766,18 @@ fn what_an_installed_plugins_service_rebuilds_is_read_as_that_service_and_the_pa
     let mut placed = crate::test_support::a_placed("komga", &[], None);
     placed.fields.rebuilt = vec!["cache".to_owned(), "logs".to_owned()];
     let mut register = crate::plugin::Register::empty();
-    assert!(register
-        .record(crate::test_support::an_installed("komga", vec![placed]))
-        .is_ok());
-    assert!(std::fs::write(
-        env.with_file_name(crate::config::paths::PLUGINS),
-        register.to_json().unwrap_or_default()
-    )
-    .is_ok());
+    assert!(
+        register
+            .record(crate::test_support::an_installed("komga", vec![placed]))
+            .is_ok()
+    );
+    assert!(
+        std::fs::write(
+            env.with_file_name(crate::config::paths::PLUGINS),
+            register.to_json().unwrap_or_default()
+        )
+        .is_ok()
+    );
     let ctx = crate::test_support::a_context()
         .settings(crate::config::Settings {
             env_file: Some(env.to_path_buf()),

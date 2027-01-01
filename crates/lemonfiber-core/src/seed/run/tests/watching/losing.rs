@@ -3,8 +3,8 @@
 
 use super::super::super::watching::losing;
 use super::*;
-use crate::app::plugins::{plugins, Asked, Consent};
-use crate::app::{record, Settling};
+use crate::app::plugins::{Asked, Consent, plugins};
+use crate::app::{Settling, record};
 use crate::plugin::Register;
 use crate::ports::docker::{Health, Lifecycle};
 use lemonfiber_fixtures::support::Reporting;

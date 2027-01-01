@@ -5,8 +5,8 @@
 use futures_util::future::BoxFuture;
 use lemonfiber_manifest::Manifest;
 
-use crate::app::project::Act;
 use crate::app::Ctx;
+use crate::app::project::Act;
 use crate::model::Waiting;
 use crate::plugin::Installed;
 use crate::settings::Resolved;

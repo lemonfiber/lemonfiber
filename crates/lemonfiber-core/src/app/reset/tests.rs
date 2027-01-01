@@ -82,10 +82,12 @@ async fn an_unconfirmed_reset_previews_and_writes_nothing() {
     let report = reset(&carried(&into, &env), None).await.unwrap_or_default();
 
     assert!(!report.confirmed);
-    assert!(report
-        .reverted
-        .iter()
-        .any(|edit| edit.path == crate::project::FILE));
+    assert!(
+        report
+            .reverted
+            .iter()
+            .any(|edit| edit.path == crate::project::FILE)
+    );
     assert_eq!(
         std::fs::read_to_string(&project).unwrap_or_default(),
         EDITED
@@ -127,9 +129,11 @@ async fn a_reset_over_an_unreadable_choice_is_an_error() {
     // A present-but-corrupt recorded choice cannot be read, so the reset stops rather
     // than guessing the state it would restore.
     let _ = std::fs::write(Path::new(&env).with_file_name("quality.json"), "not json");
-    assert!(confirmed(&ctx(Some(into.to_path_buf()), Some(env)))
-        .await
-        .is_err());
+    assert!(
+        confirmed(&ctx(Some(into.to_path_buf()), Some(env)))
+            .await
+            .is_err()
+    );
 }
 
 #[tokio::test]

@@ -1,4 +1,4 @@
-use super::{broken, files, names, PART, TABLES};
+use super::{PART, TABLES, broken, files, names};
 
 /// An assembled part's one service carries the part's id, since it is the service that
 /// takes the part's place in the stack.

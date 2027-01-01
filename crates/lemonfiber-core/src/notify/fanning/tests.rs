@@ -7,14 +7,14 @@ use std::time::Duration;
 
 use lemonfiber_fixtures::http::{Answer, Fake};
 
-use super::{any_configured, is_due, owe, settled, worded, Fanning, LATE};
+use super::{Fanning, LATE, any_configured, is_due, owe, settled, worded};
 use crate::alert::{Alert, Moment, Named, Notification, Outside};
 use crate::app::Ctx;
 use crate::config::Settings;
 use crate::error::Severity;
 use crate::model::{BackendKind, BackendProof, ChosenBy, DeliveryOutcome};
 use crate::notify::backends::{self, Backend, Kept, Owed};
-use crate::notify::configuring::{asked, Adding, Asked};
+use crate::notify::configuring::{Adding, Asked, asked};
 use crate::ports::http::{Http, Method};
 
 mod leaving;
@@ -500,7 +500,9 @@ async fn an_alert_owed_while_no_console_ran_is_sent_by_the_next_with_its_time() 
         .filter_map(|one| one.body)
         .collect();
     assert_eq!(posted.len(), 1);
-    assert!(posted
-        .iter()
-        .all(|body| body.starts_with("the disk filled up\nThis happened at ")));
+    assert!(
+        posted
+            .iter()
+            .all(|body| body.starts_with("the disk filled up\nThis happened at "))
+    );
 }

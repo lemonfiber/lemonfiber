@@ -1,7 +1,7 @@
 //! A first start of the adapter alone: the part it fronts already runs, and only the
 //! adapter waited for what the operator gives.
 
-use super::{answering, asked_at, claiming_from, entered, CLAIM, PLUGIN};
+use super::{CLAIM, PLUGIN, answering, asked_at, claiming_from, entered};
 use crate::error::codes::life::UNCLAIMED_STOPPED;
 
 /// The answering plugin with its key the adapter's rather than the part's, the adapter

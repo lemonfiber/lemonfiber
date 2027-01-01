@@ -1,12 +1,12 @@
 //! Who may install or update a plugin, and so be answered with what it settled.
 
-use lemonfiber_core::app::plugins::{Asked, Consent};
 use lemonfiber_core::app::Command;
+use lemonfiber_core::app::plugins::{Asked, Consent};
 use lemonfiber_core::keys::Scope;
 use lemonfiber_core::plugin::Source;
 
-use super::super::{may, Door, Permitted};
-use super::{key, member, ASKING};
+use super::super::{Door, Permitted, may};
+use super::{ASKING, key, member};
 use crate::admission::Caller;
 
 /// An install and an update of a plugin, as their actions ask them.

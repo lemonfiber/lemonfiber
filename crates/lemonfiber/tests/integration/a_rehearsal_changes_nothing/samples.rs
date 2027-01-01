@@ -3,10 +3,10 @@
 use super::a_plugin_source;
 use lemonfiber_core::app::Restarting;
 use lemonfiber_core::app::{
-    plugins, AlertAction, Arranged, Asking, BandwidthAsked, Chosen, Command, Decision, Diagnosing,
-    Filling, Gathering, Inviting, Keeping, LettingGo, Linking, Live, MigrateAction, PlayFrom,
-    QualityAction, Queueing, Reissuing, Removing, Restoring, Setting, Settling, SetupAction,
-    Teardown, Tracing, Viewing, Waiting,
+    AlertAction, Arranged, Asking, BandwidthAsked, Chosen, Command, Decision, Diagnosing, Filling,
+    Gathering, Inviting, Keeping, LettingGo, Linking, Live, MigrateAction, PlayFrom, QualityAction,
+    Queueing, Reissuing, Removing, Restoring, Setting, Settling, SetupAction, Teardown, Tracing,
+    Viewing, Waiting, plugins,
 };
 use lemonfiber_core::app::{
     AnnounceAction, Automating, CleanupAction, CrossSeedAction, MetricsAction, PlaybackStatsAction,

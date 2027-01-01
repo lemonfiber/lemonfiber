@@ -6,7 +6,7 @@
 //! a restart rehearsed against one set of services is never carried out against
 //! another.
 
-use super::{lock, worked, InstallsAgreed};
+use super::{InstallsAgreed, lock, worked};
 use crate::agreement::over;
 use crate::app::{Ctx, Outcome, Restarting};
 use crate::docker::Condition;

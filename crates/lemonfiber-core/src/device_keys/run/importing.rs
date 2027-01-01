@@ -9,11 +9,11 @@ use crate::instant::Instant;
 use crate::journal::Kind;
 
 use super::browsing::{older, unread};
-use super::heard::{heard, imported, Heard, Revoked};
+use super::heard::{Heard, Revoked, heard, imported};
 use super::{at, changed, journalled, nowhere, revoked};
 use crate::device_keys::metadata::kept::{Kept, Said};
-use crate::device_keys::metadata::{read_under, Metadata, ROOT};
-use crate::device_keys::{authenticator, Held, Imported, Record};
+use crate::device_keys::metadata::{Metadata, ROOT, read_under};
+use crate::device_keys::{Held, Imported, Record, authenticator};
 
 /// What an import is journaled against.
 const TARGET: &str = "authenticator-metadata";

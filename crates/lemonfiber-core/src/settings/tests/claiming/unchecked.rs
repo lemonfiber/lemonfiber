@@ -6,8 +6,8 @@ use std::sync::Arc;
 
 use lemonfiber_fixtures::http::{Answer, Fake};
 
-use super::{asked_at, claiming, claiming_from, entered, stopped_the_part, Machine};
-use super::{waiting_for_a_region, CLAIM, OWNER, READY};
+use super::{CLAIM, OWNER, READY, waiting_for_a_region};
+use super::{Machine, asked_at, claiming, claiming_from, entered, stopped_the_part};
 use crate::seed::run::owning::FIELD;
 
 /// The machine `machine` makes of `name`, lemonfiber's record saying it holds the part,

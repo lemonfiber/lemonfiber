@@ -8,8 +8,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::{is_core_name, Violation};
-use crate::{Manifest, Service, Wiring, ITSELF};
+use super::{Violation, is_core_name};
+use crate::{ITSELF, Manifest, Service, Wiring};
 
 /// Every link between two services, and the rule that holds the two halves together.
 pub(super) fn check(manifest: &Manifest, found: &mut Vec<Violation>) {

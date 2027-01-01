@@ -1,6 +1,6 @@
 use super::{
-    alerts, any_panel_down, front_door, header, household, queues, services, storage, stuck,
-    transfers, vpn, SHOWN,
+    SHOWN, alerts, any_panel_down, front_door, header, household, queues, services, storage, stuck,
+    transfers, vpn,
 };
 use lemonfiber_core::alert::Alert;
 use lemonfiber_core::dashboard::{
@@ -186,9 +186,11 @@ fn a_stale_speed_is_shown_and_marked_rather_than_dropped() {
         &Panel::Ready(vec![transfer("Some.Release", Reading::Stale(5_000_000))]),
         WIDE,
     ));
-    assert!(stale
-        .first()
-        .is_some_and(|line| line.contains("4.8 MiB/s ·")));
+    assert!(
+        stale
+            .first()
+            .is_some_and(|line| line.contains("4.8 MiB/s ·"))
+    );
 }
 
 #[test]
@@ -227,9 +229,11 @@ fn a_long_list_is_cut_and_says_it_was() {
         .collect();
     let lines = said(&transfers(&Panel::Ready(many), WIDE));
     assert_eq!(lines.len(), SHOWN + 1);
-    assert!(lines
-        .last()
-        .is_some_and(|line| line == "and 3 more transfers — 9 in all"));
+    assert!(
+        lines
+            .last()
+            .is_some_and(|line| line == "and 3 more transfers — 9 in all")
+    );
 }
 
 #[test]
@@ -260,9 +264,11 @@ fn the_vpn_panel_leads_with_whether_traffic_is_actually_inside_the_tunnel() {
         guard_unasked: None,
     });
     let lines = said(&vpn(Some(&leaking), WIDE));
-    assert!(lines
-        .iter()
-        .any(|line| line.contains("NOT inside the tunnel")));
+    assert!(
+        lines
+            .iter()
+            .any(|line| line.contains("NOT inside the tunnel"))
+    );
     assert!(lines.iter().any(|line| line.contains("no forwarded port")));
 
     let behind = Panel::Ready(Vpn {
@@ -295,9 +301,11 @@ fn a_vpn_panel_read_without_the_guards_answer_says_so_and_one_with_it_says_nothi
         WIDE,
     ));
     assert_eq!(unasked.len(), 4, "{unasked:?}");
-    assert!(unasked
-        .last()
-        .is_some_and(|line| line.contains("could not be asked whether its tunnel is up")));
+    assert!(
+        unasked
+            .last()
+            .is_some_and(|line| line.contains("could not be asked whether its tunnel is up"))
+    );
     assert_eq!(said(&vpn(Some(&read(None)), WIDE)).len(), 3);
 }
 
@@ -323,9 +331,11 @@ fn a_volume_that_could_not_be_read_never_reads_as_a_full_one() {
         }),
         WIDE,
     ));
-    assert!(unread
-        .first()
-        .is_some_and(|line| line.contains("could not be read")));
+    assert!(
+        unread
+            .first()
+            .is_some_and(|line| line.contains("could not be read"))
+    );
 
     let empty = said(&storage(
         &Panel::Ready(Storage {
@@ -366,9 +376,11 @@ fn a_queue_with_nothing_stuck_says_so_quietly() {
         }]),
         WIDE,
     ));
-    assert!(lines
-        .first()
-        .is_some_and(|line| line.contains("4 queued") && line.contains("none stuck")));
+    assert!(
+        lines
+            .first()
+            .is_some_and(|line| line.contains("4 queued") && line.contains("none stuck"))
+    );
 }
 
 #[test]
@@ -402,15 +414,21 @@ fn an_unavailable_queue_or_storage_or_service_panel_says_why() {
     let store: Panel<Storage> = Panel::unavailable("no data location is configured");
     let running: Panel<Vec<lemonfiber_core::docker::Service>> =
         Panel::unavailable("the engine did not answer");
-    assert!(said(&queues(&queue, WIDE))
-        .first()
-        .is_some_and(|line| line.starts_with("unavailable —")));
-    assert!(said(&storage(&store, WIDE))
-        .first()
-        .is_some_and(|line| line.starts_with("unavailable —")));
-    assert!(said(&services(&running, &[], WIDE))
-        .first()
-        .is_some_and(|line| line.starts_with("unavailable —")));
+    assert!(
+        said(&queues(&queue, WIDE))
+            .first()
+            .is_some_and(|line| line.starts_with("unavailable —"))
+    );
+    assert!(
+        said(&storage(&store, WIDE))
+            .first()
+            .is_some_and(|line| line.starts_with("unavailable —"))
+    );
+    assert!(
+        said(&services(&running, &[], WIDE))
+            .first()
+            .is_some_and(|line| line.starts_with("unavailable —"))
+    );
 }
 
 #[test]
@@ -493,9 +511,11 @@ fn a_transfer_with_no_estimate_says_so_rather_than_inventing_one() {
         ..transfer("Some.Release", Reading::Known(0))
     };
     let lines = said(&transfers(&Panel::Ready(vec![stalled]), WIDE));
-    assert!(lines
-        .first()
-        .is_some_and(|line| line.contains("no estimate")));
+    assert!(
+        lines
+            .first()
+            .is_some_and(|line| line.contains("no estimate"))
+    );
 }
 
 #[test]
@@ -509,9 +529,11 @@ fn a_free_space_reading_that_went_stale_is_shown_and_marked() {
         }),
         WIDE,
     ));
-    assert!(stale
-        .first()
-        .is_some_and(|line| line.contains("1.9 GiB free ·")));
+    assert!(
+        stale
+            .first()
+            .is_some_and(|line| line.contains("1.9 GiB free ·"))
+    );
 }
 
 #[test]
@@ -528,9 +550,11 @@ fn a_service_is_named_with_what_it_is_doing() {
         exit: None,
     };
     let lines = said(&services(&Panel::Ready(vec![running]), &[], WIDE));
-    assert!(lines
-        .first()
-        .is_some_and(|line| line.contains("sonarr") && line.contains("running")));
+    assert!(
+        lines
+            .first()
+            .is_some_and(|line| line.contains("sonarr") && line.contains("running"))
+    );
 }
 
 #[test]
@@ -552,92 +576,6 @@ fn a_release_name_from_an_indexer_cannot_take_over_the_screen() {
     );
 }
 
-/// One alert about something that happened.
-fn an_alert(summary: &str, moment: lemonfiber_core::alert::Moment) -> Alert {
-    Alert {
-        id: None,
-        check: "service.sonarr".to_owned(),
-        kind: "service.down".to_owned(),
-        notification: lemonfiber_core::alert::Notification::Problem,
-        moment,
-        severity: lemonfiber_error::Severity::Warning,
-        summary: summary.to_owned(),
-        meaning: "nothing that needs it is working".to_owned(),
-        remedies: vec![Remedy::new("start it")],
-        affected: vec!["service.sonarr".to_owned()],
-        exit: None,
-    }
-}
-
-#[test]
-fn an_alert_says_which_way_it_went_as_well_as_what_happened() {
-    // "Sonarr is down" and "Sonarr came back" are opposite news, and a list
-    // that renders them alike is one an operator has to read twice.
-    let lines = said(&alerts(
-        &[
-            an_alert(
-                "Sonarr is not running",
-                lemonfiber_core::alert::Moment::Onset,
-            ),
-            an_alert(
-                "Sonarr is running again",
-                lemonfiber_core::alert::Moment::Resolved,
-            ),
-        ],
-        WIDE,
-    ));
-    assert!(lines
-        .first()
-        .is_some_and(|line| line.starts_with("started")));
-    assert!(lines
-        .get(1)
-        .is_some_and(|line| line.starts_with("resolved")));
-}
-
-/// The alerts panel is cut like every other list panel, and says so — a panel
-/// that showed six of eight in silence would be read as the whole of what
-/// happened.
-#[test]
-fn a_long_run_of_alerts_is_cut_and_says_it_was() {
-    let many: Vec<Alert> = (0..SHOWN + 2)
-        .map(|n| {
-            an_alert(
-                &format!("Sonarr said {n}"),
-                lemonfiber_core::alert::Moment::Onset,
-            )
-        })
-        .collect();
-
-    let lines = said(&alerts(&many, WIDE));
-
-    assert_eq!(lines.len(), SHOWN + 1);
-    assert!(
-        lines
-            .last()
-            .is_some_and(|line| line == "and 2 more alerts — 8 in all"),
-        "{lines:?}"
-    );
-}
-
-#[test]
-fn a_quiet_stack_says_nothing_has_needed_saying() {
-    // Not a blank region: an empty alerts panel is good news, and it should
-    // read as good news rather than as a panel that failed to fill.
-    assert_eq!(
-        said(&alerts(&[], WIDE)),
-        vec!["nothing has needed saying".to_owned()]
-    );
-}
-
-#[test]
-fn an_alert_from_a_service_cannot_take_over_the_screen() {
-    // The summary quotes what a service said, which came from somewhere else.
-    let evil = an_alert("gone\u{1b}[2Jaway", lemonfiber_core::alert::Moment::Onset);
-    assert!(said(&alerts(&[evil], WIDE))
-        .first()
-        .is_some_and(|line| !line.contains('\u{1b}')));
-}
-
 #[test]
 fn a_stuck_item_says_what_is_wrong_and_for_how_long() {
     let held = Stuck {
@@ -648,9 +586,11 @@ fn a_stuck_item_says_what_is_wrong_and_for_how_long() {
         items: 1,
     };
     let lines = said(&stuck(std::slice::from_ref(&held), WIDE));
-    assert!(lines
-        .first()
-        .is_some_and(|line| line.contains("Some.Release") && line.contains("7 hours")));
+    assert!(
+        lines
+            .first()
+            .is_some_and(|line| line.contains("Some.Release") && line.contains("7 hours"))
+    );
 }
 
 /// The narrowest a panel gets before the screen stops offering two of them.
@@ -724,6 +664,7 @@ fn a_pipeline_with_nothing_stuck_says_so() {
     assert_eq!(said(&stuck(&[], WIDE)), vec!["nothing is stuck".to_owned()]);
 }
 
+mod alerts;
 mod door;
 
 #[test]

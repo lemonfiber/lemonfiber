@@ -1,7 +1,7 @@
-use lemonfiber_bundled::{Earlier, EARLIER};
+use lemonfiber_bundled::{EARLIER, Earlier};
 
-use super::{behind, holds, since, stands_for, Behind, FirstParty, EMBEDDED, TRUSTED};
-use crate::test_support::{an_installed, A_TREE};
+use super::{Behind, EMBEDDED, FirstParty, TRUSTED, behind, holds, since, stands_for};
+use crate::test_support::{A_TREE, an_installed};
 
 fn komga(manifest: &str, tree: &str) -> crate::plugin::Installed {
     let mut installed = an_installed("komga", Vec::new());

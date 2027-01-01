@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use lemonfiber_core::instant::{Instant, HOUR};
+use lemonfiber_core::instant::{HOUR, Instant};
 use lemonfiber_core::ports::media::Kind;
 use lemonfiber_core::ports::service::{
     Airing, Asked, Certificate, Channel, CuratorId, Detail, Found, FoundItem, Headroom, Holds,
@@ -12,8 +12,8 @@ use lemonfiber_core::ports::service::{
 };
 use lemonfiber_fixtures::declaring::enforceable;
 use lemonfiber_fixtures::http::{Answer, Fake};
-use lemonfiber_testing::adapted::{answered, taken, Adapted};
-use lemonfiber_testing::curators::{curating, FILM, TELEVISION};
+use lemonfiber_testing::adapted::{Adapted, answered, taken};
+use lemonfiber_testing::curators::{FILM, TELEVISION, curating};
 use lemonfiber_testing::{guards, media, requests, subtitles, torrent};
 use serde_json::json;
 

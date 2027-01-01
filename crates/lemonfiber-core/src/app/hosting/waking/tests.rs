@@ -5,13 +5,13 @@ use lemonfiber_fixtures::machine::Woken;
 use lemonfiber_fixtures::ports::Following;
 use lemonfiber_fixtures::scratch::Scratch;
 
-use super::{forget, place, read, reason, Kept, Waking, EVERY, UNSAID};
-use crate::app::watcher::covering::{Job, GUARD, METRICS};
+use super::{EVERY, Kept, UNSAID, Waking, forget, place, read, reason};
 use crate::app::Ctx;
-use crate::error::codes::config::CONFIG_UNREADABLE;
+use crate::app::watcher::covering::{GUARD, Job, METRICS};
 use crate::error::codes::Declared;
+use crate::error::codes::config::CONFIG_UNREADABLE;
 use crate::error::{Code, Problem, Remedy};
-use crate::test_support::{a_context, Holds as _};
+use crate::test_support::{Holds as _, a_context};
 
 /// Why a wake came to nothing, and another reason.
 const DOWN: &str = "It was down.";

@@ -6,12 +6,12 @@ use lemonfiber_core::device_keys::proof::Mint;
 use lemonfiber_core::instant::Instant;
 use lemonfiber_fixtures::attestations::ANDROID_RSA_ROOT;
 use ring::rand::SystemRandom;
-use ring::signature::{EcdsaKeyPair, KeyPair as _, ECDSA_P256_SHA256_ASN1_SIGNING};
+use ring::signature::{ECDSA_P256_SHA256_ASN1_SIGNING, EcdsaKeyPair, KeyPair as _};
 
 use lemonfiber_core::keys::{Kept, Minter, Purpose, Record, Scope};
 
 use crate::door::*;
-use crate::what_a_key_admits::{a_secret, code, presented, sent, HERE, NEXT_DOOR};
+use crate::what_a_key_admits::{HERE, NEXT_DOOR, a_secret, code, presented, sent};
 
 /// What a P-256 `SubjectPublicKeyInfo` holds ahead of its point.
 const SPKI_PREFIX: [u8; 26] = [
@@ -109,9 +109,10 @@ fn built(
         );
     }
     if let Some(keys) = keys {
-        assert!(keys
-            .keep(&env.with_file_name(lemonfiber_core::keys::FILE))
-            .is_ok());
+        assert!(
+            keys.keep(&env.with_file_name(lemonfiber_core::keys::FILE))
+                .is_ok()
+        );
     }
     let admitting = unhoused();
     let (env_at, admission_at) = (env.to_path_buf(), admission.to_path_buf());

@@ -3,14 +3,14 @@
 use std::sync::Arc;
 
 use lemonfiber_fixtures::pulled::Pulled;
-use lemonfiber_fixtures::support::{refused as engine_refused, spoke, Keyed, Recording};
+use lemonfiber_fixtures::support::{Keyed, Recording, refused as engine_refused, spoke};
 
 use super::super::{
-    answering, installing, journalled, on, project_of, proving, reading, refused, source, stack_of,
-    updating, PROVING,
+    PROVING, answering, installing, journalled, on, project_of, proving, reading, refused, source,
+    stack_of, updating,
 };
-use super::keeping::{held, kept, machine, updated, EARLIER};
-use super::{next, PINNED, REPINNED};
+use super::keeping::{EARLIER, held, kept, machine, updated};
+use super::{PINNED, REPINNED, next};
 use crate::app::Ctx;
 
 /// What a registry says that is asked too often.
@@ -156,7 +156,9 @@ async fn a_move_in_place_whose_image_cannot_be_fetched_leaves_the_service_of_its
     let touching = asking(&ran, &["stop", "rm", "down", "up", "restart"]);
     assert!(touching.is_empty(), "{touching:?}");
     assert!(journalled(&ctx).is_empty());
-    assert!(crate::app::plugins::read_or_empty(&ctx)
-        .installed()
-        .is_empty());
+    assert!(
+        crate::app::plugins::read_or_empty(&ctx)
+            .installed()
+            .is_empty()
+    );
 }

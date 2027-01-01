@@ -4,7 +4,7 @@ use std::sync::Arc;
 use lemonfiber_fixtures::files::Files;
 use lemonfiber_fixtures::support::Scripted;
 
-use super::{at_login, AutostartCheck, Standing, ENGINE_NOT_AT_BOOT, SETTINGS};
+use super::{AutostartCheck, ENGINE_NOT_AT_BOOT, SETTINGS, Standing, at_login};
 use crate::doctor::{Category, Check, Verdict};
 use crate::error::Problem;
 use crate::platform::Environment;

@@ -1,9 +1,9 @@
-use super::{News, NewsKind, NEWEST};
+use super::{NEWEST, News, NewsKind};
 use crate::asking::Policy;
 use crate::changelog::Record;
 use crate::error::Severity;
 use crate::health::Affected;
-use crate::instant::{Instant, HOUR};
+use crate::instant::{HOUR, Instant};
 use crate::model::{HouseholdMember, HouseholdReport, MemberRequest, TitleKind, TitleUnit};
 
 /// A record holding three releases, a file each and an index each, as the pipeline writes

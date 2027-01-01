@@ -9,10 +9,10 @@
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, SystemTime};
 
-use super::{member, refused, server, unanswered, Ctx};
+use super::{Ctx, member, refused, server, unanswered};
 use crate::config::store;
-use crate::error::codes::play::{CANNOT_APPROVE, CODE_NOT_APPROVED, TOO_MANY_APPROVALS};
 use crate::error::Problem;
+use crate::error::codes::play::{CANNOT_APPROVE, CODE_NOT_APPROVED, TOO_MANY_APPROVALS};
 use crate::journal::{Change, Kind};
 use crate::model::ApprovalReport;
 use crate::ports::service::Failure;
@@ -93,7 +93,7 @@ pub(super) async fn approved(
             return Err(refused(
                 CANNOT_APPROVE,
                 "The media server cannot let a device in with a code",
-            ))
+            ));
         }
         Err(failure) => return Err(failed_unsaying(&failure, code)),
     }

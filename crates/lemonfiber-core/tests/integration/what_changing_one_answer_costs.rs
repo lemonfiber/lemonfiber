@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use crate::common;
-use lemonfiber_core::app::{dispatch, Command, Ctx, Outcome, Setting, Waiting};
+use lemonfiber_core::app::{Command, Ctx, Outcome, Setting, Waiting, dispatch};
 use lemonfiber_core::config::{Protocols, Settings};
 use lemonfiber_core::ports::http::Http;
 use lemonfiber_core::ports::service::RegisteredFolder;
@@ -24,7 +24,7 @@ use lemonfiber_core::stack::Source;
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::support::{Reporting, SeedFs};
 use lemonfiber_ports::docker::{Health, Lifecycle};
-use lemonfiber_testing::curators::{answered, curated, ALL};
+use lemonfiber_testing::curators::{ALL, answered, curated};
 
 /// The settings these name, spelled once.
 const DATA_ROOT: &str = lemonfiber_core::config::DATA_ROOT_KEY;

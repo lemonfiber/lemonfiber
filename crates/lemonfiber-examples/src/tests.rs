@@ -1,4 +1,4 @@
-use super::{finished, Seen};
+use super::{Seen, finished};
 use crate::world::World;
 
 #[test]

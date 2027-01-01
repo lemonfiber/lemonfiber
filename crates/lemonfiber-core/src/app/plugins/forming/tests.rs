@@ -13,7 +13,9 @@ fn naming(forms: &[&str]) -> crate::plugin::Installed {
 fn a_plugin_naming_only_declared_forms_is_let_through() {
     let manifest = stack().manifest();
     assert!(manifest.is_ok());
-    assert!(manifest.is_ok_and(|manifest| declared(&naming(&["books", "full"]), &manifest).is_ok()));
+    assert!(
+        manifest.is_ok_and(|manifest| declared(&naming(&["books", "full"]), &manifest).is_ok())
+    );
 }
 
 #[test]

@@ -1,14 +1,14 @@
 //! The adapter's rehearsal sibling, where it names one: served beside the upstream from
 //! its own pin and waited on until healthy.
 
+use super::super::Recorder;
 use super::super::addressed::Addressed;
 use super::super::fenced::Fences;
 use super::super::served::healthy;
 use super::super::settled::{inside, settled_as};
-use super::super::Recorder;
+use super::Fronting;
 use super::preparing::Prepared;
 use super::serving::operator;
-use super::Fronting;
 use crate::plugin::container::LOOPBACK;
 use crate::ports::serving::{Serve, Served};
 

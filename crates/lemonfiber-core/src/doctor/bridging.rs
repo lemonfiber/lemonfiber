@@ -10,8 +10,8 @@ use super::{Category, Check, Finding, Verdict};
 use crate::error::codes::env::NETWORKS_MIRRORED;
 use crate::error::{Problem, Remedy, State};
 use crate::platform::engine_is_orbstack;
-use crate::ports::docker::Target;
 use crate::ports::Runner;
+use crate::ports::docker::Target;
 
 /// The check's stable identifier.
 const CHECK: &str = "environment.network-bridge";

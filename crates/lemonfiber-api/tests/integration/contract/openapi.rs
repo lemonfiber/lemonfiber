@@ -1,9 +1,9 @@
 //! The `OpenAPI` document, rendered from the artefact and committed beside it.
 
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use lemonfiber_api::contract::layout::{self, Files};
-use lemonfiber_api::contract::openapi::{rendered, OPENAPI};
+use lemonfiber_api::contract::openapi::{OPENAPI, rendered};
 
 use super::fresh;
 
@@ -70,12 +70,16 @@ fn every_reference_points_inside_the_document() {
 fn it_is_openapi_3_1_with_every_read_action_and_body_as_a_path() {
     let document = document();
     assert_eq!(document.get("openapi"), Some(&json!("3.1.0")));
-    assert!(document
-        .pointer("/paths/~1api~1actions~1quality-set/post/requestBody")
-        .is_some());
-    assert!(document
-        .pointer("/paths/~1api~1session/post/requestBody")
-        .is_some());
+    assert!(
+        document
+            .pointer("/paths/~1api~1actions~1quality-set/post/requestBody")
+            .is_some()
+    );
+    assert!(
+        document
+            .pointer("/paths/~1api~1session/post/requestBody")
+            .is_some()
+    );
     assert_eq!(
         document.pointer("/paths/~1api~1held~1{id}/get/parameters/0"),
         Some(
@@ -86,9 +90,13 @@ fn it_is_openapi_3_1_with_every_read_action_and_body_as_a_path() {
         document.pointer("/paths/~1api~1forms/get/parameters/0/schema"),
         Some(&json!({ "type": "array", "items": { "type": "string" } }))
     );
-    assert!(document
-        .pointer("/paths/~1api~1bundle~1{name}/get/responses/200/content/application~1octet-stream")
-        .is_some());
+    assert!(
+        document
+            .pointer(
+                "/paths/~1api~1bundle~1{name}/get/responses/200/content/application~1octet-stream"
+            )
+            .is_some()
+    );
     assert_eq!(
         document
             .pointer("/paths/~1api~1version/get/responses/200/content/application~1json/schema"),
@@ -98,9 +106,11 @@ fn it_is_openapi_3_1_with_every_read_action_and_body_as_a_path() {
         document.pointer("/paths/~1api~1events/get/x-lemonfiber-events/kinds/alert/schema"),
         Some(&json!({ "$ref": "#/components/schemas/kind-alert" }))
     );
-    assert!(document
-        .pointer("/paths/~1api~1jobs~1{job}/delete/responses/202")
-        .is_some());
+    assert!(
+        document
+            .pointer("/paths/~1api~1jobs~1{job}/delete/responses/202")
+            .is_some()
+    );
     assert!(!layout::rendered(&document).contains("\"$schema\""));
 }
 

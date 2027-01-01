@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use super::values::{Constant, Secret, Setting, Value};
-use super::{undescribed, PUBLISHED};
+use super::{PUBLISHED, undescribed};
 
 /// The values of other settings under which a reference is written, or a secret asked for
 /// and held: each setting by name, with the values it has to hold one of.
@@ -195,18 +195,18 @@ pub fn broken(services: &[Reading<'_>]) -> Vec<(String, String)> {
                 continue;
             };
             let at = format!("service {}.env.{name}", service.service);
-            if let (Some(values), None) = (choices(&setting.setting), &setting.recorded_with) {
-                if !values.contains(&setting.default.text()) {
-                    found.push((
-                        format!("{at}.default"),
-                        format!(
-                            "{} is not one of setting {}'s values: {}",
-                            setting.default.text(),
-                            setting.setting,
-                            values.join(", ")
-                        ),
-                    ));
-                }
+            if let (Some(values), None) = (choices(&setting.setting), &setting.recorded_with)
+                && !values.contains(&setting.default.text())
+            {
+                found.push((
+                    format!("{at}.default"),
+                    format!(
+                        "{} is not one of setting {}'s values: {}",
+                        setting.default.text(),
+                        setting.setting,
+                        values.join(", ")
+                    ),
+                ));
             }
             let inner = setting
                 .one_of

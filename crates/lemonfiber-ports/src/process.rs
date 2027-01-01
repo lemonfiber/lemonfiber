@@ -7,7 +7,7 @@
 
 use async_trait::async_trait;
 use thiserror::Error;
-use tokio::sync::mpsc::{channel, Receiver};
+use tokio::sync::mpsc::{Receiver, channel};
 
 use lemonfiber_error::codes::proc::{MISSING_PROGRAM, UNUSABLE_PROGRAM};
 use lemonfiber_error::{Diagnose, Problem, Remedy, State};

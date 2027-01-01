@@ -3,15 +3,15 @@ use std::sync::Arc;
 use lemonfiber_fixtures::support::{Recording, Reporting};
 use lemonfiber_manifest::container::{SecretOf, Value};
 
-use super::changing::{agreed, code, machine, running, Machine};
+use super::changing::{Machine, agreed, code, machine, running};
 use crate::config::store;
 use crate::credential::{Propagation, Reach};
 use crate::model::SecretFrom;
 use crate::plugin::Installed;
 use crate::ports::docker::{Health, Lifecycle};
 use crate::ports::process::{Failure, Output};
-use crate::settings::restarting::Unrestarted;
 use crate::settings::Resolved;
+use crate::settings::restarting::Unrestarted;
 
 pub(super) const CROSSING: &str = "LIBRARY_CURATE_TV_API_KEY";
 
@@ -19,11 +19,13 @@ pub(super) const CROSSING: &str = "LIBRARY_CURATE_TV_API_KEY";
 pub(super) fn registered(machine: &Machine, installed: Installed) {
     let mut register = crate::plugin::Register::empty();
     assert!(register.record(installed).is_ok());
-    assert!(std::fs::write(
-        machine.env.with_file_name(crate::config::paths::PLUGINS),
-        serde_json::to_string(&register).unwrap_or_default()
-    )
-    .is_ok());
+    assert!(
+        std::fs::write(
+            machine.env.with_file_name(crate::config::paths::PLUGINS),
+            serde_json::to_string(&register).unwrap_or_default()
+        )
+        .is_ok()
+    );
 }
 
 fn crossed(name: &str, engine: Reporting) -> (Machine, [Installed; 1]) {
@@ -71,9 +73,11 @@ async fn replacing_a_crossing_credential_regenerates_and_restarts_what_reads_it(
     let elsewhere = reached(&machine, &installed, "LIBRARY_CURATE_MOVIES_API_KEY").await;
 
     assert_eq!(reached_now.len(), 2);
-    assert!(reached_now
-        .iter()
-        .any(|one| one.consumer == "reader" && one.reach == Reach::Updated));
+    assert!(
+        reached_now
+            .iter()
+            .any(|one| one.consumer == "reader" && one.reach == Reach::Updated)
+    );
     assert!(reached_now.iter().any(|one| one.consumer == "reader-worker"
         && one.reach
             == Reach::Pending {
@@ -81,8 +85,10 @@ async fn replacing_a_crossing_credential_regenerates_and_restarts_what_reads_it(
             }));
     assert!(elsewhere.is_empty());
     let file = machine.env.with_file_name("env").join("reader.env");
-    assert!(std::fs::read_to_string(file)
-        .is_ok_and(|text| text.contains("SONARR_KEY=") && text.contains("replacement-key")));
+    assert!(
+        std::fs::read_to_string(file)
+            .is_ok_and(|text| text.contains("SONARR_KEY=") && text.contains("replacement-key"))
+    );
     assert!(machine.runner.seen().iter().any(
         |argv| argv.iter().any(|word| word == "up") && argv.iter().any(|word| word == "reader")
     ));
@@ -156,23 +162,29 @@ async fn a_secrets_file_that_cannot_be_written_is_named_and_nothing_restarts() {
     let reached_now = reached(&machine, &installed, CROSSING).await;
 
     assert_eq!(reached_now.len(), 2);
-    assert!(reached_now
-        .iter()
-        .all(|one| matches!(one.reach, Reach::Failed { .. })));
+    assert!(
+        reached_now
+            .iter()
+            .all(|one| matches!(one.reach, Reach::Failed { .. }))
+    );
     assert!(machine.runner.seen().is_empty());
 }
 
 #[tokio::test]
 async fn a_rotation_reaches_nothing_where_no_plugin_reads_it_or_the_record_will_not_read() {
     let (machine, _) = crossed("crossed-untrusted", running(&["reader"]));
-    assert!(crate::settings::run::crossed(&machine.ctx, CROSSING)
-        .await
-        .is_empty());
+    assert!(
+        crate::settings::run::crossed(&machine.ctx, CROSSING)
+            .await
+            .is_empty()
+    );
     let kept = crate::app::plugins::kept_at(&machine.ctx).unwrap_or_default();
     assert!(std::fs::write(kept, "{ not json").is_ok());
-    assert!(crate::settings::run::crossed(&machine.ctx, CROSSING)
-        .await
-        .is_empty());
+    assert!(
+        crate::settings::run::crossed(&machine.ctx, CROSSING)
+            .await
+            .is_empty()
+    );
 }
 
 #[tokio::test]
@@ -276,9 +288,11 @@ async fn a_secret_no_installed_plugin_declares_is_read_from_the_store() {
 
     let listed = super::super::listing::secrets(&machine.ctx, &readers, None, &[], &resolved);
 
-    assert!(listed
-        .iter()
-        .all(|one| one.name == "gluetun:wireguard-key" && !one.held && one.from.is_none()));
+    assert!(
+        listed
+            .iter()
+            .all(|one| one.name == "gluetun:wireguard-key" && !one.held && one.from.is_none())
+    );
     assert_eq!(listed.len(), 1);
 }
 
@@ -352,13 +366,15 @@ fn put_back(name: &str) -> (Machine, crate::app::recover::Carried) {
         from: crate::settings::Source::Recipe,
         at: 1,
     }];
-    assert!(crate::settings::kept(
-        &secrets,
-        &keeping,
-        &lemonfiber_fixtures::ports::Chance::cycling(),
-        &|_| Ok(())
-    )
-    .is_ok());
+    assert!(
+        crate::settings::kept(
+            &secrets,
+            &keeping,
+            &lemonfiber_fixtures::ports::Chance::cycling(),
+            &|_| Ok(())
+        )
+        .is_ok()
+    );
     assert!(store::write(&holder_file(&machine), "TOKEN=undone\n").is_ok());
     let carried = crate::app::recover::Carried {
         done: vec![crate::journal::Undo {
@@ -395,8 +411,10 @@ async fn a_secret_put_back_by_an_undo_reaches_every_file_that_reads_it() {
     let reheld = crate::app::recover::reheld(&machine.ctx, &carried, None);
 
     assert!(reheld.is_ok(), "{reheld:?}");
-    assert!(std::fs::read_to_string(holder_file(&machine))
-        .is_ok_and(|text| text.contains("TOKEN=put-back") && !text.contains("undone")));
+    assert!(
+        std::fs::read_to_string(holder_file(&machine))
+            .is_ok_and(|text| text.contains("TOKEN=put-back") && !text.contains("undone"))
+    );
     assert!(
         std::fs::read_to_string(handed(&machine))
             .is_ok_and(|text| text == r#"{"api_token":"put-back"}"#),
@@ -456,13 +474,15 @@ async fn an_entered_secret_and_its_undo_each_reach_the_file_that_reads_it() {
         from: crate::settings::Source::Recipe,
         at: 1,
     }];
-    assert!(crate::settings::kept(
-        &secrets,
-        &recipe,
-        &lemonfiber_fixtures::ports::Chance::cycling(),
-        &|_| Ok(())
-    )
-    .is_ok());
+    assert!(
+        crate::settings::kept(
+            &secrets,
+            &recipe,
+            &lemonfiber_fixtures::ports::Chance::cycling(),
+            &|_| Ok(())
+        )
+        .is_ok()
+    );
 
     let rehearsing = machine.ctx.clone().rehearsing();
     let rehearsed = crate::app::configuring::set(
@@ -578,8 +598,10 @@ async fn a_crossing_key_put_back_by_an_undo_reaches_every_file_that_reads_it() {
     let reheld = crate::app::recover::reheld(&machine.ctx, &carried, None);
 
     assert!(reheld.is_ok(), "{reheld:?}");
-    assert!(std::fs::read_to_string(&file)
-        .is_ok_and(|text| text.contains("SONARR_KEY=put-back") && !text.contains("undone")));
+    assert!(
+        std::fs::read_to_string(&file)
+            .is_ok_and(|text| text.contains("SONARR_KEY=put-back") && !text.contains("undone"))
+    );
 }
 
 /// Where the files that read them live, under `machine`, made a file so none can be written.

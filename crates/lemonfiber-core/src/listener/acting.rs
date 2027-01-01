@@ -7,9 +7,9 @@ use std::time::Duration;
 
 use tokio::time::Instant;
 
-use super::holding::{held_elsewhere, looked, Look, Standing};
+use super::holding::{Look, Standing, held_elsewhere, looked};
 use super::record::{self, Holder};
-use super::{answers, HOSTED};
+use super::{HOSTED, answers};
 use crate::app::{Ctx, Hostable};
 use crate::config::held::Hold;
 

@@ -10,8 +10,8 @@ use std::time::{Duration, SystemTime};
 use lemonfiber_fixtures::files::Files;
 use lemonfiber_fixtures::pulled::Pulled;
 
-use crate::ports::docker::Images;
 use crate::ports::FileSystem;
+use crate::ports::docker::Images;
 
 use super::context::{a_context, a_live_context};
 

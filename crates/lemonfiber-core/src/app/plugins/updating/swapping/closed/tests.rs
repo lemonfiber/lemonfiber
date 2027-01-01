@@ -2,13 +2,13 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use lemonfiber_fixtures::http::{Answer, Fake};
-use lemonfiber_fixtures::support::{a_password, refused, spoke, Keyed, Recording, Reporting};
+use lemonfiber_fixtures::support::{Keyed, Recording, Reporting, a_password, refused, spoke};
 
 use super::super::super::super::aside::{Aside, Returning};
-use super::{files, opened, staying, withdrawn, KeptOut, CLOSED};
+use super::{CLOSED, KeptOut, files, opened, staying, withdrawn};
+use crate::app::Ctx;
 use crate::app::plugins::tests::recorded;
 use crate::app::staying::Staying;
-use crate::app::Ctx;
 use crate::instant::Instant;
 use crate::plugin::Installed;
 use crate::ports::docker::{Health, Lifecycle};
@@ -170,10 +170,12 @@ async fn somebody_removed_since_is_removed_again_before_the_household_can_sign_i
         .collect();
     assert_eq!(asked.len(), 1);
     assert!(asked.iter().all(|body| body.contains("b8e4")), "{asked:?}");
-    assert!(runner
-        .seen()
-        .iter()
-        .any(|argv| argv.iter().any(|word| word.ends_with(CLOSED))));
+    assert!(
+        runner
+            .seen()
+            .iter()
+            .any(|argv| argv.iter().any(|word| word.ends_with(CLOSED)))
+    );
     let left = crate::app::project::directory(&ctx).map(|stack| stack.join(CLOSED));
     assert_eq!(left.map(|at| at.exists()), Some(false));
 }
@@ -336,10 +338,11 @@ async fn whoever_left_without_lemonfiber_is_switched_off_and_said() {
         assert_eq!(came, Ok(()));
         let targets: Vec<&str> = out.said.iter().map(|one| one.target.as_str()).collect();
         assert_eq!(targets, said);
-        assert!(out
-            .said
-            .iter()
-            .all(|one| one.because.why().contains("lemonfiber reissue Ada")));
+        assert!(
+            out.said
+                .iter()
+                .all(|one| one.because.why().contains("lemonfiber reissue Ada"))
+        );
         assert_eq!(media::asked_about(&http.requests(), "suspend"), ["a7f3"]);
         assert!(media::asked_about(&http.requests(), "withdraw").is_empty());
     }
@@ -483,12 +486,14 @@ async fn a_media_server_set_up_anew_switches_nobody_off() {
 
     let came = keeping_out(&ctx, &staying).await;
 
-    assert!(came.is_some_and(|(came, out)| came.is_ok()
-        && out.said.len() == 1
-        && out
-            .said
-            .iter()
-            .all(|one| one.because.why().contains("set up anew"))));
+    assert!(came.is_some_and(|(came, out)| {
+        came.is_ok()
+            && out.said.len() == 1
+            && out
+                .said
+                .iter()
+                .all(|one| one.because.why().contains("set up anew"))
+    }));
     assert!(media::asked_about(&http.requests(), "suspend").is_empty());
     assert_eq!(media::asked_about(&http.requests(), "withdraw"), ["b8e4"]);
 }

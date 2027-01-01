@@ -1,10 +1,10 @@
 use super::{
-    hosting, keeping, settled, typed, Ctx, Held, Hostable, Hosting, Keeping, Standing, HOSTABLE,
+    Ctx, HOSTABLE, Held, Hostable, Hosting, Keeping, Standing, hosting, keeping, settled, typed,
 };
 use crate::config::Settings;
 use crate::model::HostingReport;
-use crate::ports::hosting::{Manager, Program};
 use crate::ports::Host;
+use crate::ports::hosting::{Manager, Program};
 use crate::test_support::Holds as _;
 use lemonfiber_fixtures::hosting::Hosting as Fake;
 use std::path::{Path, PathBuf};
@@ -113,9 +113,11 @@ async fn a_platform_with_no_manager_is_told_what_to_do_instead() {
     assert_eq!(report.manager, Manager::Unsupported);
     assert_eq!(standing(&report, "watch"), Some(Hosting::Unsupported));
     assert_eq!(standing(&report, "expiring"), Some(Hosting::Unsupported));
-    assert!(report
-        .instruction
-        .is_some_and(|said| said.contains("at login")));
+    assert!(
+        report
+            .instruction
+            .is_some_and(|said| said.contains("at login"))
+    );
 }
 
 #[tokio::test]
@@ -145,9 +147,11 @@ async fn installing_the_guard_hands_the_machine_the_command_as_it_would_be_typed
             && one.output == Path::new("/records/watch.log")
     }));
     assert_eq!(standing(&report, "watch"), Some(Hosting::Hosted));
-    assert!(report
-        .changed
-        .is_some_and(|changed| changed.installed && changed.started && !changed.rehearsed));
+    assert!(
+        report
+            .changed
+            .is_some_and(|changed| changed.installed && changed.started && !changed.rehearsed)
+    );
 }
 
 #[tokio::test]
@@ -215,15 +219,17 @@ async fn a_machine_that_will_not_say_where_it_keeps_things_installs_nothing() {
         },
         Fake::with(Manager::Launchd),
     );
-    assert!(hosting(
-        &without_program,
-        Keeping::Install {
-            what: Hostable::Expiring,
-            forms: Vec::new()
-        }
-    )
-    .await
-    .is_err_and(|problem| problem.code.as_str() == "HOST-5"));
+    assert!(
+        hosting(
+            &without_program,
+            Keeping::Install {
+                what: Hostable::Expiring,
+                forms: Vec::new()
+            }
+        )
+        .await
+        .is_err_and(|problem| problem.code.as_str() == "HOST-5")
+    );
 
     let without_records = machine(
         Settings {
@@ -232,15 +238,17 @@ async fn a_machine_that_will_not_say_where_it_keeps_things_installs_nothing() {
         },
         Fake::with(Manager::Launchd),
     );
-    assert!(hosting(
-        &without_records,
-        Keeping::Install {
-            what: Hostable::Expiring,
-            forms: Vec::new()
-        }
-    )
-    .await
-    .is_err_and(|problem| problem.code.as_str() == "HOST-4"));
+    assert!(
+        hosting(
+            &without_records,
+            Keeping::Install {
+                what: Hostable::Expiring,
+                forms: Vec::new()
+            }
+        )
+        .await
+        .is_err_and(|problem| problem.code.as_str() == "HOST-4")
+    );
 }
 
 #[tokio::test]
@@ -270,15 +278,17 @@ async fn a_manager_that_refused_is_reported_as_the_refusal_it_is() {
 async fn taking_one_back_names_what_went_and_leaves_it_reading_as_unhosted() {
     let manager = Fake::with(Manager::Systemd);
     let ctx = a_machine(Arc::clone(&manager));
-    assert!(hosting(
-        &ctx,
-        Keeping::Install {
-            what: Hostable::Expiring,
-            forms: Vec::new()
-        }
-    )
-    .await
-    .is_ok());
+    assert!(
+        hosting(
+            &ctx,
+            Keeping::Install {
+                what: Hostable::Expiring,
+                forms: Vec::new()
+            }
+        )
+        .await
+        .is_ok()
+    );
 
     let report = read(
         &ctx,
@@ -303,9 +313,11 @@ async fn taking_back_what_was_never_installed_says_so_and_does_not_fail() {
         },
     )
     .await;
-    assert!(report
-        .changed
-        .is_some_and(|changed| !changed.installed && changed.touched.is_empty()));
+    assert!(
+        report
+            .changed
+            .is_some_and(|changed| !changed.installed && changed.touched.is_empty())
+    );
 }
 
 #[tokio::test]
@@ -338,9 +350,11 @@ async fn a_rehearsal_changes_nothing_and_still_names_what_it_would_have_changed(
     )
     .await;
     assert!(manager.placed().is_empty());
-    assert!(installed
-        .changed
-        .is_some_and(|changed| changed.rehearsed && !changed.started));
+    assert!(
+        installed
+            .changed
+            .is_some_and(|changed| changed.rehearsed && !changed.started)
+    );
 
     let removed = read(
         &ctx,
@@ -351,9 +365,11 @@ async fn a_rehearsal_changes_nothing_and_still_names_what_it_would_have_changed(
     .await;
     assert!(manager.withdrawn().is_empty());
     assert_eq!(standing(&removed, "watch"), Some(Hosting::Hosted));
-    assert!(removed
-        .changed
-        .is_some_and(|changed| changed.rehearsed && changed.touched.len() == 1));
+    assert!(
+        removed
+            .changed
+            .is_some_and(|changed| changed.rehearsed && changed.touched.len() == 1)
+    );
 }
 
 #[tokio::test]
@@ -366,9 +382,11 @@ async fn a_rehearsed_removal_on_a_platform_with_no_manager_names_nothing() {
         },
     )
     .await;
-    assert!(report
-        .changed
-        .is_some_and(|changed| changed.rehearsed && changed.touched.is_empty()));
+    assert!(
+        report
+            .changed
+            .is_some_and(|changed| changed.rehearsed && changed.touched.is_empty())
+    );
 }
 
 #[test]
@@ -406,10 +424,12 @@ async fn a_definition_naming_a_program_that_has_gone_reads_as_orphaned() {
     let manager = Fake::holding(Manager::Launchd, "watch", Fake::orphaned("watch"));
     let report = read(&a_machine(manager), Keeping::Read).await;
     assert_eq!(standing(&report, "watch"), Some(Hosting::Orphaned));
-    assert!(report
-        .commands
-        .iter()
-        .any(|command| command.missing == Some(PathBuf::from("/gone/lemonfiber"))));
+    assert!(
+        report
+            .commands
+            .iter()
+            .any(|command| command.missing == Some(PathBuf::from("/gone/lemonfiber")))
+    );
 }
 
 #[tokio::test]
@@ -484,28 +504,32 @@ async fn a_machine_keeps_one_going_only_where_the_manager_says_it_is_running() {
 async fn asking_for_the_boot_start_is_asking_for_autostart_and_so_is_taking_it_back() {
     let ctx = recording("boot", Fake::with(Manager::Launchd));
 
-    assert!(hosting(
-        &ctx,
-        Keeping::Install {
-            what: Hostable::Boot,
-            forms: Vec::new()
-        }
-    )
-    .await
-    .is_ok());
+    assert!(
+        hosting(
+            &ctx,
+            Keeping::Install {
+                what: Hostable::Boot,
+                forms: Vec::new()
+            }
+        )
+        .await
+        .is_ok()
+    );
     assert!(
         wants_the_stack_back(&ctx),
         "installing the thing that does it is saying yes to it"
     );
 
-    assert!(hosting(
-        &ctx,
-        Keeping::Remove {
-            what: Hostable::Boot
-        }
-    )
-    .await
-    .is_ok());
+    assert!(
+        hosting(
+            &ctx,
+            Keeping::Remove {
+                what: Hostable::Boot
+            }
+        )
+        .await
+        .is_ok()
+    );
     assert!(
         !wants_the_stack_back(&ctx),
         "and taking it back off is saying no, rather than leaving a claim behind"
@@ -526,23 +550,27 @@ async fn the_other_two_say_nothing_about_what_happens_at_a_restart() {
     let already = crate::autostart::Returning::default().answering(true);
     crate::autostart::run::save(&ctx, &already);
 
-    assert!(hosting(
-        &ctx,
-        Keeping::Install {
-            what: Hostable::Expiring,
-            forms: Vec::new()
-        }
-    )
-    .await
-    .is_ok());
-    assert!(hosting(
-        &ctx,
-        Keeping::Remove {
-            what: Hostable::Watch
-        }
-    )
-    .await
-    .is_ok());
+    assert!(
+        hosting(
+            &ctx,
+            Keeping::Install {
+                what: Hostable::Expiring,
+                forms: Vec::new()
+            }
+        )
+        .await
+        .is_ok()
+    );
+    assert!(
+        hosting(
+            &ctx,
+            Keeping::Remove {
+                what: Hostable::Watch
+            }
+        )
+        .await
+        .is_ok()
+    );
 
     assert!(
         wants_the_stack_back(&ctx),
@@ -694,9 +722,11 @@ async fn a_job_is_taken_off_a_machine_whose_settings_are_gone_and_nothing_is_wri
     };
     for asked in [boot, run] {
         let report = read(&ctx, asked).await;
-        assert!(report
-            .changed
-            .is_some_and(|changed| !changed.installed && changed.touched.len() == 1));
+        assert!(
+            report
+                .changed
+                .is_some_and(|changed| !changed.installed && changed.touched.len() == 1)
+        );
     }
 
     assert_eq!(manager.withdrawn(), ["boot", "run-tidy"]);

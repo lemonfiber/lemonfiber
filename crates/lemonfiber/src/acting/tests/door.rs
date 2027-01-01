@@ -1,6 +1,6 @@
 //! The front door's code, opened full size over the panels.
 
-use super::super::{door, Acting, Press};
+use super::super::{Acting, Press, door};
 use lemonfiber_core::dashboard::Panel;
 use lemonfiber_core::door::{Address, Reaches};
 use lemonfiber_core::model::{FrontDoorReport, Standing};

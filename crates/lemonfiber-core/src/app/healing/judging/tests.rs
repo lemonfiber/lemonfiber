@@ -2,8 +2,8 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::Duration;
 
-use lemonfiber_contract::capabilities::library::curate;
 use lemonfiber_contract::Contracted;
+use lemonfiber_contract::capabilities::library::curate;
 use lemonfiber_fixtures::http::Fake;
 
 use super::judged;
@@ -118,12 +118,13 @@ fn an_entry_is_struck_under_the_clients_id_and_due_once_struck_out_and_past_its_
     assert!(first.due(&healing(), NOW).is_empty());
     let due = second.due(&healing(), NOW + 600);
     assert_eq!(due.len(), 1);
-    assert!(due
-        .iter()
-        .all(|found| found.client.as_deref() == Some(CLIENT)
-            && found.added() == NOW - 7200
-            && found.release() == "The.Office.S01E01"
-            && found.next() == [Act::Remove, Act::Blocklist, Act::Search]));
+    assert!(
+        due.iter()
+            .all(|found| found.client.as_deref() == Some(CLIENT)
+                && found.added() == NOW - 7200
+                && found.release() == "The.Office.S01E01"
+                && found.next() == [Act::Remove, Act::Blocklist, Act::Search])
+    );
 
     let young = gathered_young();
     let struck_out = BTreeMap::from([(
@@ -157,8 +158,8 @@ fn gathered_young() -> Gathered {
 }
 
 #[test]
-fn an_entry_the_client_does_not_name_is_kept_under_its_curator_and_one_with_no_queue_entry_is_not_acted_on(
-) {
+fn an_entry_the_client_does_not_name_is_kept_under_its_curator_and_one_with_no_queue_entry_is_not_acted_on()
+ {
     let mut warned = entry("The.Office.S01E03", Some(43), None);
     warned.state = DownloadState::Warning;
     let mut unqueued = entry("The.Office.S01E04", None, None);
@@ -182,11 +183,13 @@ fn an_entry_the_client_does_not_name_is_kept_under_its_curator_and_one_with_no_q
     let keys: Vec<&str> = judged.strikes.keys().map(String::as_str).collect();
     assert_eq!(keys, ["sonarr:43", "sonarr:The.Office.S01E04"]);
     let wedged = judged.wedged(&gathered, &healing(), NOW);
-    assert!(wedged
-        .iter()
-        .all(|one| one.title.as_deref() == Some("The Office")
-            && one.service == CURATOR
-            && one.added_at == Some(NOW)));
+    assert!(
+        wedged
+            .iter()
+            .all(|one| one.title.as_deref() == Some("The Office")
+                && one.service == CURATOR
+                && one.added_at == Some(NOW))
+    );
     let next: Vec<Option<Vec<Act>>> = wedged.into_iter().map(|one| one.next).collect();
     assert_eq!(
         next,
@@ -196,15 +199,17 @@ fn an_entry_the_client_does_not_name_is_kept_under_its_curator_and_one_with_no_q
         ]
     );
     let off = Healing::default();
-    assert!(judged
-        .wedged(&gathered, &off, NOW)
-        .iter()
-        .all(|one| one.next.is_none()));
+    assert!(
+        judged
+            .wedged(&gathered, &off, NOW)
+            .iter()
+            .all(|one| one.next.is_none())
+    );
 }
 
 #[test]
-fn an_item_under_a_curators_category_that_no_curator_holds_is_an_orphan_only_where_every_curator_answered(
-) {
+fn an_item_under_a_curators_category_that_no_curator_holds_is_an_orphan_only_where_every_curator_answered()
+ {
     let items = || {
         vec![
             item("PAIRED", CATEGORY, TransferState::Downloading, None),
@@ -254,14 +259,18 @@ fn a_curator_naming_the_clients_id_in_another_case_is_paired_with_it_and_no_orph
 
     let keys: Vec<&str> = judged.strikes.keys().map(String::as_str).collect();
     assert_eq!(keys, ["abcdef0123"]);
-    assert!(judged
-        .found
-        .iter()
-        .all(|found| found.client.as_deref() == Some(CLIENT)
-            && found.struck.strikes == 2
-            && found.struck.wedge == Wedge::Stalled));
-    assert!(judged
-        .wedged(&gathered, &healing(), NOW)
-        .iter()
-        .all(|one| one.class != Wedge::Orphaned));
+    assert!(
+        judged
+            .found
+            .iter()
+            .all(|found| found.client.as_deref() == Some(CLIENT)
+                && found.struck.strikes == 2
+                && found.struck.wedge == Wedge::Stalled)
+    );
+    assert!(
+        judged
+            .wedged(&gathered, &healing(), NOW)
+            .iter()
+            .all(|one| one.class != Wedge::Orphaned)
+    );
 }

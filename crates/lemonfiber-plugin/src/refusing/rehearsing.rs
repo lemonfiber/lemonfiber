@@ -2,8 +2,8 @@
 //! of its plugin, on the upstream's image, speaking no contract, publishing no port and held
 //! inside the stack.
 
-use crate::schema::{Manifest, Service};
 use crate::Violation;
+use crate::schema::{Manifest, Service};
 
 /// Whether `service`, where it names a rehearsal, names a sibling of `manifest` that runs
 /// what its upstream runs and is reached by nothing.

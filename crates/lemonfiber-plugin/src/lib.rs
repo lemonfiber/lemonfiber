@@ -37,12 +37,12 @@ pub use refusing::{
     uninstallable,
 };
 pub use schema::{
-    Ask, Bind, BuiltOn, Capture, Claim, ClaimProbe, Condition, Contribution, Criticality,
-    Declaration, Declared, Entry, Expect, Expected, ExpectedKind, Health, HealthKind, Input,
-    Manifest, On, Origin, Override, Pair, Plugin, Proof, Reach, Recipe, Request, Requires, Retry,
-    Run, Schedule, Secret, Service, Shape, Step, StepCall, Wiring, ALL_WAITING, CALL_DEADLINE,
-    CONFIGURATION, HEADER, LARGEST_ANSWER, LONGEST_ARG, LONGEST_WAIT, MOST_ARGS, MOST_RETRIES,
-    NAMED_HEADERS, RUN, RUN_TIMEOUT,
+    ALL_WAITING, Ask, Bind, BuiltOn, CALL_DEADLINE, CONFIGURATION, Capture, Claim, ClaimProbe,
+    Condition, Contribution, Criticality, Declaration, Declared, Entry, Expect, Expected,
+    ExpectedKind, HEADER, Health, HealthKind, Input, LARGEST_ANSWER, LONGEST_ARG, LONGEST_WAIT,
+    MOST_ARGS, MOST_RETRIES, Manifest, NAMED_HEADERS, On, Origin, Override, Pair, Plugin, Proof,
+    RUN, RUN_TIMEOUT, Reach, Recipe, Request, Requires, Retry, Run, Schedule, Secret, Service,
+    Shape, Step, StepCall, Wiring,
 };
 
 /// The manifest schema version this crate prefers.

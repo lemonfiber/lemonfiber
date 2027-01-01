@@ -1,9 +1,9 @@
 use std::sync::Arc;
 
 use lemonfiber_fixtures::http::{Answer, Fake as Transport};
-use lemonfiber_fixtures::ports::{moment, stamp, DAY, HOUR};
+use lemonfiber_fixtures::ports::{DAY, HOUR, moment, stamp};
 
-use super::{chosen, counted, said, Choice};
+use super::{Choice, chosen, counted, said};
 use crate::app::{Ctx, Outcome};
 use crate::model::{AskedReport, Became, LeftAfter, TitleKind};
 use crate::ports::media::Kind;
@@ -13,8 +13,8 @@ use crate::ports::service::{
 };
 use crate::test_support::requests::{answered, intake, taken, told, unavailable};
 use crate::wishing::tests::{
-    account, asked, asked_for, call, calls, code, ctx_over, ctx_running, filing, house, rated,
-    titled_as, Route, ACCOUNT,
+    ACCOUNT, Route, account, asked, asked_for, call, calls, code, ctx_over, ctx_running, filing,
+    house, rated, titled_as,
 };
 
 mod beside;
@@ -238,9 +238,11 @@ async fn an_ask_from_a_member_whose_asks_wait_waits_for_whoever_runs_the_house()
         done.as_ref().map(|report| report.outcome),
         Some(Became::Waiting)
     );
-    assert!(done.as_ref().is_some_and(|report| report
-        .said
-        .starts_with("Asked. Whoever runs the house will say yes or no.")));
+    assert!(done.as_ref().is_some_and(|report| {
+        report
+            .said
+            .starts_with("Asked. Whoever runs the house will say yes or no.")
+    }));
 }
 
 #[tokio::test]
@@ -565,18 +567,20 @@ async fn an_ask_past_the_members_allowance_is_refused_saying_when_it_frees_up() 
             .map(|problem| problem.summary.as_str()),
         Some("You've asked for all you can for now.")
     );
-    assert!(refused
-        .as_ref()
-        .err()
-        .is_some_and(
-            |problem| problem
-                .remedies
-                .first()
-                .is_some_and(|remedy| remedy.action.starts_with(&format!(
-                    "You can ask again from {}",
-                    &stamp(29 * DAY)[..10]
-                )))
-        ));
+    assert!(
+        refused
+            .as_ref()
+            .err()
+            .is_some_and(
+                |problem| problem
+                    .remedies
+                    .first()
+                    .is_some_and(|remedy| remedy.action.starts_with(&format!(
+                        "You can ask again from {}",
+                        &stamp(29 * DAY)[..10]
+                    )))
+            )
+    );
     assert!(filed(&transport).is_empty());
 }
 
@@ -587,10 +591,12 @@ async fn an_ask_past_an_allowance_whose_dates_are_unknown_is_refused_with_the_pl
 
     let refused = asked(&ctx, "Ada", Kind::Movies, "603", &[]).await;
 
-    assert!(refused.as_ref().err().is_some_and(|problem| problem
-        .remedies
-        .first()
-        .is_some_and(|remedy| remedy.action == "Ask again once the allowance frees up.")));
+    assert!(refused.as_ref().err().is_some_and(|problem| {
+        problem
+            .remedies
+            .first()
+            .is_some_and(|remedy| remedy.action == "Ask again once the allowance frees up.")
+    }));
 }
 
 #[tokio::test]
@@ -618,9 +624,11 @@ async fn a_title_not_out_yet_is_asked_for_and_said_to_arrive_once_it_is() {
     let done = report(asked(&ctx, "Ada", Kind::Movies, "606", &[]).await);
 
     assert_eq!(done.as_ref().map(|report| report.released), Some(false));
-    assert!(done.as_ref().is_some_and(|report| report
-        .said
-        .contains("It isn't out yet, so it arrives once it is.")));
+    assert!(done.as_ref().is_some_and(|report| {
+        report
+            .said
+            .contains("It isn't out yet, so it arrives once it is.")
+    }));
 }
 
 #[tokio::test]

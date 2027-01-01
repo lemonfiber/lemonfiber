@@ -4,9 +4,9 @@ use crate::doctor::Narrowing;
 use crate::instant::Instant;
 
 use super::{
-    dispatch, pull_progress, AlertAction, Allowance, Answer as Ruling, Asking, BandwidthAsked,
-    Chosen, Command, Ctx, Decision, MigrateAction, Outcome, QualityAction, Removing, Setting,
-    SetupAction, Waiting,
+    AlertAction, Allowance, Answer as Ruling, Asking, BandwidthAsked, Chosen, Command, Ctx,
+    Decision, MigrateAction, Outcome, QualityAction, Removing, Setting, SetupAction, Waiting,
+    dispatch, pull_progress,
 };
 use crate::config::Settings;
 use crate::docker::{Condition, State as ServiceState};
@@ -20,7 +20,7 @@ use crate::ports::service::Invited as Recorded;
 use crate::quality::Preset;
 use crate::stack::Source;
 use crate::test_support::{
-    a_context, media, nowhere, refused, spoke, Recording, Reporting, Scripted,
+    Recording, Reporting, Scripted, a_context, media, nowhere, refused, spoke,
 };
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::stack::LIBRARY;

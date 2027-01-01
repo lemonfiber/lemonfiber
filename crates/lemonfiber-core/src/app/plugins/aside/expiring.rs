@@ -2,10 +2,10 @@
 
 use std::path::Path;
 
-use crate::app::{record, Ctx};
+use crate::app::{Ctx, record};
 use crate::journal::Kind;
 
-use super::{Aside, ABOUT};
+use super::{ABOUT, Aside};
 use crate::plugin::Installed;
 
 /// Whether `aside` is kept no longer: past the days the operator recorded, or once the change

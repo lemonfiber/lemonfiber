@@ -40,11 +40,11 @@ use crate::plugin::{Installed, Placed};
 
 pub(crate) use address::reached_at;
 pub use address::{
-    address, named_domain, proxied, publishes_a_name, through_proxy, Address, Place, ONLY_HERE,
+    Address, ONLY_HERE, Place, address, named_domain, proxied, publishes_a_name, through_proxy,
 };
-pub use chosen::{chosen, Chosen, Refusal, KEPT};
+pub use chosen::{Chosen, KEPT, Refusal, chosen};
 pub use reaching::Reaches;
-pub(crate) use reaching::{reaches, whence, Whence};
+pub(crate) use reaching::{Whence, reaches, whence};
 
 /// What a service published to the local network is to the people in the house.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, schemars::JsonSchema)]

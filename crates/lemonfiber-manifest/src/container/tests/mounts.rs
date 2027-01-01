@@ -1,5 +1,5 @@
 use super::super::{Mount, Rehearsal};
-use super::{plain, wrong, NONE};
+use super::{NONE, plain, wrong};
 
 #[test]
 fn a_mount_comes_from_inside_its_own_directory_and_lands_outside_the_data() {
@@ -30,15 +30,18 @@ fn a_mount_comes_from_inside_its_own_directory_and_lands_outside_the_data() {
     mounting.mounts = &mounts;
     let said = wrong(&mounting);
     assert_eq!(said.len(), 4, "{said:#?}");
-    assert!(said
-        .iter()
-        .any(|line| line.contains("../etc is not a relative path")));
-    assert!(said
-        .iter()
-        .any(|line| line.contains("/data/x is inside the data mount")));
-    assert!(said
-        .iter()
-        .any(|line| line.contains("/cache is the target of another mount")));
+    assert!(
+        said.iter()
+            .any(|line| line.contains("../etc is not a relative path"))
+    );
+    assert!(
+        said.iter()
+            .any(|line| line.contains("/data/x is inside the data mount"))
+    );
+    assert!(
+        said.iter()
+            .any(|line| line.contains("/cache is the target of another mount"))
+    );
 }
 
 #[test]

@@ -8,7 +8,7 @@ use std::collections::BTreeSet;
 use lemonfiber_manifest::Manifest;
 
 use super::staging::whole;
-use crate::app::{engine, Ctx};
+use crate::app::{Ctx, engine};
 use crate::backup::run as backup;
 use crate::error::{Problem, Remedy};
 use crate::model::Unsettled;
@@ -104,10 +104,10 @@ pub(super) async fn captured(
         ctx.narrator.say(&said).await;
     }
     let returning = engine::returning(ctx, manifest, ran.iter().cloned());
-    if !returning.is_empty() {
-        if let Err(refused) = whole(ctx, &Action::Start(returning)).await {
-            ctx.narrator.say(&refused.summary).await;
-        }
+    if !returning.is_empty()
+        && let Err(refused) = whole(ctx, &Action::Start(returning)).await
+    {
+        ctx.narrator.say(&refused.summary).await;
     }
     let living = engine::Containers::read(ctx).await.living();
     let down: Vec<String> = ran.difference(&living).cloned().collect();

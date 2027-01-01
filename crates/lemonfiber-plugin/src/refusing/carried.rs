@@ -32,8 +32,8 @@
 //! record the register reads back and a request the core is about to send are both
 //! held to the same definitions, so there is one answer to what a service id may be.
 
-use crate::schema::{Manifest, Request};
 use crate::Violation;
+use crate::schema::{Manifest, Request};
 
 /// The longest a registry path may be, as the registry's own grammar bounds it.
 const REFERENCE: usize = 255;
@@ -220,17 +220,17 @@ pub(super) fn carried(manifest: &Manifest, found: &mut Vec<Violation>) {
             || format!("wiring #{}", at + 1),
             |id| format!("wiring {id}"),
         );
-        if let Some(hostname) = &wiring.hostname {
-            if !is_label(hostname) {
-                found.push(Violation {
-                    location: format!("{location}.hostname"),
-                    message: format!(
-                        "{hostname} is not one DNS label of lowercase letters, digits and \
+        if let Some(hostname) = &wiring.hostname
+            && !is_label(hostname)
+        {
+            found.push(Violation {
+                location: format!("{location}.hostname"),
+                message: format!(
+                    "{hostname} is not one DNS label of lowercase letters, digits and \
                          hyphens; it is the label in front of the operator's domain, and \
                          anything else there is written into the proxy's own configuration"
-                    ),
-                });
-            }
+                ),
+            });
         }
         if let Some(group) = &wiring.dashboard_group {
             prose(&format!("{location}.dashboard_group"), group, found);

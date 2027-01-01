@@ -3,11 +3,11 @@ use std::sync::Arc;
 
 use lemonfiber_fixtures::hosting::Hosting;
 
-use super::{standing, Job};
+use super::{Job, standing};
 use crate::app::Ctx;
 use crate::platform::Environment;
-use crate::ports::hosting::{Held, Manager, Standing};
 use crate::ports::Host;
+use crate::ports::hosting::{Held, Manager, Standing};
 use crate::test_support::a_context;
 
 /// A job installed under `name` that writes to `output`.
@@ -93,7 +93,9 @@ async fn only_a_name_lemonfiber_installs_under_is_a_job_of_its() {
     assert_eq!(named, [("boot", true), ("run-tidy", true)]);
 
     manager.hide("it is locked");
-    assert!(standing(&ctx)
-        .await
-        .is_err_and(|why| why.contains("it is locked")));
+    assert!(
+        standing(&ctx)
+            .await
+            .is_err_and(|why| why.contains("it is locked"))
+    );
 }

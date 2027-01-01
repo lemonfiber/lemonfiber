@@ -30,7 +30,7 @@ use crate::config::Settings;
 use lemonfiber_manifest::Service;
 
 pub use ours::{
-    switch, EVERY, GUIDE_SOURCE, NOTHING_CONFIGURED, POSTERS, PUSHBULLET, PUSHOVER, RELEASE_LIST,
+    EVERY, GUIDE_SOURCE, NOTHING_CONFIGURED, POSTERS, PUSHBULLET, PUSHOVER, RELEASE_LIST, switch,
 };
 
 /// One of the requests lemonfiber makes on its own account.

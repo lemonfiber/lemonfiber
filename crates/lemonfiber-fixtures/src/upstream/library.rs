@@ -1,6 +1,7 @@
 //! The upstream as a library curator.
 
 use async_trait::async_trait;
+use lemonfiber_ports::Client;
 use lemonfiber_ports::media::{Format, Kind, TitleKind};
 use lemonfiber_ports::service::stage::Stage;
 use lemonfiber_ports::service::{
@@ -12,9 +13,8 @@ use lemonfiber_ports::service::{
     Record, RegisteredClient, RegisteredFolder, ReleaseProbe, RootFolder, Scored, ScoredProfile,
     StuckItem, TitleRequest, TraceEvent,
 };
-use lemonfiber_ports::Client;
 
-use super::{json, Upstream, SERVICE};
+use super::{SERVICE, Upstream, json};
 
 /// A release's fingerprint, as a curator answers it.
 pub const FINGERPRINT: &str = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08";

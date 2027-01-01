@@ -22,7 +22,9 @@ pub(super) fn shared(report: &Invitation) -> String {
     } else {
         "is invited"
     };
-    format!("{name} {invited} — they accept it at {host}, with the account they have there, within {hours} hours")
+    format!(
+        "{name} {invited} — they accept it at {host}, with the account they have there, within {hours} hours"
+    )
 }
 
 /// What is said where the media server was shared with them before, and not by lemonfiber.

@@ -18,8 +18,8 @@ mod reading;
 
 use crate::model::UpdateReport;
 use crate::self_update::{
-    availability, carries, command, configuration, stands, then, why_not, Installed, Standing,
-    AFTERWARDS,
+    AFTERWARDS, Installed, Standing, availability, carries, command, configuration, stands, then,
+    why_not,
 };
 
 use crate::app::Ctx;

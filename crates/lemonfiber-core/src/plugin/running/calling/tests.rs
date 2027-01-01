@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use lemonfiber_plugin::{Recipe, StepCall};
 
-use super::{request, Built, Unbuilt, Whither};
+use super::{Built, Unbuilt, Whither, request};
 use crate::plugin::running::bounding::Bounds;
 use crate::ports::http::{Method, Request};
 
@@ -416,12 +416,14 @@ fn a_request_about_to_be_sent_is_held_to_exactly_its_destination() {
         pinned: None,
         deadline: None,
     };
-    assert!(super::sending(
-        sent("http://127.0.0.1:8989/x"),
-        Whither::Stack(8989),
-        "sonarr"
-    )
-    .is_ok());
+    assert!(
+        super::sending(
+            sent("http://127.0.0.1:8989/x"),
+            Whither::Stack(8989),
+            "sonarr"
+        )
+        .is_ok()
+    );
     assert!(super::sending(sent("https://plex.tv/x?a=1"), Whither::Outside, "plex.tv").is_ok());
     for (url, whither) in [
         ("http://127.0.0.1:8990/x", Whither::Stack(8989)),

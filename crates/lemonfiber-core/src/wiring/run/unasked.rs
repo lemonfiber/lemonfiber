@@ -4,7 +4,7 @@
 use lemonfiber_bundled::Pinned;
 use lemonfiber_manifest::Manifest;
 
-use super::bringing::{brought, carried, Bringing};
+use super::bringing::{Bringing, brought, carried};
 use crate::app::Ctx;
 use crate::error::codes::wire::NOTHING_ASKS;
 use crate::error::{Problem, Remedy};

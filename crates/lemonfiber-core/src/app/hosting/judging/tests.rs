@@ -4,12 +4,12 @@ use lemonfiber_fixtures::machine::{Booted, Woken};
 use lemonfiber_fixtures::ports::Stopped;
 use lemonfiber_fixtures::scratch::Scratch;
 
-use super::{judged, Judged};
+use super::{Judged, judged};
 use crate::app::watcher::covering::{EXPIRING, METRICS};
 use crate::app::{Ctx, Hostable};
 use crate::instant::Instant;
 use crate::model::WakesState;
-use crate::test_support::{a_context, Holds as _};
+use crate::test_support::{Holds as _, a_context};
 
 /// The moment of each reading below.
 const NOW: u64 = 1_800_000_000;

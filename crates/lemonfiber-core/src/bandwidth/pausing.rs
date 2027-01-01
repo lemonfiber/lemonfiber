@@ -101,8 +101,7 @@ impl Pauses {
 }
 
 /// What a resume says where the month's cap had stopped the clients.
-pub(crate) const CAP_STILL_SPENT: &str =
-    "This month's cap is spent, so the clients are stopped again the next time the line \
+pub(crate) const CAP_STILL_SPENT: &str = "This month's cap is spent, so the clients are stopped again the next time the line \
      is checked, as the cap was set to do.";
 
 #[cfg(test)]

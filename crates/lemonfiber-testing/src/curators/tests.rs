@@ -1,7 +1,7 @@
 use lemonfiber_core::ports::http::{Method, Request};
 use lemonfiber_core::ports::service::RootFolder;
 
-use super::{answering, curating, told, ALL, FILM, MUSIC, TELEVISION};
+use super::{ALL, FILM, MUSIC, TELEVISION, answering, curating, told};
 
 #[test]
 fn each_moved_plugin_is_its_curators_with_an_adapter_curating_in_front_of_it() {

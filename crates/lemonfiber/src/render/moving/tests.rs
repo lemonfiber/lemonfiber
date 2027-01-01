@@ -1,5 +1,5 @@
 use lemonfiber_core::app::plugins::MoveOffered;
-use lemonfiber_core::app::{unstarted, InstallOffered, Offline};
+use lemonfiber_core::app::{InstallOffered, Offline, unstarted};
 
 use super::{installing, offered};
 

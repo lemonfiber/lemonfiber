@@ -11,7 +11,7 @@
 
 use std::process::ExitCode;
 
-use lemonfiber_core::app::{dispatch, Command, Ctx, Outcome};
+use lemonfiber_core::app::{Command, Ctx, Outcome, dispatch};
 use lemonfiber_core::update::run::{Asked, Report, Underway};
 
 use crate::exit::settled;

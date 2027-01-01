@@ -1,7 +1,7 @@
-use super::{all, every, Going, Lasting, KEY, LET_GO};
+use super::{Going, KEY, LET_GO, Lasting, all, every};
 use lemonfiber::reaching::ACTS;
 use lemonfiber_api::actions::OFFERED as WEB;
-use lemonfiber_api::jobs::{leased, Lease};
+use lemonfiber_api::jobs::{Lease, leased};
 use lemonfiber_core::app::Command;
 
 /// One of these naming an action no surface offers, for the path that reports a

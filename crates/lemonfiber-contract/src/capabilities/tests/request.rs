@@ -10,7 +10,7 @@ use lemonfiber_ports::service::{
 };
 use lemonfiber_ports::service::{Searching, Wish};
 
-use super::{contracted, crosses_alike, intake, served, Upstream};
+use super::{Upstream, contracted, crosses_alike, intake, served};
 
 /// Every operation of the capability, once, each answer written down.
 async fn script<R: Requests + Approving + Addressing + Noticing + Searching + RoutingOut>(

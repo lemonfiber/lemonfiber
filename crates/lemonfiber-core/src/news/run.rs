@@ -1,6 +1,6 @@
 //! What is new, read against the stack.
 
-use crate::app::{conditions, Ctx};
+use crate::app::{Ctx, conditions};
 use crate::changelog::Record;
 use crate::health::Summary;
 

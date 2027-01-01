@@ -1,7 +1,7 @@
 //! What a setting naming more addresses its services answer at may hold, and what its value
 //! has them do that is worth saying.
 
-use lemonfiber_manifest::container::answering::{is_anywhere, strays, ANYWHERE};
+use lemonfiber_manifest::container::answering::{ANYWHERE, is_anywhere, strays};
 
 use super::readers::{self, Readers};
 use super::recorded::Recorded;

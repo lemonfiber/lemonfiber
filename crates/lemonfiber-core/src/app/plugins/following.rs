@@ -20,15 +20,15 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use lemonfiber_plugin::{Input, Manifest, On, Origin, Recipe};
 
+use crate::error::Diagnose;
 use crate::error::codes::plugin::{
     CALL_REFUSED, INPUT_UNMATCHED, STEP_FAILED, UNRECORDABLE, VALUE_WITHHELD,
 };
-use crate::error::Diagnose;
 use crate::error::{Came, Problem, Remedy, State, Stepped};
 use crate::instant::Instant;
 use crate::journal::{Change, Kind};
-use crate::plugin::running::{run, Ran, Reaching, Running};
 use crate::plugin::Installed;
+use crate::plugin::running::{Ran, Reaching, Running, run};
 
 use crate::ports::asking::Asking;
 

@@ -160,10 +160,12 @@ fn an_endpoint_that_cannot_be_driven_is_refused_by_name() {
     }
     .problem();
     assert!(problem.summary.contains("https://nas.local:2376"));
-    assert!(problem
-        .remedies
-        .iter()
-        .any(|remedy| remedy.action.contains("DOCKER_HOST")));
+    assert!(
+        problem
+            .remedies
+            .iter()
+            .any(|remedy| remedy.action.contains("DOCKER_HOST"))
+    );
     assert!(problem.meaning.contains("Nothing was read"));
 }
 
@@ -180,10 +182,12 @@ fn an_ssh_endpoint_no_destination_can_be_is_refused_with_what_it_carries() {
         problem.detail.as_deref(),
         Some("it carries a path after the host")
     );
-    assert!(problem
-        .remedies
-        .iter()
-        .any(|remedy| remedy.action.contains("ssh://user@host:port")));
+    assert!(
+        problem
+            .remedies
+            .iter()
+            .any(|remedy| remedy.action.contains("ssh://user@host:port"))
+    );
     assert!(problem.meaning.contains("Nothing was run"));
 }
 
@@ -199,10 +203,12 @@ fn no_ssh_program_is_refused_by_name() {
     let problem = refusal.problem();
     assert_eq!(problem.code, super::CLIENT_MISSING);
     assert_eq!(problem.summary, "no ssh program was found on this machine");
-    assert!(problem
-        .remedies
-        .iter()
-        .any(|remedy| remedy.action.contains("OpenSSH client")));
+    assert!(
+        problem
+            .remedies
+            .iter()
+            .any(|remedy| remedy.action.contains("OpenSSH client"))
+    );
 }
 
 #[test]
@@ -213,11 +219,13 @@ fn a_missing_container_is_named_and_is_not_an_error() {
     .problem();
     assert!(problem.summary.contains("sonarr"));
     assert!(!problem.remedies.is_empty());
-    assert!(Failure::NoSuchContainer {
-        name: "sonarr".to_owned()
-    }
-    .to_string()
-    .contains("sonarr"));
+    assert!(
+        Failure::NoSuchContainer {
+            name: "sonarr".to_owned()
+        }
+        .to_string()
+        .contains("sonarr")
+    );
 }
 
 #[test]
@@ -243,10 +251,12 @@ fn observations_carry_the_service_they_describe() {
     };
     assert_eq!(container.clone(), container);
     assert_eq!(container.service, "sonarr");
-    assert!(container
-        .published
-        .iter()
-        .all(|published| published.address.is_loopback()));
+    assert!(
+        container
+            .published
+            .iter()
+            .all(|published| published.address.is_loopback())
+    );
 
     let line = LogLine {
         service: "sonarr".to_owned(),

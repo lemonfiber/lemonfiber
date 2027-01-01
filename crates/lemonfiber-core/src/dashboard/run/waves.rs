@@ -10,21 +10,21 @@ use std::path::Path;
 use std::time::Duration;
 
 use crate::app::screen::Screen;
-use crate::app::{conditions, forwarding, outbox, Ctx};
+use crate::app::{Ctx, conditions, forwarding, outbox};
 use crate::condition::Conditions;
 use crate::dashboard::pace::{HOUSEHOLD_WITHIN, PANEL_WITHIN};
 use crate::dashboard::{Hardlink, Panel, Reading, Snapshot, Telemetry, Transfer};
 use crate::docker::{Service, Undeclared};
 use crate::health::Reach;
 use crate::notify::run as notify;
-use crate::queue::run::Answered;
 use crate::queue::Thresholds;
+use crate::queue::run::Answered;
 
-use super::panels::{
-    download_rate, downloading, egress, front_door, last_config_free, last_free, storage,
-    summarise, Engine,
-};
 use super::Gathered;
+use super::panels::{
+    Engine, download_rate, downloading, egress, front_door, last_config_free, last_free, storage,
+    summarise,
+};
 
 /// How many alerts the screen carries. Enough to see what happened, few enough
 /// that the newest is not buried under a week of history.

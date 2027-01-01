@@ -63,10 +63,12 @@ fn the_identity_source_signs_in_the_owner_and_holds_the_member_the_cases_link() 
     let keys = said(&identity, "GET", "/Auth/Keys");
 
     assert_eq!(identity.port, 58096);
-    assert!(signed
-        .as_ref()
-        .and_then(|signed| signed.pointer("/User/Policy/IsAdministrator"))
-        .is_some_and(|administrator| administrator == true));
+    assert!(
+        signed
+            .as_ref()
+            .and_then(|signed| signed.pointer("/User/Policy/IsAdministrator"))
+            .is_some_and(|administrator| administrator == true)
+    );
     assert_eq!(
         signed
             .as_ref()
@@ -92,10 +94,12 @@ fn the_identity_source_signs_in_the_owner_and_holds_the_member_the_cases_link() 
             .and_then(|keys| keys.pointer("/Items/0/AppName")),
         Some(&Value::from("{query:App}"))
     );
-    assert!(host(&identity)
-        .answers
-        .iter()
-        .any(|said| said.method == "POST" && said.path == "/Auth/Keys" && said.status == 204));
+    assert!(
+        host(&identity)
+            .answers
+            .iter()
+            .any(|said| said.method == "POST" && said.path == "/Auth/Keys" && said.status == 204)
+    );
     assert!(said(&identity, "GET", "/System/Info/Public").is_some());
     assert!(said(&identity, "GET", "/System/Info").is_some());
 }
@@ -118,9 +122,11 @@ fn the_curator_answers_what_an_upstream_tests_a_curator_with_and_says_its_releas
         said(&curator, "GET", "/api/v3/qualityprofile"),
         Some(serde_json::json!([{ "id": 1, "name": "conformance" }]))
     );
-    assert!(said(&curator, "GET", "/api/v3/rootfolder")
-        .and_then(|folders| folders.pointer("/0/path").cloned())
-        .is_some_and(|path| path == "/data/conformance"));
+    assert!(
+        said(&curator, "GET", "/api/v3/rootfolder")
+            .and_then(|folders| folders.pointer("/0/path").cloned())
+            .is_some_and(|path| path == "/data/conformance")
+    );
     let schemas: Vec<String> = said(&curator, "GET", "/api/v3/indexer/schema")
         .and_then(|schemas| schemas.as_array().cloned())
         .unwrap_or_default()
@@ -214,8 +220,10 @@ fn the_challenge_solver_answers_the_request_an_indexer_tests_it_with_in_its_own_
         answered.as_ref().and_then(|answer| answer.get("status")),
         Some(&Value::from("ok"))
     );
-    assert!(answered
-        .as_ref()
-        .and_then(|answer| answer.pointer("/solution/cookies"))
-        .is_some_and(Value::is_array));
+    assert!(
+        answered
+            .as_ref()
+            .and_then(|answer| answer.pointer("/solution/cookies"))
+            .is_some_and(Value::is_array)
+    );
 }

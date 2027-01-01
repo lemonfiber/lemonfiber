@@ -5,7 +5,7 @@ use super::common::service::*;
 use lemonfiber_core::baseline::{Baseline, Origin};
 use lemonfiber_core::journal::Journal;
 use lemonfiber_core::ports::service::{Client as _, DownloadClient, RegisteredClient};
-use lemonfiber_core::seed::{wire_download_clients, Baselines, State};
+use lemonfiber_core::seed::{Baselines, State, wire_download_clients};
 use lemonfiber_fixtures::ports::STAMPED;
 
 const FOLDER: &str = "/data/downloads/complete/tv";
@@ -211,9 +211,11 @@ async fn an_adopting_pass_takes_the_operators_folder_as_theirs() {
     let (states, records, held) = wired(&service, &handed(), &Baseline::new(), ADOPTING).await;
 
     assert_eq!(states.get(1), Some(&State::Adopted), "{states:?}");
-    assert!(records
-        .entry("sonarr", FIELD)
-        .is_some_and(|record| record.value == theirs && record.origin == Origin::Adopted));
+    assert!(
+        records
+            .entry("sonarr", FIELD)
+            .is_some_and(|record| record.value == theirs && record.origin == Origin::Adopted)
+    );
     assert_eq!(held, [held_in(Some(theirs))]);
 }
 

@@ -15,7 +15,7 @@ use super::super::Ctx;
 use crate::error::Problem;
 use crate::plugin::Installed;
 use crate::ports::filesystem::Lying;
-use crate::project::entry::{mounts, MOUNT_TREE};
+use crate::project::entry::{MOUNT_TREE, mounts};
 
 /// Make every further mount source not there yet of each stack service the project
 /// writes beside `installed`, journalling each directory it makes first.

@@ -10,7 +10,7 @@ use lemonfiber_core::seed::{
 };
 use lemonfiber_error::codes::{leaves, life::UNCLAIMED_RUNNING};
 
-use super::super::{settled, shown, FAILURE, VALIDATION};
+use super::super::{FAILURE, VALIDATION, settled, shown};
 
 /// The part a stop left running.
 fn still_running() -> Vec<Unstopped> {

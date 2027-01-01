@@ -20,8 +20,8 @@ use crate::wiring::{Filler, Fillers};
 use crate::ports::media::{Kind, TitleKind};
 
 use super::curators::curator_targets;
-use super::downloads::{download_targets, DownloadTarget};
-use super::filled::{spoken, Spoken};
+use super::downloads::{DownloadTarget, download_targets};
+use super::filled::{Spoken, spoken};
 use super::media::fillers_here;
 
 /// The server the decline service acts on: the one that holds the household's accounts, so

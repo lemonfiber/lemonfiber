@@ -5,7 +5,7 @@
 use crate::door;
 use door::*;
 use lemonfiber_core::ports::service::{ClaimMade, ClaimedAt, Claiming, Claims};
-use lemonfiber_testing::guards::{with_decline, Decline};
+use lemonfiber_testing::guards::{Decline, with_decline};
 
 /// The secret the links of Ana's invitation carry.
 const SECRET: &str = "the-claim-on-ana";

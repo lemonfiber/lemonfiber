@@ -6,6 +6,7 @@
 //! and how a household's request reaches it. Every kind of media is named by what it is,
 //! never by the service that files it.
 
+use lemonfiber_ports::Client;
 use lemonfiber_ports::media::{Format, Kind, TitleKind};
 use lemonfiber_ports::service::{
     AddPlan, Added, Carried, Carrying, Catalogue, CatalogueEntry, Category, Clearing, ClientProbe,
@@ -16,11 +17,10 @@ use lemonfiber_ports::service::{
     RegisteredFolder, ReleaseProbe, RootFolder, Scored, StuckItem, TitleRequest, TraceEvent,
 };
 use lemonfiber_ports::serving::{Host, Hosts, Said};
-use lemonfiber_ports::Client;
 use serde_json::Value;
 
 use super::{
-    media_case, wire, FOLDER, NAMED, PROFILE, TOLD_AT, TOLD_EVERY, TOLD_PINNED, TOLD_WITH,
+    FOLDER, NAMED, PROFILE, TOLD_AT, TOLD_EVERY, TOLD_PINNED, TOLD_WITH, media_case, wire,
 };
 use crate::conformance::Placeholder;
 

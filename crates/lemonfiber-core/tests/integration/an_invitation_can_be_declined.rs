@@ -8,7 +8,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use crate::common::household::recorded_admin;
-use lemonfiber_core::app::{dispatch, Allowance, Command, Ctx, Inviting, Outcome, Reissuing};
+use lemonfiber_core::app::{Allowance, Command, Ctx, Inviting, Outcome, Reissuing, dispatch};
 use lemonfiber_core::config::Settings;
 use lemonfiber_core::instant::Instant;
 use lemonfiber_core::model::MemberStanding;
@@ -17,7 +17,7 @@ use lemonfiber_core::ports::service::{Dated, Declinable, Declined, Invitations, 
 use lemonfiber_core::stack::Source;
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_sidecar::TokenHash;
-use lemonfiber_testing::guards::{with_decline, Decline, PAGE};
+use lemonfiber_testing::guards::{Decline, PAGE, with_decline};
 use lemonfiber_testing::media;
 
 /// The shipped stack with the decline service taken out, written under a scratch
@@ -164,12 +164,15 @@ async fn an_invitation_carries_the_link_that_answers_it() {
             .map(|one| (one.account.as_str(), one.name.as_str())),
         Some(("9", "ana"))
     );
-    assert!(held
-        .as_ref()
-        .is_some_and(|one| one.lapses > one.issued && !one.sealed.is_empty() && !one.code));
-    assert!(decline
-        .invitations()
-        .is_some_and(|handed| handed.invitations.len() == 1));
+    assert!(
+        held.as_ref()
+            .is_some_and(|one| one.lapses > one.issued && !one.sealed.is_empty() && !one.code)
+    );
+    assert!(
+        decline
+            .invitations()
+            .is_some_and(|handed| handed.invitations.len() == 1)
+    );
     assert!(
         !record.contains(&token),
         "the offer record holds the token itself"
@@ -635,8 +638,9 @@ async fn the_doctor_dates_the_decline_key_from_the_media_server() {
         matches!(verdict, Some(lemonfiber_core::doctor::Verdict::Pass { .. })),
         "{verdict:?}"
     );
-    assert!(http
-        .requests()
-        .iter()
-        .any(|asked| asked.url.ends_with(media::serve("dated"))));
+    assert!(
+        http.requests()
+            .iter()
+            .any(|asked| asked.url.ends_with(media::serve("dated")))
+    );
 }

@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use lemonfiber_fixtures::proving::Proving;
 
-use crate::fence::{expected, Answered};
+use crate::fence::{Answered, expected};
 use crate::ports::program::{Ran, Run, Unran};
 use crate::project::Project;
 

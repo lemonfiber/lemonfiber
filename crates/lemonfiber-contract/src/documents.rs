@@ -6,9 +6,9 @@
 //! that did not is a failed build.
 
 use lemonfiber_ports::service::SINCE;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
-use crate::{wire, Capability};
+use crate::{Capability, wire};
 
 /// Where the documents are committed, from the workspace root.
 pub const DIRECTORY: &str = "contract/capabilities";

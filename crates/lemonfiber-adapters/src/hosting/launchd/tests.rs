@@ -1,8 +1,8 @@
-use super::{arguments, escaped, inside, plain, under, Host, Hosted, Launchd, Standing, OUT};
+use super::{Host, Hosted, Launchd, OUT, Standing, arguments, escaped, inside, plain, under};
 use lemonfiber_fixtures::support::Sequenced;
+use lemonfiber_ports::Runner;
 use lemonfiber_ports::hosting::{Cadence, Failure, Held, Manager, Program};
 use lemonfiber_ports::process::Output;
-use lemonfiber_ports::Runner;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 

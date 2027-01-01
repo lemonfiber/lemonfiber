@@ -5,8 +5,8 @@
 //! that time cannot be told, the job is not known to wake, which is neither late nor on
 //! time.
 
-use crate::app::watcher::covering::{Job, JOBS};
 use crate::app::Ctx;
+use crate::app::watcher::covering::{JOBS, Job};
 use crate::instant::Instant;
 use crate::model::{HostedWakes, MissedWake, WakesState};
 

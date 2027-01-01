@@ -25,8 +25,8 @@ mod settle;
 mod walk;
 mod watch;
 
-use crate::app::targets::open_video_curators;
 use crate::app::Ctx;
+use crate::app::targets::open_video_curators;
 use crate::error::{Diagnose, Problem};
 use crate::model::WalkthroughReport;
 use crate::ports::media::Kind;
@@ -77,10 +77,10 @@ async fn pipeline(
     let chosen = match choose::choose(walk, curators, term).await {
         Ok(chosen) => chosen,
         Err(choose::NotChosen::Stopped(reason)) => {
-            return Ok(walk.stopped(Shape::Pipeline, None, reason))
+            return Ok(walk.stopped(Shape::Pipeline, None, reason));
         }
         Err(choose::NotChosen::AlreadyHere(title)) => {
-            return Ok(walk.already_here(&title, curators))
+            return Ok(walk.already_here(&title, curators));
         }
     };
 

@@ -12,20 +12,20 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use axum::Router;
 use axum::body::Body;
 use axum::extract::{DefaultBodyLimit, Request, State};
-use axum::http::{header, HeaderMap, StatusCode};
+use axum::http::{HeaderMap, StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::Response;
-use axum::Router;
-use lemonfiber_core::app::admitting::Arrived;
 use lemonfiber_core::app::Ctx;
+use lemonfiber_core::app::admitting::Arrived;
 use lemonfiber_core::listener::Door;
 use tokio::sync::Semaphore;
 
 use crate::notify_events::{BEARER, EVENTS};
 use crate::routing::{Commanding, Rehearsable};
-use crate::serve::{carrying, SENTENCE};
+use crate::serve::{SENTENCE, carrying};
 
 /// The most bytes of a request's body that are read.
 const LARGEST: usize = crate::metrics_query::LARGEST;

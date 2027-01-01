@@ -4,8 +4,8 @@
 use lemonfiber_contract::capabilities::library::curate;
 use lemonfiber_manifest::Manifest;
 
-use crate::plugin::first_party::FirstParty;
 use crate::plugin::Installed;
+use crate::plugin::first_party::FirstParty;
 
 /// A curator the choice of another cannot stand in for: it files media the chosen one files,
 /// and media the chosen one does not.

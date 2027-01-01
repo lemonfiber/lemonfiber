@@ -3,8 +3,8 @@
 
 use crate::error::codes::stack::SERVICE_UNFENCED;
 use crate::error::{Problem, Remedy};
-use crate::fence::asking::UNMAPPED;
 use crate::fence::Unfenced;
+use crate::fence::asking::UNMAPPED;
 use crate::project::Project;
 use crate::stack::compose::Action;
 

@@ -1,5 +1,5 @@
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use lemonfiber_ports::docker::{LogLine, Stream};
 use lemonfiber_ports::narration::Narrator;

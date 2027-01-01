@@ -1,4 +1,4 @@
-use super::{Reach, Standing, Summary, STEADY};
+use super::{Reach, STEADY, Standing, Summary};
 use crate::condition::{Condition, Fault};
 use crate::error::{Remedy, Severity};
 use crate::instant::Instant;

@@ -12,7 +12,7 @@ use lemonfiber_contract::capabilities::network::egress;
 use lemonfiber_fixtures::http::Answer;
 use lemonfiber_fixtures::support::Reporting;
 
-use super::adapted::{answered, path_of, Adapted, PORT};
+use super::adapted::{Adapted, PORT, answered, path_of};
 
 /// The plugin the guard moved into.
 pub const PLUGIN: &str = "gluetun";

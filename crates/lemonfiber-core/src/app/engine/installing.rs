@@ -6,14 +6,14 @@
 //! it names before anything of the form is written or started, and a start answering
 //! nothing, or an offer that has moved, writes and starts nothing at all.
 
-use lemonfiber_bundled::{Pinned, PINNED};
+use lemonfiber_bundled::{PINNED, Pinned};
 use schemars::JsonSchema;
 use serde::Serialize;
 
 use crate::agreement::over;
-use crate::app::plugins::moving_in::{uninstalled, Ran};
-use crate::app::plugins::Consent;
 use crate::app::Ctx;
+use crate::app::plugins::Consent;
+use crate::app::plugins::moving_in::{Ran, uninstalled};
 use crate::doctor::Verdict;
 use crate::error::codes::life::{
     OFFLINE_INSTALL_MOVED, OFFLINE_INSTALL_UNHELD, OFFLINE_INSTALL_UNREAD,

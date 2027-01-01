@@ -3,11 +3,11 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::PRODUCT;
 use crate::app::Ctx;
 use crate::config::paths::UNCONNECTED as RECORD;
 use crate::error::Problem;
 use crate::seed::Report;
-use crate::PRODUCT;
 
 /// What the last wiring left.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]

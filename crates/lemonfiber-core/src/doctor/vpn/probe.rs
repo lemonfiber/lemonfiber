@@ -7,7 +7,7 @@
 //! is read.
 
 use super::echo::Seen;
-use super::leak::{is_country_code, looks_like_ip, Reach};
+use super::leak::{Reach, is_country_code, looks_like_ip};
 use crate::ports::docker::{Container, Engine, Lifecycle};
 
 /// How many seconds an echo is given to answer from inside the container.

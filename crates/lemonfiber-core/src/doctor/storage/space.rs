@@ -5,7 +5,7 @@
 
 use crate::bytes::humanize;
 
-use super::{finding, Finding, Problem, Remedy, State, StorageFacts, Verdict};
+use super::{Finding, Problem, Remedy, State, StorageFacts, Verdict, finding};
 use crate::error::codes::storage::SPACE_LOW;
 
 /// The free-space finding for the volume the data root sits on.

@@ -6,8 +6,8 @@
 //! and a part moved in place is filed the credential the stack already holds for it.
 
 use lemonfiber_contract::adapter::{UPSTREAM_PASSWORD, UPSTREAM_USERNAME};
-use lemonfiber_manifest::container::{CarriedFrom, Secret};
 use lemonfiber_manifest::ApiKind;
+use lemonfiber_manifest::container::{CarriedFrom, Secret};
 use lemonfiber_plugin::Manifest;
 
 use super::super::Ctx;
@@ -15,8 +15,8 @@ use super::following::diagnosed;
 use crate::error::Problem;
 use crate::instant::Instant;
 use crate::journal::{Change, Kind};
-use crate::plugin::first_party::FirstParty;
 use crate::plugin::Installed;
+use crate::plugin::first_party::FirstParty;
 
 /// Hold a freshly minted value for each secret `manifest` mints that `would` holds none
 /// of yet, journalling each by its fingerprint; for a plugin `trusted` names, the

@@ -17,8 +17,8 @@ use lemonfiber_manifest::Service;
 use lemonfiber_sidecar::TokenHash;
 
 use super::rotating::{said, unproven, would_rotate};
-use crate::app::invite::declining;
 use crate::app::Ctx;
+use crate::app::invite::declining;
 use crate::app_keys::DECLINE_APP;
 use crate::credential::{Held, Origin, Propagation, Reach, Rotation, State};
 use crate::ports::service::{AppKeys, Declining, KeyHeld};
@@ -59,13 +59,11 @@ const UNREPLACEABLE: &str = "the decline service did not answer holding a key th
                              lemonfiber seed";
 
 /// Why there is nothing to mint with.
-pub(super) const NO_ADMINISTRATOR: &str =
-    "lemonfiber holds no administrator for this media server, so there is nothing to mint \
+pub(super) const NO_ADMINISTRATOR: &str = "lemonfiber holds no administrator for this media server, so there is nothing to mint \
      a key with; run lemonfiber seed";
 
 /// Why a new key was revoked before it was ever used.
-const UNWRITTEN: &str =
-    "the new key could not be handed to the decline service, so it was revoked and \
+const UNWRITTEN: &str = "the new key could not be handed to the decline service, so it was revoked and \
      the old one put back";
 
 /// Why a new key was revoked once the media server refused it.

@@ -10,8 +10,8 @@
 //! has been told.
 
 use crate::app::Outcome;
-use crate::error::household::{Obstacle, Words};
 use crate::error::Code;
+use crate::error::household::{Obstacle, Words};
 use crate::model::{
     Episode, Held, HeldReport, HouseholdMember, HouseholdReport, MemberRequest, PartWayReport,
     PlayReport, PlayingReport, Season, Title, TitleReport, TunedReport,

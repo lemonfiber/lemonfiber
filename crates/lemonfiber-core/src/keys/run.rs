@@ -18,8 +18,8 @@ use crate::journal::{Change, Kind};
 
 use super::listing::PURPOSES;
 use super::{
-    names_a_key, Held, Kept, Listed, Listing, Minted, Minter, Purpose, Record, Scope, Secret,
-    State, Used, Wanted, FILE, USED_FILE,
+    FILE, Held, Kept, Listed, Listing, Minted, Minter, Purpose, Record, Scope, Secret, State,
+    USED_FILE, Used, Wanted, names_a_key,
 };
 use refused::{
     bad_name, members_may_not_mint, name_held, name_taken, no_secret, no_such_key, no_such_member,
@@ -478,10 +478,10 @@ mod proving;
 mod refused;
 
 pub use minting::mint;
-use minting::{added, held, prepared, Prepared};
+use minting::{Prepared, added, held, prepared};
 pub use proving::{Proof, Proving};
 
-use heard::{heard, Heard};
+use heard::{Heard, heard};
 
 #[cfg(test)]
 mod tests;

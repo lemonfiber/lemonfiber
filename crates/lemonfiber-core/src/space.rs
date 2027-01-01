@@ -50,12 +50,12 @@ pub use outsized::Outsized;
 pub use survey::Survey;
 pub use tally::{Counting, Tally};
 pub use volume::{Freshness, Role, Room, Volume};
-pub use waste::{Candidate, Standing, RATIO_CONSEQUENCE};
+pub use waste::{Candidate, RATIO_CONSEQUENCE, Standing};
 
-use crate::error::codes::space::{
-    HALTED, NOTHING_TO_ASK, NOT_HELD, NOT_ON_OFFER, NOWHERE_TO_MEASURE, WALK_REFUSED,
-};
 use crate::error::Code;
+use crate::error::codes::space::{
+    HALTED, NOT_HELD, NOT_ON_OFFER, NOTHING_TO_ASK, NOWHERE_TO_MEASURE, WALK_REFUSED,
+};
 use crate::ports::occupancy::Occupant;
 use crate::ports::service::Seeded;
 

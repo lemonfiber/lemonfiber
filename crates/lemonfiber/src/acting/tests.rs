@@ -1,7 +1,7 @@
 use super::chooser::Chooser;
 use super::offer::tests::{a_listing, nothing_declared};
 use super::{
-    errand, lasting, meaning, mending, quality, question, surface, Acting, Line, Press, Wanted,
+    Acting, Line, Press, Wanted, errand, lasting, meaning, mending, quality, question, surface,
 };
 use crate::render::fixtures::{a_lifecycle, a_plan};
 use lemonfiber_core::walkthrough::Line as Step;
@@ -17,7 +17,7 @@ use lemonfiber_core::app::{
 };
 use lemonfiber_core::audio::Format;
 use lemonfiber_core::backup::run as backup;
-use lemonfiber_core::backup::{Manifest, Relocation, Scope, SCHEMA};
+use lemonfiber_core::backup::{Manifest, Relocation, SCHEMA, Scope};
 use lemonfiber_core::bundle::run::Wanted as Bundled;
 use lemonfiber_core::bundle::{Contents, Filenames};
 use lemonfiber_core::dashboard::Protocol;
@@ -29,7 +29,7 @@ use lemonfiber_core::model::{
 };
 use lemonfiber_core::quality::Preset;
 use lemonfiber_core::repair::run::{Consent, Report as RepairReport};
-use lemonfiber_core::repair::{agreement, Repair};
+use lemonfiber_core::repair::{Repair, agreement};
 use lemonfiber_core::trace::Stage as TraceStage;
 use lemonfiber_core::walkthrough::Step as WalkStep;
 use lemonfiber_error::{Code, Problem, Remedy};

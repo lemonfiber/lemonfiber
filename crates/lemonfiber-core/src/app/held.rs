@@ -19,12 +19,12 @@
 use super::targets::{filling_serve, media};
 use super::{Ctx, Outcome, Shelf, Whom};
 
-use crate::error::codes::play::{NOTHING_TO_PLAY_FROM, NOT_IN_THE_HOUSEHOLD, SERVER_SILENT};
+use crate::error::codes::play::{NOT_IN_THE_HOUSEHOLD, NOTHING_TO_PLAY_FROM, SERVER_SILENT};
 use crate::error::household::Obstacle;
 use crate::error::{Diagnose, Problem};
 use crate::model::HeldReport;
 use crate::ports::service::{Failure, Item, Member};
-use crate::screening::door::{located, Door};
+use crate::screening::door::{Door, located};
 
 /// Why a shelf could not be read at all.
 const NO_SERVER: &str = "there is no media server to ask what the household holds, or it \

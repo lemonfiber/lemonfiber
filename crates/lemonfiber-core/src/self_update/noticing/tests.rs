@@ -1,4 +1,4 @@
-use super::{Noticed, Silence, APART, GIVEN_UP};
+use super::{APART, GIVEN_UP, Noticed, Silence};
 
 /// A record that answered at this moment and read this version.
 fn answered(at: u64, offered: Option<&str>) -> Noticed {

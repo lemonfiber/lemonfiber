@@ -1,7 +1,7 @@
 use super::{
-    at_the_door, directory, drawn_play, ensured, household_port, located, passed, served_at,
-    upstream, Door, GUARDED, NOT_AN_ITEM, NOT_DECLARED, NOT_MADE, NO_ADDRESS, NO_STACK,
-    REFUSED_DECLARATION, UNREADABLE,
+    Door, GUARDED, NO_ADDRESS, NO_STACK, NOT_AN_ITEM, NOT_DECLARED, NOT_MADE, REFUSED_DECLARATION,
+    UNREADABLE, at_the_door, directory, drawn_play, ensured, household_port, located, passed,
+    served_at, upstream,
 };
 use crate::certificate::Unkept;
 use crate::error::codes::play::{
@@ -10,7 +10,7 @@ use crate::error::codes::play::{
 use crate::error::household::Obstacle;
 use crate::model::Located;
 use crate::ports::service::{Holds, Item, Medium};
-use lemonfiber_fixtures::declaring::{enforceable, Declares};
+use lemonfiber_fixtures::declaring::{Declares, enforceable};
 use lemonfiber_fixtures::ports::Chance;
 use lemonfiber_fixtures::scratch::Scratch;
 
@@ -440,11 +440,13 @@ fn with_no_proxy_in_front_or_a_register_that_will_not_read_a_browser_has_no_addr
     {
         assert!(register.record(part).is_ok());
     }
-    assert!(std::fs::write(
-        register_of(&unproxied),
-        register.to_json().unwrap_or_default()
-    )
-    .is_ok());
+    assert!(
+        std::fs::write(
+            register_of(&unproxied),
+            register.to_json().unwrap_or_default()
+        )
+        .is_ok()
+    );
     assert_eq!(
         super::for_a_browser(&unproxied),
         Err(Obstacle::new(NO_BROWSER_ROUTE, super::NO_PROXY))

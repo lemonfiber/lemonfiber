@@ -6,7 +6,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::docker::{condition, Condition, Service, State};
+use crate::docker::{Condition, Service, State, condition};
 
 /// How far the stack got towards being askable, which is not the same question as
 /// whether anything is wrong with it.

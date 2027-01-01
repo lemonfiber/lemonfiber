@@ -1,8 +1,8 @@
 use lemonfiber_fixtures::scratch::Scratch;
 
-use super::{OutsideContractCheck, CHECK};
-use crate::app::plugins::conformance::witness;
+use super::{CHECK, OutsideContractCheck};
 use crate::app::Ctx;
+use crate::app::plugins::conformance::witness;
 use crate::doctor::{Category, Check, Finding, Verdict};
 
 /// A context whose records are kept in a directory of the test's own.

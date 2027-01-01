@@ -719,7 +719,7 @@ async fn an_empty_password_opens_no_session() {
 /// read the token their grant answers, and the operator would.
 #[test]
 fn a_members_viewing_is_answered_at_once() {
-    use lemonfiber_api::actions::{answering, Answering};
+    use lemonfiber_api::actions::{Answering, answering};
     use lemonfiber_core::app::{Command, Viewing};
     let grant = Command::Viewing(Viewing::Grant {
         member: MEMBER.to_owned(),
@@ -733,7 +733,7 @@ fn a_members_viewing_is_answered_at_once() {
 /// operator alone, so behind one a member would never read why their choice was refused.
 #[test]
 fn a_members_choice_of_how_to_be_told_is_answered_at_once() {
-    use lemonfiber_api::actions::{answering, Answering};
+    use lemonfiber_api::actions::{Answering, answering};
     use lemonfiber_core::app::Command;
     use lemonfiber_core::notify::configuring::Asked as Notifying;
     use lemonfiber_core::push::run::Asked as Pushing;

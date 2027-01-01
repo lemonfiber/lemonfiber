@@ -1,8 +1,8 @@
 use std::collections::BTreeMap;
 use std::net::Ipv4Addr;
 
-use super::super::{internal, Block, Network, MEDIA_SUBNET, PROXY_SUBNET};
-use super::{assigned, block, hashed, PREFIX, RANGE, SLOTS};
+use super::super::{Block, MEDIA_SUBNET, Network, PROXY_SUBNET, internal};
+use super::{PREFIX, RANGE, SLOTS, assigned, block, hashed};
 
 /// Networks named `names`, the first two carrying the fixed subnets.
 fn networks(names: &[&str]) -> BTreeMap<String, Network> {
@@ -63,10 +63,12 @@ fn every_network_is_given_its_own_subnet_inside_the_range_and_outside_the_fixed_
             );
         }
     }
-    assert!(given
-        .iter()
-        .filter(|(name, _)| !name.starts_with("fixed"))
-        .all(|(_, block)| block.1 == PREFIX));
+    assert!(
+        given
+            .iter()
+            .filter(|(name, _)| !name.starts_with("fixed"))
+            .all(|(_, block)| block.1 == PREFIX)
+    );
 }
 
 #[test]
@@ -83,9 +85,11 @@ fn a_network_keeps_its_subnet_when_another_comes_or_goes() {
     assigned(&mut after, &BTreeMap::new());
 
     let (before, after) = (given(&before), given(&after));
-    assert!(before
-        .iter()
-        .all(|(name, block)| after.get(name) == Some(block)));
+    assert!(
+        before
+            .iter()
+            .all(|(name, block)| after.get(name) == Some(block))
+    );
 }
 
 #[test]

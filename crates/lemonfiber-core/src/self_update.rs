@@ -27,10 +27,10 @@ use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 
-pub use installed::{Installed, Signs, EVERY_WAY};
+pub use installed::{EVERY_WAY, Installed, Signs};
 pub use noticing::{Noticed, Silence};
-pub use offered::{asking, changed, newest, schema, standing as availability, Availability};
-pub use upgrading::{carries, command, configuration, then, why_not, AFTERWARDS};
+pub use offered::{Availability, asking, changed, newest, schema, standing as availability};
+pub use upgrading::{AFTERWARDS, carries, command, configuration, then, why_not};
 
 /// The name a probe file is given, so a run interrupted between creating it and
 /// taking it away leaves something recognisable rather than something alarming.

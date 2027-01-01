@@ -533,7 +533,7 @@ pub(super) fn served_by_one(
     Vec<crate::wiring::Filler>,
     Baseline,
 ) {
-    use crate::test_support::{media, MEDIA_ADAPTER};
+    use crate::test_support::{MEDIA_ADAPTER, media};
     use lemonfiber_contract::capabilities::{identity::source, media::serve};
     let mut installed = crate::test_support::adapted::installed_parts();
     let speaking = lemonfiber_contract::spoken(capability, major);

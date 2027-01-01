@@ -1,4 +1,4 @@
-use super::{parse, WHOLE};
+use super::{WHOLE, parse};
 
 #[test]
 fn reads_how_the_stack_is_told_to_reach_it() {

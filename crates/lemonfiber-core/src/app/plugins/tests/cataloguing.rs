@@ -3,10 +3,10 @@
 
 use lemonfiber_fixtures::http::Answer;
 
-use super::fetching::{served, Serving};
+use super::fetching::{Serving, served};
 use super::*;
-use crate::plugin::catalogue::signing::Signing;
 use crate::plugin::Source;
+use crate::plugin::catalogue::signing::Signing;
 use crate::ports::http::{Request, Response};
 
 /// Where the catalogue registers the plugin, and the commit of it that was reviewed.
@@ -501,7 +501,9 @@ async fn a_newest_index_that_cannot_be_kept_resolves_nothing() {
         // left with nowhere to be written.
         let checkouts =
             crate::app::targets::layout(&ctx).map(|paths| paths.data_dir().to_path_buf());
-        assert!(checkouts.is_some_and(|dir| std::fs::create_dir_all(dir.join("checkouts")).is_ok()));
+        assert!(
+            checkouts.is_some_and(|dir| std::fs::create_dir_all(dir.join("checkouts")).is_ok())
+        );
         let config = newest(&ctx).parent().map(std::path::Path::to_path_buf);
         let locked = |mode: u32| {
             config.as_ref().is_some_and(|dir| {

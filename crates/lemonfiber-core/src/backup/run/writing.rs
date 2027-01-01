@@ -4,7 +4,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use super::refusing::{no_room, not_measured, not_written, nowhere_to_keep};
-use super::{data_root, filled, HEADROOM};
+use super::{HEADROOM, data_root, filled};
 use crate::app::Ctx;
 use crate::archive::{Archive, Space};
 use crate::backup::{Manifest, Plan};

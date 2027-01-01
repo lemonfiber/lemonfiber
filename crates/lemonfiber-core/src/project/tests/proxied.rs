@@ -1,7 +1,7 @@
 use lemonfiber_contract::capabilities::proxy::front;
 use lemonfiber_manifest::Wiring;
 
-use super::super::{generated, Project, Reading};
+use super::super::{Project, Reading, generated};
 use super::{carried, entry, ports};
 use crate::test_support::{a_placed, an_installed};
 use crate::wiring::{Chosen, Fillers};

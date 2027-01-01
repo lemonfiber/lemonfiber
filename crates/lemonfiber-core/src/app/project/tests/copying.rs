@@ -7,7 +7,7 @@ use lemonfiber_fixtures::heard::Heard;
 use lemonfiber_fixtures::volumed::Volumed;
 
 use super::{journal, machine};
-use crate::config::{Reaching, REACH_REGISTRY_KEY};
+use crate::config::{REACH_REGISTRY_KEY, Reaching};
 use crate::error::codes::life::PULL_THROTTLED;
 use crate::error::codes::stack::VOLUME_NOT_COPIED;
 use crate::journal::Kind;
@@ -60,10 +60,12 @@ async fn a_volume_is_copied_into_the_empty_mount_once_and_journalled() {
             .as_deref(),
         Some("state")
     );
-    assert!(volumes
-        .handed_over()
-        .iter()
-        .any(|(name, image)| name == VOLUME && image.contains("jellyfin")));
+    assert!(
+        volumes
+            .handed_over()
+            .iter()
+            .any(|(name, image)| name == VOLUME && image.contains("jellyfin"))
+    );
     assert!(journal(&ctx).iter().any(|change| matches!(&change.kind,
         Kind::Copied { volume, to }
             if volume == VOLUME && *to == cache(&project).display().to_string())));
@@ -266,9 +268,11 @@ async fn the_volumes_of_the_proxy_are_copied_into_the_mounts_of_the_part_moved_i
     }
     let handed = volumes.handed_over();
     assert_eq!(handed.len(), 2, "{handed:?}");
-    assert!(handed
-        .iter()
-        .all(|(_, image)| image.starts_with("ghcr.io/lemonfiber/caddy@sha256:")));
+    assert!(
+        handed
+            .iter()
+            .all(|(_, image)| image.starts_with("ghcr.io/lemonfiber/caddy@sha256:"))
+    );
 }
 
 #[tokio::test]
@@ -301,10 +305,12 @@ async fn a_volume_of_the_proxy_its_moved_part_mounts_nowhere_is_not_copied() {
     assert!(copying(&ctx).await.is_ok());
 
     let mounted = project.join("mounts").join("caddy");
-    assert!(mounted
-        .join("data")
-        .join("caddy/certificates/kept")
-        .exists());
+    assert!(
+        mounted
+            .join("data")
+            .join("caddy/certificates/kept")
+            .exists()
+    );
     assert!(!mounted.join("config").exists());
     assert_eq!(volumes.handed_over().len(), 1);
 }

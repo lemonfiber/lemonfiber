@@ -128,15 +128,21 @@ async fn a_claim_mints_no_secret_and_links_to_the_key() {
         "{record:?}"
     );
     assert!(kept(&ctx).holding(&claim_in(&claimed.link)).is_none());
-    assert!(journaled(&ctx)
-        .iter()
-        .any(|kind| matches!(kind, Kind::KeyMinted { name, .. } if name == "ha")));
-    assert!(heard
-        .said()
-        .iter()
-        .any(|said| said.contains("A key named ha was minted")));
+    assert!(
+        journaled(&ctx)
+            .iter()
+            .any(|kind| matches!(kind, Kind::KeyMinted { name, .. } if name == "ha"))
+    );
+    assert!(
+        heard
+            .said()
+            .iter()
+            .any(|said| said.contains("A key named ha was minted"))
+    );
     let listing = list(&ctx, &Minter::Operator).await;
-    assert!(listing.is_ok_and(|listing| listing.keys.iter().any(|key| key.state == State::Waiting)));
+    assert!(
+        listing.is_ok_and(|listing| listing.keys.iter().any(|key| key.state == State::Waiting))
+    );
 }
 
 #[tokio::test]
@@ -159,13 +165,17 @@ async fn a_key_is_collected_once_and_its_secret_is_minted_then() {
     assert!(collected.pin.is_some());
     let holder = kept(&later).holding(collected.secret.as_str()).cloned();
     assert!(holder.is_some_and(|record| record.name == "ha" && !record.is_waiting()));
-    assert!(journaled(&later)
-        .iter()
-        .any(|kind| matches!(kind, Kind::KeyCollected { name, .. } if name == "ha")));
-    assert!(heard
-        .said()
-        .iter()
-        .any(|said| said.contains("The key named ha was collected")));
+    assert!(
+        journaled(&later)
+            .iter()
+            .any(|kind| matches!(kind, Kind::KeyCollected { name, .. } if name == "ha"))
+    );
+    assert!(
+        heard
+            .said()
+            .iter()
+            .any(|said| said.contains("The key named ha was collected"))
+    );
     let again = collect(&later, &claim, None).await;
     assert!(again.is_err_and(|problem| problem.code == CLAIM_NOT_OPEN));
 }
@@ -201,9 +211,11 @@ async fn collections_of_one_claim_at_once_hand_the_key_to_one() {
         .partition(Result::is_ok);
     assert_eq!(collected.len(), 1, "{refused:?}");
     assert_eq!(refused.len(), 7);
-    assert!(refused.iter().all(|refused| refused
-        .as_ref()
-        .is_err_and(|problem| problem.code == CLAIM_NOT_OPEN)));
+    assert!(refused.iter().all(|refused| {
+        refused
+            .as_ref()
+            .is_err_and(|problem| problem.code == CLAIM_NOT_OPEN)
+    }));
     let holder = collected
         .into_iter()
         .find_map(Result::ok)
@@ -249,13 +261,17 @@ async fn a_claim_lapses_and_its_key_is_revoked_and_told() {
     assert!(refused.is_err_and(|problem| problem.code == CLAIM_NOT_OPEN));
     let record = kept(&later).named("ha").cloned();
     assert!(record.is_some_and(|record| record.is_revoked() && !record.is_waiting()));
-    assert!(journaled(&later)
-        .iter()
-        .any(|kind| matches!(kind, Kind::KeyRevoked { name, .. } if name == "ha")));
-    assert!(heard
-        .said()
-        .iter()
-        .any(|said| said.contains("nothing collected it in time")));
+    assert!(
+        journaled(&later)
+            .iter()
+            .any(|kind| matches!(kind, Kind::KeyRevoked { name, .. } if name == "ha"))
+    );
+    assert!(
+        heard
+            .said()
+            .iter()
+            .any(|said| said.contains("nothing collected it in time"))
+    );
 }
 
 #[tokio::test]
@@ -276,9 +292,11 @@ async fn a_rehearsal_revokes_no_lapsed_claim() {
     let path = at(&later).unwrap_or_default();
     let mut keys = kept(&later);
     assert!(lapse(&later, &path, &mut keys).is_ok_and(|lapsed| lapsed.is_empty()));
-    assert!(kept(&later)
-        .named("ha")
-        .is_some_and(crate::keys::Record::is_waiting));
+    assert!(
+        kept(&later)
+            .named("ha")
+            .is_some_and(crate::keys::Record::is_waiting)
+    );
 }
 
 #[tokio::test]
@@ -326,9 +344,11 @@ async fn a_collection_the_journal_cannot_take_hands_over_nothing() {
     let (later, heard) = machine.at(60);
     unjournalled(&later);
     assert!(collect(&later, &claim, None).await.is_err());
-    assert!(kept(&later)
-        .named("ha")
-        .is_some_and(crate::keys::Record::is_waiting));
+    assert!(
+        kept(&later)
+            .named("ha")
+            .is_some_and(crate::keys::Record::is_waiting)
+    );
     assert!(!heard.said().iter().any(|said| said.contains("collected")));
 }
 
@@ -348,9 +368,11 @@ async fn a_lapse_the_journal_cannot_take_revokes_nothing() {
     let (later, heard) = machine.at(3_600);
     unjournalled(&later);
     assert!(list(&later, &Minter::Operator).await.is_err());
-    assert!(kept(&later)
-        .named("ha")
-        .is_some_and(crate::keys::Record::is_waiting));
+    assert!(
+        kept(&later)
+            .named("ha")
+            .is_some_and(crate::keys::Record::is_waiting)
+    );
     assert!(!heard.said().iter().any(|said| said.contains("in time")));
 }
 
@@ -390,10 +412,12 @@ fn a_pairing_refused_without_a_remedy_still_says_how_to_mint_a_claim() {
     why.remedies.clear();
     let refused = super::super::refused::unlinkable(&why);
     assert_eq!(refused.code, UNLINKABLE);
-    assert!(refused
-        .remedies
-        .iter()
-        .any(|remedy| remedy.action.contains("Serve the stack encrypted")));
+    assert!(
+        refused
+            .remedies
+            .iter()
+            .any(|remedy| remedy.action.contains("Serve the stack encrypted"))
+    );
 }
 
 /// The claim the machine's first key, `ha`, was minted with.
@@ -454,9 +478,11 @@ async fn a_collection_with_no_randomness_for_its_secret_leaves_the_key_waiting()
     let starved = later.with_random(Arc::new(Chance::exactly(None)));
     let refused = collect(&starved, &claim, None).await;
     assert!(refused.is_err_and(|problem| problem.code == NO_SECRET));
-    assert!(kept(&starved)
-        .named("ha")
-        .is_some_and(crate::keys::Record::is_waiting));
+    assert!(
+        kept(&starved)
+            .named("ha")
+            .is_some_and(crate::keys::Record::is_waiting)
+    );
 }
 
 #[tokio::test]
@@ -466,9 +492,11 @@ async fn a_collection_that_cannot_be_written_hands_over_nothing() {
     let (later, heard) = machine.at(60);
     unwritable(&later);
     assert!(collect(&later, &claim, None).await.is_err());
-    assert!(kept(&later)
-        .named("ha")
-        .is_some_and(crate::keys::Record::is_waiting));
+    assert!(
+        kept(&later)
+            .named("ha")
+            .is_some_and(crate::keys::Record::is_waiting)
+    );
     assert!(!heard.said().iter().any(|said| said.contains("collected")));
 }
 
@@ -479,9 +507,11 @@ async fn a_lapse_that_cannot_be_written_revokes_nothing() {
     let (later, heard) = machine.at(3_600);
     unwritable(&later);
     assert!(list(&later, &Minter::Operator).await.is_err());
-    assert!(kept(&later)
-        .named("ha")
-        .is_some_and(crate::keys::Record::is_waiting));
+    assert!(
+        kept(&later)
+            .named("ha")
+            .is_some_and(crate::keys::Record::is_waiting)
+    );
     assert!(!heard.said().iter().any(|said| said.contains("in time")));
 }
 
@@ -501,7 +531,9 @@ async fn keys_that_cannot_be_held_are_neither_read_nor_changed() {
     assert!(listed.is_err_and(|problem| problem.code == CONFIG_NOT_WRITTEN));
     let undone = undone(&later, "ha").await;
     assert!(undone.is_err_and(|problem| problem.code == CONFIG_NOT_WRITTEN));
-    assert!(kept(&later)
-        .named("ha")
-        .is_some_and(crate::keys::Record::is_waiting));
+    assert!(
+        kept(&later)
+            .named("ha")
+            .is_some_and(crate::keys::Record::is_waiting)
+    );
 }

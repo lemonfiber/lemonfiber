@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use lemonfiber_fixtures::support::{a_password, spoke, Recording, Reporting};
+use lemonfiber_fixtures::support::{Recording, Reporting, a_password, spoke};
 
 use super::super::super::super::aside::{Aside, Returning};
 use super::given_up;
@@ -46,8 +46,11 @@ async fn a_service_nobody_can_tell_runs_is_stopped_too() {
     let up = given_up(&ctx, &stack, (&now, Some(&returning))).await;
 
     assert!(up.is_ok_and(|up| up.taken == ["komga"] && up.ran == ["komga"]));
-    assert!(runner
-        .seen()
-        .iter()
-        .any(|argv| argv.iter().any(|one| one == "stop") && argv.iter().any(|one| one == "komga")));
+    assert!(
+        runner
+            .seen()
+            .iter()
+            .any(|argv| argv.iter().any(|one| one == "stop")
+                && argv.iter().any(|one| one == "komga"))
+    );
 }

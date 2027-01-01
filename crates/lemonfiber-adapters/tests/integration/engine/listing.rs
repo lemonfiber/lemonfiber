@@ -1,7 +1,7 @@
 //! What the engine lists: containers, images, and the API it agrees on.
 
 #[cfg(unix)]
-use super::{fake, LISTING};
+use super::{LISTING, fake};
 use lemonfiber_adapters::Daemon;
 use lemonfiber_ports::docker::{Engine as _, Failure};
 #[cfg(unix)]

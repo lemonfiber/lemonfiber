@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use super::{authored, noted, of, read, runs, said, Asked, Of, Recording, RunAsked, RunResult};
+use super::{Asked, Of, Recording, RunAsked, RunResult, authored, noted, of, read, runs, said};
 
 /// A recording written to a scratch directory, and read back the way a run reads it.
 fn kept(directory: &Path, named: &str, body: &str) {

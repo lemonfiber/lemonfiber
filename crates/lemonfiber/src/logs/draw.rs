@@ -14,12 +14,12 @@
 //! as many rows as they need, and the title is built to fit the one it has.
 
 use lemonfiber_core::logs::Level;
-use lemonfiber_words::text::{wrapped, Overrun};
+use lemonfiber_words::text::{Overrun, wrapped};
+use ratatui::Frame;
 use ratatui::layout::{Constraint, Direction, Layout};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Borders, Paragraph};
-use ratatui::Frame;
 
 use super::{Shown, Viewer};
 

@@ -4,14 +4,14 @@
 
 use std::path::{Path, PathBuf};
 
+use crate::app::Ctx;
 use crate::app::putting_back::Left;
 use crate::app::staying::holds_accounts;
-use crate::app::Ctx;
 use crate::config::store;
 use crate::error::Problem;
 use crate::plugin::{Installed, Placed};
 
-use super::{coming, copy_of, left_for, state, Aside, Returning};
+use super::{Aside, Returning, coming, copy_of, left_for, state};
 
 /// The mark of an act whose new version came on where the household reaches it. It names each
 /// service whose data since stands still, or none where that is every one.

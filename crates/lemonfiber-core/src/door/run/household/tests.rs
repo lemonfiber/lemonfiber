@@ -160,9 +160,11 @@ fn nothing_a_member_is_told_of_the_door_names_a_service_or_is_out_of_the_househo
                 for text in said {
                     assert_eq!(unhoused(&text), None, "{standing:?} {facing:?}: {text}");
                     assert!(
-                        ["Requests", "Jellyfin", "Music", "Homepage", "Caddy", "Mystery"]
-                            .iter()
-                            .all(|name| !text.contains(name)),
+                        [
+                            "Requests", "Jellyfin", "Music", "Homepage", "Caddy", "Mystery"
+                        ]
+                        .iter()
+                        .all(|name| !text.contains(name)),
                         "{standing:?} {facing:?}: {text}"
                     );
                 }

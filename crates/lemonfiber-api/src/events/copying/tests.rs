@@ -6,7 +6,7 @@ use lemonfiber_core::instant::Instant;
 use lemonfiber_error::{Problem, Remedy};
 use tokio::time::Instant as Now;
 
-use super::{Heard, COPYING_EVERY};
+use super::{COPYING_EVERY, Heard};
 
 fn running(written: u64, part: &str, state: State) -> Copying {
     Copying {
@@ -72,12 +72,16 @@ fn a_running_copy_is_said_every_five_seconds_and_to_whoever_joins() {
     let mut heard = Heard::default();
     let paced = State::Paced { limit: 9 };
     assert!(heard.due(running(1, "a", paced), false, at).is_some());
-    assert!(heard
-        .due(running(2, "a", paced), false, at + Duration::from_secs(4))
-        .is_none());
-    assert!(heard
-        .due(running(3, "a", paced), true, at + Duration::from_secs(4))
-        .is_some());
+    assert!(
+        heard
+            .due(running(2, "a", paced), false, at + Duration::from_secs(4))
+            .is_none()
+    );
+    assert!(
+        heard
+            .due(running(3, "a", paced), true, at + Duration::from_secs(4))
+            .is_some()
+    );
     let later = at + Duration::from_secs(4) + COPYING_EVERY;
     assert!(heard.due(running(4, "a", paced), false, later).is_some());
 }
@@ -87,12 +91,16 @@ fn nothing_running_is_said_only_to_whoever_joins() {
     let at = Now::now();
     let mut heard = Heard::default();
     assert!(heard.due(Copying::default(), false, at).is_some());
-    assert!(heard
-        .due(Copying::default(), false, at + 10 * COPYING_EVERY)
-        .is_none());
-    assert!(heard
-        .due(Copying::default(), true, at + 10 * COPYING_EVERY)
-        .is_some());
+    assert!(
+        heard
+            .due(Copying::default(), false, at + 10 * COPYING_EVERY)
+            .is_none()
+    );
+    assert!(
+        heard
+            .due(Copying::default(), true, at + 10 * COPYING_EVERY)
+            .is_some()
+    );
 }
 
 #[test]
@@ -105,7 +113,9 @@ fn a_read_that_answered_no_copy_says_nothing() {
         Remedy::new("Try again."),
     );
     assert!(heard.heard(Err(Box::new(refused)), true, at).is_none());
-    assert!(heard
-        .heard(Ok(Outcome::Copying(Copying::default())), true, at)
-        .is_some());
+    assert!(
+        heard
+            .heard(Ok(Outcome::Copying(Copying::default())), true, at)
+            .is_some()
+    );
 }

@@ -1,4 +1,4 @@
-use super::{fitted, interrupting, protocol, NAMED};
+use super::{NAMED, fitted, interrupting, protocol};
 use lemonfiber_core::app::{Because, InFlightReport, Unfinished, Unread};
 use lemonfiber_core::dashboard::Protocol;
 

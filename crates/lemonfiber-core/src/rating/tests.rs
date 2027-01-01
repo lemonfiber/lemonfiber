@@ -1,4 +1,4 @@
-use super::{rated, reading, Certificate, FALLBACK, NAMED_AT_MOST};
+use super::{Certificate, FALLBACK, NAMED_AT_MOST, rated, reading};
 
 /// The media server's own table for the United States, as the pinned image
 /// answers it — trimmed to the certificates the assertions turn on.

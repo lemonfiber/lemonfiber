@@ -1,4 +1,4 @@
-use super::{asking, changed, newest, schema, standing, Availability, BOUNDARY, HOW_MANY};
+use super::{Availability, BOUNDARY, HOW_MANY, asking, changed, newest, schema, standing};
 use crate::ports::http::Method;
 
 /// The shape the address answers with, with a release page's body on each.

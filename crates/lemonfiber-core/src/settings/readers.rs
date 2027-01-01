@@ -1,11 +1,11 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use lemonfiber_contract::adapter::UPSTREAM_FILE;
+use lemonfiber_manifest::Manifest;
 use lemonfiber_manifest::container::choices::{self, Choice};
 use lemonfiber_manifest::container::egressed::Egress;
-use lemonfiber_manifest::container::{answering, Constant, Value, DOMAIN, LAN_HOST, NAMESPACED};
+use lemonfiber_manifest::container::{Constant, DOMAIN, LAN_HOST, NAMESPACED, Value, answering};
 use lemonfiber_manifest::schedule::Schedule;
-use lemonfiber_manifest::Manifest;
 
 use crate::config::reads_as_off;
 use crate::egress::CLOSED;
@@ -213,12 +213,12 @@ pub(crate) fn described<'a>(
 ) -> BTreeMap<String, String> {
     let mut found = BTreeMap::new();
     for value in envs.into_iter().flat_map(BTreeMap::values) {
-        if let Value::Setting(setting) = value {
-            if let Some(description) = &setting.description {
-                found
-                    .entry(setting.setting.clone())
-                    .or_insert_with(|| description.clone());
-            }
+        if let Value::Setting(setting) = value
+            && let Some(description) = &setting.description
+        {
+            found
+                .entry(setting.setting.clone())
+                .or_insert_with(|| description.clone());
         }
     }
     found

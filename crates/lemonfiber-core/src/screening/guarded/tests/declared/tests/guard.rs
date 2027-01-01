@@ -4,7 +4,7 @@
 
 use regex::Regex;
 
-use crate::ports::service::{joined, Addressee, Declared, Held, Presentation, ITEM, TOKEN};
+use crate::ports::service::{Addressee, Declared, Held, ITEM, Presentation, TOKEN, joined};
 
 /// The item the member may see.
 pub(super) const OPEN: &str = "0123456789abcdef0123456789abcdef";

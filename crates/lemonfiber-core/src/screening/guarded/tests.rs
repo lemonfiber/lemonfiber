@@ -1,7 +1,7 @@
 use lemonfiber_fixtures::guarded::Kept;
 
-use super::{guard, Unguarded};
-use crate::ports::service::{Addressee, Answers, Guarded, Undeclarable, MAY};
+use super::{Unguarded, guard};
+use crate::ports::service::{Addressee, Answers, Guarded, MAY, Undeclarable};
 
 const PROXY: &str = "10.80.96.3";
 

@@ -8,7 +8,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::{unreached, Baseline, Client, DownloadClient, State, Wiring, CLIENT};
+use super::{Baseline, CLIENT, Client, DownloadClient, State, Wiring, unreached};
 use crate::instant::Instant;
 use crate::ports::service::Failure;
 

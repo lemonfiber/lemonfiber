@@ -2,8 +2,8 @@
 
 use super::*;
 
-use crate::collected::store::Standing;
 use crate::collected::Reference;
+use crate::collected::store::Standing;
 
 /// The request service answering that it links nobody by their id at the media server.
 fn links_nobody() -> Answer {
@@ -148,9 +148,11 @@ async fn a_member_with_no_account_whose_asks_wait_has_the_ask_kept_for_approval_
         waiting(&ctx),
         [("tv-1".to_owned(), vec![3], Standing::Waiting)]
     );
-    assert!(crate::household::run::as_owner::kept(&ctx)
-        .requests
-        .is_empty());
+    assert!(
+        crate::household::run::as_owner::kept(&ctx)
+            .requests
+            .is_empty()
+    );
 }
 
 #[tokio::test]

@@ -8,8 +8,8 @@ use std::sync::OnceLock;
 
 use serde::Serialize;
 
-use super::kind::Kind;
 use super::API_VERSION;
+use super::kind::Kind;
 
 /// Which machine this run is operating, where it is not this one.
 ///

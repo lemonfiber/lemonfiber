@@ -1,4 +1,4 @@
-use super::{Entry, Repairs, KEPT};
+use super::{Entry, KEPT, Repairs};
 use crate::instant::Instant;
 use crate::repair::Outcome;
 
@@ -21,10 +21,12 @@ fn what_was_tried_is_kept_whether_or_not_it_worked() {
     repairs.record(entry("something.else", Outcome::Fixed));
 
     assert_eq!(repairs.entries.len(), 3);
-    assert!(repairs
-        .entries
-        .iter()
-        .any(|entry| entry.outcome == Outcome::FixFailed));
+    assert!(
+        repairs
+            .entries
+            .iter()
+            .any(|entry| entry.outcome == Outcome::FixFailed)
+    );
 }
 
 /// Bounded, because a record nobody prunes is a file somebody finds the hard way —

@@ -25,20 +25,20 @@ mod stopping;
 mod transferring;
 pub use moving::Moved;
 pub(crate) use staging::OPERATION;
-use transferring::{named, still_transferring, waiting, INTERRUPT, WAIT};
+use transferring::{INTERRUPT, WAIT, named, still_transferring, waiting};
 
 use lemonfiber_manifest::Manifest;
 use serde::Serialize;
 
 use crate::error::{Code, Diagnose, Problem, Remedy, State};
-use crate::migration::{pins, Ours};
+use crate::migration::{Ours, pins};
 use crate::model::StackEdit;
 use crate::update::{self, Applied, Change, State as Standing};
 
 use crate::app::engine::{InFlightReport, Unread};
 use crate::app::{Ctx, Waiting};
 use crate::error::codes::update::{
-    BACKUP_NOT_MADE, CAPTURE_LEFT_IT_DOWN, NOT_CHECKED, NO_SUCH_SERVICE, STILL_TRANSFERRING,
+    BACKUP_NOT_MADE, CAPTURE_LEFT_IT_DOWN, NO_SUCH_SERVICE, NOT_CHECKED, STILL_TRANSFERRING,
 };
 
 /// Each refusal of an update a client branches on by its code, beside the one for an offer that

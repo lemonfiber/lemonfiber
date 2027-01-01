@@ -1,10 +1,10 @@
 use std::collections::BTreeSet;
 
 use lemonfiber_ports::service::{OPTIONAL_SINCE, SINCE};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
-use super::{ahead, Ahead, Field};
-use crate::schema::{referred, ALL_OF, ANY_OF, ITEMS, ONE_OF, OTHERS, PROPERTIES, REFERENCE};
+use super::{Ahead, Field, ahead};
+use crate::schema::{ALL_OF, ANY_OF, ITEMS, ONE_OF, OTHERS, PROPERTIES, REFERENCE, referred};
 
 /// The field `found` says a request holds too early.
 fn added(found: Option<Ahead>) -> Option<Field> {
@@ -38,10 +38,10 @@ fn every(
 ) {
     if let Some(reference) = schema.get(REFERENCE).and_then(Value::as_str) {
         let mut followed = followed.clone();
-        if followed.insert(reference.to_owned()) {
-            if let Some(held) = referred(root, reference, 0) {
-                every(held, root, &followed, within, found);
-            }
+        if followed.insert(reference.to_owned())
+            && let Some(held) = referred(root, reference, 0)
+        {
+            every(held, root, &followed, within, found);
         }
     }
     let properties = schema.get(PROPERTIES).and_then(Value::as_object);

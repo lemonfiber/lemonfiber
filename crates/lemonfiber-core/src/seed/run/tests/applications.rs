@@ -312,9 +312,11 @@ async fn seed_registers_each_curator_into_the_indexer_aggregator() {
         3,
         "Sonarr, Radarr and Lidarr each registered into Prowlarr"
     );
-    assert!(applications
-        .iter()
-        .all(|wiring| wiring.state == crate::seed::State::AlreadyWired));
+    assert!(
+        applications
+            .iter()
+            .all(|wiring| wiring.state == crate::seed::State::AlreadyWired)
+    );
 }
 
 /// A plugin `indexing` whose service stands in for the stack's indexer over
@@ -384,9 +386,10 @@ async fn a_first_party_indexer_speaking_the_contract_registers_each_curator_over
         "{wirings:?}"
     );
     let asked = http.requests();
-    assert!(asked.iter().all(|one| one
-        .url
-        .starts_with("http://127.0.0.1:8080/lemonfiber/indexer.search/v1/")));
+    assert!(asked.iter().all(|one| {
+        one.url
+            .starts_with("http://127.0.0.1:8080/lemonfiber/indexer.search/v1/")
+    }));
     let registered: Vec<String> = asked
         .iter()
         .filter(|one| one.url.ends_with("/register_application"))
@@ -397,8 +400,8 @@ async fn a_first_party_indexer_speaking_the_contract_registers_each_curator_over
 }
 
 #[tokio::test]
-async fn a_contracted_indexer_untrusted_or_unreachable_registers_nothing_and_is_never_the_bundled_one(
-) {
+async fn a_contracted_indexer_untrusted_or_unreachable_registers_nothing_and_is_never_the_bundled_one()
+ {
     for (tag, trusted, keyed) in [
         ("untrusted", &[][..], true),
         ("unkeyed", &first_party("indexing")[..], false),

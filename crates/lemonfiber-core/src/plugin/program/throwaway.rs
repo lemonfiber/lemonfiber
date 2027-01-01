@@ -10,7 +10,7 @@ use lemonfiber_platform::fs;
 
 use crate::ports::random::Random;
 use crate::project::entry::CONFIGURATION_TREE;
-use walked::{linkless, read, unkind, unread, Reached, STARTING};
+use walked::{Reached, STARTING, linkless, read, unkind, unread};
 
 mod walked;
 

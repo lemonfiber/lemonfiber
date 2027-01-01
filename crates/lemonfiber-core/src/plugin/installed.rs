@@ -38,11 +38,11 @@ mod reached;
 mod spelling;
 
 pub use answering::answering;
+pub use asking::Asking;
 use asking::asks;
 pub(crate) use asking::implied;
-pub use asking::Asking;
-pub use marked::{marks, stalled, undetailed, Mark, MarkedProof, Stands};
-pub use offering::{Offered, GIVING};
+pub use marked::{Mark, MarkedProof, Stands, marks, stalled, undetailed};
+pub use offering::{GIVING, Offered};
 pub use proved::{RequestProof, RunProof};
 pub use reached::Reached;
 pub use spelling::spelled_alike;

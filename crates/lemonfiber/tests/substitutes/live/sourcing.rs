@@ -14,11 +14,11 @@ use std::time::Duration;
 
 use lemonfiber_contract::capabilities::indexer::SOURCE_TAG;
 
-use super::core::{strings_under, Core};
-use super::site::{Release, Site, KEY};
+use super::core::{Core, strings_under};
+use super::site::{KEY, Release, Site};
 use super::{
-    container, gateway, grabbed, http, indexer, member_asked, services_in, started, step, undone,
-    waited, Asked, Substitution, TORRENT,
+    Asked, Substitution, TORRENT, container, gateway, grabbed, http, indexer, member_asked,
+    services_in, started, step, undone, waited,
 };
 
 /// The plugin standing in, and its service the site is given to.

@@ -1,6 +1,6 @@
 use crate::container::PROXY_FRONT;
 use crate::validate::tests::today;
-use crate::{validate, Manifest};
+use crate::{Manifest, validate};
 
 /// The stack this build ships.
 fn shipped() -> Option<Manifest> {

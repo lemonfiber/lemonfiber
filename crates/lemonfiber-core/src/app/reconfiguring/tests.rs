@@ -1,5 +1,5 @@
-use super::{assessed, edited, record, recorded, refusal, Edited, Findings, SETTINGS};
-use crate::config::{Settings, DATA_ROOT_KEY, PROVIDER_PASS_KEY};
+use super::{Edited, Findings, SETTINGS, assessed, edited, record, recorded, refusal};
+use crate::config::{DATA_ROOT_KEY, PROVIDER_PASS_KEY, Settings};
 use crate::instant::Instant;
 use crate::test_support::Holds as _;
 use crate::test_support::{a_context, env_without_password};
@@ -138,9 +138,11 @@ async fn a_proposal_over_an_edited_setting_comes_back_turned_away() {
 
     assert_eq!(weighed.stance, crate::reconfigure::Stance::Blocked);
     assert!(weighed.findings.edited.is_some());
-    assert!(weighed
-        .refusal
-        .is_some_and(|said| said.why().contains("--confirm")));
+    assert!(
+        weighed
+            .refusal
+            .is_some_and(|said| said.why().contains("--confirm"))
+    );
 }
 
 #[tokio::test]

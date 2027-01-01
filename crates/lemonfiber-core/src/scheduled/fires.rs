@@ -3,7 +3,7 @@
 use jiff::tz::TimeZone;
 use lemonfiber_manifest::schedule::{Cron, WallClock};
 
-use crate::instant::{Instant, DAY, MINUTE};
+use crate::instant::{DAY, Instant, MINUTE};
 
 /// The furthest back a missed time is looked for.
 const FURTHEST: u64 = 366 * DAY;

@@ -5,10 +5,10 @@
 //! else, so whoever reads both of their files has no password. A sealed password is bound to
 //! its account and to the moment its invitation was issued, and opens for no other.
 
-use base64::engine::general_purpose::STANDARD;
 use base64::Engine as _;
-use ring::aead::{Aad, LessSafeKey, Nonce, UnboundKey, CHACHA20_POLY1305, NONCE_LEN};
-use ring::hkdf::{Salt, HKDF_SHA256};
+use base64::engine::general_purpose::STANDARD;
+use ring::aead::{Aad, CHACHA20_POLY1305, LessSafeKey, NONCE_LEN, Nonce, UnboundKey};
+use ring::hkdf::{HKDF_SHA256, Salt};
 
 /// What the key derivation is salted with, so a key made from the same secret for anything
 /// else is another key.

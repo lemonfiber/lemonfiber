@@ -72,7 +72,7 @@ use lemonfiber_manifest::container::MEDIA;
 
 use crate::offering;
 use crate::schema::{Manifest, Plugin, Service};
-use crate::{claiming, Violation};
+use crate::{Violation, claiming};
 
 /// Everything this build refuses about a manifest, in one pass.
 ///

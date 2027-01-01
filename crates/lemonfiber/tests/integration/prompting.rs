@@ -62,10 +62,10 @@ fn along_the_path() -> Vec<(String, String)> {
     if let Ok(entries) = std::fs::read_dir(root.join(ASKED)) {
         for entry in entries.flatten() {
             let path = entry.path();
-            if path.extension().is_some_and(|kind| kind == "rs") {
-                if let Ok(text) = std::fs::read_to_string(&path) {
-                    read.push((path.to_string_lossy().into_owned(), text));
-                }
+            if path.extension().is_some_and(|kind| kind == "rs")
+                && let Ok(text) = std::fs::read_to_string(&path)
+            {
+                read.push((path.to_string_lossy().into_owned(), text));
             }
         }
     }
@@ -84,10 +84,10 @@ fn surfaces() -> Vec<(String, String)> {
             let path = entry.path();
             if path.is_dir() {
                 left.push(path);
-            } else if path.extension().is_some_and(|kind| kind == "rs") {
-                if let Ok(text) = std::fs::read_to_string(&path) {
-                    found.push((path.to_string_lossy().into_owned(), text));
-                }
+            } else if path.extension().is_some_and(|kind| kind == "rs")
+                && let Ok(text) = std::fs::read_to_string(&path)
+            {
+                found.push((path.to_string_lossy().into_owned(), text));
             }
         }
     }

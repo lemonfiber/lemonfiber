@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 use serde::Serialize;
 
-use crate::bundle::{prose, residual, Marks, Terms};
+use crate::bundle::{Marks, Terms, prose, residual};
 use crate::error::codes::bundle::{
     BUNDLE_LEAK, BUNDLE_NO_MARKS, BUNDLE_UNWRITTEN, NOWHERE_TO_KEEP,
 };

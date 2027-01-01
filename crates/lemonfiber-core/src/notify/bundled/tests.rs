@@ -36,21 +36,19 @@ fn a_machine(named: &str, kept: bool) -> Ctx {
     if let Some(at) = crate::app::plugins::kept_at(&ctx) {
         let _ = std::fs::write(at, register.to_json().unwrap_or_default());
     }
-    if kept {
-        if let Some(secrets) = crate::settings::secrets_at(&ctx) {
-            let name = crate::settings::named("ntfy", "password");
-            let _ = crate::settings::kept(
-                &secrets,
-                &[Keeping {
-                    name: &name,
-                    value: PASSWORD,
-                    from: Source::Minted,
-                    at: 0,
-                }],
-                ctx.seams.random.as_ref(),
-                &|_| Ok(()),
-            );
-        }
+    if kept && let Some(secrets) = crate::settings::secrets_at(&ctx) {
+        let name = crate::settings::named("ntfy", "password");
+        let _ = crate::settings::kept(
+            &secrets,
+            &[Keeping {
+                name: &name,
+                value: PASSWORD,
+                from: Source::Minted,
+                at: 0,
+            }],
+            ctx.seams.random.as_ref(),
+            &|_| Ok(()),
+        );
     }
     ctx
 }

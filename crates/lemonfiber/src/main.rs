@@ -14,7 +14,7 @@ use lemonfiber::cli::{
 };
 use lemonfiber_core::app::restore::{Consent, Kept};
 use lemonfiber_core::app::{
-    dispatch, Command, Ctx, InstallsAgreed, Outcome, Restoring, SetupAction,
+    Command, Ctx, InstallsAgreed, Outcome, Restoring, SetupAction, dispatch,
 };
 
 mod acting;
@@ -43,7 +43,7 @@ mod updating;
 use crate::say::{complain, say};
 use context::{context, here};
 use engine::{halting, pull, starting, stream, switching};
-use exit::{complain, no_config_home, settled, USAGE};
+use exit::{USAGE, complain, no_config_home, settled};
 use keyboard::{Console, Keyboard};
 use prompt::SetupFlags;
 use render::render;
@@ -375,7 +375,7 @@ async fn main() -> ExitCode {
         // context by value because every request it answers reaches through it.
         Request::Ui(asked) => return serving(ctx, asked).await,
         Request::Pass(RawPass { config, listen }) => {
-            return passing::answering(&config, listen).await
+            return passing::answering(&config, listen).await;
         }
         // A restore is the one request that is the same command twice: what it
         // would overwrite, and then the overwrite. Both are dispatched, so what
@@ -517,10 +517,10 @@ async fn answered(command: Command, ctx: &Ctx, json: bool) -> ExitCode {
                 engine::name_interrupted(ctx, &outcome).await;
             }
             render(&outcome, json);
-            if let Outcome::Credentials(inventory) = &outcome {
-                if let Some(why) = exit::unshown(inventory) {
-                    say::complained(&why);
-                }
+            if let Outcome::Credentials(inventory) = &outcome
+                && let Some(why) = exit::unshown(inventory)
+            {
+                say::complained(&why);
             }
             settled(&outcome)
         }

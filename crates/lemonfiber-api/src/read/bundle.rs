@@ -22,13 +22,13 @@
 
 use axum::body::Body;
 use axum::extract::{Path, RawQuery, State};
-use axum::http::{header, HeaderValue, StatusCode};
+use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::Response;
-use lemonfiber_core::app::{dispatch, Command, Fetching, Outcome, Surfacing};
+use lemonfiber_core::app::{Command, Fetching, Outcome, Surfacing, dispatch};
 use lemonfiber_core::model::Octets;
 
 use crate::admission::Caller;
-use crate::read::table::{wanted, BUNDLE};
+use crate::read::table::{BUNDLE, wanted};
 use crate::router::Serving;
 use crate::routing::Serves;
 use crate::serve::{carrying, log_readers_only};

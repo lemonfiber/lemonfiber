@@ -7,7 +7,7 @@ use std::io::{Read as _, Write as _};
 use std::path::Path;
 
 use super::{
-    ends, staging, steps, unmoved, unpacked, unread, unremoved, unwritten, Kept, Lies, Refusal,
+    Kept, Lies, Refusal, ends, staging, steps, unmoved, unpacked, unread, unremoved, unwritten,
 };
 use crate::fs::PERMISSION_BITS;
 
@@ -29,7 +29,7 @@ pub fn make(path: &Path, within: &Path) -> Result<(), Refusal> {
                     "{} is a link or a file, and lemonfiber makes its own directory there \
                      rather than following one",
                     here.display()
-                )))
+                )));
             }
             Err(_) => {
                 std::fs::create_dir(&here).map_err(|error| Refusal::Said(error.to_string()))?;

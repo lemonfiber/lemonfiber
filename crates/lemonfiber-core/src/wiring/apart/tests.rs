@@ -2,7 +2,7 @@ use lemonfiber_contract::capabilities::identity::source;
 use lemonfiber_contract::capabilities::media::serve;
 use lemonfiber_manifest::Manifest;
 
-use super::{apart, Apart};
+use super::{Apart, apart};
 use crate::wiring::{Chosen, Fillers};
 
 /// Every server the bundle holds that fills `capability`, as the adapter that fills it and

@@ -1,20 +1,20 @@
 use super::refusing::refused;
 use super::{
-    carried, Rehearsal, A_PASSWORD_IS_TYPED, A_RECORDING_IS_THE_RUN, A_SEARCH_IS_THE_ANSWER,
-    MATERIAL_IS_MATERIAL, THE_CHECK_IS_THE_DISRUPTION, THE_WALK_IS_THE_OBSERVATION,
+    A_PASSWORD_IS_TYPED, A_RECORDING_IS_THE_RUN, A_SEARCH_IS_THE_ANSWER, MATERIAL_IS_MATERIAL,
+    Rehearsal, THE_CHECK_IS_THE_DISRUPTION, THE_WALK_IS_THE_OBSERVATION, carried,
 };
+use crate::app::Restarting;
 use crate::app::command::{
     AlertAction, Arranged, Asking, BandwidthAsked, Chosen, Decision, Filling, Keeping, Linking,
     MigrateAction, QualityAction, Removing, Setting, Settling, Surfacing,
 };
 use crate::app::engine::Waiting;
 use crate::app::setup::SetupAction;
-use crate::app::Restarting;
-use crate::app::{authoring, plugins};
-use crate::app::{repair, restore, update};
 use crate::app::{
     Command, Diagnosing, Gathering, Inviting, LettingGo, Reissuing, Restoring, Teardown, Tracing,
 };
+use crate::app::{authoring, plugins};
+use crate::app::{repair, restore, update};
 
 /// Reading a credential and rotating one arrive as the same command, and only one
 /// of them changes anything. A verdict taken at the outer variant would hold the

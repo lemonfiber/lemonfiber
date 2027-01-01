@@ -1,10 +1,11 @@
 use std::sync::Arc;
 
 use lemonfiber_fixtures::http::{Answer, Fake as Transport};
+use lemonfiber_fixtures::ports::Chance;
 
-use super::{play_of, played, reopened};
+use super::{nonce, play_of, played, reopened};
 use crate::app::{Ctx, PlayFrom};
-use crate::pass::{Key, Session, KEY_BYTES, NONCE_BYTES};
+use crate::pass::{KEY_BYTES, Key, Session};
 use crate::test_support::{media, moved_household};
 
 /// A title on the shelf, by an identifier shaped like the server's.
@@ -26,10 +27,17 @@ fn adas() -> Session {
     }
 }
 
-/// The pass sealing `session` for `item` behind the nonce `nonce`.
-fn sealed(item: &str, session: &Session, nonce: u8) -> String {
-    key()
-        .seal(item, session, [nonce; NONCE_BYTES], NOW)
+/// A machine that draws other bytes each time it is asked for any.
+fn drawing() -> Ctx {
+    crate::test_support::a_context()
+        .build()
+        .with_random(Arc::new(Chance::turning(u8::MIN)))
+}
+
+/// The pass sealing `session` for `item` behind a nonce drawn on `machine`.
+fn sealed(machine: &Ctx, item: &str, session: &Session) -> String {
+    nonce(machine)
+        .and_then(|drawn| key().seal(item, session, drawn, NOW))
         .unwrap_or_default()
 }
 
@@ -37,7 +45,7 @@ fn sealed(item: &str, session: &Session, nonce: u8) -> String {
 fn a_pass_handed_back_opens_only_for_its_own_member_and_title() {
     let ada = media::member("a7f3", "Ada", true);
     let bea = media::member("b8e4", "Bea", true);
-    let pass = sealed(FILM, &adas(), 1);
+    let pass = sealed(&drawing(), FILM, &adas());
     assert_eq!(reopened(&key(), &ada, FILM, &pass).ok(), Some(adas()));
     for refused in [
         reopened(&key(), &bea, FILM, &pass),
@@ -57,13 +65,15 @@ fn a_pass_handed_back_opens_only_for_its_own_member_and_title() {
 
 #[test]
 fn every_new_pass_names_a_fresh_play_and_a_renewal_names_the_same_one() {
-    let first = sealed(FILM, &adas(), 1);
-    let second = sealed(FILM, &adas(), 2);
+    let machine = drawing();
+    let first = sealed(&machine, FILM, &adas());
+    let second = sealed(&machine, FILM, &adas());
     let play = play_of(&first);
     assert_eq!(play.len(), 32);
-    assert!(play
-        .chars()
-        .all(|digit| matches!(digit, '0'..='9' | 'a'..='f')));
+    assert!(
+        play.chars()
+            .all(|digit| matches!(digit, '0'..='9' | 'a'..='f'))
+    );
     assert_eq!(play, play_of(&first));
     assert_ne!(play, play_of(&second));
 }
@@ -110,14 +120,18 @@ async fn with_nowhere_to_play_it_no_session_is_opened_and_why_is_a_fault_of_the_
     let Ok(report) = answered else {
         unreachable!("answered as unlocated");
     };
-    assert!(report
-        .unlocated
-        .is_some_and(|why| crate::error::household::Words::of(why.code).fault));
+    assert!(
+        report
+            .unlocated
+            .is_some_and(|why| crate::error::household::Words::of(why.code).fault)
+    );
     assert!(report.stream_from.is_none());
-    assert!(!transport
-        .requests()
-        .iter()
-        .any(|request| request.url.ends_with("/signed_in")));
+    assert!(
+        !transport
+            .requests()
+            .iter()
+            .any(|request| request.url.ends_with("/signed_in"))
+    );
 }
 
 mod playing;

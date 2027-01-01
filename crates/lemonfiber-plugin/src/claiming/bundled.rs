@@ -16,9 +16,9 @@ use std::collections::BTreeSet;
 use serde::Deserialize as _;
 
 use super::bound;
+use crate::Violation;
 use crate::schema::Claim;
 use crate::vocabulary;
-use crate::Violation;
 
 /// A bundled service's claims, and what refuses them.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]

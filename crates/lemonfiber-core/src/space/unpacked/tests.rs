@@ -54,20 +54,24 @@ fn parts_beside_what_was_unpacked_from_them_are_the_waste() {
 fn parts_with_nothing_unpacked_beside_them_are_the_only_copy() {
     // Nothing has been unpacked here yet. Removing the parts would remove the
     // whole of what was fetched, which is the opposite of reclaiming waste.
-    assert!(found(&[
-        file("/d/A.Release/a.rar", 500),
-        file("/d/A.Release/a.r00", 500),
-    ])
-    .is_empty());
+    assert!(
+        found(&[
+            file("/d/A.Release/a.rar", 500),
+            file("/d/A.Release/a.r00", 500),
+        ])
+        .is_empty()
+    );
 }
 
 #[test]
 fn a_directory_of_media_alone_holds_nothing_to_reclaim() {
-    assert!(found(&[
-        file("/d/films/A.Film.mkv", 1_000),
-        file("/d/films/A.Film.nfo", 1),
-    ])
-    .is_empty());
+    assert!(
+        found(&[
+            file("/d/films/A.Film.mkv", 1_000),
+            file("/d/films/A.Film.nfo", 1),
+        ])
+        .is_empty()
+    );
 }
 
 #[test]

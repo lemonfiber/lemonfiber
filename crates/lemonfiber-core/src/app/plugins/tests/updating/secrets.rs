@@ -3,13 +3,13 @@
 use std::sync::Arc;
 
 use lemonfiber_fixtures::http::Fake;
-use lemonfiber_fixtures::support::{a_password, spoke, Recording, Reporting};
+use lemonfiber_fixtures::support::{Recording, Reporting, a_password, spoke};
 
 use super::super::{document, on, recorded};
-use super::keeping::{held, kept, machine, made, root, updated, EARLIER, NEWER};
+use super::keeping::{EARLIER, NEWER, held, kept, machine, made, root, updated};
 use super::undoing::{describing, holding_accounts, last, moved, older_while_closed, why};
-use crate::app::plugins::tests::undo;
 use crate::app::Ctx;
+use crate::app::plugins::tests::undo;
 use crate::plugin::Installed;
 use crate::ports::docker::{Health, Lifecycle};
 use crate::ports::service::Member;

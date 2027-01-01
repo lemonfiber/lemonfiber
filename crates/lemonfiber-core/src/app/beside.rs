@@ -10,7 +10,7 @@
 //! an operator agrees to is what they were shown.
 
 use crate::config::env::EnvFile;
-use crate::config::{store, BESIDE_KEY};
+use crate::config::{BESIDE_KEY, store};
 use crate::error::{Diagnose, Problem};
 use crate::journal::{Change, Kind};
 use crate::model::{BesideReport, MigrationReport, MovedReport};

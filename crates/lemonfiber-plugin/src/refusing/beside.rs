@@ -1,8 +1,8 @@
 //! The sibling a service runs only beside: another service of its plugin, which it is
 //! started, stopped and held back with.
 
-use crate::schema::{Manifest, Service};
 use crate::Violation;
+use crate::schema::{Manifest, Service};
 
 /// Whether the sibling `service` names in `with` is another service of `manifest`, and
 /// whether following `with` from service to service comes back to `service`.

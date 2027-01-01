@@ -1,10 +1,10 @@
 //! What a plugin's adapter service says it offers of the contracts it speaks.
 
-use lemonfiber_contract::{declared, Capability, Declared, Offered};
+use lemonfiber_contract::{Capability, Declared, Offered, declared};
 use lemonfiber_manifest::container::undescribed;
 
-use crate::schema::Service;
 use crate::Violation;
+use crate::schema::Service;
 
 /// Whether the service, where it says what it offers, says it of each contract it speaks and
 /// of no other, naming operations the minor it declares holds, and says why of each one no

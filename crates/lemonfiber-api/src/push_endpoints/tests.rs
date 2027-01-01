@@ -1,7 +1,7 @@
 use axum::http::StatusCode;
 use lemonfiber_core::keys::Scope;
 
-use super::{owner, Registering};
+use super::{Registering, owner};
 use crate::admission::{Caller, Keyed};
 
 #[test]

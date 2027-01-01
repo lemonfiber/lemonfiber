@@ -17,11 +17,11 @@ use lemonfiber_manifest::Service;
 use crate::ports::media;
 
 use super::rotating::{said, unproven, would_rotate};
-use crate::app::gating;
 use crate::app::Ctx;
-use crate::credential::{fingerprint, Held, Origin, Propagation, Reach, Rotation, State};
+use crate::app::gating;
+use crate::credential::{Held, Origin, Propagation, Reach, Rotation, State, fingerprint};
 use crate::ports::service::{MediaServerLink, RegisteredTarget, Requests, Target};
-use crate::seed::run::tokens::{through_the_gate, Kept, Presented};
+use crate::seed::run::tokens::{Kept, Presented, through_the_gate};
 
 /// What each token is recorded as, before the route it is accepted on.
 const SETTING: &str = "request-gate/tokens.json#";

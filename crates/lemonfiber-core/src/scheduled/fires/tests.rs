@@ -1,7 +1,7 @@
 use lemonfiber_manifest::schedule::Cron;
 
-use super::{fired, minute_of, zone, Fired};
-use crate::instant::{Instant, DAY, HOUR, MINUTE};
+use super::{Fired, fired, minute_of, zone};
+use crate::instant::{DAY, HOUR, Instant, MINUTE};
 
 /// 2026-01-15 00:00 UTC, a Thursday in winter.
 const THURSDAY: u64 = 1_768_435_200;

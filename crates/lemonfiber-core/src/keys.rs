@@ -30,17 +30,17 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use crate::config::store;
-use crate::error::codes::key::{
-    BAD_NAME, CLAIM_NOT_OPEN, MEMBERS_MAY_NOT_MINT, NAME_TAKEN, NOT_A_PURPOSE, NOT_A_SCOPE,
-    NOT_FOR_YOURSELF, NO_SUCH_KEY, NO_SUCH_MEMBER, UNLINKABLE,
-};
 use crate::error::Code;
+use crate::error::codes::key::{
+    BAD_NAME, CLAIM_NOT_OPEN, MEMBERS_MAY_NOT_MINT, NAME_TAKEN, NO_SUCH_KEY, NO_SUCH_MEMBER,
+    NOT_A_PURPOSE, NOT_A_SCOPE, NOT_FOR_YOURSELF, UNLINKABLE,
+};
 use crate::instant::Instant;
 use crate::ports::digest::same;
 use crate::ports::random::Random;
 use crate::secret::render;
 
-pub use claiming::{Claim, Claimed, Pending, CLAIM_PREFIX};
+pub use claiming::{CLAIM_PREFIX, Claim, Claimed, Pending};
 pub(crate) use held::Held;
 pub use listing::{Listed, Listing, Minted, State};
 pub use scope::{Minter, Purpose, Scope, Wanted};

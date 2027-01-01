@@ -9,7 +9,7 @@ use std::path::Path;
 use crate::config::paths::PLUGINS;
 use crate::config::store;
 use crate::error::{Diagnose as _, Problem, Remedy};
-use crate::journal::{kept, scrubbed, store_of, Change, Held, Journal, Seal};
+use crate::journal::{Change, Held, Journal, Seal, kept, scrubbed, store_of};
 use crate::plugin::Register;
 
 /// The change journal saved at `path`, empty where none is there.
@@ -41,7 +41,7 @@ pub fn journal_at(path: &Path) -> Result<Journal, store::Failure> {
             return Err(store::Failure::Unreadable {
                 path: path.to_path_buf(),
                 reason: error.to_string(),
-            })
+            });
         }
     };
     let seal = Seal::kept(path);
@@ -65,7 +65,7 @@ pub fn journal_at(path: &Path) -> Result<Journal, store::Failure> {
                         at + 1,
                         why.column()
                     ),
-                })
+                });
             }
         }
     }

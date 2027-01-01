@@ -13,7 +13,7 @@
 //! disk as somebody's quota would go and raise a quota and watch it happen again.
 
 use crate::error::codes::quota::{
-    NEVER_HERE, NOBODY, NOTHING_AGREED, NOT_WAITING, NO_LIMIT, NO_REASON, TOO_SOON, UNREACHABLE,
+    NEVER_HERE, NO_LIMIT, NO_REASON, NOBODY, NOT_WAITING, NOTHING_AGREED, TOO_SOON, UNREACHABLE,
 };
 use crate::error::{Diagnose, Problem, Remedy};
 

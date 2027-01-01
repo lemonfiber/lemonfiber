@@ -1,4 +1,4 @@
-use super::{Installed, Signs, EVERY_WAY};
+use super::{EVERY_WAY, Installed, Signs};
 use std::path::{Path, PathBuf};
 
 /// The signs a machine gives for a binary at this path and nothing else.

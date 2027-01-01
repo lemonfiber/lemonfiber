@@ -7,11 +7,11 @@
 //! the service's own, fetched first where the engine does not hold it and may.
 
 use async_trait::async_trait;
+use bollard::Docker;
 use bollard::models::{ContainerCreateBody, HostConfig, Mount, MountType};
 use bollard::query_parameters::{
     CreateImageOptionsBuilder, DownloadFromContainerOptionsBuilder, RemoveContainerOptionsBuilder,
 };
-use bollard::Docker;
 use tokio_stream::StreamExt as _;
 
 use lemonfiber_ports::docker::{EngineVolumes, Failure, Uncopied, VolumeCopy};

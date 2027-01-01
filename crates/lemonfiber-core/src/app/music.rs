@@ -9,8 +9,8 @@
 //! The choice is recorded first, so it is remembered even when the service cannot be
 //! reached; a rehearsal records nothing and applies nothing.
 
-use super::targets::{managed_fillers, project_directory};
 use super::Ctx;
+use super::targets::{managed_fillers, project_directory};
 use crate::audio::Format;
 use crate::error::Problem;
 use crate::model::{Disposition, MusicReport, Triggered};

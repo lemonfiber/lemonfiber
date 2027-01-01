@@ -5,7 +5,7 @@ use lemonfiber_core::model::kind;
 use lemonfiber_error::codes::play::SERVER_SILENT;
 use lemonfiber_error::{Problem, Remedy, Severity};
 
-use super::{alerted, playing, said_of, Dashboard};
+use super::{Dashboard, alerted, playing, said_of};
 
 /// One alert about `check`, at its `recurrence`, going `moment`'s way.
 fn an_alert(check: &str, recurrence: u32, moment: Moment) -> Alert {
@@ -120,9 +120,11 @@ async fn an_alert_with_no_identity_is_never_said_as_happening() {
 #[tokio::test]
 async fn a_gather_answering_no_dashboard_says_nothing_of_one() {
     let refused = Problem::new(SERVER_SILENT, "silent", "silent", Remedy::new("wait"));
-    assert!(said_of(&a_dashboard(), Err(Box::new(refused)), true)
-        .await
-        .is_empty());
+    assert!(
+        said_of(&a_dashboard(), Err(Box::new(refused)), true)
+            .await
+            .is_empty()
+    );
 }
 
 #[tokio::test]
@@ -181,7 +183,8 @@ async fn a_slow_engine_hands_the_rest_of_the_dashboard_over_early() {
         .map(|one| one.said().to_owned())
         .unwrap_or_default();
     assert!(first.contains(kind::DASHBOARD.as_str()), "{first}");
-    assert!(said
-        .iter()
-        .any(|one| one.said().contains(kind::DASHBOARD.as_str())));
+    assert!(
+        said.iter()
+            .any(|one| one.said().contains(kind::DASHBOARD.as_str()))
+    );
 }

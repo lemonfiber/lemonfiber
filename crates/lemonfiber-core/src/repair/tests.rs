@@ -1,5 +1,5 @@
 use super::{
-    agreement, escalation, exhausted, offerable, offered, Outcome, Repair, Stance, ATTEMPTS,
+    ATTEMPTS, Outcome, Repair, Stance, agreement, escalation, exhausted, offerable, offered,
 };
 use crate::condition::{Condition, Fault};
 use crate::error::Severity;
@@ -41,7 +41,7 @@ fn names(repairs: &[Repair], conditions: &[Condition]) -> Vec<String> {
 /// thing they just watched happen is not asking for everything lemonfiber ever wrote.
 #[test]
 fn undoing_a_repair_reverses_that_repair_and_nothing_else() {
-    use super::{undoing, OPERATION};
+    use super::{OPERATION, undoing};
     use crate::journal::{Change, Kind, Undo};
 
     let change = |operation: &str, at: Instant, key: &str| Change {
@@ -94,7 +94,7 @@ fn undoing_a_repair_reverses_that_repair_and_nothing_else() {
 /// the second of them makes a field lemonfiber's to write again.
 #[test]
 fn a_repair_writes_over_what_lemonfiber_wrote_and_nothing_else() {
-    use super::{may_write, Writing};
+    use super::{Writing, may_write};
     use crate::baseline::{Origin, Record};
 
     let recorded = |origin| Record {
@@ -115,9 +115,11 @@ fn a_repair_writes_over_what_lemonfiber_wrote_and_nothing_else() {
     let changed = may_write(Some(&recorded(Origin::Written)), Some("9090"));
     assert_eq!(changed, Writing::Changed);
     assert!(!changed.allowed());
-    assert!(changed
-        .refused()
-        .is_some_and(|remedy| remedy.action.contains("since lemonfiber wrote it")));
+    assert!(
+        changed
+            .refused()
+            .is_some_and(|remedy| remedy.action.contains("since lemonfiber wrote it"))
+    );
 
     // Cleared rather than changed is still theirs — an emptied field is a decision
     // somebody took, not an absence to fill in.
@@ -132,9 +134,11 @@ fn a_repair_writes_over_what_lemonfiber_wrote_and_nothing_else() {
     let adopted = may_write(Some(&recorded(Origin::Adopted)), Some("7070"));
     assert_eq!(adopted, Writing::Adopted);
     assert!(!adopted.allowed());
-    assert!(adopted
-        .refused()
-        .is_some_and(|remedy| remedy.action.contains("you set")));
+    assert!(
+        adopted
+            .refused()
+            .is_some_and(|remedy| remedy.action.contains("you set"))
+    );
 
     // Never written at all: a repair does not start writing somewhere lemonfiber has
     // never been, which is how a fix turns into a surprise.
@@ -178,10 +182,12 @@ fn only_a_check_that_passes_afterwards_settles_a_fault() {
     assert!(!Outcome::FixFailed.settled());
     assert!(!Outcome::Declined.settled());
     assert!(!Outcome::WouldOverwrite.settled());
-    assert!(!Outcome::Stopped {
-        leaving: "half of it".to_owned()
-    }
-    .settled());
+    assert!(
+        !Outcome::Stopped {
+            leaving: "half of it".to_owned()
+        }
+        .settled()
+    );
 }
 
 /// Three reasons not to offer one, and each is a different kind of no.
@@ -323,8 +329,10 @@ fn an_outcome_reads_as_what_happened() {
         serde_json::to_string(&Stance::Unattended).ok(),
         Some(r#""unattended""#.to_owned())
     );
-    assert!(serde_json::to_string(&repair("vpn.up"))
-        .is_ok_and(|json| json.contains(r#""check":"vpn.up""#)));
+    assert!(
+        serde_json::to_string(&repair("vpn.up"))
+            .is_ok_and(|json| json.contains(r#""check":"vpn.up""#))
+    );
 }
 
 /// An offer names itself by every word an operator reads before agreeing, so a

@@ -353,8 +353,8 @@ async fn finished_after(named: &str, fade: impl Fn(&Fading)) -> Answer {
 }
 
 #[tokio::test]
-async fn a_sign_in_finishes_nothing_where_the_household_is_gone_withdrew_the_member_or_vouches_for_nobody(
-) {
+async fn a_sign_in_finishes_nothing_where_the_household_is_gone_withdrew_the_member_or_vouches_for_nobody()
+ {
     let gone = finished_after("code-gone", |fading| {
         fading.gone.store(true, Ordering::SeqCst);
     })

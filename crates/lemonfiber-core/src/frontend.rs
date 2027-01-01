@@ -23,7 +23,7 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use include_dir::Dir;
-use lemonfiber_platform::beneath::{bytes, Refusal};
+use lemonfiber_platform::beneath::{Refusal, bytes};
 
 use kept::kept_by_the_tree;
 

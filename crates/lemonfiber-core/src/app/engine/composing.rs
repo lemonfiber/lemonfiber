@@ -1,12 +1,12 @@
 //! Resolving the named forms into the Compose invocation an action runs, with the stack
 //! materialised and the project written as the action writes it.
 
-use super::super::project::picturing;
 use super::super::Ctx;
+use super::super::project::picturing;
 use crate::error::{Diagnose, Problem};
 use crate::model::StackEdit;
 use crate::stack::closure::Plan;
-use crate::stack::compose::{build, Action};
+use crate::stack::compose::{Action, build};
 
 /// What resolving the forms into a runnable Compose command produced.
 ///

@@ -3,17 +3,17 @@
 
 use std::sync::Arc;
 
-use lemonfiber_fixtures::support::{refused, spoke, Recording, Reporting};
+use lemonfiber_fixtures::support::{Recording, Reporting, refused, spoke};
 
 use super::super::{next, on, source, stack_of, updating};
 use super::cut_off::stuck;
-use super::keeping::{archived, held, kept, machine, EARLIER, NEWER};
+use super::keeping::{EARLIER, NEWER, archived, held, kept, machine};
 use super::undoing::{last, moved};
+use crate::app::Ctx;
 use crate::app::plugins::aside;
 use crate::app::plugins::tests::undo;
-use crate::app::Ctx;
-use crate::error::codes::life::RUN_STILL_GOING;
 use crate::error::Problem;
+use crate::error::codes::life::RUN_STILL_GOING;
 use crate::ports::docker::{Health, Lifecycle};
 
 /// `ctx` with the plugin on and a run of `once` that is going, and every command it runs.

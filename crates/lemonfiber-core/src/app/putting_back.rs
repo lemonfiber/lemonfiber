@@ -22,8 +22,8 @@ use crate::instant::Instant;
 use crate::journal::{Change, Undo};
 use crate::rollback::together;
 
-use super::repair::told;
 use super::Ctx;
+use super::repair::told;
 
 // What a reversal that cannot go ahead says, and why.
 mod refused;

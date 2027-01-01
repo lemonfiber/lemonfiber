@@ -6,7 +6,7 @@ use lemonfiber_fixtures::probing::Probing;
 use lemonfiber_fixtures::support::Reporting;
 use lemonfiber_manifest::container::UserMode;
 
-use super::{changing, commands, locked_out, stranded, Stranded};
+use super::{Stranded, changing, commands, locked_out, stranded};
 use crate::app::Ctx;
 use crate::config::{PGID_KEY, PUID_KEY};
 use crate::doctor::stranded::StrandedCheck;
@@ -310,9 +310,11 @@ async fn an_owner_that_cannot_be_read_is_said_and_gives_no_command() {
 async fn only_the_services_asked_for_are_judged_by_the_ids_in_force() {
     let (ctx, _) = machine("stranding-asked", Environment::LinuxNative, Some(1002));
 
-    assert!(stranded(&ctx, &["reader".to_owned()], None)
-        .await
-        .is_empty());
+    assert!(
+        stranded(&ctx, &["reader".to_owned()], None)
+            .await
+            .is_empty()
+    );
 
     let found = stranded(&ctx, &["shelf".to_owned()], None).await;
     assert_eq!(found.len(), 1);

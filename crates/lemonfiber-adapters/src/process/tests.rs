@@ -200,7 +200,7 @@ async fn a_run_given_up_on_ends_its_child() {
 mod bridging {
     use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 
-    use super::super::{bridged, Bridged, Failure};
+    use super::super::{Bridged, Failure, bridged};
     use super::argv;
 
     fn spawned(script: &str) -> Option<Bridged> {

@@ -10,7 +10,7 @@
 //! about the same state.
 
 use axum::body::Body;
-use axum::http::{header, HeaderMap, HeaderValue, Response, StatusCode};
+use axum::http::{HeaderMap, HeaderValue, Response, StatusCode, header};
 
 use crate::admission::here;
 use crate::guard::{Binding, TOKEN_HEADER};

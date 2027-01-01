@@ -1,4 +1,4 @@
-use super::{decoded, encoded, Backing, Kept, Record};
+use super::{Backing, Kept, Record, decoded, encoded};
 
 use crate::instant::Instant;
 

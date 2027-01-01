@@ -1,8 +1,8 @@
 use lemonfiber_contract::{Offered, Offers};
 
 use super::super::stating::{REFUSED, SHOWN, UNOFFERED};
-use super::super::{judged, recording_of, Speaker, Verdict, NOT_DONE, UNKNOWN};
-use super::{conforming, fetch_adding, of, recording, source, speaker, CONTRACT, PINNED, WATCH};
+use super::super::{NOT_DONE, Speaker, UNKNOWN, Verdict, judged, recording_of};
+use super::{CONTRACT, PINNED, WATCH, conforming, fetch_adding, of, recording, source, speaker};
 
 /// What an adapter speaking `contract` says it offers of it: each of `operations`, and each of
 /// `unshown` as one no recording shows.

@@ -2,7 +2,7 @@
 //! every platform's image started from, as the build provenance beside it records.
 
 use lemonfiber_plugin::BuiltOn;
-use lemonfiber_ports::registry::{familiar, Built, Unanswerable};
+use lemonfiber_ports::registry::{Built, Unanswerable, familiar};
 use serde::{Deserialize, Serialize};
 
 use crate::pass::decoded;

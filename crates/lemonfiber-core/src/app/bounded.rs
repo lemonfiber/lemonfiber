@@ -13,7 +13,7 @@
 
 use std::path::Path;
 
-use crate::materialised::{checksum, Materialised};
+use crate::materialised::{Materialised, checksum};
 use crate::ports::filesystem::Confined;
 use crate::within::{directory_of, read_unlinked, write_unlinked};
 

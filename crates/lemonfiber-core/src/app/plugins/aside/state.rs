@@ -16,7 +16,7 @@ use crate::backup::{Item, Plan, Scope};
 use crate::copying::{Meter, Starting, What};
 use crate::error::Problem;
 use crate::instant::Instant;
-use crate::plugin::{configuration, mount_tree, Placed};
+use crate::plugin::{Placed, configuration, mount_tree};
 use crate::project::entry::{CONFIGURATION_TREE, MOUNT_TREE};
 
 /// Copy what `placed` keeps beneath `stack` into an archive at `into`, taken at `stamp`: each

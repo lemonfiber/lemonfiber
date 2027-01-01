@@ -69,8 +69,10 @@ fn each_recording_is_said_with_what_taking_it_came_to() {
 #[test]
 fn a_plugin_recording_everything_or_nothing_says_so() {
     assert!(shown(&read(vec![taken(Took::Written)], true)).contains("Every recording is taken."));
-    assert!(shown(&read(Vec::new(), true))
-        .contains("It names no recording, so there is nothing to take."));
+    assert!(
+        shown(&read(Vec::new(), true))
+            .contains("It names no recording, so there is nothing to take.")
+    );
     let refused = Recorded {
         refusals: vec![lemonfiber_core::plugin::Violation {
             location: "proof a".to_owned(),
@@ -78,17 +80,21 @@ fn a_plugin_recording_everything_or_nothing_says_so() {
         }],
         ..read(Vec::new(), false)
     };
-    assert!(shown(&refused)
-        .contains("Refused, 1 violation, so nothing was taken:\n  proof a — is wrong"));
+    assert!(
+        shown(&refused)
+            .contains("Refused, 1 violation, so nothing was taken:\n  proof a — is wrong")
+    );
 }
 
 #[test]
 fn the_machine_form_is_the_report_in_an_envelope() {
     let overran = read(vec![taken(Took::Overran { seconds: 5 })], false);
     let outcome = lemonfiber_core::app::Outcome::PluginRecording(overran.clone());
-    assert!(crate::render::answer(&outcome, false)
-        .text()
-        .starts_with(&shown(&overran)));
+    assert!(
+        crate::render::answer(&outcome, false)
+            .text()
+            .starts_with(&shown(&overran))
+    );
     assert_ne!(
         crate::exit::shown(crate::exit::settled(&outcome)),
         crate::exit::success()

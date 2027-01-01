@@ -6,7 +6,7 @@ use serde_json::{Map, Value};
 
 use lemonfiber_ports::Instant;
 
-use crate::schema::{referred, ALL_OF, ANY_OF, ITEMS, ONE_OF, PROPERTIES, REFERENCE};
+use crate::schema::{ALL_OF, ANY_OF, ITEMS, ONE_OF, PROPERTIES, REFERENCE, referred};
 
 /// The members of a schema that annotate or carry it rather than say what it admits.
 const ANNOTATING: [&str; 3] = ["$schema", "title", "$defs"];
@@ -58,10 +58,10 @@ impl<'s> Walk<'s> {
             }
             return;
         }
-        if let Some(reference) = schema.get(REFERENCE).and_then(Value::as_str) {
-            if let Some(resolved) = self.resolved(reference, referred) {
-                self.at(resolved, value, place, referred + 1);
-            }
+        if let Some(reference) = schema.get(REFERENCE).and_then(Value::as_str)
+            && let Some(resolved) = self.resolved(reference, referred)
+        {
+            self.at(resolved, value, place, referred + 1);
         }
         for (keyword, every) in [(ALL_OF, true), (ANY_OF, false), (ONE_OF, false)] {
             for branch in schema

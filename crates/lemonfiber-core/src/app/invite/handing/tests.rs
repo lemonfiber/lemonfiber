@@ -1,4 +1,4 @@
-use super::{lettered, CODE_LETTERS, FAIR, LETTERS};
+use super::{CODE_LETTERS, FAIR, LETTERS, lettered};
 
 #[test]
 fn a_code_is_ten_letters_none_of_them_a_vowel_or_easily_mistaken() {

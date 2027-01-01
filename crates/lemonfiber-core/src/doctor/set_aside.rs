@@ -4,8 +4,8 @@
 use async_trait::async_trait;
 
 use super::{Category, Check, Finding, Reported, Verdict};
-use crate::app::plugins::aside::left_aside;
 use crate::app::Ctx;
+use crate::app::plugins::aside::left_aside;
 use crate::error::codes::restore::SET_ASIDE_KEPT;
 use crate::error::{Problem, Remedy};
 
@@ -40,7 +40,7 @@ impl SetAsideCheck {
                          whether anything was left in it is not known"
                     ),
                     remedy: Remedy::new("Let lemonfiber read it, then check again"),
-                }
+                };
             }
         };
         let named: Vec<&str> = left.iter().map(|one| one.plugin.as_str()).collect();

@@ -1,4 +1,4 @@
-use super::{rows, QUIET};
+use super::{QUIET, rows};
 
 /// A short address a code is drawn for throughout.
 fn an_address() -> String {

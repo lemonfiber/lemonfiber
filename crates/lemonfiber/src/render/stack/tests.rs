@@ -159,9 +159,11 @@ fn what_a_start_would_take_from_the_watcher_is_said_before_it_and_nothing_where_
     let mut report = a_lifecycle("up", a_plan("media", Vec::new()));
     assert_eq!(unwatching(&report).text(), "");
     report.watched = Some("The outside watcher would lose its monitor of sonarr".to_owned());
-    assert!(unwatching(&report)
-        .text()
-        .contains("would lose its monitor of sonarr"));
+    assert!(
+        unwatching(&report)
+            .text()
+            .contains("would lose its monitor of sonarr")
+    );
 }
 
 /// Told before the bind fails, and told as a fact rather than a refusal.

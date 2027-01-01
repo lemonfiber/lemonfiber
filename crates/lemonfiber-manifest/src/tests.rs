@@ -1,4 +1,4 @@
-use super::{is_compatible, SCHEMA_VERSION, SUPPORTED_SCHEMA_VERSIONS};
+use super::{SCHEMA_VERSION, SUPPORTED_SCHEMA_VERSIONS, is_compatible};
 
 #[test]
 fn reads_its_own_schema_version() {

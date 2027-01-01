@@ -23,7 +23,7 @@ pub mod run;
 use serde::Serialize;
 
 use crate::migration::version::{self, Jump, Standing};
-use crate::migration::{image, Ours};
+use crate::migration::{Ours, image};
 use crate::ports::docker::Image;
 
 /// Where the stack stands against the versions this build pins.

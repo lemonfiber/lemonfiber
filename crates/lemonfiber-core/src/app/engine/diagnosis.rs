@@ -20,12 +20,12 @@ use crate::doctor::bindings::BindingsCheck;
 use crate::doctor::environment::EnvironmentCheck;
 use crate::doctor::headroom::HeadroomCheck;
 use crate::doctor::indexer::IndexerCheck;
-use crate::doctor::{examine, Check, Finding, Narrowing, Verdict};
+use crate::doctor::{Check, Finding, Narrowing, Verdict, examine};
 use crate::error::{Diagnose, Problem, Remedy};
 use crate::model::DoctorReport;
 
-use crate::app::targets::project_directory;
 use crate::app::Ctx;
+use crate::app::targets::project_directory;
 
 use crate::error::codes::diag::NO_SUCH_CHECK;
 

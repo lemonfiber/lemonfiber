@@ -3,14 +3,14 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use super::{rereading, watching};
-use crate::app::watch::supervise;
 use crate::app::Ctx;
+use crate::app::watch::supervise;
 use crate::config::paths::Paths;
 use crate::model::SupervisionReport;
 use crate::ports::docker::{Health, Lifecycle};
 use crate::ports::filesystem::{Presence, Volume};
 use crate::ports::process::{Failure, Output};
-use crate::test_support::{spoke, Reporting};
+use crate::test_support::{Reporting, spoke};
 use lemonfiber_fixtures::mounted::Drive;
 use lemonfiber_fixtures::support::{Keyed, Recording};
 

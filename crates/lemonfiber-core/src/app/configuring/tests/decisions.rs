@@ -1,8 +1,8 @@
-use super::{ctx_holding, env_at, get, set, Setting};
+use super::{Setting, ctx_holding, env_at, get, set};
 use crate::app::{Ctx, Outcome};
 use crate::config::{INDEXER_APIKEY_KEY, PROVIDER_PASS_KEY, PROVIDER_USER_KEY, VPN_PROVIDER_KEY};
 use crate::model::{ConfigReport, DecisionReport};
-use crate::reconfigure::{DecisionKey, DECISIONS};
+use crate::reconfigure::{DECISIONS, DecisionKey};
 use crate::test_support::recorded_as;
 
 /// What each credential is seeded with: words nobody would take for a secret, each found

@@ -2,9 +2,9 @@
 //! away: one a registry refuses leaves every container as it is. The images of a project not
 //! written yet are fetched the same way, each by the reference it names.
 
-use crate::app::engine::registry::{ran, Unrun};
-use crate::app::engine::{fetching_refusal, fetching_refused, narrated};
 use crate::app::Ctx;
+use crate::app::engine::registry::{Unrun, ran};
+use crate::app::engine::{fetching_refusal, fetching_refused, narrated};
 use crate::error::codes::stack::CONTAINER_NOT_RENEWED;
 use crate::error::{Problem, Remedy};
 use crate::stack::compose::Action;
@@ -44,7 +44,7 @@ pub(crate) async fn fetched_ahead(
     ctx: &Ctx,
     document: &str,
     services: &[String],
-) -> Result<(), Problem> {
+) -> Result<(), Box<Problem>> {
     let overlays = super::overlays(ctx);
     let wanted = crate::project::document::written(document, &overlays, &ctx.settings.project);
     let runs = |service: &String| wanted.get(service)?.image.clone();
@@ -62,9 +62,9 @@ pub(crate) async fn fetched_ahead(
 /// # Errors
 ///
 /// Where fetching is switched off, or they could not be fetched.
-async fn pulled(ctx: &Ctx, services: &[String], command: &[String]) -> Result<(), Problem> {
+async fn pulled(ctx: &Ctx, services: &[String], command: &[String]) -> Result<(), Box<Problem>> {
     if fetching_refused(ctx, &Action::Pull(services.to_vec())) {
-        return Err(fetching_refusal());
+        return Err(Box::new(fetching_refusal()));
     }
     let came_to = ran(ctx.narrator.as_ref(), &|| {
         Box::pin(narrated(ctx, command, false))
@@ -73,10 +73,10 @@ async fn pulled(ctx: &Ctx, services: &[String], command: &[String]) -> Result<()
     let why = match came_to {
         Ok(output) if output.succeeded() => return Ok(()),
         Ok(refused) => refused.stderr.trim().to_owned(),
-        Err(Unrun::Throttled(problem)) => return Err(*problem),
+        Err(Unrun::Throttled(problem)) => return Err(problem),
         Err(why) => why.to_string(),
     };
-    Err(Problem::new(
+    Err(Box::new(Problem::new(
         CONTAINER_NOT_RENEWED,
         format!(
             "The images of {} could not be fetched, so nothing was started",
@@ -86,7 +86,7 @@ async fn pulled(ctx: &Ctx, services: &[String], command: &[String]) -> Result<()
          it again.",
         Remedy::new("Put right what the registry said, then start again"),
     )
-    .with_detail(why))
+    .with_detail(why)))
 }
 
 /// Each of `services` whose image, as `runs` names it, the engine says is not on this machine,
@@ -108,12 +108,12 @@ async fn missing<'a>(
 }
 
 /// `refused`, saying that the containers of `going` were left as they are.
-fn leaving(mut refused: Problem, going: &[String]) -> Box<Problem> {
+fn leaving(mut refused: Box<Problem>, going: &[String]) -> Box<Problem> {
     refused.meaning = format!(
         "{} Nothing was taken away first: the containers of {} are as they were, and each that \
          was running still runs.",
         refused.meaning,
         going.join(", ")
     );
-    Box::new(refused)
+    refused
 }

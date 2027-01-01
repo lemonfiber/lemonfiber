@@ -30,8 +30,7 @@ pub(crate) const WARN_AT: u64 = 90;
 ///
 /// Stated the same way wherever a cap figure appears, because the whole risk of
 /// reporting one is that it gets read as the household's total.
-pub(crate) const ONLY_THE_STACK: &str =
-    "This counts what lemonfiber's own download clients moved. Everything else in \
+pub(crate) const ONLY_THE_STACK: &str = "This counts what lemonfiber's own download clients moved. Everything else in \
      the house — phones, consoles, video calls, anybody streaming from outside — \
      is on the same line and is not counted here, so the meter your provider keeps \
      will read higher than this.";

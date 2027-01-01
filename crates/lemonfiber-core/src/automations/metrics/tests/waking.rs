@@ -2,8 +2,8 @@
 
 use std::time::Duration;
 
-use super::super::{answered, store, MetricsAction, UNWRITABLE, WAKE};
-use super::{exporting, SONARR};
+use super::super::{MetricsAction, UNWRITABLE, WAKE, answered, store};
+use super::{SONARR, exporting};
 use crate::app::Ctx;
 use crate::error::codes;
 use crate::test_support::{nowhere, woke};
@@ -39,9 +39,11 @@ async fn a_wake_that_cannot_read_the_stack_comes_to_nothing_and_says_so() {
     scraped(&ctx, WAKE / 2).await;
     let (completed, why) = woke(&ctx, "metrics");
     assert!(!completed);
-    assert!(why.is_some_and(|why| codes::every_declared()
-        .iter()
-        .any(|declared| declared.meaning() == why)));
+    assert!(why.is_some_and(|why| {
+        codes::every_declared()
+            .iter()
+            .any(|declared| declared.meaning() == why)
+    }));
 }
 
 /// The scraper that holds the store keeps the wakes, so one waiting beside it says nothing.

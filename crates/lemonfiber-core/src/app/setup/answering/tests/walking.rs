@@ -148,12 +148,14 @@ async fn an_answer_this_platform_does_not_offer_is_refused_and_nothing_is_kept()
 async fn a_credential_records_what_the_service_said_and_says_what_that_was() {
     let (_scratch, paths) = scratch("proven");
     let context = ctx(&paths);
-    assert!(setup(
-        &context,
-        SetupAction::Answer(Answer::Protocols(Protocols::both()))
-    )
-    .await
-    .is_ok());
+    assert!(
+        setup(
+            &context,
+            SetupAction::Answer(Answer::Protocols(Protocols::both()))
+        )
+        .await
+        .is_ok()
+    );
 
     // Submitted claiming nothing, and proven anyway, because what is recorded is
     // what the live test established rather than what arrived.
@@ -177,12 +179,14 @@ async fn a_credential_records_what_the_service_said_and_says_what_that_was() {
 async fn a_credential_the_service_will_not_take_is_refused_and_nothing_of_it_is_saved() {
     let (_scratch, paths) = scratch("refused");
     let context = proving(&paths, turned_away());
-    assert!(setup(
-        &context,
-        SetupAction::Answer(Answer::Protocols(Protocols::both()))
-    )
-    .await
-    .is_ok());
+    assert!(
+        setup(
+            &context,
+            SetupAction::Answer(Answer::Protocols(Protocols::both()))
+        )
+        .await
+        .is_ok()
+    );
 
     let indexer = refused(&context, SetupAction::Answer(an_indexer(true))).await;
     let provider = refused(&context, SetupAction::Answer(a_provider(true))).await;
@@ -208,12 +212,14 @@ async fn a_credential_nothing_answered_for_is_refused_apart_from_one_refused() {
             detail: "connection refused".to_owned(),
         })),
     );
-    assert!(setup(
-        &context,
-        SetupAction::Answer(Answer::Protocols(Protocols::both()))
-    )
-    .await
-    .is_ok());
+    assert!(
+        setup(
+            &context,
+            SetupAction::Answer(Answer::Protocols(Protocols::both()))
+        )
+        .await
+        .is_ok()
+    );
 
     let indexer = refused(&context, SetupAction::Answer(an_indexer(false))).await;
     let report = walked(&context, SetupAction::Where).await;
@@ -229,12 +235,14 @@ async fn a_credential_the_service_accepted_and_is_limiting_is_kept_as_proven() {
         detail: "the indexer is rate-limiting this key".to_owned(),
     };
     let context = proving(&paths, Arc::new(Saying(limited.clone())));
-    assert!(setup(
-        &context,
-        SetupAction::Answer(Answer::Protocols(Protocols::both()))
-    )
-    .await
-    .is_ok());
+    assert!(
+        setup(
+            &context,
+            SetupAction::Answer(Answer::Protocols(Protocols::both()))
+        )
+        .await
+        .is_ok()
+    );
 
     let report = walked(&context, SetupAction::Answer(an_indexer(false))).await;
 
@@ -249,12 +257,14 @@ async fn a_credential_the_service_accepted_and_is_limiting_is_kept_as_proven() {
 async fn entering_no_credential_at_all_asks_nothing_of_any_service() {
     let (_scratch, paths) = scratch("none-entered");
     let context = ctx(&paths);
-    assert!(setup(
-        &context,
-        SetupAction::Answer(Answer::Protocols(Protocols::both()))
-    )
-    .await
-    .is_ok());
+    assert!(
+        setup(
+            &context,
+            SetupAction::Answer(Answer::Protocols(Protocols::both()))
+        )
+        .await
+        .is_ok()
+    );
 
     let report = walked(&context, SetupAction::Answer(Answer::Credentials(None))).await;
 
@@ -269,15 +279,19 @@ async fn entering_no_credential_at_all_asks_nothing_of_any_service() {
 async fn what_was_entered_is_never_repeated_back() {
     let (_scratch, paths) = scratch("withholding");
     let context = ctx(&paths);
-    assert!(setup(
-        &context,
-        SetupAction::Answer(Answer::Protocols(Protocols::both()))
-    )
-    .await
-    .is_ok());
-    assert!(setup(&context, SetupAction::Answer(an_indexer(false)))
+    assert!(
+        setup(
+            &context,
+            SetupAction::Answer(Answer::Protocols(Protocols::both()))
+        )
         .await
-        .is_ok());
+        .is_ok()
+    );
+    assert!(
+        setup(&context, SetupAction::Answer(an_indexer(false)))
+            .await
+            .is_ok()
+    );
     let report = walked(&context, SetupAction::Answer(a_provider(false))).await;
 
     assert_eq!(
@@ -316,12 +330,14 @@ async fn what_a_service_said_about_a_credential_is_reported_without_the_credenti
         &paths,
         Arc::new(Saying(Validation::Rejected { detail: said })),
     );
-    assert!(setup(
-        &context,
-        SetupAction::Answer(Answer::Protocols(Protocols::both()))
-    )
-    .await
-    .is_ok());
+    assert!(
+        setup(
+            &context,
+            SetupAction::Answer(Answer::Protocols(Protocols::both()))
+        )
+        .await
+        .is_ok()
+    );
 
     let refusal = setup(&context, SetupAction::Answer(an_indexer(true)))
         .await

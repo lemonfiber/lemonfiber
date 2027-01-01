@@ -20,11 +20,11 @@ use crate::doctor::{Category, Finding, Verdict};
 use crate::error::Diagnose as _;
 use crate::instant::Instant;
 
-use super::targets::{host_fillers, managed_fillers, project_directory};
 use super::Ctx;
+use super::targets::{host_fillers, managed_fillers, project_directory};
 
 pub(crate) use deciding::NOT_PASSED;
-pub use deciding::{acts, came_to, unheld, Asking, CameTo, Client, Last, Pass};
+pub use deciding::{Asking, CameTo, Client, Last, Pass, acts, came_to, unheld};
 
 /// How often the guard is asked while the stack runs.
 pub const EVERY: Duration = Duration::from_secs(60);

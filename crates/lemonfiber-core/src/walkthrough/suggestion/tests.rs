@@ -1,4 +1,4 @@
-use super::{Availability, Suggestion, SUGGESTIONS};
+use super::{Availability, SUGGESTIONS, Suggestion};
 use crate::ports::media::Kind;
 
 /// Safest first, which is the order the list is held in.

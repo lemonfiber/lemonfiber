@@ -9,12 +9,12 @@
 //! the date an offer carries is always somebody's own, and an offer that was cut off between
 //! the two says that it is unfinished.
 
-use lemonfiber_ports::sealing::{seal, Bound};
+use lemonfiber_ports::sealing::{Bound, seal};
 use lemonfiber_sidecar::TokenHash;
 
 use super::joining::Secret;
 use crate::app::Ctx;
-use crate::error::{codes, Problem, Remedy};
+use crate::error::{Problem, Remedy, codes};
 use crate::instant::Instant;
 use crate::invitation::{Offer, Offers, RECORD, SECONDS_TO_CLAIM};
 use crate::ports::service::{Household, Member};

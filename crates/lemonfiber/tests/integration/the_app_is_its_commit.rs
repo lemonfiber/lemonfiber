@@ -9,7 +9,7 @@ include!("../../../lemonfiber-core/src/frontend/kept.rs");
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use app::{as_committed, watched, Checked, Unchecked};
+use app::{Checked, Unchecked, as_committed, watched};
 use lemonfiber_fixtures::scratch::Scratch;
 
 /// Where the app sits beneath the core in these checkouts.

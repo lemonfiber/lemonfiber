@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use super::{declared, every, leaves, Leaves, RETIRED};
+use super::{Leaves, RETIRED, declared, every, leaves};
 
 #[test]
 fn no_two_problems_answer_to_the_same_code() {

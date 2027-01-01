@@ -6,7 +6,7 @@ use lemonfiber_manifest::container::{
 };
 
 use super::super::super::installed::{Installed, Placed};
-use super::super::{variables, Holding, Reading as Secrets, Variable};
+use super::super::{Holding, Reading as Secrets, Variable, variables};
 use super::{document, installed, placed, written};
 use crate::project::Reading;
 

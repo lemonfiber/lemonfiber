@@ -13,9 +13,9 @@
 //! than it says — which is the rule against a tolerated unknown, pointed at a value
 //! instead of at a field.
 
+use crate::Violation;
 use crate::pointing;
 use crate::schema::{Expect, Manifest, Request};
-use crate::Violation;
 
 /// What a request may ask for, where it asks for anything at all.
 ///

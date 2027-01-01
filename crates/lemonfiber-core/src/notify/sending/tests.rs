@@ -4,10 +4,10 @@ use std::sync::Arc;
 
 use lemonfiber_fixtures::http::{Answer, Fake};
 
-use super::{arrived, bearer, said, seen, send, tag, Message, Sent, REASON_MOST};
+use super::{Message, REASON_MOST, Sent, arrived, bearer, said, seen, send, tag};
 use crate::alert::{Notification, Outside};
 use crate::app::Ctx;
-use crate::config::{Reaching, Settings, REACH_NTFY_KEY};
+use crate::config::{REACH_NTFY_KEY, Reaching, Settings};
 use crate::endpoint::AUTHORIZATION;
 use crate::model::{BackendKind, BackendProof, ChosenBy, DeliveryOutcome};
 use crate::notify::backends::{Backend, Held};

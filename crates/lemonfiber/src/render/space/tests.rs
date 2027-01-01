@@ -5,8 +5,8 @@ use lemonfiber_core::ports::filesystem::{FsKind, Identity, StorageFacts};
 use lemonfiber_core::ports::occupancy::Occupant;
 use lemonfiber_core::ports::service::Seeded;
 use lemonfiber_core::space::{
-    reckon, Candidate, Gone, Left, Measured, Reckoning, Reclaimed, Role, Stalled, Standing, Survey,
-    Tally, Volume, RATIO_CONSEQUENCE,
+    Candidate, Gone, Left, Measured, RATIO_CONSEQUENCE, Reckoning, Reclaimed, Role, Stalled,
+    Standing, Survey, Tally, Volume, reckon,
 };
 
 use super::{letting, reckoning};

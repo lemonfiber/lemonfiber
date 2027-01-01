@@ -32,7 +32,7 @@ use std::path::{Path, PathBuf};
 use lemonfiber_platform::fs;
 use thiserror::Error;
 
-use super::env::{is_one_line, EnvFile};
+use super::env::{EnvFile, is_one_line};
 use crate::error::codes::config::{
     CONFIG_NOT_WRITTEN, CONFIG_NOWHERE, CONFIG_SPANS_LINES, CONFIG_TOO_NEW, CONFIG_UNREADABLE,
 };
@@ -45,7 +45,7 @@ use crate::error::{Diagnose, Problem, Remedy, State};
 /// allow-list in [`super::display`] instead: a keyword rule cannot answer about a
 /// name nobody has thought of yet, and that is the name that leaks. A file's line has
 /// names to read, so it goes through `withheld_by` with that same list.
-pub use crate::error::withheld::{is_secret, withheld, withheld_by, withheld_text, REDACTED};
+pub use crate::error::withheld::{REDACTED, is_secret, withheld, withheld_by, withheld_text};
 
 /// The setting recording which lemonfiber last wrote this file.
 ///
@@ -304,7 +304,9 @@ pub enum Failure {
     Nowhere,
     /// A setting's key or value carries a line break, which would write further
     /// settings rather than one setting containing it.
-    #[error("the value offered for {key} spans more than one line, so writing it to {path} would write settings nobody asked for")]
+    #[error(
+        "the value offered for {key} spans more than one line, so writing it to {path} would write settings nobody asked for"
+    )]
     SpansLines {
         /// The file, in full.
         path: PathBuf,

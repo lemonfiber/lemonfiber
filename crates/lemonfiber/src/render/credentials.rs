@@ -11,8 +11,8 @@
 //! of that file is safe to put somewhere, and the answer is longer than "yes".
 
 use lemonfiber_core::credential::{
-    Ended, Given, GrantState, Granted, Inventory, Reach, Revealed, Revoked, Rotation, Settled,
-    SHOULDER,
+    Ended, Given, GrantState, Granted, Inventory, Reach, Revealed, Revoked, Rotation, SHOULDER,
+    Settled,
 };
 use lemonfiber_core::instant::Instant;
 use lemonfiber_words::text::plain;

@@ -24,8 +24,8 @@ use serde_json::Value;
 
 use lemonfiber_api::contract::example::{self, Acted, Examples};
 use lemonfiber_api::contract::layout::{self, Files};
-use lemonfiber_api::contract::{Contract, CONTRACT_DIR};
-use lemonfiber_api::events::wire::{EventKind, BEAT};
+use lemonfiber_api::contract::{CONTRACT_DIR, Contract};
+use lemonfiber_api::events::wire::{BEAT, EventKind};
 use lemonfiber_core::app::Outcome;
 
 use samples::samples;

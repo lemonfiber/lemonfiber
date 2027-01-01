@@ -1,6 +1,6 @@
 use super::{
-    prose, residual, settings, shown, Contents, Filenames, Marks, Piece, Residual, Taken, Terms,
-    SALT_BYTES,
+    Contents, Filenames, Marks, Piece, Residual, SALT_BYTES, Taken, Terms, prose, residual,
+    settings, shown,
 };
 use crate::instant::Instant;
 use lemonfiber_fixtures::ports::Chance;
@@ -177,11 +177,13 @@ fn a_revealed_setting_is_shown_and_is_not_a_residual() {
     );
 
     // The same value in a log line was nobody's decision, and is still a leak.
-    assert!(residual(
-        &[("logs.txt".to_owned(), format!("sonarr | {key}"))],
-        &asked
-    )
-    .is_some());
+    assert!(
+        residual(
+            &[("logs.txt".to_owned(), format!("sonarr | {key}"))],
+            &asked
+        )
+        .is_some()
+    );
 }
 
 /// The reader is not the operator who chose any of this, so the first page says what

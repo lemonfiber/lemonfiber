@@ -18,7 +18,7 @@ use lemonfiber_core::ports::service::Download;
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::support::Reporting;
 
-use super::adapted::{answered, path_of, Adapted, PORT};
+use super::adapted::{Adapted, PORT, answered, path_of};
 
 /// The plugin the Usenet client moved into.
 pub const PLUGIN: &str = "sabnzbd";

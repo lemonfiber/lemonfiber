@@ -11,10 +11,10 @@
 
 use std::process::ExitCode;
 
-use lemonfiber_core::app::{dispatch, Command, Ctx, Outcome};
+use lemonfiber_core::PRODUCT;
+use lemonfiber_core::app::{Command, Ctx, Outcome, dispatch};
 use lemonfiber_core::docker::Condition;
 use lemonfiber_core::walkthrough::{Shape, Why};
-use lemonfiber_core::PRODUCT;
 
 use super::Surface;
 use crate::exit::{complain, settled as ended};

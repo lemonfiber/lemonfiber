@@ -7,8 +7,8 @@
 //! that is not there: nothing is replaced over it, and a replacement whose outcome cannot
 //! be read back is never reported as landed.
 
-use crate::app::targets::MediaServer;
 use crate::app::Ctx;
+use crate::app::targets::MediaServer;
 use crate::certificate::internal::{self, Replacing};
 use crate::credential::{Held, Origin, Propagation, Rotation, Settled, State};
 use crate::error::codes::cred::REPLACEMENT_MOVED;

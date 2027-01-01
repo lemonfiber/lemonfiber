@@ -261,7 +261,9 @@ async fn a_stream_opened_again_is_told_first_whether_its_alerts_are_whole() {
     let mut again = live.listening(Some("0-1")).await;
     assert_eq!(
         again.next().await.as_deref(),
-        Some("event: replay\ndata: {\"api_version\":1,\"kind\":\"replay\",\"data\":{\"alerts\":\"whole\"}}\n\n")
+        Some(
+            "event: replay\ndata: {\"api_version\":1,\"kind\":\"replay\",\"data\":{\"alerts\":\"whole\"}}\n\n"
+        )
     );
     let missed = again.next().await.unwrap_or_default();
     assert!(missed.starts_with("id: 0-2\nevent: alert\n"), "{missed}");

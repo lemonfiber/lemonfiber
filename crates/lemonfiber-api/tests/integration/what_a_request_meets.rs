@@ -3,9 +3,9 @@
 //! Driven from outside the crate, because what a caller can reach is the thing
 //! worth holding still.
 
-use axum::body::{to_bytes, Body};
-use axum::http::{header, HeaderMap, HeaderValue, Response, StatusCode};
-use lemonfiber_api::guard::{Binding, Token, TOKEN_HEADER};
+use axum::body::{Body, to_bytes};
+use axum::http::{HeaderMap, HeaderValue, Response, StatusCode, header};
+use lemonfiber_api::guard::{Binding, TOKEN_HEADER, Token};
 use lemonfiber_api::read::enveloped;
 use lemonfiber_api::refusal::Refusal;
 use lemonfiber_api::serve::{admitted, answered, token_header};

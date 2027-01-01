@@ -7,7 +7,7 @@ use lemonfiber_core::app::{Command, InstallsAgreed};
 use lemonfiber_core::model::LifecycleReport;
 
 use super::offer::{Offer, Taken};
-use super::reading::{lines_of, moved, Reading};
+use super::reading::{Reading, lines_of, moved};
 use super::{Press, Stage, Wanted};
 
 /// Which question at an install is open: the install itself, or one approval its installs

@@ -1,4 +1,4 @@
-use super::{Period, Rhythm, Wall, DAY};
+use super::{DAY, Period, Rhythm, Wall};
 
 /// The window every case here reads against: awake from seven to eleven.
 fn a_day() -> Rhythm {

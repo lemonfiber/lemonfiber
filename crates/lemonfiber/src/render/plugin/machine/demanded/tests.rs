@@ -107,11 +107,13 @@ fn every_way_a_step_can_end_is_said_in_words() {
     ] {
         assert!(!super::came(came).is_empty(), "{came:?}");
     }
-    assert!(demanded(&Demand {
-        plugin: "komga".to_owned(),
-        recipe: rescan(),
-        ran: None,
-    })
-    .text()
-    .contains("runs only when asked for by name"));
+    assert!(
+        demanded(&Demand {
+            plugin: "komga".to_owned(),
+            recipe: rescan(),
+            ran: None,
+        })
+        .text()
+        .contains("runs only when asked for by name")
+    );
 }

@@ -1,6 +1,6 @@
-use super::{agreement, offering, standing_of, Letting, WHAT_GOES};
+use super::{Letting, WHAT_GOES, agreement, offering, standing_of};
 use crate::ports::service::Seeded;
-use crate::space::{Candidate, Standing, RATIO_CONSEQUENCE};
+use crate::space::{Candidate, RATIO_CONSEQUENCE, Standing};
 
 /// One completed download, as the account names it.
 fn candidate(name: &str, bytes: u64, standing: Standing) -> Candidate {

@@ -1,20 +1,20 @@
 mod answered;
 
+use axum::Router;
 use axum::body::Body;
 use axum::http::{Method, StatusCode};
 use axum::response::{IntoResponse as _, Response};
-use axum::Router;
-use lemonfiber_core::app::{conditions, member_faults, Ctx};
+use lemonfiber_core::app::{Ctx, conditions, member_faults};
 use lemonfiber_core::config::Settings;
 use lemonfiber_error::codes::play::{DOOR_UNREADY, NOT_AN_ITEM};
 use lemonfiber_error::household::Words;
 use lemonfiber_error::{Code, Problem, Remedy};
 use lemonfiber_fixtures::scratch::Scratch;
 
-use super::{heard, named, operation, Operation};
+use super::{Operation, heard, named, operation};
 use crate::actions::{ACTION, OFFERED};
 use crate::routing::Serves;
-use crate::spoken::{for_audience, refused, Audience};
+use crate::spoken::{Audience, for_audience, refused};
 
 /// The route a member's cases are called at.
 const TITLE: &str = "/api/held/{id}";

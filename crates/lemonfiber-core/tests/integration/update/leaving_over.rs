@@ -1,8 +1,8 @@
 //! A container of the project the stack no longer holds, stopped for the backup: it runs again
 //! after it, or the report says that it does not.
 
-use super::{asking, behind, reported, Coming, Kept, Machine, CURATOR_BEHIND};
-use lemonfiber_core::app::{dispatch, Ctx, Waiting};
+use super::{CURATOR_BEHIND, Coming, Kept, Machine, asking, behind, reported};
+use lemonfiber_core::app::{Ctx, Waiting, dispatch};
 use lemonfiber_core::archive::{Archiving, Vault};
 use lemonfiber_core::config::paths::Paths;
 use lemonfiber_core::ports::docker::Engine;

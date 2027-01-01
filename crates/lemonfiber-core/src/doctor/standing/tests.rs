@@ -1,7 +1,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use super::{verdict, StandingCheck, CHECK};
+use super::{CHECK, StandingCheck, verdict};
 use crate::docker::{Criticality, Service, State};
 use crate::doctor::{Category, Check, Verdict};
 use crate::ports::docker::{Health, Lifecycle};
@@ -43,10 +43,11 @@ fn a_service_that_does_not_stay_up_is_named() {
         "The server keeps restarting; The reader failed and is not running"
     );
     assert!(said.meaning.contains("only 1 GiB is free at /srv"));
-    assert!(said
-        .remedies
-        .iter()
-        .any(|remedy| remedy.detail.as_deref() == Some("lemonfiber logs server")));
+    assert!(
+        said.remedies
+            .iter()
+            .any(|remedy| remedy.detail.as_deref() == Some("lemonfiber logs server"))
+    );
 
     let unwell = verdict(Some(&services[2..]), None);
     assert!(

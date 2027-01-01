@@ -1,8 +1,8 @@
 //! What only a plugin the bundle assembles may declare, which an install and an update
 //! refuse.
 
-use crate::schema::Manifest;
 use crate::Violation;
+use crate::schema::Manifest;
 
 /// Everything an install or an update refuses beyond [`super::refusals`]: what only a
 /// plugin the bundle assembles may declare.

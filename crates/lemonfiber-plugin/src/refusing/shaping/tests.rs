@@ -1,5 +1,5 @@
 use crate::refusing::installing::tests::uninstallable;
-use crate::refusing::tests::{names, said, with, INSTALLABLE};
+use crate::refusing::tests::{INSTALLABLE, names, said, with};
 
 const ADAPTER: &str = "komga";
 

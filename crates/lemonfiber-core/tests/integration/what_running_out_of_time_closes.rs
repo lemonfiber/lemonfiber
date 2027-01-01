@@ -12,7 +12,7 @@
 
 use std::time::Duration;
 
-use lemonfiber_core::app::{dispatch, Arranged, Command, Ctx, Outcome};
+use lemonfiber_core::app::{Arranged, Command, Ctx, Outcome, dispatch};
 use lemonfiber_core::ports::http::Request;
 use lemonfiber_fixtures::http::Fake;
 use lemonfiber_testing::requests;

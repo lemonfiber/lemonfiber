@@ -20,7 +20,7 @@
 use crate::lexed;
 use std::path::PathBuf;
 
-use crate::lexed::{comments, Rule, Violation, RULES};
+use crate::lexed::{RULES, Rule, Violation, comments};
 use crate::source_tree::{shipped, sources, workspace_root};
 
 /// Which rule each planted file is for, and the two that are for none.

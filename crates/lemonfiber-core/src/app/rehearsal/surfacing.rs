@@ -1,8 +1,8 @@
 //! What a rehearsal of what the web surface asks for itself comes to.
 
-use super::{plugins, reads, reports, Asked};
-use crate::app::command::{Fetching, Linking, Polled, Settling, Shelf, Surfacing, Whom};
+use super::{Asked, plugins, reads, reports};
 use crate::app::Command;
+use crate::app::command::{Fetching, Linking, Polled, Settling, Shelf, Surfacing, Whom};
 use crate::model::kind;
 
 /// What a surface asks for itself, run as it always is but for the log viewer's export.

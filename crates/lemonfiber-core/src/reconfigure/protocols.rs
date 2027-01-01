@@ -21,7 +21,7 @@ use std::path::Path;
 use lemonfiber_manifest::Manifest;
 
 use super::Opening;
-use crate::config::{reads_as_on, Protocols, Supported, TORRENT_KEY, USENET_KEY};
+use crate::config::{Protocols, Supported, TORRENT_KEY, USENET_KEY, reads_as_on};
 use crate::dashboard::Protocol;
 use crate::plugin::Profiled;
 use crate::prerequisites::PrerequisiteMap;

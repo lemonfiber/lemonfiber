@@ -1,8 +1,8 @@
 //! The FIDO Metadata Service's file as a test signs one, read as the core reads it.
 
-pub(crate) use lemonfiber_fixtures::metadata::{entry, now, payload, Service};
+pub(crate) use lemonfiber_fixtures::metadata::{Service, entry, now, payload};
 
-use crate::device_keys::metadata::{read_under, Metadata, Unread, SIGNER};
+use crate::device_keys::metadata::{Metadata, SIGNER, Unread, read_under};
 
 /// The service as the core knows it: signing as [`SIGNER`], and read under its own root.
 pub(crate) trait Serving: Sized {

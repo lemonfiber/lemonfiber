@@ -9,18 +9,18 @@
 use std::collections::BTreeMap;
 use std::sync::Mutex;
 
-use crate::fence::asking::{asked, probed, Engine, REPORTING};
+use crate::fence::asking::{Engine, REPORTING, asked, probed};
 use crate::fence::{Answered, Pass};
 use crate::plugin::program::MEBIBYTE;
 use crate::plugin::standing_in::Stood;
 use crate::ports::serving::{Network, Serve, Served, Serving, Standing};
 use crate::project::entry::{DROPPED, PROCESSES, SECURITY};
 
-use super::discovering::{dropped, Discovering};
-use super::reached::{Reached, REACHED};
-use super::scrubbed::Scrub;
-use super::served::{until, Awaited};
 use super::Recorder;
+use super::discovering::{Discovering, dropped};
+use super::reached::{REACHED, Reached};
+use super::scrubbed::Scrub;
+use super::served::{Awaited, until};
 
 /// The step a service fails at where no fence can hold its recording.
 pub(super) const FENCE: &str = "fence";

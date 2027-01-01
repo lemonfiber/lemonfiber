@@ -101,7 +101,7 @@ pub(super) async fn answering(
             Err(why) if ctx.seams.clock.now() >= deadline => {
                 return Verdict::Unproven {
                     why: format!("{service} did not answer from inside its own network: {why}"),
-                }
+                };
             }
             Err(_) => tokio::time::sleep(POLL).await,
         }

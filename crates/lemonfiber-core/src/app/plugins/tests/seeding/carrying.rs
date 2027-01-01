@@ -220,8 +220,7 @@ fn written_xml(moved: Option<crate::plugin::Installed>) -> MovingIn {
     MovingIn {
         moved,
         file: "config.xml",
-        holding:
-            "<Config>\n  <Port>8989</Port>\n  <ApiKey>written-by-the-service</ApiKey>\n</Config>\n",
+        holding: "<Config>\n  <Port>8989</Port>\n  <ApiKey>written-by-the-service</ApiKey>\n</Config>\n",
     }
 }
 

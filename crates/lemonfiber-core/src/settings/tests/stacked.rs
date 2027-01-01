@@ -84,29 +84,33 @@ async fn every_legacy_setting_is_recorded_in_the_store_and_never_in_the_environm
                     && (!one.readers.is_empty() || super::super::own::is_core(row.name))),
             "{read:?}"
         );
-        assert!(journal(&machine.ctx)
-            .iter()
-            .rev()
-            .find(|change| matches!(change.kind, Kind::Setting { .. }))
-            .is_some_and(|last| matches!(
-                &last.kind,
-                Kind::Setting {
-                    name,
-                    previous: None,
-                    current: Some(current),
-                    filed: None,
-                    default: Some(_),
-                } if name == row.name && *current == value
-            )));
+        assert!(
+            journal(&machine.ctx)
+                .iter()
+                .rev()
+                .find(|change| matches!(change.kind, Kind::Setting { .. }))
+                .is_some_and(|last| matches!(
+                    &last.kind,
+                    Kind::Setting {
+                        name,
+                        previous: None,
+                        current: Some(current),
+                        filed: None,
+                        default: Some(_),
+                    } if name == row.name && *current == value
+                ))
+        );
 
         let cleared = agreed(&machine.ctx, row.name, None).await;
 
         assert_eq!(setting(&machine.env, row.name), None);
         assert_eq!(line(&machine.env, row.key), None, "{}", row.name);
-        assert!(cleared.ok().is_some_and(|report| report
-            .settings
-            .iter()
-            .any(|one| one.name == row.name && one.value.is_none())));
+        assert!(cleared.is_ok_and(|report| {
+            report
+                .settings
+                .iter()
+                .any(|one| one.name == row.name && one.value.is_none())
+        }));
     }
 }
 
@@ -142,11 +146,13 @@ fn the_stack_is_filed_once_into_the_stores_and_journalled_by_fingerprint() {
             (crate::credential::VPN_PRIVATE_KEY, "wg-private-key"),
         ],
     );
-    assert!(crate::settings::store::recorded(
-        &env.with_file_name(SETTINGS),
-        &[("lan-host", Some("kept"))].into()
-    )
-    .is_ok());
+    assert!(
+        crate::settings::store::recorded(
+            &env.with_file_name(SETTINGS),
+            &[("lan-host", Some("kept"))].into()
+        )
+        .is_ok()
+    );
 
     assert!(crate::filed_stack(&ctx).is_ok());
 
@@ -173,8 +179,10 @@ fn the_stack_is_filed_once_into_the_stores_and_journalled_by_fingerprint() {
         assert_eq!(line(&env, key), None, "{key}");
     }
     assert_eq!(line(&env, "UMASK").as_deref(), Some(""));
-    assert!(crate::settings::Settings::at(&env.with_file_name(SETTINGS))
-        .is_ok_and(|settings| settings.is_stack_filed()));
+    assert!(
+        crate::settings::Settings::at(&env.with_file_name(SETTINGS))
+            .is_ok_and(|settings| settings.is_stack_filed())
+    );
     let changes = journal(&ctx);
     let kinds: Vec<&Kind> = changes.iter().map(|one| &one.kind).collect();
     assert_eq!(kinds.len(), 3, "{kinds:?}");
@@ -185,15 +193,17 @@ fn the_stack_is_filed_once_into_the_stores_and_journalled_by_fingerprint() {
         filed: Some("VPN_COUNTRIES".to_owned()),
         default: None,
     }));
-    assert!(kinds.contains(&&Kind::Secret {
-        name: "gluetun:wireguard-key".to_owned(),
-        from: "operator".to_owned(),
-        previous: None,
-        current: crate::settings::Secrets::at(&env.with_file_name(SECRETS))
-            .unwrap_or_default()
-            .keyed("wg-private-key"),
-        filed: Some(crate::credential::VPN_PRIVATE_KEY.to_owned()),
-    }));
+    assert!(
+        kinds.contains(&&Kind::Secret {
+            name: "gluetun:wireguard-key".to_owned(),
+            from: "operator".to_owned(),
+            previous: None,
+            current: crate::settings::Secrets::at(&env.with_file_name(SECRETS))
+                .unwrap_or_default()
+                .keyed("wg-private-key"),
+            filed: Some(crate::credential::VPN_PRIVATE_KEY.to_owned()),
+        })
+    );
     let raw = std::fs::read_to_string(env.with_file_name(crate::config::paths::JOURNAL))
         .unwrap_or_default();
     assert!(!raw.contains("wg-private-key"), "{raw}");
@@ -207,13 +217,17 @@ fn a_run_stopped_before_the_marker_is_finished_by_the_next_with_nothing_filed_tw
     let (ctx, env) = stacked("stopped", &[("VPN_COUNTRIES", "Belgium")]);
     assert!(crate::filed_stack(&ctx).is_ok());
     let text = std::fs::read_to_string(env.with_file_name(SETTINGS)).unwrap_or_default();
-    assert!(std::fs::write(
-        env.with_file_name(SETTINGS),
-        text.replace("\"stack_filed\": true", "\"stack_filed\": false")
-    )
-    .is_ok());
-    assert!(crate::settings::Settings::at(&env.with_file_name(SETTINGS))
-        .is_ok_and(|settings| !settings.is_stack_filed()));
+    assert!(
+        std::fs::write(
+            env.with_file_name(SETTINGS),
+            text.replace("\"stack_filed\": true", "\"stack_filed\": false")
+        )
+        .is_ok()
+    );
+    assert!(
+        crate::settings::Settings::at(&env.with_file_name(SETTINGS))
+            .is_ok_and(|settings| !settings.is_stack_filed())
+    );
 
     assert!(crate::filed_stack(&ctx).is_ok());
 
@@ -423,15 +437,19 @@ fn a_first_party_plugins_values_are_filed_from_where_its_was_says_and_no_one_els
         ],
     );
     let mut register = crate::plugin::Register::empty();
-    assert!(register
-        .record(crate::test_support::pinned_as(keeping("gluetun", "OLD")))
-        .is_ok());
+    assert!(
+        register
+            .record(crate::test_support::pinned_as(keeping("gluetun", "OLD")))
+            .is_ok()
+    );
     assert!(register.record(keeping("stranger", "STRANGER")).is_ok());
-    assert!(std::fs::write(
-        env.with_file_name(crate::config::paths::PLUGINS),
-        register.to_json().unwrap_or_default()
-    )
-    .is_ok());
+    assert!(
+        std::fs::write(
+            env.with_file_name(crate::config::paths::PLUGINS),
+            register.to_json().unwrap_or_default()
+        )
+        .is_ok()
+    );
 
     assert!(crate::filed_stack(&ctx).is_ok());
 
@@ -555,8 +573,10 @@ fn a_rehearsal_plans_nothing_where_there_is_no_environment_file_or_it_cannot_be_
     let nowhere = crate::test_support::a_context().build().rehearsing();
     let planned = super::super::filing::plan(&nowhere);
     assert!(planned.settings.is_empty() && planned.secrets.is_empty());
-    assert!(super::super::Stores::read(&nowhere)
-        .is_ok_and(|stores| stores.settings.value("gluetun:countries").is_none()));
+    assert!(
+        super::super::Stores::read(&nowhere)
+            .is_ok_and(|stores| stores.settings.value("gluetun:countries").is_none())
+    );
 
     let (ctx, env) = stacked("unreadable-env", &[("VPN_COUNTRIES", "Belgium")]);
     assert!(std::fs::remove_file(&env).is_ok());
@@ -580,14 +600,18 @@ fn a_rehearsal_after_a_plugins_secrets_were_filed_plans_only_the_stack_and_its_c
         planned.settings,
         [("gluetun:countries".to_owned(), "Belgium".to_owned())]
     );
-    assert!(planned
-        .secrets
-        .iter()
-        .all(|(_, _, from)| *from != crate::settings::Source::Recipe));
-    assert!(planned
-        .secrets
-        .iter()
-        .any(|(name, value, _)| name == "INDEXER_APIKEY" && value == "indexer-key"));
+    assert!(
+        planned
+            .secrets
+            .iter()
+            .all(|(_, _, from)| *from != crate::settings::Source::Recipe)
+    );
+    assert!(
+        planned
+            .secrets
+            .iter()
+            .any(|(name, value, _)| name == "INDEXER_APIKEY" && value == "indexer-key")
+    );
 }
 
 /// Every command files first, one that only reads and one after an uninstall among them, so

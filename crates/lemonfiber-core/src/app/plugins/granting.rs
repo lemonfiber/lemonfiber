@@ -1,7 +1,7 @@
 //! What crosses to a third-party plugin only because the operator grants it.
 
-use lemonfiber_manifest::container::Value;
 use lemonfiber_manifest::Manifest;
+use lemonfiber_manifest::container::Value;
 
 use super::following::diagnosed;
 use crate::credential::{Given, Granted, Revoked};
@@ -9,7 +9,7 @@ use crate::error::codes::plugin::{NO_GRANT, UNAIMED_CROSSING};
 use crate::error::{Problem, Remedy, State};
 use crate::instant::Instant;
 use crate::journal::{Change, Kind};
-use crate::plugin::first_party::{holds, FirstParty};
+use crate::plugin::first_party::{FirstParty, holds};
 use crate::plugin::{Grant, Holding, Installed, Owner, Register};
 
 use super::super::Ctx;
@@ -533,7 +533,7 @@ fn crossing(would: &Installed) -> impl Iterator<Item = &crate::plugin::Secret> {
 mod lapses;
 mod operators;
 pub(crate) use lapses::{ended, ending, ending_now, lapsing, removed_with};
-pub(crate) use operators::{filled_by, OperatorsWaiting};
+pub(crate) use operators::{OperatorsWaiting, filled_by};
 
 #[cfg(test)]
 mod tests;

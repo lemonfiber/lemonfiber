@@ -1,4 +1,4 @@
-use crate::refusing::tests::{names, said, INSTALLABLE};
+use crate::refusing::tests::{INSTALLABLE, names, said};
 
 /// The fixture with a second service carrying `carried` out of the machine, its table ending
 /// in `added`, and `after` appended to the manifest.

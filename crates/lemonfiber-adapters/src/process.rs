@@ -6,7 +6,7 @@ use std::io;
 use std::pin::Pin;
 use std::process::{ExitStatus, Stdio};
 use std::sync::{Arc, Mutex, PoisonError};
-use std::task::{ready, Context, Poll};
+use std::task::{Context, Poll, ready};
 use std::time::Duration;
 
 use async_trait::async_trait;
@@ -16,7 +16,7 @@ use tokio::io::{
     AsyncBufReadExt as _, AsyncRead, AsyncReadExt as _, AsyncWrite, BufReader, ReadBuf,
 };
 use tokio::process::{Child, ChildStdin, ChildStdout, Command};
-use tokio::sync::mpsc::{channel, Sender};
+use tokio::sync::mpsc::{Sender, channel};
 use tokio::task::JoinHandle;
 
 use lemonfiber_ports::process::{Failure, Output, Progress, Runner};
@@ -360,10 +360,11 @@ impl AsyncRead for Bridged {
             }
             this.ending = Some(this.ending());
         }
-        let ended = ready!(this
-            .ending
-            .as_mut()
-            .map_or(Poll::Ready(Ok(())), |ending| ending.as_mut().poll(context)));
+        let ended = ready!(
+            this.ending
+                .as_mut()
+                .map_or(Poll::Ready(Ok(())), |ending| ending.as_mut().poll(context))
+        );
         this.ending = None;
         this.stdout = None;
         Poll::Ready(ended)

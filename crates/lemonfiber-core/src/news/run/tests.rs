@@ -1,10 +1,10 @@
 use std::sync::Arc;
 
-use crate::app::{conditions, dispatch, Command};
+use crate::app::{Command, conditions, dispatch};
 use crate::condition::{Conditions, Fault};
 use crate::error::Severity;
 use crate::instant::Instant;
-use crate::test_support::{a_context, nowhere, spoke, Reporting, Scripted};
+use crate::test_support::{Reporting, Scripted, a_context, nowhere, spoke};
 
 use super::news;
 

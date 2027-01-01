@@ -1,11 +1,11 @@
 use std::sync::Arc;
 
-use super::{lacking, Lacking};
+use super::{Lacking, lacking};
 use crate::app::Ctx;
-use crate::pass::{File, Key, KEY_BYTES, SERVICE};
+use crate::pass::{File, KEY_BYTES, Key, SERVICE};
 use crate::ports::docker::{Health, Lifecycle};
 use crate::screening::door::Unrouted;
-use crate::test_support::{a_context, Reporting};
+use crate::test_support::{Reporting, a_context};
 
 /// A household whose every bundled part is recorded, under `domain`, with the pass
 /// service's key where it is `keyed`, over `engine`.

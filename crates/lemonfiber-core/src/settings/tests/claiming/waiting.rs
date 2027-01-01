@@ -3,7 +3,7 @@
 
 use lemonfiber_fixtures::http::{Answer, Fake};
 
-use super::{asked_at, claimed, claiming, CLAIM, OWNER, READY};
+use super::{CLAIM, OWNER, READY, asked_at, claimed, claiming};
 use crate::seed::State;
 
 #[tokio::test(start_paused = true)]

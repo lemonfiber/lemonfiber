@@ -695,9 +695,11 @@ async fn a_request_held_to_no_address_is_not_sent() {
     let sent = server.request();
     server.stop().await;
 
-    assert!(response
-        .err()
-        .is_some_and(|refused| refused.reason.contains("nothing was asked")),);
+    assert!(
+        response
+            .err()
+            .is_some_and(|refused| refused.reason.contains("nothing was asked")),
+    );
     assert!(sent.is_empty(), "nothing reached the server: {sent:?}");
 }
 

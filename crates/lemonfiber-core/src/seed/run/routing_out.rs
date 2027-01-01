@@ -7,9 +7,9 @@ use std::collections::BTreeMap;
 
 use lemonfiber_contract::capabilities::request::intake;
 
-use super::restarting::{journalled, Restarting};
 use super::Ctx;
-use crate::app::targets::{spoken, Spoken};
+use super::restarting::{Restarting, journalled};
+use crate::app::targets::{Spoken, spoken};
 use crate::journal::Kind;
 use crate::ports::service::{Applied, RouteOut, RoutingOut as _};
 use crate::seed::{State, Wiring};

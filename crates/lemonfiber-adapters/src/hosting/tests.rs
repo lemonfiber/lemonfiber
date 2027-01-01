@@ -1,4 +1,4 @@
-use super::{after, complaint, definition, names, put, status, take, Host, Unhosted};
+use super::{Host, Unhosted, after, complaint, definition, names, put, status, take};
 use lemonfiber_ports::hosting::{Failure, Hosted};
 use lemonfiber_ports::process::Output;
 use std::path::PathBuf;

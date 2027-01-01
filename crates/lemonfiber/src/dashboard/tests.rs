@@ -1,4 +1,4 @@
-use super::{draw, places, sections, showing, Acting, TWO_COLUMNS};
+use super::{Acting, TWO_COLUMNS, draw, places, sections, showing};
 use crate::acting::Press;
 use lemonfiber_core::app::Outcome;
 use lemonfiber_core::dashboard::{
@@ -7,9 +7,9 @@ use lemonfiber_core::dashboard::{
 use lemonfiber_core::health::{Reach, Summary};
 use lemonfiber_core::model::{FormReport, FormsReport};
 use lemonfiber_error::Remedy;
+use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use ratatui::layout::Rect;
-use ratatui::Terminal;
 
 /// The transfer a filled snapshot carries, for a test that wants another.
 pub(crate) fn a_transfer() -> Transfer {

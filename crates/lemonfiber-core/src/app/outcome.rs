@@ -16,12 +16,12 @@ use crate::stack::closure::Plan;
 use super::{archives, backup, repair, restore, support, update};
 
 use crate::model::{
-    kind::{self, Kind},
     AdoptReport, AlertReport, BesideReport, ConfigReport, DoctorReport, Envelope, FormsReport,
     FrontDoorReport, HistoryReport, HostingReport, HouseholdReport, ImportReport, LifecycleReport,
     MigrationReport, MusicReport, QualityReport, ReplaceReport, ResetReport, StatusReport,
     StuckReport, SupervisionReport, TraceReport, UpgradeReport, VersionReport, WalkthroughReport,
     WizardReport,
+    kind::{self, Kind},
 };
 
 /// Declares [`Outcome`] from one list: each variant, the payload it carries and the

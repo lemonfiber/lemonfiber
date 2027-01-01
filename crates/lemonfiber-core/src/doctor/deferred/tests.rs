@@ -1,11 +1,11 @@
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use async_trait::async_trait;
 
 use super::Deferred;
-use crate::doctor::{examine, Category, Check, Finding, Narrowing, Verdict};
+use crate::doctor::{Category, Check, Finding, Narrowing, Verdict, examine};
 
 /// A check that passes, saying so under one id.
 struct Passing;

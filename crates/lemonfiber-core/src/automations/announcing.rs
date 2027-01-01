@@ -6,10 +6,10 @@ use std::collections::BTreeMap;
 use lemonfiber_contract::capabilities::release::announce;
 use serde::{Deserialize, Serialize};
 
-use super::{kept, Proved};
+use super::{Proved, kept};
 use crate::app::{AnnounceAction, Ctx, Outcome};
-use crate::error::codes::announce::{NO_LINE, NO_SUCH_FILTER};
 use crate::error::Problem;
+use crate::error::codes::announce::{NO_LINE, NO_SUCH_FILTER};
 use crate::instant::Instant;
 use crate::model::{
     AnnounceReport, AnnounceState, FilterRead, Proof, ProofState, Reloaded, Replayed,
@@ -150,16 +150,15 @@ async fn replayed(
     replay: &AnnounceReplay,
 ) -> Result<Replayed, Box<Problem>> {
     worded(replay)?;
-    if let Some(named) = &replay.filter {
-        if let Ok(filters) = watcher.filters().await {
-            if !filters.iter().any(|filter| &filter.name == named) {
-                return Err(super::refused(
-                    NO_SUCH_FILTER,
-                    AUTOMATION,
-                    format!("it has no filter named {named} loaded"),
-                ));
-            }
-        }
+    if let Some(named) = &replay.filter
+        && let Ok(filters) = watcher.filters().await
+        && !filters.iter().any(|filter| &filter.name == named)
+    {
+        return Err(super::refused(
+            NO_SUCH_FILTER,
+            AUTOMATION,
+            format!("it has no filter named {named} loaded"),
+        ));
     }
     Ok(decided(watcher.replay(replay).await))
 }

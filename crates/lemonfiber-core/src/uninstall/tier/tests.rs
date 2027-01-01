@@ -1,4 +1,4 @@
-use super::{Tier, EVERY};
+use super::{EVERY, Tier};
 
 #[test]
 fn every_tier_is_named_by_the_word_that_names_it() {

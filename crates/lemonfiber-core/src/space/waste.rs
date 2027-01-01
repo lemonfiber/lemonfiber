@@ -30,8 +30,7 @@ use crate::ports::service::Seeded;
 /// Stated in what it does rather than in what it is: "affects your ratio" means
 /// nothing to somebody who has not been thrown off a tracker for it, and this is
 /// what it means.
-pub const RATIO_CONSEQUENCE: &str =
-    "Removing it stops it seeding. On a private tracker the ratio it is still \
+pub const RATIO_CONSEQUENCE: &str = "Removing it stops it seeding. On a private tracker the ratio it is still \
      earning is what your account is kept on, and losing it can cost the account \
      rather than the file.";
 

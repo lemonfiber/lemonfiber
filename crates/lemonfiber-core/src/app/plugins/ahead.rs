@@ -1,7 +1,7 @@
 //! What a version of a plugin starts on, fetched before anything it stands in place of stops
 //! and before anything of it is written: one that cannot be leaves the machine as it is.
 
-use super::super::project::{fetched_ahead, Asked};
+use super::super::project::{Asked, fetched_ahead};
 use super::{planned, proving};
 use crate::app::Ctx;
 use crate::error::Problem;
@@ -52,13 +52,13 @@ async fn fetched(
     held: &[String],
     still: &str,
 ) -> Result<Asked, Box<Problem>> {
-    let staying = |mut refused: Problem| {
+    let staying = |mut refused: Box<Problem>| {
         refused.meaning = format!("{} {still}", refused.meaning);
-        Box::new(refused)
+        refused
     };
     let asked = planned::asked(ctx, would).await;
     if asked.fencing.is_some() {
-        planned::fenced(ctx, would, &asked).map_err(|refused| staying(*refused))?;
+        planned::fenced(ctx, would, &asked).map_err(staying)?;
     }
     let (_, starting) = proving::addressing(ctx, would, held);
     let ending = planned::ending(ctx, std::slice::from_ref(would)).await;

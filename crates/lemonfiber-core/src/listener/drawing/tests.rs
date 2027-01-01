@@ -3,10 +3,10 @@
 
 use std::net::Ipv4Addr;
 
-use super::super::holding::{looked, Look, Standing};
+use super::super::holding::{Look, Standing, looked};
 use super::super::record::Holder;
-use super::super::tests::{desktop, given, keep, kept, machine, unasked, Ports, GATEWAY};
-use super::{at_random, prepared, Drawing, FIRST, LAST};
+use super::super::tests::{GATEWAY, Ports, desktop, given, keep, kept, machine, unasked};
+use super::{Drawing, FIRST, LAST, at_random, prepared};
 use crate::platform::Environment;
 use lemonfiber_fixtures::ports::Chance;
 use lemonfiber_fixtures::support::FixedRandom;
@@ -37,9 +37,11 @@ async fn a_port_is_drawn_once_and_kept_from_run_to_run() {
 
     assert_eq!(prepared(&ctx, Drawing::Afresh).await, Ok(true));
     let first = kept(&ctx);
-    assert!(first
-        .port
-        .is_some_and(|port| (FIRST..=LAST).contains(&port)));
+    assert!(
+        first
+            .port
+            .is_some_and(|port| (FIRST..=LAST).contains(&port))
+    );
     assert_eq!(first.gateway, Some(GATEWAY));
     assert!(first.wanted);
 
@@ -99,16 +101,20 @@ async fn a_port_lemonfiber_holds_or_that_is_let_go_of_is_kept() {
 async fn no_port_is_kept_where_none_is_free_or_none_can_be_drawn() {
     let (ctx, ports) = desktop("drawn-none");
     ports.filled();
-    assert!(prepared(&ctx, Drawing::Afresh)
-        .await
-        .is_err_and(|why| why.contains("32767")));
+    assert!(
+        prepared(&ctx, Drawing::Afresh)
+            .await
+            .is_err_and(|why| why.contains("32767"))
+    );
     assert_eq!(kept(&ctx).port, None);
 
     let (ctx, _ports) = desktop("drawn-unrandom");
     let ctx = ctx.with_random(std::sync::Arc::new(FixedRandom(None)));
-    assert!(prepared(&ctx, Drawing::Afresh)
-        .await
-        .is_err_and(|why| why.contains("randomness")));
+    assert!(
+        prepared(&ctx, Drawing::Afresh)
+            .await
+            .is_err_and(|why| why.contains("randomness"))
+    );
 }
 
 /// Where the engine gives this machine no address, nothing can be listened on, and an engine
@@ -145,9 +151,11 @@ async fn an_address_that_is_not_this_machines_is_drawn_no_port_on() {
     let ports = Ports::default();
     ports.astray(true);
     let ctx = machine("drawn-astray", Environment::LinuxNative, given(), &ports);
-    assert!(prepared(&ctx, Drawing::Afresh)
-        .await
-        .is_err_and(|why| why.contains("not an address of this machine")));
+    assert!(
+        prepared(&ctx, Drawing::Afresh)
+            .await
+            .is_err_and(|why| why.contains("not an address of this machine"))
+    );
 }
 
 #[tokio::test]
@@ -157,9 +165,11 @@ async fn an_engine_on_another_machine_is_not_asked_and_has_no_port_drawn() {
         "ssh://operator@server",
         crate::ports::docker::Origin::Variable,
     );
-    assert!(prepared(&ctx, Drawing::Afresh)
-        .await
-        .is_err_and(|why| why.contains("another machine")));
+    assert!(
+        prepared(&ctx, Drawing::Afresh)
+            .await
+            .is_err_and(|why| why.contains("another machine"))
+    );
     assert_eq!((kept(&ctx).port, kept(&ctx).gateway), (None, None));
     assert_eq!(ports.ever(), (0, 0));
 }
@@ -189,8 +199,10 @@ async fn the_port_another_program_holds_is_never_the_one_drawn_again() {
     assert_eq!(kept(&ctx).port, Some(FIRST));
     ports.taken_by_another(FIRST);
 
-    assert!(prepared(&fixed, Drawing::Afresh)
-        .await
-        .is_err_and(|why| why.contains("32767")));
+    assert!(
+        prepared(&fixed, Drawing::Afresh)
+            .await
+            .is_err_and(|why| why.contains("32767"))
+    );
     assert_eq!(kept(&ctx).port, Some(FIRST));
 }

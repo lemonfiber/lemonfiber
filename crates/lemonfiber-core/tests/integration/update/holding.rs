@@ -2,9 +2,9 @@
 
 use std::sync::Arc;
 
-use super::{asking, behind, ctx, pulled, reported, Coming, Kept, Machine, CURATOR_BEHIND};
+use super::{CURATOR_BEHIND, Coming, Kept, Machine, asking, behind, ctx, pulled, reported};
 
-use lemonfiber_core::app::{dispatch, Waiting};
+use lemonfiber_core::app::{Waiting, dispatch};
 use lemonfiber_core::ports::docker::{Health, Lifecycle};
 use lemonfiber_core::update::State;
 use lemonfiber_fixtures::support::Reporting;

@@ -15,7 +15,7 @@
 
 use super::{Destination, Failure};
 use lemonfiber_error::withheld::without_credentials;
-use lemonfiber_platform::host::{HostOs, HOST_OS};
+use lemonfiber_platform::host::{HOST_OS, HostOs};
 
 /// The context name Docker gives the machine's own defaults.
 ///

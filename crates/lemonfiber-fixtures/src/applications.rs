@@ -6,7 +6,7 @@ use std::sync::Mutex;
 use async_trait::async_trait;
 use lemonfiber_ports::service::{AppSync, Application, Failure, RegisteredApplication};
 
-use crate::receiving::{down, Mode};
+use crate::receiving::{Mode, down};
 
 /// An indexer aggregator that answers the app-sync driver from a script.
 pub struct Applications {

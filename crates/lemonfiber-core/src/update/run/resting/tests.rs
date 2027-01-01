@@ -2,15 +2,15 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use lemonfiber_fixtures::heard::Heard;
-use lemonfiber_fixtures::support::{refused, spoke, Recording, Reporting};
+use lemonfiber_fixtures::support::{Recording, Reporting, refused, spoke};
 use lemonfiber_manifest::Manifest;
 
 use super::{captured, parked, unparked};
 use crate::app::Ctx;
 use crate::error::Problem;
+use crate::ports::Narrator;
 use crate::ports::docker::{Health, Lifecycle};
 use crate::ports::process::Failure;
-use crate::ports::Narrator;
 
 /// A machine running a service of the stack and one the stack does not hold, whose engine
 /// answers every command with `answer`.

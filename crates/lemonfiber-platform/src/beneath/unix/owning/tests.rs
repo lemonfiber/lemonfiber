@@ -1,10 +1,10 @@
-use std::os::unix::fs::{symlink, MetadataExt as _, PermissionsExt as _};
+use std::os::unix::fs::{MetadataExt as _, PermissionsExt as _, symlink};
 use std::path::{Path, PathBuf};
 
 use rustix::fd::AsFd as _;
-use rustix::fs::{lstat, Stat};
+use rustix::fs::{Stat, lstat};
 
-use super::super::super::{created, handed, made, make, replaced, rooted, Kept, Refusal};
+use super::super::super::{Kept, Refusal, created, handed, made, make, replaced, rooted};
 use super::{goes_to, hand, handable, handed_by, handing, heir, own, passed_on, unopened};
 use crate::scratch::Scratch;
 
@@ -231,8 +231,10 @@ fn a_directory_handed_to_a_service_and_all_written_into_it_after_are_the_service
     for kept in [Kept::OWNER, Kept::PRIVATE] {
         let secret = service.join(format!("keys/{}", kept.owned));
         assert_eq!(replaced(&secret, &service, b"secret", kept), Ok(()));
-        assert!(std::fs::metadata(&secret)
-            .is_ok_and(|found| found.permissions().mode() & 0o777 == 0o600));
+        assert!(
+            std::fs::metadata(&secret)
+                .is_ok_and(|found| found.permissions().mode() & 0o777 == 0o600)
+        );
     }
     for beneath in [
         "one",

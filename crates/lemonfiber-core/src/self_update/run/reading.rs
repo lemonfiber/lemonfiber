@@ -13,7 +13,7 @@
 use std::path::{Path, PathBuf};
 
 use crate::ports::FileSystem;
-use crate::self_update::{cargo_record_above, probe_beside, receipt_under, Installed, Signs};
+use crate::self_update::{Installed, Signs, cargo_record_above, probe_beside, receipt_under};
 
 /// Where the running binary is, with any link followed.
 ///

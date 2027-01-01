@@ -6,23 +6,23 @@ use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use lemonfiber_core::alert::Appetite;
-use lemonfiber_core::app::setup::Asking;
 use lemonfiber_core::app::Ctx;
+use lemonfiber_core::app::setup::Asking;
 use lemonfiber_core::config::paths::Paths;
-use lemonfiber_core::config::{store, Protocols, Settings};
-use lemonfiber_core::error::codes::cred::{GIVEN_REJECTED, GIVEN_UNANSWERED};
+use lemonfiber_core::config::{Protocols, Settings, store};
 use lemonfiber_core::error::Problem;
+use lemonfiber_core::error::codes::cred::{GIVEN_REJECTED, GIVEN_UNANSWERED};
 use lemonfiber_core::model::{SettingReport, SetupOutcome, StorageFinding};
 use lemonfiber_core::platform::Environment;
 use lemonfiber_core::ports::filesystem::FileSystem;
 use lemonfiber_core::ports::service::IndexerProtocol;
 use lemonfiber_core::prerequisites::PrerequisiteMap;
 use lemonfiber_core::stack::Source;
-use lemonfiber_core::validate::{correcting, reaching, Credential, Validation, Validator};
+use lemonfiber_core::validate::{Credential, Validation, Validator, correcting, reaching};
 use lemonfiber_core::wizard::Library;
 use lemonfiber_fixtures::probing::Probing;
 
-use super::{ended, standing, walk, walked_to, Ended, Walked};
+use super::{Ended, Walked, ended, standing, walk, walked_to};
 use crate::setting_up::{CredentialChoice, Prompt, ProviderEntry};
 
 /// A validator answering each credential with the next of its outcomes, the last

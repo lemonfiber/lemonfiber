@@ -91,7 +91,9 @@ fn a_write_in_place_refuses_a_link_rather_than_following_it() {
     let planted = dir.join("planted");
     assert!(std::os::unix::fs::symlink(&target, &planted).is_ok());
     assert!(super::write_unlinked(&disk, &planted, &dir, b"ours").is_err());
-    assert!(super::read_unlinked(&disk, &planted, &dir).is_err_and(|why| why.contains("is a link")));
+    assert!(
+        super::read_unlinked(&disk, &planted, &dir).is_err_and(|why| why.contains("is a link"))
+    );
 
     let up = dir.join("up");
     assert!(std::os::unix::fs::symlink(&*root, &up).is_ok());

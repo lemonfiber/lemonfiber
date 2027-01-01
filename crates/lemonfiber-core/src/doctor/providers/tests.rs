@@ -137,13 +137,19 @@ async fn a_source_that_will_not_answer_is_unverified_rather_than_passing() {
     .run()
     .await;
     assert_eq!(findings.len(), 2);
-    assert!(findings
-        .iter()
-        .all(|finding| matches!(finding.verdict, Verdict::Unverified { .. })));
-    assert!(findings
-        .iter()
-        .any(|finding| finding.check == "providers.usenet"));
-    assert!(findings
-        .iter()
-        .any(|finding| finding.check == "providers.indexers"));
+    assert!(
+        findings
+            .iter()
+            .all(|finding| matches!(finding.verdict, Verdict::Unverified { .. }))
+    );
+    assert!(
+        findings
+            .iter()
+            .any(|finding| finding.check == "providers.usenet")
+    );
+    assert!(
+        findings
+            .iter()
+            .any(|finding| finding.check == "providers.indexers")
+    );
 }

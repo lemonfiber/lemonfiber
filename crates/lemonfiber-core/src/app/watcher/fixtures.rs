@@ -5,8 +5,8 @@ use std::sync::Arc;
 
 use lemonfiber_fixtures::http::Fake;
 
-use crate::app::targets::project_directory;
 use crate::app::Ctx;
+use crate::app::targets::project_directory;
 use crate::config::Settings;
 
 /// The plugin the watcher is installed as.

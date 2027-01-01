@@ -7,8 +7,8 @@ use std::path::Path;
 use crate::instant::Instant;
 use crate::plugin::Installed;
 
-use super::super::putting_back::{Left, Reversal};
 use super::super::Ctx;
+use super::super::putting_back::{Left, Reversal};
 
 mod emptied;
 pub(super) use emptied::naming;

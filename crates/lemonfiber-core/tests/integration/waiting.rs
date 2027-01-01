@@ -11,17 +11,17 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use lemonfiber_core::app::{dispatch, Command, Ctx, Outcome};
+use lemonfiber_core::app::{Command, Ctx, Outcome, dispatch};
 use lemonfiber_core::config::{Protocols, Settings};
 use lemonfiber_core::error::Problem;
 use lemonfiber_core::model::LifecycleReport;
-use lemonfiber_core::ports::docker::{Health, Lifecycle};
 use lemonfiber_core::ports::Narrator;
+use lemonfiber_core::ports::docker::{Health, Lifecycle};
 use lemonfiber_fixtures::files::Files;
 use lemonfiber_fixtures::heard::Heard;
 use lemonfiber_fixtures::ports::Following;
 use lemonfiber_fixtures::stack::LIBRARY;
-use lemonfiber_fixtures::support::{spoke, Keyed, Reporting};
+use lemonfiber_fixtures::support::{Keyed, Reporting, spoke};
 
 /// The budget a start is given, which is what these waits elapse.
 const PATIENCE: Duration = Duration::from_secs(180);

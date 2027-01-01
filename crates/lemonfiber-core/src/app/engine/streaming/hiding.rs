@@ -6,8 +6,8 @@ use std::time::{Duration, SystemTime};
 use tokio::sync::mpsc::Receiver;
 use tokio::time::MissedTickBehavior;
 
-use crate::app::engine::first::withheld;
 use crate::app::Ctx;
+use crate::app::engine::first::withheld;
 use crate::ports::docker::{LogLine, Stream};
 
 /// What a reader is told where the secret store cannot be read.

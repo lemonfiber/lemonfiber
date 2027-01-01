@@ -7,7 +7,7 @@ use crate::journal::Kind;
 use crate::keys::names_a_key;
 
 use super::browsing::{not_the_console, unmade};
-use super::heard::{heard, Heard};
+use super::heard::{Heard, heard};
 use super::refused::{
     bad_name, challenge_not_standing, key_taken, name_taken, no_attestation, no_challenge,
     not_p256, nowhere, unproved,
@@ -15,7 +15,7 @@ use super::refused::{
 use super::{at, changed, journalled, password, refused, standing, trusted};
 use crate::device_keys::attestation::webauthn::{self, Asked, Console};
 use crate::device_keys::{
-    authenticator, decoded, Attestation, Browser, Challenged, PublicKey, Record, Registered,
+    Attestation, Browser, Challenged, PublicKey, Record, Registered, authenticator, decoded,
 };
 
 /// What a registration challenge is held against in place of a device key's name, which

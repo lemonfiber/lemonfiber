@@ -57,9 +57,11 @@ async fn a_pause_asks_every_client_and_reports_what_each_read_back() {
     let ctx = a_stack("paused", transport.clone());
     let paused = pausing(&ctx, Pausing::Pause, None).await;
     assert!(transport.asked_for(torrent::operation("stop")));
-    assert!(paused.is_ok_and(|paused| torrent_line(&paused)
-        .is_some_and(|client| client.now == Some(Pulling::Stopped) && client.unreached.is_none())
-        && !paused.rehearsed));
+    assert!(paused.is_ok_and(|paused| {
+        torrent_line(&paused).is_some_and(|client| {
+            client.now == Some(Pulling::Stopped) && client.unreached.is_none()
+        }) && !paused.rehearsed
+    }));
 }
 
 #[tokio::test]
@@ -69,9 +71,10 @@ async fn a_client_that_reads_back_fetching_is_named_as_fetching_rather_than_coun
     let transport = a_client(Answered::Fetching);
     let ctx = a_stack("ignored", transport);
     let paused = pausing(&ctx, Pausing::Pause, None).await;
-    assert!(paused.is_ok_and(|paused| torrent_line(&paused)
-        .is_some_and(|client| client.now == Some(Pulling::Fetching))
-        && !paused.whole()));
+    assert!(paused.is_ok_and(|paused| {
+        torrent_line(&paused).is_some_and(|client| client.now == Some(Pulling::Fetching))
+            && !paused.whole()
+    }));
 }
 
 #[tokio::test]
@@ -81,9 +84,10 @@ async fn a_resume_lets_every_client_fetch_again() {
     let resumed = pausing(&ctx, Pausing::Resume, None).await;
     assert!(transport.asked_for(torrent::operation("resume")));
     assert!(!transport.asked_for(torrent::operation("stop")));
-    assert!(resumed.is_ok_and(|resumed| torrent_line(&resumed)
-        .is_some_and(|client| client.now == Some(Pulling::Fetching))
-        && resumed.caution.is_none()));
+    assert!(resumed.is_ok_and(|resumed| {
+        torrent_line(&resumed).is_some_and(|client| client.now == Some(Pulling::Fetching))
+            && resumed.caution.is_none()
+    }));
 }
 
 #[tokio::test]
@@ -92,8 +96,10 @@ async fn a_rehearsal_asks_each_client_what_it_is_doing_and_tells_it_nothing() {
     let ctx = a_stack("rehearsed", transport.clone()).rehearsing();
     let rehearsed = pausing(&ctx, Pausing::Pause, None).await;
     assert!(!transport.asked_for(torrent::operation("stop")));
-    assert!(rehearsed.is_ok_and(|rehearsed| torrent_line(&rehearsed)
-        .is_some_and(|client| client.was == Some(Pulling::Fetching) && client.now.is_none())));
+    assert!(rehearsed.is_ok_and(|rehearsed| {
+        torrent_line(&rehearsed)
+            .is_some_and(|client| client.was == Some(Pulling::Fetching) && client.now.is_none())
+    }));
 }
 
 /// A Usenet client moved in whose key this machine never wrote down is named as not
@@ -135,9 +141,11 @@ async fn a_client_waiting_for_its_setup_is_asked_nothing_and_named_nowhere() {
 async fn a_client_that_will_not_answer_is_named_in_its_own_words() {
     let ctx = a_stack("silent", Fake::silent());
     let paused = pausing(&ctx, Pausing::Pause, None).await;
-    assert!(paused.is_ok_and(|paused| torrent_line(&paused)
-        .is_some_and(|client| client.unreached.is_some() && client.now.is_none())
-        && !paused.whole()));
+    assert!(paused.is_ok_and(|paused| {
+        torrent_line(&paused)
+            .is_some_and(|client| client.unreached.is_some() && client.now.is_none())
+            && !paused.whole()
+    }));
 }
 
 #[tokio::test]
@@ -185,9 +193,11 @@ async fn a_resume_says_where_a_spent_cap_will_stop_the_clients_again() {
         },
     );
     let resumed = pausing(&ctx, Pausing::Resume, None).await;
-    assert!(resumed.is_ok_and(|resumed| resumed
-        .caution
-        .is_some_and(|said| said.contains("cap is spent"))));
+    assert!(resumed.is_ok_and(|resumed| {
+        resumed
+            .caution
+            .is_some_and(|said| said.contains("cap is spent"))
+    }));
 }
 
 #[test]
@@ -203,8 +213,10 @@ fn a_stack_with_no_download_client_is_refused_by_the_request() {
 fn a_stack_declaring_no_download_client_asks_nobody() {
     for asked in [Pausing::Pause, Pausing::Resume] {
         let refused = super::declaring(&[], asked);
-        assert!(refused
-            .is_err_and(|problem| problem.code == crate::error::codes::rate::NOTHING_TO_PAUSE));
+        assert!(
+            refused
+                .is_err_and(|problem| problem.code == crate::error::codes::rate::NOTHING_TO_PAUSE)
+        );
     }
 }
 
@@ -227,8 +239,10 @@ async fn a_stack_that_cannot_be_read_asks_nobody() {
 async fn a_rehearsal_names_a_client_that_will_not_say_what_it_is_doing() {
     let ctx = a_stack("silent-rehearsed", Fake::silent()).rehearsing();
     let rehearsed = pausing(&ctx, Pausing::Pause, None).await;
-    assert!(rehearsed.is_ok_and(|rehearsed| torrent_line(&rehearsed)
-        .is_some_and(|client| client.unreached.is_some() && client.was.is_none())));
+    assert!(rehearsed.is_ok_and(|rehearsed| {
+        torrent_line(&rehearsed)
+            .is_some_and(|client| client.unreached.is_some() && client.was.is_none())
+    }));
 }
 
 /// The offer a rehearsal answered, carried back unchanged, is acted on.

@@ -9,8 +9,8 @@ use lemonfiber_core::ports::filesystem::Beneath;
 use lemonfiber_core::stack::Source;
 
 use super::{
-    carrying, keyed, moved, moved_in, operation, reaching_beside_torrents, transfers, unkeyed,
-    waiting, ADAPTER, CARRIED, HELD_BY_THE_OPERATOR, PLUGIN,
+    ADAPTER, CARRIED, HELD_BY_THE_OPERATOR, PLUGIN, carrying, keyed, moved, moved_in, operation,
+    reaching_beside_torrents, transfers, unkeyed, waiting,
 };
 
 #[test]
@@ -107,9 +107,11 @@ fn a_client_moved_in_is_keyed_where_its_stack_is_and_one_keyed_holds_its_key_unw
         beside.seams.confined.read(&at(&shared), &shared),
         Beneath::Read(super::super::adapted::KEY.to_owned())
     );
-    assert!(shared
-        .join(lemonfiber_core::config::paths::PLUGINS)
-        .exists());
+    assert!(
+        shared
+            .join(lemonfiber_core::config::paths::PLUGINS)
+            .exists()
+    );
 }
 
 #[test]

@@ -49,8 +49,8 @@ use clap::CommandFactory as _;
 
 use lemonfiber::carried::STACK;
 use lemonfiber::cli::Cli;
-use lemonfiber_core::app::rehearsal::{keeps_its_own_record, Rehearsal};
-use lemonfiber_core::app::{dispatch, Command, Ctx};
+use lemonfiber_core::app::rehearsal::{Rehearsal, keeps_its_own_record};
+use lemonfiber_core::app::{Command, Ctx, dispatch};
 use lemonfiber_core::archive::{Archive, Archiving, Fault, Found, Reader, Space, Vault};
 use lemonfiber_core::backup::{Existing, Item, Manifest};
 use lemonfiber_core::config::paths::Paths;
@@ -63,7 +63,7 @@ use lemonfiber_fixtures::hosting::Hosting;
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::ports::Stopped;
 use lemonfiber_fixtures::pulled::Pulled;
-use lemonfiber_fixtures::support::{spoke, Recording, Reporting};
+use lemonfiber_fixtures::support::{Recording, Reporting, spoke};
 use lemonfiber_fixtures::walking::Walking;
 
 /// Every subcommand clap accepts, so a new one cannot be added without a sample.

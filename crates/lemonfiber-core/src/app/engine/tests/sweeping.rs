@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex};
 
 use lemonfiber_fixtures::networked::Networked;
 use lemonfiber_fixtures::scratch::Scratch;
-use lemonfiber_fixtures::support::{spoke, Recording, Reporting};
+use lemonfiber_fixtures::support::{Recording, Reporting, spoke};
 
 use crate::app::{Command, Ctx, Outcome};
 use crate::model::LifecycleReport;
@@ -155,10 +155,12 @@ async fn a_network_that_will_not_go_is_said_and_the_start_goes_on() {
     let report = started(&ctx).await;
 
     assert!(report.is_some_and(|report| report.status == Some(0)));
-    assert!(heard
-        .said()
-        .iter()
-        .any(|said| said.contains(STALE) && said.contains("could not be taken away")));
+    assert!(
+        heard
+            .said()
+            .iter()
+            .any(|said| said.contains(STALE) && said.contains("could not be taken away"))
+    );
 }
 
 #[tokio::test]
@@ -173,7 +175,7 @@ async fn a_start_whose_profiles_cannot_be_written_beside_the_project_brings_noth
 
     assert!(started(&ctx).await.is_none());
     assert!(
-        at_up.lock().ok().is_some_and(|at_up| at_up.is_none()),
+        at_up.lock().is_ok_and(|at_up| at_up.is_none()),
         "Compose was not asked to bring anything up"
     );
 }

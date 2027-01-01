@@ -7,13 +7,13 @@ use futures_util::future::{BoxFuture, OptionFuture};
 use crate::app::engine::{self, Claim};
 use crate::app::plugins::holding::quiet;
 use crate::app::plugins::updating::{finished, opened};
-use crate::app::{record, Ctx};
+use crate::app::{Ctx, record};
 use crate::error::Problem;
 use crate::plugin::{Installed, Register};
 use crate::seed::run::owning;
 
 use super::refused::{cut_off, half_way, left, unbegun, unfinished, unrecorded};
-use super::{departing, dropped, held, journalled, put_back, Aside, Since, ABOUT, COMING};
+use super::{ABOUT, Aside, COMING, Since, departing, dropped, held, journalled, put_back};
 
 /// What putting an update that was cut off back is called where it holds the stack.
 const MENDING: &str = "plugin update";

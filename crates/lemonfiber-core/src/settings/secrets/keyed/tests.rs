@@ -1,6 +1,6 @@
 use lemonfiber_fixtures::ports::Chance;
 
-use super::{fingerprint, is_keyed, minted, signed, KEY_BYTES};
+use super::{KEY_BYTES, fingerprint, is_keyed, minted, signed};
 
 /// A value, built so no literal password sits in a source file.
 fn value() -> String {

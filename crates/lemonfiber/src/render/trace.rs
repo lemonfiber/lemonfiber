@@ -5,14 +5,14 @@
 
 mod entered;
 
+use lemonfiber_core::PRODUCT;
 use lemonfiber_core::instant::Instant;
 use lemonfiber_core::model::{
     HouseholdMember, HouseholdReport, MemberRequest, MemberStanding, Restriction, StuckReport,
     TraceReport,
 };
 use lemonfiber_core::ports::service::Unrated;
-use lemonfiber_core::trace::{Confidence, Coverage, Outcome as TraceOutcome, HISTORY_HORIZON};
-use lemonfiber_core::PRODUCT;
+use lemonfiber_core::trace::{Confidence, Coverage, HISTORY_HORIZON, Outcome as TraceOutcome};
 
 use super::Lines;
 
@@ -187,10 +187,10 @@ fn pending(request: &MemberRequest) -> String {
     }
     // Only where it is still a decision. The word is carried on the figure rather than
     // added here, so every surface hedges it the same way.
-    if request.waiting_days.is_some() {
-        if let Some(estimate) = request.estimate {
-            said.push(estimate.reading());
-        }
+    if request.waiting_days.is_some()
+        && let Some(estimate) = request.estimate
+    {
+        said.push(estimate.reading());
     }
     if said.is_empty() {
         String::new()

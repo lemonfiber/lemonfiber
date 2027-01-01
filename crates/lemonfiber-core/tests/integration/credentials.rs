@@ -13,12 +13,12 @@ use lemonfiber_contract::capabilities::library::curate;
 use lemonfiber_contract::wire::Kind;
 use lemonfiber_core::doctor::credentials::{CredentialsCheck, Target};
 use lemonfiber_core::doctor::{Category, Check, Verdict};
-use lemonfiber_core::error::codes::cred::CREDENTIAL_REJECTED;
 use lemonfiber_core::error::Severity;
+use lemonfiber_core::error::codes::cred::CREDENTIAL_REJECTED;
 use lemonfiber_core::ports::service::Identity;
 use lemonfiber_fixtures::http::{Answer, Fake};
-use lemonfiber_testing::adapted::{refused, Adapted, KEY};
-use lemonfiber_testing::curators::{answered, curating, unavailable, FILM, TELEVISION};
+use lemonfiber_testing::adapted::{Adapted, KEY, refused};
+use lemonfiber_testing::curators::{FILM, TELEVISION, answered, curating, unavailable};
 
 /// What a healthy curator answers about itself.
 fn sonarr() -> Identity {

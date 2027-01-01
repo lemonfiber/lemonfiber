@@ -3,13 +3,13 @@
 
 use std::path::{Path, PathBuf};
 
-use super::{area, Item};
+use super::{Item, area};
+use crate::app::Ctx;
 use crate::app::engine::LOCKFILE;
 use crate::app::project::WRITTEN;
-use crate::app::Ctx;
 use crate::config::paths::Paths;
 use crate::project::entry::{
-    service_config_dir, services_config_dir, CONFIGURATION_TREE, MOUNT_TREE,
+    CONFIGURATION_TREE, MOUNT_TREE, service_config_dir, services_config_dir,
 };
 use crate::stack::Source;
 

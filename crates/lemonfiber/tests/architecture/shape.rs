@@ -74,10 +74,10 @@ impl<'ast> Visit<'ast> for Reached {
     }
 
     fn visit_expr_call(&mut self, call: &'ast syn::ExprCall) {
-        if let syn::Expr::Path(called) = call.func.as_ref() {
-            if let Some(last) = called.path.segments.last() {
-                self.calls.push(last.ident.to_string());
-            }
+        if let syn::Expr::Path(called) = call.func.as_ref()
+            && let Some(last) = called.path.segments.last()
+        {
+            self.calls.push(last.ident.to_string());
         }
         syn::visit::visit_expr_call(self, call);
     }

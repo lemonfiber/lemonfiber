@@ -5,7 +5,7 @@ use lemonfiber_ports::service::{
     Admitted, Failure, GateEntry, GateOutcome, GateRecord, Gated, Gating, Target,
 };
 
-use super::{json, Upstream};
+use super::{Upstream, json};
 
 /// The route a gate admits to the curator of `media_type`.
 #[must_use]

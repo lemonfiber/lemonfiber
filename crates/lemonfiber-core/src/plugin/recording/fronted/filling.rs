@@ -11,7 +11,7 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use crate::plugin::program::Throwaway;
-use crate::ports::http::{Response, PROBLEM};
+use crate::ports::http::{PROBLEM, Response};
 use crate::ports::random::Random;
 
 /// A case's ask with every placeholder in it filled.

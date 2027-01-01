@@ -5,7 +5,7 @@
 use std::path::PathBuf;
 
 use async_trait::async_trait;
-use lemonfiber_bundled::{Pinned, Stage, PINNED};
+use lemonfiber_bundled::{PINNED, Pinned, Stage};
 use lemonfiber_manifest::{Manifest, Service};
 use schemars::JsonSchema;
 use serde::Serialize;

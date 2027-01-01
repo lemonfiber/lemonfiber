@@ -8,7 +8,7 @@
 use std::collections::BTreeSet;
 
 use super::{Change, Kind};
-use crate::instant::{Instant, DAY};
+use crate::instant::{DAY, Instant};
 
 /// How many runs of the record are kept.
 ///

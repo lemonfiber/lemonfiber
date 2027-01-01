@@ -3,13 +3,13 @@
 
 use url::Url;
 
-use super::backends::{self, Backend, Held, Kept, ATTEMPTS, DELAYS};
+use super::backends::{self, ATTEMPTS, Backend, DELAYS, Held, Kept};
 use super::reading;
 use crate::app::{Ctx, Outcome};
 use crate::config::store::Failure;
 use crate::error::codes::notify::{
-    BACKEND_INCOMPLETE, BACKEND_NAME_TAKEN, HOSTED_UNACKNOWLEDGED, NOT_A_BACKEND_ADDRESS,
-    NOT_A_BACKEND_NAME, NOT_A_RETRY_SCHEDULE, NO_SUCH_BACKEND,
+    BACKEND_INCOMPLETE, BACKEND_NAME_TAKEN, HOSTED_UNACKNOWLEDGED, NO_SUCH_BACKEND,
+    NOT_A_BACKEND_ADDRESS, NOT_A_BACKEND_NAME, NOT_A_RETRY_SCHEDULE,
 };
 use crate::error::{Code, Diagnose, Problem, Remedy, State};
 use crate::keys::names_a_key;
@@ -322,7 +322,7 @@ fn on_the_households(ctx: &Ctx, adding: &Adding) -> Result<Adding, Box<Problem>>
                  so nothing was added.",
                 "Name a topic starting with lemonfiber-, as in lemonfiber-alerts, or leave \
                  --topic out",
-            )))
+            )));
         }
     };
     Ok(Adding {

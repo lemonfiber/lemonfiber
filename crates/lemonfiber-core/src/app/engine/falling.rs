@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 use std::time::{Duration, SystemTime};
 
-use super::settling::{lately, surveyed, POLL};
+use super::settling::{POLL, lately, surveyed};
 use crate::app::Ctx;
 use crate::docker::{Service, State};
 use crate::model::{Down, Fell, Waiting};

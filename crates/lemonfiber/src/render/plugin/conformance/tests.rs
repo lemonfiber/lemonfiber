@@ -97,12 +97,16 @@ fn each_case_is_said_under_its_contract_and_the_whole_is_judged() {
         );
     }
 
-    assert!(said(&read(Vec::new(), Vec::new(), true))
-        .contains("It speaks no contract, so there is nothing to judge."));
+    assert!(
+        said(&read(Vec::new(), Vec::new(), true))
+            .contains("It speaks no contract, so there is nothing to judge.")
+    );
     let outcome = lemonfiber_core::app::Outcome::PluginConformance(passing.clone());
-    assert!(crate::render::answer(&outcome, false)
-        .text()
-        .starts_with(&said(&passing)));
+    assert!(
+        crate::render::answer(&outcome, false)
+            .text()
+            .starts_with(&said(&passing))
+    );
     assert_eq!(
         crate::exit::shown(crate::exit::settled(&outcome)),
         crate::exit::success()

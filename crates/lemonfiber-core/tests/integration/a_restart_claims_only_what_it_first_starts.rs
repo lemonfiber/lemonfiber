@@ -9,7 +9,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use lemonfiber_core::app::{dispatch, Command, Ctx, Outcome, Restarting};
+use lemonfiber_core::app::{Command, Ctx, Outcome, Restarting, dispatch};
 use lemonfiber_core::config::{Protocols, Settings};
 use lemonfiber_core::model::{FirstStart, LifecycleReport};
 use lemonfiber_core::ports::docker::{Health, Lifecycle};

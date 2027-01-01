@@ -5,17 +5,17 @@ use std::sync::Arc;
 
 use lemonfiber_fixtures::heard::Heard;
 use lemonfiber_fixtures::remembering::Remembering;
-use lemonfiber_fixtures::support::{spoke, Recording, Reporting};
+use lemonfiber_fixtures::support::{Recording, Reporting, spoke};
 
 use super::super::{
-    answering, document, next, on, project_of, record_of, source, stack_of, updating, REPINNED,
+    REPINNED, answering, document, next, on, project_of, record_of, source, stack_of, updating,
 };
 use super::keeping::{
-    archived, cut_off, database, held, kept, machine, root, updated, EARLIER, NEWER,
+    EARLIER, NEWER, archived, cut_off, database, held, kept, machine, root, updated,
 };
 use crate::app::fixtures::FakeArchive;
 use crate::app::plugins::aside::{self, Aside, Since};
-use crate::app::{dispatch, engine, Command, Ctx};
+use crate::app::{Command, Ctx, dispatch, engine};
 use crate::archive::Fault;
 use crate::ports::docker::{Health, Lifecycle};
 
@@ -44,9 +44,10 @@ async fn data_that_cannot_go_back_is_tried_again_by_the_next_act_before_anything
         .and_then(|one| one.install.reversed.as_ref())
         .map(|back| back.left.clone())
         .unwrap_or_default();
-    assert!(said
-        .iter()
-        .any(|one| one.because.contains("the disk is full")));
+    assert!(
+        said.iter()
+            .any(|one| one.because.contains("the disk is full"))
+    );
     assert_eq!(
         failed
             .and_then(|one| one.restored)
@@ -73,9 +74,11 @@ async fn data_that_cannot_go_back_is_tried_again_by_the_next_act_before_anything
     let mut absent = archived(ctx, |_| ());
     absent.seams.engine = Arc::new(Reporting::absent());
     let unseen = aside::mended(&absent).await.err();
-    assert!(unseen
-        .and_then(|one| one.detail)
-        .is_some_and(|why| why.contains("what runs could not be read")));
+    assert!(
+        unseen
+            .and_then(|one| one.detail)
+            .is_some_and(|why| why.contains("what runs could not be read"))
+    );
 
     let mut there = absent;
     there.seams.engine = Arc::new(Reporting::holding(
@@ -91,10 +94,12 @@ async fn data_that_cannot_go_back_is_tried_again_by_the_next_act_before_anything
     let heard = Arc::new(Heard::default());
     there.narrator = heard.clone();
     assert!(aside::mended(&there).await.is_ok());
-    assert!(heard
-        .said()
-        .iter()
-        .any(|line| line.contains("1.2.0 is put back on, with its data")));
+    assert!(
+        heard
+            .said()
+            .iter()
+            .any(|line| line.contains("1.2.0 is put back on, with its data"))
+    );
     assert_eq!(held(&there).as_deref(), Some(EARLIER));
     assert!(!document(&there).contains(REPINNED));
     assert_eq!(kept(&there), Vec::<String>::new());
@@ -146,15 +151,17 @@ async fn an_earlier_version_starts_on_the_data_kept_for_it_or_not_at_all() {
     let seen = starting(&mut ctx);
 
     assert!(aside::mended(&ctx).await.is_err());
-    assert!(dispatch(
-        Command::Up {
-            forms: Vec::new(),
-            offer: None
-        },
-        &ctx
-    )
-    .await
-    .is_err());
+    assert!(
+        dispatch(
+            Command::Up {
+                forms: Vec::new(),
+                offer: None
+            },
+            &ctx
+        )
+        .await
+        .is_err()
+    );
 
     assert_eq!(seen.lock().map(|seen| seen.len()).ok(), Some(0));
     assert_eq!(kept(&ctx), vec!["komga.coming"]);
@@ -304,10 +311,12 @@ async fn what_an_update_left_of_a_plugin_no_longer_installed_is_moved_out_of_the
         left.len() == 1 && left.iter().all(|one| one.starts_with("komga.left-")),
         "{left:?}"
     );
-    assert!(heard
-        .said()
-        .iter()
-        .any(|line| line.contains("was moved to")));
+    assert!(
+        heard
+            .said()
+            .iter()
+            .any(|line| line.contains("was moved to"))
+    );
 }
 
 /// Where the record of what is installed is gone or empty, what the update kept stays, the
@@ -416,11 +425,13 @@ async fn an_update_that_could_not_be_recorded_does_not_read_as_one_that_held() {
 
     let done = updated(&ctx, "kept-untold").await;
 
-    assert!(done.is_some_and(|one| !one.install.recorded
-        && one
-            .stopped
-            .is_some_and(|why| why.contains("could not be written"))
-        && one.restored.is_some_and(|back| back.placed)),);
+    assert!(done.is_some_and(|one| {
+        !one.install.recorded
+            && one
+                .stopped
+                .is_some_and(|why| why.contains("could not be written"))
+            && one.restored.is_some_and(|back| back.placed)
+    }),);
     assert_eq!(on(&ctx).await.as_deref(), Some("1.2.0"));
     assert_eq!(told(&ctx), 0);
 }
@@ -545,10 +556,11 @@ async fn a_record_that_cannot_be_written_leaves_the_version_it_names_on() {
         aside::put_back(&ctx, &aside, &names, (&stack_of(&ctx), Since::Goes)).await;
 
     assert!(!restored.placed);
-    assert!(back
-        .left
-        .iter()
-        .any(|one| one.because.contains("it stays at 1.3.0")));
+    assert!(
+        back.left
+            .iter()
+            .any(|one| one.because.contains("it stays at 1.3.0"))
+    );
     assert!(document(&ctx).contains(REPINNED));
     assert_eq!(held(&ctx).as_deref(), Some(NEWER));
     assert_eq!(kept(&ctx), vec!["komga.coming"]);
@@ -583,10 +595,12 @@ async fn a_backup_goes_ahead_and_names_what_stands_half_way() {
 
     assert_ne!(refused(backed).as_deref(), Some("UPDATE-7"));
     assert_ne!(refused(listed).as_deref(), Some("UPDATE-7"));
-    assert!(heard
-        .said()
-        .iter()
-        .any(|line| line.contains("this backup holds its data as it stands")));
+    assert!(
+        heard
+            .said()
+            .iter()
+            .any(|line| line.contains("this backup holds its data as it stands"))
+    );
     assert_eq!(kept(&ctx), vec!["komga.coming"]);
 }
 
@@ -631,10 +645,12 @@ async fn an_update_cut_off_while_an_act_waited_for_the_stack_is_settled_first() 
     let ctx = archived(ctx, |_| ());
     assert!(updating(&ctx, &at).await.is_ok());
 
-    assert!(heard
-        .said()
-        .iter()
-        .any(|line| line.contains("1.2.0 is put back on, with its data")));
+    assert!(
+        heard
+            .said()
+            .iter()
+            .any(|line| line.contains("1.2.0 is put back on, with its data"))
+    );
     assert_eq!(held(&ctx).as_deref(), Some(EARLIER));
     assert_eq!(on(&ctx).await.as_deref(), Some("1.2.0"));
 }

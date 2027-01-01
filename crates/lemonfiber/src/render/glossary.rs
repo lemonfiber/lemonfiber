@@ -23,7 +23,7 @@
 //! offered and an explanation imposed.
 
 use lemonfiber_core::acknowledged::Acknowledged;
-use lemonfiber_words::glossary::{mentioned, Term, Vocabulary};
+use lemonfiber_words::glossary::{Term, Vocabulary, mentioned};
 use lemonfiber_words::text::Overrun;
 
 use super::{Lines, PRODUCT};

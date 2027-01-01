@@ -50,13 +50,15 @@ impl ProxyCheck {
                 lemonfiber_manifest::container::DOMAIN
             )
         };
-        vec![Finding::in_category(
-            Category::Network,
-            CHECK,
-            TITLE,
-            Verdict::Pass { note: Some(note) },
-        )
-        .about(proxy)]
+        vec![
+            Finding::in_category(
+                Category::Network,
+                CHECK,
+                TITLE,
+                Verdict::Pass { note: Some(note) },
+            )
+            .about(proxy),
+        ]
     }
 }
 

@@ -2,7 +2,7 @@ use lemonfiber_adapters::Disk;
 use lemonfiber_fixtures::scratch::Scratch;
 
 use super::super::{kept, kept_or_made, read};
-use super::{promoted, replacing, staged, withdrawn, NEXT, PREVIOUS};
+use super::{NEXT, PREVIOUS, promoted, replacing, staged, withdrawn};
 
 #[test]
 fn a_replacement_is_handed_beside_the_one_in_force_then_served_then_the_old_withdrawn() {

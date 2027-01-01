@@ -1,6 +1,6 @@
 use crate::refusing::refusals;
-use crate::schema::tests::WHOLE;
 use crate::schema::Manifest;
+use crate::schema::tests::WHOLE;
 
 /// The service the whole fixture opens with.
 const KOMGA: &str = "[[service]]\nid          = \"komga\"";

@@ -2,14 +2,14 @@ use std::sync::Mutex;
 
 use async_trait::async_trait;
 
-use super::{notify, Notified, CHANNEL_CHECK};
+use super::{CHANNEL_CHECK, Notified, notify};
 use crate::alert::{Digest, Outbox};
 use crate::condition::{Conditions, Fault};
 use crate::error::Severity;
 use crate::health::Reach;
 use crate::instant::Instant;
 use crate::notify::{Channel, Undelivered};
-use crate::test_support::{a_context, spoke, Reporting, Scripted as ScriptedRunner};
+use crate::test_support::{Reporting, Scripted as ScriptedRunner, a_context, spoke};
 
 /// A channel that records what it was given, or refuses everything.
 struct Scripted {

@@ -1,6 +1,6 @@
 use serde_norway::Value as Yaml;
 
-use super::super::{generated, Project, Reading};
+use super::super::{Project, Reading, generated};
 use super::egressed::EGRESS;
 use super::{carried, entry, ports, project, sequence};
 use crate::test_support::fencing::{self, HOST, IMAGE as FENCE};
@@ -76,8 +76,8 @@ fn shared(project: &Project, one: &str, other: &str) -> Vec<String> {
 }
 
 #[test]
-fn the_request_gate_is_confined_and_shares_networks_only_with_what_it_and_the_request_service_reach(
-) {
+fn the_request_gate_is_confined_and_shares_networks_only_with_what_it_and_the_request_service_reach()
+ {
     let project = installed_here();
     let gate = entry(&project, "request-gate");
     assert_eq!(gate.get("read_only").and_then(Yaml::as_bool), Some(true));
@@ -109,9 +109,11 @@ fn the_request_gate_is_confined_and_shares_networks_only_with_what_it_and_the_re
     reached.sort_unstable();
     assert_eq!(beside(&project, "request-gate"), reached);
     let seerr = beside(&project, "seerr");
-    assert!(seerr
-        .iter()
-        .any(|other| other == root(&project, "request-gate")));
+    assert!(
+        seerr
+            .iter()
+            .any(|other| other == root(&project, "request-gate"))
+    );
     for unreached in curators
         .iter()
         .chain(&["sonarr-adapter", "radarr-adapter", "jellyfin"])

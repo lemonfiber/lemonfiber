@@ -1,12 +1,12 @@
 //! The upstream as an announce watcher.
 
 use async_trait::async_trait;
+use lemonfiber_ports::Instant;
 use lemonfiber_ports::service::{
     AnnounceChannel, AnnounceChannelState, AnnounceDecision, AnnounceDestination,
     AnnounceDestinations, AnnounceFilter, AnnounceLastMatched, AnnounceReplay, AnnounceUnparsed,
     Announcing, CredentialTaken, Failure, GrabCap, Handed, HeldBecause, HeldMatch,
 };
-use lemonfiber_ports::Instant;
 
 use super::Upstream;
 

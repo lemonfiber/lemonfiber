@@ -3,7 +3,7 @@
 use serde_norway::Value as Yaml;
 
 use super::{carried, entry};
-use crate::project::{generated, Reading, REPLACED};
+use crate::project::{REPLACED, Reading, generated};
 use crate::wiring::Chosen;
 
 fn profiles(entry: &Yaml) -> Vec<String> {

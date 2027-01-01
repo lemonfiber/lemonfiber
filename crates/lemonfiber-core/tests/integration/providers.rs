@@ -14,7 +14,7 @@
 
 use std::sync::Arc;
 
-use lemonfiber_core::app::{diagnose, Ctx};
+use lemonfiber_core::app::{Ctx, diagnose};
 use lemonfiber_core::config::Settings;
 use lemonfiber_core::doctor::{Category, Narrowing, Verdict};
 use lemonfiber_core::ports::docker::{Health, Lifecycle};

@@ -2,7 +2,7 @@ use lemonfiber_contract::capabilities::indexer::search;
 use lemonfiber_core::ports::http::{Method, Request};
 use lemonfiber_core::ports::service::{Application, ApplicationKind};
 
-use super::{answering, registered, searching, INDEXER};
+use super::{INDEXER, answering, registered, searching};
 
 #[test]
 fn the_moved_plugin_is_prowlarrs_with_an_adapter_searching_in_front_of_it() {

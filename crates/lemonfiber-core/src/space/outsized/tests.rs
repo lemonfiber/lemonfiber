@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use super::{Outsized, FLOOR};
+use super::{FLOOR, Outsized};
 use crate::ports::occupancy::Occupant;
 use crate::space::survey::Survey;
 

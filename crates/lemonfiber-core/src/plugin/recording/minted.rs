@@ -7,9 +7,9 @@ use std::path::Path;
 
 use lemonfiber_manifest::container::{Secret, Value};
 
-use super::stood_in::{needed, StandIns};
+use super::stood_in::{StandIns, needed};
 use crate::plugin::installed::Placed;
-use crate::plugin::seeding::{shapes, Shapes, UNMINTED};
+use crate::plugin::seeding::{Shapes, UNMINTED, shapes};
 use crate::ports::random::Random;
 
 /// What a run mints with: the randomness, each secret declared, and the shape it is
