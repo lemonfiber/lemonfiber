@@ -1,6 +1,8 @@
+use crate::alert::Appetite;
 use crate::app::{
-    update, Automating, BandwidthAsked, CleanupAction, Command, Diagnosing, LettingGo, ReadingLogs,
-    Removing, Restarting, Teardown, Waiting,
+    update, AlertAction, Automating, BandwidthAsked, CleanupAction, Command, Diagnosing, LettingGo,
+    QualityAction, ReadingLogs, Reclaiming, Removing, Restarting, SubtitlesAction, Teardown,
+    Viewing, Waiting,
 };
 use crate::doctor::Narrowing;
 use crate::uninstall::Tier;
@@ -98,6 +100,65 @@ fn what_is_asked_first_only_answers_and_acts_once_agreed() {
         an_update(true, None),
         an_update(false, Some("agreed")),
     ] {
+        assert!(!asked.only_answers(), "{asked:?}");
+    }
+}
+
+/// Space made again, a member removed and a full reset, as far as each was agreed to.
+fn what_takes_an_agreement(agreement: Option<&str>) -> [Command; 3] {
+    let agreement = agreement.map(str::to_owned);
+    [
+        Command::Space(Reclaiming {
+            agreement: agreement.clone(),
+            only: Vec::new(),
+        }),
+        Command::Remove {
+            name: "ada".to_owned(),
+            agreement: agreement.clone(),
+        },
+        Command::Reset { agreement },
+    ]
+}
+
+/// What only shows a choice answers, and what makes or carries out one acts.
+#[test]
+fn what_shows_a_choice_only_answers_and_what_makes_one_acts() {
+    for asked in [
+        Command::History,
+        Command::Household { member: None },
+        Command::Alerts(AlertAction::Show),
+        Command::Quality(QualityAction::Show),
+        Command::Subtitles(SubtitlesAction::Show),
+        Command::Subtitles(SubtitlesAction::Languages),
+        Command::Viewing(Viewing::Channels {
+            member: "ada".to_owned(),
+        }),
+        Command::Forget {
+            confirm: false,
+            unseen: None,
+        },
+    ]
+    .into_iter()
+    .chain(what_takes_an_agreement(None))
+    {
+        assert!(asked.only_answers(), "{asked:?}");
+    }
+    for asked in [
+        Command::Alerts(AlertAction::Set(Appetite::Everything)),
+        Command::Quality(QualityAction::Reapply),
+        Command::Subtitles(SubtitlesAction::Prove),
+        Command::Viewing(Viewing::Grant {
+            member: "ada".to_owned(),
+            device: "the television".to_owned(),
+        }),
+        Command::Forget {
+            confirm: true,
+            unseen: None,
+        },
+    ]
+    .into_iter()
+    .chain(what_takes_an_agreement(Some("agreed")))
+    {
         assert!(!asked.only_answers(), "{asked:?}");
     }
 }
