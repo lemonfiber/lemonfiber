@@ -1,5 +1,10 @@
-use crate::app::{Command, Diagnosing, ReadingLogs, Restarting, Teardown, Waiting};
+use crate::app::{
+    update, Automating, BandwidthAsked, CleanupAction, Command, Diagnosing, LettingGo, ReadingLogs,
+    Removing, Restarting, Teardown, Waiting,
+};
 use crate::doctor::Narrowing;
+use crate::uninstall::Tier;
+use crate::update::run::Underway;
 
 /// A diagnosis somebody asked for is an answer, also where it disturbs what runs.
 #[test]
@@ -43,6 +48,55 @@ fn what_acts_and_what_reads_the_logs_goes_on_saying() {
         Command::Reset {
             agreement: Some("agreed".to_owned()),
         },
+    ] {
+        assert!(!asked.only_answers(), "{asked:?}");
+    }
+}
+
+/// An update of every service, as far as it was agreed to.
+fn an_update(confirm: bool, offer: Option<&str>) -> Command {
+    Command::Update(update::Asked {
+        service: None,
+        confirm,
+        underway: Underway::default(),
+        offer: offer.map(str::to_owned),
+        approved: Vec::new(),
+    })
+}
+
+/// A completed download let go, as far as it was agreed to.
+fn a_letting_go(agreement: Option<&str>) -> Command {
+    Command::StopSeeding(LettingGo {
+        download: "a download".to_owned(),
+        agreement: agreement.map(str::to_owned),
+    })
+}
+
+/// What states its cost first only answers until it is agreed to.
+#[test]
+fn what_is_asked_first_only_answers_and_acts_once_agreed() {
+    let removing = Removing::surveying(Tier::Services);
+    for asked in [
+        Command::Automations(Automating::List),
+        Command::Automations(Automating::Cleanup(CleanupAction::Show)),
+        Command::Bandwidth(BandwidthAsked::default()),
+        a_letting_go(None),
+        Command::Uninstall(removing.clone()),
+        an_update(false, None),
+    ] {
+        assert!(asked.only_answers(), "{asked:?}");
+    }
+    for asked in [
+        Command::Automations(Automating::Cleanup(CleanupAction::Plan)),
+        Command::Bandwidth(BandwidthAsked {
+            down: Some("50%".to_owned()),
+            ..BandwidthAsked::default()
+        }),
+        a_letting_go(Some("agreed")),
+        Command::Uninstall(removing.clone().confirmed(true)),
+        Command::Uninstall(removing.agreeing(Some("agreed".to_owned()))),
+        an_update(true, None),
+        an_update(false, Some("agreed")),
     ] {
         assert!(!asked.only_answers(), "{asked:?}");
     }
