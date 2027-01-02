@@ -338,6 +338,7 @@ const ADDED: &[(&str, u32, &str)] = &[
     ("subtitles.fetch", 1, "fetch"),
     ("subtitles.fetch", 1, "missing"),
     ("subtitles.fetch", 1, "placed"),
+    ("subtitles.fetch", 1, "placements"),
     ("subtitles.fetch", 1, "flag"),
     ("subtitles.fetch", 1, "forget"),
     ("request.intake", 1, "owner_due"),

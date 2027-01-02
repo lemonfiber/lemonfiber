@@ -124,6 +124,9 @@
     "/lemonfiber/subtitles.fetch/v1/placed": {
       "$ref": "operations/placed.json"
     },
+    "/lemonfiber/subtitles.fetch/v1/placements": {
+      "$ref": "operations/placements.json"
+    },
     "/lemonfiber/subtitles.fetch/v1/providers": {
       "$ref": "operations/providers.json"
     },

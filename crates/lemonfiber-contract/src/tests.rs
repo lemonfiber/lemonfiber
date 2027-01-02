@@ -73,7 +73,7 @@ fn the_highest_minor_of_a_major_counts_the_fields_its_operations_gained() {
     assert_eq!(highest("request.intake"), Some(4));
     assert_eq!(highest("stream.guard"), Some(1));
     assert_eq!(highest("music.curate"), Some(3));
-    assert_eq!(highest("subtitles.fetch"), Some(3));
+    assert_eq!(highest("subtitles.fetch"), Some(4));
     assert_eq!(highest("library.curate"), Some(11));
     assert_eq!(highest("download.torrent"), Some(2));
     assert_eq!(highest("download.usenet"), Some(2));

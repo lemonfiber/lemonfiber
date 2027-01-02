@@ -12,6 +12,7 @@
     {"asked":{"item":{"id":"0","which":"tv"}},"case":"fetch-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"fetch","since":1},
     {"asked":{},"case":"missing-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"missing","since":1},
     {"asked":{"item":{"id":"0","which":"tv"}},"case":"placed-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"placed","since":1},
+    {"asked":{},"case":"placements-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"placements","since":4},
     {"asked":{"flag":{"item":{"id":"0","which":"tv"},"placement":{"file":"/no/such/subtitle.srt","language":"en","provider":"no-such-provider"}}},"case":"flag-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"flag","since":1},
     {"asked":{"item":{"id":"0","which":"tv"}},"case":"forget-answers","expect":{"conforms":true},"keyed":true,"live":false,"operation":"forget","since":1}
   ]

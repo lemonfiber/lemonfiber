@@ -192,6 +192,21 @@ pub struct SubtitlePlacement {
     pub file: String,
 }
 
+/// One subtitle a finder placed that is still as it placed it, with the item it was placed
+/// for and when.
+#[derive(
+    Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
+)]
+#[serde(deny_unknown_fields)]
+pub struct StandingSubtitle {
+    /// The item.
+    pub item: SubtitledItem,
+    /// The placement.
+    pub placement: SubtitlePlacement,
+    /// When the finder recorded placing it.
+    pub at: Instant,
+}
+
 /// A wanted language a fetch found no subtitle in.
 #[derive(
     Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
@@ -314,6 +329,15 @@ pub trait Finding: Send + Sync {
     /// Returns [`Failure::Unsupported`] where the finder cannot say, and [`Failure`] when
     /// it is unreachable or refuses.
     async fn placed(&self, item: SubtitledItem) -> Result<Vec<SubtitlePlacement>, Failure>;
+
+    /// Every subtitle the finder placed, for any item it holds, that is still as it placed
+    /// it: one changed since is left out, and so is one it cannot tell of.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Failure::Unsupported`] where the finder cannot say, and [`Failure`] when
+    /// it is unreachable or refuses.
+    async fn placements(&self) -> Result<Vec<StandingSubtitle>, Failure>;
 
     /// Remove the flagged placement, keep it from being placed again for its item, and
     /// fetch its language again.

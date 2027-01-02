@@ -23,6 +23,7 @@ mod fetching;
 mod flagging;
 mod forgetting;
 mod handing;
+mod placed;
 mod proving;
 mod reading;
 #[cfg(test)]
@@ -36,12 +37,16 @@ pub(super) use reading::answered_with;
 #[cfg(test)]
 pub(crate) use testing::television_at;
 
+/// A curator a finder is told about, the kind the finder files it as, and where the finder
+/// reaches it.
+type Told<'a> = (&'a Filler, Kind, &'a Address);
+
 /// One subtitle finder, and every curator it is told about with where it reaches each.
 struct Watching<'a> {
     /// The finder that asks.
     asker: Cleared<'a>,
     /// Each curator, as the finder files it, and where it reaches it.
-    curators: Vec<(&'a Filler, Kind, &'a Address)>,
+    curators: Vec<Told<'a>>,
 }
 
 /// Every subtitle finder and the curators lemonfiber tells it about, each curator once

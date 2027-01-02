@@ -16,7 +16,7 @@
 //! Nothing here reads a filesystem or a service. What was found is handed in; what
 //! it comes to is decided here.
 
-use std::path::Path;
+use std::path::{Component, Path};
 
 use super::LibraryPath;
 
@@ -136,6 +136,16 @@ fn beneath(path: &str) -> Option<&str> {
     trimmed
         .strip_prefix(MOUNT)
         .and_then(|rest| rest.strip_prefix('/'))
+}
+
+/// `path` from the mounted data root down, or nothing where it is not written as a place
+/// beneath it: one outside it, the root itself, and one with a step that is no plain name.
+pub(crate) fn below_mount(path: &str) -> Option<&Path> {
+    let within = Path::new(path).strip_prefix(MOUNT).ok()?;
+    let named = within
+        .components()
+        .all(|part| matches!(part, Component::Normal(_)));
+    (named && within.components().next().is_some()).then_some(within)
 }
 
 #[cfg(test)]

@@ -6,17 +6,24 @@
 //! household's languages and the providers it may use, and asked to fetch, what it
 //! placed, what is missing, to replace a placement flagged as wrong and to forget an item.
 //! From minor `2` an item may name one episode of a series, and is acted on for that episode
-//! alone.
+//! alone. From minor `4` it answers everything it placed that is still as it placed it.
 
 use lemonfiber_ports::media::Kind;
 use lemonfiber_ports::service::{
-    ChosenProviders, CuratorId, Finding, MissingSubtitles, SubtitleFlag, SubtitleFlagged,
-    SubtitleLanguages, SubtitlePlacement, SubtitleProvider, SubtitledItem, Subtitles,
-    SubtitlesFetched, Watched, Watching,
+    ChosenProviders, CuratorId, Finding, MissingSubtitles, StandingSubtitle, SubtitleFlag,
+    SubtitleFlagged, SubtitleLanguages, SubtitlePlacement, SubtitleProvider, SubtitledItem,
+    Subtitles, SubtitlesFetched, Watched, Watching,
 };
 
 use super::{CURATOR, CURATOR_PORT};
 use crate::conformance::Placeholder;
+
+/// The most the answer naming everything a finder placed holds, in bytes: some sixty
+/// thousand subtitles.
+const PLACEMENTS_ANSWER: usize = 16 * 1024 * 1024;
+
+/// How long a finder is given to answer everything it placed, as it looks at each file.
+const PLACEMENTS_DEADLINE: std::time::Duration = std::time::Duration::from_secs(60);
 
 crate::contract! {
     /// `subtitles.fetch`: a subtitle finder.
@@ -57,6 +64,8 @@ crate::contract! {
             fn missing() -> Vec<MissingSubtitles> where since = 1, asks = Asked {};
             /// What it placed for one item.
             fn placed(value item: SubtitledItem) -> Vec<SubtitlePlacement> where since = 1, asks = Asked { item: no_item() };
+            /// Everything it placed that is still as it placed it.
+            fn placements() -> Vec<StandingSubtitle> where since = 4, largest = PLACEMENTS_ANSWER, deadline = PLACEMENTS_DEADLINE, asks = Asked {};
             /// Remove a placement flagged as wrong, keep it from being placed again and
             /// fetch its language again.
             fn flag(refer flag: &SubtitleFlag as SubtitleFlag) -> SubtitleFlagged where since = 1, asks = Asked {

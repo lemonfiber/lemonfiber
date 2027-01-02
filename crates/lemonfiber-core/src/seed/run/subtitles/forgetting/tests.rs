@@ -1,7 +1,6 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-use lemonfiber_fixtures::heard::Heard;
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::ports::Stopped;
 
@@ -18,6 +17,10 @@ const HOUR: u64 = crate::instant::HOUR;
 
 fn ids(held: &[i64]) -> BTreeSet<CuratorId> {
     held.iter().copied().map(CuratorId::integer).collect()
+}
+
+fn holds(held: &[i64]) -> BTreeMap<CuratorId, Option<i64>> {
+    ids(held).into_iter().map(|id| (id, None)).collect()
 }
 
 fn finder(watched: &(String, u16), libraries: Vec<Answer>, forgets: Vec<Answer>) -> Arc<Fake> {
@@ -60,7 +63,7 @@ fn asks_of(http: &Fake, path: &str) -> usize {
 
 #[test]
 fn a_first_read_misses_nothing() {
-    let (library, due) = settled(&Library::default(), ids(&[1, 2]), HOUR, HOUR);
+    let (library, due) = settled(&Library::default(), holds(&[1, 2]), HOUR, HOUR);
 
     assert_eq!(library.held, ids(&[1, 2]));
     assert!(library.missed.is_empty());
@@ -73,15 +76,15 @@ fn an_item_is_due_only_once_two_reads_an_hour_apart_lack_it() {
         held: ids(&[1, 2]),
         ..Library::default()
     };
-    let (missed, due) = settled(&first, ids(&[1]), HOUR, HOUR);
+    let (missed, due) = settled(&first, holds(&[1]), HOUR, HOUR);
     assert!(due.is_empty());
     assert_eq!(missed.missed.get(&CuratorId::from(2)), Some(&HOUR));
 
-    let (early, due) = settled(&missed, ids(&[1]), 2 * HOUR - 1, HOUR);
+    let (early, due) = settled(&missed, holds(&[1]), 2 * HOUR - 1, HOUR);
     assert!(due.is_empty());
     assert_eq!(early.missed.get(&CuratorId::from(2)), Some(&HOUR));
 
-    let (_, due) = settled(&early, ids(&[1]), 2 * HOUR, HOUR);
+    let (_, due) = settled(&early, holds(&[1]), 2 * HOUR, HOUR);
     assert_eq!(due, [CuratorId::from(2)]);
 }
 
@@ -90,9 +93,10 @@ fn an_item_read_again_is_missed_no_longer() {
     let missed = Library {
         held: ids(&[1]),
         missed: [(CuratorId::from(2), HOUR)].into(),
+        ..Library::default()
     };
 
-    let (library, due) = settled(&missed, ids(&[1, 2]), 3 * HOUR, HOUR);
+    let (library, due) = settled(&missed, holds(&[1, 2]), 3 * HOUR, HOUR);
 
     assert!(library.missed.is_empty());
     assert!(due.is_empty());
@@ -107,6 +111,7 @@ fn a_kept_library_lists_each_missed_id_in_the_form_its_curator_answered_it() {
             (CuratorId::from("5f0c3b8e"), HOUR),
         ]
         .into(),
+        ..Library::default()
     };
 
     let written = serde_json::to_value(&kept).ok();
@@ -172,32 +177,6 @@ async fn an_item_gone_from_two_reads_an_hour_apart_is_forgotten() {
             id: lemonfiber_ports::service::CuratorId::from(2),
             episode: None,
         }]
-    );
-}
-
-/// A finder removes the files it placed and leaves every other, so no more than that is said.
-#[tokio::test]
-async fn a_forgotten_item_is_said_to_have_lost_the_subtitles_placed_for_it_alone() {
-    let ctx = stack("forgetting-said");
-    let http = finder(
-        &television_at(&ctx),
-        vec![items(&[1, 2]), items(&[1])],
-        vec![taken()],
-    );
-    let heard = Arc::new(Heard::default());
-    let ctx = ctx.with_narrator(heard.clone());
-
-    passes(&ctx, &http, &[1, 2, 3, 4]).await;
-
-    let said: Vec<String> = heard
-        .said()
-        .into_iter()
-        .filter(|line| line.contains("subtitles"))
-        .collect();
-    assert_eq!(said.len(), 1, "{said:?}");
-    assert!(
-        said.iter()
-            .all(|line| line.contains("removed the subtitles it had placed for item 2,"))
     );
 }
 

@@ -4,11 +4,11 @@
 //! once every link on the way to it is resolved. A count follows no link, opens no file, and
 //! ends at a number of entries and a time. Nothing here writes or deletes.
 
-use std::path::{Component, Path, PathBuf};
+use std::path::PathBuf;
 use std::time::Duration;
 
 use crate::app::Ctx;
-use crate::reconfigure::relocating::MOUNT;
+use crate::reconfigure::relocating::below_mount;
 use crate::space::{Counting, Tally};
 
 /// How many entries one count meets before it ends without an answer.
@@ -41,7 +41,7 @@ pub(super) async fn here(ctx: &Ctx, held: &[String]) -> Result<Vec<PathBuf>, &'s
     let root = files.canonicalize(&root).await.map_err(|_| UNREADABLE)?;
     let mut at: Vec<PathBuf> = Vec::new();
     for path in held {
-        let within = beneath(path).ok_or(OUTSIDE)?;
+        let within = below_mount(path).ok_or(OUTSIDE)?;
         let resolved = files.canonicalize(&root.join(within)).await;
         let resolved = resolved.map_err(|_| UNFOUND)?;
         if resolved == root || !resolved.starts_with(&root) {
@@ -53,16 +53,6 @@ pub(super) async fn here(ctx: &Ctx, held: &[String]) -> Result<Vec<PathBuf>, &'s
         }
     }
     Ok(at)
-}
-
-/// `path` from the mounted data root down, or nothing where it is not written as a place
-/// beneath it.
-fn beneath(path: &str) -> Option<&Path> {
-    let within = Path::new(path).strip_prefix(MOUNT).ok()?;
-    let named = within
-        .components()
-        .all(|part| matches!(part, Component::Normal(_)));
-    (named && within.components().next().is_some()).then_some(within)
 }
 
 /// What stands at `paths`, each a file or a folder with everything in it.

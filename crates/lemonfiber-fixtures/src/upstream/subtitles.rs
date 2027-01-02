@@ -4,9 +4,9 @@ use async_trait::async_trait;
 use lemonfiber_ports::Instant;
 use lemonfiber_ports::media::Kind;
 use lemonfiber_ports::service::{
-    ChosenProviders, Failure, Finding, MissingSubtitles, SubtitleFlag, SubtitleFlagged,
-    SubtitleLanguages, SubtitlePlacement, SubtitleProvider, SubtitleProviderState, SubtitledItem,
-    Subtitles, SubtitlesFetched, UnfoundSubtitle, Watched, Watching,
+    ChosenProviders, Failure, Finding, MissingSubtitles, StandingSubtitle, SubtitleFlag,
+    SubtitleFlagged, SubtitleLanguages, SubtitlePlacement, SubtitleProvider, SubtitleProviderState,
+    SubtitledItem, Subtitles, SubtitlesFetched, UnfoundSubtitle, Watched, Watching,
 };
 
 use super::Upstream;
@@ -69,6 +69,17 @@ impl Finding for Upstream {
     }
     async fn placed(&self, item: SubtitledItem) -> Result<Vec<SubtitlePlacement>, Failure> {
         Ok(placed(&item))
+    }
+    async fn placements(&self) -> Result<Vec<StandingSubtitle>, Failure> {
+        Ok(vec![StandingSubtitle {
+            item: SubtitledItem {
+                which: Kind::Tv,
+                id: lemonfiber_ports::service::CuratorId::integer(1),
+                episode: None,
+            },
+            placement: placement(),
+            at: Instant::from_seconds(1_796_200_000),
+        }])
     }
     async fn flag(&self, flag: &SubtitleFlag) -> Result<SubtitleFlagged, Failure> {
         self.tell(format!("flag {flag:?}"));
@@ -196,6 +207,9 @@ impl Finding for WatchingNothing {
         Ok(Vec::new())
     }
     async fn placed(&self, _item: SubtitledItem) -> Result<Vec<SubtitlePlacement>, Failure> {
+        Ok(Vec::new())
+    }
+    async fn placements(&self) -> Result<Vec<StandingSubtitle>, Failure> {
         Ok(Vec::new())
     }
     async fn flag(&self, _flag: &SubtitleFlag) -> Result<SubtitleFlagged, Failure> {

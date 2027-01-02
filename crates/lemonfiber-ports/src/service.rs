@@ -167,9 +167,9 @@ pub use sourcing::{
     PROTOCOL_AND_REMOVAL_FROM, REKEYED_FROM, RemovesIndexers, Sourcing, TorznabApi, TorznabIndexer,
 };
 pub use subtitles::{
-    ChosenProviders, Finding, MissingSubtitles, SubtitleFlag, SubtitleFlagged, SubtitleLanguages,
-    SubtitlePlacement, SubtitleProvider, SubtitleProviderState, SubtitledItem, Subtitles,
-    SubtitlesFetched, UnfoundSubtitle, Watched, Watching,
+    ChosenProviders, Finding, MissingSubtitles, StandingSubtitle, SubtitleFlag, SubtitleFlagged,
+    SubtitleLanguages, SubtitlePlacement, SubtitleProvider, SubtitleProviderState, SubtitledItem,
+    Subtitles, SubtitlesFetched, UnfoundSubtitle, Watched, Watching,
 };
 pub use syncing::{Catalogued, Edited, Intended, IntendedProfile, Profiled, Reapplied, Syncing};
 pub use throttling::{Hours, Rates, Throttled, Throttling, Wanted, Window};

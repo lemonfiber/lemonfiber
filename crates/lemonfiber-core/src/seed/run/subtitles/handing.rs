@@ -43,6 +43,13 @@ pub(crate) struct Kept {
     /// curator's.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub(crate) libraries: BTreeMap<String, BTreeMap<String, super::forgetting::Library>>,
+    /// When the finders were last asked what they placed, in whole Unix seconds.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) placements_read: Option<u64>,
+    /// What each finder placed that was still as it placed it when it was last read, by the
+    /// finder's id.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub(crate) placed: BTreeMap<String, super::placed::Known>,
     /// Each finder's last test fetch, by the finder's id.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub(crate) proved: BTreeMap<String, super::proving::Proved>,
