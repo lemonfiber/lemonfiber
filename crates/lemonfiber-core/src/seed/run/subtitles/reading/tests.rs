@@ -705,7 +705,7 @@ async fn a_named_item_whose_curator_cannot_be_asked_or_read_is_not_handed_to_an_
 
 #[tokio::test]
 async fn a_fetch_for_a_kind_no_watched_curator_files_asks_nothing() {
-    let ctx = stack("a_fetch_for_a_kind_no_watched_curator_files_asks_nothing");
+    let ctx = older("a_fetch_for_a_kind_no_watched_curator_files_asks_nothing");
     profiled(&ctx, "nl");
     let http = Finder::proving(&ctx).faked();
     let film = SubtitledItem {
