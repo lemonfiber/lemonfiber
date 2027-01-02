@@ -21,10 +21,10 @@ use crate::a_rehearsal_changes_nothing::{beyond_the_command_line, rehearsing, sa
 const BINARY: &str = env!("CARGO_BIN_EXE_lemonfiber");
 
 /// What the last restart left, as the next command says it.
-const LEFT: &str = "the stack would not start";
+pub(crate) const LEFT: &str = "the stack would not start";
 
 /// Write down beside the settings in `dir` that the last restart failed.
-fn failed_to_start(dir: &Path) {
+pub(crate) fn failed_to_start(dir: &Path) {
     let mut conditions = Conditions::default();
     conditions.observe(
         "boot.start",

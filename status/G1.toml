@@ -8,7 +8,7 @@ requirement = [
   { id = "G1-R4", state = "partial", evidence = ["crates/lemonfiber/src/prompt.rs"] },
   { id = "G1-R5", state = "done", evidence = ["crates/lemonfiber/src/ui.rs", "crates/lemonfiber-api/src/jobs.rs"] },
   { id = "G1-R6", state = "done", evidence = ["crates/lemonfiber/src/ui.rs"] },
-  { id = "G1-R7", state = "done", evidence = ["crates/lemonfiber/src/cli.rs"] },
+  { id = "G1-R7", state = "done", evidence = ["crates/lemonfiber/src/cli.rs", "crates/lemonfiber/src/say.rs", "crates/lemonfiber/tests/integration/a_reading_is_one_document.rs::the_binary_prints_one_document_and_the_rest_beside_it", "crates/lemonfiber/tests/integration/an_act_is_a_document_on_each_line.rs::an_act_prints_a_document_on_each_line_and_ends_with_the_same_code", "crates/lemonfiber/tests/integration/an_act_is_a_document_on_each_line.rs::words_for_a_person_are_never_on_the_output_a_script_reads"] },
   { id = "G1-R8", state = "done", evidence = ["crates/lemonfiber/src/exit.rs"] },
   { id = "G1-R9", state = "done", evidence = ["crates/lemonfiber/tests/architecture/modest_terminal.rs"] },
   { id = "G1-R10", state = "done", evidence = ["crates/lemonfiber/src/logs.rs"] },

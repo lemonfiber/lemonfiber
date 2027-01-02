@@ -9,7 +9,7 @@
 use crate::app::Ctx;
 use crate::error::Problem;
 use crate::instant::Instant;
-use crate::invitation::{Offer, Offers, RECORD, Seen, closed};
+use crate::invitation::{Offer, Offers, RECORD, Seen, Stage, closed};
 use crate::ports::service::{Allowed, Member};
 
 use super::standing::Held;
@@ -62,7 +62,7 @@ pub(super) fn begun(
 pub(super) fn settled(ctx: &Ctx, member: &Member) -> Result<(), Box<Problem>> {
     crate::app::record::changed(ctx, RECORD, &mut |offers: &mut Offers| {
         if let Some(offer) = offers.get_mut(&member.id) {
-            offer.unfinished = false;
+            offer.stage = Stage::Ready;
         }
     })
 }

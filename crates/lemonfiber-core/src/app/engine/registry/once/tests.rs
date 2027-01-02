@@ -133,10 +133,14 @@ async fn an_image_no_try_fetches_is_refused_in_the_engines_words_and_waited_for_
     assert_eq!(program.asked().len(), 4, "the first try and three more");
     assert_eq!(started.elapsed(), FETCHING.iter().sum::<Duration>());
     assert_eq!(act.beneath(), None);
+    assert_eq!(
+        act.heard.said().last().map(String::as_str),
+        Some("lemonfiber tried 4 times to fetch an image pinned by its digest")
+    );
 
     assert_eq!(act.ran(&program, PINNED).await, unfetched(CUT_OFF));
     assert_eq!(program.asked().len(), 5, "asked once more in the same act");
-    assert_eq!(act.heard.said().len(), 3);
+    assert_eq!(act.heard.said().len(), 4, "three waits, and how often");
     assert_eq!(started.elapsed(), FETCHING.iter().sum::<Duration>());
     assert!(act.ran(&program, PINNED).await.is_ok(), "and answered");
 }

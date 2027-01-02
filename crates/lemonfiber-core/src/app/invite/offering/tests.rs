@@ -3,7 +3,7 @@ use lemonfiber_fixtures::scratch::Scratch;
 use super::{Held, RECORD, begun, making, unrecorded};
 use crate::app::Ctx;
 use crate::config::Settings;
-use crate::invitation::{Offer, Offers, Spent};
+use crate::invitation::{Offer, Offers, Spent, Stage};
 use crate::ports::service::Member;
 use crate::test_support::a_context;
 
@@ -26,7 +26,7 @@ fn an_hour_ago(ctx: &Ctx) -> Offer {
         claim: None,
         sealed: None,
         code: false,
-        unfinished: false,
+        stage: Stage::Ready,
         made: true,
     }
 }
@@ -128,7 +128,9 @@ fn an_account_being_made_is_on_record_before_it_exists() {
     assert!(
         offers
             .get("4")
-            .is_some_and(|one| one.unfinished && one.claim.is_none() && one.sealed.is_none())
+            .is_some_and(|one| one.stage == Stage::Unfinished
+                && one.claim.is_none()
+                && one.sealed.is_none())
     );
 
     assert!(making(&ctx, "ed", true).is_ok() && making(&ctx, "Ed", false).is_ok());

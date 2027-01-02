@@ -402,6 +402,46 @@ async fn each_folder_is_made_beneath_the_data_root_before_the_media_server_is_as
     assert_eq!(asked(&http).len(), 1, "{:?}", http.requests());
 }
 
+/// Every path beneath `dir`, sorted.
+fn beneath(dir: &std::path::Path) -> Vec<std::path::PathBuf> {
+    let mut found = Vec::new();
+    for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+        found.extend(beneath(&entry.path()));
+        found.push(entry.path());
+    }
+    found.sort();
+    found
+}
+
+/// Each folder a media server is handed holds nothing once it was handed over, on a real
+/// filesystem, so a curator that checks for a disk that is not mounted still reads it as empty.
+#[tokio::test]
+async fn each_folder_handed_over_is_left_holding_nothing() {
+    let project = lemonfiber_fixtures::scratch::Scratch::new("furnishing-empty");
+    let data_root = lemonfiber_fixtures::scratch::Scratch::new("furnishing-empty-data");
+    let http = answering("[]");
+    let ctx = contracted_ctx(&project, SERVICE, true, http.clone())
+        .with_filesystem(Arc::new(lemonfiber_adapters::Disk));
+    let fillers = stack(&project, &[serving(&["music"]), curating(&["tv"])]);
+
+    let wirings = super::super::furnishing::seed_furnishing(
+        &ctx,
+        &fillers,
+        &Baseline::new(),
+        &BTreeSet::new(),
+        Some(&data_root),
+    )
+    .await;
+
+    assert_eq!(asked(&http).len(), 1, "{wirings:?}");
+    let media = data_root.join("media");
+    assert_eq!(
+        beneath(&data_root),
+        [media.clone(), media.join("music"), media.join("tv")],
+        "{wirings:?}"
+    );
+}
+
 #[tokio::test]
 async fn a_rehearsal_makes_no_folder() {
     let project = lemonfiber_fixtures::scratch::Scratch::new("furnishing-rehearsed-unmade");

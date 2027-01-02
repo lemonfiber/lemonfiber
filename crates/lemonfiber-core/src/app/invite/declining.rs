@@ -13,7 +13,7 @@ use lemonfiber_contract::capabilities::invite::decline;
 use crate::app::Ctx;
 use crate::app::targets::{Spoken, spoken};
 use crate::error::{Problem, Remedy, codes};
-use crate::invitation::{Offers, on_record};
+use crate::invitation::{Offer, Offers, on_record};
 use crate::ports::http::{Method, Request};
 use crate::ports::service::{
     Claimed, Declinable, Declined, Declining, Household, Invitations, Lapsed, Member, TakenBack,
@@ -60,18 +60,75 @@ pub(crate) fn service(
     services.iter().find(|service| service.id == SERVICE)
 }
 
+/// The service, with whether it is told which accounts to keep.
+#[derive(Clone, Copy)]
+pub(crate) struct Ending<'a> {
+    /// The service.
+    pub(crate) service: &'a dyn Declining,
+    /// Whether it can be told that an account is switched off where its invitation runs out and
+    /// never removed.
+    pub(crate) keeps: bool,
+}
+
+/// Whether the service of the stack `ctx` runs ends `offer`, an [open](crate::invitation::Stage::Open) one, by
+/// itself where it runs out.
+///
+/// It does once it is handed it, and it is handed only what it can be told to keep: the record
+/// of 0.19.2 does not say that lemonfiber made the account, and one below that minor removes it.
+pub(crate) fn ends(ctx: &Ctx, offer: &Offer) -> bool {
+    let manifest = ctx.stack.checked_manifest(ctx.today());
+    offer.claim.is_some()
+        && manifest.is_ok_and(|manifest| {
+            crate::app::targets::fillers_here(ctx, &manifest)
+                .filling(decline::CAPABILITY)
+                .is_some_and(|(filler, _)| !from_before_whose(filler))
+        })
+}
+
+/// The invitation `offer`, an [open](crate::invitation::Stage::Open) one on `member`, is handed over as. Nothing
+/// where somebody chose a password since, which the service would read no claim of.
+///
+/// Nothing opens what stands where its sealed password would: its page declines it and chooses
+/// nothing. Where the media server tells of passwords it is dated past the moment 0.19.2 may
+/// have taken one off the account itself, which the service would take for a claim.
+fn kept_open(offer: &Offer, member: &Member) -> Option<Declinable> {
+    if member.tells_password && member.claimed {
+        return None;
+    }
+    let issued = if member.tells_password {
+        offer.emptied()
+    } else {
+        offer.offered
+    };
+    Some(Declinable {
+        token: offer.claim.clone()?,
+        account: member.id.clone(),
+        name: member.name.clone(),
+        issued: issued.seconds(),
+        lapses: offer.lapses.seconds(),
+        sealed: String::new(),
+        code: false,
+        keep: true,
+    })
+}
+
 /// The invitations the service acts on, from the offers still out.
 ///
 /// An offer is in them once its account holds the password it was offered with, for as long as
 /// `household` holds that account. Whether somebody took it up is the service's own record to
 /// tell, and never read from the account: a media server may call every one claimed.
-pub(super) fn invitations(offers: &Offers, household: &[Member]) -> Invitations {
+///
+/// An [open](crate::invitation::Stage::Open) one is in them where the service `keeps` the accounts it is told to.
+pub(super) fn invitations(offers: &Offers, household: &[Member], keeps: bool) -> Invitations {
     Invitations {
         claimed: Some(Claimed::OwnWrites),
         invitations: offers
             .iter()
             .filter_map(|(id, offer)| {
                 let member = household.iter().find(|member| &member.id == id)?;
+                if offer.is_open() {
+                    return keeps.then(|| kept_open(offer, member)).flatten();
+                }
                 Some(Declinable {
                     token: offer.claim.as_ref()?.as_str().to_owned(),
                     account: id.clone(),
@@ -181,6 +238,8 @@ fn removed(offers: &Offers, lapses: &[Lapsed]) -> BTreeMap<String, String> {
 pub(super) struct Page {
     /// The service that answers it.
     declining: Arc<dyn Declining>,
+    /// Whether it is told which accounts to keep.
+    keeps: bool,
     /// The page's address, [`TOKEN`] where an invitation's secret goes.
     address: String,
     /// Whether what is typed on it is encrypted on its way.
@@ -234,9 +293,11 @@ pub(super) async fn page(
     if !path.starts_with('/') || !path.contains(TOKEN) {
         return Err(unserved());
     }
+    let keeps = !from_before_whose(filler);
     if let Some(named) = under_the_households_name(ctx, &filler.id).await {
         return Ok(Page {
             declining,
+            keeps,
             address: format!("{named}{path}"),
             encrypted: true,
         });
@@ -249,6 +310,7 @@ pub(super) async fn page(
     }
     Ok(Page {
         declining,
+        keeps,
         address: format!("{base}{path}"),
         encrypted: false,
     })
@@ -420,14 +482,46 @@ pub(super) async fn handed_over(
     page: &Page,
     member: &Member,
 ) -> Option<()> {
+    let ending = Ending {
+        service: page.service(),
+        keeps: page.keeps,
+    };
+    handed(ctx, server, ending, Some(member)).await
+}
+
+/// Hand `ending` every invitation on record where one among them is an [open](crate::invitation::Stage::Open) one it
+/// can be told to keep, so it ends that one without lemonfiber running. Whether that succeeded,
+/// or nothing where there is none.
+pub(crate) async fn carried_over(ctx: &Ctx, fillers: &Fillers, ending: Ending<'_>) -> Option<bool> {
+    let offers = on_record(ctx).ok()?;
+    let open = |offer: &Offer| offer.is_open() && offer.claim.is_some();
+    if !ending.keeps || !offers.values().any(open) {
+        return None;
+    }
+    let handed = async {
+        let media = crate::app::targets::MediaServer::of(fillers)?;
+        let server = media.identifying(ctx).await?;
+        handed(ctx, server.as_ref(), ending, None).await
+    };
+    Some(handed.await.is_some())
+}
+
+/// Hand `ending` every invitation on record, `member`'s among them though the household may not
+/// name their account yet.
+async fn handed(
+    ctx: &Ctx,
+    server: &dyn Household,
+    ending: Ending<'_>,
+    member: Option<&Member>,
+) -> Option<()> {
     for _ in 0..HANDED_OVER_AT_MOST {
         let offers = on_record(ctx).ok()?;
         let mut household = server.household().await.ok()?;
-        if !household.iter().any(|held| held.id == member.id) {
-            household.push(member.clone());
-        }
-        page.declining
-            .apply_invitations(&invitations(&offers, &household))
+        let unnamed = member.filter(|one| !household.iter().any(|held| held.id == one.id));
+        household.extend(unnamed.cloned());
+        ending
+            .service
+            .apply_invitations(&invitations(&offers, &household, ending.keeps))
             .await
             .ok()?;
         if on_record(ctx).ok()? == offers {

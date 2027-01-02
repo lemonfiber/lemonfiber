@@ -3,6 +3,7 @@
 
 use super::*;
 
+mod ending;
 mod leaving;
 
 use crate::test_support::guards::Decline;

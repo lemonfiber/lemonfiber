@@ -65,6 +65,38 @@ async fn an_update_whose_image_a_registry_keeps_back_stops_nothing() {
     assert_eq!(journalled(&ctx).len(), changes);
 }
 
+/// A registry whose server keeps failing a layer of the new version's image is asked again as a
+/// start asks it, and the refusal says so while the installed version runs on.
+#[tokio::test(start_paused = true)]
+async fn an_update_whose_layer_a_registry_keeps_failing_is_tried_again_and_stops_nothing() {
+    let failing = "unknown: failed to copy: httpReadSeeker: failed open: unexpected status from GET request to https://registry-1.docker.io/v2/valkey/valkey/blobs/sha256:cd29c206750d: 502 Bad Gateway";
+    let ctx = machine("fetch-failing").await;
+    let here = image(&ctx, PINNED);
+    let mut ctx = ctx.with_images(Pulled::identifying(&[(here.as_str(), "id")]));
+    let runner = Keyed::answering(vec![("pull", Ok(engine_refused(failing)))], Ok(spoke("")));
+    ctx.seams.runner = runner.clone();
+    let heard = Arc::new(lemonfiber_fixtures::heard::Heard::default());
+    ctx.narrator = heard.clone();
+
+    let outcome = updating(&ctx, &source("fetch-failing-next", &next())).await;
+
+    let problem = outcome.err();
+    assert_eq!(
+        problem.as_ref().map(|one| one.code),
+        Some(crate::error::codes::stack::CONTAINER_NOT_RENEWED)
+    );
+    assert!(problem.and_then(|one| one.detail).is_some_and(|said| {
+        said.contains("502 Bad Gateway") && said.contains("lemonfiber tried 4 times")
+    }));
+    let ran = runner.seen();
+    assert_eq!(asking(&ran, &["pull"]).len(), 4, "{ran:?}");
+    let waits = heard.said();
+    let waits = waits.iter().filter(|said| said.contains("tries again"));
+    assert_eq!(waits.count(), 3);
+    let touching = asking(&ran, &["stop", "rm", "down", "up", "restart"]);
+    assert!(touching.is_empty(), "{touching:?}");
+}
+
 /// With every image here no registry is asked, and one that is not is fetched by its digest
 /// before the installed version's container goes.
 #[tokio::test]

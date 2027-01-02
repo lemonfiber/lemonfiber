@@ -7,12 +7,13 @@ use async_trait::async_trait;
 
 use super::{Category, Check, Finding, Reported, Verdict};
 use crate::accesses::OnRecord;
-use crate::accesses::judging::{Judged, judged};
+use crate::accesses::judging::{Judged, Stand, judged};
+use crate::app::invite::declining::ends;
 use crate::app::{Ctx, members};
 use crate::error::codes::open::TO_ANYBODY;
 use crate::error::{Problem, Remedy};
 use crate::household::run::way_in;
-use crate::invitation::{self, Offers};
+use crate::invitation::{self, Offers, once_it_runs_out};
 use crate::model::WayIn;
 use crate::origin::Origin;
 use crate::ports::service::Member;
@@ -108,14 +109,19 @@ fn named(ctx: &Ctx, judged: &Judged, offers: &Offers) -> Vec<(String, Verdict)> 
         let tried = entry
             .tried_at
             .map_or_else(String::new, |at| format!(", tried at {}", at.said()));
+        let once = offers
+            .get(&account.id)
+            .filter(|offer| offer.is_open())
+            .map(|offer| once_it_runs_out(ends(ctx, offer)));
         let said = format!("{}{tried}", entry.way_said.unwrap_or_default());
         match entry.way_in {
             Some(WayIn::Open) => {
                 let check = format!("services.open-accounts.{}", account.id);
-                found.push((check, Verdict::Warn(open(account, &said))));
+                found.push((check, Verdict::Warn(open(account, &said, once))));
             }
             Some(WayIn::NotKnown) => {
-                if offers.cut_off(account) {
+                let late = judged.stands.get(&account.id) == Some(&Stand::Late);
+                if late || offers.cut_off(account) {
                     cut_off = cut_off.or(Some(account.name.as_str()));
                 } else {
                     invited &= offers.contains_key(&account.id);
@@ -147,8 +153,9 @@ fn named(ctx: &Ctx, judged: &Judged, offers: &Offers) -> Vec<(String, Verdict)> 
     found
 }
 
-/// What the operator is told of `account`, which `said` how it opens.
-fn open(account: &Member, said: &str) -> Problem {
+/// What the operator is told of `account`, which `said` how it opens, with what becomes of it
+/// `once` an invitation left it open.
+fn open(account: &Member, said: &str, once: Option<&str>) -> Problem {
     let name = &account.name;
     let remedy = if account.access.administrator {
         Remedy::new(format!("Set a password for {name} at the media server"))
@@ -161,6 +168,10 @@ fn open(account: &Member, said: &str) -> Problem {
     } else {
         "Whoever signs in with it sees and does what its person can."
     };
+    let means = once.map_or_else(
+        || means.to_owned(),
+        |once| format!("{means} Unless it is closed, {once}."),
+    );
     Problem::new(TO_ANYBODY, format!("{name} {said}"), means, remedy)
 }
 

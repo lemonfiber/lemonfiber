@@ -406,14 +406,28 @@ async fn the_finder_is_asked_what_it_placed_every_quarter_of_an_hour() {
 #[tokio::test]
 async fn only_what_can_be_read_beneath_the_data_root_for_a_watched_curator_is_remembered() {
     let house = House::named("placed-elsewhere");
+    let all = answered(&[
+        standing(Kind::Tv, 2, PLACED, 1),
+        standing(Kind::Tv, 2, "/data/media/tv/Two/absent.en.srt", 1),
+        standing(Kind::Tv, 2, "/config/outside.en.srt", 1),
+        standing(Kind::Movies, 2, "/data/media/movies/Film.en.srt", 1),
+    ]);
+    let http = house.finder(vec![all], dropped(), vec![taken()]);
+
+    house.passes(&http, &[HOUR]).await;
+
+    assert_eq!(house.remembered(), [PLACED]);
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn a_subtitle_reached_through_a_link_is_not_remembered() {
+    let house = House::named("placed-linked");
     let linked = "/data/media/tv/Two/linked.en.srt";
     assert!(std::os::unix::fs::symlink(house.at(PLACED), house.at(linked)).is_ok());
     let all = answered(&[
         standing(Kind::Tv, 2, PLACED, 1),
         standing(Kind::Tv, 2, linked, 1),
-        standing(Kind::Tv, 2, "/data/media/tv/Two/absent.en.srt", 1),
-        standing(Kind::Tv, 2, "/config/outside.en.srt", 1),
-        standing(Kind::Movies, 2, "/data/media/movies/Film.en.srt", 1),
     ]);
     let http = house.finder(vec![all], dropped(), vec![taken()]);
 

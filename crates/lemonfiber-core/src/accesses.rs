@@ -13,9 +13,11 @@ use crate::app::{Ctx, record};
 use crate::config::paths::ACCESSES as RECORD;
 use crate::error::Problem;
 use crate::instant::Instant;
+use crate::invitation::Offer;
 use crate::ports::service::{ClaimedAt, Member, PasswordsChanged};
 
 pub(crate) mod judging;
+mod opened;
 pub(crate) mod trying;
 
 /// Every account something is recorded of.
@@ -210,21 +212,43 @@ pub fn kept_over(config: &std::path::Path, staged: &std::path::Path) -> std::io:
 pub enum TakenUp {
     /// Somebody chose a password on it since.
     Yes(Chosen),
+    /// Somebody did while the offer stands, and nothing says when.
+    Undated,
+    /// Somebody did, and nothing says that it was before the offer ran out, so whose password it
+    /// is cannot be vouched for.
+    Late,
     /// Nobody did.
     No,
     /// It could not be told, so nothing is taken back and nobody is called open on it.
     NotKnown,
 }
 
-/// Whether somebody took up the offer made on `member` at `offered`, from what is on record and
+/// Whether somebody took up `offer`, made on `member`, as it stands at `now`: from what is on
+/// record and from whose password the media server says was changed since, where it could be
+/// asked.
+#[must_use]
+pub(crate) fn taken_up(
+    member: &Member,
+    offer: &Offer,
+    held: &OnRecord,
+    changed: Option<&PasswordsChanged>,
+    now: Instant,
+) -> TakenUp {
+    if offer.is_open() {
+        opened::taken_up(member, offer, held.of(&member.id), changed, now)
+    } else {
+        chosen_since(member, offer.offered, held, changed)
+    }
+}
+
+/// Whether somebody chose a password on `member` since `offered`, from what is on record and
 /// from whose password the media server says was changed since, where it could be asked.
 ///
 /// Never from [`Member::claimed`]: a media server that keeps a password on every account
 /// answers that for everybody. `offered` is no earlier than the password the offer itself gave
 /// the account, so any change after it is somebody's own. That nobody took it up is said only
 /// where the media server's record reaches back to the offer and names no change since.
-#[must_use]
-pub fn taken_up(
+fn chosen_since(
     member: &Member,
     offered: Instant,
     held: &OnRecord,

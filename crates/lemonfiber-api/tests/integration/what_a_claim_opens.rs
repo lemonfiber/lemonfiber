@@ -185,6 +185,25 @@ async fn a_secret_offered_under_another_name_claims_nothing() {
     assert!(decline.presented().is_empty());
 }
 
+/// The link 0.19.2 made for the app opens nothing on the record that release left: nothing is
+/// asked in its person's name, and they are answered as with any link that is not open.
+#[tokio::test]
+async fn a_link_from_before_personal_links_claims_nothing() {
+    let earlier = format!(
+        r#"{{"a7f3":{{"offered":1700000000,"lapses":32472144000,"decline":"d1","claim":"{HASHED}"}}}}"#
+    );
+    let decline = Arc::new(Decline::default().claiming(Claiming::Claimed, Claims::default()));
+    let ctx = with_decline(
+        keeping_offers("claim-from-before", holding(true), &earlier),
+        &decline,
+    );
+
+    let (_, code) = chosen(&ctx, "Ana", &hers(), SECRET).await;
+
+    assert_eq!(code, "ADMIT-13");
+    assert!(decline.presented().is_empty());
+}
+
 /// Somebody holding the secret is told that it was used, though the offer has gone from the
 /// record since.
 #[tokio::test]
@@ -310,4 +329,39 @@ async fn what_cannot_be_asked_is_never_said_to_be_closed() {
         assert_eq!(code, "ADMIT-23", "{}", answer.body);
         assert_eq!(answer.status, StatusCode::SERVICE_UNAVAILABLE);
     }
+}
+
+/// A refused claim is counted as a wrong password is: once four were given, neither a claim
+/// with the invitation's own secret nor a sign-in is looked at until the wait is over.
+#[tokio::test]
+async fn a_refused_claim_counts_against_the_attempts_a_sign_in_does() {
+    let transport = holding(true);
+    let decline = Arc::new(Decline::default().claiming(Claiming::Claimed, Claims::default()));
+    let ctx = with_decline(
+        keeping_offers("claim-counted", transport.clone(), &invited()),
+        &decline,
+    );
+    let (router, _) = door_over(&ctx);
+    let claiming = |secret: &str| {
+        serde_json::json!({ "name": "ana", "password": hers(), "claim": secret }).to_string()
+    };
+    for attempt in 0..4u8 {
+        let refused = asked(
+            router.clone(),
+            "POST",
+            SESSION,
+            &from_here(),
+            &claiming("a-guess"),
+        )
+        .await;
+        assert_eq!(refused.status, StatusCode::UNAUTHORIZED, "{attempt}");
+    }
+
+    for sent in [claiming(SECRET), offering_as("ana", &hers())] {
+        let held = asked(router.clone(), "POST", SESSION, &from_here(), &sent).await;
+        assert_eq!(held.status, StatusCode::TOO_MANY_REQUESTS, "{}", held.body);
+        assert!(held.left.is_some(), "{}", held.body);
+    }
+    assert!(decline.presented().is_empty());
+    assert!(media::asked(&transport.requests(), "whoever").is_empty());
 }

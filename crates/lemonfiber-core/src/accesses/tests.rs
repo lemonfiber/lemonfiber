@@ -3,6 +3,7 @@ use super::{
 };
 use crate::app::Ctx;
 use crate::instant::Instant;
+use crate::invitation::Offer;
 use crate::ports::service::{
     Access as Allowed, ClaimedAt, Member, PasswordChanged, PasswordsChanged,
 };
@@ -109,7 +110,8 @@ fn a_password_chosen_on_the_page_is_told_apart_from_one_chosen_in_the_app() {
 #[test]
 fn an_account_the_server_calls_claimed_is_not_taken_up_on_that_word() {
     let now: Instant = a_house(None).stamp();
-    let told = taken_up(&member("1"), now, &OnRecord::Missing, None);
+    let offer = Offer::begun(now);
+    let told = taken_up(&member("1"), &offer, &OnRecord::Missing, None, now);
     assert_eq!(told, TakenUp::NotKnown);
 }
 
@@ -154,7 +156,7 @@ fn choosing(seconds: u64, by: Way, finished: bool) -> Chosen {
 
 /// An offer made at 100 on account 1, held against `held` and `changed`.
 fn told(held: &OnRecord, changed: Option<&PasswordsChanged>) -> TakenUp {
-    taken_up(&member("1"), at(100), held, changed)
+    taken_up(&member("1"), &Offer::begun(at(100)), held, changed, at(900))
 }
 
 #[test]

@@ -8,8 +8,11 @@ use super::{
 };
 use lemonfiber_core::app::{Waiting, dispatch};
 use lemonfiber_core::config::{REACH_REGISTRY_KEY, Reaching};
+use lemonfiber_core::error::codes::life::REGISTRY_REFUSED;
+use lemonfiber_core::error::codes::stack::CONTAINER_NOT_RENEWED;
 use lemonfiber_core::ports::process::Failure as RunFailure;
 use lemonfiber_core::update::{Ending, Reversal, State};
+use lemonfiber_fixtures::support::refused;
 
 /// The curator's service moves and its move onto its plugin, on offer since it runs here,
 /// is not taken: nothing answers its proofs, so the run did a part of what it was asked.
@@ -76,7 +79,7 @@ async fn what_the_capture_stops_is_named_before_it_is_agreed_to() {
 async fn the_images_are_fetched_before_anything_stops() {
     let machine = Machine::coming(Coming::Answering);
     let archive = Kept::writing(true);
-    let context = ctx(&machine, behind(&[("sonarr", CURATOR_BEHIND)]), &archive);
+    let (context, _) = recording(&machine, &archive, "fetched-first");
 
     let report = reported(dispatch(asking(true, Waiting::Never), &context).await);
 
@@ -100,16 +103,25 @@ async fn the_images_are_fetched_before_anything_stops() {
     );
 }
 
-/// A fetch that did not land leaves each start to fetch for itself, as it always has.
-#[tokio::test]
-async fn a_fetch_that_fails_still_lets_the_run_take_its_steps() {
-    let machine = Machine::coming(Coming::Answering).failing_the_fetch(Err(RunFailure::Unusable {
-        program: "docker".to_owned(),
-        reason: "the registry did not answer".to_owned(),
-    }));
-    let machine = running(machine, &["sonarr"]);
+/// What `machine` was asked that carries one of `words`.
+fn carrying(machine: &Machine, words: &[&str]) -> usize {
+    machine
+        .asked()
+        .iter()
+        .filter(|argv| argv.iter().any(|word| words.contains(&word.as_str())))
+        .count()
+}
+
+/// A download that failed in passing is tried again while everything is still running, and the
+/// run goes on once it came.
+#[tokio::test(start_paused = true)]
+async fn a_fetch_that_failed_in_passing_is_tried_again_before_anything_stops() {
+    let failing = refused(
+        " Image lscr.io/linuxserver/sonarr@sha256:9e1d Pulling \nfailed to copy: httpReadSeeker: failed open: unexpected status from GET request to https://lscr.io/v2/linuxserver/sonarr/blobs/sha256:cd29: 502 Bad Gateway",
+    );
+    let machine = Machine::coming(Coming::Answering).failing_the_fetch(Ok(failing));
     let archive = Kept::writing(true);
-    let context = ctx(&machine, behind(&[("sonarr", CURATOR_BEHIND)]), &archive);
+    let (context, _) = recording(&machine, &archive, "fetched-again");
 
     let report = reported(dispatch(asking(true, Waiting::Never), &context).await);
 
@@ -117,28 +129,50 @@ async fn a_fetch_that_fails_still_lets_the_run_take_its_steps() {
         report.and_then(|report| came_to(&report.applied, "sonarr")),
         Some((Ending::Updated, Reversal::Restore))
     );
-    assert_eq!(machine.started(), vec!["sonarr".to_owned()]);
+    let asked = machine.asked();
+    let fetches: Vec<usize> = (0..asked.len())
+        .filter(|at| {
+            asked
+                .get(*at)
+                .is_some_and(|argv| argv.iter().any(|one| one == "pull"))
+        })
+        .collect();
+    let stopped = asked
+        .iter()
+        .position(|argv| argv.iter().any(|one| one == "stop"));
+    assert_eq!(fetches.len(), 2, "{asked:?}");
+    assert!(fetches.last().copied() < stopped, "{asked:?}");
 }
 
-/// A machine where fetching is switched off fetches nothing ahead of the stop, and the
-/// run still takes its steps.
+/// An image that cannot be fetched refuses the run with nothing stopped, captured or moved,
+/// where a registry refused it and where fetching is switched off.
 #[tokio::test]
-async fn a_machine_that_fetches_nothing_is_not_fetched_for() {
-    let machine = Machine::coming(Coming::Answering);
-    let archive = Kept::writing(true);
-    let mut context = ctx(&machine, behind(&[("sonarr", CURATOR_BEHIND)]), &archive);
-    context.settings.reaching = Reaching::without(REACH_REGISTRY_KEY);
+async fn a_run_whose_image_cannot_be_fetched_stops_nothing() {
+    for (name, allowed, code, fetches) in [
+        ("fetch-refused", true, CONTAINER_NOT_RENEWED, 1),
+        ("fetch-switched-off", false, REGISTRY_REFUSED, 0),
+    ] {
+        let machine =
+            Machine::coming(Coming::Answering).failing_the_fetch(Ok(refused("manifest unknown")));
+        let archive = Kept::writing(true);
+        let (mut context, journal) = recording(&machine, &archive, name);
+        if !allowed {
+            context.settings.reaching = Reaching::without(REACH_REGISTRY_KEY);
+        }
 
-    let report = reported(dispatch(asking(true, Waiting::Never), &context).await);
+        let problem = dispatch(asking(true, Waiting::Never), &context).await.err();
 
-    assert!(report.is_some_and(|report| report.state == State::Updated));
-    assert!(
-        !machine
-            .asked()
-            .iter()
-            .any(|argv| argv.iter().any(|word| word == "pull")),
-        "a machine that fetches nothing was fetched for"
-    );
+        assert_eq!(problem.map(|one| one.code), Some(code), "{name}");
+        assert_eq!(carrying(&machine, &["pull"]), fetches, "{name}");
+        assert_eq!(
+            carrying(&machine, &["stop", "rm", "up", "down"]),
+            0,
+            "{name}"
+        );
+        assert_eq!(archive.written(), 0, "{name}");
+        let recorded = std::fs::read_to_string(&journal).unwrap_or_default();
+        assert!(!recorded.contains("\"pinned\""), "{name}: {recorded}");
+    }
 }
 
 #[tokio::test]

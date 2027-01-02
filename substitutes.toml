@@ -304,7 +304,7 @@ arm           = "request-intake"
 capability    = "request.intake"
 plugin        = "ombi"
 origin        = "https://github.com/lemonfiber-plugins/ombi"
-revision      = "c3a1500c67d0ef23df49c3c94ad4a79677294384"
+revision      = "1185690e290b4f12b1d649a3911bc4358e8bb6e0"
 stands_in_for = "seerr"
 media_type    = "movies"
 claimed       = true
@@ -314,7 +314,7 @@ arm           = "subtitles-fetch"
 capability    = "subtitles.fetch"
 plugin        = "sublarr"
 origin        = "https://github.com/lemonfiber-plugins/sublarr"
-revision      = "444641c37826630ff3a4dd7ff67a01750be4053a"
+revision      = "befa9d4de2f6b6b03e59ec99e2a88cdcb435fdf7"
 stands_in_for = "bazarr"
 claimed       = true
 

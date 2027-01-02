@@ -6,7 +6,7 @@ use lemonfiber_fixtures::scratch::Scratch;
 use super::{Stand, UNDER_WAY, changes, claims_read, marked, merged, paid, stand};
 use crate::accesses::{Access, Accesses, Answered, Chosen, OnRecord, Tried, Way, noted, on_record};
 use crate::instant::Instant;
-use crate::invitation::{Offer, Offers};
+use crate::invitation::{Offer, Offers, Stage};
 use crate::ports::service::{ClaimMade, ClaimedAt, Claims, CodeUsed, Member, PasswordsChanged};
 use crate::test_support::{a_context, media};
 
@@ -62,7 +62,7 @@ fn offered() -> Offers {
         claim: None,
         sealed: None,
         code: false,
-        unfinished: false,
+        stage: Stage::Ready,
         made: true,
     };
     [("1".to_owned(), offer)].into_iter().collect()
@@ -79,7 +79,8 @@ const NOTHING_SINCE: PasswordsChanged = PasswordsChanged {
 fn an_offer_stands_by_what_is_known_of_it_and_not_by_having_a_password() {
     for says in [None, Some(true), Some(false)] {
         let one = account(says);
-        let stood = |access: Access, changed| stand(&one, &offered(), &holding(access), changed);
+        let stood =
+            |access: Access, changed| stand(&one, &offered(), &holding(access), changed, at(900));
         let coded = Access {
             code_used: Some(at(150)),
             ..Access::default()
@@ -114,7 +115,31 @@ fn an_offer_somebody_took_up_is_theirs_unless_the_password_came_off_again() {
         (Some(true), Stand::Theirs(Some(took))),
         (Some(false), Stand::Open),
     ] {
-        assert_eq!(stand(&account(says), &offered(), &held, None), stood);
+        assert_eq!(
+            stand(&account(says), &offered(), &held, None, at(900)),
+            stood
+        );
+    }
+}
+
+/// An account 0.19.2 offered without a password is its person's once it has one while the offer
+/// stands, though nothing says when they chose it, late where that is seen only after, and out
+/// while it has none.
+#[test]
+fn an_account_offered_open_is_theirs_once_it_has_a_password() {
+    let mut offers = offered();
+    if let Some(offer) = offers.get_mut("1") {
+        offer.stage = Stage::Open;
+    }
+    let held = holding(Access::default());
+    for (says, now, stood) in [
+        (true, 150, Stand::Theirs(None)),
+        (true, 900, Stand::Late),
+        (false, 150, Stand::Out),
+        (false, 900, Stand::Out),
+    ] {
+        let one = account(Some(says));
+        assert_eq!(stand(&one, &offers, &held, None, at(now)), stood);
     }
 }
 
@@ -125,10 +150,16 @@ fn an_account_nobody_was_offered_is_open_only_on_word_that_it_is() {
     let nobody = Offers::default();
     let missing = OnRecord::Missing;
     let theirs = Stand::Theirs(None);
-    assert_eq!(stand(&account(Some(true)), &nobody, &missing, None), theirs);
-    assert_eq!(stand(&account(None), &nobody, &missing, None), theirs);
     assert_eq!(
-        stand(&account(Some(false)), &nobody, &missing, None),
+        stand(&account(Some(true)), &nobody, &missing, None, at(900)),
+        theirs
+    );
+    assert_eq!(
+        stand(&account(None), &nobody, &missing, None, at(900)),
+        theirs
+    );
+    assert_eq!(
+        stand(&account(Some(false)), &nobody, &missing, None, at(900)),
         Stand::Open
     );
 
@@ -136,19 +167,37 @@ fn an_account_nobody_was_offered_is_open_only_on_word_that_it_is() {
         tried: Some(tried(300, Answered::Opens, Some(301))),
         ..Access::default()
     };
-    let found = stand(&account(None), &nobody, &holding(opened.clone()), None);
+    let found = stand(
+        &account(None),
+        &nobody,
+        &holding(opened.clone()),
+        None,
+        at(900),
+    );
     assert_eq!(found, Stand::Open);
     let reset_since = Access {
         reset: Some(at(300)),
         ..opened.clone()
     };
-    let found = stand(&account(None), &nobody, &holding(reset_since), None);
+    let found = stand(
+        &account(None),
+        &nobody,
+        &holding(reset_since),
+        None,
+        at(900),
+    );
     assert_eq!(found, theirs);
     let chosen_since = Access {
         chosen: Some(chosen(400, true)),
         ..opened
     };
-    let found = stand(&account(None), &nobody, &holding(chosen_since), None);
+    let found = stand(
+        &account(None),
+        &nobody,
+        &holding(chosen_since),
+        None,
+        at(900),
+    );
     assert_eq!(found, Stand::Theirs(Some(chosen(400, true))));
 }
 
@@ -160,7 +209,7 @@ fn a_password_from_before_a_reset_is_nobodys() {
         reset: Some(at(60)),
         ..Access::default()
     });
-    let stood = stand(&account(None), &Offers::default(), &held, None);
+    let stood = stand(&account(None), &Offers::default(), &held, None, at(900));
     assert_eq!(stood, Stand::Theirs(None));
 }
 
@@ -266,13 +315,16 @@ fn the_newest_claim_and_the_last_use_of_a_code_are_kept() {
 fn an_offer_cut_off_half_way_is_still_out() {
     let mut offers = offered();
     if let Some(offer) = offers.get_mut("1") {
-        offer.unfinished = true;
+        offer.stage = Stage::Unfinished;
     }
     let held = holding(Access {
         chosen: Some(chosen(150, true)),
         ..Access::default()
     });
-    assert_eq!(stand(&account(None), &offers, &held, None), Stand::Out);
+    assert_eq!(
+        stand(&account(None), &offers, &held, None, at(900)),
+        Stand::Out
+    );
 }
 
 /// A machine with a media server and a service that answers invitations, answering `routes`.

@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::app::{Ctx, record};
 use crate::config::paths::ACCESSES as RECORD;
 use crate::instant::Instant;
-use crate::invitation::Offers;
+use crate::invitation::{Offers, Stage};
 use crate::ports::service::{Claims, Household, Member, PasswordsChanged};
 
 use super::{Access, Accesses, Answered, Chosen, OnRecord, TakenUp, Tried, on_record, taken_up};
@@ -24,6 +24,9 @@ pub(crate) enum Stand {
     /// Offered, and whether somebody took it up could not be told; or of the name of an account
     /// that was being made when a run was cut off, and whether it is that one could not be.
     Unsure,
+    /// Offered, and seen with a password only once the offer had run out: whose it is cannot be
+    /// vouched for.
+    Late,
     /// Somebody's own, with when and how they chose its password where that is known.
     Theirs(Option<Chosen>),
     /// No invitation, and open to anybody who knows its name.
@@ -74,7 +77,13 @@ pub(crate) async fn judged(
         let stand = if outside.is_some() {
             shared(&account, offers)
         } else {
-            stand(&account, offers, &held, changes.get(&account.id))
+            stand(
+                &account,
+                offers,
+                &held,
+                changes.get(&account.id),
+                ctx.stamp(),
+            )
         };
         if account.tells_password && !account.claimed {
             passwordless.insert(account.id.clone());
@@ -208,6 +217,7 @@ fn stand(
     offers: &Offers,
     held: &OnRecord,
     changed: Option<&PasswordsChanged>,
+    now: Instant,
 ) -> Stand {
     let access = held.of(&account.id);
     let Some(offer) = offers.get(&account.id) else {
@@ -220,13 +230,15 @@ fn stand(
             }
         };
     };
-    if offer.unfinished {
+    if offer.stage == Stage::Unfinished {
         return Stand::Out;
     }
-    match taken_up(account, offer.offered, held, changed) {
+    match taken_up(account, offer, held, changed, now) {
         TakenUp::Yes(chosen) if !chosen.finished => Stand::Unsure,
         TakenUp::Yes(_) if account.tells_password && !account.claimed => Stand::Open,
         TakenUp::Yes(chosen) => Stand::Theirs(Some(chosen)),
+        TakenUp::Undated => Stand::Theirs(None),
+        TakenUp::Late => Stand::Late,
         TakenUp::NotKnown => Stand::Unsure,
         TakenUp::No => {
             let used = access.and_then(|access| access.code_used);
