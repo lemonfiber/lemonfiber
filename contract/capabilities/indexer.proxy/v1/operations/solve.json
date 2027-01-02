@@ -129,6 +129,9 @@
     ],
     "x-lemonfiber-deadline": 60,
     "x-lemonfiber-largest": 8388608,
+    "x-lemonfiber-secret": [
+      "/cookies/*/value"
+    ],
     "x-lemonfiber-since": 0
   }
 }

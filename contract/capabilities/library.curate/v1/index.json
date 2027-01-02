@@ -3,7 +3,7 @@
   "files": [
     {
       "path": "library.curate/v1/openapi.json",
-      "sha256": "5f566abbf836c07ea40a1ad62a9f7b24bd67ef18cd7b11f3972d76500a312ca4"
+      "sha256": "e8a06a56bee149ceff34ba265130c06b8dc910ca6cf9902056ee765d39ac2498"
     },
     {
       "path": "library.curate/v1/operations/identity.json",
@@ -87,11 +87,11 @@
     },
     {
       "path": "library.curate/v1/operations/records.json",
-      "sha256": "70402047cafbea34d6a7add4837fa541d0f3a8acecf3ceb1313858a1966a53c3"
+      "sha256": "002577fbe05a8d5b4fc7e9a9f2d7154f71eadd63833f4e4bef3c70674e198fde"
     },
     {
       "path": "library.curate/v1/operations/carry.json",
-      "sha256": "0725afb12e95c8cc7ee8a34074ca10f451e001e7596e76cb94861c41e1465d4f"
+      "sha256": "9aea3e63259b081c091d0f1a910db50848990eb9f2a95fd8851fc0f5fec6419e"
     },
     {
       "path": "library.curate/v1/operations/lookup.json",

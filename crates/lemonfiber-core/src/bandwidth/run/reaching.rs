@@ -172,7 +172,9 @@ pub(super) fn said(failure: &Failure) -> String {
         Failure::Refused { detail, .. }
         | Failure::Unsupported { detail, .. }
         | Failure::Disallowed { detail, .. } => detail.clone(),
-        Failure::Unavailable { .. } | Failure::Unauthorised { .. } => failure.to_string(),
+        Failure::Unavailable { .. } | Failure::Unauthorised { .. } | Failure::Remembered { .. } => {
+            failure.to_string()
+        }
     }
 }
 

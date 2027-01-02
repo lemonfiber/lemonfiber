@@ -69,6 +69,14 @@
             "description": "What the adapter said, for a person reading a log. Never decided on.",
             "type": "string"
           },
+          "own_words": {
+            "description": "Whether every word of `detail` is the adapter's own and none its upstream's: given by an\noperation a secret crosses in, whose words are left out without it.",
+            "type": "boolean"
+          },
+          "remembered": {
+            "description": "Whether the adapter answered it from memory, without asking its upstream: given with\n`unauthorised`, and with nothing else.",
+            "type": "boolean"
+          },
           "type": {
             "$ref": "#/$defs/Kind",
             "description": "Which refusal it is."
@@ -103,6 +111,9 @@
     },
     "/lemonfiber/request.gate/v1/admitted": {
       "$ref": "operations/admitted.json"
+    },
+    "/lemonfiber/request.gate/v1/held_back": {
+      "$ref": "operations/held_back.json"
     },
     "/lemonfiber/request.gate/v1/record": {
       "$ref": "operations/record.json"

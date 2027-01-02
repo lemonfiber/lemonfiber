@@ -4,8 +4,8 @@ use lemonfiber_contract::capabilities::{invite::decline, request::gate};
 use lemonfiber_core::ports::docker::{Engine, LogQuery};
 use lemonfiber_core::ports::http::{Http, Method, Request};
 use lemonfiber_core::ports::service::{
-    Admitted, Declinable, Declined, Declining, GateEntry, GateOutcome, Gated, Gating, Invitations,
-    Lapsed, TakenBack, Target,
+    Admitted, Declinable, Declined, Declining, GateEntry, GateOutcome, Gated, Gating, HeldBack,
+    Invitations, Lapsed, TakenBack, Target,
 };
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::support::Reporting;
@@ -111,6 +111,20 @@ async fn the_gate_admits_what_it_was_told_and_reads_its_record_after_a_point() {
 }
 
 #[tokio::test]
+async fn the_gate_answers_the_routes_it_holds_back_each_time_it_is_asked() {
+    let held = vec![HeldBack::of(
+        "media",
+        "12.0.1",
+        lemonfiber_core::instant::Instant::from_seconds(7),
+    )];
+    let gate = Gate::admitting(vec![route("media", &[])]).holding_back(held.clone());
+
+    for _ in 0..2 {
+        assert_eq!(gate.held_back().await.ok().as_ref(), Some(&held));
+    }
+}
+
+#[tokio::test]
 async fn a_gate_answering_a_fixed_admission_or_refusing_says_so() {
     let fixed = vec![Admitted::of(&route("fixed", &[]))];
     let answering = Gate::admitting(Vec::new()).answering(fixed.clone());
@@ -121,11 +135,13 @@ async fn a_gate_answering_a_fixed_admission_or_refusing_says_so() {
         "admitted",
         "admit_tokens",
         "record",
+        "held_back",
     ]);
     assert!(refusing.admit(&[]).await.is_err());
     assert!(refusing.admitted().await.is_err());
     assert!(refusing.admit_tokens("media", &[]).await.is_err());
     assert!(refusing.record(0).await.is_err());
+    assert!(refusing.held_back().await.is_err());
 }
 
 #[tokio::test]

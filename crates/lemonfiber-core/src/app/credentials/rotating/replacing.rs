@@ -50,7 +50,7 @@ pub(crate) async fn replace_admin_password(
         .and_then(|()| server.hand_upstream(ctx, &replacement))
         .map(|()| Replaced::Done)
         .map_err(Replacing::Unkept),
-        Err(Failure::Unauthorised { .. }) => {
+        Err(Failure::Unauthorised { .. } | Failure::Remembered { .. }) => {
             forgotten(ctx, setting);
             Err(Replacing::Refused)
         }

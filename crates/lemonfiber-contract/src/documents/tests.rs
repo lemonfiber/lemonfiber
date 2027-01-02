@@ -218,47 +218,23 @@ fn an_operation_publishes_how_long_its_answer_is_awaited() {
 /// and an operation whose answer holds none publishes nothing about it.
 #[test]
 fn an_operation_publishes_where_its_answer_holds_a_credential() {
-    let mut secret = Vec::new();
-    for capability in crate::capabilities::all() {
-        for operation in &capability.operations {
-            if let Some(pointers) = path_item(operation)
-                .get("post")
-                .and_then(|post| post.get("x-lemonfiber-secret"))
-            {
-                secret.push((
-                    crate::spoken(capability.name, capability.major),
-                    operation.name,
-                    pointers.clone(),
-                ));
-            }
-        }
+    let mut published = 0;
+    for operation in crate::capabilities::all()
+        .into_iter()
+        .flat_map(|capability| capability.operations)
+    {
+        let places = path_item(&operation)
+            .pointer("/post/x-lemonfiber-secret")
+            .cloned();
+        let declared = (!operation.secret.is_empty()).then(|| serde_json::json!(operation.secret));
+        assert_eq!(
+            places, declared,
+            "{} {}",
+            operation.capability, operation.name
+        );
+        published += usize::from(declared.is_some());
     }
-    assert_eq!(
-        secret,
-        vec![
-            (
-                "indexer.source@1".to_owned(),
-                "torznab",
-                serde_json::json!(["/api_key"])
-            ),
-            (
-                "identity.source@1".to_owned(),
-                "whoever",
-                serde_json::json!(["/token"])
-            ),
-            (
-                "identity.source@1".to_owned(),
-                "signed_by_code",
-                serde_json::json!(["/token"])
-            ),
-            (
-                "media.serve@1".to_owned(),
-                "signed_in",
-                serde_json::json!([""])
-            ),
-            ("media.serve@1".to_owned(), "mint", serde_json::json!([""])),
-        ]
-    );
+    assert!(published > 0);
 }
 
 /// Only an operation answering when what it applied is in force publishes that it may
@@ -329,6 +305,85 @@ fn every_case_publishes_its_minor(capability: &crate::Capability) {
     }
 }
 
+/// Each operation added to a contract after its major, by its capability and major.
+const ADDED: &[(&str, u32, &str)] = &[
+    ("download.usenet", 1, "set_provider"),
+    ("library.curate", 1, "forget_download_client"),
+    ("library.curate", 1, "cutoff_unmet"),
+    ("library.curate", 1, "custom_formats"),
+    ("library.curate", 1, "remove_custom_format"),
+    ("library.curate", 1, "matched"),
+    ("library.curate", 1, "files"),
+    ("library.curate", 1, "delete_files"),
+    ("library.curate", 1, "catalogued"),
+    ("library.curate", 1, "titles"),
+    ("library.curate", 1, "held_title"),
+    ("library.curate", 1, "request"),
+    ("library.curate", 1, "search"),
+    ("library.curate", 1, "remove"),
+    ("library.curate", 1, "downloading"),
+    ("library.curate", 1, "unqueue"),
+    ("library.curate", 1, "grab"),
+    ("library.curate", 1, "events"),
+    ("indexer.search", 1, "proxies"),
+    ("indexer.search", 1, "add_proxy"),
+    ("indexer.search", 1, "feeds"),
+    ("indexer.search", 1, "add_indexer"),
+    ("indexer.search", 1, "remove_indexer"),
+    ("indexer.pull", 1, "pull"),
+    ("subtitles.fetch", 1, "languages"),
+    ("subtitles.fetch", 1, "held_languages"),
+    ("subtitles.fetch", 1, "providers"),
+    ("subtitles.fetch", 1, "use_providers"),
+    ("subtitles.fetch", 1, "fetch"),
+    ("subtitles.fetch", 1, "missing"),
+    ("subtitles.fetch", 1, "placed"),
+    ("subtitles.fetch", 1, "flag"),
+    ("subtitles.fetch", 1, "forget"),
+    ("request.intake", 1, "owner_due"),
+    ("request.intake", 1, "fulfilment_target_filing"),
+    ("request.intake", 1, "refile_fulfilment_target"),
+    ("request.intake", 1, "minted_as"),
+    ("request.intake", 1, "owned"),
+    ("request.intake", 1, "end_sessions"),
+    ("request.intake", 1, "follow_arrivals"),
+    ("request.intake", 1, "may_ask"),
+    ("request.intake", 1, "route_out"),
+    ("request.intake", 1, "set_route_out"),
+    ("identity.source", 1, "reset"),
+    ("identity.source", 1, "unhold"),
+    ("identity.source", 1, "passwords_changed"),
+    ("identity.source", 1, "opens_without_password"),
+    ("identity.source", 1, "lock_after"),
+    ("identity.source", 1, "sign_in_by_code"),
+    ("identity.source", 1, "signed_by_code"),
+    ("media.serve", 1, "approve_code"),
+    ("media.serve", 1, "astray"),
+    ("media.serve", 1, "account"),
+    ("media.serve", 1, "listed_as"),
+    ("media.serve", 1, "allow_origins"),
+    ("media.serve", 1, "events"),
+    ("media.serve", 1, "sessions"),
+    ("media.serve", 1, "played"),
+    ("media.serve", 1, "channels"),
+    ("media.serve", 1, "guide"),
+    ("media.serve", 1, "tune"),
+    ("media.serve", 1, "untune"),
+    ("quality.sync", 1, "intended"),
+    ("stream.guard", 1, "tried"),
+    ("invite.decline", 1, "claim"),
+    ("invite.decline", 1, "claims"),
+    ("invite.decline", 1, "locks"),
+    ("request.gate", 1, "held_back"),
+    ("status.watch", 1, "provision_all"),
+    ("music.curate", 1, "remove"),
+    ("music.curate", 1, "files"),
+    ("books.curate", 1, "remove"),
+    ("books.curate", 1, "files"),
+    ("owner.claim", 1, "claimed_by"),
+    ("owner.claim", 1, "opt_out"),
+];
+
 /// Every operation publishes the minor it was added at, each of its cases the later of that
 /// and the minor its media type was added at, and the operations added after their major
 /// are exactly these.
@@ -347,91 +402,10 @@ fn every_operation_publishes_the_minor_it_was_added_at() {
                 operation.name
             );
             if operation.since > 0 {
-                added.push((
-                    crate::spoken(capability.name, capability.major),
-                    operation.name,
-                ));
+                added.push((capability.name, capability.major, operation.name));
             }
         }
         every_case_publishes_its_minor(&capability);
     }
-    assert_eq!(
-        added,
-        vec![
-            ("download.usenet@1".to_owned(), "set_provider"),
-            ("library.curate@1".to_owned(), "forget_download_client"),
-            ("library.curate@1".to_owned(), "cutoff_unmet"),
-            ("library.curate@1".to_owned(), "custom_formats"),
-            ("library.curate@1".to_owned(), "remove_custom_format"),
-            ("library.curate@1".to_owned(), "matched"),
-            ("library.curate@1".to_owned(), "files"),
-            ("library.curate@1".to_owned(), "delete_files"),
-            ("library.curate@1".to_owned(), "catalogued"),
-            ("library.curate@1".to_owned(), "titles"),
-            ("library.curate@1".to_owned(), "held_title"),
-            ("library.curate@1".to_owned(), "request"),
-            ("library.curate@1".to_owned(), "search"),
-            ("library.curate@1".to_owned(), "remove"),
-            ("library.curate@1".to_owned(), "downloading"),
-            ("library.curate@1".to_owned(), "unqueue"),
-            ("library.curate@1".to_owned(), "grab"),
-            ("library.curate@1".to_owned(), "events"),
-            ("indexer.search@1".to_owned(), "proxies"),
-            ("indexer.search@1".to_owned(), "add_proxy"),
-            ("indexer.search@1".to_owned(), "feeds"),
-            ("indexer.search@1".to_owned(), "add_indexer"),
-            ("indexer.search@1".to_owned(), "remove_indexer"),
-            ("indexer.pull@1".to_owned(), "pull"),
-            ("subtitles.fetch@1".to_owned(), "languages"),
-            ("subtitles.fetch@1".to_owned(), "held_languages"),
-            ("subtitles.fetch@1".to_owned(), "providers"),
-            ("subtitles.fetch@1".to_owned(), "use_providers"),
-            ("subtitles.fetch@1".to_owned(), "fetch"),
-            ("subtitles.fetch@1".to_owned(), "missing"),
-            ("subtitles.fetch@1".to_owned(), "placed"),
-            ("subtitles.fetch@1".to_owned(), "flag"),
-            ("subtitles.fetch@1".to_owned(), "forget"),
-            ("request.intake@1".to_owned(), "owner_due"),
-            ("request.intake@1".to_owned(), "fulfilment_target_filing"),
-            ("request.intake@1".to_owned(), "refile_fulfilment_target"),
-            ("request.intake@1".to_owned(), "minted_as"),
-            ("request.intake@1".to_owned(), "owned"),
-            ("request.intake@1".to_owned(), "end_sessions"),
-            ("request.intake@1".to_owned(), "follow_arrivals"),
-            ("request.intake@1".to_owned(), "may_ask"),
-            ("request.intake@1".to_owned(), "route_out"),
-            ("request.intake@1".to_owned(), "set_route_out"),
-            ("identity.source@1".to_owned(), "reset"),
-            ("identity.source@1".to_owned(), "unhold"),
-            ("identity.source@1".to_owned(), "passwords_changed"),
-            ("identity.source@1".to_owned(), "opens_without_password"),
-            ("identity.source@1".to_owned(), "lock_after"),
-            ("identity.source@1".to_owned(), "sign_in_by_code"),
-            ("identity.source@1".to_owned(), "signed_by_code"),
-            ("media.serve@1".to_owned(), "approve_code"),
-            ("media.serve@1".to_owned(), "astray"),
-            ("media.serve@1".to_owned(), "account"),
-            ("media.serve@1".to_owned(), "listed_as"),
-            ("media.serve@1".to_owned(), "allow_origins"),
-            ("media.serve@1".to_owned(), "events"),
-            ("media.serve@1".to_owned(), "sessions"),
-            ("media.serve@1".to_owned(), "played"),
-            ("media.serve@1".to_owned(), "channels"),
-            ("media.serve@1".to_owned(), "guide"),
-            ("media.serve@1".to_owned(), "tune"),
-            ("media.serve@1".to_owned(), "untune"),
-            ("quality.sync@1".to_owned(), "intended"),
-            ("stream.guard@1".to_owned(), "tried"),
-            ("invite.decline@1".to_owned(), "claim"),
-            ("invite.decline@1".to_owned(), "claims"),
-            ("invite.decline@1".to_owned(), "locks"),
-            ("status.watch@1".to_owned(), "provision_all"),
-            ("music.curate@1".to_owned(), "remove"),
-            ("music.curate@1".to_owned(), "files"),
-            ("books.curate@1".to_owned(), "remove"),
-            ("books.curate@1".to_owned(), "files"),
-            ("owner.claim@1".to_owned(), "claimed_by"),
-            ("owner.claim@1".to_owned(), "opt_out"),
-        ]
-    );
+    assert_eq!(added, ADDED);
 }

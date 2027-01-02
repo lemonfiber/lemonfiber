@@ -228,7 +228,7 @@ async fn a_media_server_on_an_earlier_minor_is_left_as_it_is() {
         Answer::served(
             500,
             crate::ports::http::PROBLEM,
-            r#"{"type":"unsupported","detail":"events came later"}"#,
+            r#"{"type":"unsupported","detail":"events came later","own_words":true}"#,
         ),
     )]);
     let ctx = contracted_ctx(&project, SERVICE, true, http);

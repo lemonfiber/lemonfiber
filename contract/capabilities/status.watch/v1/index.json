@@ -3,7 +3,7 @@
   "files": [
     {
       "path": "status.watch/v1/openapi.json",
-      "sha256": "50908ca7b064ce14df2f9c2de3155a5e51bf9aa645250f2451a77c0e99814fd2"
+      "sha256": "3979d6a55bf023b73e59713a0169b9631270af32e052c5a5645de8eb2a0b4b74"
     },
     {
       "path": "status.watch/v1/operations/reachable.json",
@@ -11,7 +11,7 @@
     },
     {
       "path": "status.watch/v1/operations/monitors.json",
-      "sha256": "5db4d7fc90f589756691e6a6caf73e7f918326766f19a670960bb1daab76f248"
+      "sha256": "90de6ae898a0a47cef859e6d83b60ff4e5ddaa72d3e727bcb9a967a85ead27e9"
     },
     {
       "path": "status.watch/v1/operations/provision.json",

@@ -3,7 +3,7 @@
   "files": [
     {
       "path": "download.usenet/v1/openapi.json",
-      "sha256": "da7ee007522a0fd88c3058515774853d71356c1250095b2abeade47dc84b18be"
+      "sha256": "c72d7dd3e82bd81544d4a8f700516e221c9a45a972aa8d85bbe70b710070a35d"
     },
     {
       "path": "download.usenet/v1/operations/transfers.json",

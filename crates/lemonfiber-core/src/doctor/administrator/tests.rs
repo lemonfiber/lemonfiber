@@ -249,6 +249,39 @@ async fn a_wrong_password_is_tried_once_more_and_no_oftener() {
     }
 }
 
+/// **A password refused earlier and not presented again is a refused one**, said with that it was
+/// not asked again, whether the household or the sign-in itself is answered so, and it is not
+/// tried once more.
+#[tokio::test]
+async fn a_password_refused_earlier_and_not_presented_again_fails_and_says_so() {
+    let earlier = || {
+        let refusal = r#"{"type":"unauthorised","detail":"x","remembered":true}"#;
+        let problem = lemonfiber_contract::wire::PROBLEM;
+        Answer::served(Kind::Unauthorised.status(), problem, refusal)
+    };
+    for (tag, household, sign_ins) in [
+        ("administrator-earlier", earlier(), 0),
+        (
+            "administrator-earlier-signing",
+            media::refused(Kind::Unauthorised),
+            1,
+        ),
+    ] {
+        let machine = Machine::signing(tag, vec![household], vec![earlier()]);
+
+        let fails = machine.found(OnRecord::Nothing).await;
+
+        assert!(names_the_way_back(&machine, &fails), "{fails:?}");
+        assert!(
+            matches!(&fails.verdict, Verdict::Fail(problem)
+                if problem.detail.as_ref().is_some_and(|said| said.contains("not asked again"))),
+            "{fails:?}"
+        );
+        assert_eq!(machine.asked("whoever"), sign_ins, "{tag}");
+        assert_eq!(machine.asked("household"), 1, "{tag}");
+    }
+}
+
 /// A sign-in the media server does not answer leaves the password unproven, and is not made
 /// again.
 #[tokio::test]

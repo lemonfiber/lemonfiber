@@ -417,7 +417,7 @@ pub fn operation<'r>(request: &'r Request, capability: &str, major: u32) -> Opti
     request.url.get(at + prefix.len()..)
 }
 
-/// What an adapter serving a call answers on the wire.
+/// What an adapter serving a call answers on the wire, each refusal in words of its own.
 #[must_use]
 pub fn responded(served: Result<wire::Answer, wire::Refusal>) -> Response {
     match served {
@@ -434,7 +434,7 @@ pub fn responded(served: Result<wire::Answer, wire::Refusal>) -> Response {
         Err(refusal) => Response {
             status: refusal.kind.status(),
             headers: vec![("Content-Type".to_owned(), wire::PROBLEM.to_owned())],
-            body: serde_json::to_string(&refusal).unwrap_or_default(),
+            body: serde_json::to_string(&refusal.in_its_own_words()).unwrap_or_default(),
         },
     }
 }
@@ -472,11 +472,12 @@ pub fn answered<T: serde::Serialize>(value: &T) -> Answer {
     Answer::reply(200, serde_json::to_string(value).unwrap_or_default())
 }
 
-/// What an adapter answers a call it refuses for `kind`, as the contract declares a
-/// refusal.
+/// What an adapter answers a call it refuses for `kind` in words of its own, as the contract
+/// declares a refusal.
 #[must_use]
 pub fn refused(kind: lemonfiber_contract::wire::Kind) -> Answer {
-    let refusal = lemonfiber_contract::wire::Refusal::new(kind, "refused in a test");
+    let refusal =
+        lemonfiber_contract::wire::Refusal::new(kind, "refused in a test").in_its_own_words();
     Answer::served(
         kind.status(),
         lemonfiber_contract::wire::PROBLEM,

@@ -99,6 +99,59 @@ async fn an_operation_answered_that_is_withheld_or_newer_than_the_minor_is_named
     );
 }
 
+/// An operation answered ahead of the minor declared is one the adapter names so; one so named
+/// that it refuses, or that is another contract's, is named.
+#[tokio::test]
+async fn an_operation_answered_ahead_of_the_minor_is_borne_out_only_where_it_is_said() {
+    static AHEAD: [Spoken; 1] = [fetch::speaking(0).answering_ahead(&[fetch::missing::OPERATION])];
+    static ASTRAY: [Spoken; 1] =
+        [fetch::speaking(0).answering_ahead(&[serve::approve_code::OPERATION])];
+    for (stated, answering, departs) in [
+        (&AHEAD, &["watching", "watch", "missing"][..], None),
+        (
+            &AHEAD,
+            &["watching", "watch"],
+            Some("missing is said to be answered ahead, and refused in every case"),
+        ),
+        (
+            &ASTRAY,
+            &["watching", "watch"],
+            Some(
+                "approve_code is said to be answered ahead, and is no operation above the minor \
+                 it declares",
+            ),
+        ),
+    ] {
+        assert_eq!(
+            unborne(&kit(stated, answering), &[]).await,
+            departs
+                .map(|said| format!("subtitles.fetch@1/{said}"))
+                .into_iter()
+                .collect::<Vec<_>>()
+        );
+    }
+}
+
+/// Once the minor declared holds it, an operation still said to be answered ahead is named, and
+/// it alone.
+#[tokio::test]
+async fn an_operation_said_to_be_answered_ahead_is_named_once_the_minor_holds_it() {
+    static RAISED: [Spoken; 1] = [fetch::speaking(fetch::missing::OPERATION.since)
+        .answering_ahead(&[fetch::missing::OPERATION])];
+    let ahead: Vec<String> = unborne(&kit(&RAISED, &["watching", "watch", "missing"]), &[])
+        .await
+        .into_iter()
+        .filter(|fault| fault.contains("/missing "))
+        .collect();
+    assert_eq!(
+        ahead,
+        [
+            "subtitles.fetch@1/missing is said to be answered ahead, and is no operation above \
+             the minor it declares"
+        ]
+    );
+}
+
 #[tokio::test]
 async fn an_entry_of_another_contract_without_a_reason_or_of_nothing_offered_is_named() {
     static ASTRAY: [Spoken; 1] = [fetch::speaking(0)

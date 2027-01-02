@@ -100,16 +100,19 @@ fn nothing_a_parser_reads_is_rendered_for_a_person() {
 /// that skipped the fold would be the one still carrying a tick on the terminal that
 /// cannot draw one, which is precisely the terminal the fold exists for.
 ///
-/// Two files are allowed to reach a stream directly, for opposite reasons.
+/// Three files are allowed to reach a stream directly, each for a reason of its own.
 /// `src/say.rs` **is** the funnel. `build.rs` is not talking to a person at all: its
 /// output is a protocol Cargo parses, and rendering a directive for a human terminal
-/// would corrupt it. Everything under a `src/` directory that is not the funnel goes
-/// through the funnel.
+/// would corrupt it. `log.rs` of the adapter kit is an adapter's own log: it runs in the
+/// adapter's process, in a container no terminal is attached to. Everything else under a
+/// `src/` directory goes through the funnel.
 #[test]
 fn nothing_reaches_a_terminal_except_through_the_one_way_out() {
     let leaks: Vec<String> = shipped()
         .iter()
-        .filter(|(path, _)| !path.ends_with("src/say.rs"))
+        .filter(|(path, _)| {
+            !path.ends_with("src/say.rs") && !path.ends_with("lemonfiber-adapter-kit/src/log.rs")
+        })
         .filter(|(_, file)| {
             let reached = Reached::in_file(file);
             DOORS.iter().any(|door| !reached.invoked(door).is_empty()) || prompts_unrendered(file)

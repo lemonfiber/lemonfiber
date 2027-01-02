@@ -3,7 +3,7 @@
   "files": [
     {
       "path": "quality.sync/v1/openapi.json",
-      "sha256": "f303c664e3963192a6837f23807c302e89cfe631281d0acc954a3b07cb268b4f"
+      "sha256": "4c935f73a583615fcba58347156ceb71f09c45afa9c1c941266743c8a1215e36"
     },
     {
       "path": "quality.sync/v1/operations/apply.json",
@@ -15,11 +15,11 @@
     },
     {
       "path": "quality.sync/v1/operations/edited.json",
-      "sha256": "a4f76bc9daacc3eb9a3e001b86c6ddb3f5df23bf442e57628a3875848b7a4176"
+      "sha256": "a903e4f7e21f6ab327e1e79b80ea3e60daf8e551c42ee398d71d9dae89583904"
     },
     {
       "path": "quality.sync/v1/operations/reapply.json",
-      "sha256": "67c207121bf3ee4c4237d5718cc9ad373e5969dd38d75016b7b9c350ff1310c1"
+      "sha256": "33e83e102ea0e6f99b6d4833aacc9bd5111d6be4b515dfb3677f203606861638"
     },
     {
       "path": "quality.sync/v1/operations/intended.json",

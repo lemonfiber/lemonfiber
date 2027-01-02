@@ -17,7 +17,7 @@ use crate::ports::process::Output;
 #[tokio::test(start_paused = true)]
 async fn a_seed_whose_adapter_echoes_the_minted_password_reports_none_of_it() {
     let echoed = format!(
-        r#"{{"type":"refused","detail":"could not sign in as {}"}}"#,
+        r#"{{"type":"refused","detail":"could not sign in as {}","own_words":true}}"#,
         minted()
     );
     let http = Fake::by_path_in_turn(vec![

@@ -3,7 +3,7 @@
   "files": [
     {
       "path": "identity.source/v1/openapi.json",
-      "sha256": "96142c6d116aee1f9de92bf1094cdb750e4580512ad801dfe823f189a2d3ff0b"
+      "sha256": "f80c41c2c3dad72e343b8b01e0d59635189d1f2f88527c4475a6666ab9ee5f7a"
     },
     {
       "path": "identity.source/v1/operations/startup_completed.json",
@@ -95,7 +95,7 @@
     },
     {
       "path": "identity.source/v1/operations/sign_in_by_code.json",
-      "sha256": "209e6bbfaafc64565f0fb9244baec6415ad033a216acb79a7743617514a88a58"
+      "sha256": "2076af40ad55848c8561831bcd681839ddac501923580cde7d13ecf73bde2bd3"
     },
     {
       "path": "identity.source/v1/operations/signed_by_code.json",

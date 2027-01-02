@@ -27,7 +27,7 @@ use crate::app::Ctx;
 use crate::app::targets::{MediaServer, last_refused, recorded_secret};
 use crate::error::codes::cred::ADMINISTRATOR_REFUSED;
 use crate::error::{Problem, Remedy, State};
-use crate::ports::service::Failure;
+use crate::ports::service::{Failure, NOT_ASKED_AGAIN};
 use crate::repair::{ASK_FOR_REPAIRS, Attempt, Repair};
 
 /// The media server's administrator, as lemonfiber holds the password of it.
@@ -207,15 +207,15 @@ async fn confirmed(administrator: &Administrator, asked: &dyn source::Fills) -> 
     match held_is_taken(administrator, asked).await {
         Ok(true) => {}
         Ok(false) => return Verdict::Fail(refused(administrator)),
-        Err(_) => return unproven(administrator),
+        Err(failure) => return answers::<()>(administrator, &Err(failure)),
     }
     tokio::time::sleep(SETTLING).await;
     let answered = asked.household().await;
     answers(administrator, &answered)
 }
 
-/// What the password comes to by what the media server `answered` when asked for its
-/// household.
+/// What the password comes to by what the media server `answered` when asked for what only
+/// its administrator is answered.
 fn answers<T>(administrator: &Administrator, answered: &Result<T, Failure>) -> Verdict {
     match answered {
         Ok(_) => {
@@ -223,6 +223,9 @@ fn answers<T>(administrator: &Administrator, answered: &Result<T, Failure>) -> V
             Verdict::Pass { note: None }
         }
         Err(Failure::Unauthorised { .. }) => Verdict::Fail(refused(administrator)),
+        Err(Failure::Remembered { .. }) => Verdict::Fail(
+            refused(administrator).with_detail(format!("{} {NOT_ASKED_AGAIN}", administrator.name)),
+        ),
         Err(_) => unproven(administrator),
     }
 }

@@ -3,7 +3,7 @@
   "files": [
     {
       "path": "release.announce/v1/openapi.json",
-      "sha256": "171a38a06eff8aaca3013779be60bc0cb59f297a06d61bcdb4f7adf44090a96e"
+      "sha256": "9cd3a1bc5b57a06e7e6faf85be29d8b4f54830f5da50c663ca7b07f6556f6880"
     },
     {
       "path": "release.announce/v1/operations/channels.json",
@@ -35,7 +35,7 @@
     },
     {
       "path": "release.announce/v1/operations/last_matched.json",
-      "sha256": "1cb38d3ef7ef20b161667e89e35b97ae979f405930b7b26ce04ac27e7f8eb2c8"
+      "sha256": "58ed7df97831f70546d83a7b91f9173787795834ed17ff31ec7366e949791242"
     },
     {
       "path": "release.announce/v1/operations/use_destinations.json",

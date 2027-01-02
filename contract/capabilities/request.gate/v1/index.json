@@ -3,7 +3,7 @@
   "files": [
     {
       "path": "request.gate/v1/openapi.json",
-      "sha256": "b6cf34872bc825c20cec06b9383ced0eb5e67b51af197bc86cbf49d488cfc65d"
+      "sha256": "7a560e526193312b50a25e5b9fb25a377c27f572afd9a4e7c012870d48f5aaca"
     },
     {
       "path": "request.gate/v1/operations/admit.json",
@@ -22,12 +22,16 @@
       "sha256": "29f108b9123f91686636b505ae3561dda7823a15c64d6377b673707aa33e92ba"
     },
     {
+      "path": "request.gate/v1/operations/held_back.json",
+      "sha256": "9005bc115ff461abf2a0b9e4a5ebd1a91dbed012b1281c33f482b1429086807d"
+    },
+    {
       "path": "request.gate/v1/holds.json",
       "sha256": "f8a849bc6a23fc578a0210564cbf787af88423c8ec66420f9815653b9628d881"
     },
     {
       "path": "request.gate/v1/conformance.json",
-      "sha256": "b001a9fb21fb6c501511544c06a1f03e4cadfe25efe3fecabfea97213a139837"
+      "sha256": "5cb00d0d5cf8080c2bf40a8a451d8ce333a3e28615be302ea8c2d7e2958af4f6"
     }
   ],
   "major": 1

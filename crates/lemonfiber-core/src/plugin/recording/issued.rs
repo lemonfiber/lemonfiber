@@ -6,11 +6,15 @@ use serde_json::Value;
 
 use super::scrubbed::REDACTED;
 
+/// What stands in a place for each of a list.
+const EACH: &str = "/*";
+
 /// The string at each of `places` in `answer`, where it holds one.
 pub(super) fn issued(places: &[&str], answer: &Value) -> Vec<String> {
     places
         .iter()
-        .filter_map(|place| answer.pointer(place).and_then(Value::as_str))
+        .flat_map(|place| held_at(answer, place))
+        .filter_map(Value::as_str)
         .map(str::to_owned)
         .collect()
 }
@@ -19,9 +23,7 @@ pub(super) fn issued(places: &[&str], answer: &Value) -> Vec<String> {
 /// empty, and every other value it holds as it is.
 pub(super) fn redacted(places: &[&str], mut answer: Value) -> Value {
     for place in places {
-        if let Some(at) = answer.pointer_mut(place).filter(|at| credential(at)) {
-            *at = Value::String(REDACTED.to_owned());
-        }
+        redact(&mut answer, place);
     }
     answer
 }
@@ -30,10 +32,41 @@ pub(super) fn redacted(places: &[&str], mut answer: Value) -> Value {
 /// [`REDACTED`]: a credential written out where a recording writes [`REDACTED`].
 pub(super) fn written_out<'p>(places: &[&'p str], answer: &Value) -> Option<&'p str> {
     places.iter().copied().find(|place| {
-        answer
-            .pointer(place)
-            .is_some_and(|at| credential(at) && at.as_str() != Some(REDACTED))
+        held_at(answer, place)
+            .into_iter()
+            .any(|at| credential(at) && at.as_str() != Some(REDACTED))
     })
+}
+
+/// Each value of `answer` at `place`, a JSON pointer in which `*` is each of a list.
+fn held_at<'v>(answer: &'v Value, place: &str) -> Vec<&'v Value> {
+    match place.split_once(EACH) {
+        None => answer.pointer(place).into_iter().collect(),
+        Some((list, within)) => answer
+            .pointer(list)
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .flat_map(|one| held_at(one, within))
+            .collect(),
+    }
+}
+
+/// [`REDACTED`] written at `place` of `answer` as [`held_at`] reads it.
+fn redact(answer: &mut Value, place: &str) {
+    match place.split_once(EACH) {
+        None => {
+            if let Some(at) = answer.pointer_mut(place).filter(|at| credential(at)) {
+                *at = Value::String(REDACTED.to_owned());
+            }
+        }
+        Some((list, within)) => answer
+            .pointer_mut(list)
+            .and_then(Value::as_array_mut)
+            .into_iter()
+            .flatten()
+            .for_each(|one| redact(one, within)),
+    }
 }
 
 /// Whether `value` is a string that is not empty.

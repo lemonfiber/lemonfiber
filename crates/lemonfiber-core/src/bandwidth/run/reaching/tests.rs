@@ -392,6 +392,12 @@ fn a_client_that_would_not_answer_says_so_in_its_own_words() {
         })
         .contains("credential")
     );
+    assert!(
+        said(&Failure::Remembered {
+            service: "qbittorrent".to_owned(),
+        })
+        .contains("not asked again")
+    );
 }
 
 /// A client asked over the contract of `protocol`, answering every limit and metering

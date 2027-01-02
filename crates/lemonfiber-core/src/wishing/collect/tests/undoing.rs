@@ -17,7 +17,7 @@ use crate::error::Problem;
 use crate::error::codes::undo::{DELETES_FILES, DELETION_MOVED};
 use crate::ports::occupancy::Occupant;
 use crate::ports::service::CandidateState;
-use crate::test_support::adapted::{answered, taken, unavailable};
+use crate::test_support::adapted::{answered, refusing, taken, unavailable};
 use crate::wishing::tests::{account, call};
 
 /// The folder the curator holds the album in, as it sees it.
@@ -228,6 +228,7 @@ async fn files_that_cannot_be_counted_are_said_so_and_still_take_a_yes() {
     let climbing = answered(&vec!["/data/../etc".to_owned()]);
     for (at, why, tag) in [
         (unavailable(), "did not say where they are", "unsaid"),
+        (refusing(), "did not say where they are", "refused"),
         (
             elsewhere,
             "named a place outside the data folder",

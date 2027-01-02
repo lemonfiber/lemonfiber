@@ -212,21 +212,29 @@ fn without_path_keys(value: &str) -> String {
     let Some((authority, path)) = address.split_once('/') else {
         return value.to_owned();
     };
-    let mut after_a_name = false;
-    let segments: Vec<&str> = path
-        .split('/')
-        .map(|segment| {
-            let named = names_a_key(segment);
-            let keyed = (after_a_name && !named) || reads_as_key(segment);
-            after_a_name = named;
-            if keyed && !segment.is_empty() && !already_withheld(segment) {
-                REDACTED
-            } else {
-                segment
-            }
-        })
+    let segments: Vec<&str> = segments(path)
+        .map(|(segment, is_key)| if is_key { REDACTED } else { segment })
         .collect();
     format!("{scheme}://{authority}/{}{tail}", segments.join("/"))
+}
+
+/// Each segment of `path`, and whether it is a key.
+fn segments(path: &str) -> impl Iterator<Item = (&str, bool)> {
+    let mut after_a_name = false;
+    path.split('/').map(move |segment| {
+        let named = names_a_key(segment);
+        let keyed = (after_a_name && !named) || reads_as_key(segment);
+        after_a_name = named;
+        (
+            segment,
+            keyed && !segment.is_empty() && !already_withheld(segment),
+        )
+    })
+}
+
+/// Each segment of `path`, the path of an address, that is a key.
+pub fn path_keys(path: &str) -> impl Iterator<Item = &str> {
+    segments(path).filter_map(|(segment, is_key)| is_key.then_some(segment))
 }
 
 /// Whether a path segment names a credential, so the segment after it is that credential.

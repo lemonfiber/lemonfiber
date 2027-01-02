@@ -1,6 +1,7 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
+use lemonfiber_fixtures::heard::Heard;
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::ports::Stopped;
 
@@ -171,6 +172,32 @@ async fn an_item_gone_from_two_reads_an_hour_apart_is_forgotten() {
             id: lemonfiber_ports::service::CuratorId::from(2),
             episode: None,
         }]
+    );
+}
+
+/// A finder removes the files it placed and leaves every other, so no more than that is said.
+#[tokio::test]
+async fn a_forgotten_item_is_said_to_have_lost_the_subtitles_placed_for_it_alone() {
+    let ctx = stack("forgetting-said");
+    let http = finder(
+        &television_at(&ctx),
+        vec![items(&[1, 2]), items(&[1])],
+        vec![taken()],
+    );
+    let heard = Arc::new(Heard::default());
+    let ctx = ctx.with_narrator(heard.clone());
+
+    passes(&ctx, &http, &[1, 2, 3, 4]).await;
+
+    let said: Vec<String> = heard
+        .said()
+        .into_iter()
+        .filter(|line| line.contains("subtitles"))
+        .collect();
+    assert_eq!(said.len(), 1, "{said:?}");
+    assert!(
+        said.iter()
+            .all(|line| line.contains("removed the subtitles it had placed for item 2,"))
     );
 }
 

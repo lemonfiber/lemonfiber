@@ -133,6 +133,15 @@ fn a_curator_without_files_or_refusing_the_key_answers_short_and_one_silent_is_u
             unasked: false,
         }
     );
+    let remembered = curator_gap("radarr", &Failure::Remembered { service: service() });
+    assert!(!remembered.unasked);
+    assert!(
+        remembered
+            .why
+            .starts_with("radarr refused the credential earlier"),
+        "{}",
+        remembered.why
+    );
     assert_eq!(
         curator_gap("radarr", &Failure::Unavailable { service: service() }),
         Gap {

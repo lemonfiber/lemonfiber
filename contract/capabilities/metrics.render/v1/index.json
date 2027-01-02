@@ -3,7 +3,7 @@
   "files": [
     {
       "path": "metrics.render/v1/openapi.json",
-      "sha256": "cf9a2979042cd71610217ee2048be5e79c5f4b9af5c87b3da4c77fcc5a0adc43"
+      "sha256": "be55c127a75625e48d24570fdcd84ef8cf4310cbd19461249ecdebca5585bd44"
     },
     {
       "path": "metrics.render/v1/operations/dashboards.json",

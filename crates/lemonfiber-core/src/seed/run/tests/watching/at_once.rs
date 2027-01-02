@@ -136,7 +136,7 @@ fn one_a_call_silent_of(silent: &'static str) -> Arc<Fake> {
     let refused = Answer::served(
         500,
         crate::ports::http::PROBLEM,
-        r#"{"type":"refused","detail":"taken already"}"#,
+        r#"{"type":"refused","detail":"taken already","own_words":true}"#,
     );
     Fake::by_call(vec![
         (MONITORS, None, vec![Answer::reply(200, "[]")]),

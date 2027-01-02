@@ -54,7 +54,7 @@ fn unsupported() -> Answer {
     Answer::served(
         500,
         crate::ports::http::PROBLEM,
-        json!({ "type": "unsupported", "detail": "a replay grabs" }).to_string(),
+        json!({ "type": "unsupported", "detail": "a replay grabs", "own_words": true }).to_string(),
     )
 }
 

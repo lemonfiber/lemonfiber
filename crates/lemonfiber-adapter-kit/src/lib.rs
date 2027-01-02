@@ -15,17 +15,25 @@ pub mod credential;
 pub mod endpoint;
 pub mod exporting;
 mod gate;
+pub mod guarding;
+mod log;
 pub mod members;
 pub mod picture;
+mod presented;
 pub mod recounting;
 pub mod running;
 pub mod settings;
 pub mod shared;
+pub mod signing;
+mod spawning;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
+mod underway;
 pub mod web;
 
+pub use presented::presented;
 pub use running::run;
+pub use spawning::spawned;
 
 use std::collections::BTreeMap;
 use std::future::Future;
@@ -40,8 +48,8 @@ use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::Response;
 use axum::routing::{get, post};
 use lemonfiber_contract::adapter::{KEY_FILE, Statement, UPSTREAM_FILE, about_path, ready_path};
-use lemonfiber_contract::wire::{Answer, JSON, PROBLEM};
-use lemonfiber_contract::{Refusal, Served};
+use lemonfiber_contract::wire::{ACT, Answer, JSON, OPERATORS, PROBLEM};
+use lemonfiber_contract::{Refusal, Served, carrying};
 use tokio::net::TcpListener;
 
 /// Whether the upstream answers, as an adapter finds out.
@@ -58,6 +66,7 @@ pub struct Kit {
     gate: Option<PathBuf>,
     recounter: Option<recounting::Recounter>,
     routes: Router,
+    underway: underway::Underway,
 }
 
 impl Kit {
@@ -74,6 +83,7 @@ impl Kit {
             gate: None,
             recounter: None,
             routes: Router::new(),
+            underway: underway::Underway::default(),
         }
     }
 
@@ -159,7 +169,8 @@ pub fn key_in(configuration: &Path) -> std::io::Result<String> {
 /// directory: each of its parts by name.
 ///
 /// Read again on each call, because the core rewrites it when it rotates or moves that
-/// credential and the adapter never does.
+/// credential and the adapter never does. Each part but the account's name is left out of a
+/// refusal of the operation under way.
 ///
 /// # Errors
 ///
@@ -174,7 +185,10 @@ pub fn upstream_in(configuration: &Path) -> std::io::Result<BTreeMap<String, Str
     if written.len() as u64 > UPSTREAM_MOST {
         return Err(unreadable(UNREAD_TOO_LARGE));
     }
-    serde_json::from_slice(&written).map_err(|_| unreadable(UNREAD_NOT_STRINGS))
+    let parts: BTreeMap<String, String> =
+        serde_json::from_slice(&written).map_err(|_| unreadable(UNREAD_NOT_STRINGS))?;
+    presented::credential(&parts);
+    Ok(parts)
 }
 
 /// The most an upstream's credential may hold, in bytes.
@@ -264,10 +278,19 @@ async fn operation(
     headers: HeaderMap,
     body: Bytes,
 ) -> Response {
-    match gate::caller(&kit, &headers) {
+    let carries_a_secret = carrying::carries_a_secret(&capability, &operation);
+    let in_own_words = |refusal: Refusal| {
+        if carries_a_secret {
+            refusal.in_its_own_words()
+        } else {
+            refusal
+        }
+    };
+    let caller = gate::caller(&kit, &headers);
+    match caller {
         gate::Caller::Core => {}
         gate::Caller::Gate if gate::admits(&capability, &major, &operation) => {}
-        gate::Caller::Gate => return refused(&gate::disallowed(&operation)),
+        gate::Caller::Gate => return refused(&in_own_words(gate::disallowed(&operation))),
         gate::Caller::Nobody => return unkeyed(),
     }
     let Some(served) = kit
@@ -275,19 +298,51 @@ async fn operation(
         .iter()
         .find(|served| served.capability == capability && format!("v{}", served.major) == major)
     else {
-        return refused(&Refusal::unknown_operation(&operation));
+        return refused(&in_own_words(Refusal::unknown_operation(&operation)));
     };
     if let Some(withheld) = kit
         .statement
         .refusal(served.capability, served.major, &operation)
     {
-        return refused(&withheld);
+        return refused(&in_own_words(withheld));
     }
-    match served.dispatch(&operation, body.to_vec()).await {
+    let asked = underway::Asked {
+        capability: served.capability,
+        operation: &operation,
+        body: &body,
+    };
+    let is_the_operators = caller == gate::Caller::Core && carries_an_act(&headers);
+    let (serving, asking, sent) = (served.clone(), operation.clone(), body.to_vec());
+    let asked_with = body.clone();
+    let capability = served.capability;
+    let answering = async move {
+        let answer = async {
+            let answer = serving.dispatch(&asking, sent);
+            let answer = if carries_a_secret {
+                guarding::guarded(&asking, &asked_with, answer).await
+            } else {
+                presented::unrepeated(&asking, answer).await
+            };
+            answer.map_err(|refusal| guarding::noted(capability, &asking, refusal))
+        };
+        if is_the_operators {
+            signing::for_the_operator(answer).await
+        } else {
+            answer.await
+        }
+    };
+    match kit.underway.carried_out(asked, answering).await {
         Ok(Answer::Json(answer)) => answered(StatusCode::OK, Some(JSON), answer),
         Ok(Answer::Reset) => answered(StatusCode::RESET_CONTENT, None, Vec::new()),
-        Err(refusal) => refused(&refusal),
+        Err(refusal) => refused(&in_own_words(refusal)),
     }
+}
+
+/// Whether `headers` say that the request is for an act of the operator's.
+fn carries_an_act(headers: &HeaderMap) -> bool {
+    headers
+        .get(ACT)
+        .is_some_and(|value| value.as_bytes() == OPERATORS.as_bytes())
 }
 
 /// The key a request carries as its bearer, or nothing.

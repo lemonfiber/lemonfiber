@@ -3,7 +3,7 @@
   "files": [
     {
       "path": "indexer.search/v1/openapi.json",
-      "sha256": "5cfe1720c53fa1dcd177438898f645700ccfab41d5af8581bea9e3102936af21"
+      "sha256": "5aaccd2e9bda072b23b6ee41a19f4ea2be6b189d5821cbe2791742c651e99cc5"
     },
     {
       "path": "indexer.search/v1/operations/register_application.json",
@@ -43,7 +43,7 @@
     },
     {
       "path": "indexer.search/v1/operations/feeds.json",
-      "sha256": "8286b54979a4fc3278c69d14de999485080848cc540915b47c9187ccc0d042dc"
+      "sha256": "473a0e06e779fd3c91a8f3f08e74668e724274c717eaac2adc59b37491ce37b2"
     },
     {
       "path": "indexer.search/v1/operations/add_indexer.json",
