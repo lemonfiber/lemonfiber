@@ -230,6 +230,7 @@ pub const CLEARED: &[(&str, &str)] = &[
     ("subtitles.fetch", "languages"),
     ("subtitles.fetch", "missing"),
     ("subtitles.fetch", "placed"),
+    ("subtitles.fetch", "placements"),
     ("subtitles.fetch", "use_providers"),
     ("subtitles.fetch", "watching"),
     ("torrent.crossseed", "paths"),

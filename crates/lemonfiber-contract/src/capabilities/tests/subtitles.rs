@@ -65,6 +65,7 @@ async fn script<S: Subtitles + Finding>(finder: &S) -> Vec<String> {
                 })
                 .await
         ),
+        format!("{:?}", finder.placements().await),
         format!("{:?}", finder.flag(&flag).await),
         format!("{:?}", finder.forget(item).await),
     ]

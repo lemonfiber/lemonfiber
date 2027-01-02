@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use super::{Existing, moving, unresolvable};
+use super::{Existing, below_mount, moving, unresolvable};
 
 /// A path a service holds, with whether the host directory behind it is there.
 fn holding(service: &str, path: &str, present: bool) -> Existing {
@@ -84,4 +84,15 @@ fn a_name_that_merely_starts_with_the_mount_is_not_under_it() {
 #[test]
 fn a_stack_holding_no_library_path_has_nothing_to_refuse() {
     assert!(unresolvable(&moving(&[], Path::new("/srv/new"))).is_none());
+}
+
+#[test]
+fn only_a_path_of_plain_names_beneath_the_mount_lies_below_it() {
+    assert_eq!(
+        below_mount("/data/media/tv/Show.en.srt"),
+        Some(Path::new("media/tv/Show.en.srt"))
+    );
+    for outside in ["/data", "/config/x", "/data/../etc/passwd", "media/tv"] {
+        assert_eq!(below_mount(outside), None, "{outside}");
+    }
 }

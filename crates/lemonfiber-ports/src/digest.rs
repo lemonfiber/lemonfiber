@@ -8,7 +8,13 @@ use subtle::ConstantTimeEq as _;
 /// The SHA-256 of `value`, in lower-case hexadecimal.
 #[must_use]
 pub fn sha256(value: &str) -> String {
-    hex(ring::digest::digest(&ring::digest::SHA256, value.as_bytes()).as_ref())
+    sha256_of(value.as_bytes())
+}
+
+/// The SHA-256 of `bytes`, in lower-case hexadecimal.
+#[must_use]
+pub fn sha256_of(bytes: &[u8]) -> String {
+    hex(ring::digest::digest(&ring::digest::SHA256, bytes).as_ref())
 }
 
 /// Whether `offered` is `held`, in a time that depends on neither where the two differ

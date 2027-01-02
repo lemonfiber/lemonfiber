@@ -318,6 +318,12 @@ async fn a_finder_watching_nothing_holds_and_has_placed_nothing() {
             .await
             .is_ok_and(|placed| placed.is_empty())
     );
+    assert!(
+        WatchingNothing
+            .placements()
+            .await
+            .is_ok_and(|placed| placed.is_empty())
+    );
     assert!(matches!(
         WatchingNothing.flag(&flag).await,
         Ok(SubtitleFlagged::Unreplaced { why }) if why == subtitles::NOTHING_PLACED
