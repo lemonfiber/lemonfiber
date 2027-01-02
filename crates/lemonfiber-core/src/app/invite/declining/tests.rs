@@ -4,7 +4,7 @@ use std::sync::Arc;
 use lunarlight_token::Hash;
 
 use super::{Page, invitations};
-use crate::invitation::{Offer, Offers};
+use crate::invitation::{Offer, Offers, Stage};
 use crate::ports::service::Member;
 use crate::test_support::guards::{DECLINE, Decline, Serving};
 
@@ -41,7 +41,10 @@ fn offer(secret: Option<&str>) -> Offer {
         claim: secret.map(|secret| Hash::of(secret).hex()),
         sealed: secret.map(|_| sealed()),
         code: false,
-        unfinished: secret.is_none(),
+        stage: match secret {
+            Some(_) => Stage::Ready,
+            None => Stage::Unfinished,
+        },
         made: true,
     }
 }
@@ -64,7 +67,7 @@ fn the_invitations_hold_each_finished_offer_of_the_household() {
         member("11", "bo", true),
     ];
 
-    let held = invitations(&offers, &household);
+    let held = invitations(&offers, &household, true);
 
     let handed: Vec<_> = held
         .invitations
@@ -80,6 +83,55 @@ fn the_invitations_hold_each_finished_offer_of_the_household() {
             && !one.code
             && (one.issued, one.lapses) == (1_791_021_600, 1_791_194_400)
     }));
+}
+
+/// An offer 0.19.2 left open is handed over as one to keep, which no secret opens, where the
+/// service can be told to keep it and nobody chose a password since; and not where it would be
+/// removed or where nothing names it.
+#[test]
+fn an_offer_left_open_is_handed_over_only_as_one_to_keep() {
+    let open = |claim: Option<&str>| Offer {
+        stage: Stage::Open,
+        claim: claim.map(str::to_owned),
+        ..Offer::begun(crate::instant::Instant::from_seconds(1_791_021_600))
+    };
+    let offers: Offers = [
+        ("9", open(Some("d9"))),
+        ("10", open(Some("d10"))),
+        ("11", open(Some("d11"))),
+        ("12", open(None)),
+    ]
+    .map(|(id, offer)| (id.to_owned(), offer))
+    .into_iter()
+    .collect();
+    let mut untelling = member("10", "cy", true);
+    untelling.tells_password = false;
+    let household = [
+        member("9", "ana", false),
+        untelling,
+        member("11", "bo", true),
+        member("12", "ed", false),
+    ];
+
+    let handed = invitations(&offers, &household, true).invitations;
+
+    let told: Vec<_> = handed
+        .iter()
+        .map(|one| (one.token.as_str(), one.issued, one.lapses, one.keep))
+        .collect();
+    assert_eq!(
+        told,
+        [
+            ("d10", 1_791_021_600, 1_791_194_400, true),
+            ("d9", 1_791_021_900, 1_791_194_400, true),
+        ]
+    );
+    assert!(handed.iter().all(|one| one.sealed.is_empty() && !one.code));
+    assert!(
+        invitations(&offers, &household, false)
+            .invitations
+            .is_empty()
+    );
 }
 
 /// The minor of the service from which how a claimed account is told may be left out.
@@ -105,7 +157,7 @@ fn the_pinned_service_is_told_how_a_claimed_account_is_told() {
         speaks.is_some_and(|one| one.minor < UNTOLD_FROM),
         "the pinned decline takes invitations without `claimed`: stop handing it over"
     );
-    assert!(invitations(&Offers::default(), &[]).claimed.is_some());
+    assert!(invitations(&Offers::default(), &[], true).claimed.is_some());
 }
 
 #[test]
@@ -408,6 +460,7 @@ async fn handed_over(tag: &str, household: lemonfiber_fixtures::http::Answer) ->
         declining: service.clone(),
         address: String::new(),
         encrypted: false,
+        keeps: true,
     };
 
     let handed = super::handed_over(&ctx, server.as_ref(), &page, &member("9", "ana", false)).await;
@@ -439,4 +492,65 @@ async fn nothing_is_handed_over_where_the_household_cannot_be_read() {
     let handed = handed_over("unread", crate::test_support::media::refusing()).await;
 
     assert!(handed.is_empty(), "{handed:?}");
+}
+
+/// What carrying the offers `each` of ana's came to for a service that `keeps` accounts, the media
+/// server answering who is in the household with `household`, and whom the service was handed.
+async fn carried(
+    tag: &str,
+    stage: Stage,
+    keeps: bool,
+    household: lemonfiber_fixtures::http::Answer,
+) -> (Option<bool>, usize) {
+    use crate::test_support::media;
+    let scratch = lemonfiber_fixtures::scratch::Scratch::named(&format!("carried-over-{tag}"));
+    let _ = std::fs::create_dir_all(&scratch);
+    let routes = vec![(media::identity("household"), household)];
+    let ctx = media::reaching(
+        crate::test_support::a_context()
+            .settings(crate::config::Settings {
+                env_file: Some(scratch.join(".env")),
+                ..crate::config::Settings::default()
+            })
+            .build()
+            .with_http(lemonfiber_fixtures::http::Fake::by_path(routes)),
+    );
+    let ana = Offer {
+        stage,
+        ..offer(Some("ana-token"))
+    };
+    let offers = Offers::from_iter([("9".to_owned(), ana)]);
+    crate::app::record::keep_beside(&ctx, crate::invitation::RECORD, &offers);
+    let service = Decline::default();
+
+    let ending = super::Ending {
+        service: &service,
+        keeps,
+    };
+    let manifest = ctx.stack.checked_manifest(ctx.today());
+    let fillers = manifest.map(|manifest| crate::app::targets::fillers_here(&ctx, &manifest));
+    let Ok(fillers) = fillers else {
+        unreachable!("the stack shipped can be read")
+    };
+    let came_to = super::carried_over(&ctx, &fillers, ending).await;
+
+    let handed = service.invitations().map_or(0, |one| one.invitations.len());
+    (came_to, handed)
+}
+
+/// The service is handed an offer 0.19.2 left open without anybody being invited, where it can be
+/// told to keep the account; that the media server did not say who is in the household is said.
+#[tokio::test]
+async fn an_offer_left_open_is_carried_over_to_a_service_that_keeps_its_account() {
+    use crate::test_support::media;
+    let here = || media::answered(&[member("9", "ana", false)]);
+
+    let open = carried("open", Stage::Open, true, here()).await;
+    assert_eq!(open, (Some(true), 1));
+    let untold = carried("untold", Stage::Open, true, media::refusing()).await;
+    assert_eq!(untold, (Some(false), 0));
+    let removing = carried("removing", Stage::Open, false, here()).await;
+    assert_eq!(removing, (None, 0));
+    let ready = carried("ready", Stage::Ready, true, here()).await;
+    assert_eq!(ready, (None, 0));
 }

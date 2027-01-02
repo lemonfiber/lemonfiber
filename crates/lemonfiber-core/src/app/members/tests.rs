@@ -92,7 +92,7 @@ fn offered(tag: &str, lapses_in: i64) -> Ctx {
             claim: None,
             sealed: None,
             code: false,
-            unfinished: false,
+            stage: crate::invitation::Stage::Ready,
             made: true,
         },
     )]
@@ -205,6 +205,8 @@ fn only_a_password_chosen_to_the_end_makes_somebody_a_member() {
         (chosen(true), false, Stands::In),
         (chosen(true), true, Stands::In),
         (chosen(false), false, Stands::NotKnown),
+        (TakenUp::Undated, false, Stands::In),
+        (TakenUp::Late, true, Stands::RanOut),
         (TakenUp::No, false, Stands::OnlyInvited),
         (TakenUp::No, true, Stands::RanOut),
         (TakenUp::NotKnown, false, Stands::NotKnown),
@@ -221,7 +223,7 @@ async fn an_offer_that_was_cut_off_opens_nothing() {
     let context = offered("unfinished", 47);
     let mut offers = on_record(&context);
     if let Some(offer) = offers.get_mut("a7f3") {
-        offer.unfinished = true;
+        offer.stage = crate::invitation::Stage::Unfinished;
     }
     crate::app::record::keep_beside(&context, crate::invitation::RECORD, &offers);
     let member = crate::ports::service::Member {
@@ -263,7 +265,7 @@ async fn an_account_held_elsewhere_stands_as_its_service_says() {
         context = context.with_http(transport.clone());
         let offers = serde_json::json!({"a7f3": {
             "offered": context.hours_ago(49), "lapses": context.hours_ago(-lapses),
-            "unfinished": unfinished,
+            "stage": if unfinished { "unfinished" } else { "ready" },
         }});
         let at = crate::app::targets::beside_env(&context, crate::invitation::RECORD);
         assert!(at.is_some_and(|at| std::fs::write(at, media::on_offer(&offers)).is_ok()));

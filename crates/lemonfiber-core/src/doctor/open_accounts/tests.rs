@@ -126,7 +126,7 @@ async fn an_invited_account_of_which_it_is_not_known_is_not_sent_to_a_try() {
     let ctx = machine("invited", Some(&[account("1", None)]));
     let offered = ctx.hours_ago(2);
     let offer = Offer {
-        unfinished: false,
+        stage: crate::invitation::Stage::Ready,
         ..Offer::begun(offered)
     };
     crate::app::record::keep_beside(
@@ -241,7 +241,7 @@ async fn accounts_held_outside_the_stack_are_said_once_to_be_untold() {
 /// What to do about a record that cannot be read is what its problem says first, or to look at it.
 #[test]
 fn a_record_that_cannot_be_read_always_says_what_to_do() {
-    let mut problem = super::open(&account("1", Some(false)), "is open");
+    let mut problem = super::open(&account("1", Some(false)), "is open", None);
     let first = problem.remedies.first().map(|remedy| remedy.action.clone());
     assert_eq!(Some(super::what_to_do(&problem).action), first);
 

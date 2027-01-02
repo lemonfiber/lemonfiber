@@ -137,6 +137,26 @@ pub(crate) async fn take_back(
     taken
 }
 
+/// Take back the invitations 0.19.2 left open that ran out, as an offer and a reading of the
+/// household do, for a guard that runs while nobody does either. The media server is asked only
+/// where the record holds one that ran out.
+pub(crate) async fn overdue(ctx: &Ctx) {
+    let now = ctx.stamp();
+    let due = |offers: Offers| {
+        offers
+            .values()
+            .any(|offer| offer.is_open() && offer.lapses <= now)
+    };
+    if ctx.dry_run || !on_record(ctx).is_ok_and(due) {
+        return;
+    }
+    if let Some(server) = crate::app::members::household(ctx).await
+        && let Ok(held) = held(ctx, server.as_ref()).await
+    {
+        take_back(ctx, server.as_ref(), &held.spent).await;
+    }
+}
+
 /// File `name` under what became of it.
 fn filed(name: String, done: bool, gone: &mut Vec<String>, refused: &mut Vec<String>) {
     if done {

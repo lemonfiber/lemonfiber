@@ -11,6 +11,8 @@
 //! only an account this program offered is an invitation — and a second copy of that rule
 //! here would be one able to call an invitation standing that the next offer takes back.
 
+mod earlier;
+
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::accesses::judging::{Judged, Stand};
@@ -58,6 +60,16 @@ pub(super) async fn invitations(
     let removed = crate::app::invite::declining::removed_at_lapse(ctx, offers).await;
     close_taken_up(ctx, judged, offers, &removed);
     open.retain(|id| !declined.contains(id));
+    let over =
+        |id: &String| declined.contains(id) || spent.every().any(|gone| &gone.member.id == id);
+    findings.extend(earlier::told(
+        judged,
+        offers,
+        (&over, &|offer| {
+            crate::app::invite::declining::ends(ctx, offer)
+        }),
+        (&removed, ctx.stamp()),
+    ));
     findings.extend(
         accounts
             .iter()
@@ -74,6 +86,11 @@ pub(super) async fn invitations(
     let mut expired: BTreeSet<String> = spent.every().map(|gone| gone.member.id.clone()).collect();
     expired.extend(switched_off_at_lapse(accounts, offers, ctx.stamp()));
     expired.extend(removed.keys().cloned());
+    let late = judged
+        .stands
+        .iter()
+        .filter(|(_, stand)| **stand == Stand::Late);
+    expired.extend(late.map(|(id, _)| id.clone()));
     Invitations {
         expired,
         open,
