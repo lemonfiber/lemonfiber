@@ -18,7 +18,7 @@ mod stepping;
 
 pub use stating::Stated;
 use stating::{REFUSED, offered_and_refused};
-use stepping::{Shown, unshown_by_steps};
+use stepping::{Shown, undone_steps, unshown_by_steps};
 
 /// Where a plugin's conformance recordings sit, beneath its source.
 pub const RECORDINGS: &str = "conformance";
@@ -49,12 +49,6 @@ const OFFERED: &str = "did not answer unsupported, and the manifest says that a 
 /// Why an answer that an operation is not known is refused where the adapter declares a minor
 /// that holds it.
 const UNKNOWN: &str = "answered that it does not know an operation of the minor it declares";
-
-/// Why a step answered with a refusal is refused, where its operation is offered.
-const NOT_DONE: &str = "refused what the case has it do, which only an answer shows";
-
-/// The statuses an operation that was done is answered with.
-const SUCCEEDED: std::ops::Range<u16> = 200..300;
 
 /// What a recording's name ends with.
 const RECORDED_AS: &str = ".json";
@@ -213,6 +207,7 @@ pub async fn judged(root: &Path, speakers: &[Speaker], published: &[Capability])
     }
     let refused = offered_and_refused(&owed, &read);
     let shown: Vec<Shown> = read.iter().map(|one| one.shown.clone()).collect();
+    let undone = undone_steps(&owed, &read);
     let mut judged: Vec<Judged> = owed
         .iter()
         .zip(read)
@@ -231,6 +226,8 @@ pub async fn judged(root: &Path, speakers: &[Speaker], published: &[Capability])
                 read.verdict
             },
         })
+        .zip(undone)
+        .map(|(one, undone)| undone.of(one))
         .collect();
     for (at, fault) in unshown_by_steps(&owed, &shown) {
         if let Some(one) = judged.get_mut(at) {
@@ -466,12 +463,10 @@ fn answering(
 ) -> Read {
     let against = one.stated.against_an_answer().filter(|_| answers);
     faults.extend(against.map(str::to_owned));
-    let is_done = SUCCEEDED.contains(&response.status);
-    faults.extend((one.case.step && answers && !is_done).then_some(NOT_DONE.to_owned()));
     Read {
         verdict: verdict(faults),
         answers: Some(answers),
-        shown: Shown::of(one, response, answers && is_done),
+        shown: Shown::of(one, response, answers),
     }
 }
 
