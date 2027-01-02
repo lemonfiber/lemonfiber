@@ -10,7 +10,8 @@ use std::collections::BTreeMap;
 use std::future::Future;
 use std::sync::Mutex;
 
-use super::{FETCHED, Tries};
+use super::Tries;
+use super::passing::FETCHED;
 use crate::error::Problem;
 use crate::ports::Narrator;
 use crate::ports::process::Output;
@@ -119,23 +120,30 @@ where
         let Some(reason) = unfetched(&refused) else {
             return Err(refused);
         };
-        let limited = match tries.another(narrator, &said(image, &reason)).await {
+        let refusing = Output {
+            status: Some(1),
+            stdout: String::new(),
+            stderr: reason,
+        };
+        let limited = match tries.another(narrator, &naming(image, &refusing)).await {
             Ok(true) => continue,
             Ok(false) => None,
             Err(limited) => Some(*limited),
         };
+        if let Some(said) = tries.exhausted() {
+            narrator.say(&said).await;
+        }
         given_up.keep(image, tries.refused, limited);
         return Err(refused);
     }
 }
 
-/// `reason`, why the engine could not fetch `image`, as a command naming that image alone
-/// prints it.
-fn said(image: &str, reason: &str) -> Output {
+/// `output`, of what fetches `image` and nothing else, as a command naming that image prints
+/// it.
+pub(super) fn naming(image: &str, output: &Output) -> Output {
     Output {
-        status: Some(1),
-        stdout: format!("{FETCHED}{image}"),
-        stderr: reason.to_owned(),
+        stdout: format!("{FETCHED}{image}\n{}", output.stdout),
+        ..output.clone()
     }
 }
 

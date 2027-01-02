@@ -60,8 +60,11 @@ async fn an_install_whose_start_a_registry_keeps_timing_out_for_says_what_the_en
         Some("PLUGIN-9")
     );
     assert_eq!(
-        refused.and_then(|problem| problem.detail).as_deref(),
-        Some(unreached.trim())
+        refused.and_then(|problem| problem.detail),
+        Some(format!(
+            "{}\nlemonfiber tried 4 times to fetch an image pinned by its digest",
+            unreached.trim()
+        ))
     );
     assert_eq!(
         runner
@@ -99,8 +102,10 @@ async fn an_install_whose_start_a_registry_keeps_failing_to_resolve_says_what_th
         Some("PLUGIN-9")
     );
     assert_eq!(
-        refused.and_then(|problem| problem.detail).as_deref(),
-        Some(unresolved)
+        refused.and_then(|problem| problem.detail),
+        Some(format!(
+            "{unresolved}\nlemonfiber tried 4 times to fetch an image pinned by its digest"
+        ))
     );
     assert_eq!(
         runner

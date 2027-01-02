@@ -3,7 +3,7 @@
 //! written yet are fetched the same way, each by the reference it names.
 
 use crate::app::Ctx;
-use crate::app::engine::registry::{Unrun, ran};
+use crate::app::engine::registry::{Running, Unrun, ran, ran_of};
 use crate::app::engine::{fetching_refusal, fetching_refused, narrated};
 use crate::error::codes::stack::CONTAINER_NOT_RENEWED;
 use crate::error::{Problem, Remedy};
@@ -29,7 +29,7 @@ pub(crate) async fn fetched(
     }
     let services: Vec<String> = missing.into_iter().map(|(service, _)| service).collect();
     let command = super::super::handing::aimed(ctx, &services, &Action::Pull(services.clone()));
-    pulled(ctx, &services, &command)
+    pulled(ctx, &services, &command, None)
         .await
         .map_err(|refused| leaving(refused, going))
 }
@@ -50,26 +50,34 @@ pub(crate) async fn fetched_ahead(
     let runs = |service: &String| wanted.get(service)?.image.clone();
     for (service, image) in missing(ctx, services.iter(), runs).await {
         let mut command = ctx.settings.docker.command();
-        command.extend(["pull".to_owned(), image]);
-        pulled(ctx, &[service], &command).await?;
+        command.extend(["pull".to_owned(), image.clone()]);
+        pulled(ctx, &[service], &command, Some(&image)).await?;
     }
     Ok(())
 }
 
-/// Run `command`, which fetches the images of `services`, again while a registry refuses one
-/// for its rate limit.
+/// Run `command`, which fetches the images of `services`, or only `image` where it names one,
+/// again while a registry refuses one for its rate limit or one pinned by its digest could not
+/// be fetched.
 ///
 /// # Errors
 ///
 /// Where fetching is switched off, or they could not be fetched.
-async fn pulled(ctx: &Ctx, services: &[String], command: &[String]) -> Result<(), Box<Problem>> {
+async fn pulled(
+    ctx: &Ctx,
+    services: &[String],
+    command: &[String],
+    image: Option<&str>,
+) -> Result<(), Box<Problem>> {
     if fetching_refused(ctx, &Action::Pull(services.to_vec())) {
         return Err(Box::new(fetching_refusal()));
     }
-    let came_to = ran(ctx.narrator.as_ref(), &|| {
-        Box::pin(narrated(ctx, command, false))
-    })
-    .await;
+    let narrator = ctx.narrator.as_ref();
+    let running: &Running<'_> = &|| Box::pin(narrated(ctx, command, false));
+    let came_to = match image {
+        Some(image) => ran_of(narrator, image, running).await,
+        None => ran(narrator, running).await,
+    };
     let why = match came_to {
         Ok(output) if output.succeeded() => return Ok(()),
         Ok(refused) => refused.stderr.trim().to_owned(),
@@ -79,12 +87,12 @@ async fn pulled(ctx: &Ctx, services: &[String], command: &[String]) -> Result<()
     Err(Box::new(Problem::new(
         CONTAINER_NOT_RENEWED,
         format!(
-            "The images of {} could not be fetched, so nothing was started",
+            "The images of {} could not be fetched, so nothing was changed",
             services.join(", ")
         ),
-        "lemonfiber fetches each image a start needs before it takes away a container to create \
-         it again.",
-        Remedy::new("Put right what the registry said, then start again"),
+        "lemonfiber fetches each image a start or an update needs before it takes away or stops a \
+         container.",
+        Remedy::new("Put right what the registry said, then run the same command again"),
     )
     .with_detail(why)))
 }

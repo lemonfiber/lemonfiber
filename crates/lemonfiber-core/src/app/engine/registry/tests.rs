@@ -4,7 +4,8 @@ use std::time::Duration;
 use lemonfiber_fixtures::heard::Heard;
 use lemonfiber_fixtures::support::{Sequenced, refused, spoke};
 
-use super::{FETCHING, LONGEST, WAITS, cut_off, decides, pinned, ran, throttled};
+use super::passing::{cut_off, decides, pinned, throttled};
+use super::{FETCHING, LONGEST, WAITS, ran, ran_of};
 use crate::error::codes::life::PULL_THROTTLED;
 use crate::ports::process::{Output, Runner};
 
@@ -25,6 +26,9 @@ const RECORDED: [(&str, f64); 3] = [
         0.000_029_087,
     ),
 ];
+
+/// What is said where every try for an image failed to fetch it.
+const TRIED: &str = "lemonfiber tried 4 times to fetch an image pinned by its digest";
 
 /// The line the engine says the rate limit in, as the first recording has it.
 const LIMITED: &str = "error from registry: retry-after: 871.419µs, allowed: 44000/minute";
@@ -53,6 +57,18 @@ const REFERRED: &str = " Image lscr.io/linuxserver/lidarr@sha256:d5d36bde027db0f
 /// [`REFERRED`] for lidarr named by its tag, beside an adapter pinned by its digest: a tag is
 /// fetched through manifests named by their digests too.
 const REFERRED_TAG: &str = " Image ghcr.io/lemonfiber/lidarr-adapter@sha256:07e4b61872aced14a0a7a7eb6c700d56a71e02cb4c94316a40c3b753a4a4b1a3 Pulled \n Image lscr.io/linuxserver/lidarr:latest Pulling \n 154bf03a4dac Downloading 15.73MB\nfailed to do request: Get \"https://lscr.io/v2/linuxserver/lidarr/manifests/sha256-bfd89a0549ab9c8dd2e77725e31de7ef00474d565eb7fae49e2a8388614c39a7\": net/http: TLS handshake timeout";
+
+/// What a run of the substitutes workflow recorded during an install's start of radarr, pinned
+/// by its digest: every layer there, then the request for the referrers of a digest that timed
+/// out in its TLS handshake.
+const REFERRERS: &str = " Image lscr.io/linuxserver/radarr@sha256:07d984c203ea7f124d7382cf8155b3a84737f2d7877447259c9d20b69702d994 Pulling \n 1ff61ef1ead6 Pull complete 0B\nfailed to do request: Get \"https://lscr.io/v2/linuxserver/radarr/referrers/sha256:a76dc2e3af2e87824995f93005e873f9d0db500e649ec39779dd3b1902faa85d\": net/http: TLS handshake timeout";
+
+/// The image a run of the substitutes workflow fetched by a command of its own.
+const ALONE: &str = "docker.io/valkey/valkey@sha256:63acba13b60aa26caba528dd1db935fc635607daf043cd49f76162187059784c";
+
+/// What that command wrote where the registry's server failed the request for a layer: no line
+/// names the image as Compose names one.
+const LAYER_FAILED: &str = "docker.io/valkey/valkey@sha256:63acba13b60aa26caba528dd1db935fc635607daf043cd49f76162187059784c: Pulling from valkey/valkey\nunknown: failed to copy: httpReadSeeker: failed open: unexpected status from GET request to https://registry-1.docker.io/v2/valkey/valkey/blobs/sha256:cd29c206750d017aa918f55ea82385f76847b81e076f87585bd59d4bf4d962b7: 502 Bad Gateway";
 
 /// What a run of the substitutes workflow recorded during an install's start of emby, pinned
 /// by its digest: Compose naming the image as it pulled, then the registry's server failing
@@ -89,9 +105,29 @@ fn the_rate_limit_is_recognised_as_the_engine_wrote_it_with_the_wait_it_named() 
         throttled("error from registry: retry-after: soon"),
         Some(Duration::ZERO)
     );
+    for (said, seconds) in [
+        ("toomanyrequests: You have reached your pull rate limit", 0),
+        (
+            "error from registry: You have reached your unauthenticated pull rate limit. https://www.docker.com/increase-rate-limit",
+            0,
+        ),
+        (
+            "failed to copy: httpReadSeeker: failed open: unexpected status from GET request to https://ghcr.io/v2/hotio/base/blobs/sha256:9e1d: 429 Too Many Requests",
+            0,
+        ),
+        (
+            "toomanyrequests: retry-after: 45s, allowed: 44000/minute",
+            45,
+        ),
+    ] {
+        assert_eq!(
+            throttled(said),
+            Some(Duration::from_secs(seconds)),
+            "{said}"
+        );
+    }
     for other in [
         "error from registry: manifest unknown",
-        "toomanyrequests: You have reached your pull rate limit",
         "Error response from daemon: Get \"https://ghcr.io/v2/\": net/http: TLS handshake timeout",
         "",
     ] {
@@ -118,6 +154,7 @@ fn an_image_pinned_by_its_digest_is_recognised_where_the_engine_could_not_resolv
 fn an_image_pinned_by_its_digest_is_recognised_where_a_request_for_its_manifest_failed() {
     assert!(pinned(UNREACHED));
     assert!(pinned(REFERRED));
+    assert!(pinned(REFERRERS));
     assert!(pinned(&format!(
         " Image lscr.io/linuxserver/radarr@sha256:77dff080a4596fc5d13ed3af0753aa34747d7b600b8d7b831b6f5bb9e1cbeb9b Pulling \n{UNREACHED_DAEMON}"
     )));
@@ -188,6 +225,96 @@ fn a_layer_cut_off_is_recognised_however_the_connection_or_the_registry_ended_it
     assert!(cut_off(&format!(
         "Unable to find image 'nginx@sha256:0d17b565c37b' locally\nfailed to copy: {RESET}"
     )));
+}
+
+#[test]
+fn a_request_that_faltered_is_recognised_wherever_it_was_addressed() {
+    let token = "failed to copy: httpReadSeeker: failed open: failed to authorize: failed to fetch anonymous token: Get \"https://auth.docker.io/token?service=registry.docker.io\": ";
+    let daemon = "Error response from daemon: Get \"https://registry-1.docker.io/v2/\": ";
+    for why in [
+        "net/http: TLS handshake timeout",
+        "dial tcp 203.0.113.7:443: i/o timeout",
+        "context deadline exceeded (Client.Timeout exceeded while awaiting headers)",
+        "context deadline exceeded",
+        "dial tcp 203.0.113.7:443: connect: connection timed out",
+        "read tcp 10.0.0.2:39678->203.0.113.7:443: read: connection reset by peer",
+        "dial tcp 203.0.113.7:443: connect: connection refused",
+        "unexpected EOF",
+        "EOF",
+        "dial tcp: lookup auth.docker.io: Temporary failure in name resolution",
+        "dial tcp: lookup auth.docker.io on 127.0.0.53:53: server misbehaving",
+    ] {
+        for before in [token, daemon] {
+            let said = CUT_OFF.replace(
+                &format!("failed to copy: {RESET}"),
+                &format!("{before}{why}"),
+            );
+            assert!(cut_off(&said), "{said}");
+            assert!(said.lines().last().is_some_and(decides), "{said}");
+            assert!(
+                !cut_off(&said.replace("@sha256:55839f", ":55839f")),
+                "{said}"
+            );
+        }
+    }
+    for status in [500, 502, 503, 504] {
+        for said in [
+            format!(
+                "unexpected status from GET request to https://auth.docker.io/token: {status} No"
+            ),
+            format!("unexpected status code {LAYER}: {status} No"),
+            format!("Error response from daemon: received unexpected HTTP status: {status} No"),
+        ] {
+            let said = CUT_OFF.replace(&format!("failed to copy: {RESET}"), &said);
+            assert!(cut_off(&said), "{said}");
+            assert!(said.lines().last().is_some_and(decides), "{said}");
+            assert!(
+                !cut_off(&said.replace(&status.to_string(), "401")),
+                "{said}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_request_refused_for_good_is_not_recognised() {
+    for why in [
+        "Get \"https://registry-1.docker.io/v2/\": x509: certificate signed by unknown authority",
+        "Get \"https://registry-1.docker.io/v2/\": dial tcp: lookup registry-1.docker.io: no such host",
+        "Get \"https://registry-1.docker.io/v2/",
+        "pull access denied for valkey/valkey, repository does not exist or may require 'docker login'",
+        "manifest for valkey/valkey not found: manifest unknown: manifest unknown",
+        "failed to register layer: write /usr/lib/x: no space left on device",
+        "signature verification failed",
+        "dependency failed to start: read tcp: connection reset by peer",
+    ] {
+        let said = CUT_OFF.replace(&format!("failed to copy: {RESET}"), why);
+        assert!(!cut_off(&said) && !pinned(&said), "{said}");
+        assert_eq!(throttled(&said), None, "{said}");
+    }
+}
+
+/// An image the core hands the engine alone is fetched again where the engine's own words name
+/// none as it is fetched, and not where the core names it by its tag.
+#[tokio::test(start_paused = true)]
+async fn an_image_fetched_by_a_command_of_its_own_is_tried_again_by_the_reference_it_was_given() {
+    let tagged = "docker.io/valkey/valkey:9";
+    let daemon = "Error response from daemon: Get \"https://registry-1.docker.io/v2/\": net/http: TLS handshake timeout";
+    for (image, said, runs) in [
+        (ALONE, LAYER_FAILED, 2),
+        (ALONE, daemon, 2),
+        (ALONE, "manifest unknown", 1),
+        (tagged, daemon, 1),
+    ] {
+        let runner = Sequenced::answering(vec![Ok(refused(said)), Ok(spoke(""))]);
+        let heard = Heard::default();
+
+        let output = ran_of(&heard, image, &|| runner.run(&[])).await;
+
+        assert_eq!(runner.seen().len(), runs, "{image}: {said}");
+        assert_eq!(heard.said().len(), runs - 1, "{:?}", heard.said());
+        assert_eq!(output.is_ok_and(|output| output.succeeded()), runs == 2);
+    }
 }
 
 #[test]
@@ -418,9 +545,41 @@ async fn a_digest_still_unresolved_after_every_try_is_what_the_command_came_to()
     let output = output.ok();
     assert_eq!(output.as_ref().map(Output::succeeded), Some(false));
     assert_eq!(
+        output.map(|output| output.stderr),
+        Some(format!("{UNRESOLVED}\n{TRIED}")),
+        "the engine's own account is what is handed back, with how often it was tried"
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn how_often_an_image_was_tried_is_said_where_the_engine_gave_its_account() {
+    let printed = Output {
+        status: Some(1),
+        stdout: format!("{UNRESOLVED}\n"),
+        stderr: "\n".to_owned(),
+    };
+    let runner = Sequenced::answering((0..4).map(|_| Ok(printed.clone())).collect());
+
+    let output = ran(&Heard::default(), &|| runner.run(&[])).await.ok();
+
+    assert_eq!(
+        output.map(|output| (output.stdout, output.stderr)),
+        Some((format!("{UNRESOLVED}\n{TRIED}"), "\n".to_owned()))
+    );
+}
+
+/// A last try that fails for something else than the image is not one that failed to fetch it.
+#[tokio::test(start_paused = true)]
+async fn a_last_try_refused_for_good_is_handed_back_as_the_engine_answered_it() {
+    let mut answers: Vec<_> = (0..3).map(|_| Ok(refused(UNRESOLVED))).collect();
+    answers.push(Ok(refused("no space left on device")));
+    let runner = Sequenced::answering(answers);
+
+    let output = ran(&Heard::default(), &|| runner.run(&[])).await.ok();
+
+    assert_eq!(
         output.map(|output| output.stderr).as_deref(),
-        Some(UNRESOLVED),
-        "the engine's own account is what is handed back"
+        Some("no space left on device")
     );
 }
 
