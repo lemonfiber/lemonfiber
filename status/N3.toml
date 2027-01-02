@@ -2,5 +2,5 @@
 # status_check.py and the release gate.
 
 requirement = [
-  { id = "N3-R10", state = "done", evidence = ["crates/lemonfiber-api/src/faulted.rs", "crates/lemonfiber-api/src/faulted/tests/answered.rs::a_fault_inside_any_answer_is_told_to_the_operator", "crates/lemonfiber-api/src/faulted/tests/answered.rs::an_answer_holding_a_fault_clears_nothing"] },
+  { id = "N3-R10", state = "partial", evidence = ["crates/lemonfiber-api/src/faulted.rs", "crates/lemonfiber-api/src/faulted/tests/answered.rs::a_fault_inside_any_answer_is_told_to_the_operator", "crates/lemonfiber-api/src/faulted/tests/answered.rs::an_answer_holding_a_fault_clears_nothing"] },
 ]
