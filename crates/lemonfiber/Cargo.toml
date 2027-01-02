@@ -101,7 +101,7 @@ serde = { workspace = true }
 base64 = { workspace = true }
 # A household member's request in a live arm, sent through the web API as a member's
 # program sends it.
-lemonfiber-sdk = { git = "https://github.com/lemonfiber/sdk-rust", rev = "92bc56f630faf81cfe314882bacbd5e3568fffc3" }
+lemonfiber-sdk = { git = "https://github.com/lemonfiber/sdk-rust", rev = "aaa432cbe5e52f50cae76107946223c6d939312a" }
 # Reading the NAS templates, which are Compose files, so what each one runs and mounts
 # is checked as a document rather than matched as text. Already in the tree via the
 # core's reading of the stack.
