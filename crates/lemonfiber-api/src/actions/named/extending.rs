@@ -59,6 +59,7 @@ pub(super) fn asked_for(action: &str, given: Arguments) -> Result<Command, Refus
         approved,
         declined,
         inputs,
+        leave_volumes,
         ..
     } = given;
     let needs = |argument: &str| Refused::Missing {
@@ -131,6 +132,7 @@ pub(super) fn asked_for(action: &str, given: Arguments) -> Result<Command, Refus
         _ => Asked::Remove {
             plugin: plugin.ok_or_else(|| needs("plugin"))?,
             consent,
+            leaves_volumes: leave_volumes.is_left(),
         },
     };
     Ok(Command::Plugins(asked))

@@ -6,9 +6,27 @@
       ],
       "required": true
     },
+    "index": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
     "ro": {
       "type": [
         "boolean"
+      ],
+      "required": false
+    },
+    "spared": {
+      "type": [
+        "boolean"
+      ],
+      "required": false
+    },
+    "state": {
+      "type": [
+        "null|string"
       ],
       "required": false
     },

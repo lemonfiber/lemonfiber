@@ -677,6 +677,7 @@ async fn an_act_whose_routes_did_not_follow_answers_with_them_and_holds() {
     assert_eq!(steps, ["The proxy's routes"]);
 
     let removing = |agreement: Option<String>| crate::app::plugins::Asked::Remove {
+        leaves_volumes: false,
         plugin: "comics".to_owned(),
         consent: crate::app::plugins::Consent {
             agreement,

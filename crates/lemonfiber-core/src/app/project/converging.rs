@@ -29,7 +29,7 @@ use std::path::Path;
 use lemonfiber_ports::docker::{Container, ENTRY_LABEL, Endpoint, Joining, Lifecycle};
 
 use super::super::Ctx;
-use super::handing::{obeyed, recreated};
+use super::handing::recreated;
 use crate::error::Problem;
 use crate::ports::digest::sha256;
 
@@ -38,14 +38,20 @@ mod fetching;
 mod imaged;
 mod inside;
 mod severed;
+mod staying;
+mod taking_away;
 pub(crate) use again::{Act, restarted_by};
 pub(super) use fetching::fetched;
 pub(crate) use fetching::fetched_ahead;
 pub(crate) use imaged::images_of;
 pub(super) use inside::{Placing, placed_inside};
-pub(crate) use inside::{running_with_insiders, with_running_insiders};
-pub(super) use severed::unasked;
+pub(crate) use inside::{insiders_carried, running_with_insiders, with_running_insiders};
 pub(crate) use severed::{created_anew, let_go, loose};
+pub(super) use severed::{stopped, unasked};
+use staying::carried;
+pub(super) use staying::movable;
+pub(crate) use staying::without;
+pub(super) use taking_away::taken_away;
 
 /// What the project as written wants of one service.
 #[derive(Debug, Default)]
@@ -100,26 +106,42 @@ pub(crate) async fn renewed(
     removing: impl FnOnce(Vec<String>) -> Vec<String>,
 ) -> Result<(), Box<Problem>> {
     let Converged {
-        gone,
-        unreached,
-        rebuilt,
+        mut gone,
+        mut unreached,
+        mut rebuilt,
     } = converged(ctx, scope, displaced).await;
     let going = [gone.as_slice(), unreached.as_slice()].concat();
-    if going.is_empty() {
+    if !going.is_empty() {
+        fetched(ctx, &going, scope).await?;
+    }
+    let starting: Vec<String> = reached(&read(ctx), scope)
+        .into_iter()
+        .map(str::to_owned)
+        .collect();
+    let staying = carried(ctx, &going, &starting).await;
+    for services in [&mut gone, &mut unreached, &mut rebuilt] {
+        services.retain(|service| !staying.contains(service));
+    }
+    if gone.is_empty() && unreached.is_empty() {
         return Ok(());
     }
-    fetched(ctx, &going, scope).await?;
     for guard in &rebuilt {
         ctx.narrator.say(&rebuilding(guard)).await;
     }
     severed::said(ctx, &gone).await;
     if !gone.is_empty() {
-        obeyed(ctx, &gone, &removing(gone.clone())).await?;
+        taken_away(ctx, &gone, removing).await?;
     }
     if unreached.is_empty() {
         return Ok(());
     }
     recreated(ctx, &unreached).await
+}
+
+/// The digest the project as written gives each service it declares.
+pub(super) fn digests(ctx: &Ctx) -> BTreeMap<String, String> {
+    let wanted = read(ctx).into_iter();
+    wanted.map(|(service, one)| (service, one.digest)).collect()
 }
 
 /// What is said of `guard`, created again to join a network.
@@ -198,6 +220,7 @@ async fn converged(ctx: &Ctx, scope: &[String], displaced: &[String]) -> Converg
             || displaced.contains(&container.service)
             || cut_off
             || (within && moved(ctx, container, one).await)
+            || (within && severed::unhoused(container, &containers))
             || (within && severed::severed(ctx, container, networks.as_deref()).await);
         let kept = !(within && stale) && joined(ctx, container, one, &owned).await;
         if within && !kept {

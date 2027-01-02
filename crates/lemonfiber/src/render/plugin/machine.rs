@@ -136,6 +136,7 @@ pub(crate) fn installs(report: &Installs) -> Lines {
     } else {
         lines.put(shelf(report.installed.len()));
     }
+    lines.extend(crate::render::carrying::said(&report.carried_over));
     lines.extend(crate::render::overlay::unvetted(report.unvetted.as_ref()));
     lines.extend(crate::render::moving::guards(&report.guards));
     lines.extend(crate::render::left_over::watched(report.watched.as_deref()));

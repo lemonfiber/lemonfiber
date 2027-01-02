@@ -99,6 +99,7 @@ fn stopping_named_services_is_the_same_stop() {
 #[test]
 fn removing_or_updating_a_plugin_takes_something_away_and_installing_one_does_not() {
     let removing = Command::Plugins(Asked::Remove {
+        leaves_volumes: false,
         plugin: "kiosk".to_owned(),
         consent: crate::app::plugins::Consent::default(),
     });

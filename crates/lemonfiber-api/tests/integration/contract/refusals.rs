@@ -49,7 +49,7 @@ fn a_claim_that_collects_nothing_is_listed_as_unauthorised() {
 /// running outside its fence, one left behind on a network that went, one that does not stay
 /// up or whose own check fails, a container left of a service nothing declares and what a
 /// restore moved out of the way are each said inside a diagnosis rather than refusing one.
-const ANSWERED_ELSEWHERE: [Code; 18] = [
+const ANSWERED_ELSEWHERE: [Code; 19] = [
     quota::NOTHING_AGREED,
     quota::TOO_SOON,
     plugin::CONTRIBUTED_FAILED,
@@ -66,6 +66,7 @@ const ANSWERED_ELSEWHERE: [Code; 18] = [
     stack::SERVICE_DOWN,
     stack::SERVICE_UNWELL,
     restore::SET_ASIDE_KEPT,
+    stack::SERVICE_LEFT_OUT,
     serve::CORE_UNREACHED,
     notify::ALERTS_WAITING,
 ];

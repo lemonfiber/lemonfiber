@@ -6,15 +6,15 @@ use super::lock::{Claim, lockfile};
 use crate::app::Ctx;
 use crate::ports::filesystem::Fault;
 
-/// Remove each of `trees`, for an operation that holds the stack, leaving `kept` where one
-/// is named: the tree the stack's lock lies in after every other, and the lock after
+/// Remove each of `trees`, for an operation that holds the stack, leaving each of
+/// `kept`: the tree the stack's lock lies in after every other, and the lock after
 /// everything beside it, so no other run finds the stack free while a part of what is going
 /// still stands.
 pub(crate) async fn erased(
     ctx: &Ctx,
     _claim: &Claim,
     mut trees: Vec<PathBuf>,
-    kept: Option<&Path>,
+    kept: &[PathBuf],
 ) -> Vec<(PathBuf, Result<(), Fault>)> {
     let lock = lockfile(ctx).unwrap_or_default();
     trees.sort_by_key(|tree| lock.starts_with(tree));
@@ -27,22 +27,23 @@ pub(crate) async fn erased(
 }
 
 /// Remove `tree` but for `kept`, and `lock` last where it lies in it.
-async fn went(ctx: &Ctx, tree: &Path, lock: &Path, kept: Option<&Path>) -> Result<(), Fault> {
+async fn went(ctx: &Ctx, tree: &Path, lock: &Path, kept: &[PathBuf]) -> Result<(), Fault> {
     let eraser = &ctx.seams.eraser;
-    let kept = kept.filter(|kept| kept.starts_with(tree));
-    let locked = lock.starts_with(tree);
-    let leaving: Vec<PathBuf> = kept
-        .into_iter()
-        .chain(locked.then_some(lock))
-        .map(Path::to_path_buf)
+    let kept: Vec<PathBuf> = kept
+        .iter()
+        .filter(|kept| kept.starts_with(tree))
+        .cloned()
         .collect();
+    let locked = lock.starts_with(tree);
+    let mut leaving = kept.clone();
+    leaving.extend(locked.then(|| lock.to_path_buf()));
     if !leaving.is_empty() {
         eraser.erase_leaving(tree, &leaving).await?;
     }
     if locked {
         eraser.erase(lock).await?;
     }
-    if kept.is_none() {
+    if kept.is_empty() {
         eraser.erase(tree).await?;
     }
     Ok(())

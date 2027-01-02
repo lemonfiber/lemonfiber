@@ -17,6 +17,7 @@ mod alerts;
 mod archive;
 mod bandwidth;
 mod booted;
+mod carrying;
 mod catalogue;
 mod changelog;
 mod clients;

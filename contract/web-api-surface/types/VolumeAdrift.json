@@ -1,0 +1,29 @@
+{
+  "fields": {
+    "bytes": {
+      "type": [
+        "integer/uint64"
+      ],
+      "required": true
+    },
+    "empty": {
+      "type": [
+        "array[string]"
+      ],
+      "required": true
+    },
+    "files": {
+      "type": [
+        "integer/uint"
+      ],
+      "required": true
+    },
+    "volume": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

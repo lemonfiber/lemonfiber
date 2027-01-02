@@ -519,6 +519,18 @@
         }
       },
       {
+        "category": "services",
+        "check": "services.left-out",
+        "origin": {
+          "origin": "bundled"
+        },
+        "title": "Services the last start left out or as they were",
+        "verdict": {
+          "note": null,
+          "outcome": "pass"
+        }
+      },
+      {
         "category": "credentials",
         "check": "credentials.withheld",
         "origin": {

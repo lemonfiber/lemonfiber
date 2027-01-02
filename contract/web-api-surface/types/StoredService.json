@@ -11,6 +11,12 @@
         "string"
       ],
       "required": true
+    },
+    "spared": {
+      "type": [
+        "array[ref:SparedDirectory]"
+      ],
+      "required": false
     }
   },
   "variants": []

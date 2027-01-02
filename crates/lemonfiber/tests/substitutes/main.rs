@@ -555,6 +555,11 @@ fn a_stack_the_last_release_set_up_moves_behind_its_fences_under_this_build() {
     let Some(release) = std::env::var_os(live::upgrading::RELEASE) else {
         return;
     };
+    let housed = std::env::var_os(live::upgrading::housed::HOUSED);
+    if housed.is_some_and(|housed| !housed.is_empty()) {
+        live::upgrading::housed::run(Path::new(&release), &scratch("housed"));
+        return;
+    }
     live::upgrading::run(Path::new(&release), &scratch("upgrade"));
 }
 

@@ -208,6 +208,7 @@ pub(crate) fn a_plugin_act(plugin: &str, landed: bool) -> crate::plugin::Install
         unsettled: Vec::new(),
         watched: None,
         unproxied: false,
+        carried_over: crate::model::CarriedOver::default(),
     }
 }
 

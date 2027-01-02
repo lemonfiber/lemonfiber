@@ -29,6 +29,7 @@ pub(super) fn updated(one: &Update) -> Lines {
     // a removal and an install, which carries its own heading in the right tense.
     lines.spaced(format!("    The version it replaces, {}:", one.from));
     lines.extend(super::reversal(&one.went_back));
+    lines.extend(crate::render::carrying::said(&one.carried_over));
     lines.spaced(format!("    The version it puts on, {}:", one.to));
     lines.extend(super::contesting(
         &one.install.contests,

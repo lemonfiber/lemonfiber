@@ -268,6 +268,10 @@ pub struct LifecycleReport {
     /// words naming it. Empty for every other action.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub unrendered: Vec<String>,
+    /// What was done with the files services kept in volumes nobody named, before their
+    /// containers were taken away. Absent where there were none, and on a rehearsal.
+    #[serde(default, skip_serializing_if = "crate::model::CarriedOver::is_empty")]
+    pub carried_over: crate::model::CarriedOver,
     /// What first starting each service it started that the stack held back, or that was
     /// owed a proof, came to: each claim, each part it could not claim and stopped again,
     /// under `unclaimed`, and each owed proof. Absent where it first started none.

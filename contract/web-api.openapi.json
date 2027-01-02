@@ -2915,6 +2915,127 @@
         ],
         "type": "object"
       },
+      "CarriedOver": {
+        "description": "What an act that takes containers away, or a start, did with the files services kept in\nvolumes nobody named.",
+        "properties": {
+          "adrift": {
+            "description": "Each volume with files no container has, where a directory people put things in is\nempty yet. Whose it was nothing says.",
+            "items": {
+              "$ref": "#/components/schemas/VolumeAdrift"
+            },
+            "type": "array"
+          },
+          "carried": {
+            "description": "Each volume whose files were carried into a directory of the service's own.",
+            "items": {
+              "$ref": "#/components/schemas/CarriedVolume"
+            },
+            "type": "array"
+          },
+          "left": {
+            "description": "Each volume whose files stay in it, as the operator said, with a directory they can be\ncopied to.",
+            "items": {
+              "$ref": "#/components/schemas/VolumeOutside"
+            },
+            "type": "array"
+          },
+          "left_out": {
+            "description": "Each service a start did not start, or left running without its change, and what it\nwaits for.",
+            "items": {
+              "$ref": "#/components/schemas/ServiceLeftOut"
+            },
+            "type": "array"
+          },
+          "lost": {
+            "description": "Each volume on record that the engine keeps no longer.",
+            "items": {
+              "$ref": "#/components/schemas/VolumeOutside"
+            },
+            "type": "array"
+          },
+          "outside": {
+            "description": "Each volume whose files were not carried over because their place holds others.",
+            "items": {
+              "$ref": "#/components/schemas/VolumeOutside"
+            },
+            "type": "array"
+          },
+          "unasked": {
+            "description": "Whether the engine could not be reached to say which volumes there are.",
+            "type": "boolean"
+          },
+          "uncarried": {
+            "description": "Each service whose files could not be carried over, left as it was.",
+            "items": {
+              "$ref": "#/components/schemas/UncarriedService"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "CarriedVolume": {
+        "description": "A volume whose files were carried over. The volume still holds them too.",
+        "properties": {
+          "aside": {
+            "description": "Where an earlier copy was set aside, where the service went on in the volume after it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "bytes": {
+            "description": "The bytes they hold.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "files": {
+            "description": "How many files there are.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "lacks": {
+            "description": "The file the service finds the others by, where it is not among them: it does not list\nthem then.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "links": {
+            "description": "Each link in the volume, which was left out, by its path in it.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "service": {
+            "description": "The service they are of.",
+            "type": "string"
+          },
+          "to": {
+            "description": "The directory they are in now.",
+            "type": "string"
+          },
+          "unread": {
+            "description": "Whether the version that is to run mounts nothing from there, so it does not read them.",
+            "type": "boolean"
+          },
+          "volume": {
+            "description": "The volume, by the engine's name.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "service",
+          "volume",
+          "to",
+          "files",
+          "bytes"
+        ],
+        "type": "object"
+      },
       "CarryingReport": {
         "description": "What adopting one existing service would come to.",
         "properties": {
@@ -6668,6 +6789,11 @@
           {
             "const": "not-reached",
             "description": "The run halted before reaching it, so it is standing where it was.",
+            "type": "string"
+          },
+          {
+            "const": "left-as-it-was",
+            "description": "It kept the container it had, since that one could not go yet: it, or one that runs\ninside its network, keeps files that could not be copied out first.",
             "type": "string"
           }
         ]
@@ -10583,6 +10709,10 @@
           "action": {
             "description": "The Compose subcommand that was run.",
             "type": "string"
+          },
+          "carried_over": {
+            "$ref": "#/components/schemas/CarriedOver",
+            "description": "What was done with the files services kept in volumes nobody named, before their\ncontainers were taken away. Absent where there were none, and on a rehearsal."
           },
           "claimed": {
             "description": "Each claim it asked, as a seed reports one: a part somebody else holds reads as\nrefused and was left running. On a rehearsal, each claim it would ask.",
@@ -16366,6 +16496,10 @@
               "null"
             ]
           },
+          "carried_over": {
+            "$ref": "#/components/schemas/CarriedOver",
+            "description": "What was done with the files that services running in the network of the plugin's kept in\nvolumes nobody named, and each service the act left as it was or did not start for that.\nNeither undoes the act. Absent where there were none."
+          },
           "demand": {
             "anyOf": [
               {
@@ -17286,6 +17420,10 @@
       "PluginRemoval": {
         "description": "What taking a plugin off the machine came to, or would come to.",
         "properties": {
+          "carried_over": {
+            "$ref": "#/components/schemas/CarriedOver",
+            "description": "What was done with the files its services kept in volumes nobody named, before their\ncontainers were taken off. Absent where there were none, and on a reading."
+          },
           "ended": {
             "description": "Every grant the removal ends, or would end: the plugin's own, and each another\nplugin holds of a credential of one of its services; each says the plugin may still\nhold the credential.",
             "items": {
@@ -17314,6 +17452,13 @@
           "removed": {
             "description": "Whether the record of what is installed was written without it.\n\nFalse on a rehearsal and on a run that got as far as putting the files back and\nno further, which are two different machines and are told apart by what the\nreversal says rather than by a second flag here.",
             "type": "boolean"
+          },
+          "spared": {
+            "description": "Each directory of its services people put things in, which stays.",
+            "items": {
+              "$ref": "#/components/schemas/SparedDirectory"
+            },
+            "type": "array"
           },
           "went_back": {
             "$ref": "#/components/schemas/UndoReversal",
@@ -17980,6 +18125,10 @@
       "PluginUpdate": {
         "description": "What updating a plugin came to, or would come to, as one account.\n\n**One account, because it is one operation.** An update is the version installed\ngoing back and another coming on, and a report that gave those as a removal and an\ninstall side by side would invite reading them as two things that might each have\nhappened. What an operator has to be able to read off this is which version the\nmachine is on, and there are exactly two answers: the new one, where\n`install.recorded` is true, or the one it replaced, which `restored` says the state\nof.",
         "properties": {
+          "carried_over": {
+            "$ref": "#/components/schemas/CarriedOver",
+            "description": "What was done with the files its services kept in volumes nobody named, before their\ncontainers were taken off. Absent where there were none, and on a reading."
+          },
           "from": {
             "description": "The version the record named before this run, with what it runs where `to` carries\nthe same number.",
             "type": "string"
@@ -22746,6 +22895,29 @@
         ],
         "type": "object"
       },
+      "ServiceLeftOut": {
+        "description": "A service a start refused, or left out for one it refused.",
+        "properties": {
+          "runs_on": {
+            "description": "Whether it keeps the container it has, running or not, so that what changed for it is\nnot in.",
+            "type": "boolean"
+          },
+          "service": {
+            "description": "The service.",
+            "type": "string"
+          },
+          "wants": {
+            "$ref": "#/components/schemas/Wanted",
+            "description": "What it waits for."
+          }
+        },
+        "required": [
+          "service",
+          "runs_on",
+          "wants"
+        ],
+        "type": "object"
+      },
       "ServiceMetrics": {
         "additionalProperties": false,
         "description": "The exporter a service is scraped through.",
@@ -22784,10 +22956,28 @@
             "description": "The relative path inside the mount tree.",
             "type": "string"
           },
+          "index": {
+            "description": "The file in it the service finds the others by, by its path in it: without that file it\ndoes not list what is there.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "ro": {
             "default": false,
             "description": "Whether it is mounted read-only.",
             "type": "boolean"
+          },
+          "spared": {
+            "description": "Whether what people put into the service lies there, rather than the service's own\nstate: no undo, update that fails, or removal of the plugin takes or replaces it.",
+            "type": "boolean"
+          },
+          "state": {
+            "description": "What the service keeps there that only makes sense together with its version, in one line\nfor people: it goes back with the version on an undo.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "to": {
             "description": "The absolute path inside the container.",
@@ -24621,6 +24811,46 @@
         ],
         "type": "object"
       },
+      "SparedDirectory": {
+        "description": "A directory people put things in, which what takes everything beside it away leaves.",
+        "properties": {
+          "aside": {
+            "description": "Whether its files were put aside since others took their place.",
+            "type": "boolean"
+          },
+          "at": {
+            "description": "Where it is.",
+            "type": "string"
+          },
+          "bytes": {
+            "description": "The bytes they hold.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "files": {
+            "description": "How many files it holds.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "service": {
+            "description": "The service it is of.",
+            "type": "string"
+          },
+          "unread": {
+            "description": "Whether it could not be looked into, so that neither is known.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "service",
+          "at",
+          "files",
+          "bytes"
+        ],
+        "type": "object"
+      },
       "StackEdit": {
         "description": "A stack file the operator edited, preserved rather than overwritten, with the\nchange an upgrade would make shown against it.",
         "properties": {
@@ -24868,6 +25098,10 @@
               "string",
               "null"
             ]
+          },
+          "carried_over": {
+            "$ref": "#/components/schemas/CarriedOver",
+            "description": "What was done with the files services kept in volumes nobody named, and each service the\nrun left as it was or did not start for that. Absent where there were none."
           },
           "changelog": {
             "$ref": "#/components/schemas/Notes",
@@ -25358,6 +25592,13 @@
             },
             "type": "array"
           },
+          "left_out": {
+            "description": "Each service a start did not start, or left as it was without its change, since the\nfiles of one could not be carried over, for as long as that holds.\n\nBeside the services, as what waits is.",
+            "items": {
+              "$ref": "#/components/schemas/ServiceLeftOut"
+            },
+            "type": "array"
+          },
           "low": {
             "description": "Each disk that is low, fullest first: the films', and the one the services keep their\nconfiguration and databases on. One disk holding both is in it once.",
             "items": {
@@ -25703,6 +25944,13 @@
               "$ref": "#/components/schemas/StoredService"
             },
             "type": "array"
+          },
+          "unmarked": {
+            "description": "Why which directories people put things in could not be read, so that none is named among\nthe services' files.",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -25850,6 +26098,13 @@
           "service": {
             "description": "The service, by its id.",
             "type": "string"
+          },
+          "spared": {
+            "description": "Each directory among them people put things in, with what it holds.",
+            "items": {
+              "$ref": "#/components/schemas/SparedDirectory"
+            },
+            "type": "array"
           }
         },
         "required": [
@@ -27900,6 +28155,29 @@
         ],
         "type": "object"
       },
+      "UncarriedService": {
+        "description": "A service whose files could not be carried over: its container and its volume are as they\nwere.",
+        "properties": {
+          "remedy": {
+            "description": "What to do about it.",
+            "type": "string"
+          },
+          "service": {
+            "description": "The service.",
+            "type": "string"
+          },
+          "why": {
+            "description": "Why its files could not be carried over.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "service",
+          "why",
+          "remedy"
+        ],
+        "type": "object"
+      },
       "Unchecked": {
         "description": "A part lemonfiber's record says it holds that a start could not check, left running:\nits adapter could not be asked, did not answer, or did not say for certain who holds it\nwithin the start's patience.",
         "properties": {
@@ -28437,6 +28715,10 @@
       "Uninstall": {
         "description": "A removal, before or after it happened.",
         "properties": {
+          "carried_over": {
+            "$ref": "#/components/schemas/CarriedOver",
+            "description": "What was done with the files services kept in volumes nobody named, before their\ncontainers were taken away. Absent where there were none, and on a reading."
+          },
           "manifest": {
             "$ref": "#/components/schemas/UninstallManifest",
             "description": "What removing would come to, or what it came to."
@@ -30029,6 +30311,69 @@
         ],
         "type": "object"
       },
+      "VolumeAdrift": {
+        "description": "A volume nobody named that no container has and no record tells of.",
+        "properties": {
+          "bytes": {
+            "description": "The bytes they hold.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "empty": {
+            "description": "Each directory people put things in that is empty yet, so its files may belong there.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "files": {
+            "description": "How many files it holds.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "volume": {
+            "description": "The volume, by the engine's name.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "volume",
+          "files",
+          "bytes",
+          "empty"
+        ],
+        "type": "object"
+      },
+      "VolumeOutside": {
+        "description": "A volume whose files are in no directory of the service's own.",
+        "properties": {
+          "beside": {
+            "description": "The directory they can be copied out to by hand.",
+            "type": "string"
+          },
+          "service": {
+            "description": "The service that kept its files in it.",
+            "type": "string"
+          },
+          "to": {
+            "description": "The directory the service has in its place.",
+            "type": "string"
+          },
+          "volume": {
+            "description": "The volume, by the engine's name.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "service",
+          "volume",
+          "to",
+          "beside"
+        ],
+        "type": "object"
+      },
       "Vouch": {
         "description": "What one of a plugin's images is vouched for.",
         "oneOf": [
@@ -30494,6 +30839,47 @@
             "properties": {
               "kind": {
                 "const": "service",
+                "type": "string"
+              },
+              "service": {
+                "description": "That service.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "service"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "Its files, which could not be copied out of a volume nobody named.",
+            "properties": {
+              "kind": {
+                "const": "files",
+                "type": "string"
+              },
+              "remedy": {
+                "description": "What to do about it.",
+                "type": "string"
+              },
+              "why": {
+                "description": "Why not.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "why",
+              "remedy"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "A service that runs inside its network and was refused a change.",
+            "properties": {
+              "kind": {
+                "const": "within",
                 "type": "string"
               },
               "service": {
@@ -40665,6 +41051,11 @@
             "application/json": {
               "schema": {
                 "properties": {
+                  "leave_volumes": {
+                    "default": false,
+                    "description": "Whether a removal leaves what a service keeps in Docker volumes without a name there,\nwhere only Docker lists them, instead of copying it to a directory of the service's own\nfirst.",
+                    "type": "boolean"
+                  },
                   "offer": {
                     "default": null,
                     "description": "What was read before answering — the offer a repair's yes was read in, the\nlisting a restore's was, what a replacement would stop — as it named itself.",
@@ -42675,6 +43066,11 @@
                   "confirm": {
                     "default": false,
                     "description": "Whether a cost the action would incur was agreed to in advance.",
+                    "type": "boolean"
+                  },
+                  "leave_volumes": {
+                    "default": false,
+                    "description": "Whether a removal leaves what a service keeps in Docker volumes without a name there,\nwhere only Docker lists them, instead of copying it to a directory of the service's own\nfirst.",
                     "type": "boolean"
                   },
                   "offer": {

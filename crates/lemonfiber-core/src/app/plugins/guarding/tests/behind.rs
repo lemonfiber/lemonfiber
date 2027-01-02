@@ -186,3 +186,60 @@ async fn no_guard_is_moved_over_an_update_that_cannot_be_settled() {
     assert!(at_this_copy(&ctx).is_empty());
     assert!(at.join("about.json").exists());
 }
+
+/// One under a service whose files cannot be copied out first is left as it is, naming that
+/// service and what to do, and the other is updated all the same.
+#[tokio::test]
+async fn a_guard_under_files_that_cannot_come_along_waits_alone() {
+    let mut ctx = both_behind("guards-behind-housing").await;
+    let register = crate::app::plugins::read_or_empty(&ctx);
+    let host = register
+        .installed()
+        .iter()
+        .filter(|one| one.plugin == DECLINE)
+        .flat_map(|one| &one.services)
+        .map(|placed| placed.service.clone())
+        .next()
+        .unwrap_or_default();
+    let overlay = crate::app::project::directory(&ctx)
+        .unwrap_or_default()
+        .join("overlay.yml");
+    let beside = format!(
+        "services:\n  reader:\n    image: reader:1\n    network_mode: \"service:{host}\"\n"
+    );
+    assert!(std::fs::write(&overlay, beside).is_ok());
+    ctx.settings.overlays = vec![overlay];
+    let volume = lemonfiber_fixtures::volumed::Volumed::given(1);
+    let volumes = lemonfiber_fixtures::volumed::Volumed::holding(&[(
+        volume.as_str(),
+        &[("Author/a.epub", "a book")],
+    )]);
+    volumes.had("id-reader", &volume, "/library");
+    ctx.seams.engine_volumes = volumes;
+    ctx.seams.engine =
+        Arc::new(running(&[GATE, DECLINE, "reader"]).within("reader", &format!("id-{host}")));
+
+    let moved = super::super::taken_alone(&ctx, &manifest(&ctx)).await;
+
+    let taken: Vec<(&str, bool)> = moved
+        .iter()
+        .map(|one| (one.plugin.as_str(), one.taken))
+        .collect();
+    assert_eq!(taken.len(), 2, "{moved:?}");
+    assert!(
+        taken.contains(&(GATE, true)) && taken.contains(&(DECLINE, false)),
+        "{moved:?}"
+    );
+    let why = moved
+        .iter()
+        .filter(|one| !one.taken)
+        .filter_map(|one| one.why.as_ref())
+        .map(crate::error::Reason::why)
+        .next()
+        .unwrap_or_default();
+    assert!(
+        why.contains("the files reader keeps could not come along")
+            && why.contains("lemonfiber down --service reader"),
+        "{why}"
+    );
+}

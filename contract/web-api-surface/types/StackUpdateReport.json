@@ -18,6 +18,12 @@
       ],
       "required": false
     },
+    "carried_over": {
+      "type": [
+        "ref:CarriedOver"
+      ],
+      "required": false
+    },
     "changelog": {
       "type": [
         "ref:Notes"

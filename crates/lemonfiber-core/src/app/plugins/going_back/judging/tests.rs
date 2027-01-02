@@ -158,6 +158,7 @@ fn what_starts_again_with_the_plugin_is_named_as_stopping() {
         claimed: Vec::new(),
         credentials: std::collections::BTreeMap::new(),
         state: std::collections::BTreeMap::new(),
+        bytes: std::collections::BTreeMap::new(),
         withdrawn: Vec::new(),
         shut: Vec::new(),
     };

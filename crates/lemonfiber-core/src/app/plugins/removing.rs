@@ -46,7 +46,7 @@ pub(crate) async fn remove(
     ctx: &Ctx,
     held: Register,
     plugin: &str,
-    consent: &super::Consent,
+    (consent, leaves_volumes): (&super::Consent, bool),
 ) -> Result<crate::plugin::Installs, Box<Problem>> {
     let going = super::absent::named(&held, plugin, NOTHING_TO_REMOVE, "Nothing was removed.")?;
 
@@ -63,14 +63,7 @@ pub(crate) async fn remove(
         .checked_manifest(ctx.today())
         .map_err(|err| Box::new(err.problem()))?;
     let leaves = unfilled(&going, held.installed(), &stack.services);
-    let kept = crate::wiring::Fillers::of(
-        &stack,
-        held.installed(),
-        &super::super::targets::chosen_fillers(ctx),
-        None,
-    )
-    .numbered(crate::app::targets::ordinals(ctx))
-    .kept_for(&going.plugin);
+    let kept = kept_for(ctx, &stack, held.installed(), &going.plugin);
 
     // What leaves with the plugin, asked for by the same two answers on every call
     // below: the name the reversal goes by, and which journalled changes are its own. A
@@ -120,6 +113,8 @@ pub(crate) async fn remove(
                 removed: false,
                 went_back,
                 ended,
+                carried_over: crate::model::CarriedOver::default(),
+                spared: super::bringing_along::left(ctx, &going, false).await?,
             },
             (offer, crate::seed::run::Followed::default()),
         ));
@@ -129,6 +124,8 @@ pub(crate) async fn remove(
     ctx.narrator
         .say(&interrupting(&going.plugin, &interrupts))
         .await;
+
+    let (over, spared) = super::bringing_along::before_it_goes(ctx, &going, leaves_volumes).await?;
 
     // Off the machine before the files that describe it go back.
     let stayed = !taken_off(ctx, &going).await;
@@ -194,9 +191,24 @@ pub(crate) async fn remove(
             removed: true,
             went_back,
             ended,
+            carried_over: over,
+            spared,
         },
         (offer, followed),
     ))
+}
+
+/// Every setting a credential of a service of `plugin`, one of `installed`, is kept under.
+fn kept_for(
+    ctx: &Ctx,
+    stack: &lemonfiber_manifest::Manifest,
+    installed: &[Installed],
+    plugin: &str,
+) -> Vec<String> {
+    let chosen = super::super::targets::chosen_fillers(ctx);
+    crate::wiring::Fillers::of(stack, installed, &chosen, None)
+        .numbered(crate::app::targets::ordinals(ctx))
+        .kept_for(plugin)
 }
 
 /// What taking `plugin`, whose changes are `whose` and called `at`, off would put back and do with
@@ -220,7 +232,7 @@ async fn rehearsed(
 /// machine: whether none of its containers is left.
 async fn taken_off(ctx: &Ctx, going: &Installed) -> bool {
     let directory = super::super::project::directory(ctx).unwrap_or_default();
-    let removed = super::proving::removed(ctx, going, &directory).await;
+    let removed = super::proving::removed(ctx, going, (&directory, &[])).await;
     super::super::project::picturing::cleared(ctx, going);
     let scheduled: Vec<String> = crate::scheduled::all(None, std::slice::from_ref(going))
         .into_iter()
@@ -354,7 +366,7 @@ fn answering(
         rehearsed: false,
         installed,
         install: None,
-        removal: Some(removal),
+        removal: Some(Box::new(removal)),
         update: None,
         substituted: Vec::new(),
         sources: Vec::new(),
@@ -363,6 +375,7 @@ fn answering(
         watched: followed.watched,
         guards: Vec::new(),
         unproxied: false,
+        carried_over: crate::model::CarriedOver::default(),
     }
 }
 

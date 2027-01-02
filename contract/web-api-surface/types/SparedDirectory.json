@@ -1,0 +1,41 @@
+{
+  "fields": {
+    "aside": {
+      "type": [
+        "boolean"
+      ],
+      "required": false
+    },
+    "at": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "bytes": {
+      "type": [
+        "integer/uint64"
+      ],
+      "required": true
+    },
+    "files": {
+      "type": [
+        "integer/uint"
+      ],
+      "required": true
+    },
+    "service": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "unread": {
+      "type": [
+        "boolean"
+      ],
+      "required": false
+    }
+  },
+  "variants": []
+}

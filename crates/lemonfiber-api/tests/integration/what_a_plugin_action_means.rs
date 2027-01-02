@@ -210,6 +210,7 @@ fn each_act_carries_what_its_command_takes() {
         Ok(Command::Plugins(Asked::Remove {
             plugin: "kavita".to_owned(),
             consent: consent(offer, &[]),
+            leaves_volumes: false,
         }))
     );
     assert_eq!(
@@ -246,6 +247,7 @@ fn an_offer_left_blank_is_the_reading() {
         Ok(Command::Plugins(Asked::Remove {
             plugin: "kavita".to_owned(),
             consent: Consent::default(),
+            leaves_volumes: false,
         }))
     );
 }

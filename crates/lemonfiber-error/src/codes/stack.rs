@@ -355,4 +355,16 @@ codes! {
             service's name, then restart it if it does not settle.",
         household: fault,
     }
+    /// Raised where a start left a service out, or as it was, since files could not be carried
+    /// over.
+    SERVICE_LEFT_OUT = "STACK-33" {
+        severity: Warning,
+        status: 409,
+        since: "0.20.0",
+        meaning: "The last start did not start a service, or left it running without its change, \
+            because files in a Docker volume without a name could not be copied out first. The \
+            files are untouched. The message names each service and why.",
+        remedy: "Do what is said beside the service, then run lemonfiber up again.",
+        household: fault,
+    }
 }

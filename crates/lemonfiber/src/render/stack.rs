@@ -271,6 +271,11 @@ pub(crate) fn lifecycle(report: &LifecycleReport) -> Lines {
     lines.extend(left_out(&report.plan));
     lines.extend(super::left_over::left_over(report));
     lines.extend(super::left_over::still_going(&report.still_going));
+    lines.extend(super::carrying::said(&report.carried_over));
+    let is_up = report.status == Some(0) && report.unsettled.is_empty() && report.down.is_empty();
+    if is_up && !report.carried_over.left_out.is_empty() {
+        lines.put("The other services were started. This start counts as failed because of the ones above.");
+    }
     for unfenced in report.unfenced.iter().chain(&report.unegressed) {
         lines.put(format!("left out: {unfenced}"));
     }
@@ -363,6 +368,7 @@ pub(super) fn status(report: &StatusReport) -> Lines {
     lines.extend(show(&report.services));
     lines.extend(filtered(&report.filtered));
     lines.extend(super::waiting::waiting(&report.waiting));
+    lines.extend(super::carrying::left_out(&report.left_out));
     lines.extend(super::marked::marked(&report.marked));
     for answered in &report.nonconforming {
         lines.put(plain(&answered.said()));

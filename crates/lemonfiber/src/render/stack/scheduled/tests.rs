@@ -45,6 +45,7 @@ fn each_run_and_exit_service_says_how_its_last_run_ended_and_a_failed_one_its_la
         ],
         disturbs: lemonfiber_core::model::Disturbances::all(lemonfiber_core::app::PATIENCE),
         waiting: Vec::new(),
+        left_out: Vec::new(),
         marked: Vec::new(),
         nonconforming: Vec::new(),
         low: Vec::new(),
@@ -85,6 +86,7 @@ fn each_run_and_exit_service_says_how_its_last_run_ended_and_a_failed_one_its_la
 fn a_plugin_asked_nothing_is_named_with_why_since_when_and_the_command() {
     let at = lemonfiber_core::instant::Instant::from_seconds(1_791_576_000);
     let report = StatusReport {
+        left_out: Vec::new(),
         forms: Vec::new(),
         active_forms: Vec::new(),
         filtered: Vec::new(),

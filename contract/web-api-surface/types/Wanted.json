@@ -15,9 +15,17 @@
     "kind": {
       "type": [
         "const:\"beside\"",
+        "const:\"files\"",
         "const:\"secret\"",
         "const:\"service\"",
-        "const:\"setting\""
+        "const:\"setting\"",
+        "const:\"within\""
+      ],
+      "required": true
+    },
+    "remedy": {
+      "type": [
+        "string"
       ],
       "required": true
     },
@@ -38,12 +46,20 @@
         "string"
       ],
       "required": true
+    },
+    "why": {
+      "type": [
+        "string"
+      ],
+      "required": true
     }
   },
   "variants": [
     "\"beside\"",
+    "\"files\"",
     "\"secret\"",
     "\"service\"",
-    "\"setting\""
+    "\"setting\"",
+    "\"within\""
   ]
 }

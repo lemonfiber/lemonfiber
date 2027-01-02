@@ -21,6 +21,11 @@
       "description": "The run halted before reaching it, so it is standing where it was.",
       "type": "string",
       "const": "not-reached"
+    },
+    {
+      "description": "It kept the container it had, since that one could not go yet: it, or one that runs\ninside its network, keeps files that could not be copied out first.",
+      "type": "string",
+      "const": "left-as-it-was"
     }
   ]
 }

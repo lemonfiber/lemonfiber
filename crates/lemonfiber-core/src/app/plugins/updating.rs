@@ -103,6 +103,7 @@ pub(crate) async fn update(
     account.reshipped = super::kept::reshipped(ctx, &was, &would, stack, path);
     account.install.waiting =
         super::standing::waiting(ctx, &stack_manifest, without.installed(), &would);
+    super::aside::roomy(ctx, (&was, &would), (stack, &[]), None).await?;
     // A reading and a rehearsal ask the reversal what it would put back, which judges it
     // whole and touches nothing.
     if !acting {
@@ -204,6 +205,7 @@ pub(super) fn started(
             secured: None,
         },
         steps: Vec::new(),
+        carried_over: crate::model::CarriedOver::default(),
         reshipped: Vec::new(),
         stopped: None,
         restored: None,
@@ -279,5 +281,6 @@ fn answering(installed: Vec<Installed>, update: Update, offer: String) -> Instal
         watched: None,
         guards: Vec::new(),
         unproxied: false,
+        carried_over: crate::model::CarriedOver::default(),
     }
 }

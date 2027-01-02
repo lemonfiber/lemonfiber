@@ -484,6 +484,9 @@ Options:
       --dry-run
           Say what would happen, and change nothing
 
+      --leave-volumes
+          Leave what its services keep in Docker volumes without a name there, instead of copying it to a directory first. Only Docker lists those volumes afterwards
+
       --force
           Take the stack from a run that claimed it and did not give it back
 

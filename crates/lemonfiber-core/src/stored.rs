@@ -84,6 +84,9 @@ pub struct Service {
     pub service: String,
     /// Each directory of its own there is.
     pub at: Vec<String>,
+    /// Each directory among them people put things in, with what it holds.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub spared: Vec<crate::model::Spared>,
 }
 
 /// A job this machine keeps running for lemonfiber.
@@ -125,6 +128,10 @@ pub struct Stored {
     pub kept: Vec<Kept>,
     /// Each service whose own files lie in those directories, and so go with them.
     pub services: Vec<Service>,
+    /// Why which directories people put things in could not be read, so that none is named among
+    /// the services' files.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unmarked: Option<String>,
     /// Each job this machine keeps running for lemonfiber, which a removal takes off it but
     /// for another installation's. Nothing where they could not be read.
     pub jobs: Option<Vec<Job>>,
@@ -159,6 +166,7 @@ pub fn stored(paths: &Paths, removal: Removal) -> Stored {
         roots: kept::roots(paths),
         kept: every().map(|entry| entry.against(paths)).collect(),
         services: Vec::new(),
+        unmarked: None,
         jobs: None,
         running: None,
         agreement: None,

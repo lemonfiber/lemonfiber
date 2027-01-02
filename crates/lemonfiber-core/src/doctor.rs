@@ -16,6 +16,7 @@
 
 pub mod acknowledged;
 pub(crate) mod administrator;
+pub(crate) mod adrift;
 pub(crate) mod answering;
 mod asking;
 pub mod astray;
@@ -39,7 +40,9 @@ pub mod guides;
 pub mod headroom;
 pub mod indexer;
 pub(crate) mod keeping;
+pub(crate) mod kept_apart;
 pub(crate) mod left_behind;
+pub(crate) mod left_out;
 pub(crate) mod left_over;
 pub(crate) mod listening;
 pub(crate) mod locked_out;

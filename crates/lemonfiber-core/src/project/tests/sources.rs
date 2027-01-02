@@ -13,6 +13,9 @@ fn every_source_beneath_the_project_is_named_with_its_service() {
         from: "cache".to_owned(),
         to: "/cache".to_owned(),
         ro: true,
+        spared: false,
+        state: None,
+        index: None,
     }];
     let project = generated(
         &super::carried(),

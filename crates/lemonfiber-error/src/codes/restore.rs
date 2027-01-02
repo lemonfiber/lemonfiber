@@ -152,7 +152,8 @@ codes! {
             plugin was moved out of the way, with the passwords in it: by a restore of \
             everything, by the removal of the plugin, or when the version before was put back \
             in place of one that had been in use. Nothing uses it, and lemonfiber does not \
-            delete it, because it may hold something you want to keep.",
+            delete it, because it may hold something you want to keep. The same holds for files \
+            of a service that were put aside because others were put in their place.",
         remedy: "Look whether you still need what it holds, then delete the directory named \
             beside it.",
         household: fault,

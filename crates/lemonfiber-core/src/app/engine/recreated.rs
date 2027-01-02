@@ -9,9 +9,11 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::super::Ctx;
+use crate::error::Problem;
 use crate::model::Unran;
 use crate::ports::docker::{Container, Health, Lifecycle};
 use crate::ports::service::Failure;
+use crate::stack::compose::Action;
 use crate::wiring::Filler;
 
 /// The engine's id for every container of each service of the project, and what each was
@@ -163,7 +165,8 @@ pub(crate) async fn came_up_within(
 ) -> Vec<Unran> {
     let mut brought = before.recreated(&Containers::read(ctx).await);
     brought.extend(started.iter().cloned());
-    brought.retain(|service| !halted.contains(service));
+    let left_out = ctx.carrying.absent();
+    brought.retain(|service| !halted.contains(service) && !left_out.contains(service));
     let installed = crate::app::plugins::read(ctx)
         .map(|register| register.installed().to_vec())
         .unwrap_or_default();
@@ -277,6 +280,25 @@ fn healthy(container: Option<&Container>) -> bool {
         container.lifecycle == Lifecycle::Running
             && matches!(container.health, Health::Healthy | Health::None)
     })
+}
+
+/// What runs before `action` restarts `addressed`, whose containers are created again first where
+/// they have to be: nothing where it restarts none.
+///
+/// # Errors
+///
+/// Where one could not be created again.
+pub(super) async fn restarting(
+    ctx: &Ctx,
+    action: &Action,
+    addressed: &[String],
+) -> Result<Option<Containers>, Box<Problem>> {
+    if !matches!(action, Action::Restart(_)) {
+        return Ok(None);
+    }
+    let before = Containers::read(ctx).await;
+    crate::app::project::created_anew(ctx, addressed).await?;
+    Ok(Some(before))
 }
 
 #[cfg(test)]

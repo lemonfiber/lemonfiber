@@ -15,6 +15,7 @@ use std::path::Path;
 
 use crate::config::paths::Paths;
 use crate::error::{Code, Problem, Remedy, State};
+use crate::model::Spared;
 use crate::platform::HOST_OS;
 use crate::ports::docker::Lifecycle;
 use crate::project::entry::{CONFIGURATION_TREE, MOUNT_TREE};
@@ -44,8 +45,13 @@ pub(crate) async fn listing(ctx: &Ctx) -> Result<Stored, Box<Problem>> {
 
 /// What is kept as it stands now: with each service's own files, and which services run.
 async fn standing(ctx: &Ctx, paths: &Paths, removal: Removal) -> Stored {
+    let (spared, unmarked) = match crate::app::project::sparing::told(ctx).await {
+        Ok(spared) => (spared, None),
+        Err(why) => (Vec::new(), Some(why.summary)),
+    };
     let listed = Stored {
-        services: services(paths),
+        services: services(paths, &spared),
+        unmarked,
         jobs: hosted(ctx).await,
         running: running(ctx).await,
         ..stored(paths, removal)
@@ -69,6 +75,7 @@ fn naming(listed: &Stored) -> String {
     for kept in &listed.kept {
         words.extend([kept.what.as_str(), kept.at.as_str()]);
     }
+    words.extend(listed.unmarked.as_deref());
     for service in &listed.services {
         words.push(&service.service);
         words.extend(service.at.iter().map(String::as_str));
@@ -118,7 +125,7 @@ fn only(left: Backups, listed: Stored) -> Stored {
 }
 
 /// Each service with files of its own beneath the stack this build carries, by name.
-fn services(paths: &Paths) -> Vec<Service> {
+fn services(paths: &Paths, spared: &[Spared]) -> Vec<Service> {
     let mut found: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for tree in [CONFIGURATION_TREE, MOUNT_TREE] {
         for entry in std::fs::read_dir(paths.stack().join(tree))
@@ -134,7 +141,15 @@ fn services(paths: &Paths) -> Vec<Service> {
     }
     found
         .into_iter()
-        .map(|(service, at)| Service { service, at })
+        .map(|(service, at)| Service {
+            spared: spared
+                .iter()
+                .filter(|one| one.service == service)
+                .cloned()
+                .collect(),
+            service,
+            at,
+        })
         .collect()
 }
 
@@ -211,7 +226,7 @@ pub(crate) async fn forget(
     }
     let roots = [paths.config_dir(), paths.data_dir()].map(Path::to_path_buf);
     drop(rested);
-    let erased = engine::erased(ctx, &claim, roots.into(), None).await;
+    let erased = engine::erased(ctx, &claim, roots.into(), &[]).await;
     engine::released(claim).await;
     let mut gone = Vec::new();
     let mut left = Vec::new();

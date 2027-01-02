@@ -33,6 +33,7 @@ pub mod sourcing;
 mod starting;
 mod substitute;
 pub mod undoing;
+mod unnamed;
 pub mod upgrading;
 
 pub use self::substitute::Substitution;

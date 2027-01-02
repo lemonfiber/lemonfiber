@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "A volume whose files are in no directory of the service's own.",
+  "type": "object",
+  "properties": {
+    "beside": {
+      "description": "The directory they can be copied out to by hand.",
+      "type": "string"
+    },
+    "service": {
+      "description": "The service that kept its files in it.",
+      "type": "string"
+    },
+    "to": {
+      "description": "The directory the service has in its place.",
+      "type": "string"
+    },
+    "volume": {
+      "description": "The volume, by the engine's name.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "service",
+    "volume",
+    "to",
+    "beside"
+  ]
+}

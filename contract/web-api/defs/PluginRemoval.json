@@ -3,6 +3,10 @@
   "description": "What taking a plugin off the machine came to, or would come to.",
   "type": "object",
   "properties": {
+    "carried_over": {
+      "description": "What was done with the files its services kept in volumes nobody named, before their\ncontainers were taken off. Absent where there were none, and on a reading.",
+      "$ref": "CarriedOver.json"
+    },
     "ended": {
       "description": "Every grant the removal ends, or would end: the plugin's own, and each another\nplugin holds of a credential of one of its services; each says the plugin may still\nhold the credential.",
       "type": "array",
@@ -31,6 +35,13 @@
     "removed": {
       "description": "Whether the record of what is installed was written without it.\n\nFalse on a rehearsal and on a run that got as far as putting the files back and\nno further, which are two different machines and are told apart by what the\nreversal says rather than by a second flag here.",
       "type": "boolean"
+    },
+    "spared": {
+      "description": "Each directory of its services people put things in, which stays.",
+      "type": "array",
+      "items": {
+        "$ref": "SparedDirectory.json"
+      }
     },
     "went_back": {
       "description": "What putting its changes back came to, or would come to.\n\nThe rollback layer's own report rather than a shape of this verb's: a removal is\na reversal with a name on it, and an account of its own would be a second\ndescription of the same work.",

@@ -1864,7 +1864,6 @@ dependencies = [
  "rustls-pki-types",
  "serde_json",
  "sysinfo",
- "tar",
  "tokio",
  "tokio-rustls",
  "tokio-stream",
@@ -2002,6 +2001,7 @@ dependencies = [
  "serde",
  "serde_json",
  "serde_norway",
+ "tar",
  "thiserror",
  "tokio",
  "toml",
@@ -2052,6 +2052,7 @@ dependencies = [
  "ring",
  "serde",
  "serde_json",
+ "tar",
  "tokio",
  "toml",
 ]

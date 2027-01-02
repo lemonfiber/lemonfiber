@@ -27,7 +27,9 @@ use plugins::{
 };
 
 mod removals;
-use removals::{carries_tier, carries_unseen, give_tier, give_unseen};
+use removals::{
+    carries_leave_volumes, carries_tier, carries_unseen, give_leave_volumes, give_tier, give_unseen,
+};
 
 mod filing;
 use filing::{
@@ -621,7 +623,7 @@ type Sweep = (&'static str, fn(&mut Arguments), fn(&Command) -> bool);
 /// One row per argument rather than one test per argument, because the rule is one
 /// thing: an action may accept an argument only if the command it reaches has
 /// somewhere to put it, and must refuse it by that name otherwise.
-pub(super) const SWEEPS: [Sweep; 80] = [
+pub(super) const SWEEPS: [Sweep; 81] = [
     ("forms", give_forms, carries_forms),
     ("services", give_services, carries_services),
     ("wait", give_wait, carries_wait),
@@ -677,6 +679,7 @@ pub(super) const SWEEPS: [Sweep; 80] = [
     ("inputs", give_inputs, carries_inputs),
     ("tier", give_tier, carries_tier),
     ("unseen", give_unseen, carries_unseen),
+    ("leave_volumes", give_leave_volumes, carries_leave_volumes),
     ("kept", give_kept, carries_kept),
     ("down", give_down, carries_down),
     ("up", give_up, carries_up),

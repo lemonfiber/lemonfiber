@@ -80,6 +80,13 @@
       "items": {
         "$ref": "StoredService.json"
       }
+    },
+    "unmarked": {
+      "description": "Why which directories people put things in could not be read, so that none is named among\nthe services' files.",
+      "type": [
+        "string",
+        "null"
+      ]
     }
   },
   "required": [

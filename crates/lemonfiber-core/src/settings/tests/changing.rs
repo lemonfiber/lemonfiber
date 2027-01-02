@@ -602,6 +602,9 @@ async fn a_change_over_a_document_whose_mount_source_is_a_link_is_refused_naming
             from: "Caddyfile".to_owned(),
             to: "/etc/caddy/Caddyfile".to_owned(),
             ro: true,
+            spared: false,
+            state: None,
+            index: None,
         }];
     }
     register.forget("comics");

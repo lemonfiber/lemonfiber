@@ -681,6 +681,7 @@ async fn a_removal_answering_a_reading_that_moved_takes_nothing_away() {
     );
     let before = runner.seen().len();
     let asked = Asked::Remove {
+        leaves_volumes: false,
         plugin: "kiosk".to_owned(),
         consent: stale(),
     };

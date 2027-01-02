@@ -229,6 +229,7 @@ pub(crate) fn started(ctx: &Ctx, action: &Action, report: &crate::model::Lifecyc
         | Action::Stop(_)
         | Action::Remove(_)
         | Action::Create(_)
+        | Action::Renew(_)
         | Action::Pull(_)
         | Action::Once(_)
         | Action::Config => return,
@@ -311,11 +312,10 @@ async fn said(ctx: &Ctx, action: &Action) -> Result<crate::ports::process::Outpu
         .carried_out(ctx)
         .await
         .map_err(|problem| problem.summary)?;
-    super::engine::registry::ran(ctx.narrator.as_ref(), &|| {
-        ctx.seams.runner.run(&invocation.command)
-    })
-    .await
-    .map_err(|why| why.to_string())
+    let command = crate::app::project::without(ctx, &invocation.command);
+    super::engine::registry::ran(ctx.narrator.as_ref(), &|| ctx.seams.runner.run(&command))
+        .await
+        .map_err(|why| why.to_string())
 }
 
 /// Put how `scheduled`'s last run went into the conditions, raised by `fault` or cleared.

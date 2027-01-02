@@ -36,7 +36,7 @@ async fn an_installed_service_declaring_egress_starts_and_leaves_with_its_egress
         super::super::proving::up(&ctx, &installed, &directory, &[]).await,
         None
     );
-    assert!(super::super::proving::removed(&ctx, &installed, &directory).await);
+    assert!(super::super::proving::removed(&ctx, &installed, (&directory, &[])).await);
 
     let named = |verb: &str| {
         runner.seen().iter().any(|argv| {
@@ -81,7 +81,7 @@ async fn an_installed_service_behind_a_fence_starts_and_leaves_with_it() {
             "{name}"
         );
         assert!(
-            super::super::proving::removed(&ctx, &installed, &directory).await,
+            super::super::proving::removed(&ctx, &installed, (&directory, &[])).await,
             "{name}"
         );
 
@@ -120,7 +120,7 @@ async fn a_service_whose_fence_the_project_on_disk_does_not_hold_leaves_without_
     let removed = |project: &str| {
         let _ = std::fs::write(directory.join(crate::project::FILE), project);
         let (ctx, installed, directory) = (&ctx, &installed, &directory);
-        async move { super::super::proving::removed(ctx, installed, directory).await }
+        async move { super::super::proving::removed(ctx, installed, (directory, &[])).await }
     };
 
     assert!(removed("services:\n  lookup: { profiles: [looking] }\n").await);
@@ -203,4 +203,80 @@ services:
             runner.seen()
         );
     }
+}
+
+/// A start inside an install that would create a guard again leaves it, and what runs in its
+/// network, where the files of that one cannot be copied out first: the install holds.
+#[tokio::test]
+async fn an_install_starts_beside_a_guard_that_stays_for_files_that_cannot_come_along() {
+    const PROJECT: &str = "\
+services:
+  guard:
+    image: guard:1
+    cap_add: [NET_ADMIN]
+    networks: [a, b]
+  client:
+    image: client:1
+    network_mode: service:guard
+    volumes:
+      - ./mounts/client/library:/library
+  shelf:
+    image: shelf:1
+    networks: [b]
+networks:
+  a:
+    name: lemonfiber_a
+    external: true
+  b:
+    name: lemonfiber_b
+    external: true
+";
+    let shelf = crate::test_support::a_placed("shelf", &[], Some(5055));
+    let installed = crate::test_support::an_installed("shelves", vec![shelf]);
+    let runner = crate::test_support::egress::ran();
+    let mut ctx = crate::test_support::egress::recorded(
+        "proving-beside-a-guard",
+        installed.clone(),
+        "shelf",
+        Fake::silent(),
+        runner.clone(),
+        false,
+    );
+    ctx.seams.engine = Arc::new(
+        Reporting::holding(&["guard", "client"], Lifecycle::Running, Health::Healthy)
+            .labelled("guard", None, &["lemonfiber_a"])
+            .within("client", "id-guard"),
+    );
+    ctx.seams.networks = lemonfiber_fixtures::networked::Networked::holding(&[
+        ("lemonfiber", "a"),
+        ("lemonfiber", "b"),
+    ]);
+    let volume = lemonfiber_fixtures::volumed::Volumed::given(1);
+    let volumes = lemonfiber_fixtures::volumed::Volumed::holding(&[(
+        volume.as_str(),
+        &[("Author/a.epub", "a book")],
+    )]);
+    volumes.had("id-client", &volume, "/library");
+    ctx.seams.engine_volumes = volumes;
+    let directory = crate::app::project::directory(&ctx).unwrap_or_default();
+    assert!(std::fs::write(directory.join(crate::project::FILE), PROJECT).is_ok());
+
+    let stamp = (ctx.stamp(), &[][..]);
+    let started = super::super::proving::started(&ctx, &installed, &directory, stamp, &[]).await;
+
+    assert!(started.is_ok(), "{started:?}");
+    let seen = runner.seen();
+    assert!(
+        !seen.iter().any(|argv| argv.contains(&"rm".to_owned())),
+        "nothing is taken away, and the install is not put back: {seen:?}"
+    );
+    let left: Vec<(String, bool)> = ctx
+        .carrying
+        .taken()
+        .left_out
+        .into_iter()
+        .map(|one| (one.service, one.runs_on))
+        .collect();
+    let named = ["client", "guard"].map(|one| (one.to_owned(), true));
+    assert_eq!(left, named);
 }

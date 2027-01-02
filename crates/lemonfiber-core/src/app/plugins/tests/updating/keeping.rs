@@ -109,6 +109,25 @@ pub(super) fn cut_off(ctx: &Ctx) {
     assert!(std::fs::rename(at.join("kiosk"), at.join("kiosk.coming")).is_ok());
 }
 
+/// Leave the machine as an update that was cut off before it was recorded does: what it keeps
+/// where one that has not held keeps it, the record naming the version it was to replace, and
+/// `mark` in the place of the mark that the newer version came on.
+pub(super) fn cut_off_before_the_record(ctx: &Ctx, mark: Option<&str>) {
+    cut_off(ctx);
+    let at = root(ctx).join("kiosk.coming");
+    let about = std::fs::read_to_string(at.join("about.json")).unwrap_or_default();
+    let aside: Option<Aside> = serde_json::from_str(&about).ok();
+    let mut register = crate::app::plugins::read_or_empty(ctx);
+    if let Some(one) = aside {
+        register.replace(one.was);
+    }
+    let record = crate::app::plugins::kept_at(ctx);
+    assert!(crate::app::record::keep(record.as_deref(), &register).is_ok());
+    let _ = std::fs::remove_file(at.join("came-on"));
+    let marked = mark.map(|text| std::fs::write(at.join("came-on"), text));
+    assert!(marked.is_none_or(|written| written.is_ok()));
+}
+
 /// What an update to 1.3.0 came to.
 pub(super) async fn updated(ctx: &Ctx, name: &str) -> Option<crate::plugin::Update> {
     update(updating(ctx, &source(&format!("{name}-next"), &next())).await)
@@ -327,6 +346,7 @@ async fn a_version_that_cannot_be_kept_whole_is_not_kept_at_all() {
         claimed: Vec::new(),
         credentials: BTreeMap::new(),
         state: BTreeMap::new(),
+        bytes: BTreeMap::new(),
         withdrawn: Vec::new(),
         shut: Vec::new(),
     };

@@ -1,0 +1,53 @@
+{
+  "fields": {
+    "adrift": {
+      "type": [
+        "array[ref:VolumeAdrift]"
+      ],
+      "required": false
+    },
+    "carried": {
+      "type": [
+        "array[ref:CarriedVolume]"
+      ],
+      "required": false
+    },
+    "left": {
+      "type": [
+        "array[ref:VolumeOutside]"
+      ],
+      "required": false
+    },
+    "left_out": {
+      "type": [
+        "array[ref:ServiceLeftOut]"
+      ],
+      "required": false
+    },
+    "lost": {
+      "type": [
+        "array[ref:VolumeOutside]"
+      ],
+      "required": false
+    },
+    "outside": {
+      "type": [
+        "array[ref:VolumeOutside]"
+      ],
+      "required": false
+    },
+    "unasked": {
+      "type": [
+        "boolean"
+      ],
+      "required": false
+    },
+    "uncarried": {
+      "type": [
+        "array[ref:UncarriedService]"
+      ],
+      "required": false
+    }
+  },
+  "variants": []
+}

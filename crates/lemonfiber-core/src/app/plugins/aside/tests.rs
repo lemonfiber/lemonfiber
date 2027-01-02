@@ -112,6 +112,7 @@ fn a_service_the_version_on_still_has_is_not_taken_back() {
         claimed: Vec::new(),
         credentials: std::collections::BTreeMap::new(),
         state: std::iter::once(("kiosk".to_owned(), Vec::new())).collect(),
+        bytes: std::collections::BTreeMap::new(),
         withdrawn: Vec::new(),
         shut: Vec::new(),
     };
@@ -123,4 +124,40 @@ fn a_service_the_version_on_still_has_is_not_taken_back() {
 
     assert_eq!(super::taken_back(&another, &returning), ["kiosk"]);
     assert!(super::taken_back(&was, &returning).is_empty());
+}
+
+/// Where a service that is no adapter moves or goes, what every service of its plugin keeps is
+/// kept, a database on the same image among them; an adapter that moves alone brings nothing
+/// of the others along.
+#[test]
+fn what_a_plugin_keeps_is_kept_together_but_for_an_adapter_alone() {
+    let mut adapter = crate::test_support::a_placed("tracker-adapter", &[], None);
+    adapter.fronts = Some("tracker".to_owned());
+    let services = vec![
+        crate::test_support::a_placed("tracker", &[], None),
+        crate::test_support::a_placed("database", &[], None),
+        adapter,
+    ];
+    let was = crate::test_support::an_installed("tracker", services);
+    let moving = |service: &str| {
+        let mut to = was.clone();
+        for one in to.services.iter_mut().filter(|one| one.service == service) {
+            "sha256:another".clone_into(&mut one.digest);
+        }
+        to
+    };
+    let named = |to: &crate::plugin::Installed| -> Vec<String> {
+        let moved = super::moved(&was, to);
+        moved.iter().map(|one| one.service.clone()).collect()
+    };
+    let every = ["tracker", "database", "tracker-adapter"];
+
+    assert!(named(&was).is_empty());
+    assert_eq!(named(&moving("tracker-adapter")), ["tracker-adapter"]);
+    assert_eq!(named(&moving("tracker")), every);
+    assert_eq!(named(&moving("database")), every);
+
+    let mut without = was.clone();
+    without.services.retain(|one| one.service != "tracker");
+    assert_eq!(named(&without), every);
 }

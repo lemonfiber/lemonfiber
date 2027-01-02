@@ -1,8 +1,30 @@
-use super::{Read, UNRECORDED, found, held, stepped, taken_alone, unwatched, updates};
+use super::{Read, UNRECORDED, found, held, refused, stepped, taken_alone, unwatched, updates};
 use crate::app::plugins::MoveOffered;
 use crate::doctor::{Category, Finding, Verdict};
 use crate::plugin::{Changed, Restored, Update, Verification};
 use crate::test_support::a_plugin_act;
+
+/// A plugin left alone for want of room says how much, and what to do; one whose copy could not
+/// be made says what it came to.
+#[test]
+fn a_plugin_without_room_for_its_update_says_what_to_free() {
+    use crate::error::codes::update::BACKUP_NOT_MADE;
+    use crate::error::{Problem, Remedy};
+    let short = Problem::new(
+        BACKUP_NOT_MADE,
+        "books was not moved",
+        "It takes 2.0 GiB",
+        Remedy::new("Free 1.0 GiB"),
+    );
+    assert_eq!(
+        refused(&short),
+        "books was not moved. It takes 2.0 GiB. Free 1.0 GiB"
+    );
+    assert_eq!(
+        refused(&short.clone().caused_by(short)),
+        "books was not moved"
+    );
+}
 
 /// An install that answered with nothing to record took no move, and says so.
 #[tokio::test]
@@ -179,6 +201,7 @@ fn an_update_that_was_stopped_says_why_and_what_does_not_run_again() {
     let mut installs = a_plugin_act("seerr", false);
     installs.update = installs.install.take().map(|install| {
         Box::new(Update {
+            carried_over: crate::model::CarriedOver::default(),
             plugin: "seerr".to_owned(),
             from: "0.18.0".to_owned(),
             to: "0.20.0".to_owned(),

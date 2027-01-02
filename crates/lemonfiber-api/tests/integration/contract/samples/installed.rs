@@ -158,5 +158,6 @@ pub(super) fn what_is_installed() -> lemonfiber_core::plugin::Installs {
         unsettled: super::built::what_did_not_follow(),
         watched: None,
         unproxied: false,
+        carried_over: lemonfiber_core::model::CarriedOver::default(),
     }
 }

@@ -13,6 +13,13 @@
     "service": {
       "description": "The service, by its id.",
       "type": "string"
+    },
+    "spared": {
+      "description": "Each directory among them people put things in, with what it holds.",
+      "type": "array",
+      "items": {
+        "$ref": "SparedDirectory.json"
+      }
     }
   },
   "required": [

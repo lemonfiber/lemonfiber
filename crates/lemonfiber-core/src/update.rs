@@ -79,6 +79,9 @@ pub enum Ending {
     NotStarted,
     /// The run halted before reaching it, so it is standing where it was.
     NotReached,
+    /// It kept the container it had, since that one could not go yet: it, or one that runs
+    /// inside its network, keeps files that could not be copied out first.
+    LeftAsItWas,
 }
 
 impl Ending {
@@ -93,7 +96,7 @@ impl Ending {
     pub const fn reversal(self) -> Reversal {
         match self {
             Self::Updated | Self::NotStarted => Reversal::Restore,
-            Self::NotFetched | Self::NotReached => Reversal::Rollback,
+            Self::NotFetched | Self::NotReached | Self::LeftAsItWas => Reversal::Rollback,
         }
     }
 }

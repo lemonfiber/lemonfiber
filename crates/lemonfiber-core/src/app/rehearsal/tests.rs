@@ -443,6 +443,7 @@ fn always_reported() -> Vec<Command> {
             confirm: true,
             agreement: None,
             waiting: Waiting::Never,
+            leaves_volumes: false,
         }),
     ]
 }
@@ -516,6 +517,7 @@ fn taught_to_report() -> Vec<Command> {
             consent: plugins::Consent::default(),
         }),
         Command::Plugins(plugins::Asked::Remove {
+            leaves_volumes: false,
             plugin: "kiosk".to_owned(),
             consent: plugins::Consent::default(),
         }),

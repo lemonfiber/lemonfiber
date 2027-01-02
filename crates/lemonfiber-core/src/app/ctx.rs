@@ -181,16 +181,17 @@ pub struct Ctx {
     pub job: Option<String>,
     /// The images the act this run carries out waits for no more, shared by every clone.
     pub given_up: Arc<super::engine::registry::GivenUp>,
+    /// What the act this run carries out did with the files services kept in volumes nobody
+    /// named, shared by every clone.
+    pub carrying: Arc<super::project::Carrying>,
 }
 
 /// A validator proving credentials against the real services, over `http` and over
 /// a real NNTP dialer — and only where this machine's settings allow the request.
 ///
-/// Both transports, because setup proves a Usenet login as well as an indexer key,
-/// and a validator with no transport for one reports it unreachable rather than
-/// pretending it was proven. Wrapped in what the operator permits, so a credential
-/// whose proof would leave this machine against their settings is recorded unproven
-/// instead of being proven anyway.
+/// Both transports, since setup proves a Usenet login as well as an indexer key. Wrapped in
+/// what the operator permits: a credential whose proof would leave this machine against their
+/// settings is recorded unproven.
 fn live(http: &Arc<dyn Http>, nntp: Arc<dyn Nntp>, reaching: Reaching) -> Arc<dyn Validator> {
     Arc::new(crate::validate::Allowed::new(
         Arc::new(Live::with_nntp(Arc::clone(http), nntp)),
@@ -273,6 +274,7 @@ impl Ctx {
             act: Arc::default(),
             job: None,
             given_up: Arc::default(),
+            carrying: Arc::default(),
         }
     }
 

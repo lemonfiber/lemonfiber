@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "A directory people put things in, which what takes everything beside it away leaves.",
+  "type": "object",
+  "properties": {
+    "aside": {
+      "description": "Whether its files were put aside since others took their place.",
+      "type": "boolean"
+    },
+    "at": {
+      "description": "Where it is.",
+      "type": "string"
+    },
+    "bytes": {
+      "description": "The bytes they hold.",
+      "type": "integer",
+      "format": "uint64",
+      "minimum": 0
+    },
+    "files": {
+      "description": "How many files it holds.",
+      "type": "integer",
+      "format": "uint",
+      "minimum": 0
+    },
+    "service": {
+      "description": "The service it is of.",
+      "type": "string"
+    },
+    "unread": {
+      "description": "Whether it could not be looked into, so that neither is known.",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "service",
+    "at",
+    "files",
+    "bytes"
+  ]
+}

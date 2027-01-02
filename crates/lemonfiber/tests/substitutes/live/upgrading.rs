@@ -2,7 +2,8 @@
 //! release created is created again as this build writes it, what a service now behind a
 //! fence published is published by its fence, and everything keeps working at the copies the
 //! release installed; an update of the stack then brings every plugin to this build's copy,
-//! and a second start changes nothing.
+//! and a second start changes nothing. What a service keeps in a volume nobody named
+//! stays with it all the while.
 //!
 //! The release's own stack is held to running and answering first, so what is wrong with it
 //! is not read as the upgrade's.
@@ -19,8 +20,9 @@ use lemonfiber_core::project::{FILE, LABELS};
 use serde_json::Value;
 
 mod fronted;
+pub mod housed;
 
-use fronted::routes_left;
+use fronted::{routes_left, routes_put_right};
 
 use super::core::{Core, Ran};
 use super::guarding::{TOOLS, docker};
@@ -662,6 +664,7 @@ pub fn run(release: &Path, root: &Path) {
     else {
         return;
     };
+    let shelved = super::unnamed::filled(&released, root);
     let before = running("the release", None);
     let door = before.get(DOOR).cloned().unwrap_or_default();
     let port = port_of(&published(&door));
@@ -715,6 +718,7 @@ pub fn run(release: &Path, root: &Path) {
         !named.is_empty(),
         "the release shipped every copy this build does"
     );
+    shelved.is_in_use("this build's first start");
     step(&core.run(&["seed"], ""), "seed with plugins behind");
     let fails = failing(&core);
     let broken: Vec<_> = fails.difference(&failed).collect();
@@ -724,9 +728,11 @@ pub fn run(release: &Path, root: &Path) {
         "The update of the stack took {:.0} seconds.",
         took.as_secs_f64()
     );
+    routes_put_right(&core, root);
     let updated = running("this build, updated", left_out);
     println!("The update created {:?} again.", created(&after, &updated));
     kept_whole(&after, &updated);
+    shelved.is_in_use("the update of the stack");
     on_its_networks(&updated, left_out);
     household_answered(&core, &FORMS, &[]);
     let fails = failing(&core);
@@ -739,6 +745,7 @@ pub fn run(release: &Path, root: &Path) {
         behind(&core.run(&["update", "stack"], ""), "/data/moves").is_empty(),
         "a plugin is still behind"
     );
+    super::unnamed::comes_along(&core, root, (&stack_of(root), &FORMS), &shelved);
     let resting = docker(&[
         "stats",
         "--no-stream",

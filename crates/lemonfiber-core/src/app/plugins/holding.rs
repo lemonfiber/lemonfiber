@@ -148,7 +148,8 @@ async fn over(
     }
 }
 
-/// Take `plugin` off, holding the stack as [`carried`] does. An update of it that was cut off
+/// Take `plugin` off, what its services keep in volumes nobody named left there where
+/// `leaves_volumes`, holding the stack as [`carried`] does. An update of it that was cut off
 /// goes with it rather than being settled.
 ///
 /// # Errors
@@ -159,13 +160,14 @@ pub(super) async fn removed(
     ctx: &Ctx,
     held: Register,
     plugin: &str,
-    consent: &Consent,
+    (consent, leaves_volumes): (&Consent, bool),
 ) -> Result<Installs, Box<Problem>> {
+    let agreed = (consent, leaves_volumes);
     if consent.agreement.is_none() {
-        return Box::pin(removing::remove(ctx, held, plugin, consent)).await;
+        return Box::pin(removing::remove(ctx, held, plugin, agreed)).await;
     }
     let claim = engine::claimed(ctx, REMOVE).await?;
-    let done = Box::pin(async { removing::remove(ctx, read(ctx)?, plugin, consent).await }).await;
+    let done = Box::pin(async { removing::remove(ctx, read(ctx)?, plugin, agreed).await }).await;
     engine::released(claim).await;
     done
 }

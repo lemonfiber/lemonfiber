@@ -162,8 +162,15 @@ async fn healed(ctx: &Ctx, addressed: &[String]) {
     if again.is_empty() {
         return;
     }
-    let came_to = match fetched(ctx, &again, &[]).await {
-        Ok(()) => handing::recreated(ctx, &again).await,
+    let here = fetched(ctx, &again, &[]).await;
+    let came_to = match here {
+        Ok(()) => {
+            again = super::converging::movable(ctx, again).await;
+            if again.is_empty() {
+                return;
+            }
+            handing::recreated(ctx, &again).await
+        }
         refused => refused,
     };
     if let Err(problem) = came_to {

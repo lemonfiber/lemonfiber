@@ -49,6 +49,7 @@ mod serving;
 mod ssh;
 mod standing_in;
 mod translate;
+mod trees;
 mod volumes;
 
 use translate::{describe, sampled, split_timestamp};
@@ -78,6 +79,8 @@ const SERVICE_LABEL: &str = "com.docker.compose.service";
 pub struct Daemon {
     target: Target,
     client: OnceCell<Docker>,
+    /// How long an archive may stand still before the engine is given up on.
+    still: std::time::Duration,
 }
 
 impl Daemon {
@@ -85,6 +88,13 @@ impl Daemon {
     #[must_use]
     pub fn local() -> Self {
         Self::reaching(Target::local())
+    }
+
+    /// The same engine, given up on once an archive has stood still for `still`.
+    #[must_use]
+    pub const fn given_up_after(mut self, still: std::time::Duration) -> Self {
+        self.still = still;
+        self
     }
 
     /// The engine this run is pointed at.
@@ -96,6 +106,7 @@ impl Daemon {
         Self {
             target,
             client: OnceCell::new(),
+            still: trees::STILL_FOR,
         }
     }
 
@@ -175,7 +186,7 @@ impl Daemon {
     /// when something outside the project is built on it, and a list narrowed to the
     /// project could never report that.
     ///
-    /// Handed the client rather than asking for one. Its only caller is already
+    /// Handed the client rather than asking for one. Each caller is already
     /// holding it, and the connection is settled once and kept — so asking again
     /// could only ever succeed, which would leave a refusal here that nothing can
     /// reach and therefore nothing has ever checked.
@@ -269,7 +280,7 @@ impl Images for Daemon {
     }
 
     async fn identified(&self, reference: &str) -> Result<Option<String>, Failure> {
-        identified(self, reference).await
+        images::identified(self, reference).await
     }
 
     async fn kept_at(&self) -> Result<Option<String>, Failure> {
@@ -278,29 +289,6 @@ impl Images for Daemon {
         Ok(info.docker_root_dir.filter(|root| !root.is_empty()))
     }
 }
-
-/// The engine's id for the image `reference` names on `daemon`'s machine, or none where it
-/// names none there.
-async fn identified(daemon: &Daemon, reference: &str) -> Result<Option<String>, Failure> {
-    let docker = daemon.client().await?;
-    match docker
-        .inspect_image(
-            reference,
-            None::<bollard::query_parameters::InspectImageOptions>,
-        )
-        .await
-    {
-        Ok(inspected) => Ok(inspected.id),
-        Err(bollard::errors::Error::DockerResponseServerError {
-            status_code: NOT_FOUND,
-            ..
-        }) => Ok(None),
-        Err(error) => Err(daemon.refused(&error)),
-    }
-}
-
-/// What the engine answers about an image it does not hold.
-const NOT_FOUND: u16 = 404;
 
 /// How long a request may take before the engine counts as unreachable.
 const TIMEOUT: u64 = 30;

@@ -6,6 +6,12 @@
       ],
       "required": false
     },
+    "carried_over": {
+      "type": [
+        "ref:CarriedOver"
+      ],
+      "required": false
+    },
     "demand": {
       "type": [
         "anyOf(null,ref:PluginDemand)"

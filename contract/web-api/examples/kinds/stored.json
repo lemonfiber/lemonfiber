@@ -403,6 +403,18 @@
         "why": "A start says how many are left and which command makes them, until a wiring leaves none."
       },
       {
+        "at": "/srv/lemonfiber/nameless-volumes.json",
+        "secret": false,
+        "what": "which Docker volume without a name held which service's files",
+        "why": "Each such volume with the service that had it and where its files went, since only the service's container points to it and nothing says whose it was once that is gone."
+      },
+      {
+        "at": "/srv/lemonfiber/left-out.json",
+        "secret": false,
+        "what": "which services the last start left out or as they were",
+        "why": "Each service whose files could not come along, and why, so status and the doctor go on naming it until a start takes it along."
+      },
+      {
         "at": "/srv/lemonfiber/repairs.json",
         "secret": false,
         "what": "every repair lemonfiber carried out",
@@ -437,6 +449,12 @@
         "secret": true,
         "what": "each service's own configuration",
         "why": "The directories the containers mount and write their own settings, databases and API keys into. What is in them is theirs rather than lemonfiber's, and this is the largest thing here by far."
+      },
+      {
+        "at": "/srv/lemonfiber/spared-directories.json",
+        "secret": false,
+        "what": "which directories people put things in",
+        "why": "Named here once files were carried into one or its plugin marks it, so that no undo, removal of a plugin or uninstall of the configuration takes it. It names the directories and nothing in them."
       },
       {
         "at": "/srv/lemonfiber/backups",

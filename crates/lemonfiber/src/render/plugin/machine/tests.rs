@@ -158,6 +158,7 @@ fn moving(recorded: bool, restored: Option<Restored>, stopped: Option<&str>) -> 
         install: None,
         removal: None,
         update: Some(Box::new(Update {
+            carried_over: lemonfiber_core::model::CarriedOver::default(),
             plugin: "komga".to_owned(),
             from: "1.2.0".to_owned(),
             to: "1.3.0".to_owned(),
@@ -182,6 +183,7 @@ fn moving(recorded: bool, restored: Option<Restored>, stopped: Option<&str>) -> 
         unsettled: Vec::new(),
         watched: None,
         unproxied: false,
+        carried_over: lemonfiber_core::model::CarriedOver::default(),
     }
 }
 

@@ -244,6 +244,11 @@
     "status": 500,
     "description": "There is no stack on this machine to put a plugin's container in."
   },
+  "PLUGIN-61": {
+    "name": "FILES_NOT_CARRIED",
+    "status": 409,
+    "description": "Raised where the files of a service could not come along before its container goes."
+  },
   "PLUGIN-7": {
     "name": "UNWRITABLE",
     "status": 500,

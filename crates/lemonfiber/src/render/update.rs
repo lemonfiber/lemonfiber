@@ -33,6 +33,7 @@ pub(crate) fn asking(report: &Report) -> Lines {
 /// where `telling` says so.
 fn read(report: &Report, telling: bool) -> Lines {
     let mut lines = said(report, telling);
+    lines.extend(super::carrying::said(&report.carried_over));
     lines.extend(super::left_over::watched(report.watched.as_deref()));
     lines.extend(super::left_over::unsettled(&report.unsettled));
     lines
@@ -273,6 +274,7 @@ fn ended(ending: Ending) -> &'static str {
         Ending::NotFetched => "not fetched, so it is still on the version it was",
         Ending::NotStarted => "started and did not come back",
         Ending::NotReached => "not reached, so it is still on the version it was",
+        Ending::LeftAsItWas => "left as it was, so it is still on the version it was",
     }
 }
 

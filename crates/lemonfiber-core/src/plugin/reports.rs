@@ -166,6 +166,13 @@ pub struct Removal {
     /// hold the credential.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub ended: Vec<crate::credential::Ended>,
+    /// What was done with the files its services kept in volumes nobody named, before their
+    /// containers were taken off. Absent where there were none, and on a reading.
+    #[serde(default, skip_serializing_if = "crate::model::CarriedOver::is_empty")]
+    pub carried_over: crate::model::CarriedOver,
+    /// Each directory of its services people put things in, which stays.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub spared: Vec<crate::model::Spared>,
 }
 
 /// Where an update did not hold: what putting the version it replaced back came to.
@@ -223,6 +230,10 @@ pub struct Update {
     /// undone, until when and what that sets aside, or what leads back instead.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub steps: Vec<crate::update::Change>,
+    /// What was done with the files its services kept in volumes nobody named, before their
+    /// containers were taken off. Absent where there were none, and on a reading.
+    #[serde(default, skip_serializing_if = "crate::model::CarriedOver::is_empty")]
+    pub carried_over: crate::model::CarriedOver,
     /// Each starting file whose placeholders the new version changes, as the installed
     /// version shipped it and as the new one ships it. The file on the machine is left as
     /// it is, so this is what it was seeded from set against what the new version would
@@ -281,7 +292,7 @@ pub struct Installs {
     /// whichever happened would make a reader ask which one this was before they could
     /// read it.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub removal: Option<Removal>,
+    pub removal: Option<Box<Removal>>,
     /// What this run's update came to, or nothing where it updated nothing.
     ///
     /// A third field rather than an install and a removal filled in together, for the
@@ -354,6 +365,11 @@ pub struct Installs {
     /// alone.
     #[serde(default)]
     pub unproxied: bool,
+    /// What was done with the files that services running in the network of the plugin's kept in
+    /// volumes nobody named, and each service the act left as it was or did not start for that.
+    /// Neither undoes the act. Absent where there were none.
+    #[serde(default, skip_serializing_if = "crate::model::CarriedOver::is_empty")]
+    pub carried_over: crate::model::CarriedOver,
 }
 
 /// What asking for one of an installed plugin's demand recipes came to.

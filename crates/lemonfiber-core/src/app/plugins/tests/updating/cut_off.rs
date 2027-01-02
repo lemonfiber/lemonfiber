@@ -370,6 +370,7 @@ async fn a_lost_record_costs_nothing_that_was_kept_and_closes_no_way_out() {
                 confirm: false,
                 agreement: None,
                 waiting,
+                leaves_volumes: false,
             }),
         ];
         for command in open {

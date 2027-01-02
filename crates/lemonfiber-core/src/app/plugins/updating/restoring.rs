@@ -56,7 +56,7 @@ pub(in crate::app::plugins) async fn restored(
     crate::seed::run::aloud(ctx, &Vec::from_iter(untold)).await;
     let is_other = other.is_some();
     if is_other {
-        proving::removed(ctx, was, stack).await;
+        proving::removed(ctx, was, (stack, &[])).await;
     }
     Restored {
         version: told_apart(was, would).0,

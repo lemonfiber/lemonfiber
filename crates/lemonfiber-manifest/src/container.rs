@@ -33,6 +33,7 @@ pub use certified::{Certificate, MOST_NAMES};
 pub use checked::{Checked, Checking, INTERVAL_S, RETRIES, RUN_S, START_S};
 pub use described::{LONGEST_DESCRIPTION, draws_nothing, undescribed};
 pub use metered::{Metrics, is_series_name};
+pub use mounted::Mount;
 pub use named::{is_icon, is_label, is_picture, no_picture};
 use paths::target;
 pub use paths::{PICTURES, PICTURES_OWED};
@@ -136,20 +137,6 @@ pub struct Publish {
     /// Where it answers inside the container, `port` where absent.
     #[serde(default)]
     pub listens: Option<u16>,
-}
-
-/// A further path mounted from the service's own mount tree.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, schemars::JsonSchema)]
-#[serde(deny_unknown_fields)]
-#[schemars(rename = "ServiceMount")]
-pub struct Mount {
-    /// The relative path inside the mount tree.
-    pub from: String,
-    /// The absolute path inside the container.
-    pub to: String,
-    /// Whether it is mounted read-only.
-    #[serde(default)]
-    pub ro: bool,
 }
 
 /// A sibling of an adapter's plugin standing in as its upstream's rehearsal instance, and

@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "A service a start refused, or left out for one it refused.",
+  "type": "object",
+  "properties": {
+    "runs_on": {
+      "description": "Whether it keeps the container it has, running or not, so that what changed for it is\nnot in.",
+      "type": "boolean"
+    },
+    "service": {
+      "description": "The service.",
+      "type": "string"
+    },
+    "wants": {
+      "description": "What it waits for.",
+      "$ref": "Wanted.json"
+    }
+  },
+  "required": [
+    "service",
+    "runs_on",
+    "wants"
+  ]
+}

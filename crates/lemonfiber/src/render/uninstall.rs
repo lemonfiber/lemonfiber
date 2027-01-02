@@ -25,6 +25,7 @@ pub(crate) fn removal(report: &Uninstall) -> Lines {
         .collect();
     lines.extend(became(&report.removal, &jobs));
     lines.extend(super::left_over::still_going(&report.still_going));
+    lines.extend(super::carrying::said(&report.carried_over));
     lines
 }
 

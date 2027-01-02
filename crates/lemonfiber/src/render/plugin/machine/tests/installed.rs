@@ -21,6 +21,7 @@ pub(super) fn listing(installed: Vec<Installed>) -> Installs {
         unsettled: Vec::new(),
         watched: None,
         unproxied: false,
+        carried_over: lemonfiber_core::model::CarriedOver::default(),
     }
 }
 
@@ -52,6 +53,7 @@ fn an_install_leads_with_what_it_recorded_and_says_what_it_joined() {
         unsettled: Vec::new(),
         watched: None,
         unproxied: false,
+        carried_over: lemonfiber_core::model::CarriedOver::default(),
     })
     .text();
     assert!(said.starts_with("Installed komga 1.2.0:"), "{said}");
@@ -87,6 +89,7 @@ fn the_install_shows_the_container_that_is_written_for_it() {
         unsettled: Vec::new(),
         watched: None,
         unproxied: false,
+        carried_over: lemonfiber_core::model::CarriedOver::default(),
     })
     .text();
     assert!(
@@ -125,6 +128,7 @@ fn a_rehearsal_is_shown_the_same_container_the_install_is() {
             unsettled: Vec::new(),
             watched: None,
             unproxied: false,
+            carried_over: lemonfiber_core::model::CarriedOver::default(),
         })
         .text()
     };
@@ -164,6 +168,7 @@ fn a_rehearsal_states_every_change_every_proof_and_every_override() {
         unsettled: Vec::new(),
         watched: None,
         unproxied: false,
+        carried_over: lemonfiber_core::model::CarriedOver::default(),
     })
     .text();
     assert!(
@@ -242,6 +247,7 @@ fn a_rehearsal_names_an_adapter_services_key_file_and_nothing_of_the_key() {
         unsettled: Vec::new(),
         watched: None,
         unproxied: false,
+        carried_over: lemonfiber_core::model::CarriedOver::default(),
     })
     .text();
     let keyed = said
@@ -291,6 +297,7 @@ fn an_install_states_the_same_three_in_the_past_tense() {
         unsettled: Vec::new(),
         watched: None,
         unproxied: false,
+        carried_over: lemonfiber_core::model::CarriedOver::default(),
     })
     .text();
     assert!(said.contains("What it put on this machine:"), "{said}");
@@ -326,6 +333,7 @@ fn a_plugin_that_proves_nothing_and_overrides_nothing_says_so() {
         unsettled: Vec::new(),
         watched: None,
         unproxied: false,
+        carried_over: lemonfiber_core::model::CarriedOver::default(),
     })
     .text();
     assert!(
@@ -426,6 +434,7 @@ fn a_rehearsed_install_says_it_would_and_says_nothing_was_written() {
         unsettled: Vec::new(),
         watched: None,
         unproxied: false,
+        carried_over: lemonfiber_core::model::CarriedOver::default(),
     })
     .text();
     assert!(said.starts_with("Would install komga 1.2.0:"), "{said}");
@@ -461,6 +470,7 @@ fn an_install_says_where_the_plugin_came_from_and_that_nobody_vouched_for_it() {
             unsettled: Vec::new(),
             watched: None,
             unproxied: false,
+            carried_over: lemonfiber_core::model::CarriedOver::default(),
         })
         .text();
         let header = said.lines().nth(1).unwrap_or_default();
@@ -495,6 +505,7 @@ fn a_rehearsed_install_on_an_empty_machine_still_says_none_are_installed() {
         unsettled: Vec::new(),
         watched: None,
         unproxied: false,
+        carried_over: lemonfiber_core::model::CarriedOver::default(),
     })
     .text();
     assert!(
@@ -526,6 +537,7 @@ fn the_printer_reaches_this_renderer_for_this_outcome() {
         unsettled: Vec::new(),
         watched: None,
         unproxied: false,
+        carried_over: lemonfiber_core::model::CarriedOver::default(),
     }))
     .text();
     assert!(drawn.contains("komga 1.2.0"), "{drawn}");

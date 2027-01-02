@@ -56,11 +56,15 @@ pub(crate) async fn uninstall(ctx: &Ctx, asked: Removing) -> Result<Uninstall, B
         return Ok(answered(manifest, Removal::Confirmed));
     }
 
+    if asked.leaves_volumes {
+        ctx.carrying.let_be();
+    }
     let removed = removing::remove(ctx, asked.tier, &manifest, asked.waiting).await;
     ctx.unset();
-    let (removal, still_going) = removed?;
+    let (removal, still_going, carried_over) = removed?;
     Ok(Uninstall {
         still_going,
+        carried_over,
         ..answered(manifest, removal)
     })
 }
@@ -71,6 +75,7 @@ fn answered(manifest: Manifest, removal: Removal) -> Uninstall {
         manifest,
         removal,
         still_going: Vec::new(),
+        carried_over: crate::model::CarriedOver::default(),
         rehearsed: false,
     }
 }

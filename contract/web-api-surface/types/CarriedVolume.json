@@ -1,0 +1,59 @@
+{
+  "fields": {
+    "aside": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "bytes": {
+      "type": [
+        "integer/uint64"
+      ],
+      "required": true
+    },
+    "files": {
+      "type": [
+        "integer/uint"
+      ],
+      "required": true
+    },
+    "lacks": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
+    "links": {
+      "type": [
+        "array[string]"
+      ],
+      "required": false
+    },
+    "service": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "to": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "unread": {
+      "type": [
+        "boolean"
+      ],
+      "required": false
+    },
+    "volume": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

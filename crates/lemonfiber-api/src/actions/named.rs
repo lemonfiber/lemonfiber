@@ -279,6 +279,7 @@ pub(crate) fn carried(action: &str, given: Arguments) -> Result<Command, Refused
         kept,
         tier,
         unseen,
+        leave_volumes,
         ..
     } = given;
     match action {
@@ -312,7 +313,8 @@ pub(crate) fn carried(action: &str, given: Arguments) -> Result<Command, Refused
         // Unconfirmed it is the listing `/api/uninstall` answers with, so what a
         // browser agrees to is what it was shown. Which removal is required: one
         // with none named has lost the only part of it that decides what goes.
-        "uninstall" => removing(tier, confirm, offer, wait),
+        "uninstall" => removing(tier, confirm, offer, wait)
+            .map(|asked| Command::Uninstall(asked.leaving_volumes(leave_volumes.is_left()))),
         "update" => Ok(updating(
             service,
             confirm,
@@ -420,7 +422,7 @@ fn removing(
     confirm: bool,
     offer: Option<String>,
     wait: Waiting,
-) -> Result<Command, Refused> {
+) -> Result<Removing, Refused> {
     let Some(named) = tier else {
         return Err(missing("uninstall", "tier"));
     };
@@ -432,12 +434,10 @@ fn removing(
             .collect::<Vec<_>>()
             .join(", "),
     })?;
-    Ok(Command::Uninstall(
-        Removing::surveying(chosen)
-            .confirmed(confirm)
-            .agreeing(filled(offer))
-            .waiting(wait),
-    ))
+    Ok(Removing::surveying(chosen)
+        .confirmed(confirm)
+        .agreeing(filled(offer))
+        .waiting(wait))
 }
 
 /// What moving the stack onto this build's pinned versions was asked for.

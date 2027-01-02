@@ -23,12 +23,18 @@ type At = (&'static str, &'static str);
 
 /// Each function carrying out a start it builds or is handed, by its file and its name, with
 /// the check it makes before it runs one.
-const CARRIED: [(At, At, &str); 17] = [
+const CARRIED: [(At, At, &str); 19] = [
     (("app.rs", "routed"), WORKED, "carried_out"),
     (("app/boot.rs", "tried"), WORKED, "carried_out"),
+    (("app/engine/offered.rs", "restarted"), WORKED, "restarting"),
     (
         ("app/engine/offered.rs", "restarted"),
-        WORKED,
+        ("app/engine/recreated.rs", "restarting"),
+        "created_anew",
+    ),
+    (
+        ("app/project/carrying/again.rs", "started_again"),
+        ("app/project/carrying/again.rs", "started_again"),
         "created_anew",
     ),
     (("app/engine/offered.rs", "up"), WORKED, "carried_out"),
@@ -88,13 +94,13 @@ const CARRIED: [(At, At, &str); 17] = [
         "carried_out",
     ),
     (
-        ("update/run/staging.rs", "readied"),
-        ("update/run/staging.rs", "readied"),
+        ("update/run/staging/one.rs", "readied"),
+        ("update/run/staging/one.rs", "readied"),
         "carried_out",
     ),
     (
         ("update/run/staging.rs", "steps"),
-        ("update/run/staging.rs", "readied"),
+        ("update/run/staging/one.rs", "readied"),
         "carried_out",
     ),
 ];
@@ -152,6 +158,10 @@ const STARTING_NOTHING: [(At, &str); 11] = [
 
 /// The one that takes every container away before it starts it again, so none is stopped.
 const TAKEN_AWAY_FIRST: At = ("app/project/handing.rs", "recreated");
+
+/// The one starting again only the container it stopped itself to copy the service's files, none
+/// having been taken away since.
+const STOPPED_ITSELF: At = ("app/project/carrying/one.rs", "carried");
 
 /// The one function starting a container by the engine's id for it, with the check it makes.
 const BY_ID: (At, &str) = (("update/run/resting.rs", "unparked"), "loose");
@@ -308,7 +318,7 @@ fn every_function_starting_a_service_makes_the_check_or_is_listed_with_why_it_st
         .iter()
         .map(|(builder, ..)| owned(*builder))
         .chain(STARTING_NOTHING.iter().map(|(builder, _)| owned(*builder)))
-        .chain([owned(TAKEN_AWAY_FIRST)])
+        .chain([owned(TAKEN_AWAY_FIRST), owned(STOPPED_ITSELF)])
         .collect();
 
     let unlisted: Vec<_> = builds.difference(&listed).collect();
@@ -337,6 +347,8 @@ fn each_function_carrying_a_start_out_makes_its_check() {
     assert!(unchecked.is_empty(), "{unchecked:?}");
     let (file, name) = TAKEN_AWAY_FIRST;
     assert!(makes((file, name), "Remove"), "{file}, {name}");
+    let (file, name) = STOPPED_ITSELF;
+    assert!(makes((file, name), "stopped"), "{file}, {name}");
 }
 
 #[test]

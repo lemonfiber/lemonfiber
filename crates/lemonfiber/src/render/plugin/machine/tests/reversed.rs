@@ -114,7 +114,9 @@ fn taking(
         agreement: None,
         installed: Vec::new(),
         install: None,
-        removal: Some(Removal {
+        removal: Some(Box::new(Removal {
+            spared: Vec::new(),
+            carried_over: lemonfiber_core::model::CarriedOver::default(),
             plugin: "komga".to_owned(),
             ended: Vec::new(),
             interrupts: vec!["komga".to_owned(), "komga-stats".to_owned()],
@@ -138,7 +140,7 @@ fn taking(
                 unsettled: Vec::new(),
                 watched: None,
             },
-        }),
+        })),
         update: None,
         substituted: Vec::new(),
         sources: Vec::new(),
@@ -147,6 +149,7 @@ fn taking(
         unsettled: Vec::new(),
         watched: None,
         unproxied: false,
+        carried_over: lemonfiber_core::model::CarriedOver::default(),
     }
 }
 
@@ -326,6 +329,7 @@ fn an_install_that_went_back_names_what_went_and_what_stayed() {
         unsettled: Vec::new(),
         watched: None,
         unproxied: false,
+        carried_over: lemonfiber_core::model::CarriedOver::default(),
     })
     .text();
     assert!(
@@ -392,6 +396,7 @@ fn a_reversal_that_could_not_finish_names_what_is_still_standing() {
         unsettled: Vec::new(),
         watched: None,
         unproxied: false,
+        carried_over: lemonfiber_core::model::CarriedOver::default(),
     })
     .text();
     assert!(

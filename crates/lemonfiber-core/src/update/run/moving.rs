@@ -489,7 +489,30 @@ async fn brought(
     } else {
         crate::app::plugins::from_this_build(ctx, claim, plugin, consent).await
     }
-    .map_err(|problem| problem.summary.clone())
+    .map_err(|problem| refused(&problem))
+}
+
+/// Why a move was refused with `problem`, with its cause and what to do about it where that
+/// is about files that could not be copied out of a volume first.
+fn refused(problem: &crate::error::Problem) -> String {
+    use crate::error::codes::{plugin::FILES_NOT_CARRIED, update::BACKUP_NOT_MADE};
+    if problem.code == BACKUP_NOT_MADE && problem.cause.is_none() {
+        let ways = problem.remedies.iter().map(|way| way.action.clone());
+        let mut said = vec![problem.summary.clone(), problem.meaning.clone()];
+        said.extend(ways);
+        return said.join(". ");
+    }
+    if problem.code != FILES_NOT_CARRIED {
+        return problem.summary.clone();
+    }
+    let ways = problem.remedies.iter().map(|way| match &way.detail {
+        Some(detail) => format!("{} ({detail})", way.action),
+        None => way.action.clone(),
+    });
+    let mut said = vec![problem.summary.clone()];
+    said.extend(problem.detail.clone());
+    said.push(ways.collect::<Vec<_>>().join("; or: "));
+    said.join(". ")
 }
 
 #[cfg(test)]

@@ -22,6 +22,14 @@
           "null"
         ]
       }
+    },
+    {
+      "name": "leave_volumes",
+      "type": {
+        "default": false,
+        "description": "Whether a removal leaves what a service keeps in Docker volumes without a name there,\nwhere only Docker lists them, instead of copying it to a directory of the service's own\nfirst.",
+        "type": "boolean"
+      }
     }
   ],
   "consent": [

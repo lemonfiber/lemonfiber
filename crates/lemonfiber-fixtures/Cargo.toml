@@ -34,6 +34,8 @@ base64 = { workspace = true }
 # and its signature made in the form the file carries.
 rcgen = { workspace = true }
 ring = { workspace = true }
+# The archive an engine hands a service's own directories over in.
+tar = { workspace = true }
 async-trait = { workspace = true }
 tokio = { workspace = true, features = ["sync", "time"] }
 

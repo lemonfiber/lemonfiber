@@ -10,6 +10,10 @@
         "null"
       ]
     },
+    "carried_over": {
+      "description": "What was done with the files that services running in the network of the plugin's kept in\nvolumes nobody named, and each service the act left as it was or did not start for that.\nNeither undoes the act. Absent where there were none.",
+      "$ref": "CarriedOver.json"
+    },
     "demand": {
       "description": "What asking for one of a plugin's demand recipes came to, or nothing where none\nwas asked for.\n\nBoxed for the reason the install is: it carries a whole recipe, and every other\nrun's report would otherwise be as large as the one run that asks for one.",
       "anyOf": [

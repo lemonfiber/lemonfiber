@@ -528,6 +528,7 @@ fn the_report_says_what_is_installed_and_what_this_run_did() {
         unsettled: Vec::new(),
         watched: None,
         unproxied: false,
+        carried_over: crate::model::CarriedOver::default(),
     };
     let done = Installs {
         demand: None,
@@ -569,6 +570,7 @@ fn the_report_says_what_is_installed_and_what_this_run_did() {
         unsettled: Vec::new(),
         watched: None,
         unproxied: false,
+        carried_over: crate::model::CarriedOver::default(),
     };
     assert!(read.install.is_none());
     assert_eq!(done.install.map(|one| one.recorded), Some(true));
@@ -678,6 +680,9 @@ fn landings() -> [(&'static str, Alter); 9] {
                     from: "pictures".to_owned(),
                     to: "/own".to_owned(),
                     ro: false,
+                    spared: false,
+                    state: None,
+                    index: None,
                 }];
             });
         }),
@@ -687,6 +692,9 @@ fn landings() -> [(&'static str, Alter); 9] {
                     from: "../../etc".to_owned(),
                     to: "/etc-of-host".to_owned(),
                     ro: false,
+                    spared: false,
+                    state: None,
+                    index: None,
                 }];
             });
         }),
@@ -697,6 +705,9 @@ fn landings() -> [(&'static str, Alter); 9] {
                     from: "cache".to_owned(),
                     to: "/data/x".to_owned(),
                     ro: false,
+                    spared: false,
+                    state: None,
+                    index: None,
                 }];
             });
         }),
@@ -707,6 +718,9 @@ fn landings() -> [(&'static str, Alter); 9] {
                         from: "cache".to_owned(),
                         to: to.to_owned(),
                         ro: false,
+                        spared: false,
+                        state: None,
+                        index: None,
                     })
                     .to_vec();
             });
@@ -718,6 +732,9 @@ fn landings() -> [(&'static str, Alter); 9] {
                         from: from.to_owned(),
                         to: "/cache".to_owned(),
                         ro: false,
+                        spared: false,
+                        state: None,
+                        index: None,
                     })
                     .to_vec();
             });
