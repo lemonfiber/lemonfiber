@@ -22,7 +22,7 @@ const GATE: &str = guards::GATE.plugin;
 /// The decline service, the same.
 const DECLINE: &str = guards::DECLINE.plugin;
 
-/// What `guard`'s plugin says of itself: the contracts it speaks, and a release at the
+/// What `guard`'s plugin says of itself: the contracts it speaks and offers, and a release at the
 /// digest its image is pinned by where `at_its_pin`.
 fn about(guard: Adapted, spoken: &[String], at_its_pin: bool) -> Answer {
     let listed: Vec<_> = guard
@@ -39,8 +39,13 @@ fn about(guard: Adapted, spoken: &[String], at_its_pin: bool) -> Answer {
         .collect();
     Answer::reply(
         200,
-        serde_json::json!({ "speaks": spoken, "upstream": guard.plugin, "releases": listed })
-            .to_string(),
+        serde_json::json!({
+            "speaks": spoken,
+            "offers": guard.offers(),
+            "upstream": guard.plugin,
+            "releases": listed,
+        })
+        .to_string(),
     )
 }
 

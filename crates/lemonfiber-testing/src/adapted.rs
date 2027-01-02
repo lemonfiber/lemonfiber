@@ -127,6 +127,14 @@ impl Adapted {
         running(&[self])
     }
 
+    /// What the adapter offers of each contract it speaks, as its plugin's manifest says.
+    #[must_use]
+    pub fn offers(self) -> lemonfiber_contract::Offers {
+        self.placed()
+            .map(|placed| placed.offers)
+            .unwrap_or_default()
+    }
+
     /// The adapter as the core asks it over `http`, on the loopback port it is published
     /// on and under [`KEY`].
     #[must_use]
