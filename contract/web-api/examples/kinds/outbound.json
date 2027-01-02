@@ -171,7 +171,7 @@
         "service": "audiobookshelf"
       },
       {
-        "destination": "the subtitle providers you enable",
+        "destination": "the subtitle providers you enable, and any translator, Plex account or notifier you set up in it; and, while AnimeTosho, Jimaku or Tsukihime is one of the providers, raw.githubusercontent.com for the lists matching a series to AniDB and AniList and, once you give it an AniDB client, api.anidb.net",
         "origin": {
           "origin": "bundled"
         },

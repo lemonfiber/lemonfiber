@@ -6,7 +6,7 @@ use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::mounted::Drive;
 use lemonfiber_fixtures::ports::{Following, Stopped};
 
-use super::super::testing::{items, stack, television_at, unwatching};
+use super::super::testing::{items, older, stack, television_at, unwatching};
 use super::{Library, forget_settled, settled};
 use crate::app::{Command, Ctx, dispatch, supervise};
 use crate::ports::filesystem::Presence;
@@ -205,7 +205,7 @@ async fn a_forgotten_item_is_said_to_have_lost_the_subtitles_placed_for_it_alone
 
 #[tokio::test]
 async fn an_item_its_curator_files_by_text_is_not_forgotten_through_an_older_finder() {
-    let ctx = stack("forgetting-text-id");
+    let ctx = older("forgetting-text-id");
     let library = |held: &[&CuratorId]| {
         answered(
             &held

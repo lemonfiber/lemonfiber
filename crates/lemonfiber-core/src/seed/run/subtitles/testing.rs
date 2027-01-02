@@ -1,10 +1,13 @@
 use crate::app::Ctx;
+use crate::config::paths::PLUGINS;
+use crate::plugin::Register;
 use crate::ports::media::Kind;
 use crate::ports::service::{CuratorId, FoundItem};
 use crate::test_support::a_context;
 use crate::test_support::adapted::answered;
 use crate::test_support::curators::{self, TELEVISION};
 use crate::test_support::subtitles;
+use lemonfiber_contract::capabilities::subtitles::fetch;
 use lemonfiber_fixtures::http::Answer;
 
 pub(super) fn items(held: &[i64]) -> Answer {
@@ -28,6 +31,35 @@ pub(super) fn found(held: &[i64], has_file: Option<bool>) -> Answer {
 
 pub(super) fn stack(name: &str) -> Ctx {
     curators::reaching(scratch(name), &[TELEVISION, subtitles::MOVED])
+}
+
+/// The stack `name`, its finder one from before `subtitles.fetch` took a curator's id as text.
+pub(super) fn older(name: &str) -> Ctx {
+    let ctx = stack(name);
+    let env = ctx.settings.env_file.as_deref();
+    let kept = env.map(|env| env.with_file_name(PLUGINS));
+    let held = kept
+        .as_deref()
+        .and_then(|at| std::fs::read_to_string(at).ok());
+    let held = held.and_then(|text| Register::parse(&text).ok());
+    let older = held.and_then(|mut held| {
+        held.changing(subtitles::PLUGIN, |installed| {
+            for placed in &mut installed.services {
+                if placed.service == subtitles::ADAPTER {
+                    let minor = super::SUBTITLE_TEXT_IDS - 1;
+                    placed.speaks = vec![lemonfiber_contract::spoken_at(
+                        fetch::CAPABILITY,
+                        fetch::MAJOR,
+                        minor,
+                    )];
+                }
+            }
+        });
+        held.to_json()
+    });
+    let written = kept.zip(older).map(|(at, text)| std::fs::write(at, text));
+    assert!(written.is_some_and(|done| done.is_ok()), "an older finder");
+    ctx
 }
 
 pub(super) fn unwatching(name: &str) -> Ctx {
