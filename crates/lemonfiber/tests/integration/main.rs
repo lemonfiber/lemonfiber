@@ -7,6 +7,8 @@ mod a_backup_holds_what_the_containers_mount;
 mod a_reading_is_one_document;
 mod a_rehearsal_changes_nothing;
 mod a_removal_takes_the_jobs_off;
+#[cfg(unix)]
+mod an_act_is_a_document_on_each_line;
 mod every_plugin_step_runs_unattended;
 mod piped;
 mod prompting;

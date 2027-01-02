@@ -239,8 +239,11 @@ fn a_failure_is_reported_on_stderr_and_never_on_stdout() {
     // than at each call site: `complain!` is the stderr half of that funnel, and
     // `say!` the stdout half. A reporter reaching for the wrong one is one word.
     let say = file("crates/lemonfiber/src/say.rs");
-    let (Some(complained), Some(said)) = (function(&say, "complained"), function(&say, "said"))
-    else {
+    let (Some(complained), Some(said), Some(told)) = (
+        function(&say, "complained"),
+        function(&say, "said"),
+        function(&say, "told"),
+    ) else {
         unreachable!("the funnel's two halves are in `say.rs`");
     };
     assert!(
@@ -250,8 +253,12 @@ fn a_failure_is_reported_on_stderr_and_never_on_stdout() {
         "the funnel's error half writes to stderr"
     );
     assert!(
-        !Reached::in_block(&said).invoked("println").is_empty(),
-        "and its ordinary half writes to stdout"
+        Reached::in_block(&said).calls("told"),
+        "its ordinary half says the line where the run's output belongs"
+    );
+    assert!(
+        !Reached::in_block(&told).invoked("println").is_empty(),
+        "and writes it to stdout"
     );
 
     for reporter in [&complain, &built] {

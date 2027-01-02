@@ -229,7 +229,7 @@ fn plain() -> String {
 /// here — whether each verb reaches its end with nobody present and says how it went —
 /// because what it would have started is proved elsewhere, by the verbs' own tests.
 #[cfg(unix)]
-fn engine_agreeing(named: &str) -> lemonfiber_fixtures::scratch::Scratch {
+pub(crate) fn engine_agreeing(named: &str) -> lemonfiber_fixtures::scratch::Scratch {
     use std::os::unix::fs::PermissionsExt as _;
 
     let root = lemonfiber_fixtures::scratch::Scratch::unmade(&format!("unattended-verbs-{named}"));
@@ -261,7 +261,7 @@ fn engine_agreeing(named: &str) -> lemonfiber_fixtures::scratch::Scratch {
 /// One verb on that machine, with nobody there: how it ended, what it said, and what it
 /// said went wrong.
 #[cfg(unix)]
-fn ran(root: &Path, argv: &[&str]) -> (Option<i32>, String, String) {
+pub(crate) fn ran(root: &Path, argv: &[&str]) -> (Option<i32>, String, String) {
     std::process::Command::new(BINARY)
         .arg("--config-dir")
         .arg(root.join("config"))
