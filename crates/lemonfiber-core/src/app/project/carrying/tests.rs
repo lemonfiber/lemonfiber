@@ -209,6 +209,7 @@ async fn a_library_is_carried_over_once_its_service_stands_still_and_an_empty_vo
         links: vec!["aside".to_owned()],
         aside: None,
         unread: false,
+        lacks: None,
     };
     assert_eq!(over.carried, [carried]);
     assert!(over.uncarried.is_empty() && over.outside.is_empty() && over.lost.is_empty());

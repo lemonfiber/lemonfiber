@@ -49,7 +49,17 @@ pub(crate) async fn left(ctx: &Ctx, services: &[String]) -> CarriedOver {
     let listed = ctx.seams.engine.list(&ctx.settings.project).await;
     over.unasked = listed.is_err();
     let containers = listed.unwrap_or_default();
-    let record = Recorded::read(ctx).unwrap_or_default();
+    let record = match Recorded::read(ctx) {
+        Ok(record) => record,
+        Err(why) => {
+            let unread = "which volumes services had whose containers are gone could not be read, \
+                          so none of those is named";
+            ctx.narrator
+                .say(&format!("{unread}: {}", why.summary))
+                .await;
+            Recorded::default()
+        }
+    };
     for service in services {
         let container = containers
             .iter()

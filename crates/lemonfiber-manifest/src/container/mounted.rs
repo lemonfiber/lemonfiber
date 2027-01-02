@@ -21,6 +21,14 @@ pub struct Mount {
     /// state: no undo, update that fails, or removal of the plugin takes or replaces it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub spared: bool,
+    /// What the service keeps there that only makes sense together with its version, in one line
+    /// for people: it goes back with the version on an undo.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub state: Option<String>,
+    /// The file in it the service finds the others by, by its path in it: without that file it
+    /// does not list what is there.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub index: Option<String>,
 }
 
 impl Container<'_> {
@@ -51,6 +59,7 @@ impl Container<'_> {
                     ),
                 ));
             }
+            found.extend(said(mount).map(|wrong| (at.clone(), wrong)));
             self.landed(at.clone(), &mount.to, &mut targets, found);
             if self.pictures.is_some() && holds_pictures(&mount.from) {
                 found.push((
@@ -138,4 +147,20 @@ impl Container<'_> {
         }
         targets.push(to);
     }
+}
+
+/// What is wrong with what `mount` says of the files that lie in it.
+fn said(mount: &Mount) -> impl Iterator<Item = String> {
+    let state = mount.state.as_ref();
+    let unclear = state.is_some_and(|state| state.trim().is_empty() || state.contains('\n'));
+    let outside = mount.index.as_ref().filter(|index| !is_source(index));
+    [
+        unclear.then(|| "does not say in one line what the service keeps there".to_owned()),
+        (state.is_some() && mount.spared).then(|| {
+            "says both that people put files there and that they are the service's own".to_owned()
+        }),
+        outside.map(|index| format!("{index} is not a relative path inside that mount")),
+    ]
+    .into_iter()
+    .flatten()
 }

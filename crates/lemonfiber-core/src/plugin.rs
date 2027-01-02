@@ -114,6 +114,7 @@ pub use installed::{
 pub use lemonfiber_manifest::container::Fields;
 pub(crate) use listed::unlisted;
 pub use owning::{owned_by, owner, owns};
+pub(crate) use placing::indexes;
 pub use placing::{
     Accounts, Lands, Write, configuration, key_file, mount_sources, mount_tree, pictures, writes,
 };

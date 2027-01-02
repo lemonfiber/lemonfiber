@@ -78,6 +78,10 @@ pub struct Carried {
     /// Where an earlier copy was set aside, where the service went on in the volume after it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub aside: Option<String>,
+    /// The file the service finds the others by, where it is not among them: it does not list
+    /// them then.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lacks: Option<String>,
     /// Whether the version that is to run mounts nothing from there, so it does not read them.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub unread: bool,
@@ -132,7 +136,24 @@ fn copying(volume: &str, to: &str) -> String {
     )
 }
 
+/// Whether nothing stands at `at`; not where that cannot be told.
+pub(crate) fn is_missing(at: &std::path::Path) -> bool {
+    let found = at.symlink_metadata();
+    found.is_err_and(|why| why.kind() == std::io::ErrorKind::NotFound)
+}
+
 impl CarriedOver {
+    /// Say of each directory files were carried into that the file `indexes` names for it is not
+    /// among them, where it is not.
+    pub(crate) fn lacking(&mut self, indexes: &std::collections::BTreeMap<String, String>) {
+        for one in &mut self.carried {
+            let index = indexes.get(&one.to);
+            let at = |index: &&String| std::path::Path::new(&one.to).join(index);
+            let lacks = index.filter(|index| is_missing(&at(index)));
+            one.lacks = lacks.cloned();
+        }
+    }
+
     /// Whether there is nothing to say.
     #[must_use]
     pub const fn is_empty(&self) -> bool {
@@ -179,6 +200,9 @@ pub struct Spared {
     pub files: usize,
     /// The bytes they hold.
     pub bytes: u64,
+    /// Whether it could not be looked into, so that neither is known.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub unread: bool,
 }
 
 /// A service a start refused, or left out for one it refused.

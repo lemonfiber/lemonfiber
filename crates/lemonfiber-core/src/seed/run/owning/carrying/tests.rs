@@ -83,6 +83,8 @@ fn mounting(from: &str, to: &str) -> Mount {
         to: to.to_owned(),
         ro: false,
         spared: false,
+        state: None,
+        index: None,
     }
 }
 

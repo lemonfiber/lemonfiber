@@ -96,12 +96,16 @@ fn further_mounts_come_from_the_mount_tree_and_the_configuration_may_be_read_onl
                 to: "/cache".to_owned(),
                 ro: false,
                 spared: false,
+                state: None,
+                index: None,
             },
             Mount {
                 from: "Caddyfile".to_owned(),
                 to: "/etc/caddy/Caddyfile".to_owned(),
                 ro: true,
                 spared: false,
+                state: None,
+                index: None,
             },
         ],
         tmpfs: vec!["/tmp".to_owned()],
@@ -450,6 +454,8 @@ fn a_record_whose_paths_the_model_refuses_writes_none_of_them() {
         to: to.to_owned(),
         ro: false,
         spared: false,
+        state: None,
+        index: None,
     };
     let entry = entry_of(&document(Placed {
         config_path: "/data/config".to_owned(),

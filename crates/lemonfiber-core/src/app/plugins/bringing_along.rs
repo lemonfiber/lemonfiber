@@ -1,15 +1,19 @@
 //! What a plugin's services kept in volumes nobody named, carried over before an update or a
 //! removal takes their containers off, and the refusal of either where that cannot be done.
 
-use std::path::Path;
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
 
 use super::super::Ctx;
 use super::super::project::sparing::{marked, noted};
-use super::super::project::{Mounting, aimed, carried_over, insiders_carried, into_their_trees};
+use super::super::project::{
+    Mounting, aimed, carried_over, coming_along, homes, insiders_carried, into_their_trees,
+    mounted, with_running_insiders,
+};
 use crate::error::codes::plugin::FILES_NOT_CARRIED;
 use crate::error::{Problem, Remedy, State};
-use crate::model::{CarriedOver, Spared};
-use crate::plugin::{Installed, Register, mount_tree};
+use crate::model::{CarriedOver, Spared, Uncarried};
+use crate::plugin::{Installed, Placed, Register, mount_tree, told_apart};
 use crate::ports::docker::Lifecycle;
 use crate::stack::compose::Action;
 
@@ -33,16 +37,19 @@ fn services(version: &Installed) -> Vec<String> {
     placed.map(|placed| placed.service.clone()).collect()
 }
 
-/// Each of `services` whose container runs.
-async fn living(ctx: &Ctx, services: &[String]) -> Vec<String> {
-    let listed = ctx.seams.engine.list(&ctx.settings.project).await;
-    listed
-        .unwrap_or_default()
+/// What is said where the engine did not say which services ran before one may have been stopped.
+const UNKNOWN_TO_RUN: &str = "Docker did not say which services ran before this, so one of them \
+     may be off now: lemonfiber up starts what is off";
+
+/// Each of `services` whose container runs, or nothing where the engine does not say.
+async fn living(ctx: &Ctx, services: &[String]) -> Option<Vec<String>> {
+    let listed = ctx.seams.engine.list(&ctx.settings.project).await.ok()?;
+    let running = listed
         .into_iter()
         .filter(|one| !one.one_off && one.lifecycle == Lifecycle::Running)
         .map(|one| one.service)
-        .filter(|service| services.contains(service))
-        .collect()
+        .filter(|service| services.contains(service));
+    Some(running.collect())
 }
 
 /// Each service of `going` that `coming`, the version that takes its place, has too, whose
@@ -97,12 +104,55 @@ pub(super) async fn put_back(ctx: &Ctx) {
     if ran.is_empty() {
         return;
     }
-    let running = living(ctx, &ran).await;
+    let running = living(ctx, &ran).await.unwrap_or_default();
     let off: Vec<String> = ran
         .into_iter()
         .filter(|service| !running.contains(service))
         .collect();
-    started_again(ctx, &off).await;
+    started_again(ctx, Some(off)).await;
+}
+
+/// Each directory files are to be carried into out of volumes nobody named before `would` takes
+/// the place of `was`, with how many bytes they hold: those of `was`, and those of every service
+/// running in the network of one of either. Nothing is stopped or written.
+///
+/// # Errors
+///
+/// The first service of which that cannot be told, with why.
+pub(super) async fn coming(
+    ctx: &Ctx,
+    (was, would): (&Installed, &Installed),
+    stack: &Path,
+) -> Result<Vec<(PathBuf, u64)>, Box<Problem>> {
+    let refused = |unread: Uncarried| {
+        let (from, to) = told_apart(was, would);
+        let summary = format!("{} was not moved from {from} to {to}", was.plugin);
+        Box::new(kept(&summary, &unread.service, &unread.why, &unread.remedy))
+    };
+    let comes = services(would);
+    let (both, dropped): (Vec<String>, Vec<String>) = services(was)
+        .into_iter()
+        .partition(|service| comes.contains(service));
+    let mut hosts = services(was);
+    hosts.extend(comes);
+    let mut beside = with_running_insiders(ctx, &hosts).await;
+    beside.retain(|service| !hosts.contains(service));
+    let mut places = BTreeMap::new();
+    for service in dropped {
+        let own = declared(was, stack, &service);
+        let own = homes(ctx, &service, (own, &[])).await.map_err(refused)?;
+        places.insert(service, own);
+    }
+    let left: Vec<String> = places.keys().cloned().collect();
+    let homes = |service: &str| places.get(service).cloned().unwrap_or_default();
+    let mounts = |service: &str| declared(would, stack, service);
+    let written = |service: &str| mounted(ctx, service);
+    let mut coming = coming_along(ctx, &both, &mounts).await.map_err(refused)?;
+    let theirs = coming_along(ctx, &left, &homes).await;
+    coming.extend(theirs.map_err(refused)?);
+    let theirs = coming_along(ctx, &beside, &written).await;
+    coming.extend(theirs.map_err(refused)?);
+    Ok(coming)
 }
 
 /// Carry over what the services of `was` kept in volumes nobody named, into what `would`, the
@@ -133,12 +183,13 @@ async fn before_an_update(
         Ok(left) => {
             let mut over = left.and(carried_over(ctx, (&going, &[]), &mounts).await);
             if over.uncarried.is_empty() {
+                over.lacking(&crate::plugin::indexes(would, stack));
                 return Ok(over);
             }
             over.uncarried.swap_remove(0)
         }
     };
-    started_again(ctx, &running).await;
+    started_again(ctx, running).await;
     Err(Box::new(kept(
         &format!("{} {} was not updated", was.plugin, was.version),
         &refused.service,
@@ -167,7 +218,7 @@ async fn before_a_removal(
         Ok(over) => return Ok(over),
         Err(refused) => refused,
     };
-    started_again(ctx, &running).await;
+    started_again(ctx, running).await;
     Err(Box::new(
         kept(
             &format!("{} was not removed", going.plugin),
@@ -226,7 +277,7 @@ pub(crate) async fn before_it_comes_off(
     let Some(refused) = over.uncarried.first() else {
         return Ok(());
     };
-    started_again(ctx, &running).await;
+    started_again(ctx, running).await;
     Err(format!(
         "its containers stay, since the files {} keeps in a Docker volume without a name could \
          not be copied out first: {}. {}",
@@ -275,14 +326,30 @@ pub(super) async fn left(
     Ok(told)
 }
 
-/// Start the containers of `services` again, as they are.
-async fn started_again(ctx: &Ctx, services: &[String]) {
+/// Start the containers of `services` again, as they are, saying where they do not. Where which
+/// ran is not known, that is said.
+async fn started_again(ctx: &Ctx, services: Option<Vec<String>>) {
+    let Some(services) = services else {
+        ctx.narrator.say(UNKNOWN_TO_RUN).await;
+        return;
+    };
     if services.is_empty() {
         return;
     }
-    let _ = crate::app::project::created_anew(ctx, services).await;
-    let command = aimed(ctx, services, &Action::Restart(services.to_vec()));
-    let _ = ctx.seams.runner.run(&command).await;
+    let command = aimed(ctx, &services, &Action::Restart(services.clone()));
+    let readied = crate::app::project::created_anew(ctx, &services).await;
+    let ran = readied.is_ok() && {
+        let ran = ctx.seams.runner.run(&command).await;
+        ran.is_ok_and(|output| output.succeeded())
+    };
+    if !ran {
+        ctx.narrator
+            .say(&format!(
+                "{} did not start again: lemonfiber up starts what is off",
+                services.join(", ")
+            ))
+            .await;
+    }
 }
 
 /// The refusal of an act, `summary`, over the files `service` keeps, for `why`.
@@ -303,28 +370,63 @@ fn kept(summary: &str, service: &str, why: &str, remedy: &str) -> Problem {
 /// `was` with each mount of `would` whose directory `over` filled, so that it finds its files
 /// there where it is put back.
 fn with_filled(was: &Installed, would: &Installed, stack: &Path, over: &CarriedOver) -> Installed {
-    let mut was = was.clone();
-    for placed in &mut was.services {
+    with_mounts(was, would, stack, &|_, at| {
+        let at = at.display().to_string();
+        over.carried.iter().any(|one| one.to == at)
+    })
+}
+
+/// `would`, a version that comes back in place of `now`, with each directory `now` mounts that
+/// people put things in and that holds something, where `would` mounts nothing in its place, so
+/// that what is in there is seen in it too.
+///
+/// # Errors
+///
+/// Where which directories people put things in cannot be read.
+pub(super) fn with_what_people_put(
+    ctx: &Ctx,
+    (now, would): (&Installed, &Installed),
+    stack: &Path,
+) -> Result<Installed, Box<Problem>> {
+    let standing = super::super::project::sparing::standing(ctx)?;
+    Ok(with_mounts(would, now, stack, &|placed, at| {
+        standing.iter().any(|one| one == at) && !mounts_over(placed, at, stack)
+    }))
+}
+
+/// Whether `placed` mounts `at` already.
+fn mounts_over(placed: &Placed, at: &Path, stack: &Path) -> bool {
+    let own = mount_tree(stack, &placed.service);
+    let mut mounts = placed.fields.mount.iter();
+    mounts.any(|mount| own.join(&mount.from) == at)
+}
+
+/// `version` with each mount `other` gives the same service whose directory `is_filled`, where
+/// `version` can take it.
+fn with_mounts(
+    version: &Installed,
+    other: &Installed,
+    stack: &Path,
+    is_filled: &dyn Fn(&Placed, &Path) -> bool,
+) -> Installed {
+    let mut version = version.clone();
+    for placed in &mut version.services {
         let own = mount_tree(stack, &placed.service);
-        let filled = would
-            .services
-            .iter()
-            .filter(|coming| coming.service == placed.service)
-            .flat_map(|coming| &coming.fields.mount)
-            .filter(|mount| {
-                let at = own.join(&mount.from).display().to_string();
-                over.carried.iter().any(|one| one.to == at)
-            });
-        for mount in filled {
-            if !placed.fields.mount.contains(mount) {
-                placed.fields.mount.push(mount.clone());
-                if !crate::plugin::sound(placed) {
-                    placed.fields.mount.pop();
-                }
+        let its = other.services.iter();
+        let mounts = its
+            .filter(|one| one.service == placed.service)
+            .flat_map(|one| &one.fields.mount);
+        for mount in mounts {
+            if placed.fields.mount.contains(mount) || !is_filled(placed, &own.join(&mount.from)) {
+                continue;
+            }
+            placed.fields.mount.push(mount.clone());
+            if !crate::plugin::sound(placed) {
+                placed.fields.mount.pop();
             }
         }
     }
-    was
+    version
 }
 
 /// Keep `was` on record as it is now, where `over` filled a mount of it: whatever ends what

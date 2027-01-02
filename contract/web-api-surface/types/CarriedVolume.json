@@ -18,6 +18,12 @@
       ],
       "required": true
     },
+    "lacks": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
     "links": {
       "type": [
         "array[string]"

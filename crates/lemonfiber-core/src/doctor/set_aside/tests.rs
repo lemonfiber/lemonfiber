@@ -64,6 +64,27 @@ async fn what_a_restore_moved_out_of_the_way_is_warned_of_until_it_is_gone() {
     assert!(matches!(found(&ctx).await, Some(Verdict::Pass { .. })));
 }
 
+/// Files of a service that were put aside are named with where they are until they are gone.
+#[tokio::test]
+async fn files_put_aside_are_warned_of_until_they_are_gone() {
+    let (ctx, _) = machine("set-aside-files");
+    let stack = crate::app::project::directory(&ctx).unwrap_or_default();
+    let put = stack.join("mounts/kiosk.kept-5");
+    assert!(std::fs::create_dir_all(put.join("library")).is_ok());
+
+    let verdict = found(&ctx).await;
+
+    let Some(Verdict::Warn(problem)) = verdict else {
+        unreachable!("what was put aside is a warning, not {verdict:?}");
+    };
+    assert!(problem.summary.ends_with("kiosk"), "{problem:?}");
+    let named = put.display().to_string();
+    let mut said = problem.remedies.iter();
+    assert!(said.any(|one| one.action.contains(&named)), "{problem:?}");
+    assert!(std::fs::remove_dir_all(put).is_ok());
+    assert!(matches!(found(&ctx).await, Some(Verdict::Pass { .. })));
+}
+
 #[tokio::test]
 async fn a_directory_that_cannot_be_read_leaves_it_unverified() {
     let (ctx, at) = machine("set-aside-unread");

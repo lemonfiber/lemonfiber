@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 use lemonfiber_manifest::Manifest;
 
-use super::super::aside::{self, Aside, Returning};
+use super::super::aside::{self, Aside, Returning, Said};
 use super::refused::{cannot, from_source, replaced_since, withdrawn_since};
 use crate::app::Ctx;
 use crate::app::putting_back::Noted;
@@ -38,8 +38,12 @@ pub(super) struct Judged {
     pub(super) account: Update,
     /// What is said of who is signed in where, once its data is back.
     pub(super) said: Vec<Noted>,
-    /// What is said of each capability nothing fills once the earlier version is on.
+    /// What is said of each capability nothing fills once the earlier version is on, and of each
+    /// directory people put things in, which stays as it is.
     pub(super) leaves: Vec<Noted>,
+    /// Each directory that stays since neither version says whose files lie there, though the rest
+    /// of what its service keeps goes back.
+    pub(super) unsaid: Vec<PathBuf>,
     /// What is said of everything that stops for it, and of whose accounts it switches off.
     pub(super) stops: Vec<Noted>,
 }
@@ -76,7 +80,8 @@ pub(super) async fn judged(ctx: &Ctx, change: &Change) -> Result<Judged, Box<Pro
     let mut without = held.clone();
     without.forget(&now.plugin);
     let stack_manifest = super::super::writing::stack_manifest(ctx)?;
-    let mut would = aside.was.clone();
+    let versions = (&now, &aside.was);
+    let mut would = super::super::bringing_along::with_what_people_put(ctx, versions, &stack)?;
     let served = crate::seed::run::served(ctx).await;
     super::super::colliding::apart(&would, without.installed())?;
     super::super::forming::declared(&would, &stack_manifest)?;
@@ -84,17 +89,24 @@ pub(super) async fn judged(ctx: &Ctx, change: &Change) -> Result<Judged, Box<Pro
     would.granted = granted(ctx, change, &stack_manifest, (&without, &now, &would));
     fetchable(ctx, change, &would).await?;
     super::super::updating::staying(ctx, &returning, &stack_manifest).await?;
+    let over = aside::returned_to(Some(&returning));
+    aside::roomy(ctx, (&now, &would), (&stack, &over), Some(&aside)).await?;
     let wiring = super::super::standing::standing(ctx, &stack_manifest, (&held, &without), &would);
     let mut account =
         super::super::updating::started(&now, &would, &manifest, Vec::new(), wiring, Vec::new());
     account.install.waiting =
         super::super::standing::waiting(ctx, &stack_manifest, without.installed(), &would);
     let said = signed_in(ctx, &returning);
-    let leaves = leaving(
+    let mut leaves = leaving(
         (&now, &would),
         (without.installed(), &stack_manifest),
         &crate::app::targets::chosen_fillers(ctx),
     );
+    let mounted = Said::of([&now, &would], &stack);
+    leaves.extend(kept_in(&mounted, (&now, &would), (&aside, &stack)));
+    let mut unsaid = mounted.unsaid.clone();
+    unsaid.retain(|at| returning_with(&aside, &stack, at).is_some());
+    leaves.extend(put_there(ctx, (&now, &would), (&aside, &mounted)).await?);
     account.install.restarts =
         super::super::interrupting::restarts(ctx, &would, Some(&now), &account.install.waiting)
             .await;
@@ -113,6 +125,7 @@ pub(super) async fn judged(ctx: &Ctx, change: &Change) -> Result<Judged, Box<Pro
         account,
         said,
         leaves,
+        unsaid,
         stops,
     })
 }
@@ -181,6 +194,108 @@ fn leaving(
             }
         })
         .collect()
+}
+
+/// The service `at` belongs to beneath `stack`, where what it keeps goes back with `aside`.
+fn returning_with(aside: &Aside, stack: &std::path::Path, at: &std::path::Path) -> Option<String> {
+    let mut returning = aside.state.keys();
+    let owner = |one: &&String| at.starts_with(crate::plugin::mount_tree(stack, one));
+    returning.find(owner).cloned()
+}
+
+/// What is said of each directory the versions `mounted` that is not people's: what goes back in
+/// it with the data `aside` holds, and which one stays since neither version says whose it is.
+fn kept_in(
+    mounted: &Said,
+    (now, would): (&Installed, &Installed),
+    (aside, stack): (&Aside, &std::path::Path),
+) -> Vec<Noted> {
+    let (to, from) = told_apart(would, now);
+    let state = mounted.state.iter().map(|(at, what)| {
+        let because = format!(
+            "{what}, in {}, goes back to before the update, and what came after is set aside \
+             until this is undone",
+            at.display()
+        );
+        (at, because)
+    });
+    let unsaid = mounted.unsaid.iter().map(|at| {
+        let because = format!(
+            "{} stays as {from} left it, since neither version says whether people put files \
+             there. {to} may not be able to read it",
+            at.display()
+        );
+        (at, because)
+    });
+    state
+        .chain(unsaid)
+        .filter_map(|(at, because)| {
+            Some(Noted {
+                target: returning_with(aside, stack, at)?,
+                because: because.into(),
+            })
+        })
+        .collect()
+}
+
+/// What is said of each directory of a service of `now` that people put things in: it stays, and
+/// `would` meets it as `now` left it, which is said where the two run another image. Where what
+/// the service keeps of it itself goes back with `aside`, the two may not agree, which is said too.
+///
+/// # Errors
+///
+/// Where which ones there are cannot be read.
+async fn put_there(
+    ctx: &Ctx,
+    (now, would): (&Installed, &Installed),
+    (aside, mounted): (&Aside, &Said),
+) -> Result<Vec<Noted>, Box<Problem>> {
+    let mut spared = super::super::bringing_along::left(ctx, now, !ctx.dry_run).await?;
+    spared.retain(|one| !mounted.state.contains_key(std::path::Path::new(&one.at)));
+    let (to, from) = told_apart(would, now);
+    let is_moved = |service: &str| {
+        let image = |version: &Installed| {
+            let mut placed = version.services.iter();
+            let one = placed.find(|placed| placed.service == service)?;
+            Some((one.image.clone(), one.digest.clone()))
+        };
+        image(now) != image(would)
+    };
+    Ok(spared
+        .into_iter()
+        .map(|one| {
+            let unknown = if is_moved(&one.service) {
+                format!(
+                    ". {to} starts on it as {from} left it, and whether it can read all of that \
+                     is not known: undo this again where it cannot"
+                )
+            } else {
+                String::new()
+            };
+            let apart = if aside.state.contains_key(&one.service) {
+                format!(
+                    ". What {} itself notes of it goes back to before the update, so something \
+                     replaced there since, a cover for one, may be missing in it until it is set \
+                     again",
+                    one.service
+                )
+            } else {
+                String::new()
+            };
+            Noted {
+                because: format!(
+                    "people put what is in {} there, so it stays as it is, what was added since \
+                     the update included: {} {}, {}{apart}{unknown}",
+                    one.at,
+                    one.files,
+                    if one.files == 1 { "file" } else { "files" },
+                    crate::bytes::humanize(one.bytes)
+                )
+                .into(),
+                target: one.service,
+            }
+        })
+        .collect())
 }
 
 /// Each service that asks for `capability` once `would` is on in place of `now`: whatever else

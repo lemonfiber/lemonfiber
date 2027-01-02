@@ -92,6 +92,16 @@ async fn what_was_left_out_is_named_until_it_has_a_container() {
     assert!(named(&started, &[]).await.is_empty());
 }
 
+/// A record of which container was kept is not written where the engine does not say which there
+/// are: it would drop out unseen once it does.
+#[tokio::test]
+async fn nothing_is_written_down_while_the_engine_does_not_say_what_there_is() {
+    let mut ctx = machine("left-out-silent", &["guard"]);
+    ctx.seams.engine = Arc::new(Reporting::absent());
+
+    assert!(noted(&ctx, &both(), &[guard(true)]).await.is_err());
+}
+
 #[tokio::test]
 async fn a_refused_service_that_runs_on_is_named_until_its_change_is_in() {
     let ctx = machine("left-out-running", &["guard"]);

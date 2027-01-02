@@ -681,6 +681,8 @@ fn landings() -> [(&'static str, Alter); 9] {
                     to: "/own".to_owned(),
                     ro: false,
                     spared: false,
+                    state: None,
+                    index: None,
                 }];
             });
         }),
@@ -691,6 +693,8 @@ fn landings() -> [(&'static str, Alter); 9] {
                     to: "/etc-of-host".to_owned(),
                     ro: false,
                     spared: false,
+                    state: None,
+                    index: None,
                 }];
             });
         }),
@@ -702,6 +706,8 @@ fn landings() -> [(&'static str, Alter); 9] {
                     to: "/data/x".to_owned(),
                     ro: false,
                     spared: false,
+                    state: None,
+                    index: None,
                 }];
             });
         }),
@@ -713,6 +719,8 @@ fn landings() -> [(&'static str, Alter); 9] {
                         to: to.to_owned(),
                         ro: false,
                         spared: false,
+                        state: None,
+                        index: None,
                     })
                     .to_vec();
             });
@@ -725,6 +733,8 @@ fn landings() -> [(&'static str, Alter); 9] {
                         to: "/cache".to_owned(),
                         ro: false,
                         spared: false,
+                        state: None,
+                        index: None,
                     })
                     .to_vec();
             });

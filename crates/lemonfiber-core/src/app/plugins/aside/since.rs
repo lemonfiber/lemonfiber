@@ -11,7 +11,7 @@ use crate::config::store;
 use crate::error::Problem;
 use crate::plugin::{Installed, Placed};
 
-use super::{Aside, Returning, coming, copy_of, left_for, state};
+use super::{Aside, Returning, Said, coming, copy_of, left_for, state};
 
 /// The mark of an act whose new version came on where the household reaches it. It names each
 /// service whose data since stands still, or none where that is every one.
@@ -54,6 +54,12 @@ pub(in crate::app::plugins) fn taken_back(
     services.map(|placed| placed.service.clone()).collect()
 }
 
+/// Each service `returning` puts the data of back, where this undoes an update: none otherwise.
+pub(in crate::app::plugins) fn returned_to(returning: Option<&Returning<'_>>) -> Vec<String> {
+    let kept = returning.map(|returning| returning.aside.state.keys());
+    kept.into_iter().flatten().cloned().collect()
+}
+
 /// What the version that came on stored that could not be kept, before the older data is put
 /// over it.
 pub(super) struct Unsaved {
@@ -66,19 +72,28 @@ pub(super) struct Unsaved {
 }
 
 /// Settle what the newer version of `aside`, whose containers are off, stored beneath `stack`
-/// before its older data is put back: kept where `since` says so and that version had come on,
-/// saying where. What could not be kept is answered, for [`Unsaved::settled`].
+/// before its older data is put back: kept where `since` says so and that version had come on or
+/// that cannot be told, saying where. What could not be kept is answered, for
+/// [`Unsaved::settled`]. What lies in a directory no version says anything of is not looked at
+/// here: it is put aside whatever is answered.
 pub(super) async fn settled(
     ctx: &Ctx,
     aside: &Aside,
     (stack, since): (&Path, Since),
 ) -> Option<Unsaved> {
     let mark = coming(ctx, &aside.was.plugin)?.join(CAME_ON);
-    let marked = tokio::fs::read_to_string(&mark).await.ok()?;
     if since == Since::Goes {
         let _ = tokio::fs::remove_file(mark).await;
         return None;
     }
+    let marked = match tokio::fs::read_to_string(&mark).await {
+        Ok(marked) => marked,
+        Err(why) if why.kind() == std::io::ErrorKind::NotFound => return None,
+        Err(why) => {
+            ctx.narrator.say(&unread(aside, &mark, &why)).await;
+            String::new()
+        }
+    };
     let mut services: Vec<String> = marked.lines().map(str::to_owned).collect();
     if services.is_empty() {
         services = aside.state.keys().cloned().collect();
@@ -97,6 +112,18 @@ pub(super) async fn settled(
             why: why.meaning,
         }),
     }
+}
+
+/// What is said where whether the newer version of `aside` had come on cannot be read off `mark`
+/// for `why`: it is taken to have.
+fn unread(aside: &Aside, mark: &Path, why: &std::io::Error) -> String {
+    format!(
+        "whether {} {} had started where the household reaches it cannot be read from {}: {why}. \
+         So everything its services store now is kept, as though it had",
+        aside.to.plugin,
+        aside.versions().1,
+        mark.display()
+    )
 }
 
 impl Unsaved {
@@ -170,8 +197,8 @@ fn accounts(aside: &Aside) -> &'static str {
     }
 }
 
-/// Copy what each of `services` keeps beneath `stack` into `into`: whether any of them held a
-/// file.
+/// Copy what each of `services` keeps beneath `stack` into `into`, but what lies in a directory
+/// no version says anything of, which is put aside whole: whether any of them held a file.
 ///
 /// # Errors
 ///
@@ -185,11 +212,13 @@ async fn copied(
     super::made(into)?;
     let every = aside.to.services.iter().chain(&aside.was.services);
     let named = |service: &String| every.clone().find(|one| one.service == *service);
+    let said = Said::of([&aside.was, &aside.to], stack).without_the_unsaid();
     let mut held = false;
     for placed in services.iter().filter_map(named) {
         let copy = copy_of(into, &placed.service);
-        held |= !state::out(ctx, stack, placed, (&copy, ctx.stamp()))
+        held |= !state::out(ctx, stack, (placed, &said), (&copy, ctx.stamp()))
             .await?
+            .trees
             .is_empty();
     }
     Ok(held)

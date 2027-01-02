@@ -609,6 +609,8 @@ fn cut_off(machine: &Machine, plugin: &Installed) {
     "99.0.0".clone_into(&mut to.version);
     let mut state = serde_json::Map::new();
     state.insert(id.clone(), serde_json::json!(["config"]));
+    let mut bytes = serde_json::Map::new();
+    bytes.insert(id.clone(), serde_json::json!(BEFORE.len()));
     let about = serde_json::json!({
         "stamp": Instant::from_seconds(1),
         "was": plugin,
@@ -618,6 +620,7 @@ fn cut_off(machine: &Machine, plugin: &Installed) {
         "withdrawn": [],
         "shut": [],
         "state": state,
+        "bytes": bytes,
     });
     write(&kept.join("about.json"), &about.to_string());
     let copy = kept.join("state").join(format!("{id}.tar.gz"));

@@ -164,7 +164,12 @@ async fn put_back(ctx: &Ctx, claim: &Claim, change: &Change) -> Result<Reversal,
         }
         Swapped::Back(out) => {
             let ended = (out.shut.as_slice(), out.is_lasting);
-            Err(Box::new(refused::unheld(change, &judged.account, ended)))
+            Err(Box::new(refused::unheld(
+                change,
+                &judged.account,
+                ended,
+                &judged.unsaid,
+            )))
         }
     }
 }

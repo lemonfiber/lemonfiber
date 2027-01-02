@@ -32,7 +32,7 @@ const BACKUP: &str = "backup";
 
 /// Bytes kept free beyond the estimate, so a capture never spends the last of the
 /// disk it exists to protect.
-const HEADROOM: u64 = 256 * 1024 * 1024;
+pub(crate) const HEADROOM: u64 = 256 * 1024 * 1024;
 
 /// How many backups of each scope are kept before the oldest are pruned.
 ///

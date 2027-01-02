@@ -35,6 +35,7 @@ async fn a_service_nobody_can_tell_runs_is_stopped_too() {
         claimed: Vec::new(),
         credentials: std::collections::BTreeMap::new(),
         state: std::iter::once(("kiosk".to_owned(), Vec::new())).collect(),
+        bytes: std::collections::BTreeMap::new(),
         withdrawn: Vec::new(),
         shut: Vec::new(),
     };

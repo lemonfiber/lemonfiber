@@ -45,9 +45,13 @@ pub(crate) async fn listing(ctx: &Ctx) -> Result<Stored, Box<Problem>> {
 
 /// What is kept as it stands now: with each service's own files, and which services run.
 async fn standing(ctx: &Ctx, paths: &Paths, removal: Removal) -> Stored {
-    let spared = crate::app::project::sparing::told(ctx).await;
+    let (spared, unmarked) = match crate::app::project::sparing::told(ctx).await {
+        Ok(spared) => (spared, None),
+        Err(why) => (Vec::new(), Some(why.summary)),
+    };
     let listed = Stored {
-        services: services(paths, &spared.unwrap_or_default()),
+        services: services(paths, &spared),
+        unmarked,
         jobs: hosted(ctx).await,
         running: running(ctx).await,
         ..stored(paths, removal)
@@ -71,6 +75,7 @@ fn naming(listed: &Stored) -> String {
     for kept in &listed.kept {
         words.extend([kept.what.as_str(), kept.at.as_str()]);
     }
+    words.extend(listed.unmarked.as_deref());
     for service in &listed.services {
         words.push(&service.service);
         words.extend(service.at.iter().map(String::as_str));

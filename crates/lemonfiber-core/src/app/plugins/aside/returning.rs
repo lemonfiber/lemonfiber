@@ -159,7 +159,8 @@ pub(super) fn reads(was: &Installed, secret: &Secret, shipped: &Path) -> bool {
 }
 
 /// Put the data `returning` holds back beneath `stack` in place of what is there, each
-/// secret replaced since written over the older value in a starting file that names it.
+/// secret replaced since written over the older value in a starting file that names it. A
+/// directory neither version says anything of may hold what people put there, so it stays.
 ///
 /// # Errors
 ///
@@ -169,9 +170,11 @@ pub(in crate::app::plugins) async fn given_back(
     returning: &Returning<'_>,
     stack: &Path,
 ) -> Result<(), String> {
+    let said = super::Said::of([&returning.aside.was, &returning.aside.to], stack);
+    let of = (&said, &super::state::Unsaid::Stays);
     for (service, held) in &returning.aside.state {
         let copy = super::copy_of(returning.at, service);
-        super::state::back(ctx, stack, (service, held), &copy)
+        super::state::back(ctx, stack, (service, held), &copy, of)
             .await
             .map_err(|why| format!("the data of {service} could not be put back: {why}"))?;
     }

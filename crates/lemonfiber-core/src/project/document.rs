@@ -12,10 +12,10 @@ use crate::topology::{Network, Topology};
 
 mod closed;
 mod mounted;
-pub(super) use mounted::is_a_source;
-pub(crate) use mounted::{mounts, sources};
 
 pub(crate) use closed::closed;
+pub(super) use mounted::is_a_source;
+pub(crate) use mounted::{mounts, sources};
 
 /// `document` as the YAML Compose reads, or nothing where it cannot be written.
 pub(crate) fn yaml(document: &impl Serialize) -> String {

@@ -22,6 +22,10 @@
     "service": {
       "description": "The service it is of.",
       "type": "string"
+    },
+    "unread": {
+      "description": "Whether it could not be looked into, so that neither is known.",
+      "type": "boolean"
     }
   },
   "required": [

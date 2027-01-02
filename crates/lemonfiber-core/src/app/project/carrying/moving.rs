@@ -135,10 +135,15 @@ impl One<'_> {
         carried(&volume, trees, &owner, &load.to, through)
             .await
             .map_err(|why| failed(why.to_string()))?;
+        let to = load.to.display().to_string();
+        let register = crate::app::plugins::read_or_empty(ctx);
+        let mut versions = register.installed().iter();
+        let index = versions.find_map(|one| crate::plugin::indexes(one, &within).remove(&to));
         Ok(Carried {
+            lacks: index.filter(|index| crate::model::is_missing(&load.to.join(index))),
             service: self.service.to_owned(),
             volume: load.volume,
-            to: load.to.display().to_string(),
+            to,
             files: files(&holds.taken),
             bytes: holds.taken.bytes(),
             links: links(&holds.taken)

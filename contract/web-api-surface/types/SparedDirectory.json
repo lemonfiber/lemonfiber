@@ -23,6 +23,12 @@
         "string"
       ],
       "required": true
+    },
+    "unread": {
+      "type": [
+        "boolean"
+      ],
+      "required": false
     }
   },
   "variants": []

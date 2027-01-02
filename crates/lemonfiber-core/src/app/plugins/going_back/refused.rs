@@ -1,5 +1,7 @@
 //! What undoing an update of a plugin is refused with.
 
+use std::path::PathBuf;
+
 use crate::app::engine::shortfalls;
 use crate::error::codes::undo::CANNOT_SUCCEED;
 use crate::error::{Problem, Remedy};
@@ -124,11 +126,13 @@ fn kept_out(change: &Change, account: &Update, shut: &[String]) -> Problem {
 }
 
 /// The version `change` replaced was put back on and did not hold, as `account` says: `shut`
-/// stays stopped for it, and where it `is_lasting` no other try ends otherwise.
+/// stays stopped for it, and where it `is_lasting` no other try ends otherwise. Each of `unsaid`
+/// was left as the newer version had it, which may be why.
 pub(super) fn unheld(
     change: &Change,
     account: &Update,
     (shut, is_lasting): (&[String], bool),
+    unsaid: &[PathBuf],
 ) -> Problem {
     if !shut.is_empty() {
         return kept_out(change, account, shut);
@@ -165,11 +169,24 @@ pub(super) fn unheld(
     } else {
         "Read why it did not hold, fix that, then undo the update again".to_owned()
     };
-    Problem::new(
-        CANNOT_SUCCEED,
-        format!("The update of {} was not undone", change.target),
-        format!("{} was put back on and did not hold. {on}.", account.to),
-        Remedy::new(next),
-    )
-    .with_detail(why)
+    let held = format!("{} was put back on and did not hold. {on}.", account.to);
+    let refused = |said: String| {
+        let summary = format!("The update of {} was not undone", change.target);
+        Problem::new(CANNOT_SUCCEED, summary, said, Remedy::new(next)).with_detail(why)
+    };
+    if unsaid.is_empty() {
+        return refused(held);
+    }
+    let named: Vec<String> = unsaid.iter().map(|at| at.display().to_string()).collect();
+    refused(format!(
+        "{held} {plugin} does not say whose files lie in {}, so the undo left that as {} had it, \
+         and {} may not be able to read it.",
+        named.join(" and "),
+        account.from,
+        account.to
+    ))
+    .or_try(Remedy::new(format!(
+        "Or update {plugin} to a version that says whose files lie there: an undo of the update \
+         after that puts back what is the service's own"
+    )))
 }

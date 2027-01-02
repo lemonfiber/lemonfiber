@@ -8,7 +8,7 @@ use crate::app::Ctx;
 use crate::instant::Instant;
 use crate::model::{Adrift, Outside};
 use crate::nameless::{Volume, files, weighed};
-use crate::ports::docker::{Failure, Owner};
+use crate::ports::docker::Owner;
 
 /// Whose a volume no container has is read as.
 const ADRIFT: &str = "adrift";
@@ -57,17 +57,19 @@ pub(crate) async fn told(ctx: &Ctx) -> Result<Vec<(Outside, Instant)>, String> {
 ///
 /// # Errors
 ///
-/// Where the engine does not say which there are.
-pub(crate) async fn unrecorded(ctx: &Ctx) -> Result<Vec<String>, Failure> {
-    let record = Recorded::read(ctx).unwrap_or_default();
-    let mut found = ctx.seams.engine_volumes.adrift().await?;
+/// Why that cannot be told: the engine does not say which there are, or the record cannot be read.
+pub(crate) async fn unrecorded(ctx: &Ctx) -> Result<Vec<String>, String> {
+    let record = Recorded::read(ctx).map_err(|why| why.summary)?;
+    let found = ctx.seams.engine_volumes.adrift().await;
+    let mut found = found.map_err(|failure| failure.to_string())?;
     found.retain(|name| !record.has(name));
     Ok(found)
 }
 
 /// Each volume nobody named that holds files, that no container has and no record tells of,
 /// where one of `empty`, the directories people put things in, may be the place of its files:
-/// none where there is no such directory. One that cannot be read is passed over.
+/// none where there is no such directory. Where they cannot be told, or one cannot be read, that is
+/// said.
 pub(crate) async fn adrift(ctx: &Ctx, empty: &[PathBuf]) -> Vec<Adrift> {
     if empty.is_empty() {
         return Vec::new();
@@ -78,13 +80,29 @@ pub(crate) async fn adrift(ctx: &Ctx, empty: &[PathBuf]) -> Vec<Adrift> {
         service: ADRIFT.to_owned(),
     };
     let mut found = Vec::new();
-    for name in unrecorded(ctx).await.unwrap_or_default() {
+    let names = match unrecorded(ctx).await {
+        Ok(names) => names,
+        Err(why) => {
+            let unread = "whether a Docker volume no container has holds files that belong here \
+                          could not be read";
+            ctx.narrator.say(&format!("{unread}: {why}")).await;
+            return found;
+        }
+    };
+    for name in names {
         let volume = Volume {
             engine: volumes,
             name: &name,
         };
-        let Ok(holds) = weighed(&volume, &owner).await else {
-            continue;
+        let holds = match weighed(&volume, &owner).await {
+            Ok(holds) => holds,
+            Err(why) => {
+                let unread = "which no container has, could not be looked into, so whether it \
+                              holds files is not known";
+                let said = format!("the Docker volume {name}, {unread}: {why}");
+                ctx.narrator.say(&said).await;
+                continue;
+            }
         };
         if files(&holds.taken) > 0 {
             found.push(Adrift {

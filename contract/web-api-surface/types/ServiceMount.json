@@ -6,6 +6,12 @@
       ],
       "required": true
     },
+    "index": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
+    },
     "ro": {
       "type": [
         "boolean"
@@ -15,6 +21,12 @@
     "spared": {
       "type": [
         "boolean"
+      ],
+      "required": false
+    },
+    "state": {
+      "type": [
+        "null|string"
       ],
       "required": false
     },

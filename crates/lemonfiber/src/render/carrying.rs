@@ -48,6 +48,14 @@ pub(super) fn said(over: &CarriedOver) -> Lines {
             one.volume, one.volume
         ));
         lines.put("  Do not use docker volume prune for it: that takes other volumes along.");
+        if let Some(index) = &one.lacks {
+            lines.put(format!(
+                "  LOOK AT THIS: {} finds its files by {index}, which is not among them, so it will \
+                 not list them. Put the {index} that belongs to them in {} before you start it, or \
+                 add them again in {} itself.",
+                one.service, one.to, one.service
+            ));
+        }
         if one.unread {
             lines.put(format!(
                 "  They are kept there, but this version of {} does not read them.",
@@ -120,14 +128,22 @@ pub(super) fn spared(directories: &[Spared]) -> Lines {
     let mut lines = Lines::default();
     for one in directories {
         lines.put(format!(
-            "{} stays, since people put what is in it there: {} files ({}). Remove it by hand \
-             if nobody wants it any more.",
+            "{} stays, since people put what is in it there: {}. Remove it by hand if nobody \
+             wants it any more.",
             one.at,
-            one.files,
-            humanize(one.bytes)
+            amount(one)
         ));
     }
     lines
+}
+
+/// How much `one` holds.
+pub(super) fn amount(one: &Spared) -> String {
+    if one.unread {
+        "files that could not be counted".to_owned()
+    } else {
+        format!("{} files ({})", one.files, humanize(one.bytes))
+    }
 }
 
 /// Which links of `one` were left out.

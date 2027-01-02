@@ -139,7 +139,8 @@ async fn moved(
 
     let off = taken_off(ctx, swapping, (was, would), account).await?;
     let (was, held, over) = (&off.was, &off.held, &off.over);
-    let aside = &keeping(ctx, (was, would), held, (stack, over), stamp).await?;
+    let returns = aside::returned_to(swapping.returning);
+    let aside = &keeping(ctx, (was, would), held, (stack, over, &returns), stamp).await?;
     // From here the containers are off, so nothing may leave by `?`: an error now would
     // report a refusal about a machine that is neither version. The judgement above has
     // already passed, so what can still go wrong is the disk, and the answer to that is
@@ -477,7 +478,7 @@ fn handed(
 }
 
 /// Keep `was`, which the update stamped `stamp` replaces with `would`, before anything of it
-/// is written over, and what each service of `over` holds beside it.
+/// is written over, and what each service of `returning` holds, whose older data comes back.
 ///
 /// # Errors
 ///
@@ -487,10 +488,10 @@ async fn keeping(
     ctx: &Ctx,
     (was, would): (&Installed, &Installed),
     held: &Register,
-    (stack, over): (&Path, &GivenUp),
+    (stack, over, returning): (&Path, &GivenUp, &[String]),
     stamp: Instant,
 ) -> Result<aside::Aside, Box<Problem>> {
-    match aside::kept(ctx, (was, would), (stack, &over.taken), stamp).await {
+    match aside::kept(ctx, (was, would), (stack, returning), stamp).await {
         Ok(aside) => Ok(aside),
         Err(why) => {
             let restored = restored(ctx, (was, would, held.installed()), stack, stamp).await;

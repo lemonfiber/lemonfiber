@@ -1,8 +1,30 @@
-use super::{Read, UNRECORDED, found, held, stepped, taken_alone, unwatched, updates};
+use super::{Read, UNRECORDED, found, held, refused, stepped, taken_alone, unwatched, updates};
 use crate::app::plugins::MoveOffered;
 use crate::doctor::{Category, Finding, Verdict};
 use crate::plugin::{Changed, Restored, Update, Verification};
 use crate::test_support::a_plugin_act;
+
+/// A plugin left alone for want of room says how much, and what to do; one whose copy could not
+/// be made says what it came to.
+#[test]
+fn a_plugin_without_room_for_its_update_says_what_to_free() {
+    use crate::error::codes::update::BACKUP_NOT_MADE;
+    use crate::error::{Problem, Remedy};
+    let short = Problem::new(
+        BACKUP_NOT_MADE,
+        "books was not moved",
+        "It takes 2.0 GiB",
+        Remedy::new("Free 1.0 GiB"),
+    );
+    assert_eq!(
+        refused(&short),
+        "books was not moved. It takes 2.0 GiB. Free 1.0 GiB"
+    );
+    assert_eq!(
+        refused(&short.clone().caused_by(short)),
+        "books was not moved"
+    );
+}
 
 /// An install that answered with nothing to record took no move, and says so.
 #[tokio::test]

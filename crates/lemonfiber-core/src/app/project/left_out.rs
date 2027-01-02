@@ -60,7 +60,8 @@ fn held_by<'a>(containers: &'a [Container], service: &str) -> Option<&'a Contain
 ///
 /// # Errors
 ///
-/// Where the record cannot be read or written.
+/// Where the record cannot be read or written, or the engine does not say which containers it
+/// holds.
 pub(super) async fn noted(
     ctx: &Ctx,
     reached: &[String],
@@ -82,7 +83,7 @@ pub(super) async fn noted(
         .collect();
     if !now.is_empty() {
         let listed = ctx.seams.engine.list(&ctx.settings.project).await;
-        let containers = listed.unwrap_or_default();
+        let containers = listed.map_err(|failure| Box::new(failure.problem()))?;
         let digests = super::converging::digests(ctx);
         held.extend(now.iter().map(|one| Noted::of(one, &containers, &digests)));
     }

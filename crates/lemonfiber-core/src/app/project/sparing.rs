@@ -2,9 +2,11 @@
 //! elsewhere were carried into. What takes a plugin or a version of it away leaves them, and
 //! they are written down where they outlive both.
 
+use std::io::ErrorKind;
 use std::path::{Component, Path, PathBuf};
 
 use super::super::Ctx;
+use super::carrying::ASIDE;
 use crate::error::Problem;
 use crate::model::Spared;
 use crate::plugin::{Installed, mount_tree};
@@ -47,13 +49,26 @@ pub(crate) fn noted(ctx: &Ctx, directories: &[PathBuf]) -> Result<(), Box<Proble
     crate::app::record::keep(kept_at(ctx).as_deref(), &held)
 }
 
-/// Each directory people put things in that holds something: what is on record, and what an
-/// installed plugin marks. One reached through a link is none of them.
+/// Each directory people put things in that holds something. One reached through a link is none
+/// of them.
+///
+/// # Errors
+///
+/// As [`places`].
+pub(crate) fn standing(ctx: &Ctx) -> Result<Vec<PathBuf>, Box<Problem>> {
+    let stack = super::directory(ctx).unwrap_or_default();
+    let mut found = places(ctx)?;
+    found.retain(|at| holds_something(ctx, at, &stack));
+    Ok(found)
+}
+
+/// Each directory people put things in, whatever stands there: what is on record, and what an
+/// installed plugin marks.
 ///
 /// # Errors
 ///
 /// Where either record cannot be read.
-pub(crate) fn standing(ctx: &Ctx) -> Result<Vec<PathBuf>, Box<Problem>> {
+pub(crate) fn places(ctx: &Ctx) -> Result<Vec<PathBuf>, Box<Problem>> {
     let stack = super::directory(ctx).unwrap_or_default();
     let tree = tree(ctx);
     let register = crate::app::plugins::read(ctx)?;
@@ -67,7 +82,6 @@ pub(crate) fn standing(ctx: &Ctx) -> Result<Vec<PathBuf>, Box<Problem>> {
                 .iter()
                 .flat_map(|version| marked(version, &stack)),
         )
-        .filter(|at| holds_something(ctx, at, &stack))
         .collect();
     found.sort();
     found.dedup();
@@ -75,25 +89,33 @@ pub(crate) fn standing(ctx: &Ctx) -> Result<Vec<PathBuf>, Box<Problem>> {
 }
 
 /// Whether an installed plugin marks a mount as one people put things in.
-pub(crate) fn is_marked(ctx: &Ctx) -> bool {
-    let register = crate::app::plugins::read(ctx).unwrap_or_default();
+///
+/// # Errors
+///
+/// Where which plugins are installed cannot be read.
+pub(crate) fn is_marked(ctx: &Ctx) -> Result<bool, Box<Problem>> {
+    let register = crate::app::plugins::read(ctx)?;
     let mut versions = register.installed().iter();
-    versions.any(|version| !marked(version, Path::new("")).is_empty())
+    Ok(versions.any(|version| !marked(version, Path::new("")).is_empty()))
 }
 
 /// Each directory an installed plugin marks as one people put things in that belongs to one of
 /// `services` and holds nothing yet.
-pub(crate) fn empty(ctx: &Ctx, services: &[String]) -> Vec<PathBuf> {
+///
+/// # Errors
+///
+/// As [`is_marked`].
+pub(crate) fn empty(ctx: &Ctx, services: &[String]) -> Result<Vec<PathBuf>, Box<Problem>> {
     let stack = super::directory(ctx).unwrap_or_default();
-    let register = crate::app::plugins::read(ctx).unwrap_or_default();
+    let register = crate::app::plugins::read(ctx)?;
     let versions = register.installed().iter();
-    versions
+    Ok(versions
         .flat_map(|version| marked(version, &stack))
         .filter(|at| {
             let mut own = services.iter().map(|one| mount_tree(&stack, one));
             own.any(|tree| at.starts_with(tree)) && !holds_something(ctx, at, &stack)
         })
-        .collect()
+        .collect())
 }
 
 /// Each of [`standing`], with whose it is, how many files it holds and how large it is.
@@ -108,7 +130,9 @@ pub(crate) async fn told(ctx: &Ctx) -> Result<Vec<Spared>, Box<Problem>> {
         let whose = at.strip_prefix(&tree).ok();
         let service = whose.and_then(|within| within.components().next());
         let (mut files, mut bytes) = (0_usize, 0_u64);
-        if let Ok(walking) = ctx.seams.occupancy.beneath(&at).await {
+        let walking = ctx.seams.occupancy.beneath(&at).await;
+        let unread = walking.is_err();
+        if let Ok(walking) = walking {
             crate::space::run::walked(walking, |one| {
                 files += 1;
                 bytes = bytes.saturating_add(one.bytes);
@@ -122,6 +146,7 @@ pub(crate) async fn told(ctx: &Ctx) -> Result<Vec<Spared>, Box<Problem>> {
             at: at.display().to_string(),
             files,
             bytes,
+            unread,
         });
     }
     Ok(told)
@@ -149,10 +174,100 @@ fn is_beneath(name: &Path) -> bool {
     steps.all(|step| matches!(step, Component::Normal(_))) && name.components().count() > 1
 }
 
-/// Whether `at` is a directory, reached through no link from `stack`, with something in it.
+/// Whether `at` is a directory, reached through no link from `stack`, with something in it, or
+/// one of which that cannot be told.
 fn holds_something(ctx: &Ctx, at: &Path, stack: &Path) -> bool {
-    ctx.seams.confined.lies(at, stack) == Lying::Plain
-        && std::fs::read_dir(at).map_or(at.is_dir(), |mut held| held.next().is_some())
+    if ctx.seams.confined.lies(at, stack) == Lying::Plain {
+        return std::fs::read_dir(at).map_or(at.is_dir(), |mut held| held.next().is_some());
+    }
+    is_unseen(at, stack)
+}
+
+/// Whether what stands at `at` cannot be told: no step from `stack` to it is a link, and none is
+/// known not to be there.
+fn is_unseen(at: &Path, stack: &Path) -> bool {
+    let Ok(within) = at.strip_prefix(stack) else {
+        return false;
+    };
+    let mut here = stack.to_path_buf();
+    for step in within {
+        here.push(step);
+        match here.symlink_metadata() {
+            Ok(found) if found.is_symlink() => return false,
+            Ok(_) => {}
+            Err(why) => return why.kind() != ErrorKind::NotFound,
+        }
+    }
+    true
+}
+
+/// Each directory files were put aside into since others took their place: one beside the tree of
+/// a service, and one beside a directory people put things in.
+///
+/// # Errors
+///
+/// Why whether there is any cannot be told.
+pub(crate) fn put_aside(ctx: &Ctx) -> Result<Vec<Aside>, String> {
+    let tree = tree(ctx);
+    let mut found = aside_in(&tree, None)?;
+    for at in places(ctx).map_err(|why| why.summary)? {
+        if let Some((above, name)) = at.parent().zip(at.file_name()) {
+            found.extend(aside_in(above, Some(&name.to_string_lossy()))?);
+        }
+    }
+    found.sort();
+    found.dedup();
+    Ok(found
+        .into_iter()
+        .map(|at| Aside {
+            service: put_aside_of(&at, &tree),
+            at,
+        })
+        .collect())
+}
+
+/// The service whose files at `at`, beneath `tree`, were put aside.
+fn put_aside_of(at: &Path, tree: &Path) -> String {
+    let within = at.strip_prefix(tree).unwrap_or(at);
+    let first = within.iter().next().unwrap_or_default().to_string_lossy();
+    let service = first.split_once(ASIDE).map(|(service, _)| service);
+    service.unwrap_or(&first).to_owned()
+}
+
+/// Files of a service that were put aside.
+pub(crate) struct Aside {
+    /// The service.
+    pub(crate) service: String,
+    /// Where they are.
+    pub(crate) at: PathBuf,
+}
+
+/// Each name in `directory` that says when what was called `name`, or anything where that is
+/// nothing, was put aside.
+///
+/// # Errors
+///
+/// Where it is there and cannot be read.
+fn aside_in(directory: &Path, name: Option<&str>) -> Result<Vec<PathBuf>, String> {
+    let unread = |why: std::io::Error| format!("{} could not be read: {why}", directory.display());
+    let entries = match std::fs::read_dir(directory) {
+        Err(why) if why.kind() == ErrorKind::NotFound => return Ok(Vec::new()),
+        entries => entries.map_err(unread)?,
+    };
+    let mut found = Vec::new();
+    for entry in entries {
+        let entry = entry.map_err(unread)?;
+        let called = entry.file_name().to_string_lossy().into_owned();
+        let is_aside = called.rsplit_once(ASIDE).is_some_and(|(before, moment)| {
+            name.map_or(!before.is_empty(), |name| name == before)
+                && !moment.is_empty()
+                && moment.bytes().all(|one| one.is_ascii_digit())
+        });
+        if is_aside {
+            found.push(entry.path());
+        }
+    }
+    Ok(found)
 }
 
 #[cfg(test)]

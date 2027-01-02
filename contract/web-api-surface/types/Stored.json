@@ -65,6 +65,12 @@
         "array[ref:StoredService]"
       ],
       "required": true
+    },
+    "unmarked": {
+      "type": [
+        "null|string"
+      ],
+      "required": false
     }
   },
   "variants": []

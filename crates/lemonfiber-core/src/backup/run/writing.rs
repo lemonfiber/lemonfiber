@@ -61,8 +61,8 @@ pub(super) async fn packed(
 
 /// Write what `plan` copies into an archive at `dest`, taken at `stamp`: the room for it
 /// measured first, and nothing pruned, since whoever asked decides how long it is kept.
-/// Answers where in the archive each item that held a file lies, with none written where no
-/// item did.
+/// Answers where in the archive each item that held a file lies, with how many bytes all of them
+/// hold, and none written where no item did.
 ///
 /// # Errors
 ///
@@ -74,7 +74,7 @@ pub(crate) async fn set_aside(
     plan: Plan,
     dest: &Path,
     stamp: Instant,
-) -> Result<Vec<String>, Box<Problem>> {
+) -> Result<(Vec<String>, u64), Box<Problem>> {
     let archives = ctx
         .archives
         .as_ref()
@@ -83,10 +83,11 @@ pub(crate) async fn set_aside(
     let held = filled(archive, &plan.items).await?;
     let (plan, _) = plan.holding(held, &[]);
     if plan.items.is_empty() {
-        return Ok(Vec::new());
+        return Ok((Vec::new(), 0));
     }
     let space = roomy(archive, crate::within::directory_of(dest), &plan).await?;
     let manifest = Manifest::describe(&plan, env!("CARGO_PKG_VERSION"), stamp, data_root(ctx));
     packed(archive, (dest, &manifest), &plan, space, &Starting::of(ctx)).await?;
-    Ok(plan.areas().into_iter().map(|(area, _)| area).collect())
+    let areas = plan.areas().into_iter().map(|(area, _)| area).collect();
+    Ok((areas, space.needed))
 }

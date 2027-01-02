@@ -20,6 +20,7 @@
 //! answers with a list, so every arrangement can be put in front of a test without
 //! one.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use lemonfiber_manifest::container::{PICTURES, is_target};
@@ -125,6 +126,21 @@ pub fn key_file(stack: &Path, service: &str) -> PathBuf {
 #[must_use]
 pub fn mount_tree(stack: &Path, service: &str) -> PathBuf {
     stack.join(MOUNT_TREE).join(service)
+}
+
+/// The file the services of `version` find the others by in each directory of theirs beneath
+/// `stack` that says one, by that directory.
+#[must_use]
+pub(crate) fn indexes(version: &Installed, stack: &Path) -> BTreeMap<String, String> {
+    let services = version.services.iter();
+    let mounts = services.flat_map(|placed| {
+        let own = mount_tree(stack, &placed.service);
+        let mounts = placed.fields.mount.iter();
+        mounts.map(move |mount| (own.join(&mount.from), mount.index.clone()))
+    });
+    mounts
+        .filter_map(|(at, index)| Some((at.display().to_string(), index?)))
+        .collect()
 }
 
 /// Where the pictures the page of one of a plugin's services shows are kept, in that

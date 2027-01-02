@@ -12,6 +12,7 @@ fn carried(links: usize, aside: Option<&str>) -> Carried {
         links: (0..links).map(|one| format!("link-{one}")).collect(),
         aside: aside.map(str::to_owned),
         unread: false,
+        lacks: None,
     }
 }
 
@@ -102,6 +103,7 @@ fn a_directory_that_stays_is_named_with_what_it_holds() {
         at: "/srv/mounts/books/library".to_owned(),
         files: 3,
         bytes: 2048,
+        unread: false,
     }])
     .text();
 
@@ -143,6 +145,27 @@ fn files_the_version_that_runs_does_not_read_are_said_to_be_so() {
     let said = said(&over).text();
 
     assert!(said.contains("does not read them"), "{said}");
+}
+
+#[test]
+fn files_without_the_one_the_service_finds_them_by_are_said_to_go_unlisted() {
+    let lacking = Carried {
+        lacks: Some("metadata.db".to_owned()),
+        ..carried(0, None)
+    };
+    let over = CarriedOver {
+        carried: vec![lacking],
+        ..CarriedOver::default()
+    };
+
+    let said = said(&over).text();
+
+    assert!(
+        said.contains("metadata.db, which is not among them")
+            && said.contains("will not list them")
+            && said.contains("add them again in books itself"),
+        "{said}"
+    );
 }
 
 #[test]

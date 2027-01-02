@@ -108,8 +108,15 @@ pub(super) async fn carried(ctx: &Ctx, going: &[String], starting: &[String]) ->
     let before = listed.unwrap_or_default();
     let mut over = copied(ctx, &wanted, (going, starting)).await;
     let reached = [going, starting].concat();
-    over.adrift =
-        crate::app::project::adrift(ctx, &crate::app::project::sparing::empty(ctx, &reached)).await;
+    match crate::app::project::sparing::empty(ctx, &reached) {
+        Ok(empty) => over.adrift = crate::app::project::adrift(ctx, &empty).await,
+        Err(why) => {
+            let unread = "which directories people put things in are empty yet could not be read";
+            ctx.narrator
+                .say(&format!("{unread}: {}", why.summary))
+                .await;
+        }
+    }
     let refused = std::mem::take(&mut over.uncarried);
     let staying = Staying::of(&wanted, (going, &before), &refused, ctx.carrying.absent());
     for service in &staying.absent {

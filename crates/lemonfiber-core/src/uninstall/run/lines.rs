@@ -54,8 +54,15 @@ fn spared(one: &crate::model::Spared) -> Item {
     Item {
         name: one.at.clone(),
         sort: Sort::Path,
-        what: format!("what people put into {}: {} files", one.service, one.files),
-        bytes: Some(one.bytes),
+        what: if one.unread {
+            format!(
+                "what people put into {}, which could not be counted",
+                one.service
+            )
+        } else {
+            format!("what people put into {}: {} files", one.service, one.files)
+        },
+        bytes: (!one.unread).then_some(one.bytes),
         kept: Some(PEOPLES.to_owned()),
         secret: false,
     }

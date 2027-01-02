@@ -43,15 +43,14 @@ impl Check for AdriftCheck {
 
 /// What is found of the volumes on the machine `ctx` is.
 async fn found(ctx: &Ctx) -> Vec<Finding> {
-    if !sparing::is_marked(ctx) {
-        return Vec::new();
-    }
-    let verdict = match unrecorded(ctx).await {
-        Ok(volumes) => Verdict::Pass {
-            note: Some(told(volumes.len())),
-        },
-        Err(failure) => Verdict::Skipped {
-            reason: format!("Docker did not say which volumes there are: {failure}"),
+    let verdict = match sparing::is_marked(ctx) {
+        Ok(false) => return Vec::new(),
+        Ok(true) => counted(ctx).await,
+        Err(why) => Verdict::Skipped {
+            reason: format!(
+                "whether a plugin people put things in is installed could not be read: {}",
+                why.summary
+            ),
         },
     };
     vec![Finding::in_category(
@@ -60,6 +59,18 @@ async fn found(ctx: &Ctx) -> Vec<Finding> {
         TITLE,
         verdict,
     )]
+}
+
+/// What counting the volumes on the machine `ctx` is comes to.
+async fn counted(ctx: &Ctx) -> Verdict {
+    match unrecorded(ctx).await {
+        Ok(volumes) => Verdict::Pass {
+            note: Some(told(volumes.len())),
+        },
+        Err(why) => Verdict::Skipped {
+            reason: format!("which volumes there are could not be read: {why}"),
+        },
+    }
 }
 
 /// What is said of `count` volumes.

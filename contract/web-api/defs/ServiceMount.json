@@ -7,6 +7,13 @@
       "description": "The relative path inside the mount tree.",
       "type": "string"
     },
+    "index": {
+      "description": "The file in it the service finds the others by, by its path in it: without that file it\ndoes not list what is there.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "ro": {
       "description": "Whether it is mounted read-only.",
       "type": "boolean",
@@ -15,6 +22,13 @@
     "spared": {
       "description": "Whether what people put into the service lies there, rather than the service's own\nstate: no undo, update that fails, or removal of the plugin takes or replaces it.",
       "type": "boolean"
+    },
+    "state": {
+      "description": "What the service keeps there that only makes sense together with its version, in one line\nfor people: it goes back with the version on an undo.",
+      "type": [
+        "string",
+        "null"
+      ]
     },
     "to": {
       "description": "The absolute path inside the container.",

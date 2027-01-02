@@ -212,12 +212,16 @@ fn a_service_with_further_mounts_gets_its_mount_tree_and_each_writable_source_be
                 to: "/cache".to_owned(),
                 ro: false,
                 spared: false,
+                state: None,
+                index: None,
             },
             lemonfiber_manifest::container::Mount {
                 from: "Caddyfile".to_owned(),
                 to: "/etc/caddy/Caddyfile".to_owned(),
                 ro: true,
                 spared: false,
+                state: None,
+                index: None,
             },
         ];
     }
@@ -263,6 +267,8 @@ fn a_mount_the_model_refuses_plans_no_directory_and_is_no_source() {
         to: to.to_owned(),
         ro: false,
         spared: false,
+        state: None,
+        index: None,
     };
     if let Some(service) = plugin.services.first_mut() {
         service.takes_data = true;
@@ -293,6 +299,8 @@ fn a_source_inside_another_is_planned_for_neither() {
                 to: format!("/{}", from.replace('/', "-")),
                 ro: false,
                 spared: false,
+                state: None,
+                index: None,
             })
             .to_vec();
     }

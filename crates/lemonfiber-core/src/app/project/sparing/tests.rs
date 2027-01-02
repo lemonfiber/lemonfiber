@@ -1,7 +1,7 @@
 use lemonfiber_fixtures::scratch::Scratch;
 use lemonfiber_manifest::container::Mount;
 
-use super::{marked, noted, standing, told};
+use super::{marked, noted, put_aside, standing, told};
 use crate::app::Ctx;
 use crate::test_support::Holds;
 
@@ -73,6 +73,50 @@ fn a_directory_that_is_a_link_is_none() {
     assert_eq!(standing(&ctx).ok(), Some(Vec::new()));
 }
 
+/// A directory that cannot be looked at is one people may have put things in: what takes
+/// everything beside it away leaves it.
+#[cfg(unix)]
+#[test]
+fn a_directory_that_cannot_be_looked_at_is_left() {
+    use std::os::unix::fs::PermissionsExt as _;
+    let ctx = machine("sparing-shut");
+    let library = directory(&ctx, "books/library", &["a.epub"]);
+    let own = super::tree(&ctx).join("books");
+    assert!(noted(&ctx, std::slice::from_ref(&library)).is_ok());
+    let mode = |mode| std::fs::set_permissions(&own, std::fs::Permissions::from_mode(mode)).is_ok();
+    assert!(mode(0o000));
+
+    let left = standing(&ctx).ok();
+
+    assert!(mode(0o755));
+    assert_eq!(left, Some(vec![library]));
+}
+
+#[test]
+fn what_was_put_aside_is_found_beside_a_service_and_beside_a_directory_people_use() {
+    let ctx = machine("sparing-aside");
+    let library = directory(&ctx, "books/library", &["a.epub"]);
+    assert!(noted(&ctx, &[library]).is_ok());
+    let put = ["books/library.kept-7", "kiosk.kept-5"].map(|name| directory(&ctx, name, &[]));
+    for other in [
+        "books/library.kept-old",
+        "books/own.kept-6",
+        ".kept-8",
+        "kiosk",
+    ] {
+        let _ = directory(&ctx, other, &[]);
+    }
+
+    let found = put_aside(&ctx).unwrap_or_default();
+
+    let named: Vec<(&str, std::path::PathBuf)> = found
+        .iter()
+        .map(|one| (one.service.as_str(), one.at.clone()))
+        .collect();
+    let [library, tree] = put;
+    assert_eq!(named, [("books", library), ("kiosk", tree)]);
+}
+
 #[test]
 fn a_record_that_cannot_be_read_is_said() {
     let ctx = machine("sparing-damaged");
@@ -81,6 +125,7 @@ fn a_record_that_cannot_be_read_is_said() {
     assert!(std::fs::write(at, "{").is_ok());
 
     assert!(standing(&ctx).is_err());
+    assert!(put_aside(&ctx).is_err());
 }
 
 #[test]
@@ -92,6 +137,8 @@ fn a_mount_counts_where_its_manifest_marks_it() {
             to: format!("/{from}"),
             ro: false,
             spared: from == "library",
+            state: None,
+            index: None,
         })
         .to_vec();
     let version = crate::test_support::an_installed("books", vec![placed]);

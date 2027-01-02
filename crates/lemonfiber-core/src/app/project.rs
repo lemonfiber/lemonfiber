@@ -54,8 +54,8 @@ use crate::wiring::Chosen;
 pub(crate) use alongside::{activating, alongside, fence_beside};
 pub use carrying::Carrying;
 pub(crate) use carrying::{
-    Mounting, adrift, carried_over, homes, into_their_trees, keeping, left, mounted, operators,
-    told, unrecorded,
+    ASIDE, Mounting, adrift, carried_over, coming_along, homes, into_their_trees, keeping, left,
+    mounted, operators, told, unrecorded,
 };
 use coming::awaited;
 pub(crate) use coming::coming;

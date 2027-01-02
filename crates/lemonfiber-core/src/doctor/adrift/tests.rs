@@ -20,6 +20,8 @@ fn machine(name: &str, is_marked: bool, volumes: std::sync::Arc<Volumed>) -> Ctx
         to: "/library".to_owned(),
         ro: false,
         spared: is_marked,
+        state: None,
+        index: None,
     }];
     let mut register = Register::default();
     register.replace(crate::test_support::an_installed("books", vec![placed]));
@@ -79,6 +81,26 @@ async fn nothing_is_asked_where_no_plugin_marks_a_mount() {
         found(machine("adrift-unmarked", false, volumes))
             .await
             .is_empty()
+    );
+}
+
+#[tokio::test]
+async fn plugins_that_cannot_be_read_are_said_and_not_taken_for_none() {
+    let ctx = machine("adrift-unread", true, Volumed::none());
+    let at = crate::app::targets::beside_env(&ctx, crate::config::paths::PLUGINS);
+    assert!(at.is_some_and(|at| std::fs::write(at, "{").is_ok()));
+
+    let found = found(ctx).await;
+
+    assert!(
+        matches!(
+            found.as_slice(),
+            [Finding {
+                verdict: Verdict::Skipped { .. },
+                ..
+            }]
+        ),
+        "{found:?}"
     );
 }
 

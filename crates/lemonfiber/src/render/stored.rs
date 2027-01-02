@@ -88,12 +88,17 @@ fn theirs(report: &Stored) -> Lines {
         }
         for own in &one.spared {
             lines.put(format!(
-                "    among it {}, where people put {} files ({})",
+                "    among it {}, where people put {}",
                 own.at,
-                own.files,
-                lemonfiber_words::bytes::humanize(own.bytes)
+                super::carrying::amount(own)
             ));
         }
+    }
+    if let Some(why) = &report.unmarked {
+        lines.put(format!(
+            "Files people put there themselves, such as books, can be among them: which could not \
+             be read ({why}). Look before anything goes."
+        ));
     }
     lines
 }

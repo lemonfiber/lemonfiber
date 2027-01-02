@@ -53,6 +53,11 @@ pub(super) async fn moved(name: &str) -> Ctx {
         updated(&ctx, name).await.map(|one| one.install.recorded),
         Some(true)
     );
+    identified(ctx)
+}
+
+/// The machine, its engine holding the image each version runs.
+pub(super) fn identified(ctx: Ctx) -> Ctx {
     let ids: Vec<(String, &str)> = [PINNED, REPINNED]
         .iter()
         .map(|digest| (format!("{}@{digest}", image(&ctx)), RUNS))

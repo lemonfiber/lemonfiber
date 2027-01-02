@@ -283,8 +283,12 @@ impl One<'_> {
         match self.ctx.seams.confined.lies(to, &within) {
             Lying::Absent => Ok(Standing::Empty),
             Lying::Escaped => Err(Refusal::new(
-                format!("{} is reached through a link", to.display()),
-                "Put a directory in the place of the link, then ask for the same again",
+                format!(
+                    "{} is reached through a link, or could not be opened",
+                    to.display()
+                ),
+                "Put a directory in the place of the link, or make it readable, then ask for the \
+                 same again",
             )),
             Lying::Plain => {
                 let mut held = std::fs::read_dir(to).map_err(|error| unread(error.to_string()))?;

@@ -29,8 +29,11 @@ mod expiring;
 mod journalling;
 mod mending;
 mod overtaken;
+mod putting_back;
 mod refused;
 mod returning;
+mod roomy;
+mod said;
 mod since;
 mod state;
 mod withdrawing;
@@ -41,11 +44,14 @@ pub(super) use journalling::journalled;
 pub(crate) use mending::{Unmended, halfway, mended, mended_under, unmended};
 pub use overtaken::SetAside;
 pub(crate) use overtaken::{left_aside, overtaken, still_kept};
+use putting_back::{put_aside, reshipped, returned};
 pub(super) use refused::unkept;
 pub(super) use returning::{
     Returning, captured_since, earlier, given_back, one_change_away, only_held_in_data, readable,
 };
-pub(super) use since::{Since, came_on, taken_back};
+pub(super) use roomy::roomy;
+pub(super) use said::Said;
+pub(super) use since::{Since, came_on, returned_to, taken_back};
 pub(super) use withdrawing::is_noted;
 pub(crate) use withdrawing::{stays, withdrawn};
 
@@ -91,6 +97,8 @@ pub(crate) struct Aside {
     /// Each service what it keeps was copied of, with each of its trees that held a file;
     /// one not named held none, or was not there.
     pub(crate) state: BTreeMap<String, Vec<String>>,
+    /// How many bytes each of those copies takes unpacked.
+    pub(crate) bytes: BTreeMap<String, u64>,
 }
 
 impl Aside {
@@ -194,8 +202,9 @@ fn copy_of(kept: &Path, service: &str) -> PathBuf {
     kept.join(STATE).join(format!("{service}.{COPY}"))
 }
 
-/// Each service of `was` whose image `to` changes, or which it drops: the ones whose own
-/// files a newer release may have written over by the time `was` comes back.
+/// Each service of `was` whose own files a newer release may have written over by the time `was`
+/// comes back: every one where `to` changes the image of any but an adapter, or drops it, since
+/// one service may keep what it stores in another, and otherwise each adapter it does that to.
 fn moved<'a>(was: &'a Installed, to: &Installed) -> Vec<&'a Placed> {
     let stays = |placed: &Placed| {
         to.services.iter().any(|one| {
@@ -204,7 +213,25 @@ fn moved<'a>(was: &'a Installed, to: &Installed) -> Vec<&'a Placed> {
                 && one.digest == placed.digest
         })
     };
-    was.services.iter().filter(|one| !stays(one)).collect()
+    let changed: Vec<&Placed> = was.services.iter().filter(|one| !stays(one)).collect();
+    if changed.iter().all(|one| one.fronts.is_some()) {
+        return changed;
+    }
+    was.services.iter().collect()
+}
+
+/// Each service what it keeps is copied of where `to` takes the place of `was`: those of `was`
+/// that move, and each named in `over`, as `was` has it or else as `to` does.
+fn copied_of<'a>((was, to): (&'a Installed, &'a Installed), over: &[String]) -> Vec<&'a Placed> {
+    let mut copied = moved(was, to);
+    for service in over {
+        let mut every = was.services.iter().chain(&to.services);
+        let known = every.find(|one| one.service == *service);
+        if copied.iter().all(|one| one.service != *service) {
+            copied.extend(known);
+        }
+    }
+    copied
 }
 
 /// Where what is moved out of the way of `plugin` now goes: a name nothing holds yet.
@@ -221,8 +248,8 @@ fn left_for(ctx: &Ctx, plugin: &str) -> Option<PathBuf> {
 }
 
 /// Keep `was`, whose containers are off and which the update stamped `stamp` replaces with
-/// `to`, whole, before anything of it is written over, and what each service of `to` named in
-/// `over` holds, which the stack ran itself until it was stopped for this.
+/// `to`, whole, before anything of it is written over, and what each service named in `over`
+/// holds, whose older data is about to be put over it.
 ///
 /// # Errors
 ///
@@ -248,12 +275,13 @@ async fn filled(
     (stack, over): (&Path, &[String]),
     (into, stamp): (&Path, Instant),
 ) -> Result<Aside, Box<Problem>> {
-    let mut state = BTreeMap::new();
-    let over = to.services.iter().filter(|one| over.contains(&one.service));
-    for placed in moved(was, to).into_iter().chain(over) {
+    let (mut state, mut bytes) = (BTreeMap::new(), BTreeMap::new());
+    let said = Said::of([was, to], stack);
+    for placed in copied_of((was, to), over) {
         let copy = copy_of(into, &placed.service);
-        let held = state::out(ctx, stack, placed, (&copy, stamp)).await?;
-        state.insert(placed.service.clone(), held);
+        let held = state::out(ctx, stack, (placed, &said), (&copy, stamp)).await?;
+        state.insert(placed.service.clone(), held.trees);
+        bytes.insert(placed.service.clone(), held.bytes);
     }
     let shipped = super::kept::root(ctx, &was.plugin).unwrap_or_default();
     copied(&shipped, &into.join(SHIPPED))?;
@@ -265,6 +293,7 @@ async fn filled(
         claimed: crate::seed::run::owning::claimed_under(ctx, was),
         credentials: credentials(ctx, was)?,
         state,
+        bytes,
         withdrawn: Vec::new(),
         shut: Vec::new(),
     };
@@ -364,10 +393,12 @@ pub(super) fn dropped(ctx: &Ctx, plugin: &str) {
 }
 
 /// Take away what an undo that was cut off started a service from where only this machine may
-/// reach it.
+/// reach it, and what it had unpacked and not put in its place.
 fn unlaid(ctx: &Ctx) {
-    let stack = crate::app::project::directory(ctx);
-    let _ = stack.map(|stack| super::updating::unlaid(&stack));
+    if let Some(stack) = crate::app::project::directory(ctx) {
+        super::updating::unlaid(&stack);
+        state::swept(&stack);
+    }
 }
 
 /// Take `aside`'s new version off and put the version kept back on with its data, `names`
@@ -403,6 +434,10 @@ async fn on_again(
     } else {
         let unsaved = since::settled(ctx, aside, (stack, since)).await;
         let mut missing = returned(ctx, aside, stack).await;
+        for note in put_aside(aside, stack) {
+            ctx.narrator.say(note.because.why().as_str()).await;
+            back.noted.push(note);
+        }
         if let Some(unsaved) = unsaved {
             unsaved.settled(ctx, aside, &missing).await;
         }
@@ -475,43 +510,6 @@ fn unnamed(ctx: &Ctx, aside: &Aside, names: &Register) -> Option<Reversal> {
         }],
         ..Reversal::default()
     })
-}
-
-/// Put back what `aside` kept of what its services keep: each that could not be, with why.
-async fn returned(ctx: &Ctx, aside: &Aside, stack: &Path) -> Vec<Left> {
-    let kept = coming(ctx, &aside.was.plugin).unwrap_or_default();
-    let mut missing = Vec::new();
-    for (service, held) in &aside.state {
-        let copy = copy_of(&kept, service);
-        if let Err(why) = state::back(ctx, stack, (service, held), &copy).await {
-            missing.push(Left {
-                target: service.clone(),
-                because: format!("its data from before the update could not be put back: {why}"),
-            });
-        }
-    }
-    missing
-}
-
-/// Put back what `aside` kept of what its plugin shipped: why it could not be, where it was not.
-fn reshipped(ctx: &Ctx, aside: &Aside) -> Option<Left> {
-    let kept = coming(ctx, &aside.was.plugin).unwrap_or_default();
-    let shipped = super::kept::root(ctx, &aside.was.plugin).unwrap_or_default();
-    let back = replaced(&kept.join(SHIPPED), &shipped);
-    back.err().map(|why| Left {
-        target: aside.was.plugin.clone(),
-        because: format!("what it shipped could not be put back: {why}"),
-    })
-}
-
-/// Copy everything beneath `from` into `into`, in place of what is there.
-///
-/// # Errors
-///
-/// Where what is there could not be taken away, or anything not be copied.
-fn replaced(from: &Path, into: &Path) -> Result<(), Failure> {
-    gone(into).map_err(|why| unwritten(into, &why))?;
-    copied(from, into)
 }
 
 /// Take the directory `at` away, where it is there.

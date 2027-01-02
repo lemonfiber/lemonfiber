@@ -128,6 +128,7 @@ fn what_would_go_names_each_services_files_that_no_backup_is_made_and_what_still
                     at: "/srv/stack/mounts/sonarr/own".to_owned(),
                     files: 3,
                     bytes: 2048,
+                    unread: false,
                 }],
             }],
             running,

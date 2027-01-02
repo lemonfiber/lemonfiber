@@ -115,19 +115,90 @@ async fn an_update_that_does_not_hold_puts_the_old_version_back_on_the_books() {
 
 #[tokio::test]
 async fn an_update_without_room_for_the_books_is_refused_and_changes_nothing() {
-    let (ctx, runner, _) = keeping("bringing-cramped", Lifecycle::Running, 1).await;
+    let (ctx, runner, _) = keeping("bringing-cramped", Lifecycle::Running, 256 * 1024 * 1024).await;
+    let asked = source("bringing-cramped-asked", &mounting());
+    let rehearsed = updating(&ctx.clone().rehearsing(), &asked).await;
+    assert_eq!(refusal(rehearsed), "UPDATE-6");
     let before = document(&ctx);
     let removed = told(&runner, "rm");
 
     let stops = told(&runner, "stop");
     let refused = updating(&ctx, &source("bringing-cramped-next", &mounting())).await;
 
-    assert_eq!(refusal(refused), "PLUGIN-61");
+    let (code, said) = super::refused(refused);
+    assert_eq!(code, "UPDATE-6");
+    assert!(said.contains("Docker volume without a name"), "{said}");
     assert_eq!(told(&runner, "rm"), removed, "no container was taken off");
     assert_eq!(told(&runner, "stop"), stops, "nothing was stopped");
     assert_eq!(on(&ctx).await.as_deref(), Some("1.2.0"));
     assert_eq!(document(&ctx), before);
     assert!(!book(&ctx, "library").exists());
+}
+
+/// Where Docker does not say whether files lie in a volume, that is no answer that none do.
+#[tokio::test]
+async fn an_update_that_cannot_look_for_the_books_is_refused_and_changes_nothing() {
+    let (mut ctx, runner, _) = keeping("bringing-silent", Lifecycle::Running, u64::MAX).await;
+    ctx.seams.engine_volumes = Volumed::silent();
+    let before = runner.seen().len();
+
+    let refused = updating(&ctx, &source("bringing-silent-next", &mounting())).await;
+
+    assert_eq!(refusal(refused), "PLUGIN-61");
+    let seen = runner.seen();
+    let mut since = seen.iter().skip(before);
+    assert!(
+        !since.any(|argv| argv.iter().any(|word| word == "stop" || word == "rm")),
+        "{seen:?}"
+    );
+    assert_eq!(on(&ctx).await.as_deref(), Some("1.2.0"));
+}
+
+/// Files whose place is reached through a link are not carried, and the update is refused.
+#[cfg(unix)]
+#[tokio::test]
+async fn an_update_whose_library_would_go_through_a_link_is_refused() {
+    let (ctx, runner, _) = keeping("bringing-linked", Lifecycle::Running, u64::MAX).await;
+    let outside = lemonfiber_fixtures::scratch::Scratch::new("bringing-linked-to");
+    let library = book(&ctx, "library");
+    let library = library.ancestors().nth(2).unwrap_or(&library);
+    let above = library.parent().unwrap_or(library);
+    assert!(std::fs::create_dir_all(above).is_ok());
+    assert!(std::os::unix::fs::symlink(&outside, library).is_ok());
+
+    let stops = told(&runner, "stop");
+    let refused = updating(&ctx, &source("bringing-linked-next", &mounting())).await;
+
+    assert_eq!(refusal(refused), "PLUGIN-61");
+    assert_eq!(told(&runner, "stop"), stops, "nothing was stopped");
+    assert_eq!(on(&ctx).await.as_deref(), Some("1.2.0"));
+    assert!(std::fs::read_dir(&outside).is_ok_and(|mut held| held.next().is_none()));
+}
+
+/// What the service finds its files by is named where the volume did not hold it, and not where
+/// it did.
+#[tokio::test]
+async fn an_update_says_where_the_books_came_without_the_file_that_lists_them() {
+    let indexed = |index: &str| {
+        let from = "to = \"/library\"\n";
+        mounting().replace(from, &format!("{from}index = \"{index}\"\n"))
+    };
+    for (name, index, lacks) in [
+        ("bringing-unlisted", "metadata.db", Some("metadata.db")),
+        ("bringing-listed", "Author/a.epub", None),
+    ] {
+        let (ctx, _, _) = keeping(name, Lifecycle::Exited, u64::MAX).await;
+
+        let next = source(&format!("{name}-next"), &indexed(index));
+        let done = update(updating(&ctx, &next).await);
+
+        let said: Vec<Option<String>> = done
+            .into_iter()
+            .flat_map(|one| one.carried_over.carried)
+            .map(|one| one.lacks)
+            .collect();
+        assert_eq!(said, [lacks.map(str::to_owned)], "{name}");
+    }
 }
 
 #[tokio::test]
