@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::app::{Inviting, Reissuing};
+use crate::test_support::Holds as _;
 
 /// Removing somebody dispatches, and unconfirmed it removes nobody.
 ///
@@ -564,12 +565,10 @@ async fn an_offer_on_a_stack_running_the_decline_service_carries_its_personal_li
     );
 }
 
-/// An offer on a machine served encrypted on the network carries the join link the
-/// companion opens, and keeps only the hash of the claim token it carries.
-#[tokio::test]
-async fn an_offer_on_a_machine_served_encrypted_carries_a_join_link() {
-    let env = recorded_admin("offers-joinable");
-    let companion = lemonfiber_fixtures::scratch::Scratch::named("offers-joinable-companion");
+/// [`offered_at`], on a machine that served its web surface encrypted on the network from a
+/// directory named for `named`.
+fn joinable(env: &std::path::Path, named: &str, http: Arc<Fake>) -> Ctx {
+    let companion = lemonfiber_fixtures::scratch::Scratch::named(&format!("{named}-companion"));
     let _ = crate::certificate::kept_or_made(&lemonfiber_adapters::Disk, &companion);
     let _ = crate::companion::served::record(
         &companion,
@@ -579,17 +578,17 @@ async fn an_offer_on_a_machine_served_encrypted_carries_a_join_link() {
             network: true,
         },
     );
-    let ctx = media::inviting(
-        a_context()
-            .settings(Settings {
-                env_file: Some(env.to_path_buf()),
-                companion: Some(companion.to_path_buf()),
-                household_host: Some("192.168.1.20".to_owned()),
-                ..Settings::default()
-            })
-            .build()
-            .with_http(holding(&[], &[])),
-    );
+    let mut ctx = offered_at(env, http);
+    ctx.settings.companion = Some(companion.to_path_buf());
+    ctx.holding(companion)
+}
+
+/// An offer on a machine served encrypted on the network carries the join link the
+/// companion opens, and keeps only the hash of the claim token it carries.
+#[tokio::test]
+async fn an_offer_on_a_machine_served_encrypted_carries_a_join_link() {
+    let env = recorded_admin("offers-joinable");
+    let ctx = joinable(&env, "offers-joinable", holding(&[], &[]));
 
     let made = dispatch(
         Command::Invite(Inviting {
@@ -618,4 +617,165 @@ async fn an_offer_on_a_machine_served_encrypted_carries_a_join_link() {
         "the record kept the token rather than its hash: {record}"
     );
     assert!(invited(&made).is_some_and(|report| report.unjoinable.is_none()));
+}
+
+/// An offer to `name`, asking for a one-time code, gone ahead with where `confirm`.
+fn with_a_code(name: &str, confirm: bool) -> Command {
+    Command::Invite(Inviting {
+        name: name.to_owned(),
+        allowance: Allowance::default(),
+        confirm,
+        with_code: true,
+    })
+}
+
+/// A reset of `name`, asking for a one-time code.
+fn reset_with_a_code(name: &str) -> Command {
+    Command::Reissue(Reissuing {
+        with_code: true,
+        ..Reissuing::at_the_terminal(name.to_owned())
+    })
+}
+
+/// The one secret the personal link and the join link of `report` both carry.
+fn one_secret(report: &crate::model::Invitation) -> String {
+    let personal = report
+        .entry
+        .link
+        .as_deref()
+        .and_then(|link| link.rsplit_once('/'))
+        .map(|(_, secret)| secret.to_owned())
+        .unwrap_or_default();
+    let claim = report
+        .join
+        .as_deref()
+        .and_then(|link| link.split_once("&claim="))
+        .map(|(_, secret)| secret.to_owned())
+        .unwrap_or_default();
+    assert!(!personal.is_empty(), "no personal link: {report:?}");
+    assert_eq!(personal, claim, "the two links open by different secrets");
+    personal
+}
+
+/// Both links of an offer carry one secret. Offering the same person again mints another, and
+/// so does a reset, and only the hash of the newest is on record, so no older one claims.
+#[tokio::test]
+async fn both_links_carry_one_secret_and_each_later_offer_another() {
+    let env = recorded_admin("one-secret");
+    let ctx = joinable(&env, "one-secret", holding(&[], &[]))
+        .with_random(Arc::new(lemonfiber_adapters::Os));
+    let here = ctx.clone().with_http(holding(
+        &made_lately("9"),
+        &[media::member("9", "ana", false)],
+    ));
+    let mut earlier: Vec<String> = Vec::new();
+
+    for (ctx, command, standing) in [
+        (&ctx, with_a_code("ana", true), InvitationStanding::Made),
+        (&here, with_a_code("ana", true), InvitationStanding::Waiting),
+        (&here, reset_with_a_code("ana"), InvitationStanding::Reset),
+    ] {
+        let said = dispatch(command, ctx).await;
+        let Some(report) = invited(&said) else {
+            unreachable!("an offer answers with an invitation: {said:?}")
+        };
+        assert_eq!(report.standing, standing);
+
+        let secret = one_secret(report);
+        let record =
+            std::fs::read_to_string(env.with_file_name("invitations.json")).unwrap_or_default();
+
+        assert!(!earlier.contains(&secret), "an older secret was sent again");
+        assert!(!record.contains(&secret), "the secret itself is kept");
+        assert!(record.contains(&lunarlight_token::Hash::of(&secret).hex()));
+        for old in &earlier {
+            assert!(
+                !record.contains(&lunarlight_token::Hash::of(old).hex()),
+                "an older link still claims: {record}"
+            );
+        }
+        earlier.push(secret);
+    }
+}
+
+/// What the envelope of `said` holds at each of `fields`.
+fn carried(
+    said: Result<Outcome, Box<super::super::Problem>>,
+    fields: &[&str],
+) -> Vec<serde_json::Value> {
+    let json = said
+        .ok()
+        .and_then(|outcome| outcome.envelope().to_json())
+        .unwrap_or_default();
+    let read: serde_json::Value = serde_json::from_str(&json).unwrap_or_default();
+    fields
+        .iter()
+        .map(|field| {
+            let at = read.pointer(&format!("/data/{field}"));
+            assert!(at.is_some(), "the envelope has no {field}: {json}");
+            at.cloned().unwrap_or_default()
+        })
+        .collect()
+}
+
+/// A rehearsal of an offer or of a reset carries the address and whether a code was asked for,
+/// and nothing that is minted only by going ahead: no link, no code and no word about why there
+/// is no join link. Going ahead on the same machine carries them.
+#[tokio::test]
+async fn a_rehearsal_carries_the_address_and_nothing_that_is_minted() {
+    const MINTED: [&str; 4] = ["link", "link_until", "code", "encrypted"];
+    const JOINING: [&str; 2] = ["join", "unjoinable"];
+    for served in [true, false] {
+        let env = recorded_admin(&format!("rehearsed-{served}"));
+        let named = format!("rehearsed-{served}");
+        let http = || holding(&[], &[media::member("8", "bo", true)]);
+        let ctx = if served {
+            joinable(&env, &named, http())
+        } else {
+            offered_at(&env, http())
+        };
+        let rehearsing = ctx.clone().rehearsing();
+
+        for (rehearsed, gone_ahead) in [
+            (
+                dispatch(with_a_code("ana", false), &ctx).await,
+                dispatch(with_a_code("ana", true), &ctx).await,
+            ),
+            (
+                dispatch(reset_with_a_code("bo"), &rehearsing).await,
+                dispatch(reset_with_a_code("bo"), &ctx).await,
+            ),
+        ] {
+            let told = carried(rehearsed.clone(), &["rehearsed", "with_code"]);
+            assert_eq!(told, [true, true]);
+            let address = carried(rehearsed.clone(), &["address"]);
+            assert_eq!(address, carried(gone_ahead.clone(), &["address"]));
+            assert_ne!(address, [""]);
+            for field in MINTED.iter().chain(&JOINING) {
+                assert_eq!(
+                    carried(rehearsed.clone(), &[*field]),
+                    [serde_json::Value::Null],
+                    "{field}"
+                );
+            }
+
+            for field in MINTED {
+                assert_ne!(
+                    carried(gone_ahead.clone(), &[field]),
+                    [serde_json::Value::Null],
+                    "{field}"
+                );
+            }
+            let joining = carried(gone_ahead.clone(), &JOINING);
+            let [join, unjoinable] = joining.as_slice() else {
+                unreachable!("two fields were asked for")
+            };
+            assert_eq!((join.is_null(), unjoinable.is_null()), (!served, served));
+            let said = unjoinable.as_str().unwrap_or_default();
+            assert!(
+                !said.contains('`') && !said.contains("lemonfiber "),
+                "{said}"
+            );
+        }
+    }
 }

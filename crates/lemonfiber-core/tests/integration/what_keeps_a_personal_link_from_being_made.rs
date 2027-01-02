@@ -3,7 +3,7 @@
 
 use lemonfiber_core::app::{Allowance, Command, Inviting, Outcome};
 use lemonfiber_core::error::Problem;
-use lemonfiber_core::model::{Invitation, WayIn};
+use lemonfiber_core::model::{Invitation, SignedOutOf, WayIn};
 use lemonfiber_core::ports::docker::Lifecycle;
 use lemonfiber_core::ports::service::{HoldAside, LockStanding, LockedOut, LockedOuts, Member};
 use lemonfiber_fixtures::http::Answer;
@@ -313,6 +313,14 @@ async fn a_request_service_that_cannot_end_sessions_is_said_to_keep_the_device()
         let said = home.reset(true, confirm).await;
 
         let places = said.map(|said| said.entry.signed_out).unwrap_or_default();
+        assert_eq!(
+            places.iter().map(|one| one.place).collect::<Vec<_>>(),
+            [
+                SignedOutOf::MediaServer,
+                SignedOutOf::Lemonfiber,
+                SignedOutOf::RequestService,
+            ]
+        );
         assert!(
             places
                 .iter()

@@ -2,11 +2,13 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use lemonfiber_fixtures::http::{Answer, Fake};
-use lemonfiber_fixtures::ports::Stopped;
+use lemonfiber_fixtures::mounted::Drive;
+use lemonfiber_fixtures::ports::{Following, Stopped};
 
 use super::super::testing::{items, stack, television_at, unwatching};
 use super::{Library, forget_settled, settled};
-use crate::app::Ctx;
+use crate::app::{Command, Ctx, dispatch, supervise};
+use crate::ports::filesystem::Presence;
 use crate::ports::media::Kind;
 use crate::ports::service::{CuratorId, FoundItem, SubtitledItem};
 use crate::test_support::adapted::{answered, asked_at, refusing, running, taken, unavailable};
@@ -425,4 +427,60 @@ async fn the_settle_interval_the_operator_records_paces_the_reads_and_the_forget
             episode: None,
         }]
     );
+}
+
+/// The guard itself reads the libraries an hour apart while its drive holds, and asks for the
+/// forgetting at the second read that misses the item, no sooner.
+#[tokio::test(start_paused = true)]
+async fn the_guard_reads_the_libraries_and_forgets_what_settled_gone() {
+    const LOOKS_AN_HOUR: usize = 12;
+    let every = std::time::Duration::from_secs(HOUR / 12);
+    for (name, hours, reads, gone) in [
+        ("forgetting-guard-early", 2, 2, 0),
+        ("forgetting-guard", 3, 3, 1),
+    ] {
+        let mut ctx = stack(name);
+        let http = finder(
+            &television_at(&ctx),
+            vec![items(&[1, 2]), items(&[1])],
+            vec![taken()],
+        );
+        ctx.settings.data_root = Some("/data".into());
+        ctx.seams.clock = Following::started();
+        let ctx = ctx.with_http(http.clone());
+        // One look before the watch begins, and the last of the hour is the next hour's read.
+        let drive = Drive::playing(vec![Presence::On(9); hours * LOOKS_AN_HOUR]);
+
+        let report = supervise(&ctx, &drive, &["tv".to_owned()], every).await;
+
+        assert!(report.is_ok_and(|report| report.reason.contains("no longer present")));
+        assert_eq!(library_reads(&http), reads, "{name}");
+        assert_eq!(forgotten(&http).len(), gone, "{name}");
+        assert!(
+            forgotten(&http)
+                .iter()
+                .all(|item| item.id == CuratorId::from(2)),
+            "{name}"
+        );
+    }
+}
+
+/// A seed pass made once the item is due forgets nothing: that is the guard's alone.
+#[tokio::test(start_paused = true)]
+async fn a_seed_pass_forgets_nothing() {
+    let ctx = stack("forgetting-seeded");
+    let http = finder(
+        &television_at(&ctx),
+        vec![items(&[1, 2]), items(&[1])],
+        vec![taken()],
+    );
+    passes(&ctx, &http, &[1, 2]).await;
+    let mut due = ctx.clone().with_http(http.clone());
+    due.seams.clock = Stopped::into_today(3 * HOUR);
+
+    assert!(dispatch(Command::Seed, &due).await.is_ok());
+    assert!(forgotten(&http).is_empty(), "{:?}", forgotten(&http));
+
+    forget_settled(&due).await;
+    assert_eq!(forgotten(&http).len(), 1, "{:?}", forgotten(&http));
 }
