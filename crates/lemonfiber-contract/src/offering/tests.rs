@@ -126,6 +126,9 @@ fn an_operation_newer_than_the_minor_declared_is_refused_as_not_known() {
     assert_eq!(refused(&AHEAD), None);
     assert_eq!(refused(&ANOTHER), Some(Kind::NotKnown));
     assert_eq!(stating(&AHEAD).about(), stating(&PLAIN).about());
+    let ahead = fetch::speaking(0).answering_ahead(&[fetch::fetch::OPERATION]);
+    assert_eq!([ahead], AHEAD);
+    assert!(!ahead.predates("fetch") && ahead.predates("missing"));
 }
 
 #[test]
