@@ -12,7 +12,7 @@
 //! back up, and one that halted leaves it where it stopped for the operator to decide
 //! about with the report in front of them. The new images are fetched before it comes
 //! down, so the time it is down is the capture and the starts rather than the downloads
-//! as well.
+//! as well, and one that cannot be fetched refuses the run with everything still up.
 //!
 //! Services are moved in the order the manifest declares them rather than in the
 //! order they read, because that order is where its dependencies are written down —
@@ -284,16 +284,21 @@ struct Ran {
     unsettled: Vec<crate::model::Unsettled>,
 }
 
-/// Stop, capture, and move — the three that must happen in that order — then start again
-/// by name each service that ran, since a start naming none starts every one the stack
-/// declares.
+/// Fetch the image each step moves onto while the stack is still running, and refuse with
+/// nothing stopped where one cannot be; stop, capture, and move — the three that must happen in
+/// that order — then start again by name each service that ran, since a start naming none
+/// starts every one the stack declares.
 async fn moved(
     ctx: &Ctx,
     claim: &engine::Claim,
     manifest: &Manifest,
     taking: &[Step],
 ) -> Result<Ran, Box<Problem>> {
-    fetched(ctx, taking).await;
+    let moving: Vec<String> = taking
+        .iter()
+        .map(|step| step.change.service.clone())
+        .collect();
+    crate::app::project::fetched(ctx, &moving, &[]).await?;
     let _rested = crate::app::scheduled::rested(ctx, claim, OPERATION, None).await?;
     let before = engine::Containers::read(ctx).await;
     let interrupts = stopping::every(&before);
@@ -313,10 +318,7 @@ async fn moved(
     // the run meant to take has been taken and each service answered its own probe,
     // so the update is done and there is nothing to undo — and an error in place of
     // the report is what would have somebody reverse a migration that worked.
-    let mut addressed: Vec<String> = taking
-        .iter()
-        .map(|step| step.change.service.clone())
-        .collect();
+    let mut addressed = moving;
     let returning = engine::returning(ctx, manifest, interrupts.iter().cloned());
     let halted = if halted.is_some() || returning.is_empty() {
         halted
@@ -344,24 +346,6 @@ async fn moved(
         interrupts,
         unsettled,
     })
-}
-
-/// Fetch the image each step moves onto, while the stack is still running.
-///
-/// Best effort, and nothing is reported from it: a fetch that did not land leaves the
-/// start that follows to fetch for itself, which reports what it could not fetch the
-/// way it always has. A machine where fetching is switched off fetches nothing here,
-/// and its starts are told never to. Nothing is fetched for a run with no step to take,
-/// since a fetch that names no service is one of every service.
-async fn fetched(ctx: &Ctx, taking: &[Step]) {
-    let Some(_) = taking.first() else { return };
-    let services = taking
-        .iter()
-        .map(|step| step.change.service.clone())
-        .collect();
-    if let Ok(invocation) = engine::invocation(ctx, &[], &Action::Pull(services)).await {
-        let _ = ctx.seams.runner.run(&invocation.command).await;
-    }
 }
 
 /// Run one Compose action, over the whole stack where it names no service, and the operator's own edits it left
