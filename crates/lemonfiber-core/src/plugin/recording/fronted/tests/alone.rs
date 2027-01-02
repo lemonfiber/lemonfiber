@@ -192,7 +192,7 @@ async fn a_guard_refusing_its_envelope_or_without_its_stand_ins_records_nothing(
             vec![Answer::served(
                 500,
                 crate::ports::http::PROBLEM,
-                r#"{"type": "refused", "detail": "no envelope today"}"#,
+                r#"{"type": "refused", "detail": "no envelope today", "own_words": true}"#,
             )],
         ),
     ]);

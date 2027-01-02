@@ -217,10 +217,13 @@ async fn holding(
     (!holds.is_empty()).then_some(holds)
 }
 
-/// What forgetting the subtitles of the item `id` that `curator` no longer holds is said
-/// as, of the finder `finder`.
+/// What forgetting the subtitles placed for the item `id` that `curator` no longer holds is
+/// said as, of the finder `finder`: a file it did not place stays where it is.
 fn forgot(finder: &str, curator: &str, id: &CuratorId) -> String {
-    format!("{finder} removed the subtitles of item {id}, which {curator} no longer holds")
+    format!(
+        "{finder} removed the subtitles it had placed for item {id}, which {curator} no longer \
+         holds"
+    )
 }
 
 /// What a forget `finder` failed with `failure` is said as.

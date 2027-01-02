@@ -184,9 +184,10 @@ async fn a_server_that_does_not_answer_is_refused_as_silent() {
 /// alike.
 const JELLYFIN_FAILS: &str = "HTTP 500: Error processing request.";
 
-/// A server failing with `words`, as its adapter refuses it.
+/// A server failing, as its adapter refuses it in `words` of its own.
 fn failing(words: &str) -> Answer {
-    let refusal = lemonfiber_contract::wire::Refusal::new(Refused::Refused, words);
+    let refusal =
+        lemonfiber_contract::wire::Refusal::new(Refused::Refused, words).in_its_own_words();
     Answer::served(
         Refused::Refused.status(),
         lemonfiber_contract::wire::PROBLEM,

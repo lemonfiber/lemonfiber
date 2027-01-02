@@ -3,7 +3,7 @@ use std::sync::Arc;
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, StatusCode};
 use lemonfiber_contract::adapter::{About, KEY_FILE, Release, Statement, UPSTREAM_FILE};
-use lemonfiber_contract::capabilities::subtitles::fetch;
+use lemonfiber_contract::capabilities::{media, subtitles::fetch};
 use lemonfiber_contract::{Reasoned, Served, Spoken, wire};
 use lemonfiber_fixtures::upstream::subtitles::WatchingNothing;
 use lemonfiber_ports::media::Kind;
@@ -11,6 +11,8 @@ use lemonfiber_ports::service::{Failure, Subtitles as _};
 use tower::ServiceExt as _;
 
 use super::{Kit, UPSTREAM_MOST, key_in, same_secret, serve, serving, upstream_in};
+
+mod signing_in;
 
 pub(crate) const KEY: &str = "the-plugins-key";
 
@@ -181,7 +183,7 @@ async fn an_operation_the_adapter_withholds_is_refused_without_asking_it() {
     assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
     assert_eq!(
         body,
-        r#"{"type":"unsupported","detail":"it watches nothing"}"#
+        r#"{"type":"unsupported","detail":"it watches nothing","own_words":true}"#
     );
 
     let (status, _, _) = asked(
@@ -196,6 +198,50 @@ async fn an_operation_the_adapter_withholds_is_refused_without_asking_it() {
         asked_of.lock().map(|asked| asked.clone()).ok(),
         Some(vec!["watching".to_owned()])
     );
+}
+
+/// An operation newer than the minor the adapter declares is not known to whoever asks, though
+/// the adapter would answer it, and the adapter is not asked; the minor alone lets it through.
+#[tokio::test]
+async fn an_operation_newer_than_the_minor_declared_is_not_known_though_the_adapter_answers_it() {
+    const BEFORE: [Spoken; 1] = [media::serve::speaking(10)];
+    const SINCE: [Spoken; 1] = [media::serve::speaking(11)];
+    for (speaks, status, sort, body, reached) in [
+        (
+            &BEFORE,
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "application/problem+json",
+            r#"{"type":"not-known","detail":"sessions is not an operation this adapter knows","own_words":true}"#,
+            false,
+        ),
+        (&SINCE, StatusCode::OK, "application/json", "[]", true),
+    ] {
+        let asked_of = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let told = Arc::clone(&asked_of);
+        let served = Served::new(
+            media::serve::CAPABILITY,
+            media::serve::MAJOR,
+            move |_, _| {
+                told.store(true, std::sync::atomic::Ordering::Relaxed);
+                Box::pin(async { Ok(wire::Answer::Json(b"[]".to_vec())) })
+            },
+        );
+        let stated = Statement {
+            speaks,
+            ..statement()
+        };
+
+        let answer = asked(
+            Kit::new(KEY, stated).serving(served),
+            "POST",
+            "/lemonfiber/media.serve/v1/sessions",
+            Some(KEY),
+        )
+        .await;
+
+        assert_eq!(answer, (status, sort.to_owned(), body.to_owned()));
+        assert_eq!(asked_of.load(std::sync::atomic::Ordering::Relaxed), reached);
+    }
 }
 
 #[tokio::test]
@@ -329,7 +375,7 @@ async fn what_an_operation_never_does_is_refused_at_400_as_disallowed() {
         Box::pin(async {
             Err(lemonfiber_contract::Refusal::from(&Failure::Disallowed {
                 service: "a solver".to_owned(),
-                detail: "a page inside the household".to_owned(),
+                detail: crate::guarding::own("a page inside the household"),
             }))
         })
     });
@@ -345,7 +391,7 @@ async fn what_an_operation_never_does_is_refused_at_400_as_disallowed() {
         (
             StatusCode::BAD_REQUEST,
             "application/problem+json",
-            r#"{"type":"disallowed","detail":"a page inside the household"}"#
+            r#"{"type":"disallowed","detail":"a page inside the household","own_words":true}"#
         )
     );
 }

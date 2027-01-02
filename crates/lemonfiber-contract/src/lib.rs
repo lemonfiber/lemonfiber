@@ -17,6 +17,7 @@ pub mod adapter;
 mod ahead;
 pub mod asked;
 pub mod capabilities;
+pub mod carrying;
 pub mod client;
 pub mod conformance;
 mod dated;
@@ -178,7 +179,7 @@ pub struct Operation {
     pub answered: schemars::Schema,
     /// What its answer is held to.
     pub bounds: Bounds,
-    /// Each place its answer holds a credential the upstream issues, as a JSON pointer,
+    /// Each place its answer holds a secret, as a JSON pointer in which `*` is each of a list,
     /// `""` where the whole answer is one.
     pub secret: &'static [&'static str],
     /// What its conformance case posts, its placeholders still to be filled.

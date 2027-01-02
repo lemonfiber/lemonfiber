@@ -29,6 +29,7 @@ async fn script<G: Gating>(gate: &G) -> Vec<String> {
             gate.admit_tokens("movies", &["ab".repeat(32)]).await
         ),
         format!("{:?}", gate.record(40).await),
+        format!("{:?}", gate.held_back().await),
     ]
 }
 
@@ -37,7 +38,7 @@ async fn a_gate_answers_and_is_told_through_its_contract_as_it_is_in_process() {
     crosses_alike!(
         script,
         gate::Adapter,
-        ["admit", "admitted", "admit_tokens", "record"]
+        ["admit", "admitted", "admit_tokens", "record", "held_back"]
     );
 }
 

@@ -22,12 +22,12 @@ crate::contract! {
             fn applied(value which: Kind) -> Option<Preset> where asks = Asked { which: Kind::Tv };
             /// The hand-edited configuration putting one curator's profiles back would
             /// replace and what it would write, both whole, with nothing written.
-            fn edited(refer profiled: &Profiled as Profiled) -> Option<Edited> where asks = Asked {
+            fn edited(refer profiled: &Profiled as Profiled) -> Option<Edited> where secret = &["/on_disk", "/preset"], asks = Asked {
                 profiled: profiled(),
             };
             /// Put one curator's profiles back over a hand edit, and the configuration it
             /// replaced and what it wrote.
-            fn reapply(refer profiled: &Profiled as Profiled) -> Reapplied where asks = Asked {
+            fn reapply(refer profiled: &Profiled as Profiled) -> Reapplied where secret = &["/replaced/on_disk", "/replaced/preset"], asks = Asked {
                 profiled: profiled(),
             };
             /// What the catalogue gives one curator's preset, with nothing written.

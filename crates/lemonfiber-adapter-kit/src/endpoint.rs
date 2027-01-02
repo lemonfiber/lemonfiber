@@ -4,9 +4,15 @@
 //! shortened.
 
 use std::sync::Arc;
+use std::time::Duration;
 
+use lemonfiber_contract::wire::UNREPEATED;
 use lemonfiber_ports::http::{Http, Request, Response};
 use lemonfiber_ports::service::Failure;
+
+use crate::guarding::{Part, is_guarded, own, reason, said, sentence};
+use crate::presented;
+use crate::signing::Held;
 
 /// The most of an upstream's own words a refusal carries.
 const DETAIL_LIMIT: usize = 200;
@@ -50,16 +56,35 @@ impl Endpoint {
         format!("{}{path}", self.base.trim_end_matches('/'))
     }
 
-    /// Send a request, a transport failure read as the service not answering.
+    /// Send a request, a transport failure read as the service not answering. What it presents in
+    /// its headers and its address is left out of a refusal of the operation under way.
     ///
     /// # Errors
     ///
     /// [`Failure::Unavailable`] where nothing answered.
     pub async fn send(&self, request: &Request) -> Result<Response, Failure> {
+        presented::request(request);
         self.http
             .send(request)
             .await
             .map_err(|_| self.unavailable())
+    }
+
+    /// Send a request that carries a secret, as a sign-in does. An answer that is no success
+    /// comes back without its body, so that nothing it repeats of the secret is passed on.
+    ///
+    /// An operation a secret crosses in by its contract needs it for nothing: whatever the upstream
+    /// says in one is left out of its refusal.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::send`].
+    pub async fn hand(&self, request: &Request) -> Result<Response, Failure> {
+        let mut response = self.send(request).await?;
+        if !response.is_success() {
+            response.body.clear();
+        }
+        Ok(response)
     }
 
     /// The upstream not answering.
@@ -88,6 +113,19 @@ impl Endpoint {
         }
     }
 
+    /// Why the upstream was not signed in to: a credential it refused earlier, that it is not
+    /// answering this caller for now, or that it was not shown one, which is no refusal of it.
+    #[must_use]
+    pub fn held(&self, held: Held) -> Failure {
+        match held {
+            Held::Refused => Failure::Remembered {
+                service: self.service.clone(),
+            },
+            Held::Shut | Held::TooOften => self.unavailable(),
+            Held::Full { clears_in } => self.refused(&said(full(&self.service, clears_in))),
+        }
+    }
+
     /// An answer that arrived and could not be used, for `detail`.
     #[must_use]
     pub fn refused(&self, detail: &str) -> Failure {
@@ -95,6 +133,56 @@ impl Endpoint {
             service: self.service.clone(),
             detail: detail.to_owned(),
         }
+    }
+
+    /// A refusal for `why`, in the adapter's own words, which an operation a secret crosses
+    /// in passes on.
+    #[must_use]
+    pub fn refused_itself(&self, why: &'static str) -> Failure {
+        self.refused(&own(why))
+    }
+
+    /// A refusal for the sentence `parts` make together, each written into the adapter.
+    #[must_use]
+    pub fn refused_in_parts(&self, parts: &[&'static str]) -> Failure {
+        self.refused(&said(parts.concat()))
+    }
+
+    /// A refusal for the sentence `parts` make together: words, numbers, and names the operation
+    /// was asked with.
+    #[must_use]
+    pub fn refused_saying(&self, parts: &[Part<'_>]) -> Failure {
+        self.refused(&sentence(parts))
+    }
+
+    /// A refusal of `what` because of `why`, a failure met on the way: its reason where the
+    /// adapter said it as its own or lemonfiber words it, and that it is left out otherwise.
+    #[must_use]
+    pub fn refused_after(&self, what: &'static str, why: &Failure) -> Failure {
+        self.refused(&said(format!("{what}: {}", reason(why))))
+    }
+
+    /// A refusal of `what` because of `why`, an error on the adapter's own machine, by its kind
+    /// alone.
+    #[must_use]
+    pub fn refused_by_the_machine(&self, what: &'static str, why: &std::io::Error) -> Failure {
+        self.refused(&said(format!("{what}: {}", why.kind())))
+    }
+
+    /// A refusal of `what`, for the first of the reasons `known` that `answered`, what the
+    /// upstream said, holds. Where it holds none, only that why is left out.
+    #[must_use]
+    pub fn refused_for(
+        &self,
+        what: &'static str,
+        answered: &str,
+        known: &[&'static str],
+    ) -> Failure {
+        let why = known
+            .iter()
+            .find(|reason| answered.contains(**reason))
+            .unwrap_or(&UNREPEATED);
+        self.refused(&said(format!("{what}: {why}")))
     }
 
     /// Nothing where the response succeeded, the refusal its status amounts to otherwise.
@@ -110,7 +198,8 @@ impl Endpoint {
         }
     }
 
-    /// A JSON body read as `T`, a body that does not parse named by `what`.
+    /// A JSON body read as `T`, a body that does not parse named by `what`, which holds nothing
+    /// the upstream said.
     ///
     /// # Errors
     ///
@@ -125,20 +214,24 @@ impl Endpoint {
             return Err(self.refusal(response));
         }
         serde_json::from_str(&response.body).map_err(|err| {
-            self.refused(&format!(
+            self.refused(&said(format!(
                 "{what}: the answer is not in the shape expected at line {} column {}",
                 err.line(),
                 err.column()
-            ))
+            )))
         })
     }
 }
 
 /// A non-success response as a refusal's detail: the service's own words, withheld and
 /// then shortened, or its status alone where it said none. From a JSON answer only the
-/// words it says under `message` or `error` are taken, never the fields beside them.
+/// words it says under `message` or `error` are taken, never the fields beside them. In an
+/// operation a secret crosses in, its status and that the rest is left out.
 #[must_use]
 pub fn describe(response: &Response) -> String {
+    if is_guarded() {
+        return said(format!("HTTP {}: {UNREPEATED}", response.status));
+    }
     let said = match serde_json::from_str::<serde_json::Value>(&response.body) {
         Ok(answer) => SAID_IN
             .iter()
@@ -169,6 +262,24 @@ fn fitted(text: &str, width: usize) -> String {
     let back: String = text.chars().skip(counted - tail).collect();
     format!("{front}{MARKER}{back}")
 }
+
+/// What is said of an account `service` was not shown, since one more it refuses could shut
+/// lemonfiber out, there being room for it in `clears_in`.
+fn full(service: &str, clears_in: Option<Duration>) -> String {
+    let until = match clears_in {
+        Some(wait) if wait <= A_FEW_HOURS => {
+            format!("Try again in {} minutes", wait.as_secs().div_ceil(60))
+        }
+        Some(wait) => format!("Try again in {} hours", wait.as_secs().div_ceil(60 * 60)),
+        None => format!("Start {service} again with its adapter, then try again"),
+    };
+    format!(
+        "{service} was not asked about this account, so whether it takes it is not known: it \
+         may shut lemonfiber out once it refuses one more sign-in. {until}"
+    )
+}
+
+const A_FEW_HOURS: Duration = Duration::from_secs(2 * 60 * 60);
 
 #[cfg(test)]
 mod tests;

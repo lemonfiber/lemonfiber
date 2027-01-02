@@ -3,15 +3,15 @@
   "files": [
     {
       "path": "proxy.front/v1/openapi.json",
-      "sha256": "3b524ee25eab8d0f0cb93c873e1da9bdb2de9c0de0b209435570ef50399b4cf3"
+      "sha256": "9c676dfd74ef809a12cfae0df17518dea9f8a91e31b1bf18f2a5cf95558252c6"
     },
     {
       "path": "proxy.front/v1/operations/apply.json",
-      "sha256": "6e45e5921f64de9d87e7b151a6df1adbc277046e2c668e959d7d435b30ded7e4"
+      "sha256": "ebc7043c7bc45bd5b5b5a5ad460f73acf588aeaef30d2d20581361ab0e5a5eb4"
     },
     {
       "path": "proxy.front/v1/operations/routing.json",
-      "sha256": "3e3f098dfde91b1609881551672360811e981a58e5433764e1360dba0ab32f5c"
+      "sha256": "d6c0cf41b5f6c057c9e299bb0ab575ddb70e7ef835da8ba43874fcc7aaa5bc0d"
     },
     {
       "path": "proxy.front/v1/operations/reload.json",

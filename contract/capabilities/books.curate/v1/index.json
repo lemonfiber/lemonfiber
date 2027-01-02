@@ -3,7 +3,7 @@
   "files": [
     {
       "path": "books.curate/v1/openapi.json",
-      "sha256": "5f4d805920850dcf7bb2644ff3e00de8dbc3d80793e68c1b8bb86a0093d02c48"
+      "sha256": "cd7c089ab64a3b6d7e191de55d69b8fd797e07193d3fd4714cdd64870e62cd9d"
     },
     {
       "path": "books.curate/v1/operations/lookup.json",
@@ -35,7 +35,7 @@
     },
     {
       "path": "books.curate/v1/conformance.json",
-      "sha256": "e0588dd526128e3c9d02d509bead8c6199da06ef82b411580e7e429b2a779f09"
+      "sha256": "abb3f2f914debda88507898c9054aaa93a8543d5bb2bc8491796e76263e69ac1"
     }
   ],
   "major": 1

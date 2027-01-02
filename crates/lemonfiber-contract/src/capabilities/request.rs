@@ -15,10 +15,10 @@ use std::collections::BTreeSet;
 use lemonfiber_ports::media::Kind;
 use lemonfiber_ports::service::{
     Address, Addressing, Admitted, Approving, Arrivals, Asked, Asking, Credential, Detail,
-    Endpoint, FulfilmentTarget, GateRecord, Gated, Gating, Headroom, Holding, HouseholdRequest,
-    IdentitySource, MediaServerLink, Noticing, Occasion, Page, Protocol, QualityProfile, Quota,
-    RegisteredTarget, Requesting, Requests, RouteOut, RoutingOut, Searching, Target, TargetFiling,
-    Telling, Wish,
+    Endpoint, FulfilmentTarget, GateRecord, Gated, Gating, Headroom, HeldBack, Holding,
+    HouseholdRequest, IdentitySource, MediaServerLink, Noticing, Occasion, Page, Protocol,
+    QualityProfile, Quota, RegisteredTarget, Requesting, Requests, RouteOut, RoutingOut, Searching,
+    Target, TargetFiling, Telling, Wish,
 };
 
 use super::{
@@ -280,7 +280,7 @@ crate::contract! {
                 },
             };
             /// The curators it hands requests to.
-            fn fulfilment_targets() -> Vec<RegisteredTarget> where asks = Asked {};
+            fn fulfilment_targets() -> Vec<RegisteredTarget> where secret = &["/*/key"], asks = Asked {};
             /// Point a curator it holds somewhere else, with a new key.
             fn move_fulfilment_target(
                 refer held: &RegisteredTarget as RegisteredTarget,
@@ -308,7 +308,7 @@ crate::contract! {
                 str key: &str,
             ) -> () where asks = Asked { kind: Kind::Tv, at: endpoint(), key: Placeholder::Minted.written() };
             /// Where it reaches the identity source after sign-in, and with what.
-            fn media_server_link() -> MediaServerLink where asks = Asked {};
+            fn media_server_link() -> MediaServerLink where secret = &["/key"], asks = Asked {};
             /// Reach the identity source somewhere else, with a new key.
             fn link_media_server(refer at: &Endpoint as Endpoint, str key: &str) -> () where asks = Asked { at: identity_endpoint(), key: Placeholder::Minted.written() };
             /// The name it files a media server key it mints for itself under.
@@ -345,7 +345,7 @@ crate::contract! {
         }
         impl Addressing {
             /// Where the person who made one request already hears from the service.
-            fn reachable(value request: i64) -> Vec<Address> where asks = Asked { request: NO_REQUEST };
+            fn reachable(value request: i64) -> Vec<Address> where secret = &["/*/pushbullet/token", "/*/pushover/application", "/*/pushover/user"], asks = Asked { request: NO_REQUEST };
         }
         impl Noticing {
             /// Show exactly these notices, in this order.
@@ -433,6 +433,9 @@ crate::contract! {
             };
             /// Every refusal and forwarded removal recorded after one entry.
             fn record(value after: u64) -> GateRecord where asks = Asked { after: 0 };
+            /// Every route nothing is forwarded on now because its media server runs a version
+            /// the route does not support.
+            fn held_back() -> Vec<HeldBack> where since = 1, asks = Asked {};
         }
     }
 }

@@ -83,9 +83,9 @@ impl Record {
 /// a record copied with its ids intact would point at whatever happened to be third on
 /// the other machine — which is the quiet way an import ruins a library rather than
 /// failing to copy it.
-#[derive(
-    Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
-)]
+///
+/// Its `Debug` leaves out the rest, which may hold a key.
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Carried {
     /// What it is called, which is how a copy already here is recognised.
@@ -96,6 +96,17 @@ pub struct Carried {
     pub folder: Option<String>,
     /// Everything else the service said about it, kept as it was said.
     pub rest: String,
+}
+
+impl std::fmt::Debug for Carried {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("Carried")
+            .field("name", &self.name)
+            .field("profile", &self.profile)
+            .field("folder", &self.folder)
+            .finish_non_exhaustive()
+    }
 }
 
 /// Reading what a service holds and re-creating it on another.

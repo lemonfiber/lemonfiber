@@ -3,11 +3,11 @@
   "files": [
     {
       "path": "indexer.proxy/v1/openapi.json",
-      "sha256": "a6eaf7dca80e9e1430680a4a201eb6a7594f3f101a40f8892597d6eae94785bd"
+      "sha256": "150a09c71e49261ed79c75e7c0e59398e1db1de3970f496e0a9449d5eadaab34"
     },
     {
       "path": "indexer.proxy/v1/operations/solve.json",
-      "sha256": "a84fa89a01ec7f4d55d955b187871c89e4b69a92ac7ef59a300c970bae096e1a"
+      "sha256": "1528ba8748649529b670026dfb33d5df92a6e7f29a441debe990bfea291d8505"
     },
     {
       "path": "indexer.proxy/v1/operations/answers.json",

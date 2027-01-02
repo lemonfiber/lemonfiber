@@ -280,7 +280,7 @@ crate::contract! {
         }
         impl Carrying {
             /// The records of one sort it holds, for carrying to another curator.
-            fn records(value sort: Record) -> Vec<Carried> where asks = Asked { sort: Record::Series };
+            fn records(value sort: Record) -> Vec<Carried> where secret = &["/*/rest"], asks = Asked { sort: Record::Series };
             /// Take one record carried from another curator.
             fn carry(value sort: Record, refer item: &Carried as Carried) -> () where asks = Asked {
                 sort: Record::Series,

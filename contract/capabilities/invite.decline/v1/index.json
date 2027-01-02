@@ -3,7 +3,7 @@
   "files": [
     {
       "path": "invite.decline/v1/openapi.json",
-      "sha256": "7c90796c2f69fc27c59b0396f830c65a04e54c00ee8fe4c8d530f05e8ef7724c"
+      "sha256": "5e3fea9060ef2fb54fed2fc5020b0136348e01778c5cb6e6cd133fa02e79d5a0"
     },
     {
       "path": "invite.decline/v1/operations/hold.json",

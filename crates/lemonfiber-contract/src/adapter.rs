@@ -142,14 +142,21 @@ impl Statement {
         }
     }
 
-    /// The refusal of `operation` of `capability`'s `major`, where the adapter refuses it
-    /// whatever is asked.
+    /// The refusal of `operation` of `capability`'s `major`, where the adapter is not asked it:
+    /// as not known where it came at a minor above the one the adapter declares, whatever the
+    /// adapter would answer, unless the adapter names it as answered ahead of that minor; and
+    /// as not offered, with why, where the adapter withholds it.
     #[must_use]
     pub fn refusal(&self, capability: &str, major: u32, operation: &str) -> Option<Refusal> {
-        self.speaks
+        let spoken = self
+            .speaks
             .iter()
-            .find(|spoken| spoken.capability == capability && spoken.major == major)
-            .and_then(|spoken| spoken.withholds(operation))
+            .find(|spoken| spoken.capability == capability && spoken.major == major)?;
+        if spoken.predates(operation) {
+            return Some(Refusal::not_known(operation));
+        }
+        spoken
+            .withholds(operation)
             .map(|why| Refusal::new(Kind::Unsupported, why))
     }
 }

@@ -135,7 +135,7 @@ async fn a_curator_that_cannot_pull_from_the_indexer_is_left_unpaired() {
         Answer::served(
             500,
             crate::ports::http::PROBLEM,
-            r#"{"type":"unsupported","detail":"it reads one native API alone"}"#,
+            r#"{"type":"unsupported","detail":"it reads one native API alone","own_words":true}"#,
         ),
     )
     .await;

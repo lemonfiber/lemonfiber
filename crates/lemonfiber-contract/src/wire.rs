@@ -13,6 +13,14 @@ use serde::{Deserialize, Serialize};
 
 pub use lemonfiber_ports::http::{JSON, PROBLEM};
 
+/// The header a request the core makes for an act of the operator's carries, with
+/// [`OPERATORS`]. An adapter needs it for nothing, and answers as it would without it but for
+/// presenting an account its upstream refused once more.
+pub const ACT: &str = "lemonfiber-act";
+
+/// What [`ACT`] holds.
+pub const OPERATORS: &str = "operator";
+
 /// Why an adapter refused a call, as the contract declares it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(rename_all = "kebab-case")]
@@ -61,7 +69,19 @@ pub struct Refusal {
     pub kind: Kind,
     /// What the adapter said, for a person reading a log. Never decided on.
     pub detail: String,
+    /// Whether the adapter answered it from memory, without asking its upstream: given with
+    /// `unauthorised`, and with nothing else.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub remembered: bool,
+    /// Whether every word of `detail` is the adapter's own and none its upstream's: given by an
+    /// operation a secret crosses in, whose words are left out without it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub own_words: bool,
 }
+
+/// What stands in place of what an upstream said of an operation a secret crosses in.
+pub const UNREPEATED: &str =
+    "why is left out, since what it answered may name the secret it was handed";
 
 impl Refusal {
     /// A refusal of `kind`, with `detail` for a person.
@@ -70,7 +90,36 @@ impl Refusal {
         Self {
             kind,
             detail: detail.into(),
+            remembered: false,
+            own_words: false,
         }
+    }
+
+    /// The same refusal, every word of it the adapter's own.
+    #[must_use]
+    pub fn in_its_own_words(self) -> Self {
+        Self {
+            own_words: true,
+            ..self
+        }
+    }
+
+    /// The same refusal of `operation` without what it said, which an upstream may have said. One
+    /// of an operation the adapter does not know came to no upstream, and says that instead.
+    #[must_use]
+    pub fn without_its_words(self, operation: &str) -> Self {
+        let detail = match self.kind {
+            Kind::NotKnown => Self::not_known(operation).detail,
+            Kind::UnknownOperation => Self::unknown_operation(operation).detail,
+            _ => UNREPEATED.to_owned(),
+        };
+        Self { detail, ..self }
+    }
+
+    /// Whether it is one the contract declares: `remembered` stands with `unauthorised` alone.
+    #[must_use]
+    pub fn is_declared(&self) -> bool {
+        !self.remembered || self.kind == Kind::Unauthorised
     }
 
     /// The refusal for an operation of a capability or major the adapter does not speak.
@@ -99,6 +148,7 @@ impl Refusal {
         let detail = self.detail.clone();
         match self.kind {
             Kind::Unavailable => Failure::Unavailable { service },
+            Kind::Unauthorised if self.remembered => Failure::Remembered { service },
             Kind::Unauthorised => Failure::Unauthorised { service },
             Kind::Unsupported => Failure::Unsupported {
                 service,
@@ -128,6 +178,10 @@ impl From<&Failure> for Refusal {
                 Kind::Unauthorised,
                 format!("{service} rejected the credential"),
             ),
+            Failure::Remembered { .. } => Self {
+                remembered: true,
+                ..Self::new(Kind::Unauthorised, failure.to_string())
+            },
             Failure::Refused { detail, .. } => Self::new(Kind::Refused, detail.clone()),
             Failure::Unsupported { detail, .. } => Self::new(Kind::Unsupported, detail.clone()),
             Failure::Disallowed { detail, .. } => Self::new(Kind::Disallowed, detail.clone()),

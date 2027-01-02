@@ -3,7 +3,7 @@
   "files": [
     {
       "path": "music.curate/v1/openapi.json",
-      "sha256": "7f77994e4f8d522cd3343988fef9eaaea61c72c1629a5285be9fd8d3c03b9bea"
+      "sha256": "06bdacc75a5a00227eb3c19953044728f273461c9f021f22024125949786d20e"
     },
     {
       "path": "music.curate/v1/operations/lookup.json",
@@ -35,7 +35,7 @@
     },
     {
       "path": "music.curate/v1/conformance.json",
-      "sha256": "e92b1d755fe7128e910a537742affe728f1e67eb394fa2214a2bd4ec97843887"
+      "sha256": "9006a4bcce53c776705b5a42c3d7f2cbf8d816d5c17cf0fc30eb70291dbd49f9"
     }
   ],
   "major": 1

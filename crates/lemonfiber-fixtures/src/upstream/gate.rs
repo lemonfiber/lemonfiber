@@ -2,7 +2,7 @@
 
 use async_trait::async_trait;
 use lemonfiber_ports::service::{
-    Admitted, Failure, GateEntry, GateOutcome, GateRecord, Gated, Gating, Target,
+    Admitted, Failure, GateEntry, GateOutcome, GateRecord, Gated, Gating, HeldBack, Target,
 };
 
 use super::{Upstream, json};
@@ -49,5 +49,13 @@ impl Gating for Upstream {
             }],
             lost: 2,
         })
+    }
+    async fn held_back(&self) -> Result<Vec<HeldBack>, Failure> {
+        self.tell("held_back".to_owned());
+        Ok(vec![HeldBack::of(
+            "jellyfin",
+            "12.0.1",
+            lemonfiber_ports::Instant::from_seconds(1_799_000_000),
+        )])
     }
 }

@@ -408,7 +408,7 @@ async fn nothing_of_the_minted_password_reaches_the_report_or_the_journal() {
 #[tokio::test(start_paused = true)]
 async fn an_adapter_that_echoes_the_minted_password_in_its_refusal_has_it_withheld() {
     let echoed = format!(
-        r#"{{"type":"refused","detail":"could not sign in as {}"}}"#,
+        r#"{{"type":"refused","detail":"could not sign in as {}","own_words":true}}"#,
         minted()
     );
     let http = Fake::by_path_in_turn(vec![

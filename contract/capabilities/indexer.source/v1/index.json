@@ -3,7 +3,7 @@
   "files": [
     {
       "path": "indexer.source/v1/openapi.json",
-      "sha256": "ee78d96aa27702ecd766da52cf0d56512983321432073642c9b71e40cc2d084f"
+      "sha256": "5bfe6ec65477c169440b45860a19c916e12831695750cf3ab41e88243efa64e8"
     },
     {
       "path": "indexer.source/v1/operations/identity.json",

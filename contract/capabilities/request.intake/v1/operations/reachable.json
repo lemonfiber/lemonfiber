@@ -133,6 +133,11 @@
     ],
     "x-lemonfiber-deadline": 15,
     "x-lemonfiber-largest": 1048576,
+    "x-lemonfiber-secret": [
+      "/*/pushbullet/token",
+      "/*/pushover/application",
+      "/*/pushover/user"
+    ],
     "x-lemonfiber-since": 0
   }
 }

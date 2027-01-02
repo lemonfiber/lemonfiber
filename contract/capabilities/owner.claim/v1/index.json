@@ -3,7 +3,7 @@
   "files": [
     {
       "path": "owner.claim/v1/openapi.json",
-      "sha256": "8f40d95fb2b5b7de1ba8b1b25502a1614bf1e715cebbbd38d8cf45830b22df18"
+      "sha256": "041ce7fdaa720a8d0f326a0c832f1d176ec31f2ad5a3b0460886884ebd47a47e"
     },
     {
       "path": "owner.claim/v1/operations/owner.json",

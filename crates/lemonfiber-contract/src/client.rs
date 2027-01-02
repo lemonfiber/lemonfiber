@@ -192,11 +192,21 @@ impl Contracted {
         let fetched = self
             .exchange(Method::Post, &path, Some(written), call.bounds, true)
             .await?;
+        let carries_a_secret = crate::carrying::carries_a_secret(call.capability, call.operation);
         let answer = self
-            .answer(call.operation, &fetched)
+            .answer(call.operation, &fetched, carries_a_secret)
             .map_err(|failure| self.named(call, failure))?;
-        serde_json::from_str(answer)
-            .map_err(|why| self.outside(call.operation, &format!("the answer did not read: {why}")))
+        serde_json::from_str(answer).map_err(|why| {
+            let unread = if carries_a_secret {
+                format!("at line {} column {}", why.line(), why.column())
+            } else {
+                why.to_string()
+            };
+            self.outside(
+                call.operation,
+                &format!("the answer did not read: {unread}"),
+            )
+        })
     }
 
     /// The minor the adapter declares of the contract `call` is of.
@@ -311,7 +321,7 @@ impl Contracted {
         let fetched = self
             .exchange(Method::Get, path, None, Bounds::STANDARD, true)
             .await?;
-        let answer = self.answer(name, &fetched)?;
+        let answer = self.answer(name, &fetched, false)?;
         serde_json::from_str(answer)
             .map_err(|why| self.outside(name, &format!("the answer did not read: {why}")))
     }
@@ -364,8 +374,15 @@ impl Contracted {
         }
     }
 
-    /// The JSON one response answers with, if it is an answer the contract declares.
-    fn answer<'r>(&self, operation: &str, fetched: &'r Fetched) -> Result<&'r str, Failure> {
+    /// The JSON one response answers with, if it is an answer the contract declares. Where the
+    /// operation `carries_a_secret`, a refusal that does not say its words are the adapter's own
+    /// is read without them.
+    fn answer<'r>(
+        &self,
+        operation: &str,
+        fetched: &'r Fetched,
+        carries_a_secret: bool,
+    ) -> Result<&'r str, Failure> {
         let Some(bytes) = fetched.bytes.as_deref() else {
             return Err(self.outside(operation, "the answer is larger than the contract allows"));
         };
@@ -380,10 +397,15 @@ impl Contracted {
                 service: self.service.clone(),
             }),
             status if is_problem(fetched) => match serde_json::from_str::<Refusal>(body) {
-                Ok(refusal) if refusal.kind.status() == status => {
+                Ok(refusal) if refusal.kind.status() == status && refusal.is_declared() => {
                     if refusal.kind == wire::Kind::Unauthorised {
                         self.witness.credential_refused(operation);
                     }
+                    let refusal = if carries_a_secret && !refusal.own_words {
+                        refusal.without_its_words(operation)
+                    } else {
+                        refusal
+                    };
                     Err(refusal.failure(&self.service))
                 }
                 _ => Err(self.outside(operation, &format!("a refusal at {status} did not read"))),

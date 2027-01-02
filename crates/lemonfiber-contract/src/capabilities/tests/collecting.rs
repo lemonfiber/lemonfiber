@@ -124,8 +124,8 @@ fn a_request_for_a_book_waits_for_the_curator_to_fetch_its_record() {
     assert_eq!(books::REQUEST_DEADLINE, std::time::Duration::from_secs(60));
 }
 
-/// Both curators are shown wanting the first candidate their lookup finds and forgetting it
-/// again, after every other case and in that order.
+/// Both curators are shown wanting the first candidate their lookup finds, in the first folder
+/// they say they file into, and forgetting it again, after every other case and in that order.
 #[test]
 fn a_curator_is_shown_wanting_and_forgetting_what_its_lookup_found() {
     for capability in [
@@ -167,6 +167,15 @@ fn a_curator_is_shown_wanting_and_forgetting_what_its_lookup_found() {
                 case.case
             );
         }
+        assert_eq!(
+            steps
+                .iter()
+                .find_map(|case| case.asks.pointer("/ask/root_folder")),
+            Some(&serde_json::Value::String(format!(
+                "{{{}@1/profiles-answers#/root_folders/0}}",
+                capability.name
+            )))
+        );
         assert_eq!(
             steps
                 .iter()

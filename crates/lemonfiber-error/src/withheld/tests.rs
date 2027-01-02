@@ -1,12 +1,22 @@
 use super::{
-    REDACTED, SECRET_MARK, is_secret, names_a_secret, secret, withheld, withheld_by, withheld_text,
-    without_credentials, without_query,
+    REDACTED, SECRET_MARK, is_secret, names_a_secret, path_keys, secret, withheld, withheld_by,
+    withheld_text, without_credentials, without_query,
 };
 
 /// A stand-in for a credential, assembled rather than written out so no value
 /// that reads as one sits in this source.
 fn a_credential() -> String {
     ["abcdef", "1234", "567890"].concat()
+}
+
+#[test]
+fn a_key_in_a_path_is_named_by_its_shape_or_by_what_stands_before_it() {
+    let key = a_credential().repeat(2);
+    let path = format!("/hooks/{key}/Auth/Keys/short/list");
+    assert_eq!(
+        path_keys(&path).collect::<Vec<_>>(),
+        [key.as_str(), "short"]
+    );
 }
 
 #[test]

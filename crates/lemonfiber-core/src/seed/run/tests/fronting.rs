@@ -576,7 +576,7 @@ fn refusing() -> Arc<Fake> {
     let refusal = Answer::served(
         500,
         lemonfiber_contract::wire::PROBLEM,
-        r#"{"type":"refused","detail":"its table was changed by hand"}"#,
+        r#"{"type":"refused","detail":"its table was changed by hand","own_words":true}"#,
     );
     proxying(vec![refusal], Answer::reply(204, ""))
 }

@@ -126,6 +126,7 @@ macro_rules! contract {
                     operations: OPERATIONS,
                     withheld: &[],
                     unshown: &[],
+                    ahead: &[],
                 }
             }
 

@@ -111,7 +111,7 @@ pub use declining::{
 };
 pub use encrypting::Encrypting;
 pub use extracting::{Curated, Extracting, Extraction};
-pub use failure::{ASK_FOR_REPAIRS, Failure, not_yet, updating};
+pub use failure::{ASK_FOR_REPAIRS, Failure, NOT_ASKED_AGAIN, not_yet, updating};
 pub use fetching::{Fetching, Pulling};
 pub use filing::{Filed, Filing};
 pub use fronting::{Allowing, AppKeys, Astray, Dated, Fronted, OutsideAccount, OutsideServer};
@@ -121,8 +121,8 @@ pub use fulfilling::{
 };
 pub use furnishing::{FiledAt, Furnished, Furnishing};
 pub use gating::{
-    Admitted, GateEntry, GateOutcome, GateRecord, Gated, Gating, PLEX_PORT, PlexLink, PlexMember,
-    Target,
+    Admitted, GateEntry, GateOutcome, GateRecord, Gated, Gating, HeldBack, LONGEST_VERSION,
+    PLEX_PORT, PlexLink, PlexMember, Target,
 };
 pub use guarding::{Guarded, Guarding, Presented, Tried};
 pub use household::{

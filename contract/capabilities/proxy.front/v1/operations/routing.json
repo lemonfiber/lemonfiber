@@ -74,11 +74,11 @@
                           "additionalProperties": false,
                           "properties": {
                             "certificate": {
-                              "description": "The certificate chain.",
+                              "description": "The name of the file that holds the certificate chain.",
                               "type": "string"
                             },
                             "key": {
-                              "description": "Its private key.",
+                              "description": "The name of the file that holds its private key.",
                               "type": "string"
                             }
                           },

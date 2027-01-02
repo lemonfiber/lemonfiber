@@ -53,7 +53,7 @@ crate::contract! {
             /// Whether it answers, and why not where it does not.
             fn reachable() -> Reach where asks = Asked {};
             /// Every monitor it holds.
-            fn monitors() -> Vec<Monitor> where asks = Asked {};
+            fn monitors() -> Vec<Monitor> where secret = &["/*/target"], asks = Asked {};
             /// Make or update the one monitor holding a tag.
             fn provision(refer provision: &Provision as Provision) -> Provisioned where deadline = PROVISION_DEADLINE, asks = Asked { provision: heartbeat() };
             /// Record a check-in of the heartbeat holding a tag.

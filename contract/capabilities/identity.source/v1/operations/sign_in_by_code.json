@@ -100,6 +100,10 @@
     ],
     "x-lemonfiber-deadline": 15,
     "x-lemonfiber-largest": 1048576,
+    "x-lemonfiber-secret": [
+      "/code",
+      "/id"
+    ],
     "x-lemonfiber-since": 1
   }
 }
