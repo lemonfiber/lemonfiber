@@ -29,14 +29,14 @@ services:
     - KILL
     pids_limit: 1024
   bazarr:
-    image: lscr.io/linuxserver/bazarr@sha256:77e30b8d0b2c2c5e23b011bb14b37ca590f17627bf2f0b4852323a3e6acd3ec6
+    image: ghcr.io/lemonfiber-plugins/bazarr/bazarr@sha256:4ce6bf53fdc7def2ab65ae5be04bff891244171efd9998ac1cb8be6a87e351ee
     profiles:
     - subs
     restart: unless-stopped
+    user: 1000:1000
     hostname: bazarr
     environment:
-      PGID: '1000'
-      PUID: '1000'
+      DYNACONF_ANALYTICS__ENABLED: 'false'
       TZ: Europe/Amsterdam
     ports:
     - 127.0.0.1:6767:6767
