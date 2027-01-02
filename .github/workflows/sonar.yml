@@ -63,6 +63,11 @@ jobs:
     # at 35 with 14,376 of its 16,239 done, and each `report`, which re-reads the whole
     # profile, 7.9.
     timeout-minutes: 84
+    # Every test is a process, and each leaves a profile of its whole binary. `%16m` has
+    # those of one binary merged into sixteen files as they end, where the tool's own name
+    # for them keeps one for each: seventeen thousand of them fill the runner's disk.
+    env:
+      LLVM_PROFILE_FILE_NAME: lemonfiber-%16m.profraw
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -93,6 +98,12 @@ jobs:
       - name: Tests
         timeout-minutes: 50
         run: cargo llvm-cov nextest --workspace --no-fail-fast --profile ci --no-report
+      - name: What the run took of the disk
+        if: always()
+        timeout-minutes: 1
+        run: |
+          df -h .
+          find target -name '*.profraw' -printf '%s\n' | awk '{ n++; s += $1 } END { printf "%d profiles, %.1f GiB\n", n, s / 2^30 }'
       - name: Coverage (100% on applicable code)
         if: success() || failure()
         timeout-minutes: 10
