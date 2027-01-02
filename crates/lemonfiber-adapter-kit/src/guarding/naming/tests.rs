@@ -81,7 +81,7 @@ fn a_host_is_said_where_it_is_a_name_or_an_address_with_a_port_at_most() {
 fn what_stands_in_the_place_of_a_host_or_a_folder_takes_away_a_name_that_repeats_it() {
     let token = secret(&["abc", "123", "token"]);
     let key = secret(&["abcdef", "1234", "567890", "abcd"]);
-    for (field, held, name) in [
+    for (nth, (field, held, name)) in [
         (
             "host",
             "me:wordless@sonarr".to_owned(),
@@ -92,9 +92,12 @@ fn what_stands_in_the_place_of_a_host_or_a_folder_takes_away_a_name_that_repeats
         ("path", format!("http://nas/feed?k={token}"), token.clone()),
         ("folder", format!("/hooks/{key}/arrived"), key.clone()),
         ("root_folder", format!("me:{token}@nas/tv"), token.clone()),
-    ] {
+    ]
+    .into_iter()
+    .enumerate()
+    {
         let asked = json!({ "name": name, field: held }).to_string();
-        assert!(names(asked.as_bytes()).is_empty(), "{field}: {held}");
+        assert!(names(asked.as_bytes()).is_empty(), "{field}, case {nth}");
     }
 }
 
@@ -108,20 +111,23 @@ fn a_name_with_a_login_in_it_is_left_out() {
 #[test]
 fn a_folder_is_said_and_an_address_or_a_key_in_its_place_is_not() {
     let key = secret(&["abcdef", "1234", "567890", "abcd"]);
-    for (folder, is_said) in [
+    for (nth, (folder, is_said)) in [
         ("/data/media/tv".to_owned(), true),
         ("/data/Kids & Family/tv".to_owned(), true),
         ("http://me:word@host/tv".to_owned(), false),
         ("/me:word@host/tv".to_owned(), false),
         ("/feed?word".to_owned(), false),
         (format!("/hooks/{key}"), false),
-    ] {
+    ]
+    .into_iter()
+    .enumerate()
+    {
         for field in ["folder", "path", "root_folder"] {
             let asked = json!({ field: folder, "sort": "tv" }).to_string();
             assert_eq!(
                 names(asked.as_bytes()).contains(&folder),
                 is_said,
-                "{folder}"
+                "{field}, case {nth}"
             );
         }
     }

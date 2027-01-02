@@ -4,6 +4,7 @@ use std::collections::{BTreeSet, HashSet};
 use std::net::Ipv6Addr;
 
 use lemonfiber_contract::carrying::HARMLESS;
+use lemonfiber_contract::wire;
 use lemonfiber_error::withheld::path_keys;
 use serde_json::Value;
 
@@ -38,7 +39,7 @@ struct Sorted {
 /// repeat anything else the request holds, or carries a login.
 pub(super) fn names(asked: &[u8]) -> HashSet<String> {
     let mut sorted = Sorted::default();
-    if let Ok(asked) = serde_json::from_slice(asked) {
+    if let Ok(asked) = wire::asked::<Value>(asked) {
         sorted.sort(&asked, "");
     }
     let Sorted { mut names, others } = sorted;
