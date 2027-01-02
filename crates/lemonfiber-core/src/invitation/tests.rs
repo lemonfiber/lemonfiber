@@ -1,4 +1,4 @@
-use super::{Offer, Offered, Offers, Seen, closed, lapsed_unseen, offered, run_out};
+use super::{Offer, Offered, Offers, Seen, Stage, closed, lapsed_unseen, offered, run_out};
 use crate::accesses::judging::{Judged, Stand};
 use crate::accesses::{Access as Kept, Accesses, Chosen, OnRecord, Way};
 use crate::instant::Instant;
@@ -27,7 +27,7 @@ fn offer(offered: &str) -> Offer {
         claim: None,
         sealed: None,
         code: false,
-        unfinished: false,
+        stage: Stage::Ready,
         made: true,
     }
 }
@@ -341,11 +341,28 @@ fn what_was_being_made_is_forgotten_once_nothing_is_left_to_tell() {
     assert_eq!(kept(3600), ["ana"]);
 }
 
+/// An offer of 0.19.2 whose account is gone stays until it runs out, so its person is told of;
+/// one of this build goes.
+#[test]
+fn an_open_offer_whose_account_is_gone_stays_until_it_runs_out() {
+    let mut offers = offers(&[
+        ("1", "2026-08-29T09:00:00Z", "2026-08-31T09:00:00Z"),
+        ("2", "2026-08-28T09:00:00Z", "2026-08-30T09:00:00Z"),
+        ("3", "2026-08-29T09:00:00Z", "2026-08-31T09:00:00Z"),
+    ]);
+    for id in ["1", "2"] {
+        if let Some(offer) = offers.get_mut(id) {
+            offer.stage = Stage::Open;
+        }
+    }
+
+    assert_eq!(left(&offers, &offers, &[]), ["1"]);
+}
+
 /// A record in another format is refused, never read as one that holds nothing.
 #[test]
 fn a_record_in_another_format_is_refused() {
     for record in [
-        r#"{"1":{"offered":"2026-08-01T09:00:00Z","lapses":"2026-08-03T09:00:00Z"}}"#,
         r#"{"format":1,"offers":{}}"#,
         r#"{"format":2,"offers":{},"more":true}"#,
     ] {

@@ -185,6 +185,25 @@ async fn a_secret_offered_under_another_name_claims_nothing() {
     assert!(decline.presented().is_empty());
 }
 
+/// The link 0.19.2 made for the app opens nothing on the record that release left: nothing is
+/// asked in its person's name, and they are answered as with any link that is not open.
+#[tokio::test]
+async fn a_link_from_before_personal_links_claims_nothing() {
+    let earlier = format!(
+        r#"{{"a7f3":{{"offered":1700000000,"lapses":32472144000,"decline":"d1","claim":"{HASHED}"}}}}"#
+    );
+    let decline = Arc::new(Decline::default().claiming(Claiming::Claimed, Claims::default()));
+    let ctx = with_decline(
+        keeping_offers("claim-from-before", holding(true), &earlier),
+        &decline,
+    );
+
+    let (_, code) = chosen(&ctx, "Ana", &hers(), SECRET).await;
+
+    assert_eq!(code, "ADMIT-13");
+    assert!(decline.presented().is_empty());
+}
+
 /// Somebody holding the secret is told that it was used, though the offer has gone from the
 /// record since.
 #[tokio::test]

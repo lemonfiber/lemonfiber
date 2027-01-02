@@ -23,6 +23,8 @@
 //! A share with an account held outside the stack goes with its offer, whoever made it: that
 //! account stays where it is held.
 
+mod earlier;
+
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
@@ -43,13 +45,13 @@ const SECONDS_TO_SETTLE: u64 = 5 * 60;
 
 pub(crate) use crate::config::paths::INVITATIONS as RECORD;
 
-/// The shape of [`Offers`] this build reads and writes. A record in another shape is refused
-/// rather than read as far as it happens to agree.
+/// The shape of [`Offers`] this build writes. A record that names another is refused rather than
+/// read as far as it happens to agree, and one that names none is [one of 0.19.2](earlier).
 const FORMAT: u32 = 2;
 
 /// What this program offered, by the account it offered it on.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(try_from = "Filed")]
+#[serde(try_from = "serde_json::Value")]
 pub(crate) struct Offers {
     /// The shape the record is written in; [`FORMAT`] for this build.
     format: u32,
@@ -62,7 +64,7 @@ pub(crate) struct Offers {
     pub(crate) making: BTreeMap<String, Instant>,
 }
 
-/// [`Offers`] as a file holds them, before their shape is known to be this build's.
+/// [`Offers`] as a file that names its shape holds them, before that is known to be this build's.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Filed {
@@ -72,15 +74,19 @@ struct Filed {
     making: BTreeMap<String, Instant>,
 }
 
-impl TryFrom<Filed> for Offers {
+impl TryFrom<serde_json::Value> for Offers {
     type Error = String;
 
-    fn try_from(filed: Filed) -> Result<Self, String> {
+    fn try_from(filed: serde_json::Value) -> Result<Self, String> {
+        let unread = |why: serde_json::Error| why.to_string();
+        if filed.is_object() && filed.get("format").is_none() {
+            return earlier::offers(filed).map(Self::from_iter).map_err(unread);
+        }
         let Filed {
             format,
             offers,
             making,
-        } = filed;
+        } = serde_json::from_value(filed).map_err(unread)?;
         if format != FORMAT {
             return Err(format!(
                 "it is written in format {format}, and this build reads format {FORMAT}"
@@ -162,6 +168,30 @@ pub(crate) fn on_record(ctx: &crate::app::Ctx) -> Result<Offers, Box<crate::erro
     crate::app::record::read(crate::app::targets::beside_env(ctx, RECORD).as_deref())
 }
 
+/// What the account of an offer opens by.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub(crate) enum Stage {
+    /// The password it is offered with.
+    #[default]
+    Ready,
+    /// That password may not be on it yet: the offer was written down first and not dated again
+    /// since. Nobody has taken up an offer that is unfinished, whatever the media server records
+    /// of a password moving.
+    Unfinished,
+    /// Its name alone: 0.19.2 offered it without a password. Whoever knows the name gets in until
+    /// it runs out, and no link of it opens anything.
+    Open,
+}
+
+impl Stage {
+    /// Whether the account holds the password it is offered with.
+    #[must_use]
+    pub(crate) const fn is_ready(&self) -> bool {
+        matches!(self, Self::Ready)
+    }
+}
+
 /// One offer, as this program recorded making it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct Offer {
@@ -181,11 +211,9 @@ pub(crate) struct Offer {
     /// Whether that password is a one-time code.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub(crate) code: bool,
-    /// Whether its account may not hold the password it is offered with yet: written down
-    /// first and not dated again since. Nobody has taken up an offer that is unfinished,
-    /// whatever the media server records of a password moving.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub(crate) unfinished: bool,
+    /// What its account opens by.
+    #[serde(default, skip_serializing_if = "Stage::is_ready")]
+    pub(crate) stage: Stage,
     /// Whether this program made its account, for this invitation or for an earlier one still on
     /// record. Where a record does not say, it did not.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -203,9 +231,28 @@ impl Offer {
             claim: None,
             sealed: None,
             code: false,
-            unfinished: true,
+            stage: Stage::Unfinished,
             made: false,
         }
+    }
+
+    /// Whether whoever knows the name of its account gets in.
+    #[must_use]
+    pub(crate) const fn is_open(&self) -> bool {
+        matches!(self.stage, Stage::Open)
+    }
+
+    /// Whether a password changed at `at` may be this program's own doing: 0.19.2 took the
+    /// password off an account it reset a moment after it wrote the offer down.
+    #[must_use]
+    pub(crate) fn emptied_by(&self, at: Instant) -> bool {
+        self.is_open() && at <= self.emptied()
+    }
+
+    /// The last moment 0.19.2 may have taken the password off its account.
+    #[must_use]
+    pub(crate) fn emptied(&self) -> Instant {
+        self.offered.later(SECONDS_TO_SETTLE)
     }
 }
 
@@ -240,7 +287,9 @@ pub(crate) fn offered(judged: &Judged, offers: &Offers) -> Vec<Offered> {
             let at = match judged.stands.get(&member.id)? {
                 Stand::Out => offer.map(|offer| offer.offered),
                 Stand::Open => None,
-                Stand::Code | Stand::Unsure | Stand::Pending | Stand::Theirs(_) => return None,
+                Stand::Code | Stand::Unsure | Stand::Late | Stand::Pending | Stand::Theirs(_) => {
+                    return None;
+                }
             };
             let access = judged.held.of(&member.id);
             let used = access.is_some_and(|one| one.chosen.is_some() || one.code_used.is_some());
@@ -297,6 +346,18 @@ pub(crate) struct Seen<'a> {
     pub(crate) offers: &'a Offers,
 }
 
+impl Seen<'_> {
+    /// Whether the offer on account `id` is an [open](Stage::Open) one that has not run out at
+    /// `now` and whose account the media server does not hold.
+    #[must_use]
+    pub(crate) fn astray(&self, id: &str, now: Instant) -> bool {
+        self.offers
+            .get(id)
+            .is_some_and(|offer| offer.is_open() && !lapsed(offer, now))
+            && !self.household.iter().any(|held| held.id == id)
+    }
+}
+
 /// Take every offer that is no longer out off the record, as it stands at `now`.
 ///
 /// An offer is no longer out where its account is gone, or was claimed before the offer ran
@@ -306,7 +367,9 @@ pub(crate) struct Seen<'a> {
 ///
 /// **In doubt an offer stays**, because one lost is an account left open that nothing takes
 /// back. So one recorded or changed since `seen` was read stays, and so does one recorded a
-/// moment before, whose account may not be as it was offered yet.
+/// moment before, whose account may not be as it was offered yet. An [open](Stage::Open) one
+/// whose account is gone stays until it runs out: nobody took that account back, so the
+/// operator is told that its person has no way in.
 ///
 /// The note that an account was being made goes too, once the media server had the time to make
 /// it and holds none under that name, or one somebody has been in.
@@ -315,7 +378,7 @@ pub(crate) fn closed(offers: &mut Offers, seen: &Seen<'_>, now: Instant) {
         let as_seen = seen.offers.get(id) == Some(offer);
         let settling = now < offer.offered.later(SECONDS_TO_SETTLE);
         let still_out = |held: &Member| &held.id == id && (!held.claimed || lapsed(offer, now));
-        !as_seen || settling || seen.household.iter().any(still_out)
+        !as_seen || settling || seen.household.iter().any(still_out) || seen.astray(id, now)
     });
     let unknown: Vec<String> = seen
         .household
@@ -342,6 +405,17 @@ pub(crate) fn lapsed_unseen(offers: &Offers, id: &str, now: Instant) -> bool {
 /// Whether an offer has run out at `now`.
 fn lapsed(offer: &Offer, now: Instant) -> bool {
     offer.lapses <= now
+}
+
+/// What becomes of the account of an [open](Stage::Open) offer once it runs out, where the
+/// service that answers invitations `ends` it by itself or does not.
+pub(crate) const fn once_it_runs_out(ends: bool) -> &'static str {
+    if ends {
+        "the account is switched off once the invitation runs out"
+    } else {
+        "nothing is sure to close the account once the invitation runs out: it stays open until \
+         lemonfiber next reads the household, or until that command is run"
+    }
 }
 
 #[cfg(test)]

@@ -660,10 +660,10 @@ async fn a_reset_that_was_cut_off_is_finished_by_the_same_command() {
         cut.err().map(|problem| problem.code.as_str().to_owned()),
         Some("REISSUE-4".to_owned())
     );
-    assert_eq!(left.get("unfinished"), Some(&serde_json::Value::Bool(true)));
+    assert_eq!(left.get("stage"), Some(&serde_json::json!("unfinished")));
     assert!(left.get("claim").is_none() && left.get("sealed").is_none());
     assert!(finished.is_ok(), "{finished:?}");
-    assert!(after.get("unfinished").is_none());
+    assert!(after.get("stage").is_none());
     assert!(after.get("claim").is_some() && after.get("sealed").is_some());
     let passwords = media::asked(&http.requests(), "reset");
     assert_eq!(passwords.len(), 2);

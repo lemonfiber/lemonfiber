@@ -16,7 +16,7 @@ use super::joining::Secret;
 use crate::app::Ctx;
 use crate::error::{Problem, Remedy, codes};
 use crate::instant::Instant;
-use crate::invitation::{Offer, Offers, RECORD, SECONDS_TO_CLAIM};
+use crate::invitation::{Offer, Offers, RECORD, SECONDS_TO_CLAIM, Stage};
 use crate::ports::service::{Household, Member};
 
 /// How many random bytes an invitation's secret is made of.
@@ -136,7 +136,7 @@ pub(super) async fn finished(
         claim: Some(Hash::of(&drawn.secret).hex()),
         sealed: Some(sealed),
         code: drawn.code,
-        unfinished: false,
+        stage: Stage::Ready,
         made: false,
     };
     let until = offer.lapses;

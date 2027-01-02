@@ -7,7 +7,7 @@ use crate::accesses::judging::{Judged, Stand};
 use crate::accesses::{Chosen, OnRecord, Way, on_record as accesses};
 use crate::app::Ctx;
 use crate::config::Settings;
-use crate::invitation::{Offer, Offers};
+use crate::invitation::{Offer, Offers, Stage};
 use crate::ports::service::Member;
 use crate::test_support::a_context;
 
@@ -30,7 +30,7 @@ fn an_hour_ago(ctx: &Ctx) -> Offer {
         claim: None,
         sealed: None,
         code: false,
-        unfinished: false,
+        stage: Stage::Ready,
         made: true,
     }
 }

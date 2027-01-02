@@ -2,7 +2,8 @@
 //! release created is created again as this build writes it, what a service now behind a
 //! fence published is published by its fence, and everything keeps working at the copies the
 //! release installed; an update of the stack then brings every plugin to this build's copy,
-//! and a second start changes nothing.
+//! a second start changes nothing, and somebody is invited over the record of an invitation the
+//! release left open.
 //!
 //! The release's own stack is held to running and answering first, so what is wrong with it
 //! is not read as the upgrade's.
@@ -19,6 +20,7 @@ use lemonfiber_core::project::{FILE, LABELS};
 use serde_json::Value;
 
 mod fronted;
+mod invited;
 
 use fronted::routes_left;
 
@@ -677,6 +679,7 @@ pub fn run(release: &Path, root: &Path) {
     );
     let failed = failing(&released);
     println!("The release's doctor fails {failed:?}.");
+    invited::before(&released);
 
     stuck(root);
 
@@ -739,6 +742,7 @@ pub fn run(release: &Path, root: &Path) {
         behind(&core.run(&["update", "stack"], ""), "/data/moves").is_empty(),
         "a plugin is still behind"
     );
+    invited::after(&core);
     let resting = docker(&[
         "stats",
         "--no-stream",

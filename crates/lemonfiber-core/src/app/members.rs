@@ -11,7 +11,7 @@ use std::sync::Arc;
 
 use super::{Ctx, record};
 use crate::accesses::{self, TakenUp, taken_up};
-use crate::invitation::{Offer, Offers, RECORD, on_record};
+use crate::invitation::{Offer, Offers, RECORD, Stage, on_record};
 use crate::ports::service::Household;
 
 /// The media server's household, opened from what the stack holds now.
@@ -36,7 +36,7 @@ pub enum Stands {
     /// A new way in to their account was begun and not finished, so what they proved is a
     /// password it had before.
     Unfinished,
-    /// They were invited, and the invitation ran out before anybody took it up.
+    /// They were invited, and the invitation ran out before anybody was seen to take it up.
     RanOut,
     /// It could not be told.
     NotKnown,
@@ -62,7 +62,7 @@ pub async fn stands(ctx: &Ctx, id: &str) -> Stands {
     let Some(offer) = offers.get(id) else {
         return Stands::In;
     };
-    if offer.unfinished && super::targets::accounts_outside(ctx).is_none() {
+    if offer.stage == Stage::Unfinished && super::targets::accounts_outside(ctx).is_none() {
         return Stands::Unfinished;
     }
     let stands = if chose_with(ctx, offer).await {
@@ -104,7 +104,8 @@ async fn taken_up_by_now(ctx: &Ctx, id: &str, offer: &Offer) -> Stands {
     let Some(member) = accounts.iter().find(|account| account.id == id) else {
         return Stands::NotKnown;
     };
-    let lapsed = offer.lapses <= ctx.stamp();
+    let now = ctx.stamp();
+    let lapsed = offer.lapses <= now;
     if super::targets::accounts_outside(ctx).is_some() {
         return match (member.claimed, lapsed) {
             (true, _) => Stands::In,
@@ -115,7 +116,7 @@ async fn taken_up_by_now(ctx: &Ctx, id: &str, offer: &Offer) -> Stands {
     let changed = server.passwords_changed(offer.offered).await.ok();
     let held = accesses::on_record(ctx);
     judged(
-        taken_up(member, offer.offered, &held, changed.as_ref()),
+        taken_up(member, offer, &held, changed.as_ref(), now),
         lapsed,
     )
 }
@@ -124,8 +125,10 @@ async fn taken_up_by_now(ctx: &Ctx, id: &str, offer: &Offer) -> Stands {
 const fn judged(taken_up: TakenUp, lapsed: bool) -> Stands {
     match taken_up {
         TakenUp::Yes(chosen) if chosen.finished => Stands::In,
+        TakenUp::Undated => Stands::In,
         TakenUp::Yes(_) | TakenUp::NotKnown => Stands::NotKnown,
         TakenUp::No if lapsed => Stands::RanOut,
+        TakenUp::Late => Stands::RanOut,
         TakenUp::No => Stands::OnlyInvited,
     }
 }

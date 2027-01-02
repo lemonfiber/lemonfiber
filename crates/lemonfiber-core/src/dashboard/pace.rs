@@ -74,6 +74,11 @@ pub(crate) const HEALED_EVERY: Duration = Duration::from_secs(60);
 /// Each minute; the pass itself reads the libraries only as often as its own settling says.
 pub(crate) const FORGOTTEN_EVERY: Duration = Duration::from_secs(60);
 
+/// How often the guard asks whether an invitation an earlier lemonfiber left open ran out.
+///
+/// The record is read each time, and the media server only where one did.
+pub(crate) const OVERDUE_EVERY: Duration = Duration::from_secs(10 * 60);
+
 /// A panel, or the forwarded port's pass, read at a pace of its own rather than on
 /// every refresh.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -96,13 +101,15 @@ pub(crate) enum Paced {
     Healed,
     /// The subtitles of what a curator no longer holds, forgotten at their own pace.
     Forgotten,
+    /// The accounts an earlier lemonfiber left open, closed once their invitations ran out.
+    Overdue,
     /// The guard's check-in to its heartbeat in the outside watcher.
     CheckedIn,
 }
 
 impl Paced {
     /// Every paced panel.
-    pub(crate) const ALL: [Self; 10] = [
+    pub(crate) const ALL: [Self; 11] = [
         Self::Queues,
         Self::FreeSpace,
         Self::Hardlink,
@@ -112,6 +119,7 @@ impl Paced {
         Self::Forwarded,
         Self::Healed,
         Self::Forgotten,
+        Self::Overdue,
         Self::CheckedIn,
     ];
 
@@ -127,6 +135,7 @@ impl Paced {
             Self::Forwarded => crate::app::forwarding::EVERY,
             Self::Healed => HEALED_EVERY,
             Self::Forgotten => FORGOTTEN_EVERY,
+            Self::Overdue => OVERDUE_EVERY,
             Self::CheckedIn => Duration::from_secs(crate::app::watcher::covering::GUARD.every_s),
         }
     }

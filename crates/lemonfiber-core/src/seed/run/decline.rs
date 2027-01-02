@@ -123,8 +123,36 @@ pub(super) async fn seed_decline_key(
         State::Wired | State::AlreadyWired if !ctx.dry_run => left(ctx, fillers, server).await,
         _ => None,
     };
-    let state = left.unwrap_or(state);
+    let state = match left {
+        Some(left) => left,
+        None => ending(ctx, state, fillers, decline.as_ref()).await,
+    };
     Some(settled(server, state))
+}
+
+/// `state`, once the service holds its key, with every invitation an earlier lemonfiber left open
+/// handed to the service, which then ends each where it runs out.
+async fn ending(
+    ctx: &Ctx,
+    state: State,
+    fillers: &crate::wiring::Fillers,
+    service: &dyn Declining,
+) -> State {
+    if ctx.dry_run || !matches!(state, State::Wired | State::AlreadyWired) {
+        return state;
+    }
+    let keeps = fillers
+        .filling(contract::CAPABILITY)
+        .is_some_and(|(filler, _)| !declining::from_before_whose(filler));
+    let handed = declining::carried_over(ctx, fillers, declining::Ending { service, keeps }).await;
+    if handed == Some(false) {
+        return State::Failed {
+            detail: "the decline service was not handed the invitations an earlier lemonfiber \
+                     left open, so it does not close those accounts once they run out"
+                .to_owned(),
+        };
+    }
+    state
 }
 
 /// The decline service, with everything it is handed beside a key.

@@ -9,7 +9,7 @@ use crate::accesses::{Access, Answered, Chosen, OnRecord, Tried, Way};
 use crate::app::Ctx;
 use crate::error::Problem;
 use crate::instant::Instant;
-use crate::invitation::{Offer, Offers};
+use crate::invitation::{Offer, Offers, Stage};
 use crate::model::{ChosenAt, MemberEntry, PasswordChosen, WayIn};
 use crate::ports::service::{Household, Member};
 
@@ -101,6 +101,7 @@ pub(crate) fn entry(
     let access = judged.held.of(&account.id).unwrap_or(&nothing);
     let passwordless = judged.passwordless.contains(&account.id);
     let told = match stand.unwrap_or(Stand::Unsure) {
+        Stand::Out if offer.is_some_and(Offer::is_open) => invited_open(),
         _ if passwordless => open(None),
         Stand::Open => open(counting(access)),
         Stand::Out => invited(account, offer, now),
@@ -108,6 +109,7 @@ pub(crate) fn entry(
         Stand::Theirs(Some(chosen)) if chosen.finished => chose(chosen),
         Stand::Unsure if offer.is_none() => nobodys_yet(account),
         Stand::Unsure => untold(),
+        Stand::Late => late(account),
         Stand::Pending | Stand::Theirs(Some(_)) => not_known(None),
         Stand::Theirs(None) => unrecorded(account, access, now),
     };
@@ -125,7 +127,7 @@ pub(crate) fn entry(
         code_used: access.code_used,
         invited_at,
         link_until: out
-            .filter(|offer| !offer.unfinished)
+            .filter(|offer| offer.stage.is_ready())
             .map(|offer| offer.lapses),
         tried_at: told.tried_at,
         locked: None,
@@ -217,7 +219,7 @@ fn open(tried: Option<Tried>) -> Told {
 fn invited(account: &Member, offer: Option<&Offer>, now: Instant) -> Told {
     let link = match offer {
         None => String::new(),
-        Some(offer) if offer.unfinished => format!(
+        Some(offer) if offer.stage == Stage::Unfinished => format!(
             "; no link was handed out, because making it was cut off, and {} gives one",
             crate::commands::reissue(&account.name)
         ),
@@ -226,6 +228,14 @@ fn invited(account: &Member, offer: Option<&Offer>, now: Instant) -> Told {
     };
     let said = format!("invited, and nobody has got in yet{link}");
     Told::plain(WayIn::Invited, said)
+}
+
+/// What is said of an account 0.19.2 offered, which nobody chose a password on.
+fn invited_open() -> Told {
+    let said = "invited by an earlier version of lemonfiber, so the account has no password: \
+                anybody who knows the name gets in"
+        .to_owned();
+    Told::plain(WayIn::Open, said)
 }
 
 fn coded(account: &Member, offer: Option<&Offer>, now: Instant) -> Told {
@@ -246,6 +256,17 @@ fn coded(account: &Member, offer: Option<&Offer>, now: Instant) -> Told {
 /// not known. The account holds one either way.
 fn untold() -> Told {
     let said = "whether somebody chose a password with their invitation is not known".to_owned();
+    Told::plain(WayIn::NotKnown, said)
+}
+
+/// What is said of an account that was first seen with a password once its invitation had run out.
+fn late(account: &Member) -> Told {
+    let said = format!(
+        "has a password, and whether the person invited chose it is not known: the invitation had \
+         run out when that was first seen, so lemonfiber does not let them in; {} gives its person \
+         a new way in",
+        crate::commands::reissue(&account.name)
+    );
     Told::plain(WayIn::NotKnown, said)
 }
 

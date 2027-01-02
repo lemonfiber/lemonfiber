@@ -103,10 +103,11 @@ impl Guarded<'_> {
 }
 
 /// What a watch does beside guarding, each at its own pace.
-const BESIDE: [Paced; 4] = [
+const BESIDE: [Paced; 5] = [
     Paced::Forwarded,
     Paced::Healed,
     Paced::Forgotten,
+    Paced::Overdue,
     Paced::CheckedIn,
 ];
 
@@ -246,6 +247,7 @@ async fn beside(held: &mut Held<'_>, paced: Paced, unasked: Option<&'static str>
         Paced::Forwarded => super::forwarding::watched(held.ctx()).await,
         Paced::Healed => super::healing::paced(held.ctx()).await,
         Paced::Forgotten => crate::seed::run::forget_settled(held.ctx()).await,
+        Paced::Overdue => super::invite::standing::overdue(held.ctx()).await,
         _ => held.came_to(unasked).await,
     }
 }
