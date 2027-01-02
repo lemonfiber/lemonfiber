@@ -10,14 +10,19 @@ use crate::ports::service::PasswordsChanged;
 use crate::test_support::{a_context, env_without_password, media};
 
 /// The accounts the media server was asked to switch off or remove by a guard that looked twice
-/// over an offer 0.19.2 made `ago` hours ago, the household answered with `household`.
-async fn closed(tag: &str, ago: i64, household: Answer) -> (usize, Vec<String>) {
+/// over an offer 0.19.2 made `ago` hours ago, the household answered with `household`, where the
+/// stack has a media server at all.
+async fn closed(tag: &str, ago: i64, household: Option<Answer>) -> (usize, Vec<String>) {
+    let has_one = household.is_some();
     let nothing = PasswordsChanged {
         reaches_back: true,
         changed: Vec::new(),
     };
     let http = Fake::by_path(vec![
-        (media::identity("household"), household),
+        (
+            media::identity("household"),
+            household.unwrap_or_else(media::refusing),
+        ),
         (
             media::identity("passwords_changed"),
             media::answered(&nothing),
@@ -26,17 +31,16 @@ async fn closed(tag: &str, ago: i64, household: Answer) -> (usize, Vec<String>) 
         (media::identity("withdraw"), media::taken()),
     ]);
     let env = env_without_password(&format!("watch-overdue-{tag}"));
-    let ctx = media::reaching(
-        a_context()
-            .clock(Following::started())
-            .settings(Settings {
-                env_file: Some(env.to_path_buf()),
-                data_root: Some("/data".into()),
-                ..Settings::default()
-            })
-            .build()
-            .with_http(http.clone()),
-    );
+    let ctx = a_context()
+        .clock(Following::started())
+        .settings(Settings {
+            env_file: Some(env.to_path_buf()),
+            data_root: Some("/data".into()),
+            ..Settings::default()
+        })
+        .build()
+        .with_http(http.clone());
+    let ctx = if has_one { media::reaching(ctx) } else { ctx };
     let record = serde_json::json!({"7": {
         "offered": ctx.hours_ago(ago),
         "lapses": ctx.hours_ago(ago - 48),
@@ -61,12 +65,14 @@ async fn closed(tag: &str, ago: i64, household: Answer) -> (usize, Vec<String>) 
 /// anything, and asks the media server nothing before that.
 #[tokio::test(start_paused = true)]
 async fn a_watch_closes_an_account_left_open_once_its_invitation_ran_out() {
-    let bo = || media::answered(&[media::member("7", "bo", false)]);
+    let bo = || Some(media::answered(&[media::member("7", "bo", false)]));
 
     let (_, ran_out) = closed("ran-out", 50, bo()).await;
     assert_eq!(ran_out, ["7"]);
     let (reads, standing) = closed("standing", 2, bo()).await;
     assert_eq!((reads, standing), (0, Vec::new()));
-    let (_, silent) = closed("silent", 50, media::refusing()).await;
+    let (_, silent) = closed("silent", 50, Some(media::refusing())).await;
     assert!(silent.is_empty());
+    let none = closed("none", 50, None).await;
+    assert_eq!(none, (0, Vec::new()));
 }

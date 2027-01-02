@@ -150,11 +150,13 @@ pub(crate) async fn overdue(ctx: &Ctx) {
     if ctx.dry_run || !on_record(ctx).is_ok_and(due) {
         return;
     }
-    if let Some(server) = crate::app::members::household(ctx).await
-        && let Ok(held) = held(ctx, server.as_ref()).await
-    {
-        take_back(ctx, server.as_ref(), &held.spent).await;
-    }
+    let Some(server) = crate::app::members::household(ctx).await else {
+        return;
+    };
+    let Ok(held) = held(ctx, server.as_ref()).await else {
+        return;
+    };
+    take_back(ctx, server.as_ref(), &held.spent).await;
 }
 
 /// File `name` under what became of it.

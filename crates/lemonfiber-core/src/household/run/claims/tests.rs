@@ -150,6 +150,18 @@ fn an_invitation_that_was_cut_off_is_said_to_have_no_link() {
     );
 }
 
+/// An account first seen with a password once its invitation had run out is not vouched for, and
+/// what gives its person a way in is said.
+#[test]
+fn an_account_taken_up_too_late_is_not_vouched_for() {
+    let late = told(Stand::Late, Access::default(), true, Some(3));
+
+    let (way, line) = said(&late);
+    assert_eq!(way, Some(WayIn::NotKnown));
+    assert!(line.contains("lemonfiber does not let them in"), "{line}");
+    assert!(line.contains("lemonfiber reissue ana"), "{line}");
+}
+
 /// An account 0.19.2 offered is said to be open to anybody, whether or not the media server tells of
 /// passwords, and no link of it is said to be good.
 #[test]
