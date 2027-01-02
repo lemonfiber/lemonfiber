@@ -6,9 +6,9 @@ use std::process::{Child, Command, Stdio};
 use std::time::Duration;
 
 use lemonfiber_sdk::contract::actions::AskAction;
-use lemonfiber_sdk::contract::reads;
 use lemonfiber_sdk::contract::refusals::{NOT_CHECKED, NOT_WORKING};
-use lemonfiber_sdk::{Address, Client, Credential, Error};
+use lemonfiber_sdk::contract::{Became, Payload, reads};
+use lemonfiber_sdk::{Acted, Address, Client, Credential, Error};
 
 use super::core::{Core, strings_under};
 
@@ -39,6 +39,10 @@ const ASKED_AGAIN: u32 = 4;
 const LOOKED_UP_OUTSIDE: &str = "every round ended as it does while a look-up outside this \
     machine goes unanswered. ASKING-9 below is the request service leaving a title's \
     look-up unanswered, which a name server's fault on the runner causes too.\n";
+
+/// What opens the failures before an ask that is answered as asked for already.
+const ASKED_BEFORE: &str = "the title stands as on its way already, and the ask before failed. \
+    Where nothing is fetched for it, this is why:\n";
 
 /// The refusals an outside look-up that has not answered is said with.
 const UNANSWERED: [&str; 2] = [NOT_CHECKED.code, NOT_WORKING.code];
@@ -120,8 +124,10 @@ impl Served {
 
 /// `member`'s request for `asked`, sent with a key the operator minted for them alone,
 /// searched for and asked once more after [`ASKED_AGAIN_AFTER`], up to [`ASKED_AGAIN`]
-/// times, while an outside look-up has not answered. The wait runs on the client's runtime,
-/// which so notices the web surface closing the connection it left idle.
+/// times, while an outside look-up has not answered. Where a title is answered as on its way
+/// already once asking for it failed, that failure is printed: the request it left may never
+/// have been sent on. The wait runs on the client's runtime, which so notices the web surface
+/// closing the connection it left idle.
 ///
 /// # Errors
 ///
@@ -173,8 +179,14 @@ pub fn asked(
         if round > 0 {
             runtime.block_on(async { tokio::time::sleep(ASKED_AGAIN_AFTER).await });
         }
-        let Err(unasked) = asking() else {
-            return Ok(());
+        let unasked = match asking() {
+            Ok(acted) => {
+                if !said.is_empty() && already(&acted) {
+                    println!("{ASKED_BEFORE}{}", said.join("\n"));
+                }
+                return Ok(());
+            }
+            Err(unasked) => unasked,
         };
         said.push(unasked.why);
         opening = if unasked.waiting {
@@ -203,7 +215,7 @@ async fn searched_and_acted(
     member: &str,
     asked: &super::Asked,
     seasons: &[u32],
-) -> Result<(), Unasked> {
+) -> Result<Acted, Unasked> {
     let (id, unit, found) = match asked.title {
         super::Title::Catalogued(id) => (id.to_owned(), None, None),
         super::Title::Found { unit, term, named } => {
@@ -232,7 +244,7 @@ async fn searched_and_acted(
 ///
 /// Where the ask is refused for any other reason, or still unchecked after
 /// [`CHECKED_AGAIN`] more.
-async fn acted(client: &Client, ask: &AskAction) -> Result<(), Unasked> {
+async fn acted(client: &Client, ask: &AskAction) -> Result<Acted, Unasked> {
     let mut left = CHECKED_AGAIN;
     loop {
         match client.act(ask).await {
@@ -247,11 +259,17 @@ async fn acted(client: &Client, ask: &AskAction) -> Result<(), Unasked> {
             }
             answered => {
                 return answered
-                    .map(|acted| println!("asked: {acted:?}"))
+                    .inspect(|acted| println!("asked: {acted:?}"))
                     .map_err(|why| Unasked::said(&why));
             }
         }
     }
+}
+
+/// Whether `acted` says that the title was asked for before and is on its way.
+fn already(acted: &Acted) -> bool {
+    matches!(acted, Acted::Answered(envelope)
+        if matches!(&envelope.data, Payload::Asked(report) if report.outcome == Became::OnItsWay))
 }
 
 /// The id of the candidate called `named` that `member`'s search for `term`, as a `unit`
