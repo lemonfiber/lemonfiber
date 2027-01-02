@@ -1,6 +1,6 @@
 use super::{
     asked, complained, emitted, folded, for_a_parser, refused, rendered, said, settle,
-    settle_audience, shown, unicode,
+    settle_audience, shown, told, unicode,
 };
 
 /// Everything printed for a person is made plain here, and not by whoever asked.
@@ -144,6 +144,7 @@ fn who_the_output_is_for_is_settled_once_too() {
 #[test]
 fn both_ends_of_the_funnel_take_a_line() {
     said("an ordinary line — folded or not");
+    told("the same — beside what a parser reads", true);
     complained("a line about a failure");
     asked("and a question — answered beside it");
     emitted("{\"and\":\"a document nobody reads\"}");

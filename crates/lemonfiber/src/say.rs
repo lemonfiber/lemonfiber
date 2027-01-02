@@ -146,7 +146,12 @@ pub(crate) fn folded(text: &str) -> String {
 /// Where the run is for a parser, standard output holds documents alone, so a line for a
 /// person goes to standard error.
 pub(crate) fn said(line: &str) {
-    if for_a_parser() {
+    told(line, for_a_parser());
+}
+
+/// Print a line for a person, in a run that is `for_a_parser` or not.
+fn told(line: &str, for_a_parser: bool) {
+    if for_a_parser {
         complained(line);
     } else {
         println!("{}", rendered(line));
