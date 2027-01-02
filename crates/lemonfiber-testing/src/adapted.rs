@@ -30,9 +30,8 @@ pub const KEY: &str = "the-adapter-key";
 
 /// The least minor of each contract the core asks for more of than a pinned plugin may
 /// declare yet, so a test meets the contract as the core speaks it.
-const AT_LEAST: [(&str, u32, u32); 4] = [
+const AT_LEAST: [(&str, u32, u32); 3] = [
     ("identity.source", 1, 3),
-    ("invite.decline", 1, 2),
     ("library.curate", 1, 11),
     ("request.intake", 1, 4),
 ];
@@ -126,6 +125,14 @@ impl Adapted {
     #[must_use]
     pub fn running(self) -> Reporting {
         running(&[self])
+    }
+
+    /// What the adapter offers of each contract it speaks, as its plugin's manifest says.
+    #[must_use]
+    pub fn offers(self) -> lemonfiber_contract::Offers {
+        self.placed()
+            .map(|placed| placed.offers)
+            .unwrap_or_default()
     }
 
     /// The adapter as the core asks it over `http`, on the loopback port it is published

@@ -54,10 +54,10 @@ async fn a_plugin_from_before_personal_links_makes_and_resets_nothing() {
 }
 
 /// A decline service from either minor of the contract that carries personal links has the
-/// invitation made, and is told how a claimed account is told.
+/// invitation made, and only one below minor `2` is told how a claimed account is told.
 #[tokio::test]
 async fn a_plugin_that_carries_personal_links_keeps_none_from_being_made() {
-    for spoken in ["invite.decline@1.1", "invite.decline@1.2"] {
+    for (spoken, told) in [("invite.decline@1.1", true), ("invite.decline@1.2", false)] {
         let home = Home::of(spoken, Lifecycle::Running, Vec::new(), &[]).speaking(DECLINE, spoken);
 
         let made = home.invite().await;
@@ -69,7 +69,8 @@ async fn a_plugin_that_carries_personal_links_keeps_none_from_being_made() {
             .into_iter()
             .find(|asked| asked.url.contains(media::declining("apply_invitations")));
         let body = handed.and_then(|asked| asked.body).unwrap_or_default();
-        assert!(body.contains("claimed"), "{spoken}: {body}");
+        assert!(body.contains("\"invitations\""), "{spoken}: {body}");
+        assert_eq!(body.contains("\"claimed\""), told, "{spoken}: {body}");
     }
 }
 

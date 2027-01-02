@@ -119,9 +119,11 @@ fn kept_open(offer: &Offer, member: &Member) -> Option<Declinable> {
 /// tell, and never read from the account: a media server may call every one claimed.
 ///
 /// An [open](crate::invitation::Stage::Open) one is in them where the service `keeps` the accounts it is told to.
+/// One that does not speaks a minor below [`TOLD_WHOSE_FROM`], and takes no invitation without being told how
+/// a claimed account is told.
 pub(super) fn invitations(offers: &Offers, household: &[Member], keeps: bool) -> Invitations {
     Invitations {
-        claimed: Some(Claimed::OwnWrites),
+        claimed: (!keeps).then_some(Claimed::OwnWrites),
         invitations: offers
             .iter()
             .filter_map(|(id, offer)| {
