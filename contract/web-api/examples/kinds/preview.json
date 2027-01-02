@@ -30,7 +30,7 @@
         "plugin": "calibre-web-automated"
       },
       {
-        "offer": "44a7be54f4be935c1f3b3841cea4dced-c1f3bfc7-78f4b0a5-12ef0c0a-d202ef8d-90bd3b5a",
+        "offer": "6b51ddc9a80967dfbb2173de205888a5-c1f3bfc7-78f4b0a5-12ef0c0a-d202ef8d-90bd3b5a",
         "plugin": "decline"
       },
       {
@@ -50,7 +50,7 @@
         "plugin": "seerr"
       }
     ],
-    "offer": "ee2d3873",
+    "offer": "7550c575",
     "profiles": [
       "media",
       "notify",

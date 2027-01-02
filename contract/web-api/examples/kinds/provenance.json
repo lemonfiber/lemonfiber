@@ -48,12 +48,12 @@
         "upstream": "https://github.com/crocodilestick/Calibre-Web-Automated"
       },
       {
-        "digest": "sha256:f2e36754351d4e96a6fd4ab64a62f987038c2c03722f96aa383a4bde1f31c5ad",
+        "digest": "sha256:c8084635eed4dc83acd59c4653ce5fdc661cf4e5e98702e27f11e4cdad2e2d88",
         "id": "decline",
         "image": "ghcr.io/lemonfiber/decline",
         "license": "Hippocratic-3.0",
         "name": "Decline service",
-        "pinned": "main-7139772a431c",
+        "pinned": "main-6467a4f1f76c",
         "upstream": "https://github.com/lemonfiber/lemonfiber-decline"
       },
       {

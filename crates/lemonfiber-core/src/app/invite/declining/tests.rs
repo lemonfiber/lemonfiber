@@ -5,7 +5,7 @@ use lunarlight_token::Hash;
 
 use super::{Page, invitations};
 use crate::invitation::{Offer, Offers, Stage};
-use crate::ports::service::Member;
+use crate::ports::service::{Claimed, Member};
 use crate::test_support::guards::{DECLINE, Decline, Serving};
 
 fn member(id: &str, name: &str, claimed: bool) -> Member {
@@ -134,30 +134,15 @@ fn an_offer_left_open_is_handed_over_only_as_one_to_keep() {
     );
 }
 
-/// The minor of the service from which how a claimed account is told may be left out.
-const UNTOLD_FROM: u32 = 2;
-
-/// The pinned service still has to be told how the media server tells a claimed account, so it
-/// is: once the pinned one takes a hand-over without, the field has to go.
+/// A service from before it is told which accounts to keep takes no invitation without being told
+/// how a claimed account is told; one that is told them is not told that.
 #[test]
-fn the_pinned_service_is_told_how_a_claimed_account_is_told() {
-    use lemonfiber_contract::capabilities::invite::decline;
+fn only_a_service_from_before_keeping_is_told_how_a_claimed_account_is_told() {
+    let none = Offers::default();
 
-    let pinned = lemonfiber_bundled::PINNED
-        .iter()
-        .find(|one| one.first_party.plugin == super::SERVICE);
-    let speaks = pinned.and_then(|one| {
-        one.copy
-            .split('"')
-            .filter_map(lemonfiber_contract::declared)
-            .find(|one| one.capability == decline::CAPABILITY && one.major == decline::MAJOR)
-    });
-
-    assert!(
-        speaks.is_some_and(|one| one.minor < UNTOLD_FROM),
-        "the pinned decline takes invitations without `claimed`: stop handing it over"
-    );
-    assert!(invitations(&Offers::default(), &[], true).claimed.is_some());
+    let earlier = invitations(&none, &[], false).claimed;
+    assert_eq!(earlier, Some(Claimed::OwnWrites));
+    assert_eq!(invitations(&none, &[], true).claimed, None);
 }
 
 #[test]

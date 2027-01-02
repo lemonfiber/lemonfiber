@@ -26,7 +26,6 @@ const UNSTATED: &[&str] = &[
     "configarr",
     "cross-seed",
     "dashy",
-    "decline",
     "door",
     "emby",
     "flaresolverr",

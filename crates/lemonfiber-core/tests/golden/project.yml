@@ -150,7 +150,7 @@ services:
     - KILL
     pids_limit: 1024
   decline:
-    image: ghcr.io/lemonfiber/decline@sha256:f2e36754351d4e96a6fd4ab64a62f987038c2c03722f96aa383a4bde1f31c5ad
+    image: ghcr.io/lemonfiber/decline@sha256:c8084635eed4dc83acd59c4653ce5fdc661cf4e5e98702e27f11e4cdad2e2d88
     profiles:
     - media
     restart: unless-stopped
