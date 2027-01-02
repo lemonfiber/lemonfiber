@@ -4,7 +4,7 @@ use std::sync::Arc;
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_fixtures::ports::Stopped;
 
-use super::super::testing::{items, stack, television_at, unwatching};
+use super::super::testing::{items, older, stack, television_at, unwatching};
 use super::{Library, forget_settled, settled};
 use crate::app::Ctx;
 use crate::ports::media::Kind;
@@ -176,7 +176,7 @@ async fn an_item_gone_from_two_reads_an_hour_apart_is_forgotten() {
 
 #[tokio::test]
 async fn an_item_its_curator_files_by_text_is_not_forgotten_through_an_older_finder() {
-    let ctx = stack("forgetting-text-id");
+    let ctx = older("forgetting-text-id");
     let library = |held: &[&CuratorId]| {
         answered(
             &held
