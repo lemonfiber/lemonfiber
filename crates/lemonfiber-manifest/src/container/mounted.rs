@@ -1,7 +1,27 @@
 //! Where a container's paths land: its configuration directory, its mounts, its
 //! temporary filesystems and the configuration it shares, each a target of its own.
 
+use serde::{Deserialize, Serialize};
+
 use super::{Container, holds_pictures, is_source, lies_inside, shares_a_source, target};
+
+/// A further path mounted from the service's own mount tree.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+#[schemars(rename = "ServiceMount")]
+pub struct Mount {
+    /// The relative path inside the mount tree.
+    pub from: String,
+    /// The absolute path inside the container.
+    pub to: String,
+    /// Whether it is mounted read-only.
+    #[serde(default)]
+    pub ro: bool,
+    /// Whether what people put into the service lies there, rather than the service's own
+    /// state: no undo, update that fails, or removal of the plugin takes or replaces it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub spared: bool,
+}
 
 impl Container<'_> {
     pub(super) fn placed(&self, found: &mut Vec<(String, String)>) {

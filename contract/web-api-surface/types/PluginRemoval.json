@@ -1,5 +1,11 @@
 {
   "fields": {
+    "carried_over": {
+      "type": [
+        "ref:CarriedOver"
+      ],
+      "required": false
+    },
     "ended": {
       "type": [
         "array[ref:CredentialGrantEnded]"
@@ -29,6 +35,12 @@
         "boolean"
       ],
       "required": true
+    },
+    "spared": {
+      "type": [
+        "array[ref:SparedDirectory]"
+      ],
+      "required": false
     },
     "went_back": {
       "type": [

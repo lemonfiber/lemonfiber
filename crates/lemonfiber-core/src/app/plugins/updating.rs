@@ -204,6 +204,7 @@ pub(super) fn started(
             secured: None,
         },
         steps: Vec::new(),
+        carried_over: crate::model::CarriedOver::default(),
         reshipped: Vec::new(),
         stopped: None,
         restored: None,
@@ -279,5 +280,6 @@ fn answering(installed: Vec<Installed>, update: Update, offer: String) -> Instal
         watched: None,
         guards: Vec::new(),
         unproxied: false,
+        carried_over: crate::model::CarriedOver::default(),
     }
 }

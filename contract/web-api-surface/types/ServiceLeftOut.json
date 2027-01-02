@@ -1,0 +1,23 @@
+{
+  "fields": {
+    "runs_on": {
+      "type": [
+        "boolean"
+      ],
+      "required": true
+    },
+    "service": {
+      "type": [
+        "string"
+      ],
+      "required": true
+    },
+    "wants": {
+      "type": [
+        "ref:Wanted"
+      ],
+      "required": true
+    }
+  },
+  "variants": []
+}

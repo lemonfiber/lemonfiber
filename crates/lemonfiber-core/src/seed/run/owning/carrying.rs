@@ -21,7 +21,16 @@ struct Claimer<'a> {
     upstream: &'a BTreeMap<String, String>,
     shares_config: Option<&'a str>,
     rehearsal: Option<&'a Rehearsal>,
-    mount: &'a [Mount],
+    mount: Vec<(&'a str, &'a str, bool)>,
+}
+
+/// What of `mounts` is compared: where each comes from, where it goes and whether it is
+/// read-only.
+fn compared(mounts: &[Mount]) -> Vec<(&str, &str, bool)> {
+    mounts
+        .iter()
+        .map(|mount| (mount.from.as_str(), mount.to.as_str(), mount.ro))
+        .collect()
 }
 
 /// Each service of `installed` that answers `owner.claim` at its major for the part `id`.
@@ -40,7 +49,7 @@ fn claimers<'a>(installed: &'a Installed, id: &str) -> Vec<Claimer<'a>> {
             upstream: &placed.upstream,
             shares_config: placed.fields.shares_config.as_deref(),
             rehearsal: placed.fields.rehearsal.as_ref(),
-            mount: placed.fields.mount.as_slice(),
+            mount: compared(&placed.fields.mount),
         })
         .collect()
 }
@@ -56,7 +65,7 @@ struct Held<'a> {
     /// Whether the library is mounted, and whether read-only.
     data: (bool, bool),
     /// Its further mounts.
-    mount: &'a [Mount],
+    mount: Vec<(&'a str, &'a str, bool)>,
     /// Its scratch paths in memory.
     tmpfs: &'a [String],
     /// Its environment as its manifest declares it.
@@ -167,7 +176,7 @@ fn read(placed: &Placed) -> Read<'_> {
             image: image.as_str(),
             config: (config_path.as_str(), *config_ro),
             data: (*takes_data, *data_ro),
-            mount: mount.as_slice(),
+            mount: compared(mount),
             tmpfs: tmpfs.as_slice(),
             env,
             args: args.as_slice(),

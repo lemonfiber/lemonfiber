@@ -6,11 +6,14 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Serialize;
 
-use super::entry::{CONFIGURATION_TREE, Entry, INSIDE, LIBRARY_VOLUME, MOUNT_TREE, literal};
+use super::entry::{Entry, INSIDE, LIBRARY_VOLUME, literal};
 use crate::config::storage::Export;
 use crate::topology::{Network, Topology};
 
 mod closed;
+mod mounted;
+pub(super) use mounted::is_a_source;
+pub(crate) use mounted::{mounts, sources};
 
 pub(crate) use closed::closed;
 
@@ -96,37 +99,6 @@ pub(super) fn unanswered(text: &str, names: &[String]) -> String {
         entry.shift_remove("environment");
     }
     yaml(&document)
-}
-
-/// Each directory a service of the document `text` mounts from the configuration or mount
-/// tree beneath the project directory, by the service it is mounted into, as the engine
-/// is handed it.
-pub(crate) fn sources(text: &str) -> Vec<(String, String)> {
-    services(text)
-        .iter()
-        .flat_map(|(name, entry)| {
-            let service = name.as_str().unwrap_or_default().to_owned();
-            entry
-                .get("volumes")
-                .and_then(serde_norway::Value::as_sequence)
-                .into_iter()
-                .flatten()
-                .filter_map(|volume| volume.as_str()?.split(':').next())
-                .filter(|source| is_a_source(source))
-                .map(move |source| (service.clone(), source.replace("$$", "$")))
-        })
-        .collect()
-}
-
-/// Whether a mount's `source` lies in the configuration or mount tree beneath the project
-/// directory.
-pub(super) fn is_a_source(source: &str) -> bool {
-    [CONFIGURATION_TREE, MOUNT_TREE].iter().any(|tree| {
-        source
-            .strip_prefix("./")
-            .and_then(|beneath| beneath.strip_prefix(tree))
-            .is_some_and(|rest| rest.starts_with('/'))
-    })
 }
 
 /// Each service of the document `text` in one of `profiles`, or in none, which every one of

@@ -22,13 +22,18 @@ mod outside;
 pub(crate) mod run;
 mod tier;
 
-use crate::error::codes::gone::{ANOTHER_READING, NEEDS_AGREEING};
+use crate::error::Code;
+use crate::error::codes::gone::{ANOTHER_READING, NEEDS_AGREEING, SERVICES_KEEP_FILES};
 use serde::Serialize;
 
 pub use backups::{Backups, Marked};
 pub use foreign::{Foreign, Walked, beside, ours};
 pub use outside::{Beside, EVERY as BESIDE, Outside, against, looked_for};
 pub use tier::{EVERY as TIERS, Tier};
+
+/// What an uninstall is refused with for what lies on this machine, which a client names by its
+/// code.
+pub const REFUSALS: [Code; 1] = [SERVICES_KEEP_FILES];
 
 /// What sort of thing one line of a manifest is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, schemars::JsonSchema)]
@@ -228,6 +233,10 @@ pub struct Uninstall {
     /// ends by itself, so it is nothing the removal could not take.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub still_going: Vec<crate::model::StillGoing>,
+    /// What was done with the files services kept in volumes nobody named, before their
+    /// containers were taken away. Absent where there were none, and on a reading.
+    #[serde(default, skip_serializing_if = "crate::model::CarriedOver::is_empty")]
+    pub carried_over: crate::model::CarriedOver,
     /// Whether this was a rehearsal: what would have happened, with none of it done.
     ///
     /// Said in a field of its own so that a rehearsal is never told from the real run by

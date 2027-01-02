@@ -241,6 +241,7 @@ fn every_action_says_what_it_is_called() {
     assert_eq!(Action::Stop(Vec::new()).name(), "stop");
     assert_eq!(Action::Remove(Vec::new()).name(), "rm");
     assert_eq!(Action::Create(Vec::new()).name(), "create");
+    assert_eq!(Action::Renew(Vec::new()).name(), "up");
     assert_eq!(Action::Restart(Vec::new()).name(), "restart");
     assert_eq!(Action::Pull(Vec::new()).name(), "pull");
     assert_eq!(Action::Config.name(), "config");
@@ -349,5 +350,42 @@ fn the_project_name_is_what_correlates_containers_back_to_services() {
             .as_deref()
             .map(|command| command.contains("--project-name housemedia")),
         Some(true)
+    );
+}
+
+#[test]
+fn a_start_names_what_it_starts_and_what_it_turns_on_and_can_be_given_others() {
+    let words = |text: &str| -> Vec<String> { text.split(' ').map(str::to_owned).collect() };
+    let whole = words("docker compose --profile tv --profile web up --detach --no-recreate");
+    let one = words("docker compose up --detach --no-recreate -- web");
+    let stop = words("docker compose stop -- books");
+
+    assert_eq!(super::started(&whole), Some(&[][..]));
+    assert_eq!(super::started(&one), Some(&["web".to_owned()][..]));
+    assert_eq!(super::started(&stop), None);
+    let on: Vec<String> = super::profiles(&whole).into_iter().collect();
+    assert_eq!(on, ["tv", "web"]);
+    let named = ["books", "tv"].map(str::to_owned);
+    assert_eq!(
+        super::naming(&one, &named),
+        words("docker compose up --detach --no-recreate -- books tv")
+    );
+    assert_eq!(
+        super::naming(&whole, &[]),
+        words("docker compose --profile tv --profile web config --quiet")
+    );
+}
+
+#[test]
+fn a_container_created_again_keeps_its_volumes_and_is_not_started() {
+    let renewing = Action::Renew(vec!["books".to_owned()]);
+
+    assert_eq!(
+        renewing.argv(true).join(" "),
+        "up --no-start --no-deps --force-recreate -- books"
+    );
+    assert_eq!(
+        renewing.argv(false).join(" "),
+        "up --no-start --no-deps --force-recreate --pull never -- books"
     );
 }

@@ -31,6 +31,7 @@ fn a_proof_that_settles_no_service_is_shown_without_one() {
         unsettled: Vec::new(),
         watched: None,
         unproxied: false,
+        carried_over: lemonfiber_core::model::CarriedOver::default(),
     })
     .text();
     assert!(said.contains("asks GET /api/v1/libraries"), "{said}");
@@ -68,6 +69,7 @@ fn an_install_that_asked_says_what_each_proof_came_to_and_what_answered() {
         unsettled: Vec::new(),
         watched: None,
         unproxied: false,
+        carried_over: lemonfiber_core::model::CarriedOver::default(),
     })
     .text();
     assert!(said.contains("held"), "{said}");
@@ -140,6 +142,7 @@ fn a_proof_that_failed_says_how_and_one_that_established_nothing_says_why() {
         unsettled: Vec::new(),
         watched: None,
         unproxied: false,
+        carried_over: lemonfiber_core::model::CarriedOver::default(),
     })
     .text();
     assert!(
@@ -221,6 +224,7 @@ fn an_install_the_checks_were_content_with_says_so_rather_than_showing_nothing()
         unsettled: Vec::new(),
         watched: None,
         unproxied: false,
+        carried_over: lemonfiber_core::model::CarriedOver::default(),
     })
     .text();
     assert!(
@@ -288,6 +292,7 @@ fn a_check_the_install_made_worse_is_shown_at_both_readings() {
         unsettled: Vec::new(),
         watched: None,
         unproxied: false,
+        carried_over: lemonfiber_core::model::CarriedOver::default(),
     })
     .text();
     assert!(
@@ -370,6 +375,7 @@ fn a_rehearsal_says_nothing_about_the_stacks_own_checks() {
         unsettled: Vec::new(),
         watched: None,
         unproxied: false,
+        carried_over: lemonfiber_core::model::CarriedOver::default(),
     })
     .text();
     assert!(!said.contains("the stack's own checks"), "{said}");
@@ -398,6 +404,7 @@ fn an_install_that_would_contest_an_ask_says_so_and_one_that_would_not_is_silent
         unsettled: Vec::new(),
         watched: None,
         unproxied: false,
+        carried_over: lemonfiber_core::model::CarriedOver::default(),
     })
     .text();
     assert!(!quiet.contains("until you choose"), "{quiet}");
@@ -433,6 +440,7 @@ fn an_install_that_would_contest_an_ask_says_so_and_one_that_would_not_is_silent
         unsettled: Vec::new(),
         watched: None,
         unproxied: false,
+        carried_over: lemonfiber_core::model::CarriedOver::default(),
     })
     .text();
     assert!(
@@ -600,6 +608,7 @@ fn an_install_says_what_its_services_would_ask_for_and_one_asking_nothing_is_sil
             unsettled: Vec::new(),
             watched: None,
             unproxied: false,
+            carried_over: lemonfiber_core::model::CarriedOver::default(),
         })
         .text()
     };
@@ -675,6 +684,7 @@ fn proved_again(asked: bool, cleared: bool) -> Installs {
         unsettled: Vec::new(),
         watched: None,
         unproxied: false,
+        carried_over: lemonfiber_core::model::CarriedOver::default(),
     }
 }
 

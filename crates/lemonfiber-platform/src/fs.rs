@@ -365,6 +365,42 @@ pub fn volume(_at: &Path, _meta: &Metadata) -> Option<u64> {
     Some(0)
 }
 
+/// Flush everything written to this machine's disks, so what is renamed next is whole after a
+/// power cut whoever wrote it; nothing where the platform offers no such call.
+pub fn sync_everything() {
+    #[cfg(unix)]
+    rustix::fs::sync();
+}
+
+/// Whether something is mounted at the directory `at`, itself no link: it cannot be renamed
+/// then.
+#[must_use]
+pub fn is_mount_point(at: &Path) -> bool {
+    let on = |path: &Path| {
+        std::fs::symlink_metadata(path)
+            .ok()
+            .and_then(|meta| volume(path, &meta))
+    };
+    is_mount_root(at)
+        || at
+            .parent()
+            .is_some_and(|above| on(at).is_some() && on(at) != on(above))
+}
+
+/// Whether the kernel says that a mount begins at `at`, one of the same volume included.
+#[cfg(target_os = "linux")]
+fn is_mount_root(at: &Path) -> bool {
+    use rustix::fs::{AtFlags, CWD, StatxAttributes, StatxFlags, statx};
+    statx(CWD, at, AtFlags::SYMLINK_NOFOLLOW, StatxFlags::empty())
+        .is_ok_and(|read| read.stx_attributes.contains(StatxAttributes::MOUNT_ROOT))
+}
+
+/// Nothing, where the platform does not say it of a directory.
+#[cfg(not(target_os = "linux"))]
+const fn is_mount_root(_at: &Path) -> bool {
+    false
+}
+
 /// The file at `at`, read as `meta`, as Unix numbers it: its inode and how many names
 /// point at it.
 #[cfg(unix)]

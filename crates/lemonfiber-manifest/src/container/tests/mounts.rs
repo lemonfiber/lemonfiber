@@ -9,21 +9,25 @@ fn a_mount_comes_from_inside_its_own_directory_and_lands_outside_the_data() {
             from: "cache".to_owned(),
             to: "/cache".to_owned(),
             ro: false,
+            spared: false,
         },
         Mount {
             from: "../etc".to_owned(),
             to: "/etc/x".to_owned(),
             ro: true,
+            spared: false,
         },
         Mount {
             from: "/etc".to_owned(),
             to: "/data/x".to_owned(),
             ro: false,
+            spared: false,
         },
         Mount {
             from: "again".to_owned(),
             to: "/cache".to_owned(),
             ro: false,
+            spared: false,
         },
     ];
     let mut mounting = plain(&none);
@@ -52,16 +56,19 @@ fn no_mount_source_lies_inside_another() {
             from: "cache".to_owned(),
             to: "/cache".to_owned(),
             ro: false,
+            spared: false,
         },
         Mount {
             from: "cache/deep".to_owned(),
             to: "/deep".to_owned(),
             ro: false,
+            spared: false,
         },
         Mount {
             from: "cachet".to_owned(),
             to: "/cachet".to_owned(),
             ro: false,
+            spared: false,
         },
     ];
     let mut nested = plain(&none);
@@ -81,16 +88,19 @@ fn two_mounts_from_one_source_are_each_refused_naming_the_mount() {
             from: "cache".to_owned(),
             to: "/cache".to_owned(),
             ro: false,
+            spared: false,
         },
         Mount {
             from: "cache".to_owned(),
             to: "/again".to_owned(),
             ro: true,
+            spared: false,
         },
         Mount {
             from: "logs".to_owned(),
             to: "/logs".to_owned(),
             ro: false,
+            spared: false,
         },
     ];
     let mut doubled = plain(&none);
@@ -159,6 +169,7 @@ fn a_dashboards_pictures_land_apart_and_nothing_else_comes_from_where_they_are_k
         from: from.to_owned(),
         to: format!("/{from}"),
         ro: false,
+        spared: false,
     });
     let kept = "is where lemonfiber keeps its pictures";
     let mut mounting = plain(&none);

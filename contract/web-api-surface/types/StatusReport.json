@@ -30,6 +30,12 @@
       ],
       "required": true
     },
+    "left_out": {
+      "type": [
+        "array[ref:ServiceLeftOut]"
+      ],
+      "required": false
+    },
     "low": {
       "type": [
         "array[ref:Volume]"

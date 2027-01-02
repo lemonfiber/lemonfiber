@@ -21,6 +21,10 @@
         "null"
       ]
     },
+    "carried_over": {
+      "description": "What was done with the files services kept in volumes nobody named, and each service the\nrun left as it was or did not start for that. Absent where there were none.",
+      "$ref": "CarriedOver.json"
+    },
     "changelog": {
       "description": "What the release that brought these pins changed.\n\nThe stack this would move to is the one this build carries, and the release\nthat carried this build is what says why it moved. An operator weighing a\nstack update is weighing that, and being shown only which image numbers go up\nis being shown the arithmetic rather than the reason.",
       "$ref": "Notes.json"

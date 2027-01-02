@@ -3,6 +3,10 @@
   "description": "A removal, before or after it happened.",
   "type": "object",
   "properties": {
+    "carried_over": {
+      "description": "What was done with the files services kept in volumes nobody named, before their\ncontainers were taken away. Absent where there were none, and on a reading.",
+      "$ref": "CarriedOver.json"
+    },
     "manifest": {
       "description": "What removing would come to, or what it came to.",
       "$ref": "UninstallManifest.json"

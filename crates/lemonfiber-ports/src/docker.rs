@@ -23,14 +23,16 @@ mod destination;
 mod held;
 mod locations;
 mod target;
+mod trees;
 
 pub use destination::Destination;
 pub use held::{
-    Endpoint, EngineVolumes, Footing, Image, Images, Joining, Network, Networks, Shape, Uncopied,
-    VolumeCopy, Wanted,
+    Endpoint, EngineVolumes, Footing, Image, Images, Joining, Nameless, Network, Networks, Shape,
+    Wanted,
 };
 pub use locations::{Locations, Mount, Presence};
 pub use target::{Choice, DEFAULT_CONTEXT, Origin, Reach, Target, chosen};
+pub use trees::{Giving, Owner, TREES, Taking, Trees, Unmoved, Writing};
 
 /// What a container is doing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

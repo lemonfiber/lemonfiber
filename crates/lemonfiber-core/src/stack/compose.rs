@@ -9,12 +9,16 @@
 //! Profiles arrive already resolved and narrowed. Nothing here knows what a
 //! service is.
 
+use std::collections::BTreeSet;
 use std::path::Path;
 
 use crate::config::Settings;
 use crate::platform::Environment;
 
 use super::closure::Plan;
+
+/// What only a start tells Compose: to leave what it starts running.
+const STARTING: &str = "--detach";
 
 /// What to do with the profiles in a plan.
 ///
@@ -42,6 +46,9 @@ pub enum Action {
     Remove(Vec<String>),
     /// Create the containers named services are missing, starting none.
     Create(Vec<String>),
+    /// Create the containers of named services again, starting none: Compose hands each volume
+    /// nobody named of the container that goes to the one that comes.
+    Renew(Vec<String>),
     /// Restart named services, leaving the rest alone.
     Restart(Vec<String>),
     /// Fetch newer images without applying them, for named services or, where none
@@ -59,7 +66,7 @@ impl Action {
     #[must_use]
     pub const fn name(&self) -> &'static str {
         match self {
-            Self::Up | Self::Start(_) => "up",
+            Self::Up | Self::Start(_) | Self::Renew(_) => "up",
             Self::Down => "down",
             Self::Stop(_) => "stop",
             Self::Remove(_) => "rm",
@@ -89,7 +96,7 @@ impl Action {
             }
             argv
         };
-        let starting = || creating(&["up", "--detach"]);
+        let starting = || creating(&["up", STARTING]);
         match self {
             Self::Up => starting(),
             Self::Start(services) => fenced(starting(), services),
@@ -103,6 +110,16 @@ impl Action {
                 services,
             ),
             Self::Create(services) => fenced(creating(&["create"]), services),
+            Self::Renew(services) => {
+                let mut argv = ["up", "--no-start", "--no-deps", "--force-recreate"]
+                    .map(str::to_owned)
+                    .to_vec();
+                if !registry {
+                    argv.push("--pull".to_owned());
+                    argv.push("never".to_owned());
+                }
+                fenced(argv, services)
+            }
             Self::Restart(services) => fenced(vec!["restart".to_owned()], services),
             Self::Pull(services) => fenced(vec!["pull".to_owned()], services),
             Self::Once(service) => {
@@ -178,7 +195,10 @@ pub fn build(
     argv.push("--file".to_owned());
     argv.push(stack.join(crate::project::FILE).display().to_string());
 
-    if matches!(action, Action::Up | Action::Start(_) | Action::Create(_)) {
+    if matches!(
+        action,
+        Action::Up | Action::Start(_) | Action::Create(_) | Action::Renew(_)
+    ) {
         argv.push("--file".to_owned());
         argv.push(stack.join(crate::project::LABELS).display().to_string());
     }
@@ -215,6 +235,36 @@ pub(crate) fn read_from(argv: Vec<String>, files: &[String]) -> Vec<String> {
         }
     }
     read
+}
+
+/// The services `command`, one [`build`] made, names, where it is a start: none where it starts
+/// every service of the profiles it turns on. Nothing where it is another command.
+pub(crate) fn started(command: &[String]) -> Option<&[String]> {
+    command.iter().position(|word| word == STARTING)?;
+    let fence = command.iter().position(|word| word == "--");
+    Some(fence.map_or(&[], |at| command.get(at + 1..).unwrap_or_default()))
+}
+
+/// The profiles `command`, one [`build`] made, turns on.
+pub(crate) fn profiles(command: &[String]) -> BTreeSet<String> {
+    command
+        .windows(2)
+        .filter_map(|pair| match pair {
+            [word, profile] if word == "--profile" => Some(profile.clone()),
+            _ => None,
+        })
+        .collect()
+}
+
+/// `command`, a start [`build`] made, naming `services` in place of what it names; where there
+/// are none, the same command only read, which starts nothing.
+pub(crate) fn naming(command: &[String], services: &[String]) -> Vec<String> {
+    let words = command.iter().take_while(|word| *word != "--").cloned();
+    if services.is_empty() {
+        let read = ["config", "--quiet"].map(str::to_owned);
+        return words.take_while(|word| word != "up").chain(read).collect();
+    }
+    fenced(words.collect(), services)
 }
 
 #[cfg(test)]

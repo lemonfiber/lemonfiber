@@ -409,6 +409,28 @@ async fn an_interrupted_install_undone_takes_its_containers_off_from_the_record_
 }
 
 #[tokio::test(start_paused = true)]
+async fn an_undo_leaves_containers_whose_volumes_the_engine_does_not_tell_of() {
+    use lemonfiber_ports::docker::{Health, Lifecycle};
+    let runner = Arc::new(Recording::answering(Ok(spoke(""))));
+    let (mut ctx, stamp) = interrupted("granted-interrupted-files", runner.clone()).await;
+    let held = lemonfiber_fixtures::support::Reporting::holding(
+        &["kiosk"],
+        Lifecycle::Exited,
+        Health::None,
+    );
+    ctx.seams.engine = Arc::new(held);
+    ctx.seams.engine_volumes = lemonfiber_fixtures::volumed::Volumed::silent();
+
+    let undone = undo(&ctx, stamp, &crate::app::putting_back::Agreed::Unasked).await;
+
+    assert!(!runner.ran("rm"), "{:?}", runner.seen());
+    assert!(
+        format!("{undone:?}").contains("its containers stay"),
+        "{undone:?}"
+    );
+}
+
+#[tokio::test(start_paused = true)]
 async fn an_interrupted_install_whose_kept_record_cannot_be_read_is_not_undone() {
     let runner = Arc::new(Recording::answering(Ok(spoke(""))));
     let (ctx, stamp) = interrupted("granted-interrupted-unread", runner.clone()).await;

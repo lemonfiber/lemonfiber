@@ -82,6 +82,7 @@ fn mounting(from: &str, to: &str) -> Mount {
         from: from.to_owned(),
         to: to.to_owned(),
         ro: false,
+        spared: false,
     }
 }
 

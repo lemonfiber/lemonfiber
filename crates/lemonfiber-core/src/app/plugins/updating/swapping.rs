@@ -106,7 +106,7 @@ async fn moved(
     (was, would): (&Installed, &mut Installed),
     account: &mut Update,
 ) -> Result<Swapped, Box<Problem>> {
-    let (held, stack, stamp) = (swapping.held, swapping.stack, swapping.stamp);
+    let (stack, stamp) = (swapping.stack, swapping.stamp);
     let (at, whose) = (crate::plugin::owner(&was.plugin), leaving(ctx, was, stack));
     if swapping.returning.is_none() {
         aside::swept(ctx);
@@ -137,15 +137,8 @@ async fn moved(
     // stops, so the sentence is never about a stop that did not happen.
     ctx.narrator.say(swapping.saying).await;
 
-    let over = &given_up(ctx, stack, (was, swapping.returning)).await?;
-
-    // The installed version comes off. Where its containers will not, nothing else has
-    // been touched yet, and that is the last point at which that can be said.
-    if !proving::removed(ctx, was, stack).await {
-        aside::dropped(ctx, &was.plugin);
-        given_again(ctx, over).await;
-        return Err(Box::new(stuck(was, would)));
-    }
+    let off = taken_off(ctx, swapping, (was, would), account).await?;
+    let (was, held, over) = (&off.was, &off.held, &off.over);
     let aside = &keeping(ctx, (was, would), held, (stack, over), stamp).await?;
     // From here the containers are off, so nothing may leave by `?`: an error now would
     // report a refusal about a machine that is neither version. The judgement above has
@@ -222,6 +215,48 @@ async fn moved(
     }
     account.restored = Some(restored);
     Ok(Swapped::Back(out))
+}
+
+/// The version an update replaces, once nothing of it runs.
+struct TakenOff {
+    /// It, with each mount its files came along into.
+    was: Installed,
+    /// The register that holds it so.
+    held: Register,
+    /// What the stack runs itself that stopped for it.
+    over: GivenUp,
+}
+
+/// `was` with its containers off, once what its services keep in volumes nobody named came along
+/// into what `would` mounts, as `account` says.
+///
+/// # Errors
+///
+/// Where the files could not come along, or its containers would not come off: nothing else has
+/// been touched then, and what was stopped for it runs again.
+async fn taken_off(
+    ctx: &Ctx,
+    swapping: &Swapping<'_>,
+    (was, would): (&Installed, &Installed),
+    account: &mut Update,
+) -> Result<TakenOff, Box<Problem>> {
+    let (held, stack) = (swapping.held, swapping.stack);
+    let over = given_up(ctx, stack, (was, swapping.returning)).await?;
+    let along = &mut account.carried_over;
+    let brought =
+        super::super::bringing_along::brought(ctx, (was, would), (held, stack), along).await;
+    let refused = match brought {
+        Ok((was, held, staying)) => {
+            if proving::removed(ctx, &was, (stack, &staying)).await {
+                return Ok(TakenOff { was, held, over });
+            }
+            Box::new(stuck(&was, would))
+        }
+        Err(refused) => refused,
+    };
+    aside::dropped(ctx, &was.plugin);
+    given_again(ctx, &over).await;
+    Err(refused)
 }
 
 /// Whether putting `was`, the version an update replaces, back takes `change` away: one

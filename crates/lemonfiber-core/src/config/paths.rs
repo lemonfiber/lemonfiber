@@ -118,6 +118,10 @@ pub(crate) const OUTBOX: &str = "outbox.json";
 pub(crate) const HALTED: &str = "halted.json";
 /// How many connections the last wiring of the stack left to be made.
 pub(crate) const UNCONNECTED: &str = "unconnected.json";
+/// Which volume without a name held which service's files.
+pub(crate) const NAMELESS_VOLUMES: &str = "nameless-volumes.json";
+/// What the last start left out, or left as it was.
+pub(crate) const LEFT_OUT: &str = "left-out.json";
 /// The public halves of the keys a phone proves the operator with.
 pub const DEVICE_KEYS: &str = "device-keys.json";
 /// The authenticator metadata the operator imported, as it was downloaded.

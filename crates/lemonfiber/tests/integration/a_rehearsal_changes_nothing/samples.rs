@@ -372,6 +372,7 @@ fn over_what_this_machine_keeps() -> Vec<(&'static str, Command)> {
                 confirm: true,
                 agreement: None,
                 waiting: Waiting::Never,
+                leaves_volumes: false,
             }),
         ),
         (

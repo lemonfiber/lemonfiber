@@ -99,6 +99,7 @@ pub fn live_reaching(target: &lemonfiber_ports::docker::Target) -> Seams {
         images: Arc::new(Daemon::reaching(target.clone())),
         networks: Arc::new(Daemon::reaching(target.clone())),
         engine_volumes: Arc::new(Daemon::reaching(target.clone())),
+        trees: Arc::new(Daemon::reaching(target.clone())),
         // The third seam built from the one resolved target, and the reason it is
         // built from it rather than from this machine's defaults is the whole of what
         // it is for: a pre-flight that asked the laptop whether the server has a

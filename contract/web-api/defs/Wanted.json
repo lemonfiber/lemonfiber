@@ -74,6 +74,47 @@
       ]
     },
     {
+      "description": "Its files, which could not be copied out of a volume nobody named.",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "files"
+        },
+        "remedy": {
+          "description": "What to do about it.",
+          "type": "string"
+        },
+        "why": {
+          "description": "Why not.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "why",
+        "remedy"
+      ]
+    },
+    {
+      "description": "A service that runs inside its network and was refused a change.",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "within"
+        },
+        "service": {
+          "description": "That service.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "service"
+      ]
+    },
+    {
       "description": "The service of its plugin it runs beside, which is held back itself: the one it is\ndeclared `with`, or the first of those naming it in `joins`.",
       "type": "object",
       "properties": {

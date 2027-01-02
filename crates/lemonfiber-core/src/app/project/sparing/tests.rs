@@ -1,0 +1,104 @@
+use lemonfiber_fixtures::scratch::Scratch;
+use lemonfiber_manifest::container::Mount;
+
+use super::{marked, noted, standing, told};
+use crate::app::Ctx;
+use crate::test_support::Holds;
+
+/// A machine whose stack is where its layout says.
+fn machine(name: &str) -> Ctx {
+    let dir = Scratch::new(name);
+    let paths = crate::config::paths::Paths::rooted(&dir.join("config"), &dir.join("data"));
+    let mut ctx = crate::test_support::a_context().build();
+    ctx.settings.stack_dir = Some(paths.stack());
+    ctx.stack = crate::test_support::embedded();
+    assert!(std::fs::create_dir_all(paths.config_dir()).is_ok());
+    ctx.settings.env_file = Some(paths.env_file());
+    ctx.archives = Some(crate::archive::Archiving {
+        paths,
+        vault: std::sync::Arc::new(crate::app::fixtures::FakeArchive::roomy()),
+    });
+    Holds::holding(ctx, dir)
+}
+
+/// The directory `name` of the mount tree, made, with `files` in it.
+fn directory(ctx: &Ctx, name: &str, files: &[&str]) -> std::path::PathBuf {
+    let at = super::tree(ctx).join(name);
+    assert!(std::fs::create_dir_all(&at).is_ok());
+    for file in files {
+        assert!(std::fs::write(at.join(file), "a book").is_ok());
+    }
+    at
+}
+
+#[tokio::test]
+async fn a_directory_written_down_is_told_with_whose_it_is_for_as_long_as_it_holds_something() {
+    let ctx = machine("sparing-noted");
+    let library = directory(&ctx, "books/library", &["a.epub"]);
+    let import = directory(&ctx, "books/import", &[]);
+
+    assert!(noted(&ctx, &[library.clone(), import, "/elsewhere".into()]).is_ok());
+    assert!(noted(&ctx, std::slice::from_ref(&library)).is_ok());
+
+    let said = told(&ctx).await.unwrap_or_default();
+    let said: Vec<(&str, &str)> = said
+        .iter()
+        .map(|one| (one.service.as_str(), one.at.as_str()))
+        .collect();
+    assert_eq!(said, [("books", library.display().to_string().as_str())]);
+}
+
+#[test]
+fn a_directory_on_record_that_lies_elsewhere_is_none() {
+    let ctx = machine("sparing-planted");
+    let _ = directory(&ctx, "books", &["a.epub"]);
+    let at = super::kept_at(&ctx).unwrap_or_default();
+    let planted = r#"["books", "../../config", "/etc", "books/../.."]"#;
+    assert!(std::fs::write(at, planted).is_ok());
+
+    assert_eq!(standing(&ctx).ok(), Some(Vec::new()));
+}
+
+#[cfg(unix)]
+#[test]
+fn a_directory_that_is_a_link_is_none() {
+    let ctx = machine("sparing-linked");
+    let theirs = directory(&ctx, "tv/theirs", &["a.epub"]);
+    let own = directory(&ctx, "books", &[]);
+    let linked = own.join("library");
+    assert!(std::os::unix::fs::symlink(theirs, &linked).is_ok());
+
+    assert!(noted(&ctx, &[linked]).is_ok());
+
+    assert_eq!(standing(&ctx).ok(), Some(Vec::new()));
+}
+
+#[test]
+fn a_record_that_cannot_be_read_is_said() {
+    let ctx = machine("sparing-damaged");
+    let _ = directory(&ctx, "books", &[]);
+    let at = super::kept_at(&ctx).unwrap_or_default();
+    assert!(std::fs::write(at, "{").is_ok());
+
+    assert!(standing(&ctx).is_err());
+}
+
+#[test]
+fn a_mount_counts_where_its_manifest_marks_it() {
+    let mut placed = crate::test_support::a_placed("books", &[], None);
+    placed.fields.mount = ["library", "cache"]
+        .map(|from| Mount {
+            from: from.to_owned(),
+            to: format!("/{from}"),
+            ro: false,
+            spared: from == "library",
+        })
+        .to_vec();
+    let version = crate::test_support::an_installed("books", vec![placed]);
+
+    let stack = std::path::Path::new("/srv/stack");
+    assert_eq!(
+        marked(&version, stack),
+        [stack.join("mounts/books/library")]
+    );
+}

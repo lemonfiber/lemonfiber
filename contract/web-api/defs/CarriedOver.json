@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "What an act that takes containers away, or a start, did with the files services kept in\nvolumes nobody named.",
+  "type": "object",
+  "properties": {
+    "adrift": {
+      "description": "Each volume with files no container has, where a directory people put things in is\nempty yet. Whose it was nothing says.",
+      "type": "array",
+      "items": {
+        "$ref": "VolumeAdrift.json"
+      }
+    },
+    "carried": {
+      "description": "Each volume whose files were carried into a directory of the service's own.",
+      "type": "array",
+      "items": {
+        "$ref": "CarriedVolume.json"
+      }
+    },
+    "left": {
+      "description": "Each volume whose files stay in it, as the operator said, with a directory they can be\ncopied to.",
+      "type": "array",
+      "items": {
+        "$ref": "VolumeOutside.json"
+      }
+    },
+    "left_out": {
+      "description": "Each service a start did not start, or left running without its change, and what it\nwaits for.",
+      "type": "array",
+      "items": {
+        "$ref": "ServiceLeftOut.json"
+      }
+    },
+    "lost": {
+      "description": "Each volume on record that the engine keeps no longer.",
+      "type": "array",
+      "items": {
+        "$ref": "VolumeOutside.json"
+      }
+    },
+    "outside": {
+      "description": "Each volume whose files were not carried over because their place holds others.",
+      "type": "array",
+      "items": {
+        "$ref": "VolumeOutside.json"
+      }
+    },
+    "unasked": {
+      "description": "Whether the engine could not be reached to say which volumes there are.",
+      "type": "boolean"
+    },
+    "uncarried": {
+      "description": "Each service whose files could not be carried over, left as it was.",
+      "type": "array",
+      "items": {
+        "$ref": "UncarriedService.json"
+      }
+    }
+  }
+}

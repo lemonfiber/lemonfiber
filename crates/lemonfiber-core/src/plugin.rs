@@ -95,8 +95,8 @@ pub use claimed::{
 pub use conforming::{CaseVerdict, Conformed, Judged, conformed};
 pub use container::{Holding, Reading, Variable, profile};
 pub(crate) use container::{
-    holding, is_a_plugins, own_secret, reaches_host, secrets_file, services_of, unit, user_of,
-    variables,
+    holding, is_a_plugins, own_secret, reaches_host, secrets_file, services_of, sound, unit,
+    user_of, variables,
 };
 pub use declared::{Declaration, Secret, Stopped, Stopping};
 pub use fronting::{

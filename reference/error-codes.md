@@ -269,6 +269,7 @@ that it is a fault of the stack.
 | `GONE-2` | `ANOTHER_READING` | error | 1 | 400 | 0.13.0 | Raised when an agreement names a reading of this machine that is not the one standing now. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `GONE-3` | `NOT_BACKED_UP` | error | 1 | 500 | 0.14.0 | Raised when the backup a destructive removal takes first could not be taken. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `GONE-4` | `NOT_MARKED` | error | 1 | 500 | 0.20.0 | Raised when the backup a removal took could not be marked as the one a new install keeps. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `GONE-5` | `SERVICES_KEEP_FILES` | error | 1 | 409 | 0.20.0 | Raised where a removal would take away containers whose services keep files in volumes nobody named, and those files could not be carried over first. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `HANDOFF` — pointing somebody's device at the stack
 
@@ -530,6 +531,7 @@ that it is a fault of the stack.
 | `PLUGIN-56` | `KEY_FOR_UNDECLARED` | error | 1 | 400 | 0.19.2 | Raised when a key is named for a service the plugin does not declare. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `PLUGIN-57` | `GRANT_WAITING` | warning | 1 | 409 | 0.20.0 | Raised where a credential of the operator's that the core hands a capability's filler waits for a grant before it is handed to a third-party plugin's service. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `PLUGIN-60` | `OUTSIDE_ITS_CONTRACT` | error | 1 | 500 | 0.20.0 | Raised where a plugin is asked nothing of a capability, since it answered outside that contract. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `PLUGIN-61` | `FILES_NOT_CARRIED` | error | 1 | 409 | 0.20.0 | Raised where the files of a service could not come along before its container goes. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `PROC` — the program underneath
 
@@ -793,6 +795,7 @@ that it is a fault of the stack.
 | `STACK-26` | `LEFT_BEHIND` | error | 1 | 409 | 0.20.0 | Raised where a service running in another's network was left in one that is gone. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `STACK-27` | `SERVICE_DOWN` | error | 1 | 409 | 0.20.0 | Raised where a service keeps restarting, or failed and is not running. | A fault of the stack: not working right now, with whoever runs the house told. |
 | `STACK-28` | `SERVICE_UNWELL` | warning | 1 | 409 | 0.20.0 | Raised where a service runs and its own check says it is not working. | A fault of the stack: not working right now, with whoever runs the house told. |
+| `STACK-33` | `SERVICE_LEFT_OUT` | warning | 1 | 409 | 0.20.0 | Raised where a start left a service out, or as it was, since files could not be carried over. | A fault of the stack: not working right now, with whoever runs the house told. |
 
 ## `STORAGE` — the data location
 

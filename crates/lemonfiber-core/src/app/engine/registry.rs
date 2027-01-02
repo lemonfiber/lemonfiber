@@ -36,8 +36,8 @@ use crate::ports::process::{Failure, Output};
 use crate::ports::registry::familiar;
 
 mod once;
+pub(crate) use once::one_off;
 pub use once::{Fetching, GivenUp};
-pub(crate) use once::{fetched, one_off};
 
 /// What the container engine writes before the wait a registry that refused an image for
 /// its rate limit asks for.

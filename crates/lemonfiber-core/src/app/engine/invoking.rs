@@ -26,6 +26,7 @@ pub(crate) async fn started_alone(
     } = Box::pin(compose(ctx, &[], &action, gate::Chooser::Naming)).await?;
     before(ctx, &action, services)?;
     let held = renewal.carried_out(ctx).await?;
+    let command = crate::app::project::without(ctx, &command);
     let started = registry::ran(ctx.narrator.as_ref(), &|| ctx.seams.runner.run(&command)).await;
     let first = super::first::started(ctx, &held, services).await;
     super::first::refused(&first)?;

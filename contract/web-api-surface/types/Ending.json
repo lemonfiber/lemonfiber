@@ -1,6 +1,7 @@
 {
   "fields": {},
   "variants": [
+    "\"left-as-it-was\"",
     "\"not-fetched\"",
     "\"not-reached\"",
     "\"not-started\"",

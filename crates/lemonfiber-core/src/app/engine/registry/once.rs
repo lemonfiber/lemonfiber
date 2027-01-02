@@ -1,5 +1,5 @@
-//! What the core asks the engine to do with one image it names itself, a one-off run or a
-//! volume's copy, asked again where the engine could not fetch that image, as a command is.
+//! What the core asks the engine to do with one image it names itself, a one-off run, asked
+//! again where the engine could not fetch that image, as a command is.
 //!
 //! The engine names no image where it says why it could not fetch the one it was asked for,
 //! so the image the core names is read as the only one the engine named. Only what no
@@ -98,7 +98,7 @@ pub(crate) async fn one_off(
 /// # Errors
 ///
 /// What the last try came to.
-pub(crate) async fn fetched<T, E, Asked>(
+async fn fetched<T, E, Asked>(
     fetching: Option<Fetching<'_>>,
     image: &str,
     asked: impl Fn() -> Asked,

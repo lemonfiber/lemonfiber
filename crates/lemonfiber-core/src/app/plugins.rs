@@ -40,6 +40,7 @@ use super::Ctx;
 // reader has to hold a seam in mind for.
 mod absent;
 pub(crate) mod aside;
+mod bringing_along;
 mod bringing_back;
 pub(crate) mod going_back;
 mod reversing;
@@ -47,6 +48,7 @@ pub(crate) use reversing::{left_behind, still_running};
 use reversing::{uninstalled, unupdated};
 mod demanding;
 mod proving;
+pub(crate) use bringing_along::before_it_comes_off;
 pub(crate) use proving::removed as containers_off;
 // Asking the stack's own checks what they make of the machine, before the writes and
 // again after them.
@@ -175,6 +177,8 @@ pub enum Asked {
         /// The offer this answers, or nothing for the reading. A removal sends nothing
         /// anywhere, so it approves no pair.
         consent: Consent,
+        /// Whether what its services keep in volumes nobody named is left there.
+        leaves_volumes: bool,
     },
     /// Replace an installed plugin with the version at this source, as one operation
     /// that either holds or leaves the version it replaced in place.
@@ -281,14 +285,16 @@ pub(crate) async fn plugins(ctx: &Ctx, action: &Asked) -> Result<Installs, Box<P
         unvetted: crate::overlay::unvetted(ctx).filter(|_| starts),
         guards,
         unproxied: listing::unproxied(ctx),
+        carried_over: ctx.carrying.taken(),
         ..installs
     })
 }
 
 /// What is installed, or what installing, updating or removing one came to.
 async fn asked(ctx: &Ctx, action: &Asked) -> Result<Installs, Box<Problem>> {
-    let installs = Box::pin(acted(ctx, action)).await?;
-    Ok(losing::read(ctx, installs).await)
+    let installs = Box::pin(acted(ctx, action)).await;
+    bringing_along::put_back(ctx).await;
+    Ok(losing::read(ctx, installs?).await)
 }
 
 async fn acted(ctx: &Ctx, action: &Asked) -> Result<Installs, Box<Problem>> {
@@ -313,8 +319,13 @@ async fn acted(ctx: &Ctx, action: &Asked) -> Result<Installs, Box<Problem>> {
             ))
             .await
         }
-        Asked::Remove { plugin, consent } => {
-            Box::pin(holding::removed(ctx, held, plugin, consent)).await
+        Asked::Remove {
+            plugin,
+            consent,
+            leaves_volumes,
+        } => {
+            let agreed = (consent, *leaves_volumes);
+            Box::pin(holding::removed(ctx, held, plugin, agreed)).await
         }
         Asked::Prove { plugin, consent } => {
             Box::pin(reproving::prove(ctx, held, plugin, consent)).await

@@ -82,20 +82,6 @@ fn a_lifecycle_report_names_the_command_the_drops_and_the_edits_it_kept() {
 }
 
 #[test]
-fn a_start_that_leaves_the_pass_service_out_says_why() {
-    let report = LifecycleReport {
-        status: Some(0),
-        passing: Some("no image of lemonfiber 0.0.0 is published".to_owned()),
-        ..a_lifecycle("up", a_plan("media", Vec::new()))
-    };
-    let text = lifecycle(&report).text();
-    assert!(
-        text.contains("left out: pass — no image of lemonfiber 0.0.0 is published"),
-        "{text}"
-    );
-}
-
-#[test]
 fn a_start_writing_a_service_without_its_render_devices_says_it_runs_without_hardware_transcoding()
 {
     let report = LifecycleReport {
@@ -110,27 +96,6 @@ fn a_start_writing_a_service_without_its_render_devices_says_it_runs_without_har
     assert!(
         text.contains("jellyfin runs without hardware transcoding")
             && text.contains("not asked: the engine's host was not asked its render group"),
-        "{text}"
-    );
-}
-
-#[test]
-fn a_start_that_holds_a_fenced_or_egressed_service_back_says_why_and_what_was_not_asked() {
-    let report = LifecycleReport {
-        status: Some(0),
-        fencing: Some("the engine's host answered no address that can be read".to_owned()),
-        unfenced: vec![
-            "flaresolverr is fenced, and the addresses of the engine's host are not known"
-                .to_owned(),
-        ],
-        unegressed: vec!["seerr declares egress, and no image is pinned".to_owned()],
-        ..a_lifecycle("up", a_plan("media", Vec::new()))
-    };
-    let text = lifecycle(&report).text();
-    assert!(
-        text.contains("left out: flaresolverr is fenced, and the addresses")
-            && text.contains("left out: seerr declares egress")
-            && text.contains("not asked: the engine's host answered no address"),
         "{text}"
     );
 }
@@ -507,6 +472,7 @@ fn every_service_state_reads_as_a_word_and_a_failure_carries_its_code() {
 #[test]
 fn a_status_report_leads_with_the_condition() {
     let report = StatusReport {
+        left_out: Vec::new(),
         forms: vec!["media".to_owned()],
         active_forms: Vec::new(),
         filtered: Vec::new(),
@@ -583,6 +549,7 @@ fn a_description_cannot_take_over_the_screen_or_forge_a_row() {
 #[test]
 fn a_container_the_stack_never_declared_is_shown_with_an_unknown_description() {
     let report = StatusReport {
+        left_out: Vec::new(),
         forms: Vec::new(),
         active_forms: Vec::new(),
         filtered: Vec::new(),
@@ -622,6 +589,7 @@ fn a_container_the_stack_never_declared_is_shown_with_an_unknown_description() {
 #[test]
 fn a_stranger_that_failed_is_worded_without_an_exit_code_to_quote() {
     let report = StatusReport {
+        left_out: Vec::new(),
         forms: Vec::new(),
         active_forms: Vec::new(),
         filtered: Vec::new(),
@@ -654,6 +622,7 @@ fn a_stranger_that_failed_is_worded_without_an_exit_code_to_quote() {
 #[test]
 fn a_stack_with_nothing_strange_running_says_nothing_about_strangers() {
     let report = StatusReport {
+        left_out: Vec::new(),
         forms: Vec::new(),
         active_forms: Vec::new(),
         filtered: Vec::new(),
@@ -707,34 +676,8 @@ fn a_reset_that_could_not_claim_a_part_back_says_so_and_what_it_left_running() {
     );
 }
 
+mod leaving;
 mod watching;
-
-#[test]
-fn a_start_that_leaves_forms_out_says_what_lemonfiber_goes_by() {
-    let mut report = a_lifecycle("up", a_plan("media", Vec::new()));
-    report.narrowed = Some("lemonfiber now only looks after library".to_owned());
-
-    let text = lifecycle(&report).text();
-
-    assert!(
-        text.contains("lemonfiber now only looks after library"),
-        "{text}"
-    );
-}
-
-#[test]
-fn a_service_left_outside_its_fence_is_named_with_what_puts_it_behind() {
-    let mut report = a_lifecycle("up", a_plan("media", Vec::new()));
-    assert!(!lifecycle(&report).text().contains("outside their fence"));
-    report.outside_fence = vec!["jellyfin".to_owned(), "seerr".to_owned()];
-
-    let text = lifecycle(&report).text();
-
-    assert!(
-        text.contains("running outside their fence, as they did before it: jellyfin, seerr."),
-        "{text}"
-    );
-}
 
 #[test]
 fn a_container_created_again_is_named_with_why_and_what_stays() {

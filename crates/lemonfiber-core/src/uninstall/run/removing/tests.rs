@@ -73,7 +73,7 @@ async fn a_stop_with_a_run_going_stops_the_stack_and_names_the_run() {
             "{ran:?}"
         );
         assert!(
-            stopped.as_ref().is_ok_and(|(removal, still_going)| {
+            stopped.as_ref().is_ok_and(|(removal, still_going, _)| {
                 matches!(removal, Removal::Complete { .. })
                     && *still_going
                         == [StillGoing {
@@ -235,7 +235,7 @@ async fn a_stop_that_did_not_work_names_what_still_runs() {
     let stopped = remove(&ctx, Tier::Stop, &holding(Vec::new()), Waiting::Never).await;
 
     assert!(
-        stopped.as_ref().is_ok_and(|(removal, _)| matches!(
+        stopped.as_ref().is_ok_and(|(removal, _, _)| matches!(
             removal,
             Removal::Partial { left, .. }
                 if left.iter().any(|one| one.why.contains("still running: jellyfin"))

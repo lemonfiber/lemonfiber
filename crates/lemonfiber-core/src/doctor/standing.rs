@@ -22,12 +22,15 @@ const AGAIN: Duration = Duration::from_secs(1);
 /// How many times they are looked at again.
 const LOOKS: usize = 6;
 
-/// Whether each service stays up, and whether the disk they keep their own files on has room
-/// for one to start again.
-pub(crate) fn on_their_feet(ctx: &Ctx) -> [Box<dyn Check>; 2] {
+/// Whether each service stays up, whether the disk they keep their own files on has room for
+/// one to start again, which volumes no container has where their files may lie in one, and
+/// which hold files a service uses no more.
+pub(crate) fn on_their_feet(ctx: &Ctx) -> [Box<dyn Check>; 4] {
     [
         Box::new(StandingCheck::new(ctx.clone())),
         Box::new(super::services_room::ServicesRoomCheck::new(ctx.clone())),
+        Box::new(super::adrift::AdriftCheck::new(ctx.clone())),
+        Box::new(super::kept_apart::KeptApartCheck::new(ctx.clone())),
     ]
 }
 

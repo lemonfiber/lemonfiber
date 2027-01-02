@@ -142,24 +142,27 @@ const CONNECTS_WITHIN: &str = "5";
 
 /// The `WireGuard` peer, on this machine's own network, taken down where it is dropped.
 /// It is not debugged, since it holds the key it minted for the guard.
-struct Peer {
+pub(super) struct Peer {
     /// Its public key.
-    key: String,
+    pub(super) key: String,
     /// Where the guard dials it: this machine's address on the engine's default bridge,
     /// which the guard's container reaches, and the port it listens on.
-    endpoint: String,
+    pub(super) endpoint: String,
     /// The private key it minted for the guard.
-    minted: String,
+    pub(super) minted: String,
 }
 
 impl Peer {
+    /// The guard's address in the tunnel.
+    pub(super) const GUARD: &str = GUARD_ADDRESS;
+
     /// The peer started and brought up.
     ///
     /// # Errors
     ///
     /// Where this machine has no address on the engine's default bridge, or a step does
     /// not succeed.
-    fn started() -> Result<Self, String> {
+    pub(super) fn started() -> Result<Self, String> {
         let host = bridged().ok_or("this machine has no address on the default bridge")?;
         docker(&[
             "run",

@@ -51,6 +51,7 @@ fn asked(ran: Option<Ran>) -> Installs {
         unsettled: Vec::new(),
         watched: None,
         unproxied: false,
+        carried_over: lemonfiber_core::model::CarriedOver::default(),
     }
 }
 

@@ -226,6 +226,10 @@ pub struct Report {
     /// or would lose on a reading, or why it kept one back. Absent where it lost none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub watched: Option<String>,
+    /// What was done with the files services kept in volumes nobody named, and each service the
+    /// run left as it was or did not start for that. Absent where there were none.
+    #[serde(default, skip_serializing_if = "crate::model::CarriedOver::is_empty")]
+    pub carried_over: crate::model::CarriedOver,
     /// Where the container engine keeps what the run pulled, as read before the pull:
     /// nothing for a run that pulled nothing.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -289,6 +293,7 @@ impl Report {
             guards: Vec::new(),
             unsettled: Vec::new(),
             watched: None,
+            carried_over: crate::model::CarriedOver::default(),
             pulled_into: None,
             first: crate::model::FirstStart::default(),
         }
@@ -401,6 +406,7 @@ pub(crate) async fn update(ctx: &Ctx, asked: Asked) -> Result<Report, Box<Proble
         guards,
         unsettled,
         watched,
+        carried_over: ctx.carrying.taken(),
         ..report
     })
 }

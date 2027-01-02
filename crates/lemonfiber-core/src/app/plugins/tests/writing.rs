@@ -552,6 +552,7 @@ fn a_mount_source_reached_through_a_link_refuses_its_document() {
         from: "Caddyfile".to_owned(),
         to: "/etc/caddy/Caddyfile".to_owned(),
         ro: true,
+        spared: false,
     }];
     let plugin = crate::test_support::an_installed("kiosk", vec![placed]);
     let tree = stack.join("mounts").join("kiosk");

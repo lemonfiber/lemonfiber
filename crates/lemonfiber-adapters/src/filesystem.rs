@@ -387,7 +387,5 @@ fn volume_of(at: &Path, meta: &std::fs::Metadata) -> Option<u64> {
 
 mod confined;
 
-pub(crate) use confined::{UNPACKED_AT_MOST, unpacked};
-
 #[cfg(test)]
 mod tests;

@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use lemonfiber_fixtures::http::Fake;
-use lemonfiber_fixtures::support::{Keyed, Recording, refused as engine_refused, spoke};
+use lemonfiber_fixtures::support::{Keyed, Recording, Reporting, refused as engine_refused, spoke};
 
 use super::{Asked, plugins};
 use crate::app::Ctx;
@@ -13,6 +13,7 @@ use crate::config::paths::PLUGINS;
 use crate::journal::Change;
 use crate::plugin::Installs;
 use crate::plugin::Verdict;
+use crate::ports::docker::{Health, Lifecycle};
 use crate::ports::http::Http;
 use crate::test_support::unguarded_stack;
 use crate::test_support::{a_context, a_password, env_at};
@@ -137,6 +138,11 @@ action = "Open Kiosk and create the administrator account"
 why    = "Until somebody does, the first caller on the household network becomes it."
 "#;
 
+/// An engine that answers, and runs no container.
+fn holding_nothing() -> Arc<Reporting> {
+    Arc::new(Reporting::holding(&[], Lifecycle::Exited, Health::None))
+}
+
 /// A context whose settings point at a scratch configuration directory, with a
 /// stack directory beside it for the install to write its wiring into, over a stack no
 /// guard moves in.
@@ -148,6 +154,7 @@ pub(super) fn ctx(name: &str) -> Ctx {
     let env_file = env_at(name, &a_password());
     let stack = env_file.with_file_name("data").join("stack");
     a_context()
+        .engine(holding_nothing())
         .over(unguarded_stack())
         .settings(crate::config::Settings {
             env_file: Some(env_file.to_path_buf()),
@@ -173,6 +180,7 @@ pub(super) fn proving(
     let stack = env_file.with_file_name("data").join("stack");
     a_context()
         .runner(runner)
+        .engine(holding_nothing())
         .over(unguarded_stack())
         .settings(crate::config::Settings {
             env_file: Some(env_file.to_path_buf()),
@@ -323,7 +331,15 @@ pub(super) async fn answered(
             source,
             consent,
         },
-        Asked::Remove { plugin, .. } => Asked::Remove { plugin, consent },
+        Asked::Remove {
+            plugin,
+            leaves_volumes,
+            ..
+        } => Asked::Remove {
+            plugin,
+            consent,
+            leaves_volumes,
+        },
         Asked::Update {
             plugin,
             source,
@@ -439,6 +455,7 @@ async fn removing(ctx: &Ctx, plugin: &str) -> Result<Installs, Box<crate::error:
         Asked::Remove {
             plugin: plugin.to_owned(),
             consent: super::Consent::default(),
+            leaves_volumes: false,
         },
     )
     .await
@@ -448,7 +465,7 @@ async fn removing(ctx: &Ctx, plugin: &str) -> Result<Installs, Box<crate::error:
 fn removal(
     outcome: Result<Installs, Box<crate::error::Problem>>,
 ) -> Option<crate::plugin::Removal> {
-    report(outcome).and_then(|one| one.removal)
+    report(outcome).and_then(|one| one.removal).map(|one| *one)
 }
 
 /// What the reading came to.
@@ -603,6 +620,7 @@ async fn undo(
 
 mod awaiting;
 mod behind;
+mod bringing;
 mod browsing;
 mod building;
 mod cataloguing;

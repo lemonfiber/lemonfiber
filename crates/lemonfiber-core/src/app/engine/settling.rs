@@ -102,8 +102,9 @@ async fn settle(
     }
 }
 
-/// What every service in `profiles` is doing now, as [`started_here`] leaves them for a start
-/// that `addressed` some by name, with what is read `beside` the manifest.
+/// What every service in `profiles` is doing now, but each the start left out, as
+/// [`started_here`] leaves them for a start that `addressed` some by name, with what is read
+/// `beside` the manifest.
 ///
 /// # Errors
 ///
@@ -121,7 +122,8 @@ pub(super) async fn surveyed(
         .list(&ctx.settings.project)
         .await
         .map_err(|err| Box::new(err.problem()))?;
-    Ok(started_here(
+    let left_out = ctx.carrying.absent();
+    let mut services = started_here(
         survey_beside(
             manifest,
             beside,
@@ -131,7 +133,9 @@ pub(super) async fn surveyed(
             ctx.settings.supported(),
         ),
         (addressed, held, &beside.replaced),
-    ))
+    );
+    services.retain(|service| !left_out.contains(&service.id));
+    Ok(services)
 }
 
 /// `services` without each of `replaced`, which a choice of filler took out of its form, but

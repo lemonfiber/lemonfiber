@@ -60,6 +60,31 @@ impl Coded {
     }
 }
 
+/// What a removal does with what a service keeps in Docker volumes without a name.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Deserialize)]
+#[serde(from = "bool")]
+pub enum Volumes {
+    /// Copied to a directory of the service's own first.
+    #[default]
+    CopiedOut,
+    /// Left there, where only Docker lists them.
+    Left,
+}
+
+impl From<bool> for Volumes {
+    fn from(asked: bool) -> Self {
+        if asked { Self::Left } else { Self::CopiedOut }
+    }
+}
+
+impl Volumes {
+    /// Whether it is left in them.
+    #[must_use]
+    pub const fn is_left(self) -> bool {
+        matches!(self, Self::Left)
+    }
+}
+
 /// Whether a device of whoever is given a new way in is lost.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Deserialize)]
 #[serde(from = "bool")]

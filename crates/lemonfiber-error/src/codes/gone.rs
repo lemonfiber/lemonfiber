@@ -46,4 +46,17 @@ codes! {
         remedy: "Make the directory the backups lie in writable, then ask for the removal again.",
         household: fault,
     }
+    /// Raised where a removal would take away containers whose services keep files in volumes
+    /// nobody named, and those files could not be carried over first.
+    SERVICES_KEEP_FILES = "GONE-5" {
+        severity: Error,
+        status: 409,
+        since: "0.20.0",
+        meaning: "A service keeps files in a Docker volume without a name, which only its \
+            container points to. They could not be copied to a directory of the service's own, \
+            so nothing was removed. The message names the service and the reason.",
+        remedy: "Do what the message says, then ask for the removal again, or ask for one that \
+            leaves the files in the volume.",
+        household: fault,
+    }
 }

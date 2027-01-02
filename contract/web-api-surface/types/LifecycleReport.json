@@ -6,6 +6,12 @@
       ],
       "required": true
     },
+    "carried_over": {
+      "type": [
+        "ref:CarriedOver"
+      ],
+      "required": false
+    },
     "claimed": {
       "type": [
         "array[ref:Wiring]"

@@ -1240,6 +1240,7 @@
       "properties": {
         "from": {"description": "The relative path inside the mount tree.", "type": "string"},
         "ro": {"description": "Whether it is mounted read-only.", "type": "boolean", "default": false},
+        "spared": {"description": "Whether what people put into the service lies there, rather than the service's own\nstate: no undo, update that fails, or removal of the plugin takes or replaces it.", "type": "boolean"},
         "to": {"description": "The absolute path inside the container.", "type": "string"}
       },
       "additionalProperties": false,

@@ -5,6 +5,7 @@
 
 mod alongside;
 pub(crate) mod behind;
+mod carrying;
 mod coming;
 mod converging;
 mod copying;
@@ -12,6 +13,7 @@ mod fencing;
 mod giving;
 mod handing;
 mod host;
+pub(crate) mod left_out;
 mod linking;
 mod mounting;
 mod moving;
@@ -26,6 +28,7 @@ mod rendering;
 mod retiring;
 mod secrets;
 mod sourcing;
+pub(crate) mod sparing;
 mod stranding;
 mod sweeping;
 
@@ -49,17 +52,23 @@ use crate::topology::Topology;
 use crate::wiring::Chosen;
 
 pub(crate) use alongside::{activating, alongside, fence_beside};
+pub use carrying::Carrying;
+pub(crate) use carrying::{
+    Mounting, adrift, carried_over, homes, into_their_trees, keeping, left, mounted, operators,
+    told, unrecorded,
+};
 use coming::awaited;
 pub(crate) use coming::coming;
 pub(crate) use converging::{
-    Act, created_anew, fetched_ahead, images_of, let_go, loose, outdated, overlays, renewed,
-    restarted_by, running_with_insiders, with_running_insiders,
+    Act, created_anew, fetched_ahead, images_of, insiders_carried, let_go, loose, outdated,
+    overlays, renewed, restarted_by, running_with_insiders, with_running_insiders, without,
 };
 pub(crate) use copying::{Copies, pending as copies};
 #[cfg(test)]
 pub(crate) use fencing::{ASKED as FENCE_ASKED, PROBED as FENCE_PROBED};
 pub(crate) use fencing::{asked_inside, gateway, shown as fences_shown};
 pub(crate) use giving::{given, operated};
+pub(crate) use handing::aimed;
 pub(crate) use host::{Asked, asked as host_asked, listening as listener_readied};
 pub(crate) use linking::unlinked;
 pub(crate) use moving::{beneath as moved_beneath, moved};

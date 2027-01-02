@@ -194,8 +194,11 @@ pub(super) fn lifecycle(report: &LifecycleReport) -> ExitCode {
                 .exit(),
         );
     }
-    let whole =
-        report.first.unstopped.is_empty() && report.unsettled.is_empty() && report.down.is_empty();
+    let whole = report.first.unstopped.is_empty()
+        && report.unsettled.is_empty()
+        && report.down.is_empty()
+        && report.carried_over.left_out.is_empty()
+        && report.carried_over.uncarried.is_empty();
     if report.rehearsed || (report.status == Some(0) && whole) {
         return ExitCode::SUCCESS;
     }

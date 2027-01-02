@@ -2,9 +2,9 @@ use std::fs::{File, OpenOptions};
 use std::path::PathBuf;
 
 use super::{
-    OWNER_DIRECTORY, OWNER_FILE, PERMISSION_BITS, SHARED_FILE, changed, directory, numbered, owned,
-    owner_only, plain_files, private_directory, same_file, set_mode, set_mode_at, sync_directory,
-    unfollowed_unwaiting, volume, write_owner_only,
+    OWNER_DIRECTORY, OWNER_FILE, PERMISSION_BITS, SHARED_FILE, changed, directory, is_mount_point,
+    numbered, owned, owner_only, plain_files, private_directory, same_file, set_mode, set_mode_at,
+    sync_directory, unfollowed_unwaiting, volume, write_owner_only,
 };
 use crate::scratch::Scratch;
 
@@ -425,4 +425,24 @@ fn a_link_at_the_staging_name_is_never_created_through() {
         !nowhere.exists(),
         "a dangling link made nothing where it pointed"
     );
+}
+
+#[test]
+fn a_directory_something_is_mounted_at_is_told_from_one_of_its_volume() {
+    let dir = Scratch::new("mounted");
+
+    assert!(!is_mount_point(dir.path()));
+    assert!(!is_mount_point(&dir.path().join("nothing")));
+    assert_eq!(is_mount_point(std::path::Path::new("/dev")), cfg!(unix));
+}
+
+#[test]
+fn flushing_every_disk_leaves_what_was_written() {
+    let dir = Scratch::new("flushed");
+    let file = dir.path().join("rows");
+    assert!(std::fs::write(&file, "rows").is_ok());
+
+    super::sync_everything();
+
+    assert_eq!(std::fs::read_to_string(&file).ok().as_deref(), Some("rows"));
 }

@@ -7,6 +7,10 @@
       "description": "The Compose subcommand that was run.",
       "type": "string"
     },
+    "carried_over": {
+      "description": "What was done with the files services kept in volumes nobody named, before their\ncontainers were taken away. Absent where there were none, and on a rehearsal.",
+      "$ref": "CarriedOver.json"
+    },
     "claimed": {
       "description": "Each claim it asked, as a seed reports one: a part somebody else holds reads as\nrefused and was left running. On a rehearsal, each claim it would ask.",
       "type": "array",

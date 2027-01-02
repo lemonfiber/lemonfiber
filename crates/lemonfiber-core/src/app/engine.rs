@@ -57,6 +57,7 @@ pub(crate) use settling::{fell_short_into, lately, settled_into, stands};
 pub(crate) mod registry;
 mod streaming;
 mod switch;
+mod taking_down;
 mod underneath;
 mod unheld;
 mod unmet;
@@ -159,6 +160,7 @@ fn named(action: &Action) -> Option<Vec<String>> {
         | Action::Stop(named)
         | Action::Remove(named)
         | Action::Create(named)
+        | Action::Renew(named)
         | Action::Restart(named)
         | Action::Pull(named)
             if !named.is_empty() =>
@@ -172,6 +174,7 @@ fn named(action: &Action) -> Option<Vec<String>> {
         | Action::Stop(_)
         | Action::Remove(_)
         | Action::Create(_)
+        | Action::Renew(_)
         | Action::Restart(_)
         | Action::Pull(_)
         | Action::Config => None,
@@ -276,6 +279,7 @@ async fn readied(
         guards,
         installing,
         restarts,
+        carried_over: crate::model::CarriedOver::default(),
         created_again: before_start::created_again(
             ctx,
             action,
@@ -440,15 +444,10 @@ async fn worked(
         .carried_out(ctx)
         .await?
         .installing(&installed.services);
-    let restarting = match action {
-        Action::Restart(_) => Some(recreated::Containers::read(ctx).await),
-        _ => None,
-    };
-    if restarting.is_some() {
-        super::project::created_anew(ctx, &addressed).await?;
-    }
-    let command = &command;
+    let restarting = recreated::restarting(ctx, action, &addressed).await?;
     let working = super::at_work::begun(ctx, action, &addressed);
+    let command = &taking_down::settled(ctx, action, &command).await;
+    report.carried_over = ctx.carrying.taken();
     let ran = registry::ran(ctx.narrator.as_ref(), &|| {
         Box::pin(async move {
             if matches!(action, Action::Pull(_)) || starts(action) {

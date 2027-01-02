@@ -253,6 +253,7 @@ async fn moving(
         guards,
         installing: Vec::new(),
         restarts: Vec::new(),
+        carried_over: crate::model::CarriedOver::default(),
         created_again: crate::app::project::loose(ctx, &addressed, &networking.taken(&sweep)).await,
         swept: networking.swept_with(&sweep),
         left_over: networking.left_over(&sweep),
@@ -290,7 +291,7 @@ async fn moving(
     sweep.taken_away(ctx).await;
     copies.made(ctx).await?;
     let held = renewal.carried_out(ctx).await?.installing(installed);
-    let ran = super::registry::ran(ctx.narrator.as_ref(), &|| ctx.seams.runner.run(&command)).await;
+    let ran = ran(ctx, &command, &mut report).await;
     let started = super::first::ran_or_judged(ctx, ran, Some((&held, &addressed))).await?;
     report.status = started.status;
     report.compose_said = super::failing::said(ctx, &started);
@@ -305,6 +306,18 @@ async fn moving(
     let settling = (&Action::Up, addressed.as_slice(), &held);
     settled_into(ctx, &manifest, &mut report, settling).await?;
     Ok(report)
+}
+
+/// What `command`, the start of a switch, came to, creating no container of a service left out
+/// of it, once `report` says what was carried over and left out before it.
+async fn ran(
+    ctx: &Ctx,
+    command: &[String],
+    report: &mut LifecycleReport,
+) -> Result<crate::ports::process::Output, super::registry::Unrun> {
+    let command = crate::app::project::without(ctx, command);
+    report.carried_over = ctx.carrying.taken();
+    super::registry::ran(ctx.narrator.as_ref(), &|| ctx.seams.runner.run(&command)).await
 }
 
 /// Each service the new closure holds: each in `addressed`, which the switch starts, and

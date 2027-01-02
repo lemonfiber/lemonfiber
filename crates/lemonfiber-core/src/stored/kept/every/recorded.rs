@@ -340,6 +340,22 @@ pub(super) const RECORDED: &[Entry] = &[
         at: Paths::unconnected,
     },
     Entry {
+        accessor: "nameless_volumes",
+        what: "which Docker volume without a name held which service's files",
+        why: "Each such volume with the service that had it and where its files went, since only \
+              the service's container points to it and nothing says whose it was once that is gone.",
+        secret: false,
+        at: Paths::nameless_volumes,
+    },
+    Entry {
+        accessor: "left_out",
+        what: "which services the last start left out or as they were",
+        why: "Each service whose files could not come along, and why, so status and the doctor go \
+              on naming it until a start takes it along.",
+        secret: false,
+        at: Paths::left_out,
+    },
+    Entry {
         accessor: "repairs",
         what: "every repair lemonfiber carried out",
         why: "Each repair and what it came to, the ones that changed nothing included, so a \

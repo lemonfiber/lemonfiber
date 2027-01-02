@@ -10,8 +10,8 @@ use bollard::models::{
     ContainerCreateBody, ContainerSummary, HostConfig, HostConfigLogConfig, Mount, MountType,
 };
 use bollard::query_parameters::{
-    AttachContainerOptionsBuilder, ListContainersOptionsBuilder, RemoveContainerOptionsBuilder,
-    WaitContainerOptions,
+    AttachContainerOptionsBuilder, CreateImageOptionsBuilder, ListContainersOptionsBuilder,
+    RemoveContainerOptionsBuilder, WaitContainerOptions,
 };
 use tokio_stream::StreamExt as _;
 
@@ -54,7 +54,7 @@ pub(super) async fn ran(daemon: &Daemon, run: &Run) -> Result<Ran, Unran> {
             status_code: NOT_HELD,
             ..
         }) if run.pull => {
-            super::volumes::pulled(docker, &run.image)
+            pulled(docker, &run.image)
                 .await
                 .map_err(|error| Unran::Unfetched {
                     reason: wording(&error),
@@ -68,6 +68,18 @@ pub(super) async fn ran(daemon: &Daemon, run: &Run) -> Result<Ran, Unran> {
     let outcome = watched(docker, &id, run).await;
     removed(docker, &id).await;
     outcome
+}
+
+/// Pull `image`, waiting for the engine to finish.
+async fn pulled(docker: &Docker, image: &str) -> Result<(), bollard::errors::Error> {
+    let options = CreateImageOptionsBuilder::default()
+        .from_image(image)
+        .build();
+    let mut progress = docker.create_image(Some(options), None, None);
+    while let Some(step) = progress.next().await {
+        step?;
+    }
+    Ok(())
 }
 
 /// What the engine is asked to create for `run`.

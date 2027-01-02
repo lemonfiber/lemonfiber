@@ -84,6 +84,9 @@ pub struct Service {
     pub service: String,
     /// Each directory of its own there is.
     pub at: Vec<String>,
+    /// Each directory among them people put things in, with what it holds.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub spared: Vec<crate::model::Spared>,
 }
 
 /// A job this machine keeps running for lemonfiber.

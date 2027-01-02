@@ -12,6 +12,12 @@
       ],
       "required": false
     },
+    "spared": {
+      "type": [
+        "boolean"
+      ],
+      "required": false
+    },
     "to": {
       "type": [
         "string"

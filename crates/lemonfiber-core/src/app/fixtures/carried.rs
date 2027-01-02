@@ -63,9 +63,12 @@ fn tree(from: &Path, into: &Path, left_out: &[PathBuf]) {
     let _ = std::fs::create_dir_all(into);
     for entry in std::fs::read_dir(from).into_iter().flatten().flatten() {
         let (at, to) = (entry.path(), into.join(entry.file_name()));
+        if left_out.contains(&at) {
+            continue;
+        }
         if at.is_dir() {
             tree(&at, &to, left_out);
-        } else if !left_out.contains(&at) {
+        } else {
             let _ = std::fs::copy(&at, to);
         }
     }

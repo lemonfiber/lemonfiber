@@ -11,7 +11,7 @@ use crate::settings::before::Returned;
 
 use super::{Left, Noted, Reversal};
 use crate::app::Ctx;
-use crate::app::plugins::{containers_off, still_running};
+use crate::app::plugins::{before_it_comes_off, containers_off, still_running};
 
 /// What becomes of the plugin a reversal leaves without its secrets.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -137,7 +137,17 @@ pub(super) async fn off(
             going.plugin
         ))
         .await;
-    if containers_off(ctx, going, stack).await {
+    if let Err(why) = before_it_comes_off(ctx, going, stack).await {
+        let target = going.plugin.clone();
+        return (
+            None,
+            vec![Left {
+                target,
+                because: why,
+            }],
+        );
+    }
+    if containers_off(ctx, going, (stack, &[])).await {
         (Some(noted(going)), Vec::new())
     } else {
         (None, vec![still_running(&going.plugin)])

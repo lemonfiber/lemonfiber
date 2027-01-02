@@ -43,6 +43,9 @@ Options:
       --wait
           Let anything still coming down finish before the services stop
 
+      --leave-volumes
+          Leave what a service keeps in Docker volumes without a name there, instead of copying it to a directory first. Only Docker lists those volumes afterwards
+
       --stack-dir <PATH>
           Operate a stack directory of your own instead of the built-in one
 

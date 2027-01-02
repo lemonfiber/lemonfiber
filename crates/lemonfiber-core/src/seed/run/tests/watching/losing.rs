@@ -78,6 +78,7 @@ async fn removing_a_plugin_names_its_monitor_before_and_after() {
     let project = lemonfiber_fixtures::scratch::Scratch::new("watcher-removing");
     let (ctx, http, _) = machine(&project);
     let removing = |agreement| Asked::Remove {
+        leaves_volumes: false,
         plugin: SHELF.to_owned(),
         consent: Consent {
             agreement,

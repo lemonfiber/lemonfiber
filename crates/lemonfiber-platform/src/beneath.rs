@@ -145,14 +145,6 @@ fn unread(path: &Path, why: &str) -> Refusal {
     Refusal::Said(format!("{} was not read: {why}", path.display()))
 }
 
-/// The refusal of writing what `names` lead to beneath `root`, saying `why`.
-fn unpacked(root: &Path, names: &[&OsStr], why: &str) -> Refusal {
-    let path = names
-        .iter()
-        .fold(root.to_path_buf(), |at, name| at.join(name));
-    Refusal::Said(format!("{} was not written: {why}", path.display()))
-}
-
 #[cfg(unix)]
 mod unix;
 #[cfg(unix)]

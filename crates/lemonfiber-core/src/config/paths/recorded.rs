@@ -1,9 +1,10 @@
 //! Where what lemonfiber records over time is kept: the record of viewing and the
-//! metrics, each a file a day, the dashboards generated from the stack, and the digest of the key the metrics are read with.
+//! metrics, each a file a day, the dashboards generated from the stack, the digest of the key the
+//! metrics are read with, the volumes nobody named and what the last start left out.
 
 use std::path::PathBuf;
 
-use super::{METRICS_RENDERER, Paths, STACK_LISTENER};
+use super::{LEFT_OUT, METRICS_RENDERER, NAMELESS_VOLUMES, Paths, STACK_LISTENER};
 
 impl Paths {
     /// Where the record of viewing is kept: a file a day, and what the recorder keeps of
@@ -36,5 +37,17 @@ impl Paths {
     #[must_use]
     pub fn stack_listener(&self) -> PathBuf {
         self.config.join(STACK_LISTENER)
+    }
+
+    /// The record of which volume without a name held which service's files, and where they went.
+    #[must_use]
+    pub fn nameless_volumes(&self) -> PathBuf {
+        self.config.join(NAMELESS_VOLUMES)
+    }
+
+    /// The record of what the last start left out, or left as it was.
+    #[must_use]
+    pub fn left_out(&self) -> PathBuf {
+        self.config.join(LEFT_OUT)
     }
 }

@@ -1,5 +1,11 @@
 {
   "fields": {
+    "carried_over": {
+      "type": [
+        "ref:CarriedOver"
+      ],
+      "required": false
+    },
     "manifest": {
       "type": [
         "ref:UninstallManifest"

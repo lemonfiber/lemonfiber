@@ -1,15 +1,11 @@
 //! The operations beneath a directory on Windows, which has no flag that refuses a link
 //! on the way: each step is looked at first and refused where it is a link.
 
-use std::ffi::OsStr;
 use std::fs::File;
 use std::io::{Read as _, Write as _};
 use std::path::Path;
 
-use super::{
-    Kept, Lies, Refusal, ends, staging, steps, unmoved, unpacked, unread, unremoved, unwritten,
-};
-use crate::fs::PERMISSION_BITS;
+use super::{Kept, Lies, Refusal, ends, staging, steps, unmoved, unread, unremoved, unwritten};
 
 /// Make `path` and every directory missing above it, one at a time from `within` down,
 /// each step that is already there looked at first and refused where it is not a
@@ -166,46 +162,6 @@ pub fn removed(path: &Path, within: &Path) -> Result<(), Refusal> {
             std::fs::remove_file(path).map_err(|error| unremoved(path, &error.to_string()))
         }
     }
-}
-
-/// Make the directory `names` lead to beneath `root`, the making [`make`]'s, which looks
-/// at each step first.
-///
-/// # Errors
-///
-/// Where a step is refused as [`make`] refuses one.
-pub fn unpacked_directory(root: &Path, names: &[&OsStr], _mode: u32) -> Result<(), Refusal> {
-    let path = names
-        .iter()
-        .fold(root.to_path_buf(), |at, name| at.join(name));
-    make(&path, root)
-}
-
-/// Make the file `last` in the directory `above` leads to beneath `root`, new, holding
-/// `contents`.
-///
-/// # Errors
-///
-/// Where a step is refused, something already stands at its name, or the write fails.
-pub fn unpacked_file(
-    root: &Path,
-    above: &[&OsStr],
-    last: &OsStr,
-    _mode: u32,
-    contents: &[u8],
-) -> Result<(), Refusal> {
-    let names = [above, &[last]].concat();
-    let names = names.as_slice();
-    unpacked_directory(root, above, PERMISSION_BITS)?;
-    let path = names
-        .iter()
-        .fold(root.to_path_buf(), |at, name| at.join(name));
-    std::fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(&path)
-        .and_then(|mut made| made.write_all(contents))
-        .map_err(|error| unpacked(root, names, &error.to_string()))
 }
 
 /// Nothing: the platform names no root.

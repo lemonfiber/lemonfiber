@@ -115,7 +115,7 @@ pub(crate) use telling::reported;
 /// error: declining is the correct answer to three of the four questions in front of
 /// it, and the report says which.
 pub(crate) async fn at_boot(ctx: &Ctx) -> Result<LifecycleReport, Box<Problem>> {
-    waited(ctx, LOOKS, AGAIN, TRIES, BETWEEN).await
+    Box::pin(waited(ctx, LOOKS, AGAIN, TRIES, BETWEEN)).await
 }
 
 /// `report` less what its start left unsettled, which the run at boot keeps with what it came
@@ -157,12 +157,12 @@ async fn waited(
         return Ok(nothing_started(ENGINE_NEVER_CAME));
     }
 
-    let outcome: Result<_, Box<Problem>> = async {
+    let outcome: Result<_, Box<Problem>> = Box::pin(async {
         let left = halfway::left(ctx, tries, between).await?;
         let services = halfway::services(&left);
         let started = tried(ctx, (&forms, &services), tries, between).await?;
         Ok((started, halfway::said(&left)))
-    }
+    })
     .await;
     kept::acted(ctx).await;
     match outcome {
@@ -509,6 +509,7 @@ pub(crate) fn nothing_started(reason: &str) -> LifecycleReport {
         networks_created: Vec::new(),
         networks_recreated: Vec::new(),
         created_again: Vec::new(),
+        carried_over: crate::model::CarriedOver::default(),
         passing: None,
         unwatched: None,
         left_over: Vec::new(),

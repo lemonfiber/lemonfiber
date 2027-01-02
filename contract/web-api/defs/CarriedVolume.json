@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "A volume whose files were carried over. The volume still holds them too.",
+  "type": "object",
+  "properties": {
+    "aside": {
+      "description": "Where an earlier copy was set aside, where the service went on in the volume after it.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "bytes": {
+      "description": "The bytes they hold.",
+      "type": "integer",
+      "format": "uint64",
+      "minimum": 0
+    },
+    "files": {
+      "description": "How many files there are.",
+      "type": "integer",
+      "format": "uint",
+      "minimum": 0
+    },
+    "links": {
+      "description": "Each link in the volume, which was left out, by its path in it.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "service": {
+      "description": "The service they are of.",
+      "type": "string"
+    },
+    "to": {
+      "description": "The directory they are in now.",
+      "type": "string"
+    },
+    "unread": {
+      "description": "Whether the version that is to run mounts nothing from there, so it does not read them.",
+      "type": "boolean"
+    },
+    "volume": {
+      "description": "The volume, by the engine's name.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "service",
+    "volume",
+    "to",
+    "files",
+    "bytes"
+  ]
+}

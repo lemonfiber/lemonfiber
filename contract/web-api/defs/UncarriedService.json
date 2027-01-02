@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "A service whose files could not be carried over: its container and its volume are as they\nwere.",
+  "type": "object",
+  "properties": {
+    "remedy": {
+      "description": "What to do about it.",
+      "type": "string"
+    },
+    "service": {
+      "description": "The service.",
+      "type": "string"
+    },
+    "why": {
+      "description": "Why its files could not be carried over.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "service",
+    "why",
+    "remedy"
+  ]
+}

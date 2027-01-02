@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use lemonfiber_fixtures::networked::Networked;
 use lemonfiber_fixtures::support::Reporting;
-use lemonfiber_ports::docker::{Health, Lifecycle};
+use lemonfiber_ports::docker::{Engine as _, Health, Lifecycle};
 
 use super::{FENCED, FIRST, digested, endpoint, machine, obeying, of, renewed};
 use crate::model::CreatedAgain;
@@ -235,4 +235,24 @@ async fn nothing_is_named_where_the_engine_does_not_say_which_networks_it_holds(
     let named = super::super::loose(&ctx, &["fence".to_owned()], &[]).await;
 
     assert!(named.is_empty(), "{named:?}");
+}
+
+#[tokio::test]
+async fn a_stopped_one_whose_host_is_no_more_is_unhoused_and_one_running_or_with_its_host_is_not() {
+    for (lifecycle, host, is_unhoused) in [
+        (Lifecycle::Exited, "id-gone", true),
+        (Lifecycle::Exited, "id-fence", false),
+        (Lifecycle::Running, "id-gone", false),
+    ] {
+        let engine = Reporting::holding(&["crawler", "fence"], lifecycle, Health::None)
+            .within("crawler", host);
+        let containers = engine.list("lemonfiber").await.unwrap_or_default();
+        let judged: Vec<&str> = containers
+            .iter()
+            .filter(|one| super::super::severed::unhoused(one, &containers))
+            .map(|one| one.service.as_str())
+            .collect();
+        let expected: &[&str] = if is_unhoused { &["crawler"] } else { &[] };
+        assert_eq!(judged, expected, "{lifecycle:?} in {host}");
+    }
 }

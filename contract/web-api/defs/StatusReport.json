@@ -32,6 +32,13 @@
         "type": "string"
       }
     },
+    "left_out": {
+      "description": "Each service a start did not start, or left as it was without its change, since the\nfiles of one could not be carried over, for as long as that holds.\n\nBeside the services, as what waits is.",
+      "type": "array",
+      "items": {
+        "$ref": "ServiceLeftOut.json"
+      }
+    },
     "low": {
       "description": "Each disk that is low, fullest first: the films', and the one the services keep their\nconfiguration and databases on. One disk holding both is in it once.",
       "type": "array",
