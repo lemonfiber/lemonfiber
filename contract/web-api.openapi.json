@@ -24814,6 +24814,10 @@
       "SparedDirectory": {
         "description": "A directory people put things in, which what takes everything beside it away leaves.",
         "properties": {
+          "aside": {
+            "description": "Whether its files were put aside since others took their place.",
+            "type": "boolean"
+          },
           "at": {
             "description": "Where it is.",
             "type": "string"

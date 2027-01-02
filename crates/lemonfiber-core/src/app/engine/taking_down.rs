@@ -19,8 +19,8 @@ pub(super) async fn settled(ctx: &Ctx, action: &Action, command: &[String]) -> V
 }
 
 /// `command`, which takes every container of the project away, once the files services kept in
-/// volumes nobody named are carried over. Where those of a service could not be, that service
-/// is stopped and keeps its container, and the command answered takes every other away and
+/// volumes nobody named are carried over. Where those of a service could not be, or its version
+/// mounts nothing where they lie, that service is stopped and keeps its container, and the command answered takes every other away and
 /// leaves the networks, which the one that stays is on. Where the engine does not say which
 /// containers there are, the command answered only stops them, and that is noted.
 async fn down(ctx: &Ctx, command: &[String]) -> Vec<String> {
@@ -34,14 +34,24 @@ async fn down(ctx: &Ctx, command: &[String]) -> Vec<String> {
         return words.chain(std::iter::once("stop".to_owned())).collect();
     };
     let mut services: Vec<String> = containers
-        .into_iter()
+        .iter()
         .filter(|one| !one.one_off)
-        .map(|one| one.service)
+        .map(|one| one.service.clone())
         .collect();
     services.sort();
     services.dedup();
     let mounts = |service: &str| crate::app::project::mounted(ctx, service);
-    let over = crate::app::project::carried_over(ctx, (&services, &[]), &mounts).await;
+    let mut over = crate::app::project::carried_over(ctx, (&services, &[]), &mounts).await;
+    let placed = |service: &str| {
+        let theirs = crate::app::project::operators(ctx, service);
+        [crate::app::project::mounted(ctx, service), theirs].concat()
+    };
+    let unplaced = crate::app::project::unplaced(ctx, &services, &containers, &placed).await;
+    let fresh = unplaced
+        .into_iter()
+        .filter(|one| !over.refuses(&one.service));
+    let fresh: Vec<_> = fresh.collect();
+    over.uncarried.extend(fresh);
     let (staying, going): (Vec<String>, Vec<String>) = services
         .into_iter()
         .partition(|service| over.refuses(service));

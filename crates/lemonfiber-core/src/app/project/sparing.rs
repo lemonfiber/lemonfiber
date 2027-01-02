@@ -7,7 +7,7 @@ use std::path::{Component, Path, PathBuf};
 
 use super::super::Ctx;
 use super::carrying::ASIDE;
-use crate::error::Problem;
+use crate::error::{Diagnose as _, Problem};
 use crate::model::Spared;
 use crate::plugin::{Installed, mount_tree};
 use crate::ports::filesystem::Lying;
@@ -49,16 +49,34 @@ pub(crate) fn noted(ctx: &Ctx, directories: &[PathBuf]) -> Result<(), Box<Proble
     crate::app::record::keep(kept_at(ctx).as_deref(), &held)
 }
 
-/// Each directory people put things in that holds something. One reached through a link is none
-/// of them.
+/// Each directory people put things in that holds something, and each that files were put aside
+/// into since others took their place. One reached through a link is none of them.
 ///
 /// # Errors
 ///
-/// As [`places`].
+/// As [`places`] and [`put_aside`].
 pub(crate) fn standing(ctx: &Ctx) -> Result<Vec<PathBuf>, Box<Problem>> {
     let stack = super::directory(ctx).unwrap_or_default();
-    let mut found = places(ctx)?;
+    let mut found = kept(ctx)?;
     found.retain(|at| holds_something(ctx, at, &stack));
+    Ok(found)
+}
+
+/// Each directory people put things in, whatever stands there, and each that files were put
+/// aside into.
+///
+/// # Errors
+///
+/// As [`places`] and [`put_aside`].
+pub(crate) fn kept(ctx: &Ctx) -> Result<Vec<PathBuf>, Box<Problem>> {
+    let mut found = places(ctx)?;
+    let aside = put_aside(ctx).map_err(|reason| {
+        let path = tree(ctx);
+        Box::new(crate::config::store::Failure::Unreadable { path, reason }.problem())
+    })?;
+    found.extend(aside.into_iter().map(|one| one.at));
+    found.sort();
+    found.dedup();
     Ok(found)
 }
 
@@ -127,8 +145,6 @@ pub(crate) async fn told(ctx: &Ctx) -> Result<Vec<Spared>, Box<Problem>> {
     let tree = tree(ctx);
     let mut told = Vec::new();
     for at in standing(ctx)? {
-        let whose = at.strip_prefix(&tree).ok();
-        let service = whose.and_then(|within| within.components().next());
         let (mut files, mut bytes) = (0_usize, 0_u64);
         let walking = ctx.seams.occupancy.beneath(&at).await;
         let unread = walking.is_err();
@@ -140,9 +156,8 @@ pub(crate) async fn told(ctx: &Ctx) -> Result<Vec<Spared>, Box<Problem>> {
             .await;
         }
         told.push(Spared {
-            service: service
-                .map(|name| name.as_os_str().to_string_lossy().into_owned())
-                .unwrap_or_default(),
+            service: whose(&at, &tree),
+            aside: is_aside(&at),
             at: at.display().to_string(),
             files,
             bytes,
@@ -202,7 +217,7 @@ fn is_unseen(at: &Path, stack: &Path) -> bool {
 }
 
 /// Each directory files were put aside into since others took their place: one beside the tree of
-/// a service, and one beside a directory people put things in.
+/// a service, one beside a directory people put things in, and one written down by its own name.
 ///
 /// # Errors
 ///
@@ -211,7 +226,9 @@ pub(crate) fn put_aside(ctx: &Ctx) -> Result<Vec<Aside>, String> {
     let tree = tree(ctx);
     let mut found = aside_in(&tree, None)?;
     for at in places(ctx).map_err(|why| why.summary)? {
-        if let Some((above, name)) = at.parent().zip(at.file_name()) {
+        if is_aside(&at) && at.symlink_metadata().is_ok() {
+            found.push(at);
+        } else if let Some((above, name)) = at.parent().zip(at.file_name()) {
             found.extend(aside_in(above, Some(&name.to_string_lossy()))?);
         }
     }
@@ -220,18 +237,31 @@ pub(crate) fn put_aside(ctx: &Ctx) -> Result<Vec<Aside>, String> {
     Ok(found
         .into_iter()
         .map(|at| Aside {
-            service: put_aside_of(&at, &tree),
+            service: whose(&at, &tree),
             at,
         })
         .collect())
 }
 
-/// The service whose files at `at`, beneath `tree`, were put aside.
-fn put_aside_of(at: &Path, tree: &Path) -> String {
+/// The service whose files those at `at`, beneath `tree`, are.
+fn whose(at: &Path, tree: &Path) -> String {
     let within = at.strip_prefix(tree).unwrap_or(at);
     let first = within.iter().next().unwrap_or_default().to_string_lossy();
-    let service = first.split_once(ASIDE).map(|(service, _)| service);
+    let service = moment_of(&first).map(|(service, _)| service);
     service.unwrap_or(&first).to_owned()
+}
+
+/// `name` as what was put aside was called and when that was, where it says so.
+fn moment_of(name: &str) -> Option<(&str, &str)> {
+    let (before, moment) = name.rsplit_once(ASIDE)?;
+    let is_moment = !moment.is_empty() && moment.bytes().all(|one| one.is_ascii_digit());
+    (is_moment && !before.is_empty()).then_some((before, moment))
+}
+
+/// Whether `at` is called as what was put aside is.
+pub(crate) fn is_aside(at: &Path) -> bool {
+    let name = at.file_name().unwrap_or_default().to_string_lossy();
+    moment_of(&name).is_some()
 }
 
 /// Files of a service that were put aside.
@@ -258,11 +288,7 @@ fn aside_in(directory: &Path, name: Option<&str>) -> Result<Vec<PathBuf>, String
     for entry in entries {
         let entry = entry.map_err(unread)?;
         let called = entry.file_name().to_string_lossy().into_owned();
-        let is_aside = called.rsplit_once(ASIDE).is_some_and(|(before, moment)| {
-            name.map_or(!before.is_empty(), |name| name == before)
-                && !moment.is_empty()
-                && moment.bytes().all(|one| one.is_ascii_digit())
-        });
+        let is_aside = moment_of(&called).is_some_and(|(was, _)| name.is_none_or(|one| one == was));
         if is_aside {
             found.push(entry.path());
         }

@@ -5,7 +5,8 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use lemonfiber_fixtures::heard::Heard;
-use lemonfiber_fixtures::support::{Recording, spoke};
+use lemonfiber_fixtures::support::{Recording, Reporting, spoke};
+use lemonfiber_fixtures::volumed::Volumed;
 
 use super::super::{
     PINNED, REPINNED, answering, document, next, on, source, stack_of, update, updating,
@@ -18,6 +19,7 @@ use crate::app::Ctx;
 use crate::app::plugins::aside;
 use crate::app::plugins::tests::undo;
 use crate::archive::Fault;
+use crate::ports::docker::{Health, Lifecycle};
 
 /// The newer version, which mounts a directory people put things in.
 fn shelving() -> String {
@@ -405,4 +407,173 @@ async fn a_cut_off_update_deletes_nothing_nobody_says_whose_it_is() {
         let is_unread = said.iter().any(|line| line.contains("cannot be read from"));
         assert_eq!(is_unread, mark == Some("unread"), "{name}: {said:?}");
     }
+}
+
+/// A machine whose service kept a book in a volume nobody named, updated to a version whose
+/// image makes none there and that mounts nothing in its place.
+async fn unhoused(name: &str) -> Ctx {
+    let mut ctx = machine(name).await;
+    let volume = Volumed::given(1);
+    let volumes = Volumed::holding(&[(volume.as_str(), &[("Author/one.epub", "one.epub")])]);
+    volumes.had("id-kiosk", &volume, "/library");
+    ctx.seams.engine_volumes = volumes;
+    ctx.seams.trees = lemonfiber_fixtures::handing::Handing::willing();
+    ctx.seams.engine = Arc::new(Reporting::holding(
+        &["kiosk"],
+        Lifecycle::Exited,
+        Health::None,
+    ));
+    assert_eq!(moved_to(&ctx, name, &next()).await, Some(true));
+    ctx.seams.engine_volumes = Volumed::none();
+    identified(ctx)
+}
+
+/// The version that comes back reads the books where its volume was, and the undo says nothing
+/// else.
+#[tokio::test]
+async fn an_undo_gives_the_old_version_the_books_no_version_mounts() {
+    let ctx = unhoused("sparing-unhoused").await;
+    assert!(has(&ctx, &["one.epub"]));
+    assert!(!document(&ctx).contains(":/library"));
+
+    let back = undo(&ctx, last(&ctx)).await;
+
+    assert!(back.is_ok(), "{back:?}");
+    assert_eq!(on(&ctx).await.as_deref(), Some("1.2.0"));
+    let now = document(&ctx);
+    assert!(
+        now.contains(PINNED) && now.contains("library:/library"),
+        "{now}"
+    );
+    assert!(has(&ctx, &["one.epub"]));
+    let said = noted(&back.unwrap_or_default());
+    assert!(
+        !said.iter().any(|why| why.contains("does not read it")),
+        "{said:?}"
+    );
+}
+
+/// What was put aside before stays at an undo, and is named.
+#[tokio::test]
+async fn an_undo_leaves_what_was_put_aside_before() {
+    let ctx = shelf("sparing-aside").await;
+    let earlier = book(&ctx, "one.epub")
+        .parent()
+        .and_then(|at| at.parent())
+        .map(|at| at.with_file_name("library.kept-5"));
+    let earlier = earlier.unwrap_or_default();
+    assert!(std::fs::create_dir_all(&earlier).is_ok());
+    assert!(std::fs::write(earlier.join("old.epub"), "old").is_ok());
+
+    let back = undo(&ctx, last(&ctx)).await.unwrap_or_default();
+
+    assert_eq!(on(&ctx).await.as_deref(), Some("1.2.0"));
+    let old = std::fs::read_to_string(earlier.join("old.epub"));
+    assert_eq!(old.ok().as_deref(), Some("old"));
+    let said = noted(&back);
+    let named = earlier.display().to_string();
+    assert!(
+        said.iter()
+            .any(|why| why.contains(&named) && why.contains("put aside before")),
+        "{said:?}"
+    );
+}
+
+/// Files were carried into the library. Where a version calls it the service's own state, that
+/// holds: it goes back with the version and what came since is kept with the other one. Where
+/// one says people put files there, or none says it, every file stays.
+#[tokio::test]
+async fn a_library_that_was_carried_goes_back_only_where_a_version_calls_it_its_own() {
+    for (name, says, stays) in [
+        ("sparing-carried-state", "state = \"its index\"\n", false),
+        ("sparing-carried-spared", "spared = true\n", true),
+        ("sparing-carried-unsaid", "", true),
+    ] {
+        let ctx = saying(name, says).await;
+        let library = crate::plugin::mount_tree(&stack_of(&ctx), "kiosk").join("library");
+        let noted = crate::app::project::sparing::noted(&ctx, std::slice::from_ref(&library));
+        assert!(noted.is_ok(), "{noted:?}");
+
+        assert!(undo(&ctx, last(&ctx)).await.is_ok(), "{name}");
+        assert_eq!(has(&ctx, &["one.epub"]), stays, "{name}");
+
+        assert!(undo(&ctx, last(&ctx)).await.is_ok(), "{name}");
+        assert!(has(&ctx, &["one.epub"]), "{name}: nothing was deleted");
+    }
+}
+
+/// The newer version mounts a directory nobody says anything of and lets nobody into it, and
+/// does not hold. What it left there is set aside unread, the doctor names it, and it is among
+/// what an uninstall of the configuration leaves, and says so.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_directory_that_lets_nobody_in_outlives_the_update_and_the_configuration() {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    use crate::app::command::Removing;
+    use crate::uninstall::Tier;
+
+    let mode = |at: &std::path::Path, mode| {
+        std::fs::set_permissions(at, std::fs::Permissions::from_mode(mode)).is_ok()
+    };
+    let mut ctx = machine("sparing-unread").await.with_http(answering(503));
+    let (project, library) = (
+        crate::app::plugins::tests::project_of(&ctx),
+        crate::plugin::mount_tree(&stack_of(&ctx), "kiosk").join("library"),
+    );
+    ctx.seams.runner = Arc::new(Recording::answering(Ok(spoke(""))).on("up", move || {
+        if std::fs::read_to_string(&project).is_ok_and(|text| text.contains(REPINNED)) {
+            let _ = std::fs::create_dir_all(&library);
+            let _ = std::fs::write(library.join("index"), NEWER);
+            let _ = mode(&library, 0o000);
+        }
+    }));
+
+    let _ = moved_to(&ctx, "sparing-unread", &mounting("")).await;
+
+    assert_eq!(on(&ctx).await.as_deref(), Some("1.2.0"));
+    let put = crate::app::project::sparing::put_aside(&ctx).unwrap_or_default();
+    let aside: Vec<PathBuf> = put.into_iter().map(|one| one.at).collect();
+    assert_eq!(aside.len(), 1, "{aside:?}");
+    let aside = aside.first().cloned().unwrap_or_default();
+
+    let asked = Removing::surveying(Tier::Configuration);
+    let read = crate::uninstall::run::uninstall(&ctx, asked).await;
+    let standing = crate::app::project::sparing::standing(&ctx);
+    assert_eq!(standing.ok(), Some(vec![aside.clone()]), "{read:?}");
+    let items = read.map(|one| one.manifest.items).unwrap_or_default();
+    let named = items
+        .iter()
+        .find(|one| one.name.contains(&aside.display().to_string()));
+    assert!(named.is_some_and(|one| one.kept.is_some()), "{items:?}");
+    let held = [aside.clone(), aside.join("library")];
+    for at in &held {
+        let _ = mode(at, 0o700);
+    }
+    let mut files = held
+        .iter()
+        .map(|at| std::fs::read_to_string(at.join("index")).ok());
+    assert!(files.any(|one| one.as_deref() == Some(NEWER)), "{held:?}");
+}
+
+/// A directory neither version mounts stays at an undo, and is said not to be read.
+#[tokio::test]
+async fn an_undo_says_which_directory_the_old_version_does_not_read() {
+    let ctx = shelf("sparing-unmounted").await;
+    let other = crate::plugin::mount_tree(&stack_of(&ctx), "kiosk").join("covers");
+    assert!(std::fs::create_dir_all(&other).is_ok());
+    assert!(std::fs::write(other.join("a.jpg"), "a cover").is_ok());
+    let noting = crate::app::project::sparing::noted(&ctx, std::slice::from_ref(&other));
+    assert!(noting.is_ok(), "{noting:?}");
+
+    let back = undo(&ctx, last(&ctx)).await.unwrap_or_default();
+
+    let said = noted(&back);
+    let named = other.display().to_string();
+    let about = said.iter().find(|why| why.contains(&named));
+    assert!(
+        about.is_some_and(|why| why.contains("does not read it")),
+        "{said:?}"
+    );
+    assert!(other.join("a.jpg").exists());
 }

@@ -14,6 +14,7 @@ use crate::model::CarriedOver;
 use crate::ports::docker::Failure;
 use crate::project::entry::MOUNT_TREE;
 
+mod again;
 mod ahead;
 mod found;
 mod leaving;
@@ -22,14 +23,19 @@ mod noting;
 mod one;
 mod recorded;
 mod refusing;
+mod unplaced;
+pub(crate) use again::{living, started_again};
 pub(crate) use ahead::coming_along;
 use found::forgotten;
-pub(crate) use found::{adrift, told, unrecorded};
+pub(crate) use found::{Unseen, adrift, told, unrecorded, unseen};
 pub(crate) use leaving::{homes, into_their_trees, left};
 pub use noting::Carrying;
-use one::{Load, One, Standing, candidates};
+pub(crate) use one::came_along;
+use one::{Load, One};
 use recorded::{Recorded, said};
+pub(crate) use refusing::after;
 use refusing::{Refusal, not};
+pub(crate) use unplaced::unplaced;
 
 /// What an earlier copy the service did not go on in is called, before the moment it was set
 /// aside.

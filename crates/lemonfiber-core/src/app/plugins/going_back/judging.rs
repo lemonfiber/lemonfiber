@@ -81,7 +81,8 @@ pub(super) async fn judged(ctx: &Ctx, change: &Change) -> Result<Judged, Box<Pro
     without.forget(&now.plugin);
     let stack_manifest = super::super::writing::stack_manifest(ctx)?;
     let versions = (&now, &aside.was);
-    let mut would = super::super::bringing_along::with_what_people_put(ctx, versions, &stack)?;
+    let would = super::super::bringing_along::with_what_people_put(ctx, versions, &stack)?;
+    let mut would = super::super::bringing_along::with_what_came_along(ctx, &would, &stack)?;
     let served = crate::seed::run::served(ctx).await;
     super::super::colliding::apart(&would, without.installed())?;
     super::super::forming::declared(&would, &stack_manifest)?;
@@ -106,7 +107,7 @@ pub(super) async fn judged(ctx: &Ctx, change: &Change) -> Result<Judged, Box<Pro
     leaves.extend(kept_in(&mounted, (&now, &would), (&aside, &stack)));
     let mut unsaid = mounted.unsaid.clone();
     unsaid.retain(|at| returning_with(&aside, &stack, at).is_some());
-    leaves.extend(put_there(ctx, (&now, &would), (&aside, &mounted)).await?);
+    leaves.extend(put_there(ctx, (&now, &would), (&aside, &mounted, &stack)).await?);
     account.install.restarts =
         super::super::interrupting::restarts(ctx, &would, Some(&now), &account.install.waiting)
             .await;
@@ -239,7 +240,8 @@ fn kept_in(
 }
 
 /// What is said of each directory of a service of `now` that people put things in: it stays, and
-/// `would` meets it as `now` left it, which is said where the two run another image. Where what
+/// `would` meets it as `now` left it, which is said where the two run another image, or does not
+/// read it, where it mounts it nowhere. Where what
 /// the service keeps of it itself goes back with `aside`, the two may not agree, which is said too.
 ///
 /// # Errors
@@ -248,7 +250,7 @@ fn kept_in(
 async fn put_there(
     ctx: &Ctx,
     (now, would): (&Installed, &Installed),
-    (aside, mounted): (&Aside, &Said),
+    (aside, mounted, stack): (&Aside, &Said, &std::path::Path),
 ) -> Result<Vec<Noted>, Box<Problem>> {
     let mut spared = super::super::bringing_along::left(ctx, now, !ctx.dry_run).await?;
     spared.retain(|one| !mounted.state.contains_key(std::path::Path::new(&one.at)));
@@ -261,41 +263,51 @@ async fn put_there(
         };
         image(now) != image(would)
     };
-    Ok(spared
-        .into_iter()
-        .map(|one| {
-            let unknown = if is_moved(&one.service) {
-                format!(
-                    ". {to} starts on it as {from} left it, and whether it can read all of that \
+    let (aside_before, spared): (Vec<_>, Vec<_>) = spared.into_iter().partition(|one| one.aside);
+    let kept = aside_before.into_iter().map(|one| Noted {
+        because: format!("{} was put aside before, and stays as it is", one.at).into(),
+        target: one.service,
+    });
+    let noted = spared.into_iter().map(|one| {
+        let is_read = would.services.iter().any(|placed| {
+            let own = crate::plugin::mount_tree(stack, &placed.service);
+            let mut mounts = placed.fields.mount.iter();
+            mounts.any(|mount| own.join(&mount.from) == std::path::Path::new(&one.at))
+        });
+        let unknown = if !is_read {
+            format!(". {to} does not read it")
+        } else if is_moved(&one.service) {
+            format!(
+                ". {to} starts on it as {from} left it, and whether it can read all of that \
                      is not known: undo this again where it cannot"
-                )
-            } else {
-                String::new()
-            };
-            let apart = if aside.state.contains_key(&one.service) {
-                format!(
-                    ". What {} itself notes of it goes back to before the update, so something \
+            )
+        } else {
+            String::new()
+        };
+        let apart = if aside.state.contains_key(&one.service) {
+            format!(
+                ". What {} itself notes of it goes back to before the update, so something \
                      replaced there since, a cover for one, may be missing in it until it is set \
                      again",
-                    one.service
-                )
-            } else {
-                String::new()
-            };
-            Noted {
-                because: format!(
-                    "people put what is in {} there, so it stays as it is, what was added since \
+                one.service
+            )
+        } else {
+            String::new()
+        };
+        Noted {
+            because: format!(
+                "people put what is in {} there, so it stays as it is, what was added since \
                      the update included: {} {}, {}{apart}{unknown}",
-                    one.at,
-                    one.files,
-                    if one.files == 1 { "file" } else { "files" },
-                    crate::bytes::humanize(one.bytes)
-                )
-                .into(),
-                target: one.service,
-            }
-        })
-        .collect())
+                one.at,
+                one.files,
+                if one.files == 1 { "file" } else { "files" },
+                crate::bytes::humanize(one.bytes)
+            )
+            .into(),
+            target: one.service,
+        }
+    });
+    Ok(noted.chain(kept).collect())
 }
 
 /// Each service that asks for `capability` once `would` is on in place of `now`: whatever else

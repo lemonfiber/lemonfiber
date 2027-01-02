@@ -54,7 +54,9 @@ fn spared(one: &crate::model::Spared) -> Item {
     Item {
         name: one.at.clone(),
         sort: Sort::Path,
-        what: if one.unread {
+        what: if one.aside {
+            format!("files of {} that were put aside", one.service)
+        } else if one.unread {
             format!(
                 "what people put into {}, which could not be counted",
                 one.service
@@ -63,7 +65,7 @@ fn spared(one: &crate::model::Spared) -> Item {
             format!("what people put into {}: {} files", one.service, one.files)
         },
         bytes: (!one.unread).then_some(one.bytes),
-        kept: Some(PEOPLES.to_owned()),
+        kept: Some(if one.aside { PUT_ASIDE } else { PEOPLES }.to_owned()),
         secret: false,
     }
 }
@@ -206,6 +208,10 @@ fn shared(projects: &[String], ours: &str) -> bool {
 /// Why a directory people put things in is on the list and not going.
 const PEOPLES: &str = "people put what is in it there, so it stays; remove the directory by hand \
                        if nobody wants it any more";
+
+/// Why files that were put aside are on the list and not going.
+const PUT_ASIDE: &str = "others took their place and nobody has looked through them yet, so they \
+                         stay; remove the directory by hand once nothing is missing";
 
 /// Why the backups are on the list and not going.
 const BACKUPS_STAY: &str = "your backups, the one this removal makes among them, are what puts \

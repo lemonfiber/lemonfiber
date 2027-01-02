@@ -11,40 +11,23 @@ use std::path::{Component, Path, PathBuf};
 
 use tar::EntryType;
 
-use super::entries::{Entry, Metered, RAISED, Taken, Tree, is_reserved};
+use super::entries::{Entry, Metered, RAISED, Taken};
 use crate::copying::Meter;
 use crate::ports::docker::TREES;
 
 /// The mode a directory is given to be emptied by the user it is handed to.
 const EMPTIED: u32 = 0o700;
 
-/// Read what a kept archive `from` holds of `trees`, writing nothing, so that all of it is
-/// known to be safe before any of it is handed to the engine. An entry of none of `trees` is
-/// another part's, and is passed over.
+/// Write what a kept archive `from` holds of `trees`, each by what the copy calls it, into
+/// `into`, as the engine unpacks it. An entry of none of them is passed over.
 ///
 /// # Errors
 ///
-/// Where it cannot be read, and where an entry of `trees` climbs out of its directory or is
-/// neither a file nor a directory.
-pub fn read(from: &mut dyn Read, trees: &[Tree]) -> Result<Taken> {
-    let mut taken = Taken::default();
-    for entry in tar::Archive::new(from).entries()? {
-        let entry = entry?;
-        if let Some((kept, _)) = placed(&entry, trees)? {
-            taken.entries.push(kept);
-        }
-    }
-    Ok(taken)
-}
-
-/// Write what a kept archive `from` holds of `trees` into `into`, as the engine unpacks it.
-///
-/// # Errors
-///
-/// What [`read`] returns, and where `into` cannot be written.
+/// Where it cannot be read or `into` be written, and where an entry of `trees` climbs out of its
+/// directory or is neither a file nor a directory.
 pub fn given(
     from: &mut dyn Read,
-    trees: &[Tree],
+    trees: &[PathBuf],
     into: &mut dyn Write,
     meter: &dyn Meter,
 ) -> Result<()> {
@@ -70,7 +53,7 @@ pub fn given(
 /// Where `into` cannot be written.
 pub fn handed_over(
     held: &Taken,
-    trees: &[Tree],
+    trees: &[PathBuf],
     (user, group): (u64, u64),
     into: &mut dyn Write,
 ) -> Result<()> {
@@ -90,29 +73,7 @@ pub fn handed_over(
     into.finish()
 }
 
-/// Write `bytes` into `into` as the content of `file`, one of `trees`' files, changed last at
-/// `mtime`: its owner, group and mode stay as the copy put them back.
-///
-/// # Errors
-///
-/// Where `into` cannot be written.
-pub fn replaced(
-    file: &Entry,
-    bytes: &[u8],
-    trees: &[Tree],
-    mtime: u64,
-    into: &mut dyn Write,
-) -> Result<()> {
-    let mut into = tar::Builder::new(into);
-    if let Some(engines) = engines_name(&file.name, trees)? {
-        let mut header = plain(file, mtime);
-        header.set_size(bytes.len() as u64);
-        into.append_data(&mut header, engines, bytes)?;
-    }
-    into.finish()
-}
-
-/// The first thing about a staged copy that is not as the copy it was made from has it.
+/// The first thing about an unpacked copy that is not as the copy it was made from has it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Differs {
     /// The path it lies under in the copy.
@@ -221,7 +182,10 @@ fn plain(entry: &Entry, mtime: u64) -> tar::Header {
 
 /// What `entry` of a kept archive is and what the engine calls it, or nothing where it is of
 /// none of `trees`.
-fn placed<R: Read>(entry: &tar::Entry<'_, R>, trees: &[Tree]) -> Result<Option<(Entry, PathBuf)>> {
+fn placed<R: Read>(
+    entry: &tar::Entry<'_, R>,
+    trees: &[PathBuf],
+) -> Result<Option<(Entry, PathBuf)>> {
     let name = entry.path()?.into_owned();
     let Some(engines) = engines_name(&name, trees)? else {
         return Ok(None);
@@ -244,9 +208,9 @@ fn placed<R: Read>(entry: &tar::Entry<'_, R>, trees: &[Tree]) -> Result<Option<(
 
 /// What the engine calls the entry a copy keeps as `name`, or nothing where it is of none of
 /// `trees`.
-fn engines_name(name: &Path, trees: &[Tree]) -> Result<Option<PathBuf>> {
+fn engines_name(name: &Path, trees: &[PathBuf]) -> Result<Option<PathBuf>> {
     let found = trees.iter().enumerate().find_map(|(place, tree)| {
-        let rest = name.strip_prefix(&tree.kept_as).ok()?;
+        let rest = name.strip_prefix(tree).ok()?;
         Some((place, rest))
     });
     let Some((place, rest)) = found else {
@@ -257,9 +221,6 @@ fn engines_name(name: &Path, trees: &[Tree]) -> Result<Option<PathBuf>> {
         .all(|part| matches!(part, Component::Normal(_)))
     {
         return Err(refused(name, "climbs out of its directory"));
-    }
-    if is_reserved(rest) {
-        return Err(refused(name, "has a name only a restore gives"));
     }
     let tree = Path::new(TREES).join(place.to_string());
     Ok(Some(if rest.as_os_str().is_empty() {

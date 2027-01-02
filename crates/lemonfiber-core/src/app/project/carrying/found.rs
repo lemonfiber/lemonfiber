@@ -3,11 +3,12 @@
 
 use std::path::PathBuf;
 
+use super::recorded::Had;
 use super::{Recorded, beside};
 use crate::app::Ctx;
 use crate::instant::Instant;
 use crate::model::{Adrift, Outside};
-use crate::nameless::{Volume, files, weighed};
+use crate::nameless::{Volume, files, holds_files, weighed};
 use crate::ports::docker::Owner;
 
 /// Whose a volume no container has is read as.
@@ -51,6 +52,65 @@ pub(crate) async fn told(ctx: &Ctx) -> Result<Vec<(Outside, Instant)>, String> {
         }
     }
     Ok(told)
+}
+
+/// A volume on record that no container has any more, and that the operator was not told of.
+pub(crate) struct Unseen {
+    /// The service whose it was.
+    pub(crate) service: String,
+    /// The volume.
+    pub(crate) volume: String,
+    /// The path its container had it at.
+    pub(crate) at: String,
+    /// The command that copies its files out, where a directory can be named for them.
+    pub(crate) copying: String,
+}
+
+/// Each volume on record that holds files, that no container has any more, and that the operator
+/// was not told of.
+///
+/// # Errors
+///
+/// Why that cannot be told.
+pub(crate) async fn unseen(ctx: &Ctx) -> Result<Vec<Unseen>, String> {
+    let record = Recorded::read(ctx).map_err(|why| why.summary)?;
+    let mut untold: Vec<Had> = record.every().cloned().collect();
+    untold.retain(|one| one.told.is_none());
+    if untold.is_empty() {
+        return Ok(Vec::new());
+    }
+    let volumes = ctx.seams.engine_volumes.as_ref();
+    let adrift = volumes.adrift().await.map_err(|why| why.to_string())?;
+    let mut found = Vec::new();
+    untold.retain(|one| adrift.contains(&one.volume));
+    for one in untold {
+        let owner = Owner {
+            project: ctx.settings.project.clone(),
+            service: one.service.clone(),
+        };
+        let volume = Volume {
+            engine: volumes,
+            name: &one.volume,
+        };
+        if holds_files(&volume, &owner)
+            .await
+            .map_err(|why| why.to_string())?
+        {
+            let outside = Outside {
+                service: one.service.clone(),
+                volume: one.volume.clone(),
+                to: String::new(),
+                beside: beside(ctx, &one.service, (&one.at, "")),
+            };
+            found.push(Unseen {
+                copying: outside.copying(),
+                service: outside.service,
+                volume: outside.volume,
+                at: one.at.clone(),
+            });
+        }
+    }
+    Ok(found)
 }
 
 /// Each volume nobody named that no container has and no record tells of, none of them read.

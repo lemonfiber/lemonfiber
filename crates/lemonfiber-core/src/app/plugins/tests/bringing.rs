@@ -316,15 +316,15 @@ async fn a_removal_names_the_directory_it_leaves_the_books_in() {
 }
 
 /// A machine as [`keeping`] has it, a service of the operator's overlay running in the network of
-/// the plugin's and keeping in a volume of its own a name lemonfiber gives its own copies, which
-/// keeps the volume from being copied.
+/// the plugin's and keeping in a volume of its own a file whose name climbs out of it, which keeps
+/// the volume from being copied.
 async fn housing(name: &str) -> (Ctx, Arc<Recording>) {
     let (mut ctx, runner, volumes) = keeping(name, Lifecycle::Running, u64::MAX).await;
     let overlay = project_of(&ctx).with_file_name("overlay.yml");
     let beside = "services:\n  reader:\n    image: reader:1\n    network_mode: \"service:kiosk\"\n";
     assert!(std::fs::write(&overlay, beside).is_ok());
     ctx.settings.overlays = vec![overlay];
-    volumes.wrote(&Volumed::given(2), "book.restoring", "a book");
+    volumes.planted(&Volumed::given(2), "../../outside");
     volumes.had("id-reader", &Volumed::given(2), "/library");
     let engine = Reporting::holding(&["kiosk", "reader"], Lifecycle::Running, Health::None);
     ctx.seams.engine = Arc::new(engine.within("reader", "id-kiosk"));
@@ -420,4 +420,80 @@ async fn an_install_holds_and_names_another_service_that_was_left_out_beside_it(
         .map(|one| one.service.as_str())
         .collect();
     assert_eq!(left, ["books"]);
+}
+
+/// The version that was replaced, as it is on record.
+fn on_record(ctx: &Ctx) -> Option<crate::plugin::Installed> {
+    let register = crate::app::plugins::read(ctx).unwrap_or_default();
+    register.installed().first().cloned()
+}
+
+/// Its containers come off for a reversal and the plugin stays installed: only its container
+/// leads to the books, so that stays too, with its volume.
+#[tokio::test]
+async fn containers_that_come_off_leave_the_one_that_alone_leads_to_the_books() {
+    let (ctx, runner, _) = keeping("bringing-off", Lifecycle::Exited, u64::MAX).await;
+    let stack = crate::app::project::directory(&ctx).unwrap_or_default();
+    let removed = told(&runner, "rm");
+
+    let stays = match on_record(&ctx) {
+        Some(one) => crate::app::plugins::before_it_comes_off(&ctx, &one, &stack).await,
+        None => Ok(()),
+    };
+
+    let said = stays.err().unwrap_or_default();
+    assert!(said.contains("only its container leads to"), "{said}");
+    assert_eq!(told(&runner, "rm"), removed);
+}
+
+/// The newer image makes no volume where the books are, so they come along into the service's
+/// own tree, which its version mounts nowhere. The older version comes back with that mounted
+/// where its volume was: it sees every book.
+#[tokio::test]
+async fn an_update_put_back_gives_the_old_version_the_books_no_version_mounts() {
+    let (ctx, _, _) = keeping("bringing-unseen", Lifecycle::Exited, u64::MAX).await;
+    let ctx = ctx.with_http(answering(503));
+
+    let failed = update(updating(&ctx, &source("bringing-unseen-next", &next())).await);
+
+    assert!(
+        failed
+            .as_ref()
+            .and_then(|one| one.restored.as_ref())
+            .is_some_and(|back| back.placed),
+        "{failed:?}"
+    );
+    assert_eq!(on(&ctx).await.as_deref(), Some("1.2.0"));
+    let now = document(&ctx);
+    assert!(
+        now.contains(PINNED) && now.contains("/library:/library"),
+        "{now}"
+    );
+    let kept = std::fs::read_to_string(book(&ctx, "library"));
+    assert_eq!(kept.ok().as_deref(), Some("a book"));
+    let mounts: Vec<String> = on_record(&ctx)
+        .iter()
+        .flat_map(|one| &one.services)
+        .flat_map(|placed| &placed.fields.mount)
+        .map(|mount| mount.to.clone())
+        .collect();
+    assert_eq!(mounts, ["/library"]);
+}
+
+/// The volume lay inside the data mount, where a version is given none of its own: the older one
+/// is not put on without the books, which stay where they were copied to.
+#[tokio::test]
+async fn an_old_version_that_could_not_see_the_books_is_not_put_on() {
+    let (ctx, _, volumes) = keeping("bringing-unseeable", Lifecycle::Exited, u64::MAX).await;
+    volumes.had("id-kiosk", &volume(), "/data/books");
+    let ctx = ctx.with_http(answering(503));
+
+    let failed = update(updating(&ctx, &source("bringing-unseeable-next", &next())).await);
+
+    let back = failed.as_ref().and_then(|one| one.restored.as_ref());
+    assert!(back.is_some_and(|back| !back.placed), "{failed:?}");
+    let said = format!("{failed:?}");
+    assert!(said.contains("would start without the files in"), "{said}");
+    let kept = std::fs::read_to_string(book(&ctx, "data/books"));
+    assert_eq!(kept.ok().as_deref(), Some("a book"));
 }

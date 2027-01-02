@@ -1,5 +1,6 @@
 //! Files a service keeps in a volume the engine named itself, on the engine itself. A start and
-//! an update of a stack the last release set up leave them where the service finds them; an
+//! an update of a stack the last release set up leave them where the service finds them, and so
+//! does a stack taken down and started again; an
 //! update of the service whose version mounts a directory there brings them along, from a
 //! container that runs and from one that is gone; and a removal leaves them in the service's
 //! own tree. The volume keeps every one of them each time.
@@ -32,12 +33,15 @@ const HELD_AT: &str = "/held";
 const PORT: u16 = 39402;
 
 /// Fill what is at [`HELD_AT`]: directories, a file of somebody else's with two names, one
-/// larger than a gigabyte, and a link that leads out.
+/// larger than a gigabyte, one nobody may open in a directory only its owner is let into, and a
+/// link that leads out.
 const FILLED: &str = "mkdir -p /held/Author/Title \
     && echo 'a book' > /held/Author/Title/a.epub \
     && chown -R 1234:2345 /held/Author && chmod 640 /held/Author/Title/a.epub \
     && ln /held/Author/Title/a.epub /held/Author/again.epub \
     && dd if=/dev/urandom of=/held/large bs=1048576 count=1100 2>/dev/null \
+    && mkdir /held/shut && echo 'sealed' > /held/shut/sealed && chmod 000 /held/shut/sealed \
+    && chown -R 4321:4321 /held/shut && chmod 700 /held/shut \
     && ln -s /etc/passwd /held/away";
 
 /// Say of each directory and file beneath [`HELD_AT`] whose it is, its mode, and what it holds.
@@ -46,7 +50,7 @@ const TOLD: &str = "cd /held && find . -type d -exec stat -c '%n %u:%g %a' {} + 
     && find . -type f -exec sha256sum {} + | sort";
 
 /// How many files [`FILLED`] writes, each name counted.
-const FILES: u64 = 3;
+const FILES: u64 = 4;
 
 /// Run `script` in a container of the image with `held` at [`HELD_AT`], mounted as `how` says.
 fn with(held: &str, how: &str, script: &str) -> Result<String, String> {
@@ -279,11 +283,15 @@ pub(super) fn comes_along(
     assert!(cleared.is_ok(), "{cleared:?}");
 
     let had = filled(core, root);
+    let up: Vec<&str> = std::iter::once("up").chain(forms.iter().copied()).collect();
     step(&core.run(&["down"], ""), "down");
-    assert!(mounted().is_none(), "the container is still there");
+    had.is_in_use("a stack taken down");
+    step(&core.approved_installs(&up), "up after down");
+    had.is_in_use("a stack taken down and started");
+    let gone = docker(&["rm", "--force", &container(SHELF)]);
+    assert!(gone.is_ok(), "{gone:?}");
     had.came_along(&updated(), &tree);
     removed();
-    let up: Vec<&str> = std::iter::once("up").chain(forms.iter().copied()).collect();
     step(&core.approved_installs(&up), "up again");
 
     let had = filled(core, root);

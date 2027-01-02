@@ -4,18 +4,18 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+use lemonfiber_manifest::container::Mount;
+
 use super::super::Ctx;
 use super::super::project::sparing::{marked, noted};
 use super::super::project::{
-    Mounting, aimed, carried_over, coming_along, homes, insiders_carried, into_their_trees,
-    mounted, with_running_insiders,
+    Mounting, after, came_along, carried_over, coming_along, homes, insiders_carried,
+    into_their_trees, living, mounted, operators, started_again, unplaced, with_running_insiders,
 };
 use crate::error::codes::plugin::FILES_NOT_CARRIED;
 use crate::error::{Problem, Remedy, State};
 use crate::model::{CarriedOver, Spared, Uncarried};
 use crate::plugin::{Installed, Placed, Register, mount_tree, told_apart};
-use crate::ports::docker::Lifecycle;
-use crate::stack::compose::Action;
 
 /// Each directory `version` mounts into `service` from its own tree beneath `stack`.
 fn declared(version: &Installed, stack: &Path, service: &str) -> Vec<Mounting> {
@@ -35,21 +35,6 @@ fn declared(version: &Installed, stack: &Path, service: &str) -> Vec<Mounting> {
 fn services(version: &Installed) -> Vec<String> {
     let placed = version.services.iter();
     placed.map(|placed| placed.service.clone()).collect()
-}
-
-/// What is said where the engine did not say which services ran before one may have been stopped.
-const UNKNOWN_TO_RUN: &str = "Docker did not say which services ran before this, so one of them \
-     may be off now: lemonfiber up starts what is off";
-
-/// Each of `services` whose container runs, or nothing where the engine does not say.
-async fn living(ctx: &Ctx, services: &[String]) -> Option<Vec<String>> {
-    let listed = ctx.seams.engine.list(&ctx.settings.project).await.ok()?;
-    let running = listed
-        .into_iter()
-        .filter(|one| !one.one_off && one.lifecycle == Lifecycle::Running)
-        .map(|one| one.service)
-        .filter(|service| services.contains(service));
-    Some(running.collect())
 }
 
 /// Each service of `going` that `coming`, the version that takes its place, has too, whose
@@ -81,6 +66,7 @@ pub(super) async fn before_it_moves(
 ) -> Result<(), Box<Problem>> {
     let mut over = insiders_carried(ctx, &services(coming)).await;
     let refused = std::mem::take(&mut over.uncarried).into_iter().next();
+    let refused = refused.map(|one| after(one, &over.carried));
     ctx.carrying.noted(over);
     let Some(refused) = refused else {
         return Ok(());
@@ -186,7 +172,7 @@ async fn before_an_update(
                 over.lacking(&crate::plugin::indexes(would, stack));
                 return Ok(over);
             }
-            over.uncarried.swap_remove(0)
+            after(over.uncarried.swap_remove(0), &over.carried)
         }
     };
     started_again(ctx, running).await;
@@ -258,13 +244,12 @@ pub(super) async fn before_it_goes(
 }
 
 /// Before the containers of `going`, which stays installed, come off: carry over what its
-/// services kept in volumes nobody named into what it mounts there, and write every other such
-/// volume down, for whatever takes the plugin away later.
+/// services kept in volumes nobody named into what it mounts there.
 ///
 /// # Errors
 ///
-/// Why the files of one of them could not be carried over, with what to do: what ran of them
-/// runs again.
+/// Why the files of one of them could not be carried over, or that only its container leads to
+/// them, with what to do: what ran of them runs again.
 pub(crate) async fn before_it_comes_off(
     ctx: &Ctx,
     going: &Installed,
@@ -273,8 +258,12 @@ pub(crate) async fn before_it_comes_off(
     let names = services(going);
     let running = living(ctx, &names).await;
     let mounts = |service: &str| declared(going, stack, service);
-    let over = carried_over(ctx, (&names, &[]), &mounts).await;
-    let Some(refused) = over.uncarried.first() else {
+    let mut over = carried_over(ctx, (&names, &[]), &mounts).await;
+    let refused = match std::mem::take(&mut over.uncarried).into_iter().next() {
+        Some(refused) => Some(refused),
+        None => sightless(ctx, &names, &mounts).await,
+    };
+    let Some(refused) = refused.map(|one| after(one, &over.carried)) else {
         return Ok(());
     };
     started_again(ctx, running).await;
@@ -283,6 +272,19 @@ pub(crate) async fn before_it_comes_off(
          not be copied out first: {}. {}",
         refused.service, refused.why, refused.remedy
     ))
+}
+
+/// The first of `services` whose container alone leads to files it keeps, `mounts` having no
+/// directory where they lie.
+async fn sightless(
+    ctx: &Ctx,
+    services: &[String],
+    mounts: &(dyn Fn(&str) -> Vec<Mounting> + Send + Sync),
+) -> Option<Uncarried> {
+    let listed = ctx.seams.engine.list(&ctx.settings.project).await;
+    let placed = |service: &str| [mounts(service), operators(ctx, service)].concat();
+    let found = unplaced(ctx, services, &listed.unwrap_or_default(), &placed).await;
+    found.into_iter().next()
 }
 
 /// What `was` is once its files came along into what `would` mounts, the register that says so,
@@ -326,32 +328,6 @@ pub(super) async fn left(
     Ok(told)
 }
 
-/// Start the containers of `services` again, as they are, saying where they do not. Where which
-/// ran is not known, that is said.
-async fn started_again(ctx: &Ctx, services: Option<Vec<String>>) {
-    let Some(services) = services else {
-        ctx.narrator.say(UNKNOWN_TO_RUN).await;
-        return;
-    };
-    if services.is_empty() {
-        return;
-    }
-    let command = aimed(ctx, &services, &Action::Restart(services.clone()));
-    let readied = crate::app::project::created_anew(ctx, &services).await;
-    let ran = readied.is_ok() && {
-        let ran = ctx.seams.runner.run(&command).await;
-        ran.is_ok_and(|output| output.succeeded())
-    };
-    if !ran {
-        ctx.narrator
-            .say(&format!(
-                "{} did not start again: lemonfiber up starts what is off",
-                services.join(", ")
-            ))
-            .await;
-    }
-}
-
 /// The refusal of an act, `summary`, over the files `service` keeps, for `why`.
 fn kept(summary: &str, service: &str, why: &str, remedy: &str) -> Problem {
     Problem::new(
@@ -364,6 +340,23 @@ fn kept(summary: &str, service: &str, why: &str, remedy: &str) -> Problem {
         Remedy::new(remedy),
     )
     .with_detail(why.to_owned())
+    .in_state(State::Actionable)
+}
+
+/// The refusal of putting `version` on where it can mount nothing for the files in `at`.
+fn unseen(version: &str, at: &Path) -> Problem {
+    Problem::new(
+        FILES_NOT_CARRIED,
+        format!(
+            "{version} would start without the files in {}",
+            at.display()
+        ),
+        "They were copied there out of a Docker volume without a name, and that version can be \
+         given no mount where the volume was. They stay where they are.",
+        Remedy::new(
+            "Stay on the version that runs, or update to one that mounts a directory there",
+        ),
+    )
     .in_state(State::Actionable)
 }
 
@@ -392,6 +385,50 @@ pub(super) fn with_what_people_put(
     Ok(with_mounts(would, now, stack, &|placed, at| {
         standing.iter().any(|one| one == at) && !mounts_over(placed, at, stack)
     }))
+}
+
+/// `version`, which is put on, with a mount for each directory of its services' own trees that
+/// files were carried into out of a volume it had and that it mounts nothing for, at the path
+/// the volume had: its image would make an empty volume there.
+///
+/// # Errors
+///
+/// Where which directories people put things in cannot be read, and where the version can take
+/// no mount at such a path: it would start without those files.
+pub(super) fn with_what_came_along(
+    ctx: &Ctx,
+    version: &Installed,
+    stack: &Path,
+) -> Result<Installed, Box<Problem>> {
+    let standing = super::super::project::sparing::standing(ctx)?;
+    let mut version = version.clone();
+    let called = format!("{} {}", version.plugin, version.version);
+    for placed in &mut version.services {
+        let own = mount_tree(stack, &placed.service);
+        for at in &standing {
+            let Some(from) = at.strip_prefix(&own).ok().and_then(Path::to_str) else {
+                continue;
+            };
+            let to = format!("/{from}");
+            let is_placed = mounts_over(placed, at, stack)
+                || placed.fields.mount.iter().any(|mount| mount.to == to);
+            if from.is_empty() || is_placed || !came_along(ctx, at) {
+                continue;
+            }
+            placed.fields.mount.push(Mount {
+                from: from.to_owned(),
+                to,
+                ro: false,
+                spared: true,
+                state: None,
+                index: None,
+            });
+            if !crate::plugin::sound(placed) {
+                return Err(Box::new(unseen(&called, at)));
+            }
+        }
+    }
+    Ok(version)
 }
 
 /// Whether `placed` mounts `at` already.

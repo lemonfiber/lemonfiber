@@ -25,7 +25,7 @@ use crate::project::entry::{CONFIGURATION_TREE, MOUNT_TREE};
 use super::Said;
 
 mod around;
-pub(super) use around::put_aside;
+pub(super) use around::{beside, put_aside};
 
 /// What the directory the mount tree of a service is unpacked in ends with, after the
 /// service's name.
@@ -218,9 +218,17 @@ async fn back_around(
         super::gone(&own).map_err(|why| format!("{}: {why}", own.display()))?;
     }
     let (coming, to) = (beside.join(service), at.clone());
+    let record = ctx.clone();
+    let noting = move |at: &Path| {
+        let noted = crate::app::project::sparing::noted(&record, &[at.to_path_buf()]);
+        noted.map_err(|why| std::io::Error::other(why.summary))
+    };
     tokio::task::spawn_blocking(move || {
+        let mut spared = spared;
         if let Some(moving) = moving {
-            around::set_aside((&to, &coming), &moving.into, &moving.directories)?;
+            around::set_aside((&to, &coming), &moving.into, &moving.directories, &noting)?;
+            let named = moving.directories.iter();
+            spared.extend(named.map(|one| around::beside(&moving.into, one)));
         }
         around::put(&coming, &to, &spared)
     })
@@ -243,9 +251,9 @@ pub(super) fn swept(stack: &Path) {
     }
 }
 
-/// Each directory in the mount tree of `service` beneath `stack` that people put things in, by
-/// its path in that tree, and each `said` holds apart: none of those its versions `said` hold the
-/// service's own state.
+/// Each directory in the mount tree of `service` beneath `stack` that people put things in, or
+/// that files were put aside into, by its path in that tree, and each `said` holds apart: none
+/// of those its versions `said` hold the service's own state.
 ///
 /// # Errors
 ///
@@ -255,7 +263,7 @@ fn spared(
     stack: &Path,
     (service, said): (&str, &Said),
 ) -> Result<Vec<PathBuf>, Box<Problem>> {
-    let mut every = crate::app::project::sparing::places(ctx)?;
+    let mut every = crate::app::project::sparing::kept(ctx)?;
     every.retain(|one| !said.state.contains_key(one));
     every.extend(said.apart.iter().cloned());
     Ok(within_tree(stack, service, &every))

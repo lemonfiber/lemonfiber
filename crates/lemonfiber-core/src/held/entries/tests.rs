@@ -5,7 +5,7 @@ use std::sync::Mutex;
 use lemonfiber_fixtures::scratch::Scratch;
 use tar::EntryType;
 
-use super::{Entry, Measured, Tree, content, copied, measured};
+use super::{Entry, Measured, copied, holds, measured};
 use crate::copying::Meter;
 
 /// What a copy told of its bytes.
@@ -51,18 +51,11 @@ fn engines(entries: &[(&str, EntryType, u64, u32, &str)]) -> Vec<u8> {
     archive.into_inner().unwrap_or_default()
 }
 
-/// The directories of one service, the second without what it rebuilds.
-fn trees() -> Vec<Tree> {
-    vec![
-        Tree {
-            kept_as: PathBuf::from("mounts/sonarr"),
-            left_out: Vec::new(),
-        },
-        Tree {
-            kept_as: PathBuf::from("services/sonarr"),
-            left_out: vec![PathBuf::from("logs")],
-        },
-    ]
+/// What a copy calls the directories of one service.
+fn trees() -> Vec<PathBuf> {
+    ["mounts/sonarr", "services/sonarr"]
+        .map(PathBuf::from)
+        .to_vec()
 }
 
 const FILE: EntryType = EntryType::Regular;
@@ -77,23 +70,7 @@ fn a_service() -> Vec<u8> {
         ("trees/1/", DIRECTORY, 1000, 0o2750, ""),
         ("trees/1/db", FILE, 1000, 0o600, "rows"),
         ("trees/1/again", EntryType::Link, 1000, 0o600, "trees/1/db"),
-        ("trees/1/logs/", DIRECTORY, 1000, 0o755, ""),
-        ("trees/1/logs/today", FILE, 1000, 0o644, "noise"),
-        (
-            "trees/1/first",
-            EntryType::Link,
-            1000,
-            0o644,
-            "trees/1/logs/today",
-        ),
         ("trees/1/shortcut", EntryType::Symlink, 1000, 0o777, "db"),
-        (
-            "trees/1/logs/link",
-            EntryType::Symlink,
-            1000,
-            0o777,
-            "today",
-        ),
     ])
 }
 
@@ -135,15 +112,10 @@ fn a_copy_names_each_file_with_its_owner_and_what_is_in_no_copy() {
             entry("services/sonarr", None, 1000, 0o2750),
             entry("services/sonarr/db", Some(4), 1000, 0o600),
             entry("services/sonarr/again", Some(4), 1000, 0o600),
-            entry("services/sonarr/first", Some(5), 1000, 0o644),
         ]
     );
-    assert_eq!(
-        found.taken.apart,
-        [Path::new("services/sonarr/shortcut")],
-        "a link beneath what is left out is no loss"
-    );
-    assert_eq!(found.taken.bytes(), 17);
+    assert_eq!(found.taken.apart, [Path::new("services/sonarr/shortcut")]);
+    assert_eq!(found.taken.bytes(), 12);
     let raised: Vec<&Path> = found
         .taken
         .entries
@@ -193,17 +165,17 @@ fn a_copy_holds_plain_files_with_the_content_under_each_name() {
             row("services/sonarr", 1000, 0o2750, ""),
             row("services/sonarr/db", 1000, 0o600, "rows"),
             row("services/sonarr/again", 1000, 0o600, "rows"),
-            row("services/sonarr/first", 1000, 0o644, "noise"),
         ]
     );
     let (names, bytes) = told.0.into_inner().unwrap_or_default();
-    assert_eq!(names.len(), 6);
+    assert_eq!(names.len(), 5);
     assert_eq!(bytes, found.taken.bytes());
 }
 
 #[test]
 fn a_file_that_changes_between_the_reading_and_the_copy_stops_it() {
     let before = [
+        ("trees/0/", DIRECTORY, 501, 0o755, ""),
         ("trees/1/", DIRECTORY, 1000, 0o755, ""),
         ("trees/1/db", FILE, 1000, 0o600, "rows"),
     ];
@@ -211,13 +183,17 @@ fn a_file_that_changes_between_the_reading_and_the_copy_stops_it() {
     for (name, after) in [
         (
             "grown",
-            engines(&[before[0], ("trees/1/db", FILE, 1000, 0o600, "more rows")]),
+            engines(&[
+                before[0],
+                before[1],
+                ("trees/1/db", FILE, 1000, 0o600, "more rows"),
+            ]),
         ),
         (
             "handed-over",
-            engines(&[before[0], ("trees/1/db", FILE, 0, 0o600, "rows")]),
+            engines(&[before[0], before[1], ("trees/1/db", FILE, 0, 0o600, "rows")]),
         ),
-        ("gone", engines(&[before[0]])),
+        ("gone", engines(&[before[0], before[1]])),
     ] {
         let refused = kept(name, &after, &found, &Told::default()).err();
         assert_eq!(
@@ -271,10 +247,29 @@ fn what_was_not_asked_for_and_a_name_of_nothing_are_refused() {
     }
 }
 
+/// An archive that does not hold the directory asked for says nothing of what is in it.
 #[test]
-fn one_file_is_read_by_the_name_a_copy_gives_it() {
-    let archive = a_service();
-    let read = |name: &str| content(&mut &*archive, &trees(), Path::new(name));
-    assert_eq!(read("services/sonarr/db").ok(), Some(b"rows".to_vec()));
-    assert!(read("services/sonarr/none").is_err());
+fn an_archive_without_the_directory_asked_for_is_no_empty_one() {
+    let one = [PathBuf::from("services/sonarr")];
+    let empty = engines(&[("trees/", DIRECTORY, 0, 0o755, "")]);
+    let bare = engines(&[("trees/0/", DIRECTORY, 0, 0o755, "")]);
+    let directories = engines(&[
+        ("trees/0/", DIRECTORY, 0, 0o755, ""),
+        ("trees/0/covers/", DIRECTORY, 0, 0o755, ""),
+    ]);
+    let filled = engines(&[
+        ("trees/0/", DIRECTORY, 0, 0o755, ""),
+        ("trees/0/db", FILE, 0, 0o600, "rows"),
+    ]);
+
+    assert!(measured(&mut &*empty, &one).is_err());
+    assert!(holds(&mut &*empty, &one, true).is_err());
+    for (archive, any, file) in [
+        (&bare, false, false),
+        (&directories, true, false),
+        (&filled, true, true),
+    ] {
+        assert_eq!(holds(&mut &**archive, &one, false).ok(), Some(any));
+        assert_eq!(holds(&mut &**archive, &one, true).ok(), Some(file));
+    }
 }

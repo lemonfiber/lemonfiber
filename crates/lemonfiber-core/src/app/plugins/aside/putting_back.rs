@@ -7,6 +7,8 @@ use super::{Aside, SHIPPED, Said, coming, copied, copy_of, gone, state, unwritte
 use crate::app::Ctx;
 use crate::app::putting_back::{Left, Noted};
 use crate::config::store::Failure;
+use crate::error::Problem;
+use crate::plugin::Installed;
 
 /// Put back what `aside` kept of what its services keep: each that could not be, with why. What
 /// lies in a directory no version says anything of is put aside first.
@@ -27,6 +29,28 @@ pub(super) async fn returned(ctx: &Ctx, aside: &Aside, stack: &Path) -> Vec<Left
     missing
 }
 
+/// The version `aside` kept, as it is put back on: with a mount for what was carried out of a
+/// volume it had while the newer one ran, and on record as that.
+///
+/// # Errors
+///
+/// What is left where it would start without those files, or cannot be put on record so.
+pub(super) fn seeing(ctx: &Ctx, aside: &Aside, stack: &Path) -> Result<Installed, Left> {
+    let left = |why: Box<Problem>| Left {
+        target: aside.was.plugin.clone(),
+        because: format!("it is not put on: {}", why.summary),
+    };
+    let seeing = crate::app::plugins::bringing_along::with_what_came_along(ctx, &aside.was, stack);
+    let seeing = seeing.map_err(left)?;
+    if seeing != aside.was {
+        let mut register = crate::app::plugins::read(ctx).map_err(left)?;
+        register.replace(seeing.clone());
+        crate::app::record::keep(crate::app::plugins::kept_at(ctx).as_deref(), &register)
+            .map_err(left)?;
+    }
+    Ok(seeing)
+}
+
 /// What is said of each directory of `aside`'s services no version says anything of whose files
 /// were put aside before the older ones came back.
 pub(super) fn put_aside(aside: &Aside, stack: &Path) -> Vec<Noted> {
@@ -39,7 +63,11 @@ pub(super) fn put_aside(aside: &Aside, stack: &Path) -> Vec<Noted> {
             let Ok(one) = at.strip_prefix(&own) else {
                 continue;
             };
-            let to = match state::put_aside(&into, one) {
+            let here = state::beside(&into, at);
+            let here = here.symlink_metadata().is_ok().then_some(here);
+            let put = state::put_aside(&into, one);
+            let put = put.map(|put| put.into_iter().chain(here).collect::<Vec<_>>());
+            let to = match put {
                 Ok(put) if put.is_empty() => continue,
                 Ok(put) => {
                     let put: Vec<String> = put.iter().map(|to| to.display().to_string()).collect();

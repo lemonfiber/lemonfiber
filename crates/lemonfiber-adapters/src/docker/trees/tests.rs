@@ -1,8 +1,12 @@
 use std::path::PathBuf;
+use std::time::{Duration, SystemTime};
 
-use bollard::models::MountType;
+use bollard::models::{ContainerSummary, MountType};
 
-use super::{GONE, LABEL, Leaving, NOTHING, bound, named, reaching, settled, writing};
+use super::{
+    COPIED_WITHIN, GONE, LABEL, Leaving, NOTHING, bound, left_behind, named, reaching, settled,
+    writing,
+};
 use lemonfiber_ports::docker::{Owner, Writing};
 
 fn owner() -> Owner {
@@ -57,9 +61,30 @@ fn the_container_reaching_a_services_directories_mounts_those_and_can_do_nothing
     }
 }
 
+/// Two readings of one service at once do not take each other's container away.
 #[test]
-fn the_container_is_called_by_its_project_and_service() {
-    assert_eq!(named(&owner()), "lemonfiber-files-sonarr");
+fn every_container_has_a_name_of_its_own_that_says_whose_it_is() {
+    let (one, other) = (named(&owner()), named(&owner()));
+
+    assert!(one.starts_with("lemonfiber-files-sonarr-"), "{one}");
+    assert_ne!(one, other);
+}
+
+#[test]
+fn only_a_container_older_than_any_copy_was_left_behind() {
+    let now = SystemTime::UNIX_EPOCH + COPIED_WITHIN + Duration::from_secs(100);
+    let made = |id: &str, created: Option<i64>| ContainerSummary {
+        id: Some(id.to_owned()),
+        created,
+        ..ContainerSummary::default()
+    };
+    let listed = [
+        made("old", Some(99)),
+        made("new", Some(100)),
+        made("unsaid", None),
+    ];
+
+    assert_eq!(left_behind(&listed, now), ["old"]);
 }
 
 /// Work beside the engine's that ended before it was done is said, and never taken for done.

@@ -20,10 +20,7 @@ pub(super) fn said(over: &CarriedOver) -> Lines {
             one.service, one.volume, one.to
         ));
         lines.put(format!("  To copy them out: {}", one.copying()));
-        lines.put(format!(
-            "  Once you have checked that you have everything, this removes that one volume: {}",
-            one.clearing()
-        ));
+        lines.put("  Keep the volume until you have checked that you have everything.");
     }
     for one in &over.left {
         lines.put(format!(
@@ -43,11 +40,10 @@ pub(super) fn said(over: &CarriedOver) -> Lines {
             one.to
         ));
         lines.put(format!(
-            "  The old copy is still in the Docker volume {}. Look whether everything is there, \
-             then remove that one volume: docker volume rm {}",
-            one.volume, one.volume
+            "  The old copy is still in the Docker volume {}. Keep it until you have looked whether \
+             everything is there, and do not use docker volume prune.",
+            one.volume
         ));
-        lines.put("  Do not use docker volume prune for it: that takes other volumes along.");
         if let Some(index) = &one.lacks {
             lines.put(format!(
                 "  LOOK AT THIS: {} finds its files by {index}, which is not among them, so it will \
@@ -127,6 +123,16 @@ pub(super) fn left_out(left: &[LeftOut]) -> Lines {
 pub(super) fn spared(directories: &[Spared]) -> Lines {
     let mut lines = Lines::default();
     for one in directories {
+        if one.aside {
+            lines.put(format!(
+                "{} stays: files of {} that were put aside before, {}. Delete it once nothing is \
+                 missing.",
+                one.at,
+                one.service,
+                amount(one)
+            ));
+            continue;
+        }
         lines.put(format!(
             "{} stays, since people put what is in it there: {}. Remove it by hand if nobody \
              wants it any more.",

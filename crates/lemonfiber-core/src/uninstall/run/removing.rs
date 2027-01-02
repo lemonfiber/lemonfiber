@@ -159,7 +159,8 @@ async fn removed(
 ///
 /// # Errors
 ///
-/// Where the files of a service could not be carried over. Nothing has been removed then.
+/// Where the files of a service could not be carried over. Nothing has been removed then, and
+/// what ran runs again.
 async fn brought_along(ctx: &Ctx) -> Result<CarriedOver, Box<Problem>> {
     let Ok(listed) = ctx.seams.engine.list(&ctx.settings.project).await else {
         return Ok(CarriedOver {
@@ -178,9 +179,14 @@ async fn brought_along(ctx: &Ctx) -> Result<CarriedOver, Box<Problem>> {
         return Ok(crate::app::project::left(ctx, &services).await);
     }
     let mounts = |service: &str| crate::app::project::mounted(ctx, service);
-    let over = crate::app::project::into_their_trees(ctx, &services, &mounts)
-        .await
-        .map_err(|refused| Box::new(not_carried(&refused)))?;
+    let ran = crate::app::project::living(ctx, &services).await;
+    let over = match crate::app::project::into_their_trees(ctx, &services, &mounts).await {
+        Ok(over) => over,
+        Err(refused) => {
+            crate::app::project::started_again(ctx, ran).await;
+            return Err(Box::new(not_carried(&refused)));
+        }
+    };
     ctx.carrying.let_be();
     Ok(over)
 }

@@ -70,13 +70,22 @@ fn left_as_it_is(service: &str) -> String {
 
 /// Carry over what the containers of `going`, and those that are gone of `starting`, kept in
 /// volumes nobody named: into what the project as written mounts there, or into the service's
-/// own tree where the image it names makes no volume there.
+/// own tree where the image it names makes no volume there. One that can be given no place, and
+/// one whose container is gone and whose project mounts nothing where its files were, is
+/// refused.
 pub(super) async fn copied(
     ctx: &Ctx,
     wanted: &BTreeMap<String, Wanted>,
     (going, starting): (&[String], &[String]),
 ) -> crate::model::CarriedOver {
+    let containers = match ctx.seams.engine.list(&ctx.settings.project).await {
+        Ok(listed) => listed,
+        Err(failure) => return crate::app::project::carrying::unasked(going, &failure),
+    };
+    let has_none = |service: &&String| !containers.iter().any(|one| one.service == **service);
+    let gone: Vec<String> = starting.iter().filter(has_none).cloned().collect();
     let mut homes: BTreeMap<&str, Vec<crate::app::project::Mounting>> = BTreeMap::new();
+    let mut refused: Vec<Uncarried> = Vec::new();
     for service in going {
         let own = crate::app::project::mounted(ctx, service);
         let image = wanted.get(service).and_then(|one| one.image.as_deref());
@@ -84,19 +93,40 @@ pub(super) async fn copied(
         let mut handed = handed.await.unwrap_or_default();
         let theirs = crate::app::project::operators(ctx, service).into_iter();
         handed.extend(theirs.map(|one| one.at.into()));
-        if let Ok(own) = crate::app::project::homes(ctx, service, (own, &handed)).await {
-            homes.insert(service, own);
+        match crate::app::project::homes(ctx, service, (own, &handed)).await {
+            Ok(own) => {
+                homes.insert(service, own);
+            }
+            Err(why) => refused.push(why),
         }
     }
     let mounts = |service: &str| {
         let own = homes.get(service).cloned();
         own.unwrap_or_else(|| crate::app::project::mounted(ctx, service))
     };
-    let mut over = crate::app::project::carried_over(ctx, (going, starting), &mounts).await;
+    let placed = |service: &str| {
+        let theirs = crate::app::project::operators(ctx, service);
+        [mounts(service), theirs].concat()
+    };
+    let has_a_place = |service: &&String| !refused.iter().any(|one| one.service == **service);
+    let unseen: Vec<String> = gone.iter().filter(has_a_place).cloned().collect();
+    let unseen = crate::app::project::unplaced(ctx, &unseen, &[], &placed).await;
+    refused.extend(unseen);
+    let left = |services: &[String]| -> Vec<String> {
+        let mut left = services.to_vec();
+        left.retain(|service| !refused.iter().any(|one| one.service == *service));
+        left
+    };
+    let sets = (&*left(going), &*left(starting));
+    let mut over = crate::app::project::carried_over(ctx, sets, &mounts).await;
     for one in &mut over.carried {
         let read = crate::app::project::mounted(ctx, &one.service);
         one.unread = !read.iter().any(|own| Path::new(&one.to) == own.from);
     }
+    for one in refused.iter().filter(|one| gone.contains(&one.service)) {
+        ctx.carrying.left_out(&one.service);
+    }
+    over.uncarried.extend(refused);
     over
 }
 

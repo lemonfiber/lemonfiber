@@ -90,11 +90,4 @@ pub trait Trees: Send + Sync {
     ///
     /// Returns [`Failure`] where the engine cannot be reached or refuses.
     async fn writing(&self) -> Result<Vec<Writing>, Failure>;
-
-    /// Remove every container an interrupted copy of `project` left.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`Failure`] where the engine cannot be reached or refuses.
-    async fn swept(&self, project: &str) -> Result<(), Failure>;
 }

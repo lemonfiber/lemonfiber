@@ -444,6 +444,14 @@ async fn on_again(
         missing.extend(reshipped(ctx, aside));
         missing
     };
+    let seeing = putting_back::seeing(ctx, aside, stack);
+    let (was, unreturned) = match (&seeing, unreturned) {
+        (Ok(was), unreturned) => (was, unreturned),
+        (Err(left), mut unreturned) => {
+            unreturned.push(left.clone());
+            (was, unreturned)
+        }
+    };
     let whole = !stands && unreturned.is_empty();
     back.left.extend(unreturned);
     let restored = if whole {

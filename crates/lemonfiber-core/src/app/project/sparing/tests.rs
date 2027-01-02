@@ -73,11 +73,11 @@ fn a_directory_that_is_a_link_is_none() {
     assert_eq!(standing(&ctx).ok(), Some(Vec::new()));
 }
 
-/// A directory that cannot be looked at is one people may have put things in: what takes
-/// everything beside it away leaves it.
+/// Something may have been put aside in a directory that cannot be looked at, so what takes
+/// everything beside it away is refused rather than told of a part.
 #[cfg(unix)]
 #[test]
-fn a_directory_that_cannot_be_looked_at_is_left() {
+fn a_directory_that_cannot_be_looked_at_keeps_everything_where_it_is() {
     use std::os::unix::fs::PermissionsExt as _;
     let ctx = machine("sparing-shut");
     let library = directory(&ctx, "books/library", &["a.epub"]);
@@ -86,10 +86,12 @@ fn a_directory_that_cannot_be_looked_at_is_left() {
     let mode = |mode| std::fs::set_permissions(&own, std::fs::Permissions::from_mode(mode)).is_ok();
     assert!(mode(0o000));
 
-    let left = standing(&ctx).ok();
+    let left = standing(&ctx);
 
     assert!(mode(0o755));
-    assert_eq!(left, Some(vec![library]));
+    let why = left.err().map(|why| why.summary).unwrap_or_default();
+    assert!(!why.is_empty());
+    assert_eq!(standing(&ctx).ok(), Some(vec![library]));
 }
 
 #[test]
@@ -148,4 +150,20 @@ fn a_mount_counts_where_its_manifest_marks_it() {
         marked(&version, stack),
         [stack.join("mounts/books/library")]
     );
+}
+
+/// Nothing but the record leads to one beside a directory no manifest and no record names.
+#[test]
+fn what_was_put_aside_where_it_lay_is_found_by_its_own_name() {
+    let ctx = machine("sparing-beside");
+    let lay = directory(&ctx, "books/cache.kept-7", &["index"]);
+    assert!(put_aside(&ctx).is_ok_and(|found| found.is_empty()));
+
+    let gone = super::tree(&ctx).join("books/gone.kept-7");
+    assert!(noted(&ctx, &[lay.clone(), gone]).is_ok());
+
+    let found = put_aside(&ctx).unwrap_or_default();
+    let named: Vec<_> = found.iter().map(|one| (&*one.service, &one.at)).collect();
+    assert_eq!(named, [("books", &lay)]);
+    assert_eq!(standing(&ctx).ok(), Some(vec![lay]));
 }

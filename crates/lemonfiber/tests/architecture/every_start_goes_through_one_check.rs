@@ -33,8 +33,8 @@ const CARRIED: [(At, At, &str); 19] = [
         "created_anew",
     ),
     (
-        ("app/plugins/bringing_along.rs", "started_again"),
-        ("app/plugins/bringing_along.rs", "started_again"),
+        ("app/project/carrying/again.rs", "started_again"),
+        ("app/project/carrying/again.rs", "started_again"),
         "created_anew",
     ),
     (("app/engine/offered.rs", "up"), WORKED, "carried_out"),

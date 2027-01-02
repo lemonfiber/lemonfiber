@@ -22,7 +22,7 @@ use serde_json::Value;
 mod fronted;
 pub mod housed;
 
-use fronted::routes_left;
+use fronted::{routes_left, routes_put_right};
 
 use super::core::{Core, Ran};
 use super::guarding::{TOOLS, docker};
@@ -728,6 +728,7 @@ pub fn run(release: &Path, root: &Path) {
         "The update of the stack took {:.0} seconds.",
         took.as_secs_f64()
     );
+    routes_put_right(&core, root);
     let updated = running("this build, updated", left_out);
     println!("The update created {:?} again.", created(&after, &updated));
     kept_whole(&after, &updated);

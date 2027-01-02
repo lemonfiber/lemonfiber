@@ -1,6 +1,7 @@
 //! One service whose files are carried over: which volumes it had, what lies in the places
 //! their files go to, and which of them comes along.
 
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -9,9 +10,10 @@ use super::{Mounting, Recorded, beside, operators, said};
 use crate::app::Ctx;
 use crate::error::Diagnose as _;
 use crate::held::entries::Measured;
+use crate::instant::Instant;
 use crate::journal::Kind;
 use crate::model::{CarriedOver, Outside};
-use crate::nameless::{Volume, files, made_beside, weighed};
+use crate::nameless::{Volume, files, is_filled, made_beside, weighed};
 use crate::ports::docker::{Container, Nameless, Owner};
 use crate::ports::filesystem::Lying;
 use crate::stack::compose::Action;
@@ -74,13 +76,14 @@ impl One<'_> {
             let mut load = None;
             for one in candidates(&has, &record, (self.service, mount)) {
                 if record.is_told(&one.volume, &mount.from.display().to_string())
-                    && matches!(self.standing(&mount.from)?, Standing::Full)
+                    && matches!(self.standing(&mount.from).await?, Standing::Full)
                 {
                     continue;
                 }
                 let is_its = has.iter().any(|held| held.volume == one.volume);
                 let found = if load.is_none() {
-                    self.load(&one, mount, (mounts, &mut record), over).await?
+                    self.load((&one, is_its), mount, (mounts, &mut record), over)
+                        .await?
                 } else {
                     self.left(&one, mount, &mut record, over).await?;
                     None
@@ -197,11 +200,12 @@ impl One<'_> {
         Ok(had)
     }
 
-    /// What there is to carry of `one` into `mount`: nothing where it holds no file, where the
-    /// engine keeps it no longer, and where the mount holds its files already or others.
+    /// What there is to carry of `one`, which the container of the service has where `is_its`,
+    /// into `mount`: nothing where it holds no file, where the engine keeps it no longer, and
+    /// where the mount holds its files already or others.
     async fn load(
         &self,
-        one: &Nameless,
+        (one, is_its): (&Nameless, bool),
         mount: &Mounting,
         (mounts, record): (&[Mounting], &mut Recorded),
         over: &mut CarriedOver,
@@ -224,18 +228,19 @@ impl One<'_> {
         if files(&holds.taken) == 0 {
             return Ok(None);
         }
-        let is_stale = match self.standing(&mount.from)? {
-            Standing::Empty => false,
-            Standing::Full if self.is_ours(&one.volume, &mount.from) => {
-                if self.container.is_none() || self.is_same(&holds, &mount.from).await? {
-                    record
-                        .done(self.ctx, self.service, &one.volume)
-                        .map_err(|why| Refusal::over(&why))?;
-                    return Ok(None);
-                }
-                true
+        let is_stale = match self
+            .place((one, is_its), &mount.from, &holds, record)
+            .await?
+        {
+            Found::Free => false,
+            Found::Older => true,
+            Found::Same => {
+                record
+                    .done(self.ctx, self.service, &one.volume)
+                    .map_err(|why| Refusal::over(&why))?;
+                return Ok(None);
             }
-            Standing::Full => {
+            Found::Others => {
                 self.named(one, mount, record, over)?;
                 return Ok(None);
             }
@@ -263,6 +268,33 @@ impl One<'_> {
         }))
     }
 
+    /// What `to` holds, held against `holds`, what is in the volume `one`: an earlier copy of it
+    /// is older where the container of the service has the volume, as it does where `is_its`, or
+    /// was seen with it after the copy was made.
+    pub(super) async fn place(
+        &self,
+        (one, is_its): (&Nameless, bool),
+        to: &Path,
+        holds: &Measured,
+        record: &Recorded,
+    ) -> Result<Found, Refusal> {
+        if matches!(self.standing(to).await?, Standing::Empty) {
+            return Ok(Found::Free);
+        }
+        let Some(copied) = copied_at(self.ctx, Some(&one.volume), to) else {
+            return Ok(Found::Others);
+        };
+        if self.is_same(holds, to).await? {
+            return Ok(Found::Same);
+        }
+        let went_on = record.seen(self.service, &one.volume);
+        Ok(if is_its || went_on.is_some_and(|seen| seen > copied) {
+            Found::Older
+        } else {
+            Found::Others
+        })
+    }
+
     /// The volume `name`, to be read.
     pub(super) fn volume<'a>(&'a self, name: &'a str) -> Volume<'a> {
         Volume {
@@ -271,8 +303,9 @@ impl One<'_> {
         }
     }
 
-    /// What stands at `to`, no link followed.
-    pub(super) fn standing(&self, to: &Path) -> Result<Standing, Refusal> {
+    /// What stands at `to`, no link followed: asked of the engine where whoever runs lemonfiber
+    /// may not look.
+    async fn standing(&self, to: &Path) -> Result<Standing, Refusal> {
         let within = crate::app::project::directory(self.ctx).unwrap_or_default();
         let unread = |why: String| {
             Refusal::new(
@@ -291,27 +324,22 @@ impl One<'_> {
                  same again",
             )),
             Lying::Plain => {
-                let mut held = std::fs::read_dir(to).map_err(|error| unread(error.to_string()))?;
-                Ok(if held.next().is_none() {
-                    Standing::Empty
-                } else {
+                let is_full = match std::fs::read_dir(to) {
+                    Ok(mut held) => held.next().is_some(),
+                    Err(error) if error.kind() == ErrorKind::PermissionDenied => {
+                        let trees = self.ctx.seams.trees.as_ref();
+                        let filled = is_filled(trees, &self.owner(), to).await;
+                        filled.map_err(|why| Refusal::new(why.to_string(), AGAIN))?
+                    }
+                    Err(error) => return Err(unread(error.to_string())),
+                };
+                Ok(if is_full {
                     Standing::Full
+                } else {
+                    Standing::Empty
                 })
             }
         }
-    }
-
-    /// Whether the journal says the files at `to` were copied out of `volume`.
-    pub(super) fn is_ours(&self, volume: &str, to: &Path) -> bool {
-        let to = to.display().to_string();
-        crate::app::targets::layout(self.ctx)
-            .and_then(|paths| crate::app::recover::journal_at(&paths.journal()).ok())
-            .is_some_and(|journal| {
-                journal.changes().iter().any(|change| {
-                    matches!(&change.kind, Kind::Copied { volume: from, to: into }
-                        if from == volume && *into == to)
-                })
-            })
     }
 
     /// Whether the directory `to` holds what the volume weighed as `holds` does.
@@ -322,8 +350,38 @@ impl One<'_> {
     }
 }
 
+/// What the place of a volume's files holds, held against what the volume does.
+pub(super) enum Found {
+    /// Nothing.
+    Free,
+    /// The same.
+    Same,
+    /// A copy of it, made before its service went on in the volume.
+    Older,
+    /// Anything else, a copy its service went on in among it.
+    Others,
+}
+
+/// When the journal says the files at `to` were last copied out of `volume`, or out of any
+/// volume where none is named.
+fn copied_at(ctx: &Ctx, volume: Option<&str>, to: &Path) -> Option<Instant> {
+    let paths = crate::app::targets::layout(ctx)?;
+    let journal = crate::app::recover::journal_at(&paths.journal()).ok()?;
+    let to = to.display().to_string();
+    let changes = journal.changes().iter().filter(|change| {
+        matches!(&change.kind, Kind::Copied { volume: from, to: into }
+            if volume.is_none_or(|volume| volume == from) && *into == to)
+    });
+    changes.map(|change| change.at).max()
+}
+
+/// Whether the journal says the files at `to` were copied out of a volume.
+pub(crate) fn came_along(ctx: &Ctx, to: &Path) -> bool {
+    copied_at(ctx, None, to).is_some()
+}
+
 /// What a directory a volume's files go to holds.
-pub(super) enum Standing {
+enum Standing {
     /// Nothing, or it is not there.
     Empty,
     /// Something.

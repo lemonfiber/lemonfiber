@@ -23,11 +23,12 @@ use super::{at, containers, listed, settled, stack_of};
 /// The variable that has the upgrade run with a client in the guard's network.
 pub const HOUSED: &str = "UPGRADE_HOUSED";
 
-/// The forms the stack runs.
-const FORMS: [&str; 1] = ["auto"];
+/// The forms the stack runs: the one with the guard, and the one with the request gate, without
+/// which the release's seed is not whole.
+const FORMS: [&str; 2] = ["auto", "library"];
 
 /// The start of the stack in them.
-const UP: [&str; 2] = ["up", FORMS[0]];
+const UP: [&str; 3] = ["up", FORMS[0], FORMS[1]];
 
 /// The guard.
 const GUARD: &str = "gluetun";
@@ -302,7 +303,7 @@ pub fn run(release: &Path, root: &Path) {
     let mounts = stack_of(root).join("mounts");
     let tree = mounts.join(READER);
     assert!(std::fs::create_dir_all(&mounts).is_ok());
-    assert!(std::os::unix::fs::symlink(root, &tree).is_ok());
+    assert!(lemonfiber_platform::fs::link_directory(root, &tree).is_ok());
     waits(&core, &before);
     goes_on_without_it(&core, &before);
     assert!(std::fs::remove_file(&tree).is_ok());

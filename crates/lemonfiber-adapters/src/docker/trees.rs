@@ -9,7 +9,7 @@ use std::io::{Read, Write};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use async_trait::async_trait;
 use bollard::Docker;
@@ -45,8 +45,8 @@ const NEVER: &str = "never";
 /// The status the engine answers a container or an image it has not got with.
 const NOT_THERE: u16 = 404;
 
-/// The status the engine refuses a name that is taken with.
-const TAKEN: u16 = 409;
+/// How long after it was made a container is one that a run which was cut off left.
+const COPIED_WITHIN: Duration = Duration::from_secs(7 * 24 * 60 * 60);
 
 /// How many pieces of an archive wait between the engine and this machine.
 const WAITING: usize = 16;
@@ -76,10 +76,6 @@ impl Trees for Daemon {
 
     async fn writing(&self) -> Result<Vec<Writing>, Failure> {
         running(self).await
-    }
-
-    async fn swept(&self, project: &str) -> Result<(), Failure> {
-        swept(self, project).await
     }
 }
 
@@ -161,9 +157,42 @@ async fn write(
     given
 }
 
-/// The name of the container reaching `owner`'s directories.
+/// The name of a container reaching `owner`'s directories, which no other has: two readings of
+/// one service at once each have their own.
 fn named(owner: &Owner) -> String {
-    format!("{}-files-{}", owner.project, owner.service)
+    static MADE: AtomicU64 = AtomicU64::new(0);
+    format!(
+        "{}-files-{}-{}-{}",
+        owner.project,
+        owner.service,
+        std::process::id(),
+        MADE.fetch_add(1, Ordering::Relaxed)
+    )
+}
+
+/// Remove every container made here for `project` that is older than any copy, which a run that
+/// was cut off left.
+async fn swept(docker: &Docker, project: &str) {
+    let filters = HashMap::from([("label", vec![format!("{LABEL}={project}")])]);
+    let options = ListContainersOptionsBuilder::default()
+        .all(true)
+        .filters(&filters)
+        .build();
+    let listed = docker.list_containers(Some(options)).await;
+    for id in left_behind(&listed.unwrap_or_default(), SystemTime::now()) {
+        let_go(docker, &id).await;
+    }
+}
+
+/// Each of `listed` that was made longer ago than any copy takes, as of `now`.
+fn left_behind(listed: &[ContainerSummary], now: SystemTime) -> Vec<String> {
+    let since = now.duration_since(SystemTime::UNIX_EPOCH);
+    let before = since.unwrap_or_default().saturating_sub(COPIED_WITHIN);
+    let before = i64::try_from(before.as_secs()).unwrap_or(i64::MAX);
+    let old = listed
+        .iter()
+        .filter(|one| one.created.is_some_and(|made| made < before));
+    old.filter_map(|one| one.id.clone()).collect()
 }
 
 /// The mounts that bring each of `trees`, read-only where `reading`.
@@ -202,20 +231,16 @@ fn reaching(owner: &Owner, mounts: Vec<Mount>, reading: bool) -> ContainerCreate
 }
 
 /// The id of the container `body` describes, created: the image that holds nothing made
-/// first where the engine has not got it, and one an interrupted copy left under the same
-/// name removed first.
+/// first where the engine has not got it, and what an interrupted copy left removed first.
 async fn held(
     daemon: &Daemon,
     docker: &Docker,
     owner: &Owner,
     body: &ContainerCreateBody,
 ) -> Result<String, Failure> {
+    swept(docker, &owner.project).await;
     let name = named(owner);
     let mut created = created(docker, &name, body).await;
-    if answered(&created) == Some(TAKEN) {
-        let_go(docker, &name).await;
-        created = self::created(docker, &name, body).await;
-    }
     if answered(&created) == Some(NOT_THERE) {
         emptied(docker)
             .await
@@ -271,24 +296,6 @@ async fn let_go(docker: &Docker, id: &str) {
     let _ = docker
         .remove_image(NOTHING, None::<RemoveImageOptions>, None)
         .await;
-}
-
-/// Remove every container made here for `project`.
-async fn swept(daemon: &Daemon, project: &str) -> Result<(), Failure> {
-    let docker = daemon.client().await?;
-    let filters = HashMap::from([("label", vec![format!("{LABEL}={project}")])]);
-    let options = ListContainersOptionsBuilder::default()
-        .all(true)
-        .filters(&filters)
-        .build();
-    let left = docker
-        .list_containers(Some(options))
-        .await
-        .map_err(|error| daemon.refused(&error))?;
-    for id in left.into_iter().filter_map(|container| container.id) {
-        let_go(docker, &id).await;
-    }
-    Ok(())
 }
 
 /// Hand `taking` what the engine archives of the container `id`.

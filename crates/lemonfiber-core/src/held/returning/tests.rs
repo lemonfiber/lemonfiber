@@ -1,10 +1,10 @@
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use tar::EntryType;
 
-use super::{Differs, compared, given, handed_over, read, replaced};
+use super::{Differs, compared, given, handed_over};
 use crate::copying::Meter;
-use crate::held::entries::{Entry, Taken, Tree, measured};
+use crate::held::entries::{Entry, Taken, measured};
 
 /// A meter nobody reads.
 struct Unread;
@@ -16,12 +16,9 @@ impl Meter for Unread {
 }
 
 /// The two directories of one service.
-fn trees() -> Vec<Tree> {
+fn trees() -> Vec<PathBuf> {
     ["services/sonarr", "mounts/sonarr"]
-        .map(|kept_as| Tree {
-            kept_as: PathBuf::from(kept_as),
-            left_out: Vec::new(),
-        })
+        .map(PathBuf::from)
         .to_vec()
 }
 
@@ -90,24 +87,21 @@ fn a_backup() -> Vec<u8> {
 
 /// What of the backup is the service's.
 fn the_services() -> Taken {
-    read(&mut &*a_backup(), &trees()).unwrap_or_default()
+    let mut entries = vec![
+        entry("services/sonarr", None, 1000, 0o2750),
+        entry("services/sonarr/db", Some(4), 1000, 0o600),
+        entry("services/sonarr/helper", Some(9), 0, 0o6755),
+    ];
+    entries.push(entry("mounts/sonarr", None, 501, 0o755));
+    Taken {
+        entries,
+        apart: Vec::new(),
+    }
 }
 
 #[test]
 fn a_copy_goes_back_with_its_owners_and_without_the_bits_that_run_as_somebody_else() {
     let kept = the_services();
-    let names: Vec<&Path> = kept.entries.iter().map(|one| one.name.as_path()).collect();
-    assert_eq!(
-        names,
-        [
-            "services/sonarr",
-            "services/sonarr/db",
-            "services/sonarr/helper",
-            "mounts/sonarr"
-        ]
-        .map(Path::new)
-    );
-
     let mut handed = Vec::new();
     assert!(given(&mut &*a_backup(), &trees(), &mut handed, &Unread).is_ok());
 
@@ -210,7 +204,7 @@ fn every_directory_and_no_file_is_handed_over_to_be_emptied() {
 }
 
 #[test]
-fn an_archive_that_is_not_one_of_ours_is_refused_before_anything_is_handed_over() {
+fn an_archive_that_is_not_one_of_ours_is_refused() {
     let link = archive(&[(
         entry("services/sonarr/db", None, 0, 0o600),
         EntryType::Symlink,
@@ -227,63 +221,7 @@ fn an_archive_that_is_not_one_of_ours_is_refused_before_anything_is_handed_over(
     let hostile = hostile.into_inner().unwrap_or_default();
 
     for (archive, said) in [(link, "is a Symlink"), (hostile, "climbs out")] {
-        let refused = read(&mut &*archive, &trees()).err();
+        let refused = given(&mut &*archive, &trees(), &mut Vec::new(), &Unread).err();
         assert!(refused.is_some_and(|error| error.to_string().contains(said)));
-        let mut handed = Vec::new();
-        assert!(given(&mut &*archive, &trees(), &mut handed, &Unread).is_err());
     }
-}
-
-#[test]
-fn a_file_of_no_tree_of_the_service_is_not_written() {
-    for (name, count) in [("services/sonarr/db", 1), ("services/radarr/db", 0)] {
-        let mut into = Vec::new();
-
-        let written = replaced(
-            &entry(name, Some(4), 7, 0o600),
-            b"rows",
-            &trees(),
-            5,
-            &mut into,
-        );
-
-        assert!(written.is_ok(), "{name}: {written:?}");
-        let mut archive = tar::Archive::new(into.as_slice());
-        let entries = archive.entries().map(Iterator::count);
-        assert_eq!(entries.ok(), Some(count), "{name}");
-    }
-}
-
-/// A copy with a name a switch gives at the top of a directory is none lemonfiber made: put
-/// back into a mount point, it would lie where the switch keeps its own.
-#[test]
-fn an_entry_with_a_reserved_name_is_refused() {
-    let files = [
-        ".switching",
-        ".switching.writing",
-        ".replaced/db",
-        ".restoring/x",
-        ".kept-7/x",
-        ".Replaced/db",
-    ];
-    for name in files {
-        let name = format!("services/sonarr/{name}");
-        let planted = archive(&[(entry(&name, Some(4), 1000, 0o600), EntryType::Regular)]);
-
-        let refused = read(&mut &*planted, &trees()).err();
-        let given = given(&mut &*planted, &trees(), &mut Vec::new(), &Unread).err();
-
-        for refused in [refused, given] {
-            let said = refused.map(|why| why.to_string()).unwrap_or_default();
-            assert!(
-                said.contains(&name) && said.contains("only a restore gives"),
-                "{said}"
-            );
-        }
-    }
-    let deep = archive(&[(
-        entry("services/sonarr/deep/.switching", Some(4), 1000, 0o600),
-        EntryType::Regular,
-    )]);
-    assert!(read(&mut &*deep, &trees()).is_ok());
 }

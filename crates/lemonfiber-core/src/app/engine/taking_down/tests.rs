@@ -61,6 +61,15 @@ fn machine(services: &[&str], hands: Arc<Handing>) -> (Ctx, Arc<Recording>) {
     (ctx, runner)
 }
 
+/// [`machine`], whose `books` keeps its file where its version mounts nothing.
+fn elsewhere(hands: Arc<Handing>, files: &[(&str, &str)]) -> (Ctx, Arc<Recording>, Arc<Volumed>) {
+    let (mut ctx, runner) = machine(&["books", "tv"], hands);
+    let volumes = Volumed::holding(&[(Volumed::given(2).as_str(), files)]);
+    volumes.had("id-books", &Volumed::given(2), "/covers");
+    ctx.seams.engine_volumes = volumes.clone();
+    (ctx, runner, volumes)
+}
+
 /// The command a stack goes down with.
 fn command() -> Vec<String> {
     ["docker", "compose", "down"].map(str::to_owned).to_vec()
@@ -109,4 +118,62 @@ async fn nothing_is_taken_away_where_the_engine_does_not_say_what_there_is() {
     assert_eq!(command.last().map(String::as_str), Some("stop"));
     assert!(!command.contains(&"down".to_owned()), "{command:?}");
     assert!(ctx.carrying.taken().unasked);
+}
+
+/// Only its container leads to the files, so it is stopped and stays; a start hands its volume
+/// on, and the service finds them.
+#[tokio::test]
+async fn a_service_whose_version_mounts_nothing_there_keeps_its_container_and_finds_its_files() {
+    let (ctx, runner, volumes) = elsewhere(Handing::willing(), &[("a.jpg", "a cover")]);
+
+    let gone = down(&ctx, &command()).await;
+
+    assert_eq!(gone.last().map(String::as_str), Some("tv"));
+    assert!(!gone.contains(&"books".to_owned()), "{gone:?}");
+    let over = ctx.carrying.taken();
+    let said: Vec<&str> = over.uncarried.iter().map(|one| one.why.as_str()).collect();
+    assert!(
+        matches!(said.as_slice(), [why] if why.contains("only its container leads to")
+            && why.contains("/covers")),
+        "{said:?}"
+    );
+    assert!(over.carried.is_empty());
+
+    let up = crate::app::project::renewed(&ctx, &[], &[], |gone| gone).await;
+    assert!(up.is_ok(), "{up:?}");
+    let took = |command: &Vec<String>| {
+        command.iter().any(|word| word == "rm") && command.iter().any(|word| word == "books")
+    };
+    assert!(!runner.seen().iter().any(took), "{:?}", runner.seen());
+    let has = lemonfiber_ports::docker::EngineVolumes::nameless(volumes.as_ref(), "id-books").await;
+    let has: Vec<String> = has.into_iter().flatten().map(|one| one.volume).collect();
+    assert_eq!(has, [Volumed::given(2)], "what the container still mounts");
+}
+
+#[tokio::test]
+async fn an_empty_volume_and_one_that_is_to_stay_hold_no_container_back() {
+    let (ctx, _, _) = elsewhere(Handing::willing(), &[]);
+    assert_eq!(down(&ctx, &command()).await, command());
+
+    let (ctx, _, _) = elsewhere(Handing::willing(), &[("a.jpg", "a cover")]);
+    ctx.carrying.let_be();
+    assert_eq!(down(&ctx, &command()).await, command());
+}
+
+#[tokio::test]
+async fn a_volume_that_cannot_be_looked_into_holds_its_container_back() {
+    let (ctx, _, volumes) = elsewhere(Handing::willing(), &[]);
+    volumes.planted(&Volumed::given(2), "../../outside");
+
+    let _ = down(&ctx, &command()).await;
+
+    assert!(ctx.carrying.taken().refuses("books"));
+}
+
+#[tokio::test]
+async fn a_volume_the_engine_keeps_no_longer_holds_no_container_back() {
+    let (ctx, _, volumes) = elsewhere(Handing::willing(), &[("a.jpg", "a cover")]);
+    volumes.lost(&Volumed::given(2));
+
+    assert_eq!(down(&ctx, &command()).await, command());
 }

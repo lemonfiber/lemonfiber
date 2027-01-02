@@ -13,21 +13,11 @@ use std::path::{Component, Path, PathBuf};
 
 use tar::EntryType;
 
-use super::switching::Place;
 use crate::copying::Meter;
 use crate::ports::docker::TREES;
 
 /// The set-user and set-group bits of a mode.
 pub(super) const RAISED: u32 = 0o6000;
-
-/// One of the directories the engine was asked for.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Tree {
-    /// What a copy calls it.
-    pub kept_as: PathBuf,
-    /// Each path beneath it that no copy takes, relative to it.
-    pub left_out: Vec<PathBuf>,
-}
 
 /// One file or directory of a copy.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -57,8 +47,7 @@ impl Entry {
 pub struct Taken {
     /// Every file and directory, in the order the engine gave them.
     pub entries: Vec<Entry>,
-    /// Each link, socket and other entry that is neither, and each that has a name a switch
-    /// gives, and so is in no copy.
+    /// Each link, socket and other entry that is neither, and so is in no copy.
     pub apart: Vec<PathBuf>,
 }
 
@@ -82,36 +71,14 @@ pub struct Measured {
     again: BTreeSet<PathBuf>,
 }
 
-impl Measured {
-    /// Whether a file comes with more than one name, so its content has to wait somewhere.
-    #[must_use]
-    pub fn repeats(&self) -> bool {
-        !self.again.is_empty()
-    }
-}
-
-/// Read what a copy takes of the engine's archive `from` of `trees`, copying nothing. What has a
-/// name a switch gives at the top of one of them is in no copy, and is named as that.
+/// Read what a copy takes of the engine's archive `from` of `trees`, each by what a copy calls
+/// it, copying nothing.
 ///
 /// # Errors
 ///
 /// Where it cannot be read, or holds an entry outside `trees` or a second name for a file it
-/// does not hold.
-pub fn measured(from: &mut dyn Read, trees: &[Tree]) -> Result<Measured> {
-    met(from, trees, |met| met.is_kept && !met.is_reserved)
-}
-
-/// Read all the engine's archive `from` of `trees` holds, what a switch left included.
-///
-/// # Errors
-///
-/// What [`measured`] returns.
-pub(super) fn everything(from: &mut dyn Read, trees: &[Tree]) -> Result<Measured> {
-    met(from, trees, |met| met.is_kept)
-}
-
-/// Read each entry of the engine's archive `from` of `trees` that `taking` answers yes to.
-fn met(from: &mut dyn Read, trees: &[Tree], taking: impl Fn(&Met) -> bool) -> Result<Measured> {
+/// does not hold, and where it does not hold one of `trees` itself: that is no empty directory.
+pub fn measured(from: &mut dyn Read, trees: &[PathBuf]) -> Result<Measured> {
     let mut sizes = BTreeMap::new();
     let mut measured = Measured::default();
     for entry in tar::Archive::new(from).entries()? {
@@ -119,16 +86,10 @@ fn met(from: &mut dyn Read, trees: &[Tree], taking: impl Fn(&Met) -> bool) -> Re
         let Some(met) = Met::of(&entry, trees)? else {
             continue;
         };
-        let is_taken = taking(&met);
-        if met.is_kept && !is_taken && met.is_top {
-            measured.taken.apart.push(met.name.clone());
-        }
         let size = match &met.kind {
             Kind::Directory => None,
             Kind::Apart => {
-                if is_taken {
-                    measured.taken.apart.push(met.name);
-                }
+                measured.taken.apart.push(met.name);
                 continue;
             }
             Kind::File => {
@@ -141,14 +102,40 @@ fn met(from: &mut dyn Read, trees: &[Tree], taking: impl Fn(&Met) -> bool) -> Re
                 Some(size)
             }
         };
-        if is_taken {
-            measured
-                .taken
-                .entries
-                .push(met.entry(entry.header(), size)?);
+        let entry = met.entry(entry.header(), size)?;
+        measured.taken.entries.push(entry);
+    }
+    let has = |tree: &&PathBuf| {
+        let mut entries = measured.taken.entries.iter();
+        entries.any(|entry| entry.name == **tree)
+    };
+    match trees.iter().find(|tree| !has(tree)) {
+        Some(missing) => Err(absent(missing)),
+        None => Ok(measured),
+    }
+}
+
+/// Whether the engine's archive `from` of `trees` holds anything beneath them, or any file
+/// where `files` are asked for: no more of it is read than says so.
+///
+/// # Errors
+///
+/// As [`measured`].
+pub fn holds(from: &mut dyn Read, trees: &[PathBuf], files: bool) -> Result<bool> {
+    let mut met_any = false;
+    for entry in tar::Archive::new(from).entries()? {
+        let entry = entry?;
+        let Some(met) = Met::of(&entry, trees)? else {
+            continue;
+        };
+        met_any = true;
+        let is_file = matches!(met.kind, Kind::File | Kind::Again(_));
+        if is_file || !(files || trees.contains(&met.name)) {
+            return Ok(true);
         }
     }
-    Ok(measured)
+    let first = trees.first().filter(|_| !met_any);
+    first.map_or(Ok(false), |missing| Err(absent(missing)))
 }
 
 /// Copy what the engine's archive `from` of `trees` holds into `into`, as `measured` found it.
@@ -159,7 +146,7 @@ fn met(from: &mut dyn Read, trees: &[Tree], taking: impl Fn(&Met) -> bool) -> Re
 /// Where it cannot be read or written, or no longer holds what was measured.
 pub fn copied<W: Write>(
     from: &mut dyn Read,
-    trees: &[Tree],
+    trees: &[PathBuf],
     measured: &Measured,
     spool: &Path,
     into: &mut tar::Builder<W>,
@@ -179,9 +166,6 @@ pub fn copied<W: Write>(
             let mut kept = spooled(spool, waiting.len())?;
             copy(&mut entry, &mut kept)?;
             waiting.insert(met.engines.clone(), kept);
-        }
-        if !met.is_kept || met.is_reserved {
-            continue;
         }
         let first = match &met.kind {
             Kind::Again(first) => first,
@@ -212,24 +196,6 @@ pub fn copied<W: Write>(
         Some(gone) => Err(moved(&gone.name)),
         None => Ok(()),
     }
-}
-
-/// The content of the one file the engine's archive `from` of `trees` holds as `name`.
-///
-/// # Errors
-///
-/// Where it cannot be read, or holds no such file.
-pub fn content(from: &mut dyn Read, trees: &[Tree], name: &Path) -> Result<Vec<u8>> {
-    for entry in tar::Archive::new(from).entries()? {
-        let mut entry = entry?;
-        let met = Met::of(&entry, trees)?;
-        if met.is_some_and(|met| met.kind == Kind::File && met.name == name) {
-            let mut bytes = Vec::new();
-            entry.read_to_end(&mut bytes)?;
-            return Ok(bytes);
-        }
-    }
-    Err(unknown(name))
 }
 
 /// Append `entry` to `into` with its bytes from `body`, changed last when `header` says.
@@ -288,17 +254,11 @@ struct Met {
     /// What a copy calls it.
     name: PathBuf,
     kind: Kind,
-    /// Whether a copy takes it.
-    is_kept: bool,
-    /// Whether it lies at or beneath a name a switch gives.
-    is_reserved: bool,
-    /// Whether it lies in its directory itself, and in none beneath that.
-    is_top: bool,
 }
 
 impl Met {
     /// What `entry` is, or nothing for the directory all of `trees` lie in.
-    fn of<R: Read>(entry: &tar::Entry<'_, R>, trees: &[Tree]) -> Result<Option<Self>> {
+    fn of<R: Read>(entry: &tar::Entry<'_, R>, trees: &[PathBuf]) -> Result<Option<Self>> {
         let engines = plain(&entry.path()?)?;
         let mut parts = engines.components().skip(1);
         let Some(place) = parts.next() else {
@@ -320,21 +280,15 @@ impl Met {
             }
             _ => Kind::Apart,
         };
-        let is_kept = !tree.left_out.iter().any(|left| rest.starts_with(left));
-        let is_reserved = is_reserved(&rest);
-        let is_top = rest.components().count() == 1;
         let name = if rest.as_os_str().is_empty() {
-            tree.kept_as.clone()
+            tree.clone()
         } else {
-            tree.kept_as.join(rest)
+            tree.join(rest)
         };
         Ok(Some(Self {
             engines,
             name,
             kind,
-            is_kept,
-            is_reserved,
-            is_top,
         }))
     }
 
@@ -348,13 +302,6 @@ impl Met {
             mode: header.mode()? & 0o7777,
         })
     }
-}
-
-/// Whether `rest`, a path beneath a directory, lies at or beneath a name a switch gives there.
-pub(super) fn is_reserved(rest: &Path) -> bool {
-    rest.components()
-        .next()
-        .is_some_and(|first| Place::is_reserved(first.as_os_str()))
 }
 
 /// `path` as plain names beneath the directory every tree lies in, and refused otherwise.
@@ -396,6 +343,14 @@ fn outside(path: &Path) -> Error {
             "the engine handed over {}, which was not asked for",
             path.display()
         ),
+    )
+}
+
+/// The refusal of an archive that does not hold `tree`, which was asked for.
+fn absent(tree: &Path) -> Error {
+    Error::new(
+        ErrorKind::InvalidData,
+        format!("the engine handed over nothing of {}", tree.display()),
     )
 }
 

@@ -1,6 +1,9 @@
 //! Volumes read off the record, and those nobody points to.
 
+use lemonfiber_fixtures::ports::Stopped;
+
 use super::*;
+use crate::instant::DAY;
 
 #[tokio::test]
 async fn a_library_a_container_lost_sight_of_is_carried_where_its_new_volume_is_empty() {
@@ -113,4 +116,140 @@ async fn a_record_that_cannot_be_read_refuses_the_service() {
     assert!(at.is_some_and(|at| std::fs::write(at, "not a record").is_ok()));
 
     assert!(machine.carries(&["books"], &[]).await.refuses("books"));
+}
+
+/// The copy was made, the service went on in its volume for a day, and its container went: what
+/// is newer comes along, and the earlier copy is kept.
+#[tokio::test]
+async fn a_volume_its_service_went_on_in_is_carried_again_once_its_container_is_gone() {
+    let mut machine = running("went-on");
+    let _ = machine.carries(&["books"], &[]).await;
+    machine.volumes.wrote(&library(), "new.epub", "a new book");
+    machine.ctx.seams.clock = Stopped::at(machine.ctx.stamp().later(DAY).seconds());
+    let bare = |_: &str| Vec::new();
+    let _ = carried_over(&machine.ctx, (&["books".to_owned()], &[]), &bare).await;
+    machine.standing.lost("books");
+
+    let over = machine.carries(&[], &["books"]).await;
+
+    assert_eq!(over.carried.len(), 1, "{over:?}");
+    let new = std::fs::read_to_string(machine.library().join("new.epub"));
+    assert_eq!(
+        new.ok().as_deref(),
+        Some("a new book"),
+        "what the service reads now"
+    );
+    let aside = over.carried.iter().filter_map(|one| one.aside.as_ref());
+    let aside: Vec<PathBuf> = aside.map(PathBuf::from).collect();
+    assert!(
+        matches!(aside.as_slice(), [at] if at.join("Author/a.epub").exists()),
+        "{aside:?}"
+    );
+    assert_eq!(machine.on_record(), None);
+}
+
+/// The service went on in the directory, so that is the newer one: nothing is put over it, the
+/// volume is named, and it stays on record.
+#[tokio::test]
+async fn a_directory_its_service_went_on_in_is_not_replaced_by_its_volume() {
+    let machine = running("went-on-there");
+    let bare = |_: &str| Vec::new();
+    let _ = carried_over(&machine.ctx, (&["books".to_owned()], &[]), &bare).await;
+    let record = crate::app::targets::beside_env(&machine.ctx, "nameless-volumes.json");
+    let record = record.unwrap_or_default();
+    let before = std::fs::read_to_string(&record).unwrap_or_default();
+    let _ = machine.carries(&["books"], &[]).await;
+    assert!(std::fs::write(&record, before).is_ok());
+    assert!(std::fs::write(machine.library().join("new.epub"), "a new book").is_ok());
+    machine.standing.lost("books");
+
+    let over = machine.carries(&[], &["books"]).await;
+
+    assert!(over.carried.is_empty(), "{over:?}");
+    let named: Vec<&str> = over.outside.iter().map(|one| one.volume.as_str()).collect();
+    assert_eq!(named, [library().as_str()]);
+    let new = std::fs::read_to_string(machine.library().join("new.epub"));
+    assert_eq!(new.ok().as_deref(), Some("a new book"));
+    assert_eq!(machine.on_record(), Some(library()));
+}
+
+/// Only its service is let into the directory: the engine says what it holds.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_directory_only_its_service_may_read_is_asked_of_the_engine() {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    let machine = running("shut");
+    let _ = machine.carries(&["books"], &[]).await;
+    let shut = |mode| {
+        let mode = std::fs::Permissions::from_mode(mode);
+        std::fs::set_permissions(machine.library(), mode).is_ok()
+    };
+    assert!(shut(0o300));
+
+    let over = machine.carries(&["books"], &[]).await;
+
+    assert!(over.is_empty(), "{over:?}");
+    assert!(shut(0o700));
+    assert!(machine.library().join("Author/a.epub").exists());
+}
+
+/// Its container is gone and its version mounts nothing where its files were: it is left out,
+/// which status and the doctor go on saying, and is not started on an empty volume.
+#[tokio::test]
+async fn a_service_whose_files_only_the_record_leads_to_is_left_out_and_named() {
+    let machine = running("unplaced");
+    machine.volumes.had("books", &later(), "/covers");
+    machine.volumes.wrote(&later(), "a.jpg", "a cover");
+    let _ = machine.carries(&["books"], &[]).await;
+    machine.standing.lost("books");
+    machine
+        .volumes
+        .replaced("books", "/covers", &Volumed::given(5));
+    machine
+        .volumes
+        .replaced("books", "/covers", &Volumed::given(6));
+
+    let scope = ["books", "tv"].map(str::to_owned);
+    let started = crate::app::project::renewed(&machine.ctx, &scope, &[], |gone| gone).await;
+
+    assert!(started.is_ok(), "{started:?}");
+    let absent = machine.ctx.carrying.absent();
+    assert!(
+        absent.contains("books") && !absent.contains("tv"),
+        "{absent:?}"
+    );
+    let left = crate::app::project::left_out::standing(&machine.ctx, &[]).await;
+    let left: Vec<String> = left.into_iter().flatten().map(|one| one.said()).collect();
+    assert!(
+        matches!(left.as_slice(), [one] if one.contains("books is not started")
+            && one.contains(&later())),
+        "{left:?}"
+    );
+    let unseen = crate::app::project::unseen(&machine.ctx).await;
+    let unseen: Vec<(String, String)> = unseen
+        .into_iter()
+        .flatten()
+        .map(|one| (one.service, one.volume))
+        .collect();
+    assert_eq!(unseen, [("books".to_owned(), later())]);
+}
+
+/// A file stands where the directory goes, which is no place for a copy and is not replaced.
+#[tokio::test]
+async fn a_file_in_the_place_of_the_directory_is_refused_and_stays() {
+    let machine = running("a-file-there");
+    let at = machine.library();
+    let _ = std::fs::remove_dir_all(&at);
+    assert!(
+        at.parent()
+            .is_none_or(|above| std::fs::create_dir_all(above).is_ok())
+    );
+    assert!(std::fs::write(&at, "theirs").is_ok());
+
+    let over = machine.carries(&["books"], &[]).await;
+
+    assert!(over.refuses("books"), "{over:?}");
+    let there = std::fs::read_to_string(&at);
+    assert_eq!(there.ok().as_deref(), Some("theirs"));
 }

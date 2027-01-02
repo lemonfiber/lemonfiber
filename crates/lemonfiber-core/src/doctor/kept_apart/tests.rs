@@ -80,16 +80,16 @@ async fn a_volume_under_a_mount_of_the_operators_is_said_once_and_noted_until_it
         ] if check == CHECK => note.clone().unwrap_or_default(),
         other => format!("not one note: {other:?}"),
     };
-    let clearing = format!("docker volume rm {}", Volumed::given(1));
     for part in [
         "that books used",
         "when lemonfiber looked on",
         "/srv/books",
         "To copy out",
-        &clearing,
     ] {
         assert!(note.contains(part), "{part}: {note}");
     }
+
+    assert!(!note.contains("volume rm"), "{note}");
 
     volumes.lost(&Volumed::given(1));
     assert!(found(&ctx).await.is_empty(), "the volume is gone");
@@ -101,4 +101,28 @@ async fn a_volume_under_a_mount_of_the_operators_is_said_once_and_noted_until_it
         record.is_ok_and(|record| !record.contains("/srv/books")),
         "the record goes with it"
     );
+}
+
+/// Its container was taken away by hand, and nothing mounts what it had: the record still leads
+/// to the files, and the doctor says so.
+#[tokio::test]
+async fn a_volume_on_record_whose_container_is_gone_is_named_with_how_to_get_its_files_out() {
+    let (mut ctx, volumes) = machine("kept-apart-gone");
+    ctx.settings.overlays = Vec::new();
+    let _ = crate::app::project::carried_over(&ctx, (&["books".to_owned()], &[]), &|_| Vec::new())
+        .await;
+    assert!(found(&ctx).await.is_empty(), "its container still has it");
+
+    volumes.replaced("id-books", "/library", &Volumed::given(2));
+
+    let noted = format!("{:?}", found(&ctx).await);
+    for part in [
+        &*Volumed::given(1),
+        "books kept at /library",
+        "container is gone",
+        "docker run",
+    ] {
+        assert!(noted.contains(part), "{part}: {noted}");
+    }
+    assert!(!noted.contains("volume rm"), "{noted}");
 }

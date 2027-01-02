@@ -2,8 +2,9 @@
 
 use std::path::PathBuf;
 
+use super::one::{Found, candidates};
 use super::refusing::{AGAIN, Refusal, not};
-use super::{Mounting, One, Recorded, Standing, candidates, operators};
+use super::{Mounting, One, Recorded, operators};
 use crate::app::Ctx;
 use crate::error::Diagnose as _;
 use crate::model::Uncarried;
@@ -49,7 +50,9 @@ pub(crate) async fn coming_along(
         own.retain(|mount| !theirs.iter().any(|one| one.at == mount.at));
         for mount in own {
             for volume in candidates(&has, &record, (service, &mount)) {
-                let weight = one.weight(&volume, &mount).await;
+                let weight = one
+                    .weight((&volume, has.contains(&volume)), &mount, &record)
+                    .await;
                 if let Some(bytes) = weight.map_err(refused)? {
                     coming.push((mount.from.clone(), bytes));
                     break;
@@ -62,7 +65,12 @@ pub(crate) async fn coming_along(
 
 impl One<'_> {
     /// How many bytes carrying `one` into `mount` takes: nothing where there is nothing to carry.
-    async fn weight(&self, one: &Nameless, mount: &Mounting) -> Result<Option<u64>, Refusal> {
+    async fn weight(
+        &self,
+        (one, is_its): (&Nameless, bool),
+        mount: &Mounting,
+        record: &Recorded,
+    ) -> Result<Option<u64>, Refusal> {
         let kept = self.ctx.seams.engine_volumes.kept(&one.volume).await;
         if !kept.map_err(|failure| Refusal::over(&failure.problem()))? {
             return Ok(None);
@@ -73,14 +81,8 @@ impl One<'_> {
         if files(&holds.taken) == 0 {
             return Ok(None);
         }
-        let comes = match self.standing(&mount.from)? {
-            Standing::Empty => true,
-            Standing::Full => {
-                self.container.is_some()
-                    && self.is_ours(&one.volume, &mount.from)
-                    && !self.is_same(&holds, &mount.from).await?
-            }
-        };
+        let found = self.place((one, is_its), &mount.from, &holds, record);
+        let comes = matches!(found.await?, Found::Free | Found::Older);
         Ok(comes.then(|| holds.taken.bytes()))
     }
 }

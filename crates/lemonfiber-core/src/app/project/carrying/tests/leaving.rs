@@ -77,3 +77,25 @@ fn a_path_nothing_is_mounted_at_has_a_place_only_beneath_the_services_tree() {
         assert_eq!(unmounted(&machine.ctx, "books", at), None, "{at}");
     }
 }
+
+/// The files of one were copied before those of the other were refused, which is said.
+#[tokio::test]
+async fn what_was_copied_before_a_refusal_is_said_with_it() {
+    let machine = running("copied-before");
+    machine.volumes.planted(&later(), "../../outside");
+    machine.volumes.had("tv", &later(), "/cache");
+    let services = ["books", "tv"].map(str::to_owned);
+    let mounts = |service: &str| mounted(&machine.ctx, service);
+
+    let refused = into_their_trees(&machine.ctx, &services, &mounts)
+        .await
+        .err();
+
+    let why = refused.map(|one| one.why).unwrap_or_default();
+    let copied = format!(
+        "Copied before that, and left there: books's files to {}",
+        machine.library().display()
+    );
+    assert!(why.contains(&copied), "{why}");
+    assert!(machine.library().join("Author/a.epub").exists());
+}

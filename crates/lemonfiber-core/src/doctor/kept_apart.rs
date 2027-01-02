@@ -5,7 +5,7 @@ use async_trait::async_trait;
 
 use super::{Category, Check, Finding, Verdict};
 use crate::app::Ctx;
-use crate::app::project::told;
+use crate::app::project::{Unseen, told, unseen};
 use crate::instant::Instant;
 use crate::model::Outside;
 
@@ -42,10 +42,10 @@ impl Check for KeptApartCheck {
 
 /// What is found of the volumes files were left in on the machine `ctx` is.
 async fn found(ctx: &Ctx) -> Vec<Finding> {
-    let verdict = match told(ctx).await {
-        Ok(told) if told.is_empty() => return Vec::new(),
-        Ok(told) => Verdict::Pass {
-            note: Some(told.iter().map(said).collect::<Vec<_>>().join(" ")),
+    let verdict = match noted(ctx).await {
+        Ok(noted) if noted.is_empty() => return Vec::new(),
+        Ok(noted) => Verdict::Pass {
+            note: Some(noted.join(" ")),
         },
         Err(why) => Verdict::Skipped {
             reason: format!("which volumes those are could not be read: {why}"),
@@ -59,12 +59,33 @@ async fn found(ctx: &Ctx) -> Vec<Finding> {
     )]
 }
 
+/// What is said of each volume whose files its service does not use, and of each no container
+/// has any more.
+///
+/// # Errors
+///
+/// Why either cannot be read.
+async fn noted(ctx: &Ctx) -> Result<Vec<String>, String> {
+    let mut noted: Vec<String> = told(ctx).await?.iter().map(said).collect();
+    noted.extend(unseen(ctx).await?.iter().map(gone));
+    Ok(noted)
+}
+
+/// What is said of `one`, whose container is gone.
+fn gone(one: &Unseen) -> String {
+    format!(
+        "The Docker volume {} holds files that {} kept at {}, and its container is gone. A \
+         version of {} that mounts a directory there gets them with its next start. To copy them \
+         out now: {}.",
+        one.volume, one.service, one.at, one.service, one.copying
+    )
+}
+
 /// What is said of `one`, looked into at `looked`.
 fn said((one, looked): &(Outside, Instant)) -> String {
     format!(
         "The Docker volume {} that {} used had files in it when lemonfiber looked on {}. {} uses \
-         {} now, and they were not copied there. To copy out what is in the volume: {}. Only \
-         once you have checked that you have everything, this removes that one volume: {}.",
+         {} now, and they were not copied there. To copy out what is in the volume: {}.",
         one.volume,
         one.service,
         looked
@@ -72,8 +93,7 @@ fn said((one, looked): &(Outside, Instant)) -> String {
             .map_or_else(|| looked.said(), |day| day.to_string()),
         one.service,
         one.to,
-        one.copying(),
-        one.clearing()
+        one.copying()
     )
 }
 

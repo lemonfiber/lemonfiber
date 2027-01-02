@@ -258,58 +258,27 @@ async fn an_image_that_cannot_be_made_is_refused_without_a_second_container() {
 }
 
 #[tokio::test]
-async fn a_container_an_interrupted_copy_left_is_removed_before_another_of_its_name_is_made() {
-    let taken = Reply::Body(409, r#"{"message":"the name is in use"}"#.to_owned());
+async fn a_container_an_interrupted_copy_left_is_removed_and_one_that_reads_now_is_not() {
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
+    let now = now.unwrap_or_default().as_secs();
+    let listed = format!(r#"[{{"Id":"c1","Created":1}},{{"Id":"c2","Created":{now}}}]"#);
     let mut engine = fake::engine(
-        "trees-taken",
+        "trees-left",
         vec![
-            ("containers/create", taken),
-            (
-                "containers/lemonfiber-files-sonarr",
-                Reply::Body(204, String::new()),
-            ),
+            ("containers/json", Reply::Body(200, listed)),
+            ("containers/c1", Reply::Body(204, String::new())),
         ],
     );
 
-    let taken = Daemon::at(&engine.socket)
+    let _ = Daemon::at(&engine.socket)
         .read(&owner(), &trees(), keeping().0)
         .await;
 
-    assert!(matches!(&taken, Err(Unmoved::Engine(_))), "{taken:?}");
-    let asked = engine.asked_for();
-    let removed = asked
-        .iter()
-        .filter(|path| path.starts_with("/containers/lemonfiber-files-sonarr?"))
-        .count();
-    assert_eq!(removed, 1, "{asked:?}");
-    assert_eq!(times(&asked, "containers/create"), 2, "{asked:?}");
-    engine.stop().await;
-}
-
-#[tokio::test]
-async fn every_container_an_interrupted_copy_left_is_swept_and_a_refusal_is_said() {
-    let left = Reply::Body(200, r#"[{"Id":"c1"},{"Id":"c2"}]"#.to_owned());
-    let mut engine = fake::engine(
-        "trees-swept",
-        vec![
-            ("containers/json", left),
-            ("containers/c", Reply::Body(204, String::new())),
-        ],
-    );
-
-    let swept = Daemon::at(&engine.socket).swept("lemonfiber").await;
-
-    assert!(swept.is_ok(), "{swept:?}");
     let asked = engine.asked_for();
     assert_eq!(times(&asked, "app.lemonfiber.files"), 1, "{asked:?}");
     assert_eq!(times(&asked, "containers/c1?"), 1, "{asked:?}");
-    assert_eq!(times(&asked, "containers/c2?"), 1, "{asked:?}");
+    assert_eq!(times(&asked, "containers/c2"), 0, "{asked:?}");
     engine.stop().await;
-
-    let silent = fake::engine("trees-unswept", Vec::new());
-    let refused = Daemon::at(&silent.socket).swept("lemonfiber").await;
-    assert!(refused.is_err());
-    silent.stop().await;
 }
 
 #[tokio::test]

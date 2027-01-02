@@ -226,3 +226,24 @@ async fn what_needs_a_service_left_out_waits_with_it_down_a_chain_and_keeps_runn
         );
     }
 }
+
+/// No directory can be named after the path of its volume and its image makes none there, so it
+/// would start without its files: it keeps its container, and that.
+#[tokio::test]
+async fn a_service_whose_volume_no_directory_can_be_named_after_keeps_its_container() {
+    let machine = running("placeless-start");
+    machine.volumes.had("books", &later(), "/");
+    machine.volumes.wrote(&later(), "a.jpg", "a cover");
+
+    let started =
+        crate::app::project::renewed(&machine.ctx, &[], &["books".to_owned()], |gone| gone).await;
+
+    assert!(started.is_ok(), "{started:?}");
+    let left = machine.ctx.carrying.left();
+    assert!(
+        matches!(left.as_slice(), [one] if one.service == "books" && one.runs_on
+            && one.said().contains("named after /")),
+        "{left:?}"
+    );
+    assert!(machine.standing.of("books").is_some());
+}

@@ -8,6 +8,8 @@ use std::fs::File;
 use std::io::{BufRead as _, BufReader, Error, ErrorKind, Result};
 use std::path::{Path, PathBuf};
 
+use crate::app::project::ASIDE;
+
 /// Put what is in `from`, where it is there, in place of what is in the directory `at`, but each
 /// of `spared`, by its path beneath `at`, that holds anything. A link standing where one of them
 /// is, or on the way to it, stays as it is.
@@ -60,29 +62,66 @@ pub(super) fn put(from: &Path, at: &Path, spared: &[PathBuf]) -> Result<()> {
 
 /// Put each of `directories`, by its path beneath `at`, that holds anything at the same path
 /// beneath `into`, or at the first name beside it nothing has yet. One that holds what `coming`,
-/// which goes in its place, holds there too stays.
+/// which goes in its place, holds there too stays; one that may not be looked into is taken to
+/// hold something else. A directory somebody else owns cannot be moved out of the one it is in on
+/// every platform, so it is then given another name where it is, once `noting` wrote that down:
+/// nothing else leads to it there.
 ///
 /// # Errors
 ///
-/// Where one could not be read or moved.
+/// Where one could not be read, written down or moved.
 pub(super) fn set_aside(
     (at, coming): (&Path, &Path),
     into: &Path,
     directories: &[PathBuf],
+    noting: &dyn Fn(&Path) -> Result<()>,
 ) -> Result<()> {
     for one in directories {
         let from = at.join(one);
-        if !stands(&from)? || is_empty(&from)? || is_alike(&from, &coming.join(one))? {
+        if !stands(&from)? || is_so(is_empty(&from))? || is_so(is_alike(&from, &coming.join(one)))?
+        {
             continue;
         }
         let taken = put_aside(into, one)?.len();
         let to = named(into, one, taken);
         let above = to.parent().unwrap_or(into);
         lemonfiber_platform::fs::private_directory(above, true)?;
-        std::fs::rename(&from, &to)?;
-        lemonfiber_platform::fs::sync_directory(above)?;
+        match std::fs::rename(&from, &to) {
+            Err(why) if why.kind() == ErrorKind::PermissionDenied => {
+                let mut made = above.ancestors().take_while(|one| one.starts_with(into));
+                while made
+                    .next()
+                    .is_some_and(|one| std::fs::remove_dir(one).is_ok())
+                {}
+                let beside = beside(into, &from);
+                noting(&beside)?;
+                std::fs::rename(&from, &beside)?;
+                lemonfiber_platform::fs::sync_directory(beside.parent().unwrap_or(at))?;
+            }
+            moved => {
+                moved?;
+                lemonfiber_platform::fs::sync_directory(above)?;
+            }
+        }
     }
     Ok(())
+}
+
+/// Whether `found`, or not where that may not be looked at.
+fn is_so(found: Result<bool>) -> Result<bool> {
+    match found {
+        Err(why) if why.kind() == ErrorKind::PermissionDenied => Ok(false),
+        found => found,
+    }
+}
+
+/// The name `from` gets where it is, which says when it was put aside as that of `into` does.
+pub(in crate::app::plugins::aside) fn beside(into: &Path, from: &Path) -> PathBuf {
+    let into = into.file_name().unwrap_or_default().to_string_lossy();
+    let moment = into.rsplit_once(ASIDE).map_or("0", |(_, moment)| moment);
+    let mut name = from.file_name().unwrap_or_default().to_os_string();
+    name.push(format!("{ASIDE}{moment}"));
+    from.with_file_name(name)
 }
 
 /// Where the files of `one` are that were put beneath `into`, each time they were.

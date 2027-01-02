@@ -5,6 +5,10 @@
 //! volume, and the engine unpacks them in a directory made new for them. That directory stands
 //! beside the mount, where no service reaches it, and takes the mount's place by one rename
 //! once it was read back and is on the disk. The volume is only ever read.
+//!
+//! Extended attributes and access lists do not come along: the archive the engine makes holds
+//! none of them but a file's capabilities, and those are left out with the bits that let a file
+//! run as somebody else.
 
 use std::ffi::OsString;
 use std::io::{Error, ErrorKind};
@@ -14,11 +18,10 @@ use std::sync::Arc;
 use async_trait::async_trait;
 
 use crate::copying::Meter;
-use crate::held::entries::{Entry, Measured, Taken, Tree};
+use crate::held::entries::{Entry, Measured, Taken};
 use crate::held::passage::{Entrance, UNREAD, passage};
 use crate::held::returning::{Differs, compared, given};
-use crate::held::switching::Place;
-use crate::held::{Directory, Refused, Service, deleted, everything, keep, measured};
+use crate::held::{Directory, Refused, Service, deleted, holds, keep, measured};
 use crate::ports::docker::{
     EngineVolumes, Failure, Giving, Owner, Taking, Trees, Unmoved, Writing,
 };
@@ -59,10 +62,6 @@ impl Trees for Volume<'_> {
     async fn writing(&self) -> Result<Vec<Writing>, Failure> {
         Ok(Vec::new())
     }
-
-    async fn swept(&self, _: &str) -> Result<(), Failure> {
-        Ok(())
-    }
 }
 
 /// How many files `taken` holds, each name of one counted.
@@ -87,17 +86,9 @@ fn service(owner: &Owner, at: &Path) -> Service {
     Service {
         owner: owner.clone(),
         directories: vec![Directory {
-            place: Place::new(at.to_path_buf()),
-            tree: whole(),
+            at: at.to_path_buf(),
+            kept_as: PathBuf::from(FILES),
         }],
-    }
-}
-
-/// All of a volume, as a copy calls it.
-fn whole() -> Tree {
-    Tree {
-        kept_as: PathBuf::from(FILES),
-        left_out: Vec::new(),
     }
 }
 
@@ -118,24 +109,28 @@ pub fn made_beside(mount: &Path) -> [PathBuf; 2] {
 ///
 /// # Errors
 ///
-/// Where the engine does not hand it over, and where something at the top of it has a name
-/// lemonfiber gives its own copies, which no copy takes.
+/// Where the engine does not hand it over.
 pub async fn weighed(volume: &Volume<'_>, owner: &Owner) -> Result<Measured, Unmoved> {
-    let holds = everything(volume, &service(owner, Path::new(""))).await?;
-    let entries = holds.taken.entries.iter().map(|entry| &entry.name);
-    let reserved = entries
-        .chain(&holds.taken.apart)
-        .filter_map(|name| name.components().nth(1))
-        .map(|top| top.as_os_str().to_string_lossy())
-        .find(|top| Place::is_ours(top));
-    match reserved {
-        None => Ok(holds),
-        Some(name) => Err(Unmoved::Here {
-            reason: format!(
-                "it holds {name}, a name lemonfiber gives its own copies, so it would be left out"
-            ),
-        }),
-    }
+    measured(volume, &service(owner, Path::new(""))).await
+}
+
+/// Whether `volume` of `owner` holds a file: no more of it is read than says so.
+///
+/// # Errors
+///
+/// Where the engine does not hand it over.
+pub async fn holds_files(volume: &Volume<'_>, owner: &Owner) -> Result<bool, Unmoved> {
+    holds(volume, &service(owner, Path::new("")), true).await
+}
+
+/// Whether the directory `at` of `owner` holds anything, as the engine reads it: whoever runs
+/// lemonfiber may not be let into it.
+///
+/// # Errors
+///
+/// Where the engine does not hand it over.
+pub async fn is_filled(engine: &dyn Trees, owner: &Owner, at: &Path) -> Result<bool, Unmoved> {
+    holds(engine, &service(owner, at), false).await
 }
 
 /// Take away what a copy into `mount` that was cut off left beside it. A link there is taken
@@ -236,7 +231,8 @@ async fn unpacked(
     (weighed, meter): (Arc<Measured>, Arc<dyn Meter>),
 ) -> Result<(), Refused> {
     let (entrance, mut exit) = passage();
-    let giving: Giving = Box::new(move |into| given(&mut exit, &[whole()], into, &Untold));
+    let giving: Giving =
+        Box::new(move |into| given(&mut exit, &[PathBuf::from(FILES)], into, &Untold));
     let targets = [arriving.to_path_buf()];
     let source = service(owner, Path::new(""));
     let handing = async {

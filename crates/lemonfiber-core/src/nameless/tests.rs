@@ -138,22 +138,6 @@ async fn a_name_that_climbs_out_of_the_volume_is_refused_and_writes_nothing() {
 }
 
 #[tokio::test]
-async fn a_name_no_copy_takes_is_refused_rather_than_left_out() {
-    let dir = Scratch::new("nameless-reserved");
-    let mount = mount(&dir);
-    for name in [".kept-1/a.epub", ".restoring"] {
-        let engine = library();
-        engine.wrote(&volume(), name, "a book");
-
-        let done = moved(&engine, &Handing::willing(), &mount).await;
-
-        let said = done.err().map(|why| why.to_string()).unwrap_or_default();
-        assert!(said.contains("would be left out"), "{name}: {said}");
-        assert_eq!(standing(&mount), Vec::<String>::new());
-    }
-}
-
-#[tokio::test]
 async fn a_copy_that_was_cut_off_is_taken_away_and_made_again() {
     let dir = Scratch::new("nameless-again");
     let mount = mount(&dir);
@@ -252,7 +236,7 @@ fn a_copy_is_held_to_owners_only_where_the_platform_keeps_them() {
 }
 
 #[tokio::test]
-async fn a_volume_is_never_written_and_leaves_nothing_to_sweep() {
+async fn a_volume_is_never_written() {
     let engine = library();
     let name = volume();
     let volume = Volume {
@@ -263,7 +247,6 @@ async fn a_volume_is_never_written_and_leaves_nothing_to_sweep() {
     let written = volume.write(&owner(), &[], Box::new(|_| Ok(()))).await;
 
     assert!(written.is_err_and(|why| why.to_string().contains("only read")));
-    assert!(volume.swept("lemonfiber").await.is_ok());
 }
 
 #[tokio::test]

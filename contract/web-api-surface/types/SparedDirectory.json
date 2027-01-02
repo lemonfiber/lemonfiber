@@ -1,5 +1,11 @@
 {
   "fields": {
+    "aside": {
+      "type": [
+        "boolean"
+      ],
+      "required": false
+    },
     "at": {
       "type": [
         "string"

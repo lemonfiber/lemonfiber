@@ -120,12 +120,6 @@ impl Outside {
     pub fn copying(&self) -> String {
         copying(&self.volume, &self.beside)
     }
-
-    /// The command that removes that one volume.
-    #[must_use]
-    pub fn clearing(&self) -> String {
-        format!("docker volume rm {}", self.volume)
-    }
 }
 
 /// The command that copies what `volume` holds to the directory `to`, only reading the volume.
@@ -203,6 +197,9 @@ pub struct Spared {
     /// Whether it could not be looked into, so that neither is known.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub unread: bool,
+    /// Whether its files were put aside since others took their place.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub aside: bool,
 }
 
 /// A service a start refused, or left out for one it refused.

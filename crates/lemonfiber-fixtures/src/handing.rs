@@ -27,8 +27,6 @@ pub struct Handing {
     writing: Mutex<Vec<Writing>>,
     /// How many more times it answers, where it stops at some point.
     left: Mutex<Option<usize>>,
-    /// The user it makes the owner of all it unpacks, where it is not the one it is given.
-    mapped: Option<u64>,
     /// Whether it says it handed everything over and handed nothing.
     is_silent: bool,
     /// Whether it refuses to unpack anything.
@@ -40,15 +38,6 @@ impl Handing {
     #[must_use]
     pub fn willing() -> Arc<Self> {
         Arc::new(Self::default())
-    }
-
-    /// One that makes `user` the owner of everything it unpacks.
-    #[must_use]
-    pub fn mapping_all_to(user: u64) -> Arc<Self> {
-        Arc::new(Self {
-            mapped: Some(user),
-            ..Self::default()
-        })
     }
 
     /// One that says it handed everything over and handed nothing.
@@ -128,7 +117,7 @@ impl Handing {
     }
 
     /// Everything at and beneath `from`, called `name` in `archive`, a file already in it by the
-    /// name `firsts` has it under.
+    /// name `firsts` has it under. A directory that lets nobody in lets an engine in.
     fn packed(
         &self,
         (archive, firsts): (&mut tar::Builder<Vec<u8>>, &mut BTreeMap<u64, PathBuf>),
@@ -159,13 +148,18 @@ impl Handing {
         }
         header.set_entry_type(EntryType::Directory);
         archive.append_data(&mut header, name, std::io::empty())?;
+        let there = self::mode(from);
+        let shut = (there & 0o700 != 0o700).then_some(there);
+        if shut.is_some() {
+            set_mode_at(from, there | 0o700)?;
+        }
         let mut within = std::fs::read_dir(from)?.collect::<Result<Vec<_>>>()?;
         within.sort_by_key(std::fs::DirEntry::file_name);
         for entry in within {
             let name = name.join(entry.file_name());
             self.packed((&mut *archive, &mut *firsts), &name, &entry.path())?;
         }
-        Ok(())
+        shut.map_or(Ok(()), |mode| set_mode_at(from, mode))
     }
 
     /// Hand `taking` what `trees` hold, as `owner`.
@@ -233,7 +227,7 @@ impl Handing {
             std::io::copy(entry, &mut std::fs::File::create(at)?)?;
         }
         set_mode_at(at, header.mode()? & 0o777)?;
-        let user = self.mapped.unwrap_or(header.uid()?);
+        let user = header.uid()?;
         self.give(at, (user, header.gid()?, header.mode()?));
         Ok(())
     }
@@ -294,9 +288,5 @@ impl Trees for Handing {
 
     async fn writing(&self) -> std::result::Result<Vec<Writing>, Failure> {
         self.held()
-    }
-
-    async fn swept(&self, _project: &str) -> std::result::Result<(), Failure> {
-        Ok(())
     }
 }

@@ -33,8 +33,8 @@ fn what_was_carried_is_named_with_its_size_and_how_to_clear_the_old_copy_up() {
     for part in [
         "3 files (2.0 KiB)",
         "/srv/mounts/books/library",
-        "docker volume rm 0a0a",
-        "Do not use docker volume prune",
+        "in the Docker volume 0a0a",
+        "do not use docker volume prune",
     ] {
         assert!(said.contains(part), "{part}: {said}");
     }
@@ -89,7 +89,7 @@ fn what_was_not_carried_is_named_with_why() {
         "the disk is full",
         "Free 1 GiB",
         "library-from-volume",
-        "docker volume rm 0a0a",
+        "Keep the volume until",
         "is gone",
     ] {
         assert!(said.contains(part), "{part}: {said}");
@@ -104,6 +104,7 @@ fn a_directory_that_stays_is_named_with_what_it_holds() {
         files: 3,
         bytes: 2048,
         unread: false,
+        aside: false,
     }])
     .text();
 
@@ -225,4 +226,23 @@ fn a_service_that_waits_for_a_refused_one_names_that_one_and_no_reason_of_its_ow
         said,
         "status says it the same"
     );
+}
+
+#[test]
+fn files_put_aside_before_are_named_as_that() {
+    let said = spared(&[Spared {
+        service: "books".to_owned(),
+        at: "/srv/mounts/books/library.kept-5".to_owned(),
+        files: 3,
+        bytes: 2048,
+        unread: false,
+        aside: true,
+    }])
+    .text();
+
+    assert!(
+        said.contains("library.kept-5 stays: files of books"),
+        "{said}"
+    );
+    assert!(said.contains("put aside before"), "{said}");
 }

@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-use super::refusing::{Refusal, not};
+use super::refusing::{Refusal, after, not};
 use super::{Mounting, Recorded, carried_as, said, unmounted};
 use crate::app::Ctx;
 use crate::error::Diagnose as _;
@@ -33,10 +33,11 @@ pub(crate) async fn into_their_trees(
     let homes = |service: &str| places.get(service).cloned().unwrap_or_default();
     let mut over = carried_as(ctx, (services, &[]), &homes, true).await;
     if !over.uncarried.is_empty() {
-        return Err(over.uncarried.swap_remove(0));
+        let refused = over.uncarried.swap_remove(0);
+        return Err(after(refused, &over.carried));
     }
     match over.outside.first() {
-        Some(outside) => Err(occupied(outside)),
+        Some(outside) => Err(after(occupied(outside), &over.carried)),
         None => Ok(over),
     }
 }

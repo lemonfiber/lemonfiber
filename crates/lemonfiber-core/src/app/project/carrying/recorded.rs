@@ -20,7 +20,7 @@ pub(super) struct Had {
     pub(super) at: String,
     /// The volume, by the engine's name.
     pub(super) volume: String,
-    /// When it was written down.
+    /// When a container of the service was last seen with it.
     pub(super) since: Instant,
     /// What the operator was told of it, where they were.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -88,7 +88,19 @@ impl Recorded {
         paths.into_iter().collect()
     }
 
-    /// Write down that the container of `service` has each of `volumes`, beside what it had
+    /// When a container of `service` was last seen with `volume`.
+    pub(super) fn seen(&self, service: &str, volume: &str) -> Option<Instant> {
+        let mut had = self.0.iter();
+        had.find(|one| one.service == service && one.volume == volume)
+            .map(|one| one.since)
+    }
+
+    /// Each volume a service had, whether or not the operator was told of it.
+    pub(super) fn every(&self) -> impl Iterator<Item = &Had> {
+        self.0.iter()
+    }
+
+    /// Write down that the container of `service` has each of `volumes` now, beside what it had
     /// before.
     ///
     /// # Errors
@@ -108,6 +120,12 @@ impl Recorded {
             since,
             told: None,
         };
+        let before = self.0.clone();
+        for held in self.0.iter_mut().filter(|one| one.service == service) {
+            if volumes.iter().any(|one| one.volume == held.volume) {
+                held.since = since;
+            }
+        }
         let now: Vec<Had> = volumes
             .iter()
             .map(had)
@@ -117,10 +135,10 @@ impl Recorded {
                     .any(|held| held.volume == one.volume)
             })
             .collect();
-        if now.is_empty() {
+        self.0.extend(now);
+        if self.0 == before {
             return Ok(());
         }
-        self.0.extend(now);
         self.kept(ctx)
     }
 

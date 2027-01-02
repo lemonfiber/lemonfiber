@@ -2,9 +2,8 @@ use std::path::{Path, PathBuf};
 
 use lemonfiber_fixtures::handing::Handing;
 
-use super::unwritten;
+use super::unheld;
 use crate::held::Refused;
-use crate::held::switching::Place;
 use crate::ports::docker::Writing;
 
 /// A container called `name` that runs and may write `source`.
@@ -17,15 +16,15 @@ fn writing(name: &str, source: impl Into<PathBuf>) -> Writing {
 }
 
 /// A mount point nothing is at.
-fn mounted() -> Place {
-    Place::mounted(PathBuf::from("/lemonfiber/none/sonarr"), None)
+fn mounted() -> PathBuf {
+    PathBuf::from("/lemonfiber/none/sonarr")
 }
 
-/// Who holds `places` where `running` runs, or nothing where nobody does.
-async fn held(running: Vec<Writing>, places: &[Place]) -> Option<String> {
+/// Who holds the mount point `at` where `running` runs, or nothing where nobody does.
+async fn held(running: Vec<Writing>, at: &Path) -> Option<String> {
     let engine = Handing::willing();
     engine.run(running);
-    match unwritten(engine.as_ref(), places, |_| false).await {
+    match unheld(engine.as_ref(), at, |_| false).await {
         Ok(()) => None,
         Err(Refused::Written { by, .. }) => Some(by),
         Err(other) => unreachable!("the engine says who runs: {other}"),
@@ -40,22 +39,22 @@ async fn whoever_may_write_a_mount_point_holds_it_wherever_its_own_mount_begins(
         "/lemonfiber/none/sonarr/db",
     ] {
         let running = vec![writing("beside", "/srv/media"), writing("files", source)];
-        let by = held(running, &[mounted()]).await;
+        let by = held(running, &mounted()).await;
         assert_eq!(by.as_deref(), Some("files"), "{source}");
     }
     let near = vec![writing("beside", "/lemonfiber/none/sonarr-two")];
-    assert_eq!(held(near, &[mounted()]).await, None);
+    assert_eq!(held(near, &mounted()).await, None);
 }
 
-/// A directory that is no mount point is switched by renames outside it, so nobody is asked.
+/// The directory the system keeps its devices in is a mount point on every Unix.
+#[cfg(unix)]
 #[tokio::test]
 async fn only_a_mount_point_is_asked_about_and_silence_is_no_leave() {
     let engine = Handing::willing();
     engine.stopping_after(0);
-    let ordinary = Place::new(mounted().at().to_path_buf());
 
-    let unasked = unwritten(engine.as_ref(), &[ordinary], |_| true).await;
-    let silent = unwritten(engine.as_ref(), &[mounted()], |_| false).await;
+    let unasked = super::unwritten(engine.as_ref(), &mounted(), |_| true).await;
+    let silent = super::unwritten(engine.as_ref(), Path::new("/dev"), |_| false).await;
 
     assert!(unasked.is_ok());
     assert!(matches!(silent, Err(Refused::Unmoved(_))), "{silent:?}");
@@ -66,7 +65,7 @@ async fn a_container_of_ones_own_holds_it_by_whatever_name_the_engine_mounts_it(
     let engine = Handing::willing();
     engine.run(vec![writing("sonarr-1", "/another/name")]);
 
-    let refused = unwritten(engine.as_ref(), &[mounted()], |one| one.name == "sonarr-1").await;
+    let refused = unheld(engine.as_ref(), &mounted(), |one| one.name == "sonarr-1").await;
 
     let said = refused.err().map(|why| why.to_string()).unwrap_or_default();
     assert!(said.contains("sonarr-1"), "{said}");
@@ -85,8 +84,7 @@ async fn a_mount_point_is_known_through_a_link_and_by_the_name_a_desktop_engine_
     let desktop = Path::new("/host_mnt").join(at.strip_prefix("/").unwrap_or(&at));
 
     for source in [link, desktop] {
-        let places = [Place::mounted(at.clone(), None)];
-        let by = held(vec![writing("files", source)], &places);
+        let by = held(vec![writing("files", source)], &at);
         assert_eq!(by.await.as_deref(), Some("files"));
     }
 }

@@ -1,5 +1,6 @@
 //! An update over a directory somebody put a link in the place of.
 
+#[cfg(unix)]
 use super::*;
 
 /// A new version over a directory reached through a link is not started, and neither is
